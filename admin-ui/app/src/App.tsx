@@ -3,7 +3,7 @@ import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Compass01Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { ShellBar, ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MeshNotice } from "@/components/mesh-notice";
 import { Button } from "@/components/ui/button";
@@ -300,15 +300,6 @@ function Shell() {
    * says why instead of failing pane by pane. */
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
-  /* LosOS Diagrams draws on a canvas beside an inspector, LosOS Calendar
-   * a week of seven columns, and LosOS Wiki a page beside its directory
-   * and page tree, which want more room than a pane of rows: on
-   * /diagrams, /calendar and /wikis the bar and the page are wider. */
-  const path = useLocation().pathname;
-  const wide =
-    path.startsWith("/diagrams") ||
-    path.startsWith("/calendar") ||
-    path.startsWith("/wikis");
   const tourOpen = React.useSyncExternalStore(subscribeTour, isTourOpen, () => false);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
   // drawing beside the panel, so it gives the panel its room.
@@ -410,7 +401,6 @@ function Shell() {
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
-      <ShellBar signedIn={signedIn} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {editing ? (
@@ -422,7 +412,7 @@ function Shell() {
           </ShellDocument>
         </ShellBody>
       ) : (
-      <ShellBody sidebar={<AppSidebar />} wide={wide}>
+      <ShellBody sidebar={<AppSidebar />}>
           {signedIn && !held && <MeshNotice />}
           <React.Suspense fallback={<ScreenFallback />}>
           <CallsHolder>

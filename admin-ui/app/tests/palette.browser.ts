@@ -103,7 +103,7 @@ async function open({
   viewport?: { width: number; height: number };
   cloudPage?: boolean;
 } = {}) {
-  const page = await browser.newPage({ viewport: viewport ?? { width: 1280, height: 860 } });
+  const page = await browser.newPage({ viewport: viewport ?? { width: 1280, height: 860 }, locale: 'en-US' });
   const errors: string[] = [];
   const csp: string[] = [];
   const asked: [string, string][] = [];

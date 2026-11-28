@@ -18,7 +18,7 @@ import {
   Settings02Icon,
 } from "@hugeicons/core-free-icons";
 import { PersonAvatar } from "@/components/person";
-import { PersonMenu } from "@/components/app-bar";
+import { PersonMenu } from "@/components/person-menu";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
@@ -296,7 +296,7 @@ function TopBar() {
 }
 
 /* Who is signed in, and the menu under them, the same as on every other
- * page of the box (components/app-bar.tsx): the appearance, the language,
+ * page of the box (components/person-menu.tsx): the appearance, the language,
  * Your account for a person of this box, and Sign out. */
 function MeMenu({ me }: { me: User }) {
   const faces = useFaces();

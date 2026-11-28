@@ -1,7 +1,7 @@
 import * as React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppSidebar } from "@/components/app-sidebar";
-import { ShellBar, ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { ContextMenuHost, usePageMenu } from "@/components/context-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
@@ -54,7 +54,6 @@ function Shell() {
   const { pathname } = useLocation();
   const connecting = pathname.startsWith("/connect/");
   const editing = pathname.startsWith("/edit/") || pathname.startsWith("/office/");
-  const noting = pathname === "/notes" || pathname.startsWith("/notes/");
   const pageMenu = usePageMenu();
   // Files added by other apps show up without a reload.
   useFollowChanges();
@@ -69,9 +68,9 @@ function Shell() {
   }, []);
 
   if (connecting) {
+    // The page an app opens to sign in: no sidebar, no palette, just the card.
     return (
       <div className="losos-shell min-h-dvh text-ink">
-        <ShellBar signedIn />
         <Routes>
           <Route path="/connect/:token" element={<ConnectPage />} />
         </Routes>
@@ -82,7 +81,6 @@ function Shell() {
   const sidebar = <AppSidebar footer={<Usage />} />;
   return (
     <div className={cn("losos-shell min-h-dvh text-ink", editing && "flex h-dvh flex-col")}>
-      <ShellBar signedIn />
       <ContextMenuHost page={pageMenu} search={(text) => openPalette(text)} />
       {editing ? (
         // A document beside the sidebar, the rest of the window's height.
@@ -96,7 +94,7 @@ function Shell() {
         </ShellBody>
       ) : (
         // A vault has panes of its own and wants the width.
-        <ShellBody sidebar={sidebar} wide={noting}>
+        <ShellBody sidebar={sidebar}>
           <Routes>
             <Route path="/" element={<Navigate to="/files" replace />} />
             <Route path="/files/*" element={<FilesView />} />

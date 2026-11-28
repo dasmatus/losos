@@ -83,7 +83,7 @@ await check('a set opens the television by itself', async () => {
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
   await page.getByTestId('tv-view').waitFor();
   assert.equal(await page.getByTestId('desktop').count(), 0);
-  assert.equal(await page.locator('[data-slot="app-bar"]').count(), 0);
+  assert.equal(await page.locator('[data-slot="sidebar"]').count(), 0);
   await context.close();
 });
 
@@ -120,7 +120,7 @@ await check('the ring is visible and the arrows, Back and Home move it', async (
   await page.getByTestId('tv-detail').waitFor();
   await page.keyboard.press('Home');
   await page.getByTestId('tv-home').waitFor();
-  assert.equal(await page.locator('[data-slot="app-bar"]').count(), 0);
+  assert.equal(await page.locator('[data-slot="sidebar"]').count(), 0);
   if (Bun.env.TV_ARTIFACTS === '1') {
     await health.focus();
     await page.screenshot({ path: `${ARTIFACTS}/after-1080p.png` });

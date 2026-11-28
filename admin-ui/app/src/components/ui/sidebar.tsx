@@ -25,11 +25,11 @@ import { cn } from "@/lib/utils";
  * style prop.
  *
  * What is LosOS rather than shadcn, each for a reason:
- *   - The panel is the recessed box (--sunk, a hairline, the card radius)
- *     and sits in the page's flow beside the content, sticky under the
- *     header, not fixed to the viewport edge: shadcn's "floating" variant
- *     in spirit, because this is a settings page on a box, not an
- *     application frame.
+ *   - The panel is the recessed box (--sunk, a hairline) and runs the whole
+ *     height of the window, flush with its left edge: the shape of
+ *     sidebar-10, a frame for the app rather than a card in the page. It is
+ *     sticky, so the document keeps scrolling and a page sized in dvh still
+ *     gets the whole window under it.
  *   - A selected entry is FILLED with the accent and its text is --surface,
  *     the macOS System Settings look, and every entry starts with a small
  *     glyph tile (SidebarMenuIcon).
@@ -218,9 +218,9 @@ function Sidebar({
       data-state={state}
       data-collapsible={rail ? "icon" : ""}
       className={cn(
-        "group/sidebar flex shrink-0 flex-col rounded-card border border-line bg-sunk p-2",
-        "sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-x-hidden overflow-y-auto",
-        "w-(--sidebar-width) transition-[width] duration-200 ease-out",
+        "group/sidebar sticky top-0 flex h-dvh w-(--sidebar-width) shrink-0 flex-col self-start",
+        "border-r border-line bg-sunk/90 backdrop-blur-sm",
+        "overflow-hidden transition-[width] duration-200 ease-out",
         "data-[collapsible=icon]:w-(--sidebar-width-icon)",
         className,
       )}
@@ -258,18 +258,39 @@ function SidebarTrigger({ className, label, onClick, ...props }: React.Component
   );
 }
 
-function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SidebarHeader({ className, ...props }: React.ComponentProps<"header">) {
   return (
-    <div
+    <header
       data-slot="sidebar-header"
-      className={cn("flex items-center gap-1.5 group-data-[collapsible=icon]/sidebar:flex-col", className)}
+      className={cn("flex shrink-0 flex-col gap-2 px-2 pt-2", className)}
       {...props}
     />
   );
 }
 
 function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="sidebar-content" className={cn("mt-2 flex min-h-0 flex-col gap-2", className)} {...props} />;
+  return (
+    <div
+      data-slot="sidebar-content"
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2 py-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/* The foot of the panel, out of the rail's way: sidebar-10 puts the person
+ * there, LosOS Cloud puts the used and free space above them. */
+function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-footer"
+      className={cn("mt-auto flex shrink-0 flex-col gap-2 border-t border-line/70 p-2", className)}
+      {...props}
+    />
+  );
 }
 
 function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
@@ -491,6 +512,7 @@ export {
   SidebarTrigger,
   SidebarHeader,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,

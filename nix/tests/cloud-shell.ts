@@ -93,22 +93,19 @@ const box = async (loc) => {
   return b === null ? null : { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
 };
 
-/** Where the frame is: the bar's row, the logo, the sidebar and its links. */
+/** Where the frame is: the logo in the sidebar's head, the sidebar and its links. */
 async function frame() {
-  const bar = page.locator("[data-slot=app-bar] > div").first();
-  const logo = page.locator("[data-slot=app-bar] img").first();
   const side = nav();
+  const logo = page.locator("[data-slot=sidebar] img").first();
   const visible = (await side.count()) > 0 && (await side.isVisible());
   return {
-    bar: await box(bar),
     logo: await box(logo),
     sidebar: visible ? await box(side) : null,
     // The sections, not what is open under the current one.
     links: visible ? (await side.locator("[data-slot=sidebar-menu-button]").allInnerTexts()).map((l) => l.trim()).filter(Boolean) : [],
-    // What the bar holds besides the logo and the menus: an app's name,
-    // a search field.
-    barText: ((await page.locator("[data-slot=app-bar]").first().innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim(),
-    barSearch: await page.locator("[data-slot=app-bar] input").count(),
+    // The palette, as a field in the sidebar's head rather than an input
+    // the page owns.
+    palette: await page.locator("[data-slot=sidebar] button[aria-haspopup=dialog]").count(),
   };
 }
 
