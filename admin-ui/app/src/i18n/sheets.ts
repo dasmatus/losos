@@ -9,6 +9,12 @@ export default defineMessages({
     de: "Eine Datenbank, die Sie als Tabelle bearbeiten, und eine Tabelle, die Sie als SQL abfragen.",
   },
   "sheets.new": { en: "New workbook", sk: "Nový zošit", de: "Neues Arbeitsbuch" },
+  "sheets.untitled": { en: "Untitled workbook", sk: "Zošit bez názvu", de: "Unbenanntes Arbeitsbuch" },
+  "sheets.newFailed": {
+    en: "Couldn't make the workbook",
+    sk: "Zošit sa nepodarilo vytvoriť",
+    de: "Das Arbeitsbuch konnte nicht angelegt werden",
+  },
   "sheets.importExcel": {
     en: "Import Excel",
     sk: "Importovať Excel",

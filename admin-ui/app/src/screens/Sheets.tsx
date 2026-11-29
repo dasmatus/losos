@@ -15,6 +15,7 @@
  */
 
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -42,16 +43,13 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { loadMdx, renderMdx } from "@/mdx/wasm";
 import { PaneHeader } from "@/screens/settings/rows";
+import { createWorkbook, type Workbook } from "@/sheets/api";
 import { formulaSql, formulaValue } from "@/sheets/wasm";
 
 const API = "/sheets/api";
 const KINDS = ["text", "number", "boolean", "date", "formula", "mdx"] as const;
 type Kind = (typeof KINDS)[number];
 
-interface Workbook {
-  id: string;
-  name: string;
-}
 interface Field {
   id: string;
   name: string;
@@ -141,8 +139,10 @@ function MdxCell({ source }: { source: string }) {
 export default function Sheets() {
   const t = useT();
   const titleId = React.useId();
+  const [search] = useSearchParams();
   const [workbooks, setWorkbooks] = React.useState<Workbook[] | null>(null);
-  const [selected, setSelected] = React.useState<string | null>(null);
+  // The files bar's New workbook lands here with the id the API just made.
+  const [selected, setSelected] = React.useState<string | null>(search.get("workbook"));
   const [sheets, setSheets] = React.useState<SheetInfo[]>([]);
   const [activeSheet, setActiveSheet] = React.useState<string | null>(null);
   const [rows, setRows] = React.useState<GridRow[]>([]);
@@ -193,7 +193,10 @@ export default function Sheets() {
     let live = true;
     void refreshWorkbooks()
       .then((list) => {
-        if (live && list.length > 0 && selected === null) setSelected(list[0]?.id ?? null);
+        if (!live) return;
+        // Keep the workbook named in the URL; a stale id falls back to the first.
+        if (selected !== null && list.some((b) => b.id === selected)) return;
+        setSelected(list[0]?.id ?? null);
       })
       .catch((e: unknown) => {
         if (live) setError(String(e));
@@ -334,12 +337,9 @@ export default function Sheets() {
     });
   };
 
-  const createWorkbook = (name: string) =>
+  const newWorkbook = (name: string) =>
     act(async () => {
-      const made = await api<Workbook>("/workbooks", {
-        method: "POST",
-        body: JSON.stringify({ name }),
-      });
+      const made = await createWorkbook(name);
       setNewName("");
       await refreshWorkbooks();
       setSelected(made.id);
@@ -819,7 +819,7 @@ export default function Sheets() {
             if (newName.trim() === "" || busy) return;
             const name = newName;
             setNewBook(false);
-            void createWorkbook(name);
+            void newWorkbook(name);
           }}
         >
           <DialogHeader>

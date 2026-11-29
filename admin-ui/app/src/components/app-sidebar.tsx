@@ -9,7 +9,6 @@ import {
   Image01Icon,
   LaptopPhoneSyncIcon,
   NoteIcon,
-  Table01Icon,
   StarIcon,
   UserSharingIcon,
   Doc01Icon,
@@ -96,6 +95,9 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  *     Calendar
  *     plan.pdf
  *
+ * LosOS Sheets has no entry here: a workbook is made in LosOS Cloud's files
+ * bar, beside New document and New presentation, and opens at /sheets.
+ *
  * The pins are the owner's, kept on the box (lib/pins.ts); each opens in
  * its own app, and the pencil opens the dialog that adds, orders and
  * removes them (components/pins-dialog.tsx). The palette finds them too.
@@ -156,7 +158,6 @@ const TREE: readonly Entry[] = [
   },
   { kind: "link", key: "apps", to: "/apps", label: "shell.nav.apps", icon: LayoutGridIcon, pane: "apps" },
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: Doc01Icon },
-  { kind: "link", key: "sheets", to: "/sheets", label: "sheets.title", icon: Table01Icon },
   {
     kind: "link",
     key: "cloud",

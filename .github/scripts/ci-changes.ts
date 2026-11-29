@@ -116,6 +116,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
     "backend/mdx/*",
+    "backend/sheets-core/*",
     "modules/options.nix",
     "nix/options-doc.nix",
     "nix/tests/admin-ui.nix",

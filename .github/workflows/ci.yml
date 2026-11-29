@@ -306,6 +306,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml --check
             cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
+            cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml --check
             cargo fmt --manifest-path edge/registrar/Cargo.toml --check
             cargo fmt --manifest-path edge/vercel/Cargo.toml --check
@@ -1349,6 +1350,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml
             cargo fmt --manifest-path backend/edge-path/Cargo.toml
             cargo fmt --manifest-path backend/mdx/Cargo.toml
+            cargo fmt --manifest-path backend/sheets-core/Cargo.toml
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml

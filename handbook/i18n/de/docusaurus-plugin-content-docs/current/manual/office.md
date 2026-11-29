@@ -91,7 +91,8 @@ dem Namen *Unbenanntes Dokument* oder *Unbenannte Präsentation* an und
 öffnen sie in LosOS Office. Klick oben auf den Namen, um ihn zu ändern.
 Markdown-Dateien gehören LosOS selbst, sie öffnen sich also auch, wenn
 Collabora aus ist, und jede `.md`-Datei bietet im Rechtsklickmenü **In
-LosOS Office öffnen** an.
+LosOS Office öffnen** an. **Neues Arbeitsbuch** in derselben Leiste öffnet ein
+Arbeitsbuch in LosOS Sheets.
 
 Die Leiste über dem Text hat einen Knopf für alles, was Markdown schreiben
 kann, in der Form, die GitHub und Obsidian beide lesen: Überschriften,

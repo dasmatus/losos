@@ -82,7 +82,8 @@ a Markdown file in the folder you are in, named *Untitled document* or
 *Untitled presentation*, and open it in LosOS Office. Click the name at the
 top to change it. Markdown files are LosOS's own, so they open whether
 Collabora is on or not, and any `.md` file offers **Open in LosOS Office**
-in its right-click menu.
+in its right-click menu. The same bar's **New workbook** opens a workbook in
+LosOS Sheets.
 
 The bar above the text has a button for everything Markdown can write, in
 the form GitHub and Obsidian both read: headings, bold, italic,

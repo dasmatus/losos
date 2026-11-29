@@ -32,6 +32,11 @@ export default defineMessages({
   "palette.group.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "palette.group.apps": { en: "Apps", sk: "Aplikácie", de: "Apps" },
   "palette.group.files": { en: "Files in LosOS Cloud", sk: "Súbory v LosOS Cloud", de: "Dateien in LosOS Cloud" },
+  "palette.group.workbooks": {
+    en: "Workbooks in LosOS Sheets",
+    sk: "Zošity v LosOS Sheets",
+    de: "Arbeitsbücher in LosOS Sheets",
+  },
   "palette.group.repos": {
     en: "Repositories in LosOS Git",
     sk: "Repozitáre v LosOS Git",
@@ -60,6 +65,12 @@ export default defineMessages({
     en: "LosOS Cloud did not answer.",
     sk: "LosOS Cloud neodpovedal.",
     de: "LosOS Cloud hat nicht geantwortet.",
+  },
+  "palette.workbooks.looking": { en: "Looking in LosOS Sheets", sk: "Hľadám v LosOS Sheets", de: "Suche in LosOS Sheets" },
+  "palette.workbooks.failed": {
+    en: "LosOS Sheets did not answer.",
+    sk: "LosOS Sheets neodpovedal.",
+    de: "LosOS Sheets hat nicht geantwortet.",
   },
   "palette.issues.looking": { en: "Looking for issues", sk: "Hľadám úlohy", de: "Suche nach Issues" },
   "palette.issues.failed": {

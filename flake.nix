@@ -90,8 +90,9 @@
     in
     {
       # Flake packages: losos-ctl (the Rust lososd daemon + losos-ctl facade),
-      # losos-registrar (the master-proxy edge) and losos-admin-ui (the static
-      # admin SPA). See nix/packages.nix.
+      # losos-registrar (the master-proxy edge), losos-admin-ui (the static
+      # admin SPA) and the pinned wasm packages the pages import. See
+      # nix/packages.nix.
       packages.${system} =
         import ./nix/packages.nix {
           inherit pkgs version;

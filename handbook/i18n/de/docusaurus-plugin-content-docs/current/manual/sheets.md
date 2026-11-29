@@ -6,9 +6,12 @@ slug: /manual/sheets
 
 # LosOS Sheets
 
-LosOS Sheets ist eine Tabelle, die zugleich eine Datenbank ist. Öffnen Sie
-**Sheets** in der Seitenleiste unter `https://<Adresse>/sheets`. Das Raster,
-das Sie bearbeiten, und das SQL, das Sie abfragen, sind zwei Ansichten
+LosOS Sheets ist eine Tabelle, die zugleich eine Datenbank ist. Wählen Sie in
+der Dateileiste von LosOS Cloud unter `https://<Adresse>/cloud/files` die
+Option **Neues Arbeitsbuch**; es öffnet sich unter `/sheets` mit dem neuen
+Arbeitsbuch ausgewählt. Die Suche der Box findet LosOS Sheets und Ihre
+Arbeitsbücher nach Namen. Das Raster, das Sie bearbeiten, und das SQL, das Sie
+abfragen, sind zwei Ansichten
 derselben Datei: eine Rasteränderung ist ein Datenbankschreibvorgang, und
 eine Änderung über SQL oder die Datei erscheint beim nächsten Laden im
 Raster.

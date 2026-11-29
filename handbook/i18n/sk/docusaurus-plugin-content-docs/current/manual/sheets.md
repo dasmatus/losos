@@ -6,9 +6,11 @@ slug: /manual/sheets
 
 # LosOS Sheets
 
-LosOS Sheets je tabuľka, ktorá je zároveň databázou. Otvorte **Sheets** v
-bočnom paneli na `https://<adresa>/sheets`. Tabuľka, ktorú upravujete, a SQL,
-ktorý dopytujete, sú dva pohľady na ten istý súbor: úprava v tabuľke je zápis
+LosOS Sheets je tabuľka, ktorá je zároveň databázou. V lište súborov LosOS
+Cloudu na `https://<adresa>/cloud/files` vyberte **Nový zošit**; otvorí sa na
+`/sheets` s novým zošitom vybratým. Vyhľadávanie v boxe nájde LosOS Sheets a
+vaše zošity podľa mena. Tabuľka, ktorú upravujete, a SQL, ktorý dopytujete, sú
+dva pohľady na ten istý súbor: úprava v tabuľke je zápis
 do databázy a zmena cez SQL alebo súbor sa v tabuľke ukáže pri ďalšom načítaní.
 
 ## Zošity, listy a stĺpce

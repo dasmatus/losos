@@ -5,6 +5,7 @@ import {
   ArrowRight01Icon,
   CloudUploadIcon,
   FileAddIcon,
+  FileSpreadsheetIcon,
   FolderAddIcon,
   FolderUploadIcon,
   PresentationBarChart01Icon,
@@ -17,6 +18,7 @@ import { Spinner } from "@/components/ui/progress";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { createWorkbook } from "@/sheets/api";
 import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
@@ -132,7 +134,8 @@ export function FilesView() {
   const entries = loaded.state === "ready" ? sortEntries(loaded.entries, sort.key, sort.up) : [];
   const picked = entries.filter((e) => selected.has(e.path));
 
-  // A new document or presentation opens in LosOS Office at once.
+  // A new document or presentation opens in LosOS Office at once; a workbook
+  // opens in LosOS Sheets, with the id the API made selecting it there.
   const [making, setMaking] = React.useState(false);
   const newDocument = (kind: Kind) => {
     setMaking(true);
@@ -151,6 +154,17 @@ export function FilesView() {
       (err: unknown) => {
         setMaking(false);
         failed(kind === "paper" ? t("office.md.newDocFailed") : t("office.md.newDeckFailed"), err);
+      },
+    );
+  };
+
+  const newWorkbook = () => {
+    setMaking(true);
+    createWorkbook(t("sheets.untitled")).then(
+      (book) => window.location.assign(`/sheets?workbook=${encodeURIComponent(book.id)}`),
+      (err: unknown) => {
+        setMaking(false);
+        failed(t("sheets.newFailed"), err);
       },
     );
   };
@@ -199,6 +213,10 @@ export function FilesView() {
           <Button size="sm" variant="secondary" onClick={() => newDocument("slides")} disabled={making} data-new="slides">
             <HugeiconsIcon icon={PresentationBarChart01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newDeck")}</span>
+          </Button>
+          <Button size="sm" variant="secondary" onClick={newWorkbook} disabled={making} data-new="workbook">
+            <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("sheets.new")}</span>
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
             <HugeiconsIcon icon={FolderAddIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

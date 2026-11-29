@@ -70,6 +70,9 @@
 #   losos-mdx-wasm — losos-mdx (backend/mdx/), MDX and Markdown to sanitized
 #                HTML, as the wasm-bindgen package Notes and LosOS Office
 #                import, so the browser renders with the box's own code.
+#   losos-sheets-wasm — losos-sheets-core (backend/sheets-core/), the formula
+#                engine as a wasm-bindgen package LosOS Sheets imports, so
+#                the browser previews a formula with the box's own code.
 #   losos-sign-iso — signs the installer ISO's UEFI loader in place with the
 #                Secure Boot db key, after `nix build`, so the key never
 #                enters a store (modules/secure-boot.nix, nix/sign-iso.ts).
