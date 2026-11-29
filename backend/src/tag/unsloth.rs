@@ -208,7 +208,8 @@ impl Unsloth {
             .ok_or_else(|| "no stream from Unsloth".to_string())?;
         let reader = BufReader::new(stdout);
         let mut round = Reply::default();
-        say("is thinking");
+        // `take()` already posted the opening "is thinking" line; repeating
+        // it here would leave the room with two status lines on one ask.
         let mut thinking_open = false;
         for line in reader.lines() {
             let line = line.map_err(|e| format!("reading the Unsloth stream: {e}"))?;
