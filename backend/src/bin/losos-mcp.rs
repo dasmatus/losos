@@ -38,8 +38,8 @@
 //!
 //! # Where the writes end
 //!
-//! The tag's objects (levels administrator-only, areas, assistants,
-//! skills, clearances, stopping an ask) and nothing else: the boxes'
+//! The tag's objects (areas, bots, skills, clearances, stopping an ask)
+//! and nothing else: the boxes'
 //! files, mail and git stay read-only here, since writes there go
 //! through the applications people can see and undo. `losos.tag.harness`
 //! adapters that want more reach run as the person, not as this server.
@@ -89,23 +89,22 @@ fn tools() -> &'static [Tool] {
         vec![
             Tool { name: "box_status", route: "GET /api/status", description: "How this box is going, one page: state, sharing, the mesh, health, and validation with a digest of what the box answered.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "me", route: "GET /api/me", description: "Who this token is on the box, and the sections it may read.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
-            Tool { name: "cloud_search", route: "GET /api/search?q=$q", description: "Search everything the person may read on this box: files in LosOS Cloud, LosOS Git code on default branches, their mail, the rooms of chat — graded by the box's confidentiality levels, so a hit above the caller's clearance never comes back.", schema: json!({ "type": "object", "properties": { "q": { "type": "string", "maxLength": 128 } }, "required": ["q"] }), method: "GET", kind: Kind::Read, verify: &[] },
+            Tool { name: "cloud_search", route: "GET /api/search?q=$q", description: "Search everything the person may read on this box: files in LosOS Cloud, LosOS Git code on default branches, their mail, the rooms of chat — graded by the box's visibilities, so a hit above the caller's clearance never comes back.", schema: json!({ "type": "object", "properties": { "q": { "type": "string", "maxLength": 128 } }, "required": ["q"] }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "cloud_files", route: "GET /api/cloud/files?q=$q", description: "Files and folders in the signed-in person's LosOS Cloud, by name.", schema: json!({ "type": "object", "properties": { "q": { "type": "string", "maxLength": 128 } } }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "git_repos", route: "GET /api/git/repos?q=$q", description: "LosOS Git repositories, with the visibility and branch of each.", schema: json!({ "type": "object", "properties": { "q": { "type": "string", "maxLength": 128 } } }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "git_text", route: "GET /api/git/text?q=$q", description: "Lines matched on the default branch of every repository; graded like cloud_search.", schema: json!({ "type": "object", "properties": { "q": { "type": "string", "maxLength": 128 } }, "required": ["q"] }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "mail_mailboxes", route: "GET /api/mail", description: "The signed-in person's folders in LosOS Mail.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "mail_search", route: "GET /api/mail/messages?mailbox=$mailbox&q=$q", description: "Search one mailbox (its id from mail_mailboxes) by subject and sender; the unread stays unread for the asker's own read.", schema: json!({ "type": "object", "properties": { "mailbox": { "type": "string", "maxLength": 128 }, "q": { "type": "string", "maxLength": 128 } }, "required": ["mailbox"] }), method: "GET", kind: Kind::Read, verify: &[] },
-            Tool { name: "tag_view", route: "GET /api/tag", description: "LosOS Tag: the levels, areas, assistants and skills, the asks on the queue, and the past conversations.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
+            Tool { name: "tag_view", route: "GET /api/tag", description: "LosOS Tag: the three visibilities, areas, bots and skills, the asks on the queue, and the past conversations.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "tag_ask", route: "POST /api/tag/ask", description: "Ask LosOS Tag one question in the background: unified search grounds the answer on the box, the ask runs at the assistant's own clearance. The validation carries the ask's own id and its queue state.", schema: json!({ "type": "object", "properties": { "question": { "type": "string", "maxLength": 2000 }, "assistant": { "type": "string", "maxLength": 64 }, "room": { "type": "string", "maxLength": 255 }, "skills": { "type": "array", "items": { "type": "string" }, "maxItems": 8 } }, "required": ["question"] }), method: "POST", kind: Kind::Write, verify: &["id"] },
             Tool { name: "statistics", route: "GET /api/statistics", description: "Traffic counts per app (Traefik's meter, one minute ring).", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "apps_list", route: "GET /api/apps", description: "The catalogue as this box carries it, and what is installed.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "logs_recent", route: "GET /api/logs?spread=true", description: "The journal's recent lines, redacted: which units the box writes.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
             Tool { name: "problems_list", route: "GET /api/problems", description: "What the box noticed going wrong, newest first. Read-only: a problem is the operator's to read.", schema: json!({ "type": "object" }), method: "GET", kind: Kind::Read, verify: &[] },
-            Tool { name: "tag_level", route: "POST /api/tag/levels", description: "Add or replace one confidentiality level. Administrator only. The validation carries the level as the box now ranks it.", schema: json!({ "type": "object", "properties": { "name": { "type": "string", "maxLength": 48 }, "description": { "type": "string", "maxLength": 200 } }, "required": ["name"] }), method: "POST", kind: Kind::Write, verify: &["name"] },
-            Tool { name: "tag_area", route: "POST /api/tag/areas", description: "Grade one piece of the box's data with a level. A person grades their own; an administrator grades anyone's, `owner` naming them. The validation carries the area as the box now carries it.", schema: json!({ "type": "object", "properties": { "kind": { "type": "string", "maxLength": 16 }, "ref": { "type": "string", "maxLength": 255 }, "level": { "type": "string", "maxLength": 48 }, "owner": { "type": "string", "maxLength": 64 } }, "required": ["kind", "ref", "level"] }), method: "POST", kind: Kind::Write, verify: &["kind", "ref"] },
-            Tool { name: "tag_assistant", route: "POST /api/tag/assistants", description: "Add or replace one assistant (persona, clearance). A person shapes their own; the box's own only an administrator. The validation carries the assistant as the box now carries it.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 }, "display": { "type": "string", "maxLength": 64 }, "prompt": { "type": "string", "maxLength": 2000 }, "clearance": { "type": "string", "maxLength": 48 }, "enabled": { "type": "boolean" } }, "required": ["slug", "display", "clearance"] }), method: "POST", kind: Kind::Write, verify: &["slug"] },
+            Tool { name: "tag_area", route: "POST /api/tag/areas", description: "Grade one piece of the box's data with one of Git's three visibilities. A person grades their own; an administrator grades anyone's, `owner` naming them. The validation carries the area as the box now carries it.", schema: json!({ "type": "object", "properties": { "kind": { "type": "string", "maxLength": 16 }, "ref": { "type": "string", "maxLength": 255 }, "level": { "type": "string", "enum": ["private", "internal", "public"] }, "owner": { "type": "string", "maxLength": 64 } }, "required": ["kind", "ref", "level"] }), method: "POST", kind: Kind::Write, verify: &["kind", "ref"] },
+            Tool { name: "tag_assistant", route: "POST /api/tag/assistants", description: "Add or replace one bot (name, colour, mascot, visibility). A person shapes their own; the box's own only an administrator. The validation carries the bot as the box now carries it.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 }, "display": { "type": "string", "maxLength": 64 }, "prompt": { "type": "string", "maxLength": 2000 }, "clearance": { "type": "string", "enum": ["private", "internal", "public"] }, "color": { "type": "string", "maxLength": 16 }, "icon": { "type": "string", "maxLength": 16 }, "enabled": { "type": "boolean" } }, "required": ["slug", "display", "clearance"] }), method: "POST", kind: Kind::Write, verify: &["slug"] },
             Tool { name: "tag_skill", route: "POST /api/tag/skills", description: "Add or replace one skill: instructions an ask carries. The seeded LosOS ones are read-only but for an administrator. The validation carries the skill as the box now carries it.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 }, "display": { "type": "string", "maxLength": 64 }, "prompt": { "type": "string", "maxLength": 2000 } }, "required": ["slug", "display", "prompt"] }), method: "POST", kind: Kind::Write, verify: &["slug"] },
-            Tool { name: "tag_clearance", route: "POST /api/tag/clearance", description: "Set the person's own clearance: what their companion and their own asks read at. The validation carries the clearance as the box now carries it.", schema: json!({ "type": "object", "properties": { "level": { "type": "string", "maxLength": 48 } }, "required": ["level"] }), method: "POST", kind: Kind::Write, verify: &["level"] },
+            Tool { name: "tag_clearance", route: "POST /api/tag/clearance", description: "Set the person's own clearance to one of Git's three visibilities: what their companion and their own asks read at. The validation carries the clearance as the box now carries it.", schema: json!({ "type": "object", "properties": { "level": { "type": "string", "enum": ["private", "internal", "public"] } }, "required": ["level"] }), method: "POST", kind: Kind::Write, verify: &["level"] },
             Tool { name: "tag_stop", route: "DELETE /api/tag/asks/$id", description: "Stop one ask: the caller's own, an administrator's anything. The validation carries the ask's own state after the stop.", schema: json!({ "type": "object", "properties": { "id": { "type": "string", "maxLength": 24, "minLength": 24 } }, "required": ["id"] }), method: "DELETE", kind: Kind::Write, verify: &["id"] },
         ]
     })
@@ -262,20 +261,6 @@ fn verify_document(tool: &Tool, args: &Value, state: &Value, raw: &Value) -> (Va
                 ),
             }
         }
-        // tag_level: the levels as the box now ranks them.
-        "tag_level" => {
-            let want = raw
-                .get("levels")
-                .and_then(Value::as_array)
-                .and_then(|levels| {
-                    levels.iter().find(|l| {
-                        l.get("name") == args.get(verify_name(tool, 0)).or_else(|| args.get("name"))
-                    })
-                })
-                .cloned();
-            let level = want.unwrap_or_else(|| json!({}));
-            (level.clone(), digest(&level), level.get("name").is_some())
-        }
         "tag_area" | "tag_assistant" | "tag_skill" | "tag_clearance" => {
             let at = match tool.name {
                 "tag_area" => "areas",
@@ -296,13 +281,6 @@ fn verify_document(tool: &Tool, args: &Value, state: &Value, raw: &Value) -> (Va
         }
         _ => (serde_json::json!({}), digest(&json!({})), false),
     }
-}
-
-fn verify_name(tool: &Tool, at: usize) -> String {
-    tool.verify
-        .get(at)
-        .map(|name| (*name).to_string())
-        .unwrap_or_default()
 }
 
 /// Call one tool by name, and put its answer and its validation into one
@@ -482,7 +460,6 @@ mod tests {
             "apps_list",
             "logs_recent",
             "problems_list",
-            "tag_level",
             "tag_area",
             "tag_assistant",
             "tag_skill",

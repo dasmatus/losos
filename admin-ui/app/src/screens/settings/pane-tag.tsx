@@ -1,45 +1,135 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import {
+  BoltIcon,
+  BookOpen01Icon,
+  BotIcon,
+  BrainIcon,
+  Cancel01Icon,
+  HeartIcon,
+  Leaf01Icon,
+  MoonIcon,
+  PencilEdit02Icon,
+  PlusSignIcon,
+  Robot01Icon,
+  Shield01Icon,
+  SparklesIcon,
+  StarIcon,
+  Sun01Icon,
+} from "@hugeicons/core-free-icons";
 import {
   ApiError,
+  canUse,
+  DEFAULT_TAG_BOT_COLOR,
+  DEFAULT_TAG_BOT_ICON,
   deleteTagSkill,
-  type TagAssistant,
-  type TagSkill,
-  type TagView,
   getTag,
-  putTagArea,
   putTagAssistant,
   putTagClearance,
-  putTagLevel,
   putTagSkill,
+  TAG_BOT_COLORS,
+  TAG_BOT_ICONS,
+  type TagAssistant,
+  type TagBotColor,
+  type TagBotIcon,
+  type TagSkill,
+  type TagView,
+  type Visibility,
 } from "@/lib/api";
+import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "@/components/ui/toast";
+import { VisibilityBadge, VisibilityField } from "@/components/visibility";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { toast } from "@/components/ui/toast";
 import { unslothModelsByTps, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
+import { cn } from "@/lib/utils";
+import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 
-/* LosOS Tag (backend/src/tag.rs): the assistants people tag in LosOS
- * Chat, and box they are allowed to read — the levels, the areas that
- * grade the box's data with them, and the skills an ask can use.
- *
- * Everyone's own is on one pane: a person shapes their own assistants and
- * skills, an administrator adds the levels and grades anyone's. Editing,
- * every list: a row adds, a form saves, nothing applies at once — each
- * request is its own, so nothing here shares the one form draft.
- */
-
-import { canUse } from "@/lib/api";
+/* LosOS Tag (backend/src/tag.rs): the bots people tag in LosOS Chat and the
+ * visibility at which each may read. Visibility is Git's three-word scale —
+ * private, internal, public — shared through components/visibility.tsx, never
+ * a free-text level. The pane is a list of bots; one compact dialog makes a
+ * new bot or edits an existing one. Skills and asks stay where they were. */
 
 type Loading = { kind: "loading" } | { kind: "ready"; view: TagView } | { kind: "failed"; message: string };
 
-/** The kinds an area grades, in the same words the backend carries. */
-const KINDS = ["cloud", "git", "chat", "mail", "logs"] as const;
+/** One icon per mascot in backend's `BOT_ICONS`, in the same order. */
+const ICONS: Record<TagBotIcon, IconSvgElement> = {
+  star: StarIcon,
+  sparkles: SparklesIcon,
+  bot: BotIcon,
+  brain: BrainIcon,
+  robot: Robot01Icon,
+  heart: HeartIcon,
+  leaf: Leaf01Icon,
+  sun: Sun01Icon,
+  moon: MoonIcon,
+  bolt: BoltIcon,
+  book: BookOpen01Icon,
+  shield: Shield01Icon,
+};
+
+/** Swatches mirror `BOT_COLORS` in backend/src/tag.rs. Static classes so the
+ *  CSP's style-src never has to allow an inline style attribute. */
+const COLOR_BG: Record<TagBotColor, string> = {
+  black: "bg-[#262b31]",
+  brown: "bg-[#8a5a3b]",
+  red: "bg-[#b8443f]",
+  orange: "bg-[#d4772c]",
+  amber: "bg-[#c69a24]",
+  green: "bg-[#2e7357]",
+  teal: "bg-[#0e6e7d]",
+  blue: "bg-[#2f5f9e]",
+  purple: "bg-[#6a4c9c]",
+  pink: "bg-[#c05f86]",
+  grey: "bg-[#7b8793]",
+};
+
+/** Git's three labels are reused as they are; only the explanation is
+ *  adapted from Git's push/clone to what a reader does. */
+const TAG_VISIBILITY_HINTS: Record<Visibility, MessageKey> = {
+  private: "tag.visibility.privateHint",
+  internal: "tag.visibility.internalHint",
+  public: "tag.visibility.publicHint",
+};
+
+function colorOf(value: string | undefined): TagBotColor {
+  return TAG_BOT_COLORS.find((color) => color === value) ?? DEFAULT_TAG_BOT_COLOR;
+}
+
+function iconOf(value: string | undefined): TagBotIcon {
+  return TAG_BOT_ICONS.find((icon) => icon === value) ?? DEFAULT_TAG_BOT_ICON;
+}
+
+/** A bot's mascot on its colour, as a compact avatar. */
+function BotAvatar({ bot, className }: { bot: TagAssistant; className?: string }) {
+  const color = colorOf(bot.color);
+  const icon = iconOf(bot.icon);
+  return (
+    <span
+      className={cn("inline-grid size-9 shrink-0 place-items-center rounded-full text-white", COLOR_BG[color], className)}
+      data-bot-color={color}
+      data-bot-icon={icon}
+      aria-hidden="true"
+    >
+      <HugeiconsIcon icon={ICONS[icon]} size={18} strokeWidth={1.8} color="currentColor" />
+    </span>
+  );
+}
 
 export function TagPane({ locked }: { locked: boolean }) {
   const t = useT();
@@ -83,10 +173,11 @@ export function TagPane({ locked }: { locked: boolean }) {
       </PaneSection>
     );
   }
-  return (
-    <TagEditor view={state.view} onSaved={() => setReload((n) => n + 1)} locked={locked} />
-  );
+  return <TagEditor view={state.view} onSaved={() => setReload((n) => n + 1)} locked={locked} />;
 }
+
+type Request = () => Promise<{ ok: true }>;
+type Save = (request: Request) => Promise<boolean>;
 
 interface TagEditorProps {
   view: TagView;
@@ -95,275 +186,305 @@ interface TagEditorProps {
 }
 
 function TagEditor({ view, onSaved, locked }: TagEditorProps) {
-  const busy = React.useRef(false);
-  const save = async (
-    request: () => Promise<{ ok: true }>,
-    then: "clear" | "reload",
-    form: React.RefObject<HTMLFormElement | null>,
-  ): Promise<void> => {
-    if (busy.current) return;
-    busy.current = true;
+  const [editing, setEditing] = React.useState<TagAssistant | "new" | null>(null);
+
+  /* One request is one save: the dialog and every row reload the whole tag
+   * afterwards so the list and the person's clearance agree with the file. */
+  const save: Save = async (request) => {
     try {
       await request();
-      if (then === "clear") form.current?.reset();
       onSaved();
+      return true;
     } catch (error) {
       toast.status(error instanceof ApiError ? error.message : String(error));
-    } finally {
-      busy.current = false;
+      return false;
     }
   };
+
   return (
     <PaneSection>
+      <BotsSection view={view} locked={locked} save={save} onEdit={setEditing} />
       <ClearanceSection view={view} locked={locked} save={save} />
-      <LevelsSection view={view} locked={locked} save={save} />
-      <AreasSection view={view} locked={locked} save={save} />
-      <AssistantsSection view={view} locked={locked} save={save} />
       <SkillsSection view={view} locked={locked} save={save} />
       <AsksSection view={view} />
+      {editing !== null && (
+        <BotDialog
+          bot={editing === "new" ? null : editing}
+          taken={new Set(view.assistants.map((bot) => bot.slug))}
+          locked={locked}
+          save={save}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            onSaved();
+          }}
+        />
+      )}
     </PaneSection>
   );
 }
 
-type Request = () => Promise<{ ok: true }>;
-type Save = (request: Request, then: "clear" | "reload", form: React.RefObject<HTMLFormElement | null>) => Promise<void>;
-
-/** A person's own clearance: what their companion reads at. */
-function ClearanceSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
+/** The bot list. Creating and editing both open the same compact dialog. */
+function BotsSection({
+  view,
+  locked,
+  save,
+  onEdit,
+}: {
+  view: TagView;
+  locked: boolean;
+  save: Save;
+  onEdit: (bot: TagAssistant | "new") => void;
+}) {
   const t = useT();
-  const [level, setLevel] = React.useState(view.clearance);
   return (
-    <Group>
-      <GroupTitle>{t("tag.clearance.title")}</GroupTitle>
-      <GroupCaption>{t("tag.clearance.summary")}</GroupCaption>
-      <Row last>
-        <RowText title={t("tag.clearance.row")} />
-        <RowValue>
-          <NativeSelect
-            aria-label={t("tag.clearance.row")}
-            className="w-fit"
-            value={level}
-            disabled={locked}
-            onChange={(event) => {
-              const next = event.target.value;
-              setLevel(next);
-              void save(() => putTagClearance(next), "reload", React.createRef());
-            }}
-          >
-            {view.levels.map((one) => (
-              <NativeSelectOption key={one.name} value={one.name}>
-                {one.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </RowValue>
-      </Row>
-    </Group>
-  );
-}
-
-/** The box's levels: ranked, most public first. An administrator adds
- *  them; they are the box's words, not one person's. */
-function LevelsSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
-  const t = useT();
-  const form = React.useRef<HTMLFormElement>(null);
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const addable = name.trim() !== "" && !locked;
-  return (
-    <Group>
-      <GroupTitle>{t("tag.levels.title")}</GroupTitle>
-      <GroupCaption>{t("tag.levels.summary")}</GroupCaption>
-      <ul>
-        {view.levels.map((level, index) => (
-          <Row key={level.name} last={index === view.levels.length - 1}>
-            <RowText title={level.name} detail={level.description ?? undefined} />
-            <RowValue>
-              <Badge variant="outline">
-                {index === 0
-                  ? t("tag.levels.leastPrivate")
-                  : t("tag.levels.rank", { count: index })}
-              </Badge>
-            </RowValue>
-          </Row>
-        ))}
-      </ul>
-      <form
-        className="flex flex-wrap items-center gap-2"
-        ref={form}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save(() => putTagLevel({ name: name.trim(), description: description.trim() }), "clear", form);
-        }}
-      >
-        <Input aria-label={t("tag.levels.name")} value={name} onChange={(event) => setName(event.target.value)} placeholder={t("tag.levels.name")} className="w-40" disabled={locked} />
-        <Input aria-label={t("tag.levels.description")} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t("tag.levels.description")} className="min-w-0 flex-1" disabled={locked} />
-        <Button size="sm" type="submit" disabled={!addable}>
-          {t("tag.add")}
+    <>
+      <div className="flex items-center justify-between gap-2 px-1.5">
+        <GroupTitle className="pb-0">{t("tag.bots.title")}</GroupTitle>
+        <Button size="sm" disabled={locked} onClick={() => onEdit("new")}>
+          <HugeiconsIcon icon={PlusSignIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          {t("tag.bots.new")}
         </Button>
-      </form>
-    </Group>
-  );
-}
-
-/** The areas: one piece of the box's data, one level. */
-function AreasSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
-  const t = useT();
-  const form = React.useRef<HTMLFormElement>(null);
-  const [kind, setKind] = React.useState<(typeof KINDS)[number]>("cloud");
-  const [reference, setReference] = React.useState("");
-  const [level, setLevel] = React.useState(view.levels[0]?.name ?? "");
-  const [owner, setOwner] = React.useState("");
-  React.useEffect(() => {
-    if (level === "" && view.levels[0] !== undefined) setLevel(view.levels[0].name);
-  }, [view.levels, level]);
-  const addable = reference.trim() !== "" && level !== "" && !locked;
-  return (
-    <Group>
-      <GroupTitle>{t("tag.areas.title")}</GroupTitle>
-      <GroupCaption>{t("tag.areas.summary")}</GroupCaption>
-      <ul>
-        {view.areas.length === 0 && (
+      </div>
+      <Group>
+        {view.assistants.length === 0 && (
           <Row last>
-            <RowText title={t("tag.areas.empty")} />
+            <RowText title={t("tag.bots.empty")} />
           </Row>
         )}
-        {view.areas.map((area, index) => (
-          <Row key={`${area.kind} ${area.ref}`} last={index === view.areas.length - 1}>
-            <RowText title={`${area.kind}: ${area.ref}`} detail={`${area.owner} — ${area.level}`} />
-          </Row>
+        {view.assistants.map((bot, index) => (
+          <BotRow key={bot.slug} bot={bot} last={index === view.assistants.length - 1} locked={locked} save={save} onEdit={onEdit} />
         ))}
-      </ul>
-      <form
-        className="flex flex-wrap items-center gap-2"
-        ref={form}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save(() => putTagArea({ kind, ref: reference.trim(), level, owner: owner.trim() || "everyone" }), "reload", form);
-        }}
-      >
-        <NativeSelect aria-label={t("tag.areas.kind")} value={kind} onChange={(event) => setKind(event.target.value as (typeof KINDS)[number])} disabled={locked}>
-          {KINDS.map((one) => (
-            <NativeSelectOption key={one} value={one}>
-              {one}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <Input aria-label={t("tag.areas.ref")} value={reference} onChange={(event) => setReference(event.target.value)} placeholder={t("tag.areas.ref")} className="min-w-0 flex-1" disabled={locked} />
-        <Input aria-label={t("tag.areas.owner")} value={owner} onChange={(event) => setOwner(event.target.value)} placeholder={t("tag.areas.owner")} className="w-36" disabled={locked} />
-        <NativeSelect aria-label={t("tag.areas.level")} value={level} onChange={(event) => setLevel(event.target.value)} disabled={locked}>
-          {view.levels.map((one) => (
-            <NativeSelectOption key={one.name} value={one.name}>
-              {one.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <Button size="sm" type="submit" disabled={!addable}>
-          {t("tag.add")}
-        </Button>
-      </form>
-    </Group>
+      </Group>
+      <GroupCaption>{t("tag.bots.summary")}</GroupCaption>
+    </>
   );
 }
 
-/** The assistants: the built-in one, and anyone's own beside it. */
-function AssistantsSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
+function BotRow({
+  bot,
+  last,
+  locked,
+  save,
+  onEdit,
+}: {
+  bot: TagAssistant;
+  last: boolean;
+  locked: boolean;
+  save: Save;
+  onEdit: (bot: TagAssistant) => void;
+}) {
   const t = useT();
-  const form = React.useRef<HTMLFormElement>(null);
-  const [slug, setSlug] = React.useState("");
-  const [display, setDisplay] = React.useState("");
-  const [prompt, setPrompt] = React.useState("");
-  const [clearance, setClearance] = React.useState(view.levels[0]?.name ?? "");
-  const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (clearance === "" && view.levels[0] !== undefined) setClearance(view.levels[0].name);
-  }, [view.levels, clearance]);
-  const addable = slug.trim() !== "" && display.trim() !== "" && clearance !== "" && !locked && !busy;
-  return (
-    <Group>
-      <GroupTitle>{t("tag.assistants.title")}</GroupTitle>
-      <GroupCaption>{t("tag.assistants.summary")}</GroupCaption>
-      <ul>
-        {view.assistants.map((assistant, index) => (
-          <AssistantRow key={assistant.slug} assistant={assistant} last={index === view.assistants.length - 1} save={save} />
-        ))}
-      </ul>
-      <form
-        className="flex flex-col gap-2"
-        ref={form}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          void save(
-            () => putTagAssistant({ slug: slug.trim(), display: display.trim(), prompt: prompt.trim(), clearance }),
-            "clear",
-            form,
-          ).finally(() => setBusy(false));
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label={t("tag.assistants.slug")} value={slug} onChange={(event) => setSlug(event.target.value)} placeholder={t("tag.assistants.slug")} className="w-40" disabled={locked} />
-          <Input aria-label={t("tag.assistants.display")} value={display} onChange={(event) => setDisplay(event.target.value)} placeholder={t("tag.assistants.display")} className="w-48" disabled={locked} />
-          <NativeSelect aria-label={t("tag.assistants.clearance")} value={clearance} onChange={(event) => setClearance(event.target.value)} disabled={locked}>
-            {view.levels.map((one) => (
-              <NativeSelectOption key={one.name} value={one.name}>
-                {one.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <Button size="sm" type="submit" disabled={!addable || busy}>
-            {busy ? <Spinner size={14} /> : t("tag.add")}
-          </Button>
-        </div>
-        <Input aria-label={t("tag.assistants.prompt")} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={t("tag.assistants.prompt")} className="min-w-0 flex-1" disabled={locked} />
-      </form>
-    </Group>
-  );
-}
-
-function AssistantRow({ assistant, last, save }: { assistant: TagAssistant; last: boolean; save: Save }) {
-  const t = useT();
-  const editable = canUse("admin") || assistant.owner !== "everyone";
+  const editable = !locked && (canUse("admin") || bot.owner !== "everyone");
   return (
     <Row last={last}>
-      <RowText title={assistant.display} detail={`@${assistant.slug} — ${assistant.clearance}${assistant.prompt !== "" ? ` — ${assistant.prompt}` : ""}`} />
+      <BotAvatar bot={bot} />
+      <RowText title={bot.display} detail={`@${bot.slug}${bot.prompt !== "" ? ` — ${bot.prompt}` : ""}`} />
       <RowValue>
-        {editable ? (
-          <NativeSelect
-            aria-label={t("tag.assistants.model")}
-            value={assistant.model ?? ""}
-            onChange={(event) => void save(() => putTagAssistant({ ...assistant, model: event.target.value }), "reload", React.createRef())}
-          >
-            <NativeSelectOption value="">{t("tag.assistants.modelDefault", { model: DEFAULT_UNSLOTH_MODEL })}</NativeSelectOption>
-            {unslothModelsByTps().map((m) => (
-              <NativeSelectOption key={m.id} value={m.id}>
-                {m.id} · {m.tps.toFixed(1)} {t("tag.assistants.tps")}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        ) : null}
-        <Badge variant={assistant.enabled ? "outline" : "secondary"}>{t(assistant.enabled ? "tag.assistants.on" : "tag.assistants.off")}</Badge>
-        {assistant.enabled ? (
+        <VisibilityBadge visibility={bot.clearance} hint={TAG_VISIBILITY_HINTS[bot.clearance]} />
+        <NativeSelect
+          aria-label={t("tag.assistants.model")}
+          value={bot.model ?? ""}
+          disabled={!editable}
+          onChange={(event) => void save(() => putTagAssistant({ ...bot, model: event.target.value }))}
+        >
+          <NativeSelectOption value="">{t("tag.assistants.modelDefault", { model: DEFAULT_UNSLOTH_MODEL })}</NativeSelectOption>
+          {unslothModelsByTps().map((model) => (
+            <NativeSelectOption key={model.id} value={model.id}>
+              {model.id} · {model.tps.toFixed(1)} {t("tag.assistants.tps")}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <Badge variant={bot.enabled ? "outline" : "secondary"}>{t(bot.enabled ? "tag.assistants.on" : "tag.assistants.off")}</Badge>
+        <Button size="sm" variant="ghost" disabled={!editable} onClick={() => onEdit(bot)}>
+          <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" aria-hidden="true" />
+          {t("tag.bots.edit")}
+        </Button>
+        {bot.enabled && (
           <Button
             size="sm"
             variant="ghost"
-            disabled={assistant.owner === "everyone" && !editable}
-            onClick={() => void save(() => putTagAssistant({ ...assistant, enabled: false }), "reload", React.createRef())}
+            disabled={!editable}
+            onClick={() => void save(() => putTagAssistant({ ...bot, enabled: false }))}
           >
             <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
             {t("tag.assistants.disable")}
           </Button>
-        ) : null}
+        )}
       </RowValue>
     </Row>
+  );
+}
+
+/** A stable slug from the name; an edit keeps its existing one so the chat
+ *  participant and the queue's jobs keep pointing at the same bot. */
+function uniqueSlug(name: string, taken: ReadonlySet<string>, keep?: string): string {
+  if (keep !== undefined) return keep;
+  const base =
+    name
+      .trim()
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 48) || "bot";
+  let slug = base;
+  let n = 2;
+  while (taken.has(slug)) slug = `${base}-${n++}`;
+  return slug;
+}
+
+/** New bot and edit bot: one dialog, no inline form, no terms notice. */
+function BotDialog({
+  bot,
+  taken,
+  locked,
+  save,
+  onClose,
+  onSaved,
+}: {
+  bot: TagAssistant | null;
+  taken: ReadonlySet<string>;
+  locked: boolean;
+  save: Save;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const t = useT();
+  const titleId = React.useId();
+  const bodyId = React.useId();
+  const nameId = React.useId();
+  const [name, setName] = React.useState(bot?.display ?? "");
+  const [color, setColor] = React.useState<TagBotColor>(() => colorOf(bot?.color));
+  const [icon, setIcon] = React.useState<TagBotIcon>(() => iconOf(bot?.icon));
+  const [clearance, setClearance] = React.useState<Visibility>(bot?.clearance ?? "internal");
+  const [busy, setBusy] = React.useState(false);
+  const editing = bot !== null;
+  const slug = React.useMemo(() => uniqueSlug(name, taken, bot?.slug), [name, taken, bot?.slug]);
+  const canSave = name.trim() !== "" && !locked && !busy;
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    if (!canSave) return;
+    setBusy(true);
+    const ok = await save(() =>
+      putTagAssistant({
+        slug,
+        display: name.trim(),
+        prompt: bot?.prompt ?? "",
+        clearance,
+        color,
+        icon,
+        ...(bot !== null && { owner: bot.owner, enabled: bot.enabled, model: bot.model ?? "" }),
+      }),
+    );
+    setBusy(false);
+    if (ok) onSaved();
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      dismissible={!busy}
+      labelledBy={titleId}
+      describedBy={bodyId}
+      dialogClassName="w-[min(24rem,calc(100vw-2rem))]"
+      data-bot-dialog
+    >
+      <form onSubmit={(event) => void submit(event)}>
+        <DialogHeader>
+          <div className="flex items-start justify-between gap-3">
+            <span
+              className={cn("inline-grid size-14 shrink-0 place-items-center rounded-card text-white", COLOR_BG[color])}
+              data-bot-preview
+              data-bot-color={color}
+              data-bot-icon={icon}
+              aria-hidden="true"
+            >
+              <HugeiconsIcon icon={ICONS[icon]} size={28} strokeWidth={1.7} color="currentColor" />
+            </span>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("tag.bots.close")} disabled={busy} onClick={onClose}>
+              <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+          <DialogTitle id={titleId}>{t(editing ? "tag.bots.editTitle" : "tag.bots.newTitle")}</DialogTitle>
+          <DialogDescription id={bodyId}>{t("tag.bots.newBody")}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel htmlFor={nameId}>{t("tag.bots.name")}</FieldLabel>
+            <Input id={nameId} value={name} onChange={(event) => setName(event.target.value)} maxLength={64} required autoFocus />
+          </Field>
+          <Field>
+            <FieldLabel>{t("tag.bots.color")}</FieldLabel>
+            <ToggleGroup
+              variant="outline"
+              value={color}
+              onValueChange={(value) => setColor(value as TagBotColor)}
+              className="w-full flex-wrap justify-start"
+              aria-label={t("tag.bots.color")}
+            >
+              {TAG_BOT_COLORS.map((one) => (
+                <ToggleGroupItem key={one} value={one} className="size-8 rounded-full p-0 data-[state=on]:ring-2 data-[state=on]:ring-accent" data-bot-color={one} aria-label={one}>
+                  <span className={cn("size-5 rounded-full border border-line", COLOR_BG[one])} />
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Field>
+          <Field>
+            <FieldLabel>{t("tag.bots.icon")}</FieldLabel>
+            <ToggleGroup
+              variant="outline"
+              value={icon}
+              onValueChange={(value) => setIcon(value as TagBotIcon)}
+              className="w-full flex-wrap justify-start"
+              aria-label={t("tag.bots.icon")}
+            >
+              {TAG_BOT_ICONS.map((one) => (
+                <ToggleGroupItem key={one} value={one} className="size-9 data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent" data-bot-icon={one} aria-label={one}>
+                  <HugeiconsIcon icon={ICONS[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Field>
+          <VisibilityField value={clearance} onChange={setClearance} disabled={locked} hints={TAG_VISIBILITY_HINTS} />
+        </DialogBody>
+        <DialogFooter className="border-t-0 pt-0">
+          <Button type="submit" className="w-full" disabled={!canSave}>
+            {busy && <Spinner size={14} />}
+            {t(editing ? "tag.bots.save" : "tag.bots.create")}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  );
+}
+
+/** What the person's own companion reads as them, in Git's three words. */
+function ClearanceSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
+  const t = useT();
+  return (
+    <Group>
+      <GroupTitle>{t("tag.clearance.title")}</GroupTitle>
+      <GroupCaption>{t("tag.clearance.summary")}</GroupCaption>
+      <StackRow last>
+        <VisibilityField
+          value={view.clearance}
+          disabled={locked}
+          hints={TAG_VISIBILITY_HINTS}
+          onChange={(next) => void save(() => putTagClearance(next))}
+        />
+      </StackRow>
+    </Group>
   );
 }
 
 /** The skills: the seeded LosOS ones, then anyone's own. */
 function SkillsSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
   const t = useT();
-  const form = React.useRef<HTMLFormElement>(null);
   const [slug, setSlug] = React.useState("");
   const [display, setDisplay] = React.useState("");
   const [prompt, setPrompt] = React.useState("");
@@ -378,11 +499,15 @@ function SkillsSection({ view, locked, save }: { view: TagView; locked: boolean;
         ))}
       </ul>
       <form
-        className="flex flex-col gap-2"
-        ref={form}
+        className="flex flex-col gap-2 p-3.5"
         onSubmit={(event) => {
           event.preventDefault();
-          void save(() => putTagSkill({ slug: slug.trim(), display: display.trim(), prompt: prompt.trim() }), "clear", form);
+          void save(() => putTagSkill({ slug: slug.trim(), display: display.trim(), prompt: prompt.trim() })).then((ok) => {
+            if (!ok) return;
+            setSlug("");
+            setDisplay("");
+            setPrompt("");
+          });
         }}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -405,7 +530,7 @@ function SkillRow({ skill, last, save }: { skill: TagSkill; last: boolean; save:
       <RowText title={skill.display} detail={skill.prompt} />
       <RowValue>
         <Badge variant={skill.builtin ? "outline" : "secondary"}>{t(skill.builtin ? "tag.skills.builtin" : "tag.skills.own")}</Badge>
-        <Button size="sm" variant="ghost" onClick={() => void save(() => deleteTagSkill(skill.slug), "reload", React.createRef())}>
+        <Button size="sm" variant="ghost" onClick={() => void save(() => deleteTagSkill(skill.slug))}>
           <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           {t("tag.delete")}
         </Button>

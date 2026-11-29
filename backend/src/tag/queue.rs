@@ -1044,11 +1044,13 @@ mod tests {
             slug: "gardener".into(),
             display: "Gardener".into(),
             prompt: String::new(),
-            clearance: crate::tag::DEFAULT_LEVEL.into(),
+            clearance: crate::tag::DEFAULT_CLEARANCE,
             owner: "eva".into(),
             enabled: true,
             minted: false,
             model: String::new(),
+            color: String::new(),
+            icon: String::new(),
         };
         tag.put_assistant("eva", true, gardener).unwrap();
 

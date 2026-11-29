@@ -2389,26 +2389,20 @@
       "GET /api/tag": {
         "auth": true,
         "in": "none",
-        "out": "{\"levels\":[{\"name\",\"description\"}],\"areas\":[{\"kind\",\"owner\",\"ref\",\"level\"}],\"assistants\":[{\"slug\",\"display\",\"prompt\",\"clearance\",\"owner\",\"enabled\"}],\"skills\":[{\"slug\",\"display\",\"prompt\",\"owner\",\"builtin\"}],\"clearance\":\"<level name>\",\"jobs\":[…],\"conversations\":[…]}",
-        "note": "LosOS Tag's whole screen: the levels, areas, assistants and skills the caller may see, their own clearance, the asks on the queue and the past conversations. An administrator sees every person's jobs and conversations; a person sees their own. 404-style refusals never: the tag exists on every box with losos.tag.enable."
-      },
-      "POST /api/tag/levels": {
-        "auth": true,
-        "in": "{\"name\":\"<letters, digits, ->\",\"description\":\"…\" (optional)}",
-        "out": "{\"ok\":true}",
-        "note": "Add or replace one confidentiality level, by an administrator alone. The list's order is the rank, most public first; areas and clearances name levels by this name. 400 on a bad name or past 24 levels."
+        "out": "{\"levels\":[\"private\",\"internal\",\"public\"],\"areas\":[{\"kind\",\"owner\",\"ref\",\"level\"}],\"assistants\":[{\"slug\",\"display\",\"prompt\",\"clearance\",\"owner\",\"enabled\",\"model\",\"color\",\"icon\"}],\"skills\":[{\"slug\",\"display\",\"prompt\",\"owner\",\"builtin\"}],\"clearance\":\"private|internal|public\",\"jobs\":[…],\"conversations\":[…]}",
+        "note": "LosOS Tag's whole screen: the three fixed visibilities in Git's order, the areas, bots and skills the caller may see, their own clearance, the asks on the queue and the past conversations. An administrator sees every person's jobs and conversations; a person sees their own. 404-style refusals never: the tag exists on every box with losos.tag.enable."
       },
       "POST /api/tag/areas": {
         "auth": true,
-        "in": "{\"kind\":\"cloud|git|chat|mail|logs\",\"ref\":\"<path | owner/repo | room id | mailbox id | unit>\",\"level\":\"<level name>\",\"owner\":\"<person | everyone>\" (administrators alone may name another)}",
+        "in": "{\"kind\":\"cloud|git|chat|mail|logs\",\"ref\":\"<path | owner/repo | room id | mailbox id | unit>\",\"level\":\"private|internal|public\",\"owner\":\"<person | everyone>\" (administrators alone may name another)}",
         "out": "{\"ok\":true}",
-        "note": "Grade one piece of the box's data with one level. A person grades their own; an administrator grades anyone's. The tightest area wins: an exact ref beats its folder. 400 on an unknown kind, a bad ref or a level the box has not."
+        "note": "Grade one piece of the box's data with one of Git's three visibilities. A person grades their own; an administrator grades anyone's. The tightest area wins: an exact ref beats its folder. 400 on an unknown kind, a bad ref or a value that is not a visibility."
       },
       "POST /api/tag/assistants": {
         "auth": true,
-        "in": "{\"slug\",\"display\",\"prompt\" (optional),\"clearance\":\"<level name>\",\"enabled\" (optional)}",
+        "in": "{\"slug\",\"display\",\"prompt\" (optional),\"clearance\":\"private|internal|public\",\"color\" (optional, one of BOT_COLORS),\"icon\" (optional, one of BOT_ICONS),\"enabled\" (optional)}",
         "out": "{\"ok\":true}",
-        "note": "Add or replace one assistant. A person shapes their own; the built-in (owner everyone) only an administrator. The assistant answers in chat as @tag-<slug>:<serverName>, minted through the application service on its first answer."
+        "note": "Add or replace one bot. A person shapes their own; the built-in (owner everyone) only an administrator. Empty colour and icon mean the purple star. The bot answers in chat as @tag-<slug>:<serverName>, minted through the application service on its first answer. 400 on a colour or icon outside the fixed sets."
       },
       "POST /api/tag/skills": {
         "auth": true,
@@ -2424,9 +2418,9 @@
       },
       "POST /api/tag/clearance": {
         "auth": true,
-        "in": "{\"level\":\"<level name>\"}",
+        "in": "{\"level\":\"private|internal|public\"}",
         "out": "{\"ok\":true}",
-        "note": "Set the person's own clearance: what their companion and their own asks read at when no assistant names one. 400 on a level the box has not."
+        "note": "Set the person's own clearance to one of Git's three visibilities: what their companion and their own asks read at when no bot names one. 400 on anything else, including an old level name."
       },
       "GET /api/search": {
         "auth": true,

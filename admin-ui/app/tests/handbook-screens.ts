@@ -902,16 +902,16 @@ const MATUS = `@matus:${HS}`;
 const EVA = `@eva:${HS}`;
 const TAG_BOT = `@losos-tag:${HS}`;
 /* Settings > LosOS Tag: two of the owner's bots, one on a chosen Unsloth
- * model and one on the box default, as the per-bot picker shows them. */
+ * model and one on the box default, each with a Git visibility. */
 const TAG_VIEW = {
-  levels: [{ name: "Private", description: "Only you" }],
+  levels: ["private", "internal", "public"],
   areas: [],
   assistants: [
-    { slug: "losos-tag", display: "LosOS Tag", prompt: "Answers about this box", clearance: "Private", owner: "matus", enabled: true, model: "unsloth/Qwen3.5-2B-GGUF" },
-    { slug: "holiday", display: "Holiday", prompt: "Plans trips", clearance: "Private", owner: "matus", enabled: true, model: "" },
+    { slug: "losos-tag", display: "LosOS Tag", prompt: "Answers about this box", clearance: "private", owner: "matus", enabled: true, model: "unsloth/Qwen3.5-2B-GGUF", color: "teal", icon: "star" },
+    { slug: "holiday", display: "Holiday", prompt: "Plans trips", clearance: "internal", owner: "matus", enabled: true, model: "", color: "purple", icon: "sparkles" },
   ],
   skills: [],
-  clearance: "Private",
+  clearance: "private",
   jobs: [],
   conversations: [],
 };
@@ -2197,7 +2197,7 @@ const SHOTS: Shot[] = [
     full: true,
     langs: true,
     act: async (page, t) => {
-      await page.getByText(t("tag.assistants.title")).first().waitFor();
+      await page.getByText(t("tag.bots.title")).first().waitFor();
       await settle(page, 800);
     },
   },

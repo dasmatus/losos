@@ -22,6 +22,13 @@ import * as React from "react";
 /** `local` = private LosOS Cloud; `mesh` = contributes storage to the pool. */
 export type Mode = "local" | "mesh";
 
+/** Who may read, in Git's order: private, then internal, then public.
+ *  Shared by LosOS Git, LosOS Wiki and LosOS Tag. For a tag it is a reader's
+ *  clearance, not a publisher's setting: private is the person's own data
+ *  and their bots, internal anything on the box, public anything the box
+ *  may show over the edge. */
+export type Visibility = "private" | "internal" | "public";
+
 /** Lifecycle of the last or current rebuild. */
 export type RebuildState = "idle" | "building" | "done" | "failed";
 
@@ -4949,27 +4956,37 @@ export function dispatchCi(owner: string, repo: string, workflow: string, ref = 
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */
 
-export interface TagLevel {
-  name: string;
-  description: string;
-}
+/** Bot accent colours and mascots, in the order the dialog shows them.
+ *  Mirrors `BOT_COLORS` and `BOT_ICONS` in backend/src/tag.rs; empty on the
+ *  wire means the default (purple / star). */
+export const TAG_BOT_COLORS = ["black", "brown", "red", "orange", "amber", "green", "teal", "blue", "purple", "pink", "grey"] as const;
+export type TagBotColor = (typeof TAG_BOT_COLORS)[number];
+export const TAG_BOT_ICONS = ["star", "sparkles", "bot", "brain", "robot", "heart", "leaf", "sun", "moon", "bolt", "book", "shield"] as const;
+export type TagBotIcon = (typeof TAG_BOT_ICONS)[number];
+export const DEFAULT_TAG_BOT_COLOR: TagBotColor = "purple";
+export const DEFAULT_TAG_BOT_ICON: TagBotIcon = "star";
 
 export interface TagArea {
   kind: string;
   owner: string;
   ref: string;
-  level: string;
+  /** One of the three shared visibilities, not a free-text level. */
+  level: Visibility;
 }
 
 export interface TagAssistant {
   slug: string;
   display: string;
   prompt: string;
-  clearance: string;
+  /** What this bot may read, from the same three as a Git repository. */
+  clearance: Visibility;
   owner: string;
   enabled: boolean;
   /** Per-bot model on the self-hosted Unsloth endpoint; empty = box default. */
   model?: string;
+  /** Accent colour and mascot; empty = the defaults above. */
+  color: string;
+  icon: string;
 }
 
 export interface TagSkill {
@@ -5004,12 +5021,13 @@ export interface TagConversation {
 }
 
 export interface TagView {
-  levels: TagLevel[];
+  /** The three fixed visibilities in Git's order, private first. */
+  levels: Visibility[];
   areas: TagArea[];
   assistants: TagAssistant[];
   skills: TagSkill[];
   /** The person's own companion clearance, or the admin's own. */
-  clearance: string;
+  clearance: Visibility;
   jobs: TagJob[];
   conversations: TagConversation[];
 }
@@ -5017,14 +5035,6 @@ export interface TagView {
 /** GET /api/tag — the whole screen, as far as the caller sees it. */
 export function getTag(options: RequestOptions = {}): Promise<TagView> {
   return call<TagView>("/api/tag", options);
-}
-
-export function putTagLevel(level: TagLevel): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/levels", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(level),
-  });
 }
 
 export function putTagArea(area: TagArea): Promise<{ ok: true }> {
@@ -5056,7 +5066,7 @@ export function deleteTagSkill(slug: string): Promise<{ ok: true }> {
 }
 
 /** POST /api/tag/clearance — the person's own companion clearance. */
-export function putTagClearance(level: string): Promise<{ ok: true }> {
+export function putTagClearance(level: Visibility): Promise<{ ok: true }> {
   return call<{ ok: true }>("/api/tag/clearance", {
     method: "POST",
     contentType: "application/json",

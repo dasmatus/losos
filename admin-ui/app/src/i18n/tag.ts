@@ -1,8 +1,8 @@
 import { defineMessages } from "./define";
 
-/* LosOS Tag (src/screens/settings/pane-tag.tsx, src/chat/): the assistant
- * people tag in LosOS Chat, the assistants and skills anyone makes, and
- * the confidentiality levels that decide what a tag reads. */
+/* LosOS Tag (src/screens/settings/pane-tag.tsx, src/chat/): the bots people
+ * tag in LosOS Chat, the skills anyone makes, and the shared Git visibility
+ * that decides what a bot may read. Visibility words come from git.ts. */
 export default defineMessages({
   "tag.loading": {
     en: "Reading the box's tag",
@@ -25,65 +25,51 @@ export default defineMessages({
     de: "Deine eigene Freigabe",
   },
   "tag.clearance.summary": {
-    en: "What the tag reads as you, including the companion in your AI tools. The higher the level, the more private it may read.",
-    sk: "Čo značka číta vo vašom mene, vrátane spoločníka vo vašich AI nástrojoch. Čím vyššia úroveň, tým súkromnejšie môže čítať.",
-    de: "Was die Tag in deinem Namen liest, auch der Begleiter in deinen KI-Werkzeugen. Je höher die Stufe, desto Privateres darf sie lesen.",
-  },
-  "tag.clearance.row": { en: "Reads at", sk: "Číta do úrovne", de: "Liest bis" },
-
-  "tag.levels.title": { en: "Levels", sk: "Úrovne", de: "Stufen" },
-  "tag.levels.summary": {
-    en: "The box's words for how private a piece of data is, least private first. An area carries one; a tag reads an area only when its clearance reaches the level.",
-    sk: "Výrazy tohto boxu pre súkromie dát, od najmenej súkromných. Oblasť nesie jednu; značka číta oblasť len keď jej oprávnenie úroveň dosahuje.",
-    de: "Die Wörter dieser Box dafür, wie privat Daten sind, am wenigsten privat zuerst. Ein Bereich trägt eine Stufe; eine Tag liest ihn nur, wenn ihre Freigabe sie erreicht.",
-  },
-  "tag.levels.name": {
-    en: "level (letters, digits, -)",
-    sk: "úroveň (písmená, číslice, -)",
-    de: "Stufe (Buchstaben, Ziffern, -)",
-  },
-  "tag.levels.description": { en: "One line, optional", sk: "Jeden riadok, voliteľné", de: "Eine Zeile, optional" },
-  "tag.levels.leastPrivate": {
-    en: "Least private",
-    sk: "Najmenej súkromné",
-    de: "Am wenigsten privat",
-  },
-  "tag.levels.rank": {
-    en: { one: "Rank {count}", other: "Rank {count}" },
-    sk: { one: "Poradie {count}", few: "Poradie {count}", many: "Poradie {count}", other: "Poradie {count}" },
-    de: { one: "Rang {count}", other: "Rang {count}" },
+    en: "What the tag reads as you, including the companion in your AI tools. Private is your own data and bots, internal is this box, public is what the box may show over the edge.",
+    sk: "Čo značka číta vo vašom mene, vrátane spoločníka vo vašich AI nástrojoch. Súkromné sú tvoje dáta a boti, interné je tento box, verejné je to, čo môže box ukázať cez okraj.",
+    de: "Was die Tag in deinem Namen liest, auch der Begleiter in deinen KI-Werkzeugen. Privat sind deine Daten und Bots, intern diese Box, öffentlich das, was die Box über den Rand hinaus zeigen darf.",
   },
 
-  "tag.areas.title": { en: "Areas", sk: "Oblasti", de: "Bereiche" },
-  "tag.areas.summary": {
-    en: "One piece of the box's data, graded by a level: a folder in your files, a repository, a room, a mailbox, a journal unit. Yours to grade; an administrator grades the box's own.",
-    sk: "Jedna dátová časť boxu s úrovňou: priečinok vo vašich súboroch, repozitár, miestnosť, poštový priečinok, jednotka žurnálu. Svoje označíte sami; správca označí tie boxové.",
-    de: "Ein Stück der Box-Daten, mit einer Stufe bewertet: ein Ordner in deinen Dateien, ein Repository, ein Raum, ein Postfach, eine Journaleinheit. Deine bewertest du; die der Box bewertet der Administrator.",
+  // Git's three labels stay in git.ts; only the explanation is for a reader.
+  "tag.visibility.privateHint": {
+    en: "Only your own data, your bots and the people you add.",
+    sk: "Len tvoje vlastné dáta, tvoji boti a ľudia, ktorých pridáš.",
+    de: "Nur deine eigenen Daten, deine Bots und die Leute, die du hinzufügst.",
   },
-  "tag.areas.empty": {
-    en: "Nothing is graded yet: everything the tag reads is at the least private level.",
-    sk: "Nič ešte nie je označené: všetko, čo značka číta, je na najmenej súkromnej úrovni.",
-    de: "Noch ist nichts bewertet: alles, was die Tag liest, liegt auf der am wenigsten privaten Stufe.",
+  "tag.visibility.internalHint": {
+    en: "Anything on this box, once you are signed in.",
+    sk: "Čokoľvek na tomto boxe, po prihlásení.",
+    de: "Alles auf dieser Box, sobald du angemeldet bist.",
   },
-  "tag.areas.kind": { en: "which", sk: "čo", de: "Welche" },
-  "tag.areas.ref": { en: "what (path, owner/repo, room, mailbox)", sk: "čo presne (cesta, vlastník/repo, miestnosť, priečinok)", de: "Was (Pfad, Eigentümer/Repo, Raum, Postfach)" },
-  "tag.areas.owner": { en: "whose (blank for the box)", sk: "čie (prázdne pre box)", de: "Wessen (leer für die Box)" },
-  "tag.areas.level": { en: "at which level", sk: "na ktorej úrovni", de: "Auf welcher Stufe" },
+  "tag.visibility.publicHint": {
+    en: "Anything the box may show over the edge, without signing in. A tag reads; it never publishes.",
+    sk: "Čokoľvek, čo môže box ukázať cez okraj, bez prihlásenia. Značka číta, nikdy nepublikuje.",
+    de: "Alles, was die Box über den Rand hinaus zeigen darf, ohne Anmeldung. Eine Tag liest; sie veröffentlicht nie.",
+  },
 
-  "tag.assistants.title": { en: "Assistants", sk: "Assistenti", de: "Assistenten" },
-  "tag.assistants.summary": {
-    en: "The built-in tag, and your own assistants beside it: real chat participants you tag and that tag each other, each reading only up to its own clearance.",
-    sk: "Vstavaná značka a vaši vlastní asistenti: skutoční účastníci chatu, ktorých označíte a ktorí sa označujú navzájom; každý číta len do vlastného oprávnenia.",
-    de: "Die eingebaute Tag und deine eigenen Assistenten: echte Chat-Beteiligte, die du ansprichst und die einander ansprechen; jeder liest nur bis zu seiner Freigabe.",
+  "tag.bots.title": { en: "Bots", sk: "Boty", de: "Bots" },
+  "tag.bots.summary": {
+    en: "The assistants you tag in chat. A bot reads only up to its visibility: private is your own data and bots, internal anything on this box, public anything the box may show over the edge. A bot reads; it never publishes.",
+    sk: "Asistenti, ktorých v chate označíš. Bot číta len do svojej viditeľnosti: súkromné sú tvoje dáta a boti, interné čokoľvek na tomto boxe, verejné čokoľvek, čo môže box ukázať cez okraj. Bot číta, nikdy nepublikuje.",
+    de: "Die Assistenten, die du im Chat ansprichst. Ein Bot liest nur bis zu seiner Sichtbarkeit: privat deine eigenen Daten und Bots, intern alles auf dieser Box, öffentlich alles, was die Box über den Rand hinaus zeigen darf. Ein Bot liest; er veröffentlicht nie.",
   },
-  "tag.assistants.slug": { en: "id (letters, digits, -)", sk: "id (písmená, číslice, -)", de: "Kennung (Buchstaben, Ziffern, -)" },
-  "tag.assistants.display": { en: "name shown", sk: "zobrazené meno", de: "Angezeigter Name" },
-  "tag.assistants.clearance": { en: "reads at", sk: "číta do", de: "Liest bis" },
-  "tag.assistants.prompt": {
-    en: "what it adds to every answer (optional)",
-    sk: "čo pridáva ku každej odpovedi (voliteľné)",
-    de: "Was es jeder Antwort hinzufügt (optional)",
+  "tag.bots.new": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
+  "tag.bots.empty": { en: "No bots yet.", sk: "Zatiaľ žiadne boty.", de: "Noch keine Bots." },
+  "tag.bots.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
+  "tag.bots.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
+  "tag.bots.name": { en: "Name", sk: "Názov", de: "Name" },
+  "tag.bots.color": { en: "Colour", sk: "Farba", de: "Farbe" },
+  "tag.bots.icon": { en: "Mascot", sk: "Maskot", de: "Maskottchen" },
+  "tag.bots.create": { en: "Create Bot", sk: "Vytvoriť bota", de: "Bot erstellen" },
+  "tag.bots.save": { en: "Save Bot", sk: "Uložiť bota", de: "Bot speichern" },
+  "tag.bots.newTitle": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
+  "tag.bots.newBody": {
+    en: "A bot reads the box at its visibility. It never publishes.",
+    sk: "Bot číta box podľa svojej viditeľnosti. Nikdy nepublikuje.",
+    de: "Ein Bot liest die Box gemäß seiner Sichtbarkeit. Er veröffentlicht nie.",
   },
+  "tag.bots.editTitle": { en: "Edit Bot", sk: "Upraviť bota", de: "Bot bearbeiten" },
+
   "tag.assistants.model": { en: "Model", sk: "Model", de: "Modell" },
   "tag.assistants.modelDefault": { en: "Box default ({model})", sk: "Predvolené boxu ({model})", de: "Box-Standard ({model})" },
   "tag.assistants.tps": { en: "tok/s", sk: "tok/s", de: "Tok/s" },

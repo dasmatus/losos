@@ -1,5 +1,5 @@
 //! LosOS Tag: the assistant people tag in LosOS Chat, and the queue,
-//! levels, assistants and skills it is made of.
+//! visibility, bots and skills it is made of.
 //!
 //! A person tags it in a thread the way they tag `@losos-git` today; it
 //! answers in the thread with what the unified search over the box found
@@ -12,12 +12,13 @@
 //! The person shapes four things, all in `$LOSOS_TAG_FILE`
 //! (`/var/lib/losos/tag.json`, written whole like `pictures.json`):
 //!
-//! * **levels** ([`Level`]) — ranked names for the confidentiality of a
-//!   piece of data, ordered most public first.
+//! * **visibility** ([`Visibility`]) — Git's three words, private then
+//!   internal then public, shared with wikis and the SPA's field. A tag
+//!   reads; it is never a publisher.
 //! * **areas** ([`Area`]) — the mapping from a piece of the box's data to
-//!   a level, by kind (`cloud`, `git`, `chat`, `mail`, `logs`). The more
-//!   private the level, the higher the clearance an assistant or companion
-//!   ([`Assistant::clearance`], `clearances`) needs to touch it.
+//!   a visibility, by kind (`cloud`, `git`, `chat`, `mail`, `logs`). The
+//!   more private the visibility, the tighter the clearance a bot or
+//!   companion ([`Assistant::clearance`], `clearances`) needs to read it.
 //! * **assistants** ([`Assistant`]) — user-defined tag agents, each with a
 //!   persona prompt and a clearance, owned by the person who made it.
 //!   Assistants take turns when a message names two of them, up to
@@ -87,6 +88,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+pub use crate::forge::db::Visibility;
 use crate::textsearch::{CloudHit, GitHit};
 
 /// How the state file writes itself, beside `state.json` and
@@ -101,8 +103,12 @@ pub const BUILTIN_NAME: &str = "LosOS Tag";
 pub const BUILTIN_HANDLE: &str = "losos";
 /// The `@tag-` prefix of every assistant's Matrix localpart.
 pub const TAG_PREFIX: &str = "tag-";
-/// The least private level's name.
-pub const DEFAULT_LEVEL: &str = "everyday";
+/// The clearance a reader has when nothing says otherwise: everything on
+/// the box, nothing held back. LosOS Tag reads; it is never a publisher.
+pub const DEFAULT_CLEARANCE: Visibility = Visibility::Internal;
+/// Old free-text level name the migration maps onto [`DEFAULT_CLEARANCE`]
+/// when a `tag.json` written before visibility still names it.
+pub const LEGACY_EVERYDAY: &str = "everyday";
 /// How many assistant↔assistant handoffs one ask may chain: three, then a
 /// reply's own mentions are left alone, so two agents cannot tag each
 /// other forever. See [`queue`]'s depth guard.
@@ -120,8 +126,7 @@ pub const NOTSHARED: &str = "notshared";
 pub const KINDS: [&str; 5] = ["cloud", "git", "chat", "mail", "logs"];
 /// The ref's longest, in characters.
 pub const MAX_REF_CHARS: usize = 255;
-/// Most levels, areas, assistants and skills one box carries.
-pub const MAX_LEVELS: usize = 24;
+/// Most areas, assistants and skills one box carries.
 pub const MAX_AREAS: usize = 512;
 pub const MAX_ASSISTANTS: usize = 16;
 pub const MAX_SKILLS: usize = 64;
@@ -155,16 +160,6 @@ pub fn no_go(tool: &str, path: Option<&str>) -> Option<&'static str> {
     None
 }
 
-/// One level, the shape the SPA's Tag screen edits.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Level {
-    /// Lowercase letters, digits and `-`; unique on the box.
-    pub name: String,
-    /// One line, no deeper meaning, for the screen's row.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub description: String,
-}
-
 /// One mapping of a piece of the box's data to a level.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Area {
@@ -178,8 +173,8 @@ pub struct Area {
     /// What it grades, in the kind's `ref` shape.
     #[serde(rename = "ref")]
     pub reference: String,
-    /// The level it carries ([`Level::name`]).
-    pub level: String,
+    /// The visibility it carries ([`Visibility`]).
+    pub level: Visibility,
 }
 
 /// One assistant, user-defined, plus the built-in one.
@@ -192,8 +187,8 @@ pub struct Assistant {
     /// The persona, appended to the tag's system prompt for this ask.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub prompt: String,
-    /// The level ([`Level::name`]) this assistant may read up to.
-    pub clearance: String,
+    /// The clearance ([`Visibility`]) this assistant may read up to.
+    pub clearance: Visibility,
     /// Who made it: a person, or [`EVERYONE`] for the built-in, whom only
     /// an administrator may change. Absent on the wire is the caller's
     /// own, or [`EVERYONE`] from the spare key.
@@ -213,10 +208,36 @@ pub struct Assistant {
     /// hosted. Kept in a chat-specific type, not shared across domains.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub model: String,
+    /// The bot's accent colour, one of [`BOT_COLORS`]; empty = the
+    /// default purple. Migration-safe: a `tag.json` written before
+    /// colours existed loads with empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+    /// The bot's mascot/icon, one of [`BOT_ICONS`]; empty = the default
+    /// star. Migration-safe: older files load with empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
 }
 
 /// The longest a per-bot model id may be.
 pub const MAX_MODEL_CHARS: usize = 200;
+
+/// The bot accent colours a Create Bot dialog offers, in order; the
+/// default (empty) is purple. Hex-free names; the UI maps them to
+/// swatches. A bot's `color` must be empty or one of these.
+pub const BOT_COLORS: [&str; 11] = [
+    "black", "brown", "red", "orange", "amber", "green", "teal", "blue", "purple", "pink", "grey",
+];
+/// The bot mascot/icons a Create Bot dialog offers; the default (empty)
+/// is `star`. `icon` must be empty or one of these.
+pub const BOT_ICONS: [&str; 12] = [
+    "star", "sparkles", "bot", "brain", "robot", "heart", "leaf", "sun", "moon", "bolt", "book",
+    "shield",
+];
+/// The default bot accent when `color` is empty.
+pub const DEFAULT_BOT_COLOR: &str = "purple";
+/// The default bot icon when `icon` is empty.
+pub const DEFAULT_BOT_ICON: &str = "star";
 
 fn yes() -> bool {
     true
@@ -296,20 +317,18 @@ to accept."
     ]
 }
 
-/// What persists: levels, areas, assistants, skills, each person's
-/// clearance, and the queue's jobs.
+/// What persists: areas, assistants, skills, each person's clearance,
+/// and the queue's jobs. Visibility is one shared scale of three.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
-    #[serde(default)]
-    pub levels: Vec<Level>,
     #[serde(default)]
     pub areas: Vec<Area>,
     #[serde(default)]
     pub assistants: Vec<Assistant>,
-    /// A person's clearance for their own companion's reads; unknown names
-    /// read the [`DEFAULT_LEVEL`].
+    /// A person's clearance for their own companion's reads; a person
+    /// with no entry reads at [`DEFAULT_CLEARANCE`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub clearances: BTreeMap<String, String>,
+    pub clearances: BTreeMap<String, Visibility>,
     #[serde(default)]
     pub skills: Vec<Skill>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -342,47 +361,45 @@ impl State {
     /// the default level. A file that forgets these comes back to them.
     pub fn seeded() -> Self {
         State {
-            levels: vec![Level {
-                name: DEFAULT_LEVEL.into(),
-                description: "everything on this box, nothing held back".into(),
-            }],
             assistants: vec![Assistant {
                 slug: BUILTIN_SLUG.into(),
                 display: BUILTIN_NAME.into(),
                 prompt: String::new(),
-                clearance: DEFAULT_LEVEL.into(),
+                clearance: DEFAULT_CLEARANCE,
                 owner: EVERYONE.into(),
                 enabled: true,
                 minted: false,
                 // The built-in `@LosOS` bot defaults to the best-TPS
                 // self-hosted Unsloth model; empty defers to box default.
                 model: String::new(),
+                color: String::new(),
+                icon: String::new(),
             }],
             skills: predefined(),
             ..State::default()
         }
     }
 
-    /// The rank of a level name: the list's order, most public first.
-    /// An unknown name is no level and answers `None`; a piece of data that
-    /// no area grades counts as the least private.
-    pub fn rank(&self, level: &str) -> Option<u8> {
-        self.levels
-            .iter()
-            .position(|l| l.name == level)
-            .map(|i| (i.min(u8::MAX as usize)) as u8)
+    /// The rank of a visibility, from the fixed order private < internal
+    /// < public ([`Visibility::rank`]); private = 0, public = 2.
+    pub fn rank(&self, visibility: Visibility) -> u8 {
+        visibility.rank()
     }
 
-    /// Whether a reader at `clearance` may touch this data. No area grades
-    /// as the least private; an area that names no level never opens.
-    pub fn allowed(&self, clearance: &str, area: Option<&Area>) -> bool {
-        let Some(asked) = self.rank(clearance) else {
-            return false;
-        };
+    /// Whether a reader at `clearance` may touch this data. A piece of
+    /// data no area grades is readable; graded data is readable when its
+    /// visibility is not more private than the reader's clearance:
+    /// public data reads for any reader, internal data for any reader on
+    /// the box, private data only for a reader at private clearance (its
+    /// own data, its own assistants and collaborators). A tag reads; it
+    /// is never a publisher, and never reads anonymously.
+    pub fn allowed(&self, clearance: Visibility, area: Option<&Area>) -> bool {
         let Some(area) = area else {
             return true;
         };
-        self.rank(&area.level).is_some_and(|kept| asked >= kept)
+        // Reading order, most open first; a reader reads at most up to
+        // its clearance. Private is the top of the reading order.
+        restrictiveness(clearance) >= restrictiveness(area.level)
     }
 
     /// The tightest area that grades this piece of data: exact `ref`
@@ -424,19 +441,24 @@ impl State {
         reached
     }
 
-    /// The clearance an ask's assistant reads at: its own setting, or the
-    /// default when its level has been deleted.
-    pub fn clearance_of(&self, assistant: Option<&Assistant>, person: &str) -> String {
-        assistant
-            .map(|a| a.clearance.clone())
-            .filter(|c| self.rank(c).is_some())
-            .unwrap_or_else(|| {
-                self.clearances
-                    .get(person)
-                    .cloned()
-                    .unwrap_or_else(|| DEFAULT_LEVEL.into())
-            })
+    /// The clearance an ask's assistant reads at: its own setting, or
+    /// the person's own clearance, or [`DEFAULT_CLEARANCE`].
+    pub fn clearance_of(&self, assistant: Option<&Assistant>, person: &str) -> Visibility {
+        assistant.map(|a| a.clearance).unwrap_or_else(|| {
+            self.clearances
+                .get(person)
+                .copied()
+                .unwrap_or(DEFAULT_CLEARANCE)
+        })
     }
+}
+
+/// How restricted reading is, most open first: public 0, internal 1,
+/// private 2. A reader reads data whose restrictiveness does not exceed
+/// its clearance's. (Git lists the three in `Visibility::rank` order,
+/// private first; reading order is the reverse.)
+fn restrictiveness(visibility: Visibility) -> u8 {
+    2 - visibility.rank()
 }
 
 /// Whether `graded` covers `wanted`: exact for non-nesting kinds;
@@ -494,20 +516,8 @@ fn handle_matches(word: &str, assistant: &Assistant) -> bool {
     assistant.slug == BUILTIN_SLUG && (word == BUILTIN_HANDLE || word == from_display)
 }
 
-/// Whether `next` fits a level list: name checked, description one line.
-impl Level {
-    pub fn checked(&self) -> Result<(), String> {
-        validate_slug(&self.name, "a level name")?;
-        self.description
-            .chars()
-            .any(char::is_control)
-            .then_some(())
-            .map_or(Ok(()), |()| Err("the description is one line".into()))
-    }
-}
-
 impl Area {
-    pub fn checked(&self, state: &State) -> Result<(), String> {
+    pub fn checked(&self, _state: &State) -> Result<(), String> {
         if !KINDS.contains(&self.kind.as_str()) {
             return Err(format!("an area grades one of {}", KINDS.join(", ")));
         }
@@ -518,9 +528,6 @@ impl Area {
         if self.reference.chars().any(char::is_control) {
             return Err("a ref has no control characters".into());
         }
-        if state.rank(&self.level).is_none() {
-            return Err(format!("no such level: {}", self.level));
-        }
         if self.owner.is_empty() {
             return Err("an area covers someone or everyone".into());
         }
@@ -529,16 +536,13 @@ impl Area {
 }
 
 impl Assistant {
-    pub fn checked(&self, state: &State) -> Result<(), String> {
+    pub fn checked(&self, _state: &State) -> Result<(), String> {
         validate_slug(&self.slug, "an assistant's slug")?;
         if self.display.trim().is_empty() || self.display.chars().count() > 64 {
             return Err("an assistant shows one name, at most 64 characters".into());
         }
         if self.prompt.chars().count() > MAX_SKILL_CHARS {
             return Err(format!("a persona is at most {MAX_SKILL_CHARS} characters"));
-        }
-        if state.rank(&self.clearance).is_none() {
-            return Err(format!("no such level: {}", self.clearance));
         }
         if self.owner.is_empty() {
             return Err("an assistant has a maker".into());
@@ -550,6 +554,12 @@ impl Assistant {
         }
         if self.model.chars().any(char::is_control) {
             return Err("a model id has no control characters".into());
+        }
+        if !self.color.is_empty() && !BOT_COLORS.contains(&self.color.as_str()) {
+            return Err(format!("no such colour: {}", self.color));
+        }
+        if !self.icon.is_empty() && !BOT_ICONS.contains(&self.icon.as_str()) {
+            return Err(format!("no such icon: {}", self.icon));
         }
         Ok(())
     }
@@ -583,6 +593,70 @@ fn validate_slug(name: &str, what: &str) -> Result<(), String> {
         .ok_or(format!("{what} is letters, digits and -"))
 }
 
+/// Read a `tag.json`, migrating the pre-visibility shape. The old free
+/// text levels (`everyday`, anything an administrator added, `personal`,
+/// `secret`, …) are replaced by the three fixed visibilities; `everyday`
+/// — "everything on this box, nothing held back", readable by everyone —
+/// reads as `internal`, and any other unknown value reads as `private`,
+/// the safe side. The old `levels` list is dropped. `private`, `internal`
+/// and `public` are kept. A state with no level words loads unchanged.
+pub fn migrate_visibility(raw: &str) -> Option<State> {
+    let mut value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    migrate_visibility_value(&mut value);
+    serde_json::from_value::<State>(value).ok()
+}
+
+fn migrate_visibility_value(value: &mut serde_json::Value) {
+    let Some(object) = value.as_object_mut() else {
+        return;
+    };
+    // The old ranked level list is gone; nothing reads it.
+    object.remove("levels");
+    // Areas' `level`, assistants' `clearance`.
+    if let Some(areas) = object
+        .get_mut("areas")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for area in areas {
+            remap_visibility_field(area, "level");
+        }
+    }
+    if let Some(assistants) = object
+        .get_mut("assistants")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for assistant in assistants {
+            remap_visibility_field(assistant, "clearance");
+        }
+    }
+    // Each person's own clearance.
+    if let Some(clearances) = object
+        .get_mut("clearances")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        for level in clearances.values_mut() {
+            remap_visibility(level);
+        }
+    }
+}
+
+fn remap_visibility_field(object: &mut serde_json::Value, field: &str) {
+    if let Some(slot) = object.get_mut(field) {
+        remap_visibility(slot);
+    }
+}
+
+fn remap_visibility(slot: &mut serde_json::Value) {
+    if let Some(name) = slot.as_str() {
+        let mapped = match name {
+            "private" | "internal" | "public" => name,
+            LEGACY_EVERYDAY => DEFAULT_CLEARANCE.as_str(),
+            _ => Visibility::Private.as_str(),
+        };
+        *slot = serde_json::Value::from(mapped);
+    }
+}
+
 /// The tag's own state, file and mutex — [`crate::pictures`]'s shape.
 pub struct Tag {
     inner: Mutex<State>,
@@ -600,12 +674,9 @@ impl Tag {
     pub fn new(path: PathBuf) -> Self {
         let file = std::fs::read_to_string(&path)
             .ok()
-            .and_then(|raw| serde_json::from_str::<State>(&raw).ok())
+            .and_then(|raw| migrate_visibility(&raw))
             .map(|mut state| {
                 // LosOS's seeds come back even where a file forgot them.
-                if state.levels.is_empty() {
-                    state.levels = State::seeded().levels;
-                }
                 if !state.skills.iter().any(|s| s.builtin) {
                     for (i, skill) in predefined().into_iter().enumerate() {
                         state.skills.insert(i, skill);
@@ -674,12 +745,13 @@ impl Tag {
             })
         };
         json!({
-            "levels": state.levels,
+            "levels": Visibility::ALL,
             "areas": state.areas.iter().filter(|a| admin || a.owner == person || a.owner == EVERYONE).collect::<Vec<_>>(),
             "assistants": state.assistants.iter().filter(|a| admin || a.owner == person || a.owner == EVERYONE)
                 .map(|a| json!({
                     "slug": a.slug, "display": a.display, "prompt": a.prompt,
                     "clearance": a.clearance, "owner": a.owner, "enabled": a.enabled,
+                    "model": a.model, "color": a.color, "icon": a.icon,
                 }))
                 .collect::<Vec<_>>(),
             "skills": state.skills.iter().filter(|s| admin || s.owner == person || s.owner == EVERYONE)
@@ -707,24 +779,6 @@ impl Tag {
     }
 
     // ── Editing the four things, as the routes call them ──────────────────
-
-    /// Add or replace a level by name, done by an administrator only.
-    pub fn put_level(&self, next: Level) -> Result<(), String> {
-        next.checked()?;
-        let mut state = self.locked();
-        let replaced = state.levels.iter_mut().find(|l| l.name == next.name);
-        match replaced {
-            Some(kept) => *kept = next,
-            None => {
-                if state.levels.len() >= MAX_LEVELS {
-                    return Err(format!("a box carries at most {MAX_LEVELS} levels"));
-                }
-                state.levels.push(next);
-            }
-        }
-        self.store(state);
-        Ok(())
-    }
 
     /// Cross-grade one piece of the box's data. A person grades their own,
     /// an administrator grades anyone's, including [`EVERYONE`]'s.
@@ -814,13 +868,11 @@ impl Tag {
         Ok(())
     }
 
-    /// A person sets their own companion's clearance.
-    pub fn put_clearance(&self, who: &str, level: &str) -> Result<(), String> {
+    /// A person sets their own companion's clearance to one of the
+    /// three visibilities.
+    pub fn put_clearance(&self, who: &str, level: Visibility) -> Result<(), String> {
         let mut state = self.locked();
-        if state.rank(level).is_none() {
-            return Err(format!("no such level: {level}"));
-        }
-        state.clearances.insert(who.into(), level.into());
+        state.clearances.insert(who.into(), level);
         self.store(state);
         Ok(())
     }
@@ -942,7 +994,7 @@ impl Tag {
     pub fn search(
         &self,
         _person: &str,
-        clearance: &str,
+        clearance: Visibility,
         cloud: Vec<CloudHit>,
         git: Vec<GitHit>,
         mail: Vec<(String, Vec<String>)>,
@@ -1245,19 +1297,12 @@ mod tests {
         Tag::new(std::env::temp_dir().join(name))
     }
 
-    fn level(name: &str) -> Level {
-        Level {
-            name: name.into(),
-            description: String::new(),
-        }
-    }
-
-    fn area(kind: &str, reference: &str, level: &str) -> Area {
+    fn area(kind: &str, reference: &str, level: Visibility) -> Area {
         Area {
             kind: kind.into(),
             owner: "eva".into(),
             reference: reference.into(),
-            level: level.into(),
+            level,
         }
     }
 
@@ -1271,13 +1316,12 @@ mod tests {
     fn a_fresh_state_carries_the_builtin_and_the_seeds() {
         let tag = tag();
         let state = tag.state();
-        assert_eq!(state.levels.len(), 1);
-        assert_eq!(state.levels[0].name, DEFAULT_LEVEL);
         let builtin = &state.assistants[0];
         assert_eq!(
             (builtin.slug.as_str(), builtin.display.as_str()),
             (BUILTIN_SLUG, BUILTIN_NAME)
         );
+        assert_eq!(builtin.clearance, DEFAULT_CLEARANCE);
         assert!(builtin.enabled);
         assert!(state.skills.iter().all(|s| s.builtin));
         assert_eq!(state.skills.len(), predefined().len());
@@ -1306,41 +1350,117 @@ mod tests {
     }
 
     #[test]
-    fn ranks_order_the_conversation() {
-        let mut state = seeded();
-        state.levels = vec![level("everyday"), level("personal"), level("secret")];
-        state.areas = vec![area("git", "eva/wallet", "secret")];
-        // The everyday assistant stays out of the secret repo ...
-        assert!(!state.allowed("everyday", state.area_of("git", "eva/wallet")));
-        // ... the secret one reads it ...
-        assert!(state.allowed("secret", state.area_of("git", "eva/wallet")));
-        // ... an unknown clearance is no clearance at all ...
-        assert!(!state.allowed("mystery", state.area_of("git", "eva/wallet")));
-        // ... and anything no area grades is always open.
-        assert!(state.allowed("everyday", state.area_of("git", "eva/garden")));
-        assert!(state.allowed("everyday", None));
-        // Files under the graded folder grade with it.
-        state.areas.push(area("cloud", "Documents", "personal"));
-        assert!(state.area_of("cloud", "Documents/plan.md").is_some());
-        assert!(state.allowed("personal", state.area_of("cloud", "Documents/plan.md")));
-        assert!(!state.allowed("everyday", state.area_of("cloud", "Documents/plan.md")));
+    fn visibility_has_exactly_three_fixed_values_in_gits_order() {
+        assert_eq!(
+            Visibility::ALL,
+            [
+                Visibility::Private,
+                Visibility::Internal,
+                Visibility::Public
+            ]
+        );
+        assert_eq!(Visibility::Private.rank(), 0);
+        assert_eq!(Visibility::Internal.rank(), 1);
+        assert_eq!(Visibility::Public.rank(), 2);
+        assert_eq!(Visibility::parse("private"), Some(Visibility::Private));
+        assert_eq!(Visibility::parse("internal"), Some(Visibility::Internal));
+        assert_eq!(Visibility::parse("public"), Some(Visibility::Public));
+        // Unknown values, including old level names, are refused.
+        assert_eq!(Visibility::parse("everyday"), None);
+        assert_eq!(Visibility::parse("secret"), None);
+        assert_eq!(Visibility::parse("mystery"), None);
+        assert_eq!(Visibility::parse("Private"), None);
+        assert_eq!(Visibility::parse(""), None);
     }
 
     #[test]
-    fn an_area_needs_a_kind_and_a_level() {
+    fn ranks_order_the_conversation() {
+        let mut state = seeded();
+        state.areas = vec![area("git", "eva/wallet", Visibility::Private)];
+        // An internal reader stays out of the private repo ...
+        assert!(!state.allowed(Visibility::Internal, state.area_of("git", "eva/wallet")));
+        // ... a reader at private clearance reads it ...
+        assert!(state.allowed(Visibility::Private, state.area_of("git", "eva/wallet")));
+        // ... a public reader reads no more than public ...
+        assert!(!state.allowed(Visibility::Public, state.area_of("git", "eva/wallet")));
+        // ... and anything no area grades is always open.
+        assert!(state.allowed(Visibility::Public, state.area_of("git", "eva/garden")));
+        assert!(state.allowed(Visibility::Public, None));
+        // Files under the graded folder grade with it.
+        state
+            .areas
+            .push(area("cloud", "Documents", Visibility::Internal));
+        assert!(state.area_of("cloud", "Documents/plan.md").is_some());
+        assert!(state.allowed(
+            Visibility::Internal,
+            state.area_of("cloud", "Documents/plan.md")
+        ));
+        assert!(!state.allowed(
+            Visibility::Public,
+            state.area_of("cloud", "Documents/plan.md")
+        ));
+    }
+
+    #[test]
+    fn an_area_needs_a_kind_and_a_visibility() {
         let state = seeded();
         let bad = Area {
             kind: "photos".into(),
-            ..area("git", "x", "everyday")
+            ..area("git", "x", Visibility::Internal)
         };
         assert!(bad.checked(&state).is_err());
-        let bad = Area {
-            level: "mystery".into(),
-            ..area("git", "x", "everyday")
-        };
-        assert!(bad.checked(&state).is_err());
-        let good = area("git", "eva/wallet", "everyday");
+        let good = area("git", "eva/wallet", Visibility::Internal);
         assert!(good.checked(&state).is_ok());
+    }
+
+    #[test]
+    fn an_unknown_visibility_is_rejected() {
+        // The wire shape rejects anything but the three.
+        let area: Result<Area, _> = serde_json::from_str(
+            r#"{"kind":"git","owner":"eva","ref":"eva/wallet","level":"secret"}"#,
+        );
+        assert!(area.is_err());
+        let old: Result<Area, _> = serde_json::from_str(
+            r#"{"kind":"git","owner":"eva","ref":"eva/wallet","level":"everyday"}"#,
+        );
+        assert!(old.is_err());
+        let assistant: Result<Assistant, _> = serde_json::from_str(
+            r#"{"slug":"g","display":"G","clearance":"everyday","owner":"eva"}"#,
+        );
+        assert!(assistant.is_err());
+    }
+
+    #[test]
+    fn an_old_everyday_state_still_loads_migrated() {
+        // A pre-visibility tag.json: custom levels, `everyday`, a custom
+        // level on an area, a custom clearance, no colour or icon.
+        let raw = r#"{
+            "levels": [
+                {"name":"everyday","description":"everything on this box"},
+                {"name":"secret"}
+            ],
+            "areas": [{"kind":"git","owner":"eva","ref":"eva/wallet","level":"everyday"}],
+            "assistants": [{"slug":"gardener","display":"Gardener","clearance":"secret","owner":"eva"}],
+            "clearances": {"eva":"everyday"},
+            "skills": []
+        }"#;
+        let state = migrate_visibility(raw).expect("old state loads");
+        assert_eq!(state.areas[0].level, DEFAULT_CLEARANCE);
+        let gardener = state
+            .assistants
+            .iter()
+            .find(|a| a.slug == "gardener")
+            .unwrap();
+        // An unknown old level reads as private, the safe side.
+        assert_eq!(gardener.clearance, Visibility::Private);
+        assert_eq!(gardener.color, "");
+        assert_eq!(gardener.icon, "");
+        assert_eq!(state.clearances.get("eva"), Some(&DEFAULT_CLEARANCE));
+        // A state already in the new shape loads unchanged.
+        let raw = r#"{"areas":[{"kind":"git","owner":"eva","ref":"x","level":"private"}],"clearances":{"eva":"public"}}"#;
+        let state = migrate_visibility(raw).unwrap();
+        assert_eq!(state.areas[0].level, Visibility::Private);
+        assert_eq!(state.clearances.get("eva"), Some(&Visibility::Public));
     }
 
     #[test]
@@ -1350,11 +1470,13 @@ mod tests {
             slug: "gardener".into(),
             display: "Gardener".into(),
             prompt: String::new(),
-            clearance: DEFAULT_LEVEL.into(),
+            clearance: DEFAULT_CLEARANCE,
             owner: "eva".into(),
             enabled: true,
             minted: false,
             model: String::new(),
+            color: String::new(),
+            icon: String::new(),
         };
         assert!(good.checked(&state).is_ok());
         let bad = Assistant {
@@ -1370,17 +1492,47 @@ mod tests {
     }
 
     #[test]
+    fn a_bot_color_and_icon_are_from_the_fixed_sets() {
+        let state = seeded();
+        let good = Assistant {
+            slug: "gardener".into(),
+            display: "Gardener".into(),
+            prompt: String::new(),
+            clearance: DEFAULT_CLEARANCE,
+            owner: "eva".into(),
+            enabled: true,
+            minted: false,
+            model: String::new(),
+            color: "teal".into(),
+            icon: "leaf".into(),
+        };
+        assert!(good.checked(&state).is_ok());
+        let bad = Assistant {
+            color: "neon".into(),
+            ..good.clone()
+        };
+        assert!(bad.checked(&state).is_err());
+        let bad = Assistant {
+            icon: "not-an-icon".into(),
+            ..good
+        };
+        assert!(bad.checked(&state).is_err());
+    }
+
+    #[test]
     fn mentions_reach_the_builtin_and_the_slugs() {
         let mut state = seeded();
         state.assistants.push(Assistant {
             slug: "gardener".into(),
             display: "Gardener".into(),
             prompt: String::new(),
-            clearance: DEFAULT_LEVEL.into(),
+            clearance: DEFAULT_CLEARANCE,
             owner: "eva".into(),
             enabled: true,
             minted: false,
             model: String::new(),
+            color: String::new(),
+            icon: String::new(),
         });
         state.assistants.push(Assistant {
             enabled: false,
@@ -1442,25 +1594,24 @@ mod tests {
     #[test]
     fn unified_search_keeps_the_clearance_and_drops_the_rest() {
         let tag = tag();
-        // The level, then the repo graded at it: the two edits go in the
-        // file like the routes make them.
-        tag.put_level(level("personal")).unwrap();
-        tag.put_area("eva", true, area("git", "eva/wallet", "personal"))
+        // The repo graded private: the edit goes in the file like the
+        // route makes it.
+        tag.put_area("eva", true, area("git", "eva/wallet", Visibility::Private))
             .unwrap();
         let hits = tag.search(
             "eva",
-            "everyday",
+            Visibility::Internal,
             s_cloud("garden/plan.md"),
             s_git("eva", "wallet", "spend.rs"),
             vec![],
             vec![],
         );
-        // The everyday tag reads the cloud file, never the graded repo.
+        // The internal tag reads the cloud file, never the private repo.
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].source, "cloud");
         let hits = tag.search(
             "eva",
-            "personal",
+            Visibility::Private,
             s_cloud("garden/plan.md"),
             s_git("eva", "wallet", "spend.rs"),
             vec![],
@@ -1471,7 +1622,7 @@ mod tests {
         // in an area at all.
         let hits = tag.search(
             "eva",
-            "everyday",
+            Visibility::Public,
             vec![],
             vec![],
             vec![("eva/mail".to_string(), vec![])],
