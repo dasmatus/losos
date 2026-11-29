@@ -180,7 +180,9 @@ function LevelsSection({ view, locked, save }: { view: TagView; locked: boolean;
             <RowText title={level.name} detail={level.description ?? undefined} />
             <RowValue>
               <Badge variant="outline">
-                {t("tag.levels.rank", { count: index })}
+                {index === 0
+                  ? t("tag.levels.leastPrivate")
+                  : t("tag.levels.rank", { count: index })}
               </Badge>
             </RowValue>
           </Row>

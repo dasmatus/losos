@@ -43,10 +43,15 @@ export default defineMessages({
     de: "Stufe (Buchstaben, Ziffern, -)",
   },
   "tag.levels.description": { en: "One line, optional", sk: "Jeden riadok, voliteľné", de: "Eine Zeile, optional" },
+  "tag.levels.leastPrivate": {
+    en: "Least private",
+    sk: "Najmenej súkromné",
+    de: "Am wenigsten privat",
+  },
   "tag.levels.rank": {
-    en: "rank {count, plural, =0 {least private} one {#} other {#}}",
-    sk: "poradie {count, plural, =0 {najmenej súkromné} few {#} other {#}}",
-    de: "Rang {count, plural, =0 {am wenigsten privat} other {#}}",
+    en: { one: "Rank {count}", other: "Rank {count}" },
+    sk: { one: "Poradie {count}", few: "Poradie {count}", many: "Poradie {count}", other: "Poradie {count}" },
+    de: { one: "Rang {count}", other: "Rang {count}" },
   },
 
   "tag.areas.title": { en: "Areas", sk: "Oblasti", de: "Bereiche" },
