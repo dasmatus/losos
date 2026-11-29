@@ -9,6 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Camera01Icon, Cancel01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -118,10 +119,65 @@ function Rows({
 
 const EMPTY_ADDRESS: ContactAddress = { street: "", locality: "", region: "", code: "", country: "", label: "" };
 
+/* Tags as chips: type one and press Enter, or take one off again. */
+function TagsField({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
+  const t = useT();
+  const [text, setText] = React.useState("");
+  const add = () => {
+    const tag = text.trim().replace(/\s+/g, " ");
+    if (tag === "" || tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) return;
+    onChange([...tags, tag]);
+    setText("");
+  };
+  return (
+    <Field>
+      <FieldLabel htmlFor="contact-tags">{t("contacts.field.tags")}</FieldLabel>
+      <div className="flex items-center gap-2">
+        <Input
+          id="contact-tags"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+          placeholder={t("contacts.tags.placeholder")}
+          maxLength={64}
+          className="min-w-0 flex-1"
+        />
+        <Button type="button" variant="secondary" onClick={add} disabled={text.trim() === ""}>
+          {t("contacts.tags.add")}
+        </Button>
+      </div>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <Badge key={tag} variant="secondary" className="gap-1 pr-1">
+              {tag}
+              <button
+                type="button"
+                aria-label={t("contacts.tags.remove", { tag })}
+                className="rounded-full p-0.5 text-muted hover:bg-sunk hover:text-ink"
+                onClick={() => onChange(tags.filter((existing) => existing !== tag))}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+      <FieldDescription>{t("contacts.tags.hint")}</FieldDescription>
+    </Field>
+  );
+}
+
 function hasMore(c: ContactFields): boolean {
   return (
     (c.nickname ?? "") !== "" ||
     (c.title ?? "") !== "" ||
+    (c.tags ?? []).length > 0 ||
     (c.addresses ?? []).length > 0 ||
     (c.urls ?? []).length > 0 ||
     (c.birthday ?? "") !== "" ||
@@ -295,6 +351,7 @@ export function ContactEditor({
                   <Input id="contact-title" value={fields.title ?? ""} onChange={(event) => set({ title: event.target.value })} />
                 </Field>
               </div>
+              <TagsField tags={fields.tags ?? []} onChange={(tags) => set({ tags })} />
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1.5 text-[13px] font-medium">{t("contacts.field.addresses")}</legend>
                 {(addresses.length > 0 ? addresses : [EMPTY_ADDRESS]).map((a, i, all) => {

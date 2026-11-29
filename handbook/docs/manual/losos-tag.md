@@ -13,31 +13,42 @@ what its own search found: your files in LosOS Cloud, the code in LosOS
 Git, your mail, the rooms of chat. Nothing leaves the box; the answer
 runs on the box's own model.
 
-Tag lives in **Settings › LosOS Tag**, where you shape four things.
+Tag lives in **Settings › LosOS Tag**, where you keep your bots, set what
+you read as, and write the skills an ask can carry.
 
-## Levels and areas
+## Visibility
 
-A *level* is one of the box's words for how private a piece of data is,
-least private first (`everyday` by default; an administrator adds more —
-`personal`, `secret`, whatever the box's own words are). An *area*
-grades one piece of the box's data with one level: a folder in your
-files, a repository, a room, a mailbox, a journal unit.
+A bot reads at one of the same three settings LosOS Git gives a
+repository, in the same order — private, internal, public:
 
-The rule is one line: **a tag reads an area only when its clearance
-reaches the area's level.** The more private an area, the higher the
-clearance the assistant needs. Your own clearance (what the tag and the
-companion in your AI tools read as you) is yours to set on the same
-pane.
+- **Private**: your own data, your bots and the people you add. This is
+  the default.
+- **This box** (internal): everyone with an account on the box, once they
+  have signed in. A bot at this visibility may read anything on the box.
+- **Public**: anything the box may show over the edge, to anyone who can
+  reach it without signing in.
 
-## Assistants
+The rule is one line: **a bot only reads what its visibility allows.**
+Private is the tightest, public the widest. Your own clearance (what the
+tag and the companion in your AI tools read as you) uses the same three
+words and is yours to set on the same pane. A tag is a reader, never a
+publisher: it never pushes, clones or publishes anything.
 
-Every assistant is a real chat participant — `@LosOS` is the built-in
-one — with a persona of its own, a clearance, and a maker. Tag one in a
-message and it answers; tag two and they answer, and an answer that
-tags another assistant hands the turn on, three handoffs at most, so
-two assistants can carry a thread between them without looping forever.
-An assistant reads only up to its own clearance, whatever its persona
-says: the levels are the box's rule, not the model's mood.
+## Bots
+
+Every bot is a real chat participant — `@LosOS` is the built-in one —
+with a name, a colour and a mascot, a visibility, and a maker. **New Bot**
+opens one compact dialog for both creating and editing; the mascot you
+pick is the one the chat shows. Tag one in a message and it answers; tag
+two and they answer, and an answer that tags another bot hands the turn
+on, three handoffs at most, so two bots can carry a thread between them
+without looping forever. A bot reads only up to its own visibility,
+whatever its persona says: the box's setting is the rule, not the
+model's mood.
+
+You can also make one without leaving Chat: **Message someone > New Bot**
+opens the very same dialog, and the new assistant joins that picker as a
+participant you can message.
 
 An ask does not disappear while it runs. The assistant posts one line as
 soon as it starts (`LosOS Tag is thinking…`), rewrites that same line as it
@@ -54,18 +65,19 @@ rather than silence. The line is in English, whatever the page's language.
 A skill is an instruction an ask can carry — the seeded ones come with
 the box (*Find where I wrote it*, *Summarise this thread*, *What did I
 miss*, *Plan it*), and you may write your own. A skill never raises a
-clearance and never grants a tool; it only says how to go about the
+visibility and never grants a tool; it only says how to go about the
 answer.
 
 ## What the tag never does
 
-Whatever its clearance, a tag never calls `sudo` or a shell, never buys,
+Whatever its visibility, a tag never calls `sudo` or a shell, never buys,
 sells, rents or lends storage or compute, and never touches anything on
 disk in the owner's directories — their files are read and written
-through LosOS Cloud's own application, not by an assistant. A web
-search, when the box runs one (its own SearXNG, never the open
-internet's), takes the subject alone: no names, files or mail from the
-box ever go into a query.
+through LosOS Cloud's own application, not by an assistant. Web
+search and browser actions go through native tool calling on the box's
+self-hosted Unsloth endpoint; queries stay on the box, no names, files
+or mail from the box ever go into a query, nothing leaves for a hosted
+service.
 
 ## Bigger models, over the mesh
 

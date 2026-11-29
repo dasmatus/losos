@@ -3247,6 +3247,24 @@ impl TagPost {
     }
 }
 
+impl TagPost {
+    /// Post the final answer plus a thinking trace as a fresh message.
+    fn post_thinking(
+        &self,
+        room: &str,
+        assistant: &str,
+        text: &str,
+        thinking: &str,
+    ) -> Result<(), String> {
+        let (slug, display) = self.names(assistant);
+        self.api
+            .chat
+            .agent_message_thinking(room, &slug, &display, text, thinking)
+            .map(|_| ())
+            .map_err(|e| format!("{e:#}"))
+    }
+}
+
 impl crate::tag::queue::Post for TagPost {
     fn post(&self, room: &str, assistant: &str, answer: &str) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
@@ -3259,6 +3277,8 @@ impl crate::tag::queue::Post for TagPost {
 
     fn began(&self, room: &str, assistant: &str, step: &str) -> Result<Option<String>, String> {
         let (slug, display) = self.names(assistant);
+        // typing indicator on the bot's own Matrix user + one-line status:
+        let _ = self.api.chat.agent_typing(room, &slug, &display, true);
         self.api
             .chat
             .agent_message(room, &slug, &display, &self.line(assistant, step), None)
@@ -3280,20 +3300,22 @@ impl crate::tag::queue::Post for TagPost {
         assistant: &str,
         text: &str,
         message: Option<&str>,
+        thinking: &str,
     ) -> Result<(), String> {
-        let Some(message) = message else {
-            return self.post(room, assistant, text);
-        };
         let (slug, display) = self.names(assistant);
+        let _ = self.api.chat.agent_typing(room, &slug, &display, false);
+        let Some(message) = message else {
+            return self.post_thinking(room, assistant, text, thinking);
+        };
         match self
             .api
             .chat
-            .agent_edit(room, &slug, &display, message, text)
+            .agent_edit_thinking(room, &slug, &display, message, text, thinking)
         {
             // An edit that the homeserver refuses must not swallow the
             // answer: post it as its own message instead.
             Ok(()) => Ok(()),
-            Err(_) => self.post(room, assistant, text),
+            Err(_) => self.post_thinking(room, assistant, text, thinking),
         }
     }
 }
@@ -3543,7 +3565,7 @@ fn tag_ask_from(
         .filter(|line| !line.trim_start().starts_with('@'))
         .collect::<Vec<_>>()
         .join("\n");
-    let material = tag_material(api, person, &assistant.clearance, &question).ok();
+    let material = tag_material(api, person, assistant.clearance, &question).ok();
     let mut job = crate::tag::queue::Job::queued(
         person,
         &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
@@ -3564,7 +3586,7 @@ fn tag_ask_from(
 fn tag_material(
     api: &Api,
     person: &str,
-    clearance: &str,
+    clearance: crate::tag::Visibility,
     question: &str,
 ) -> Result<serde_json::Value, String> {
     let terms = crate::textsearch::terms(question);
@@ -4834,7 +4856,7 @@ fn graded_text<T: serde::de::DeserializeOwned + serde::Serialize>(
                 )
             });
             let area = graded_area(&state, kind, path, repo.as_deref());
-            state.allowed(&clearance, area.as_ref())
+            state.allowed(clearance, area.as_ref())
         });
     }
     HttpResponse::Ok().json(answer)
@@ -4911,25 +4933,6 @@ async fn get_tag(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag", false, |who| {
         let (person, admin) = tag_who(who);
         HttpResponse::Ok().json(api.tag.view(&person, admin))
-    })
-}
-
-/// `POST /api/tag/levels` — a level, by an administrator. The body is
-/// `{ "name", "description"? }`.
-async fn post_tag_level(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Json<serde_json::Value>,
-) -> HttpResponse {
-    guarded_as(&api, &req, "/api/tag/levels", true, |_| {
-        let level: crate::tag::Level = match serde_json::from_value(body.into_inner()) {
-            Ok(level) => level,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &format!("a level: {e}")),
-        };
-        match api.tag.put_level(level) {
-            Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
-            Err(e) => err(StatusCode::BAD_REQUEST, &e),
-        }
     })
 }
 
@@ -5052,14 +5055,19 @@ async fn post_tag_clearance(
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/clearance", true, |who| {
         let (person, _admin) = tag_who(who);
+        // One of the three visibilities, shared with LosOS Git; any
+        // other value, including an old level name, is refused.
         let Some(level) = body
             .get("level")
             .and_then(serde_json::Value::as_str)
-            .map(str::to_string)
+            .and_then(crate::tag::Visibility::parse)
         else {
-            return err(StatusCode::BAD_REQUEST, "which level?");
+            return err(
+                StatusCode::BAD_REQUEST,
+                "which visibility? private, internal or public",
+            );
         };
-        match api.tag.put_clearance(&person, &level) {
+        match api.tag.put_clearance(&person, level) {
             Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
             Err(e) => err(StatusCode::BAD_REQUEST, &e),
         }
@@ -5110,7 +5118,7 @@ async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             }
         }
         let chat = api.tag.events().find(&terms, 8);
-        let hits = api.tag.search(&person, &clearance, cloud, git, mail, chat);
+        let hits = api.tag.search(&person, clearance, cloud, git, mail, chat);
         let _ = q;
         HttpResponse::Ok().json(serde_json::json!({ "hits": hits }))
     })
@@ -5177,7 +5185,7 @@ async fn post_tag_ask(
         let material = if voice && !grounded {
             None
         } else {
-            tag_material(&api, &person, &clearance, &question)
+            tag_material(&api, &person, clearance, &question)
                 .map(|hits| serde_json::json!({ "hits": hits, "skills": skills }))
                 .map_err(|e| err(StatusCode::BAD_REQUEST, &e))
                 .ok()
@@ -5201,7 +5209,6 @@ async fn post_tag_ask(
         // The web step is the ask's own opt-in: the composer's pill and
         // the MCP's schema send it, and the query still carries the
         // subject alone.
-        job.use_web = body.get("useWeb").and_then(serde_json::Value::as_bool) == Some(true);
         match api.tag.enqueue(job) {
             Ok(job) => HttpResponse::Ok().json(serde_json::json!({
                 "id": job.id, "state": job.state,
@@ -7971,7 +7978,6 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
                 .route("/api/tag", web::get().to(get_tag))
-                .route("/api/tag/levels", web::post().to(post_tag_level))
                 .route("/api/tag/areas", web::post().to(post_tag_area))
                 .route("/api/tag/assistants", web::post().to(post_tag_assistant))
                 .route("/api/tag/skills", web::post().to(post_tag_skill))

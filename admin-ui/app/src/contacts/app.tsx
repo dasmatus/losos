@@ -131,6 +131,7 @@ function matches(s: Someone, q: string): boolean {
     matrixOf(s) ?? "",
     c?.org ?? "",
     c?.nickname ?? "",
+    ...(c?.tags ?? []),
     ...(c?.phones ?? []).map((p) => p.value),
   ];
   return hay.some((h) => folded(h).includes(q));
@@ -692,6 +693,15 @@ function Person({
           <h2 className="mt-1 text-[19px] leading-tight font-semibold tracking-tight break-words">{nameOf(someone)}</h2>
           {c?.nickname !== undefined && c.nickname !== "" && <p className="text-sm text-muted">"{c.nickname}"</p>}
           {subtitle !== "" && <p className="text-[13px] text-muted">{subtitle}</p>}
+          {c?.tags !== undefined && c.tags.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {c.tags.map((tag) => (
+                <Badge key={tag} variant="secondary">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          )}
           <div className="mt-4 flex w-full max-w-lg gap-2.5 sm:w-auto">
             {action(Mail01Icon, t("contacts.act.mail"), reach.mail)}
             {action(BubbleChatIcon, t("contacts.act.chat"), reach.chat)}

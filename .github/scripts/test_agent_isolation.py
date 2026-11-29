@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The optional agent workflows stay out of core CI's way.
 
-opencode-fix, tinycode-autofix and opencode-autofix are conveniences on top
+opencode-fix is a convenience on top
 of `ci`; none of them may decide whether `ci` (and its required `result`
 check) is green. This checks the wiring that guarantees it, and runs the
 agents' own shell steps against fakes:
@@ -28,18 +28,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WF = os.path.join(ROOT, ".github", "workflows")
 AGENTS = {
     "opencode-fix.yml": ("opencode", "ci-fix"),
-    "tinycode-autofix.yml": ("tinycode", "ci-fix"),
-    "opencode-autofix.yml": ("tinycode", "autofix"),
 }
 AGENT_STEP = {
     "opencode-fix.yml": "run OpenCode (primary, then fallback free model)",
-    "tinycode-autofix.yml": "run tinycode (primary, then fallback free model)",
-    "opencode-autofix.yml": "tinycode works against the description (primary, then fallback)",
 }
 STOCK_STEP = {
     "opencode-fix.yml": "take stock of the changes",
-    "tinycode-autofix.yml": "take stock of the changes",
-    "opencode-autofix.yml": "Commit, rebase, and take stock",
 }
 
 
@@ -93,7 +87,7 @@ class Wiring(unittest.TestCase):
     def test_ci_does_not_reference_the_agents(self):
         ci = read("ci.yml")
         self.assertNotIn("workflow_run", ci)
-        for word in ("opencode", "tinycode"):
+        for word in ("opencode",):
             self.assertNotIn(word, ci.lower(), f"ci.yml names {word}")
 
     def test_result_needs_no_agent_job(self):
@@ -102,7 +96,7 @@ class Wiring(unittest.TestCase):
         names = re.findall(r"- (\S+)", needs)
         self.assertTrue(names)
         for n in names:
-            self.assertNotRegex(n, r"opencode|tinycode|autofix|ci-fix|merge-main")
+            self.assertNotRegex(n, r"opencode|autofix|ci-fix|merge-main")
 
     def test_agent_concurrency_never_shares_ci_group(self):
         for name in AGENTS:
@@ -151,7 +145,7 @@ class AgentStepRuns(unittest.TestCase):
             env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", GITHUB_OUTPUT=out,
                        GITHUB_STEP_SUMMARY=summ, GITHUB_WORKSPACE=d,
                        OC_MODEL="a", OC_FALLBACK_MODEL="b",
-                       TINYCODE_MODEL="a", TINYCODE_FALLBACK_MODEL="b")
+
             r = subprocess.run(["bash", "-e", "-c", script], env=env, cwd=d,
                                capture_output=True, text=True)
             with open(summ) as f:

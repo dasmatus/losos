@@ -39,8 +39,8 @@ page shows them as a small square picture.
 
 - **Your contacts** lists the people you added or imported, by name, with
   the first letter as a heading. **Search** matches names, nicknames,
-  organisations, email addresses, phone numbers and chat addresses, with or
-  without accents.
+  organisations, email addresses, phone numbers, chat addresses and tags, with
+  or without accents.
 - **On this box** lists everyone else with an account on the box, so you
   can reach them without adding them first. **Add to contacts** copies one
   into your book.
@@ -76,6 +76,20 @@ adds a nickname, a job title, postal addresses, websites, a birthday, a mesh
 address (`name@box`, for sharing files with someone on another box) and a
 note. Each email address and phone number can be marked as home, work,
 mobile and so on. **Add a photo** takes a picture from your computer.
+
+## Tags \{#tags}
+
+A tag is a word of your own for someone, like **Family**, **Work** or
+**Neighbour**. In the editor, **More fields** has a **Tags** field: type a
+word and press **Add** or Enter, and take it off again with the × on its chip.
+A person's page shows their tags under their name, and search finds them too.
+
+You can make a tag without leaving [Chat](chat): in **Message someone**, the
+tag button beside a person opens the same dialog. If they are not in your
+book yet, saving the first tag adds them with it.
+
+Tags are stored as the vCard's `CATEGORIES`, so they sync to your phone with
+the rest of the card. They stay private to your account.
 
 ## Importing and exporting
 

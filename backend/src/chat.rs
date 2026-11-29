@@ -913,6 +913,158 @@ impl Chat {
         Ok(())
     }
 
+    /// Post an agent message carrying a **thinking trace**: the answer in
+    /// `body`, the model's reasoning in `org.losos.thinking`, rendered by
+    /// the chat as a collapsible trace distinct from the final answer.
+    /// `m.notice`, same as [`Self::agent_message`]; keyless; nothing extra.
+    pub fn agent_message_thinking(
+        &self,
+        room: &str,
+        agent_localpart: &str,
+        display: &str,
+        text: &str,
+        thinking: &str,
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let agent = self.account(&token, agent_localpart, display)?;
+        let txn = format!(
+            "{}-{}-{}",
+            agent_localpart,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let mut content = json!({
+            "msgtype": "m.notice",
+            "body": text,
+        });
+        if !thinking.trim().is_empty() {
+            content["org.losos.thinking"] = json!(thinking);
+        }
+        let sent = inner.homeserver.call(
+            "PUT",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/send/m.room.message/{}?user_id={}",
+                encode(room),
+                encode(&txn),
+                encode(&agent)
+            ),
+            &token,
+            Some(&content),
+        )?;
+        if sent.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: sent.status,
+                errcode: sent.errcode(),
+            });
+        }
+        sent.body
+            .get("event_id")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| ChatError::Homeserver {
+                status: sent.status,
+                errcode: "the homeserver answered without an event id".into(),
+            })
+    }
+
+    /// [`Self::agent_edit`] that also carries a **thinking trace** in
+    /// `org.losos.thinking` (both top-level and inside `m.new_content`),
+    /// preserving the single edited status line; empty thinking omits it.
+    pub fn agent_edit_thinking(
+        &self,
+        room: &str,
+        agent_localpart: &str,
+        display: &str,
+        event_id: &str,
+        text: &str,
+        thinking: &str,
+    ) -> Result<(), ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let agent = self.account(&token, agent_localpart, display)?;
+        let txn = format!(
+            "{}-{}-{}",
+            agent_localpart,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let mut new_content = json!({ "msgtype": "m.notice", "body": text });
+        let mut top = json!({
+            "msgtype": "m.notice",
+            "body": format!("* {text}"),
+            "m.new_content": new_content.clone(),
+            "m.relates_to": { "rel_type": "m.replace", "event_id": event_id },
+        });
+        if !thinking.trim().is_empty() {
+            new_content["org.losos.thinking"] = json!(thinking);
+            top["org.losos.thinking"] = json!(thinking);
+            top["m.new_content"] = new_content;
+        }
+        let sent = inner.homeserver.call(
+            "PUT",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/send/m.room.message/{}?user_id={}",
+                encode(room),
+                encode(&txn),
+                encode(&agent)
+            ),
+            &token,
+            Some(&top),
+        )?;
+        if sent.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: sent.status,
+                errcode: sent.errcode(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Matrix `m.typing` for one of the box's own agents, as the bot's
+    /// user. The chat shows the bot's typing indicator alongside human
+    /// typing, preserving the separate one-line status. Best-effort.
+    pub fn agent_typing(
+        &self,
+        room: &str,
+        agent_localpart: &str,
+        display: &str,
+        typing: bool,
+    ) -> Result<(), ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let agent = self.account(&token, agent_localpart, display)?;
+        let body = if typing {
+            json!({ "typing": true, "timeout": 30_000 })
+        } else {
+            json!({ "typing": false })
+        };
+        let sent = inner.homeserver.call(
+            "PUT",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/typing/{}?user_id={}",
+                encode(room),
+                encode(&agent),
+                encode(&agent)
+            ),
+            &token,
+            Some(&body),
+        )?;
+        if sent.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: sent.status,
+                errcode: sent.errcode(),
+            });
+        }
+        Ok(())
+    }
+
     /// One pull of the application service's own `/sync`: everything on
     /// this box's rooms, since `since`. LosOS Tag's listener cross-reads
     /// it for `@handle`s; when `since` is `None` the homeserver hands the

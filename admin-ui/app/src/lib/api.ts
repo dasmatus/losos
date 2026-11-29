@@ -22,6 +22,13 @@ import * as React from "react";
 /** `local` = private LosOS Cloud; `mesh` = contributes storage to the pool. */
 export type Mode = "local" | "mesh";
 
+/** Who may read, in Git's order: private, then internal, then public.
+ *  Shared by LosOS Git, LosOS Wiki and LosOS Tag. For a tag it is a reader's
+ *  clearance, not a publisher's setting: private is the person's own data
+ *  and their bots, internal anything on the box, public anything the box
+ *  may show over the edge. */
+export type Visibility = "private" | "internal" | "public";
+
 /** Lifecycle of the last or current rebuild. */
 export type RebuildState = "idle" | "building" | "done" | "failed";
 
@@ -4443,6 +4450,9 @@ export interface ContactFields {
   phones?: ContactLabelled[];
   addresses?: ContactAddress[];
   urls?: ContactLabelled[];
+  /** The person's own words for this contact, like "Family" or "Work".
+   *  Kept in the card's `CATEGORIES`, so a phone sees them too. */
+  tags?: string[];
   /** `YYYY-MM-DD`, or `--MM-DD` without the year. */
   birthday?: string;
   note?: string;
@@ -4495,6 +4505,11 @@ export async function getContacts(options: RequestOptions = {}): Promise<{ conta
   return { contacts: answer.contacts ?? [] };
 }
 
+/** GET /cloud/api/contacts/{id} — one contact. */
+export function getContact(id: string): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}`);
+}
+
 /** POST /cloud/api/contacts or PUT /cloud/api/contacts/{id} — save a
  *  contact's fields. 412 when a phone changed the card since it was read. */
 export function saveContact(id: string | null, fields: ContactFields): Promise<Contact> {
@@ -4508,6 +4523,37 @@ export function saveContact(id: string | null, fields: ContactFields): Promise<C
 /** DELETE /cloud/api/contacts/{id}. */
 export function deleteContact(id: string): Promise<{ removed: string }> {
   return contactsCall<{ removed: string }>(`/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+function tagBody(tags: string[]): string {
+  return JSON.stringify({ tags });
+}
+
+/** PUT /cloud/api/contacts/{id}/tags — replace a contact's tags. */
+export function setContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "PUT",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
+}
+
+/** POST /cloud/api/contacts/{id}/tags — add tags, keeping the rest. */
+export function addContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "POST",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
+}
+
+/** DELETE /cloud/api/contacts/{id}/tags — remove tags, keeping the rest. */
+export function removeContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "DELETE",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
 }
 
 /** PUT /cloud/api/contacts/{id}/photo — a picture, scaled and squared by the box. */
@@ -4910,25 +4956,37 @@ export function dispatchCi(owner: string, repo: string, workflow: string, ref = 
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */
 
-export interface TagLevel {
-  name: string;
-  description: string;
-}
+/** Bot accent colours and mascots, in the order the dialog shows them.
+ *  Mirrors `BOT_COLORS` and `BOT_ICONS` in backend/src/tag.rs; empty on the
+ *  wire means the default (purple / star). */
+export const TAG_BOT_COLORS = ["black", "brown", "red", "orange", "amber", "green", "teal", "blue", "purple", "pink", "grey"] as const;
+export type TagBotColor = (typeof TAG_BOT_COLORS)[number];
+export const TAG_BOT_ICONS = ["star", "sparkles", "bot", "brain", "robot", "heart", "leaf", "sun", "moon", "bolt", "book", "shield"] as const;
+export type TagBotIcon = (typeof TAG_BOT_ICONS)[number];
+export const DEFAULT_TAG_BOT_COLOR: TagBotColor = "purple";
+export const DEFAULT_TAG_BOT_ICON: TagBotIcon = "star";
 
 export interface TagArea {
   kind: string;
   owner: string;
   ref: string;
-  level: string;
+  /** One of the three shared visibilities, not a free-text level. */
+  level: Visibility;
 }
 
 export interface TagAssistant {
   slug: string;
   display: string;
   prompt: string;
-  clearance: string;
+  /** What this bot may read, from the same three as a Git repository. */
+  clearance: Visibility;
   owner: string;
   enabled: boolean;
+  /** Per-bot model on the self-hosted Unsloth endpoint; empty = box default. */
+  model?: string;
+  /** Accent colour and mascot; empty = the defaults above. */
+  color: string;
+  icon: string;
 }
 
 export interface TagSkill {
@@ -4963,12 +5021,13 @@ export interface TagConversation {
 }
 
 export interface TagView {
-  levels: TagLevel[];
+  /** The three fixed visibilities in Git's order, private first. */
+  levels: Visibility[];
   areas: TagArea[];
   assistants: TagAssistant[];
   skills: TagSkill[];
   /** The person's own companion clearance, or the admin's own. */
-  clearance: string;
+  clearance: Visibility;
   jobs: TagJob[];
   conversations: TagConversation[];
 }
@@ -4976,14 +5035,6 @@ export interface TagView {
 /** GET /api/tag — the whole screen, as far as the caller sees it. */
 export function getTag(options: RequestOptions = {}): Promise<TagView> {
   return call<TagView>("/api/tag", options);
-}
-
-export function putTagLevel(level: TagLevel): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/tag/levels", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(level),
-  });
 }
 
 export function putTagArea(area: TagArea): Promise<{ ok: true }> {
@@ -5015,7 +5066,7 @@ export function deleteTagSkill(slug: string): Promise<{ ok: true }> {
 }
 
 /** POST /api/tag/clearance — the person's own companion clearance. */
-export function putTagClearance(level: string): Promise<{ ok: true }> {
+export function putTagClearance(level: Visibility): Promise<{ ok: true }> {
   return call<{ ok: true }>("/api/tag/clearance", {
     method: "POST",
     contentType: "application/json",
