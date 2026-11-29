@@ -81,6 +81,7 @@ export default defineMessages({
   "contacts.field.birthday": { en: "Birthday", sk: "Narodeniny", de: "Geburtstag" },
   "contacts.field.note": { en: "Note", sk: "Poznámka", de: "Notiz" },
   "contacts.field.matrix": { en: "Chat (Matrix ID)", sk: "Chat (Matrix ID)", de: "Chat (Matrix-ID)" },
+  "contacts.field.tags": { en: "Tags", sk: "Značky", de: "Tags" },
   "contacts.field.mesh": { en: "Mesh address", sk: "Adresa v sieti", de: "Mesh-Adresse" },
   "contacts.field.street": { en: "Street", sk: "Ulica", de: "Straße" },
   "contacts.field.locality": { en: "City", sk: "Mesto", de: "Ort" },
@@ -124,6 +125,14 @@ export default defineMessages({
   "contacts.edit.photoChange": { en: "Change photo", sk: "Zmeniť fotku", de: "Foto ändern" },
   "contacts.edit.photoRemove": { en: "Remove photo", sk: "Odstrániť fotku", de: "Foto entfernen" },
   "contacts.edit.more": { en: "More fields", sk: "Ďalšie polia", de: "Weitere Felder" },
+  "contacts.tags.placeholder": { en: "Family, Work…", sk: "Rodina, Práca…", de: "Familie, Arbeit…" },
+  "contacts.tags.add": { en: "Add", sk: "Pridať", de: "Hinzufügen" },
+  "contacts.tags.remove": { en: "Remove {tag}", sk: "Odobrať {tag}", de: "{tag} entfernen" },
+  "contacts.tags.hint": {
+    en: "Your own words for this person, like Family or Work. Saved with the card's categories, so your phone sees them too.",
+    sk: "Vaše vlastné označenie človeka, napríklad Rodina alebo Práca. Uloží sa ako kategórie karty, takže ho vidíte aj v telefóne.",
+    de: "Deine eigenen Wörter für diese Person, wie Familie oder Arbeit. In den Kategorien der Karte gespeichert, damit sie auch dein Handy sieht.",
+  },
   "contacts.done.saved": { en: "Contact saved", sk: "Kontakt uložený", de: "Kontakt gespeichert" },
   "contacts.done.deleted": { en: "Contact deleted", sk: "Kontakt odstránený", de: "Kontakt gelöscht" },
   "contacts.confirmDelete": {

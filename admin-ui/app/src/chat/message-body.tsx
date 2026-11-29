@@ -264,6 +264,20 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
   if (event.getType() === EventType.Sticker) return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
   const msgtype = content["msgtype"];
   const body = typeof content["body"] === "string" ? content["body"] : "";
+  const thinking = typeof content["org.losos.thinking"] === "string" ? content["org.losos.thinking"] : "";
+  // Thinking trace: a collapsible trace distinct from the final answer,
+  // preserving the message's own body/status line.
+  const answer =
+    thinking !== "" ? (
+      <div>
+        <details className="mb-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-[12.5px] text-muted">
+          <summary className="cursor-pointer select-none text-muted-foreground">{t("chat.thinking.trace")}</summary>
+          <div className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-muted">{thinking}</div>
+        </details>
+        <RichText text={body} me={me} />
+      </div>
+    ) : null;
+  if (answer !== null) return answer;
   switch (msgtype) {
     case "m.image":
       return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;

@@ -1686,9 +1686,26 @@ in
       '';
     };
 
+    tag.unslothUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "http://127.0.0.1:8888";
+      description = ''
+        The **self-hosted Unsloth** OpenAI-compatible API base on our
+        own infrastructure; **loopback only**, keyless. LosOS Tag speaks
+        raw HTTP `POST /v1/chat/completions` (streaming, native tool
+        calling, thinking traces). No hosted `api.unsloth.ai`, no Unsloth
+        API key, no third-party data path. Run `unsloth run --model
+        <model> -H 127.0.0.1 -p 8888 --disable-tools` (Unsloth Studio)
+        or keyless `llama-server` on an Unsloth GGUF; see
+        docs/tag-unsloth.md. Nothing in nixpkgs packages Unsloth, so the
+        appliance does not bundle it; an operator runs it on this box's
+        loopback. `LOSOS_TAG_UNSLOTH_URL`.
+      '';
+    };
+
     tag.model = lib.mkOption {
       type = lib.types.str;
-      default = "MichelRosselli/bonsai-27b";
+      default = "unsloth/Qwen3.5-0.8B-GGUF";
       description = ''
         The built-in model the tag (and, by `modules/builder.nix`'s own
         defaults the builder and the assistant with it) asks. The default,
@@ -1729,16 +1746,6 @@ in
       '';
     };
 
-    tag.searxng = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = ''
-        The SearXNG instance the tag's own web search goes to, as an
-        http://127.0.0.1:port sandbox URL. Empty tells the tag there is
-        no web search, so it never leaves the box.
-      '';
-    };
-
     tag.meshUrl = lib.mkOption {
       type = lib.types.str;
       default = "";
@@ -1761,43 +1768,6 @@ in
       description = ''
         The model id the tag asks at `tag.meshUrl` (the catalogue's own
         ids: `qwen3-8max`, `deepseek-r1`, …).
-      '';
-    };
-
-    tag.browser = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Read one page with the box's own Playwright wrapper (chromium).
-        Public addresses only, no sign-ins, its text alone: for the ask's
-        own reading, never its private files to leak through.
-      '';
-    };
-
-    tag.browserEngine = lib.mkOption {
-      type = lib.types.enum [
-        "chromium"
-        "midori"
-      ];
-      default = "chromium";
-      description = ''
-        Which engine the box's Playwright wrapper drives when
-        `tag.browser` is on. `midori` runs Playwright's WebKit build in
-        place of Chromium — the WebKitGTK-class engine, the lighter
-        renderer on a box you also keep LosOS Cloud and LosOS Git on —
-        while the ask reads one page and nothing else either way.
-      '';
-    };
-
-    tag.midoriBin = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = ''
-        The Midori binary the adapter runs instead of Playwright's own
-        engine (`tag.browserEngine = "midori"`; nixpkgs does not carry
-        Midori, so this is a store path when the owner puts one there).
-        Midori reads its page with its own process; text alone still
-        goes into the ask.
       '';
     };
 
@@ -2294,22 +2264,6 @@ in
         (`<name>.wasm`) beside its manifest (`<name>.json`). lososd loads
         them only from the read-only Nix store. When null, lososd serves no
         plugin routes, and the panes they back (the look) answer 404.
-      '';
-    };
-
-    # tinycode (github.com/dasmatus/tinycode), the box's coding agent CLI.
-    # When non-null the binary ships in the base package set
-    # (modules/configuration.nix); it is how an admin runs agentic work on
-    # the box — a single small AGPL-3.0-or-later binary in place of a
-    # Node-based agent stack this stateless appliance has no memory to
-    # spare for.
-    tinycode.package = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = null;
-      description = ''
-        The tinycode derivation (Rust, AGPL-3.0-or-later). When non-null,
-        `tinycode` is installed in the base package set. Leave null to ship
-        no agent CLI; set to null to strip it from a minimal image.
       '';
     };
 

@@ -42,7 +42,7 @@ der Karte, und die Seite zeigt sie als kleines quadratisches Bild.
 - **Deine Kontakte** zeigt die Personen, die du hinzugefügt oder importiert
   hast, nach Namen, mit dem Anfangsbuchstaben als Überschrift. **Suchen**
   findet Namen, Spitznamen, Organisationen, E-Mail-Adressen,
-  Telefonnummern und Chat-Adressen, mit oder ohne Akzente.
+  Telefonnummern, Chat-Adressen und Tags, mit oder ohne Akzente.
 - **Auf dieser Box** zeigt alle anderen mit einem Konto auf der Box, damit
   du sie erreichst, ohne sie erst hinzuzufügen. **Zu Kontakten hinzufügen**
   übernimmt jemanden in dein Adressbuch.
@@ -81,6 +81,22 @@ Mesh-Adresse (`name@box`, um Dateien mit jemandem auf einer anderen Box zu
 teilen) und eine Notiz. Jede E-Mail-Adresse und Telefonnummer kannst du als
 privat, Arbeit, mobil und so weiter kennzeichnen. **Foto hinzufügen** nimmt
 ein Bild von deinem Computer.
+
+## Tags \{#tags}
+
+Ein Tag ist ein Wort, das du selbst für jemanden wählst, etwa **Familie**,
+**Arbeit** oder **Nachbar**. Im Editor gibt es unter **Weitere Felder** das
+Feld **Tags**: tippe ein Wort und drücke **Hinzufügen** oder Enter; mit dem ×
+am Chip nimmst du es wieder weg. Die Seite einer Person zeigt ihre Tags unter
+ihrem Namen, und die Suche findet sie ebenfalls.
+
+Du kannst ein Tag vergeben, ohne [Chat](chat) zu verlassen: In
+**Jemandem schreiben** öffnet der Tag-Knopf neben einer Person denselben
+Dialog. Ist sie noch nicht in deinem Buch, wird sie mit dem ersten Tag
+hinzugefügt.
+
+Tags werden als `CATEGORIES` der vCard gespeichert und mit der restlichen
+Karte auf dein Handy übertragen. Sie gehören nur deinem Konto.
 
 ## Importieren und exportieren \{#importing-and-exporting}
 

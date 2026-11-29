@@ -498,6 +498,47 @@ pub fn remove(store: &Store, login: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// What a tag call does with the tags it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagChange {
+    Add,
+    Remove,
+    Set,
+}
+
+/// Change one contact's tags and save the card. The card's other lines are
+/// kept as they are ([`save`]); the tags land in its `CATEGORIES` line.
+pub fn change_tags(
+    store: &Store,
+    login: &str,
+    id: &str,
+    change: TagChange,
+    mut tags: Vec<String>,
+) -> Result<Stored> {
+    vcard::clean_tags(&mut tags);
+    let old = get(store, login, id)?;
+    if tags.is_empty() && change != TagChange::Set {
+        return Ok(old);
+    }
+    let mut contact = old.contact.clone();
+    match change {
+        TagChange::Set => contact.tags = tags,
+        TagChange::Add => {
+            for tag in tags {
+                if !contact.tags.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
+                    contact.tags.push(tag);
+                }
+            }
+        }
+        TagChange::Remove => {
+            contact
+                .tags
+                .retain(|t| !tags.iter().any(|r| r.eq_ignore_ascii_case(t)));
+        }
+    }
+    save(store, login, Some(id), contact, Photo::Keep)
+}
+
 /// Take the cards of a vCard file into the books. A card whose `UID` is
 /// already in a book, or, without one, whose name and first email or phone
 /// match a contact's, replaces that contact where it is; the rest go into
@@ -569,6 +610,11 @@ pub fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report> {
                 }
                 if contact.uid.is_empty() {
                     contact.uid = new_name()?.1;
+                }
+                // A card without categories keeps the tags the contact had,
+                // as it keeps its photo.
+                if contact.tags.is_empty() {
+                    contact.tags = o.contact.tags.clone();
                 }
                 let out = vcard::Out {
                     contact: &contact,
@@ -730,6 +776,18 @@ fn contact_body(body: &[u8]) -> Result<Contact> {
     })
 }
 
+#[derive(serde::Deserialize)]
+struct TagsBody {
+    #[serde(default)]
+    tags: Vec<String>,
+}
+
+fn tags_body(body: &[u8]) -> Result<Vec<String>> {
+    serde_json::from_slice::<TagsBody>(body)
+        .map(|b| b.tags)
+        .map_err(|_| ContactsError::Bad("the body must be {\"tags\": [\"...\"]}".into()))
+}
+
 /// One call under `/cloud/api/contacts`. `rest` is what follows it.
 ///
 /// ```text
@@ -738,6 +796,9 @@ fn contact_body(body: &[u8]) -> Result<Contact> {
 /// GET    /contacts/<id>                 one
 /// PUT    /contacts/<id>                 its fields, replaced; the photo stays
 /// DELETE /contacts/<id>
+/// POST   /contacts/<id>/tags            {"tags": [...]} added
+/// PUT    /contacts/<id>/tags            {"tags": [...]} replaces them
+/// DELETE /contacts/<id>/tags            {"tags": [...]} removed
 /// GET    /contacts/<id>/photo?v=        JPEG
 /// PUT    /contacts/<id>/photo           a picture as the body
 /// DELETE /contacts/<id>/photo
@@ -802,6 +863,27 @@ pub async fn api(
             Err(r) => r,
         },
         ("DELETE", [id]) => answer(remove(store, login, id).map(|()| json!({ "removed": id }))),
+        ("POST", [id, "tags"]) => match bytes(body, MAX_JSON).await {
+            Ok(raw) => answer(
+                tags_body(&raw)
+                    .and_then(|tags| change_tags(store, login, id, TagChange::Add, tags)),
+            ),
+            Err(r) => r,
+        },
+        ("PUT", [id, "tags"]) => match bytes(body, MAX_JSON).await {
+            Ok(raw) => answer(
+                tags_body(&raw)
+                    .and_then(|tags| change_tags(store, login, id, TagChange::Set, tags)),
+            ),
+            Err(r) => r,
+        },
+        ("DELETE", [id, "tags"]) => match bytes(body, MAX_JSON).await {
+            Ok(raw) => answer(
+                tags_body(&raw)
+                    .and_then(|tags| change_tags(store, login, id, TagChange::Remove, tags)),
+            ),
+            Err(r) => r,
+        },
         ("GET", [id, "photo"]) => match photo(store, login, id) {
             Ok(jpeg) => HttpResponse::Ok()
                 .content_type("image/jpeg")
@@ -907,6 +989,7 @@ mod tests {
         let listed = list(&s, "eva").unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].book, "Family");
+        assert_eq!(listed[0].contact.tags, ["Cycling"]);
         let mut c = listed[0].contact.clone();
         c.title = "Captain".into();
         save(&s, "eva", Some(&listed[0].id), c, Photo::Keep).unwrap();
@@ -1002,6 +1085,44 @@ mod tests {
     }
 
     #[test]
+    fn tags_are_created_and_changed_through_the_tag_calls() {
+        let (_d, s) = store();
+        let made = save(
+            &s,
+            "eva",
+            None,
+            Contact {
+                name: "Jana Kováčová".into(),
+                tags: vec!["  Family ".into(), "family".into(), "Book club".into()],
+                ..contact("Jana Kováčová", "jana@example.org")
+            },
+            Photo::Keep,
+        )
+        .unwrap();
+        assert_eq!(made.contact.tags, ["Family", "Book club"]);
+        assert!(get(&s, "eva", &made.id)
+            .unwrap()
+            .card
+            .contains("CATEGORIES:Family,Book club\r\n"));
+
+        let added = change_tags(&s, "eva", &made.id, TagChange::Add, vec!["Work".into()]).unwrap();
+        assert_eq!(added.contact.tags, ["Family", "Book club", "Work"]);
+        // Adding one that is already there does not double it.
+        let again = change_tags(&s, "eva", &made.id, TagChange::Add, vec!["work".into()]).unwrap();
+        assert_eq!(again.contact.tags, ["Family", "Book club", "Work"]);
+
+        let removed =
+            change_tags(&s, "eva", &made.id, TagChange::Remove, vec!["family".into()]).unwrap();
+        assert_eq!(removed.contact.tags, ["Book club", "Work"]);
+
+        let set = change_tags(&s, "eva", &made.id, TagChange::Set, vec!["Only".into()]).unwrap();
+        assert_eq!(set.contact.tags, ["Only"]);
+        let cleared = change_tags(&s, "eva", &made.id, TagChange::Set, vec![]).unwrap();
+        assert!(cleared.contact.tags.is_empty());
+        assert!(!get(&s, "eva", &made.id).unwrap().card.contains("CATEGORIES"));
+    }
+
+    #[test]
     fn an_import_updates_by_uid_and_by_name_and_address_across_books() {
         let (_d, s) = store();
         let family = pim::create(
@@ -1049,6 +1170,7 @@ mod tests {
         let all = list(&s, "eva").unwrap();
         let names: Vec<&str> = all.iter().map(|x| x.contact.name.as_str()).collect();
         assert_eq!(names, ["Jana Kováčová", "Ondrej Rak", "Peter Dlhý"]);
+        assert_eq!(all[0].contact.tags, ["Kin"]);
         // Jana stayed in her book with her category; Peter got his title.
         let jana = pim::object(&s, &family, "a.vcf").unwrap().data;
         assert!(jana.contains("FN:Jana Kováčová\r\n") && jana.contains("CATEGORIES:Kin\r\n"));

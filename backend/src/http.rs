@@ -3247,6 +3247,18 @@ impl TagPost {
     }
 }
 
+impl TagPost {
+    /// Post the final answer plus a thinking trace as a fresh message.
+    fn post_thinking(&self, room: &str, assistant: &str, text: &str, thinking: &str) -> Result<(), String> {
+        let (slug, display) = self.names(assistant);
+        self.api
+            .chat
+            .agent_message_thinking(room, &slug, &display, text, thinking)
+            .map(|_| ())
+            .map_err(|e| format!("{e:#}"))
+    }
+}
+
 impl crate::tag::queue::Post for TagPost {
     fn post(&self, room: &str, assistant: &str, answer: &str) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
@@ -3259,6 +3271,8 @@ impl crate::tag::queue::Post for TagPost {
 
     fn began(&self, room: &str, assistant: &str, step: &str) -> Result<Option<String>, String> {
         let (slug, display) = self.names(assistant);
+        // typing indicator on the bot's own Matrix user + one-line status:
+        let _ = self.api.chat.agent_typing(room, &slug, &display, true);
         self.api
             .chat
             .agent_message(room, &slug, &display, &self.line(assistant, step), None)
@@ -3280,20 +3294,22 @@ impl crate::tag::queue::Post for TagPost {
         assistant: &str,
         text: &str,
         message: Option<&str>,
+        thinking: &str,
     ) -> Result<(), String> {
-        let Some(message) = message else {
-            return self.post(room, assistant, text);
-        };
         let (slug, display) = self.names(assistant);
+        let _ = self.api.chat.agent_typing(room, &slug, &display, false);
+        let Some(message) = message else {
+            return self.post_thinking(room, assistant, text, thinking);
+        };
         match self
             .api
             .chat
-            .agent_edit(room, &slug, &display, message, text)
+            .agent_edit_thinking(room, &slug, &display, message, text, thinking)
         {
             // An edit that the homeserver refuses must not swallow the
             // answer: post it as its own message instead.
             Ok(()) => Ok(()),
-            Err(_) => self.post(room, assistant, text),
+            Err(_) => self.post_thinking(room, assistant, text, thinking),
         }
     }
 }
@@ -5201,7 +5217,6 @@ async fn post_tag_ask(
         // The web step is the ask's own opt-in: the composer's pill and
         // the MCP's schema send it, and the query still carries the
         // subject alone.
-        job.use_web = body.get("useWeb").and_then(serde_json::Value::as_bool) == Some(true);
         match api.tag.enqueue(job) {
             Ok(job) => HttpResponse::Ok().json(serde_json::json!({
                 "id": job.id, "state": job.state,

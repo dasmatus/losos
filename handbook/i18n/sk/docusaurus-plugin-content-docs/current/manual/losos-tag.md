@@ -63,9 +63,10 @@ Bez ohľadu na oprávnenie značka nikdy nevolá `sudo` ani shell, nikdy
 nekupuje, nepredáva, neprenajíma ani nepožičiava úložisko či výpočty a
 nikdy sa nedotýka ničoho na disku v adresároch vlastníka — jeho súbory
 sa čítajú a píšu cez vlastnú aplikáciu LosOS Cloudu, nie cez asistenta.
-Webové vyhľadávanie, keď ho box prevádzkuje (vlastné SearXNG, nikdy
-otvorený internet), berie len predmet: žiadne mená, súbory ani pošta z
-boxu sa nikdy nedostanú do dopytu.
+Webové vyhľadávanie a akcie prehliadača idú cez natívne volanie
+nástrojov na vlastnom sebavedomom Unsloth koncovom bode boxu; dopyty
+ostávajú v boxe, žiadne mená, súbory ani pošta neopustia box a nič
+neodchádza k hostovanej službe.
 
 ## Väčšie modely, cez mesh
 

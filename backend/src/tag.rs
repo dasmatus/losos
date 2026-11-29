@@ -73,10 +73,11 @@
 //! the built-in path exists beside the two harnesses, not instead of
 //! them. The search ([`Tag::search`]) front-loads its hits into a turn's
 //! material, so a turn needs no tool-calling round-trip of its own, and a
-//! harness's own tools sit beside it: the web tools first ([`web_search`],
+//! harness's own tools sit beside it; web search and browser go through the
 //! [`web_browse`]), the box's read and write tools with it.
 
 pub mod queue;
+pub mod unsloth;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -205,7 +206,17 @@ pub struct Assistant {
     /// (`Chat::agent_message`'s account call, once per slug).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub minted: bool,
+    /// This bot's own model on the self-hosted Unsloth endpoint.
+    /// Empty falls back to the box-wide `losos.tag.model`, then the
+    /// best-TPS default (`unsloth::DEFAULT_MODEL`). Per-bot model choice
+    /// from whichllm's fastest self-hostable Unsloth ranking; nothing is
+    /// hosted. Kept in a chat-specific type, not shared across domains.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
 }
+
+/// The longest a per-bot model id may be.
+pub const MAX_MODEL_CHARS: usize = 200;
 
 fn yes() -> bool {
     true
@@ -343,6 +354,9 @@ impl State {
                 owner: EVERYONE.into(),
                 enabled: true,
                 minted: false,
+                // The built-in `@LosOS` bot defaults to the best-TPS
+                // self-hosted Unsloth model; empty defers to box default.
+                model: String::new(),
             }],
             skills: predefined(),
             ..State::default()
@@ -528,6 +542,12 @@ impl Assistant {
         }
         if self.owner.is_empty() {
             return Err("an assistant has a maker".into());
+        }
+        if self.model.chars().count() > MAX_MODEL_CHARS {
+            return Err(format!("a model id is at most {MAX_MODEL_CHARS} characters"));
+        }
+        if self.model.chars().any(char::is_control) {
+            return Err("a model id has no control characters".into());
         }
         Ok(())
     }
@@ -1145,111 +1165,13 @@ Be brief; plain text, no headings, no tables. Write in {language}."
     out
 }
 
-// ── Web tools, one tagged ask's restrictions on them ───────────────────────
-
-/// One hit of a SearXNG web search.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WebHit {
-    pub title: String,
-    pub url: String,
-    /// The engine's own charged sentence, capped; a search result's whole
-    /// page is never in an ask's material.
-    pub excerpt: String,
-}
-
-/// The SearXNG path of one query, so the test can read it. SearXNG's JSON
-/// format on the box's own instance only (`modules/search.nix` what the
-/// rule is: loopback, sysctl's own port; `LOSOS_TAG_SEARXNG_URL` what the
-/// module hands over).
-pub fn web_search_url(source: &str, query: &str) -> Result<String, String> {
-    let source = source.trim().trim_end_matches('/');
-    let loopback = source.starts_with("http://127.") || source.starts_with("http://localhost");
-    if !loopback {
-        return Err("the box's search goes to its own SearXNG alone".into());
-    }
-    if query.trim().is_empty() || query.chars().count() > crate::textsearch::MAX_QUERY_CHARS {
-        return Err("a web search asks a subject".into());
-    }
-    if query.chars().any(char::is_control) {
-        return Err("a web search has no control characters".into());
-    }
-    Ok(format!("{source}/search?format=json&q={}", url(query)))
-}
-
-/// The search the web tools do, one line of SearXNG's JSON the runner
-/// already read. `max` caps the hits.
-pub fn web_search_hits(out: &[u8], max: usize) -> Vec<WebHit> {
-    let Ok(v) = serde_json::from_slice::<Value>(out) else {
-        return Vec::new();
-    };
-    v["results"]
-        .as_array()
-        .map(|results| {
-            results
-                .iter()
-                .take(max)
-                .filter_map(|hit| {
-                    let url = hit["url"].as_str()?;
-                    Some(WebHit {
-                        title: hit["title"]
-                            .as_str()
-                            .unwrap_or("")
-                            .chars()
-                            .take(120)
-                            .collect(),
-                        url: url.chars().take(300).collect(),
-                        excerpt: hit["content"]
-                            .as_str()
-                            .unwrap_or("")
-                            .chars()
-                            .take(300)
-                            .collect(),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// One page's own text, read by the box's Playwright wrapper. The wrapper
-/// (`losos-tag-browse`, shipped by `modules/tag.nix` when
-/// `losos.tag.browser` is on) takes one URL, and does not sign in, follow
-/// forms or open frames; the tool takes text only, capped.
+/// Truncate output to `max` chars (used for streamed agent output).
 pub fn web_browse_bytes(out: &[u8], max: usize) -> String {
     String::from_utf8_lossy(out)
         .trim()
         .chars()
         .take(max)
         .collect()
-}
-
-/// Whether the wrapper may open this URL at all: `http` and `https`
-/// public pages, and never a loopback one.
-pub fn web_browse_url(url: &str) -> Result<String, String> {
-    let ok = (url.starts_with("http://") || url.starts_with("https://"))
-        && !url.contains("127.0.0.1")
-        && !url.contains("localhost");
-    if ok {
-        Ok(url.to_string())
-    } else {
-        Err("a page is a public http or https address".into())
-    }
-}
-
-/// Percent-encode one query value.
-fn url(s: &str) -> String {
-    let mut out = String::new();
-    for b in s.bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(b as char);
-            }
-            _ => {
-                let _ = write!(out, "%{b:02X}");
-            }
-        }
-    }
-    out
 }
 
 /// The permissions a harness run runs under. Same skeleton as the
@@ -1430,6 +1352,7 @@ mod tests {
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            model: String::new(),
         };
         assert!(good.checked(&state).is_ok());
         let bad = Assistant {
@@ -1455,6 +1378,7 @@ mod tests {
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            model: String::new(),
         });
         state.assistants.push(Assistant {
             enabled: false,
@@ -1572,43 +1496,7 @@ mod tests {
         }]
     }
 
-    #[test]
-    fn the_searxng_query_checks_its_own_terms() {
-        let url = web_search_url("http://127.0.0.1:8190", "tax 2025 ").unwrap();
-        assert_eq!(
-            url,
-            "http://127.0.0.1:8190/search?format=json&q=tax%202025%20"
-        );
-        let long = "x".repeat(crate::textsearch::MAX_QUERY_CHARS + 1);
-        assert!(web_search_url("http://127.0.0.1:8190", " ").is_err());
-        assert!(web_search_url("http://127.0.0.1:8190", "\u{7}").is_err());
-        assert!(web_search_url("http://127.0.0.1:8190", &long).is_err());
-        assert!(web_search_url("https://search.example.com", "tax").is_err());
-    }
 
-    #[test]
-    fn searxngs_answer_is_the_hits() {
-        let hits = web_search_hits(
-            br#"{"results":[{"title":"Tax","url":"https://x","content":"due soon"},{"title":"No"}]}"#,
-            1,
-        );
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].url, "https://x");
-        assert!(parse_of(b"<html>").is_empty());
-    }
-
-    fn parse_of(out: &[u8]) -> Vec<WebHit> {
-        web_search_hits(out, 4)
-    }
-
-    #[test]
-    fn a_browser_without_the_boxs_wrapper_is_refused() {
-        assert!(web_browse_url("https://example.com").is_ok());
-        assert!(web_browse_url("ftp://example.com").is_err());
-        assert!(web_browse_url("http://127.0.0.1:8082/api/health").is_err());
-        let text = web_browse_bytes(b"  page text  ", 4);
-        assert_eq!(text, "page");
-    }
 
     #[test]
     fn spillover_moves_with_the_pressure() {

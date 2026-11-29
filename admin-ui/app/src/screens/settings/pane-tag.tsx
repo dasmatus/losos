@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
+import { unslothModelsByTps, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
 
 /* LosOS Tag (backend/src/tag.rs): the assistants people tag in LosOS
@@ -326,6 +327,20 @@ function AssistantRow({ assistant, last, save }: { assistant: TagAssistant; last
     <Row last={last}>
       <RowText title={assistant.display} detail={`@${assistant.slug} — ${assistant.clearance}${assistant.prompt !== "" ? ` — ${assistant.prompt}` : ""}`} />
       <RowValue>
+        {editable ? (
+          <NativeSelect
+            aria-label={t("tag.assistants.model")}
+            value={assistant.model ?? ""}
+            onChange={(event) => void save(() => putTagAssistant({ ...assistant, model: event.target.value }), "reload", React.createRef())}
+          >
+            <NativeSelectOption value="">{t("tag.assistants.modelDefault", { model: DEFAULT_UNSLOTH_MODEL })}</NativeSelectOption>
+            {unslothModelsByTps().map((m) => (
+              <NativeSelectOption key={m.id} value={m.id}>
+                {m.id} · {m.tps.toFixed(1)} {t("tag.assistants.tps")}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : null}
         <Badge variant={assistant.enabled ? "outline" : "secondary"}>{t(assistant.enabled ? "tag.assistants.on" : "tag.assistants.off")}</Badge>
         {assistant.enabled ? (
           <Button

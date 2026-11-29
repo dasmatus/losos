@@ -4443,6 +4443,9 @@ export interface ContactFields {
   phones?: ContactLabelled[];
   addresses?: ContactAddress[];
   urls?: ContactLabelled[];
+  /** The person's own words for this contact, like "Family" or "Work".
+   *  Kept in the card's `CATEGORIES`, so a phone sees them too. */
+  tags?: string[];
   /** `YYYY-MM-DD`, or `--MM-DD` without the year. */
   birthday?: string;
   note?: string;
@@ -4495,6 +4498,11 @@ export async function getContacts(options: RequestOptions = {}): Promise<{ conta
   return { contacts: answer.contacts ?? [] };
 }
 
+/** GET /cloud/api/contacts/{id} — one contact. */
+export function getContact(id: string): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}`);
+}
+
 /** POST /cloud/api/contacts or PUT /cloud/api/contacts/{id} — save a
  *  contact's fields. 412 when a phone changed the card since it was read. */
 export function saveContact(id: string | null, fields: ContactFields): Promise<Contact> {
@@ -4508,6 +4516,37 @@ export function saveContact(id: string | null, fields: ContactFields): Promise<C
 /** DELETE /cloud/api/contacts/{id}. */
 export function deleteContact(id: string): Promise<{ removed: string }> {
   return contactsCall<{ removed: string }>(`/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+function tagBody(tags: string[]): string {
+  return JSON.stringify({ tags });
+}
+
+/** PUT /cloud/api/contacts/{id}/tags — replace a contact's tags. */
+export function setContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "PUT",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
+}
+
+/** POST /cloud/api/contacts/{id}/tags — add tags, keeping the rest. */
+export function addContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "POST",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
+}
+
+/** DELETE /cloud/api/contacts/{id}/tags — remove tags, keeping the rest. */
+export function removeContactTags(id: string, tags: string[]): Promise<Contact> {
+  return contactsCall<Contact>(`/${encodeURIComponent(id)}/tags`, {
+    method: "DELETE",
+    contentType: "application/json",
+    body: tagBody(tags),
+  });
 }
 
 /** PUT /cloud/api/contacts/{id}/photo — a picture, scaled and squared by the box. */
@@ -4929,6 +4968,8 @@ export interface TagAssistant {
   clearance: string;
   owner: string;
   enabled: boolean;
+  /** Per-bot model on the self-hosted Unsloth endpoint; empty = box default. */
+  model?: string;
 }
 
 export interface TagSkill {

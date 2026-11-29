@@ -62,10 +62,11 @@ answer.
 Whatever its clearance, a tag never calls `sudo` or a shell, never buys,
 sells, rents or lends storage or compute, and never touches anything on
 disk in the owner's directories — their files are read and written
-through LosOS Cloud's own application, not by an assistant. A web
-search, when the box runs one (its own SearXNG, never the open
-internet's), takes the subject alone: no names, files or mail from the
-box ever go into a query.
+through LosOS Cloud's own application, not by an assistant. Web
+search and browser actions go through native tool calling on the box's
+self-hosted Unsloth endpoint; queries stay on the box, no names, files
+or mail from the box ever go into a query, nothing leaves for a hosted
+service.
 
 ## Bigger models, over the mesh
 

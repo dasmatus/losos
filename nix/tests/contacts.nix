@@ -13,6 +13,9 @@
 #   * .vcf files in vCard 3.0 (with a photo), 4.0 and 2.1 come in, a second
 #     import of the same file updates rather than doubles, and an export
 #     reads back into another person's book with the same contacts;
+#   * per-user tags are saved in the card's CATEGORIES, added, replaced and
+#     removed through /contacts/<id>/tags, kept by an ordinary edit, and
+#     private to the person's account;
 #   * the people pickers (GET /api/contacts/suggest) offer the person's
 #     contacts and the people on this box;
 #   * Contacts is there wherever LosOS Cloud is: with sharing off the book
@@ -511,6 +514,42 @@ pkgs.testers.nixosTest {
             assert call(f"{C}/{pid}", matus, method="DELETE")[0] == 200
             code, _ = call(f"{C}/{pid}", matus)
             assert code == 404, code
+
+        with subtest("per-user tags are saved on the card and change through the tag routes"):
+            made = ok(C, matus, method="POST",
+                      data={"name": "Tagged Person", "emails": [{"value": "tagged@example.org", "label": ""}]})
+            tid = made["id"]
+            assert made.get("tags", []) == [], made
+            # POST adds, without doubling and ignoring case.
+            added = ok(f"{C}/{tid}/tags", matus, method="POST",
+                       data={"tags": ["  Family ", "family", "Work"]})
+            assert added["tags"] == ["Family", "Work"], added
+            # The single-card route reads them back.
+            assert ok(f"{C}/{tid}", matus)["tags"] == ["Family", "Work"]
+            # The card itself carries them as vCard categories.
+            text = laptop.succeed(f"curl -skf -H 'Cookie: {matus}' "
+                                  f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
+            assert "CATEGORIES:Family,Work" in text, text
+            # PUT replaces the whole list, in the order given.
+            replaced = ok(f"{C}/{tid}/tags", matus, method="PUT", data={"tags": ["Work", "Neighbour"]})
+            assert replaced["tags"] == ["Work", "Neighbour"], replaced
+            # DELETE takes named ones off, case-insensitively.
+            removed = ok(f"{C}/{tid}/tags", matus, method="DELETE", data={"tags": ["work"]})
+            assert removed["tags"] == ["Neighbour"], removed
+            # An ordinary edit of the card keeps the tags.
+            whole = ok(f"{C}/{tid}", matus)
+            whole["org"] = "A club"
+            assert ok(f"{C}/{tid}", matus, method="PUT", data=whole)["tags"] == ["Neighbour"]
+            # Nobody else reads or changes this card.
+            assert call(f"{C}/{tid}", eva)[0] == 404
+            assert call(f"{C}/{tid}/tags", eva, method="PUT", data={"tags": ["Theirs"]})[0] == 404
+            # Clearing them takes the CATEGORIES line out of the card.
+            cleared = ok(f"{C}/{tid}/tags", matus, method="PUT", data={"tags": []})
+            assert cleared.get("tags", []) == [], cleared
+            text = laptop.succeed(f"curl -skf -H 'Cookie: {matus}' "
+                                  f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
+            assert "CATEGORIES" not in text, text
+            assert call(f"{C}/{tid}", matus, method="DELETE")[0] == 200
 
         with subtest("the book is LosOS Cloud's address books, the ones a phone syncs"):
             # What the page put in, a phone reads over CardDAV.

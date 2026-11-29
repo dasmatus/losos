@@ -120,6 +120,7 @@ export default defineMessages({
     sk: "Vymazať túto správu pre všetkých?",
     de: "Diese Nachricht für alle löschen?",
   },
+  "chat.thinking.trace": { en: "Thinking trace", sk: "Sledovanie uvažovania", de: "Denkspur" },
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {

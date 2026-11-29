@@ -68,10 +68,11 @@ Bei aller Freigabe ruft eine Tag niemals `sudo` oder eine Shell auf,
 kauft, verkauft, vermietet oder verleiht niemals Speicher oder Rechenzeit
 und fasst niemals etwas auf der Festplatte in den Verzeichnissen des
 Eigentümers an — dessen Dateien werden über die eigene Anwendung von
-LosOS Cloud gelesen und geschrieben, nicht über einen Assistenten. Eine
-Websuche, wenn die Box eine betreibt (ihr eigenes SearXNG, niemals das
-offene Internet), nimmt nur das Thema: keine Namen, Dateien oder Mails
-aus der Box gelangen je in eine Anfrage.
+LosOS Cloud gelesen und geschrieben, nicht über einen Assistenten.
+Websuche und Browser-Aktionen laufen über natives Tool-Calling auf dem
+selbstgehosteten Unsloth-Endpunkt der Box; Anfragen bleiben auf der
+Box, keine Namen, Dateien oder Mails verlassen die Box, nichts geht an
+einen gehosteten Dienst.
 
 ## Größere Modelle, über das Mesh
 
