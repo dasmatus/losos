@@ -13,22 +13,43 @@ menom a heslom v LosOS Login, prihlasovacej stránke zariadenia na
 
 ## Sekcie \{#the-sections}
 
-Bočný panel vľavo má šesť sekcií a pod nimi to, čo ste si pripli. Zbalený sa
-zúži na pás ikon. Na telefóne ho nahradí lišta pri spodnom okraji obrazovky,
-na dosah palca: hlavné sekcie a potom **Viac**, ktoré vysunie celý bočný panel
-zdola. Zatvoríte ho potiahnutím nadol. Ak na zariadení beží LosOS Chat a
-LosOS Mail, zaberú dve miesta v lište.
+Bočný panel vľavo obsahuje všetky miesta na tejto stránke a pod nimi veci,
+ktoré ste si pripli. Zbalený sa zúži na pás ikon. Na telefóne ho nahradí lišta
+pri spodnom okraji obrazovky, na dosah palca: prvé štyri miesta, ktoré môže
+táto osoba otvoriť, potom **Viac**, ktoré vysunie celý bočný panel zdola.
+Zatvoríte ho potiahnutím nadol. Chat a Pošta sú v poradí pred vlastnými
+miestami zariadenia, takže zariadenie, na ktorom bežia, ich v lište umiestni
+pred Aplikácie a Úložisko.
+
+Ktoré položky vidíte, závisí od zariadenia a od vášho účtu: aplikácia, ktorá
+nebeží, nemá položku, a osoba, ktorá nemôže otvoriť panel, ho nevidí. Zbalená
+položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 
 ![Prehľad: bočný panel vľavo, meno zariadenia a či odpovedá, dlaždice aplikácií, karta úložiska a nástenka.](@site/docs/img/overview-sk.png)
 
-| Sekcia         | Čo tam je                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Prehľad**    | Či zariadenie odpovedá a ako dlho, karta úložiska, dlaždice aplikácií a vaša nástenka widgetov.              |
-| **Aplikácie**  | Aplikácie na tomto zariadení s ich nastaveniami, vyhľadávanie v Artifact Hub a aplikácie nainštalované odtiaľ.    |
-| **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                         |
-| **Mesh**       | Pripojenie k ďalším zariadeniam, hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**. |
-| **Diagramy**     | LosOS Diagrams: diagramy, plány a tabule ako karty a sieť tohto zariadenia nakreslená a simulovaná.    |
-| **Nastavenia** | Sieť, Vzhľad, Hardvér, Zabezpečenie, Používatelia, Prístupové tokeny, Prihlasovacie údaje, Rozšírené, História, Záloha, O zariadení a Reset, každé ako samostatný panel.   |
+| Sekcia         | Čo tam je                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Prehľad**    | Či zariadenie odpovedá a ako dlho, karta úložiska, dlaždice aplikácií a vaša nástenka widgetov.                                   |
+| **Aplikácie**  | Aplikácie na tomto zariadení s ich nastaveniami, vyhľadávanie v Artifact Hub a aplikácie nainštalované odtiaľ.                     |
+| **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
+| **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
+| **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
+| **Mesh**       | Pripojenie k ďalším zariadeniam, hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
+| **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty a sieť tohto zariadenia nakreslená a simulovaná.                                |
+| **Wiki**       | LosOS Wiki, všetky wikiny na tomto zariadení.                                                                                     |
+| **Chat**       | LosOS Chat, keď na zariadení beží chat.                                                                                           |
+| **Pošta**      | LosOS Mail, keď zariadenie zdieľa svoje úložisko.                                                                                 |
+| **Kontakty**   | LosOS Contacts, keď beží LosOS Cloud.                                                                                             |
+| **Kalendár**   | LosOS Calendar, keď beží LosOS Cloud.                                                                                             |
+| **Mesh CI**    | Pracovné postupy na tomto zariadení, keď beží Mesh CI.                                                                            |
+| **Nastavenia** | Panely vypísané nižšie, zbalené pod jednou položkou. Úložisko, Mesh a Aplikácie sú v bočnom paneli samostatne, nie pod Nastaveniami. |
+
+**Nastavenia** obsahujú tieto panely v tomto poradí: Sieť, Vzhľad, Hardvér,
+Štatistiky, Zabezpečenie, Váš účet, Používatelia, Moderovanie, Prístupové
+tokeny, Prihlasovacie údaje, Problémy, LosOS značka, Rozšírené, História,
+Záznamy, Záloha, O zariadení a Reset. Ktoré z nich vidíte, závisí od vašich
+sekcií: správca vidí všetky a Váš účet, Používatelia a Moderovanie potrebujú
+zariadenie, ktoré samo prihlasuje ľudí.
 
 <img src={require("@site/docs/img/overview-phone-sk.png").default} alt="Prehľad na telefóne: Prehľad, Aplikácie, Úložisko a Mesh v lište pri spodnom okraji, všetko ostatné pod Viac." width="260" /> <img src={require("@site/docs/img/overview-phone-sheet-sk.png").default} alt="Ten istý telefón po ťuknutí na Viac: všetky sekcie v paneli, ktorý sa vysunie zdola." width="260" />
 
@@ -243,9 +264,9 @@ to isté. Pozri [Prihlásenie a náhradný kľúč](sign-in-and-spare-key).
 
 ## Čo správcovské stránky nedokážu \{#what-the-admin-pages-cannot-do}
 
-Nie je tu prehliadač súborov, terminál ani prehliadač logov. Vaše súbory sú
+Nie je tu prehliadač súborov ani terminál. Vaše súbory sú
 v LosOS Cloud; karta **Súbory** v zozname pripnutých položiek ukazuje
 priečinky iba na to, aby ste z nich mohli pripínať. Zariadenie nemá shell,
-takže ho nemajú ani stránky. Zariadenie o sebe podáva správu cez Prehľad,
-panel Úložisko a panel O zariadení. Keď to nestačí, stránka
+takže ho nemajú ani stránky. Zariadenie o sebe podáva správu cez Prehľad a
+panely Úložisko, Záznamy, Problémy a O zariadení. Keď to nestačí, stránka
 [Keď niečo nefunguje](../troubleshooting) hovorí, čo ďalšie je k dispozícii.
