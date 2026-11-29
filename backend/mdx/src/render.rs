@@ -188,7 +188,7 @@ fn has_scheme(url: &str) -> bool {
 
 fn is_note(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
-    [".md", ".mdx", ".note", ".paper", ".slides"]
+    [".md", ".mdx", ".note", ".paper", ".slides", ".tmplt"]
         .iter()
         .any(|e| lower.ends_with(e))
 }
