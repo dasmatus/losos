@@ -1,7 +1,7 @@
 # Native LosOS Office.
 #
 # Collabora Online / WOPI integration has been removed. Native Office
-# handles `.md`, `.paper`, and `.slides` in the web app; legacy formats
+# handles `.md`, `.paper`, `.slides`, and `.tmplt` in the web app; legacy formats
 # are imported into native formats. Cloud mode serves office capabilities
 # through LosOS Cloud itself. A configured `losos.office.folder` runs the
 # standalone folder host.

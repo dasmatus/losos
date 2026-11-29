@@ -11,6 +11,7 @@ Prílohy k maturitnej práci na tému LINUX, MESH ÚLOŽISKO (odbor 2561 M). Ide
 | `prezentacia.slides` | Elektronická prezentácia v natívnom formáte LosOS Office (MDX s komponentmi `<Slide>`). |
 | `prezentacia.md` | Čitateľná zdrojová verzia prezentácie (Marp). |
 | `cenova-ponuka.md` | Orientačná cenová ponuka hardvéru a softvéru pre reálne nasadenie. |
+| `sablona-titulny-list.tmplt` | Šablóna titulného listu v natívnom formáte LosOS Office (MDX, A4 a pravidlá STN 01 6910). |
 | `sablona-titulny-list.html` | CSS šablóna titulného listu dokumentácie (A4, pravidlá STN 01 6910). |
 | `sablona-obalka-prezentacie.html` | CSS šablóna obalu elektronickej prezentácie (16:9). |
 

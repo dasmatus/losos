@@ -119,3 +119,14 @@ export function printRule(page: PageSetup, header: string | null, footer: (strin
   if (footer !== null) boxes += `@bottom-center { content: ${content(footer)}; }`;
   return `@page { size: ${pw}mm ${ph}mm; margin: ${MARGIN_MM[page.margin]}mm; ${boxes} }`;
 }
+
+/** A template follows STN 01 6910 with the school's rules for final work:
+ * A4 portrait, 25 mm on the left and at least 15 mm on the right (25 mm at
+ * the top and bottom), Arabic page numbers centred at the bottom, and no
+ * visible number on the title page. An @page rule cannot be scoped to an
+ * element, so it lives here beside printRule and is adopted only while a
+ * .tmplt document is open; template.css carries the look on the page. */
+export const TEMPLATE_PRINT_RULE =
+  '@page { size: 210mm 297mm; margin: 25mm 15mm 25mm 25mm; ' +
+  '@bottom-center { content: counter(page); font-family: "Times New Roman", Times, serif; font-size: 10pt; } } ' +
+  '@page :first { @bottom-center { content: none; } }';
