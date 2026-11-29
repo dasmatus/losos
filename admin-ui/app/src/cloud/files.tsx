@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
   CloudUploadIcon,
+  File02Icon,
   FileAddIcon,
   FileSpreadsheetIcon,
   FolderAddIcon,
@@ -134,14 +135,16 @@ export function FilesView() {
   const entries = loaded.state === "ready" ? sortEntries(loaded.entries, sort.key, sort.up) : [];
   const picked = entries.filter((e) => selected.has(e.path));
 
-  // A new document or presentation opens in LosOS Office at once; a workbook
-  // opens in LosOS Sheets, with the id the API made selecting it there.
+  // A new document, presentation or template opens in LosOS Office at once; a
+  // workbook opens in LosOS Sheets, with the id the API made selecting it there.
   const [making, setMaking] = React.useState(false);
   const newDocument = (kind: Kind) => {
     setMaking(true);
+    const name =
+      kind === "paper" ? t("office.md.untitledDoc") : kind === "slides" ? t("office.md.untitledDeck") : t("office.md.untitledTemplate");
     const starter = {
-      name: kind === "paper" ? t("office.md.untitledDoc") : t("office.md.untitledDeck"),
-      title: kind === "paper" ? t("office.md.untitledDoc") : t("office.md.untitledDeck"),
+      name,
+      title: name,
       subtitle: t("office.md.starter.subtitle"),
       next: t("office.md.starter.next"),
       point: t("office.md.starter.point"),
@@ -153,7 +156,10 @@ export function FilesView() {
       },
       (err: unknown) => {
         setMaking(false);
-        failed(kind === "paper" ? t("office.md.newDocFailed") : t("office.md.newDeckFailed"), err);
+        failed(
+          kind === "paper" ? t("office.md.newDocFailed") : kind === "slides" ? t("office.md.newDeckFailed") : t("office.md.newTemplateFailed"),
+          err,
+        );
       },
     );
   };
@@ -213,6 +219,10 @@ export function FilesView() {
           <Button size="sm" variant="secondary" onClick={() => newDocument("slides")} disabled={making} data-new="slides">
             <HugeiconsIcon icon={PresentationBarChart01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newDeck")}</span>
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => newDocument("tmplt")} disabled={making} data-new="tmplt">
+            <HugeiconsIcon icon={File02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("office.md.newTemplate")}</span>
           </Button>
           <Button size="sm" variant="secondary" onClick={newWorkbook} disabled={making} data-new="workbook">
             <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

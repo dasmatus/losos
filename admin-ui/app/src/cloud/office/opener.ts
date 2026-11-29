@@ -5,7 +5,7 @@ import { isMarkdown } from "./markdown/new";
 import { isPaper } from "./paper/new";
 
 /* Native LosOS Office capabilities: legacy formats are imported; native
- * .paper/.slides/.md are handled by their own routes/openers. */
+ * .paper/.slides/.tmplt/.md are handled by their own routes/openers. */
 registeringOpener(
   officeTypes().then((types) =>
     registerOpener({

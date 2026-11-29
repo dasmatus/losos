@@ -7,6 +7,7 @@ import { git, type Commit, type Repo } from "./api";
 import { when, whenFull } from "./format";
 import { BranchPicker, ErrorAlert, Loading, RepoHeader, Sha, WithRepo } from "./parts";
 import { useLoad } from "./store";
+import { gp } from "./paths";
 
 /* A branch's history, and the list of branches. */
 
@@ -30,7 +31,7 @@ function Commits({ repo }: { repo: Repo }) {
           branches={branches.data ?? []}
           value={ref}
           label={t("git.code.branch")}
-          onChange={(b) => navigate(`/${o}/${repo.name}/commits?ref=${encodeURIComponent(b)}`)}
+          onChange={(b) => navigate(gp(`/${o}/${repo.name}/commits?ref=${encodeURIComponent(b)}`))}
         />
       </div>
       {commits.error !== null ? (
@@ -116,7 +117,7 @@ function Branches({ repo }: { repo: Repo }) {
               <TableRow key={b.name}>
                 <TableCell>
                   <span className="flex items-center gap-2">
-                    <Link to={`${base}/tree/?ref=${encodeURIComponent(b.name)}`} className="font-mono text-[13px] text-ink hover:underline">
+                    <Link to={gp(`${base}/tree/?ref=${encodeURIComponent(b.name)}`)} className="font-mono text-[13px] text-ink hover:underline">
                       {b.name}
                     </Link>
                     {b.default && <Badge variant="local">{t("git.branches.default")}</Badge>}
@@ -132,7 +133,7 @@ function Branches({ repo }: { repo: Repo }) {
                       size="xs"
                       variant="secondary"
                       onClick={() =>
-                        navigate(`${base}/compare?base=${encodeURIComponent(repo.default_branch)}&head=${encodeURIComponent(b.name)}`)
+                        navigate(gp(`${base}/compare?base=${encodeURIComponent(repo.default_branch)}&head=${encodeURIComponent(b.name)}`))
                       }
                     >
                       {t("git.branches.compare")}

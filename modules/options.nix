@@ -1536,7 +1536,7 @@ in
       default = false;
       description = ''
         Enable the standalone LosOS Office folder host for `losos.office.folder`.
-        Native LosOS Office for `.md`, `.paper`, and `.slides` is available in
+        Native LosOS Office for `.md`, `.paper`, `.slides`, and `.tmplt` is available in
         LosOS Cloud; legacy Microsoft/ODF formats are imported into native
         formats. Collabora Online is no longer used.
       '';
