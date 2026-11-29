@@ -679,14 +679,23 @@ pub fn turn(
     );
     say("is writing");
     match crate::tag::harness(config.t3.as_deref(), config.opencode.as_deref()) {
-        crate::tag::Harness::T3 => spawn_turn(config.t3.as_deref().expect("t3 configured"), &prompt, true)
-            .map(|answer| TurnResult { answer, thinking: String::new() }),
+        crate::tag::Harness::T3 => {
+            spawn_turn(config.t3.as_deref().expect("t3 configured"), &prompt, true).map(|answer| {
+                TurnResult {
+                    answer,
+                    thinking: String::new(),
+                }
+            })
+        }
         crate::tag::Harness::OpenCode => spawn_turn(
             config.opencode.as_deref().expect("opencode configured"),
             &prompt,
             false,
         )
-        .map(|answer| TurnResult { answer, thinking: String::new() }),
+        .map(|answer| TurnResult {
+            answer,
+            thinking: String::new(),
+        }),
         crate::tag::Harness::Builtin => {
             // The bot's own model, else the box-wide, else best-TPS default.
             let model = assistant
@@ -697,7 +706,10 @@ pub fn turn(
                 .or_else(|| config.model.clone());
             let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
             match unsloth_turn(&unsloth, &prompt, say) {
-                Ok(reply) => Ok(TurnResult { answer: reply.answer, thinking: reply.thinking }),
+                Ok(reply) => Ok(TurnResult {
+                    answer: reply.answer,
+                    thinking: reply.thinking,
+                }),
                 Err(local) => match config.mesh_url.as_deref() {
                     // The box could not answer itself; a mesh lender on our
                     // own infra answers, never a hosted third party.
@@ -706,7 +718,10 @@ pub fn turn(
                         config.mesh_model.as_deref().unwrap_or("qwen3-8max"),
                         &prompt,
                     )
-                    .map(|answer| TurnResult { answer, thinking: String::new() })
+                    .map(|answer| TurnResult {
+                        answer,
+                        thinking: String::new(),
+                    })
                     .map_err(|mesh| format!("the box: {local}; the mesh: {mesh}")),
                     None => Err(local),
                 },
@@ -809,7 +824,6 @@ fn unsloth_turn(
 
 const CURL: &str = "curl";
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -844,7 +858,7 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                    material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
+                material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
             })
             .unwrap();
         let post: Arc<dyn Post> = Arc::new(Record::default());
@@ -932,7 +946,7 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                    material: None,
+                material: None,
             })
             .unwrap();
         let trace = Arc::new(Trace::default());
@@ -969,7 +983,7 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                    material: None,
+                material: None,
             })
             .unwrap();
         let said = std::sync::Mutex::new(Vec::new());
@@ -990,7 +1004,7 @@ mod tests {
     #[test]
     fn a_post_that_cannot_edit_still_posts_the_answer() {
         let post = Record::default();
-        post.finish("!room:b", "tag-losos-tag", "done", None)
+        post.finish("!room:b", "tag-losos-tag", "done", None, "")
             .unwrap();
         assert_eq!(
             post.0

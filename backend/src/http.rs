@@ -3249,7 +3249,13 @@ impl TagPost {
 
 impl TagPost {
     /// Post the final answer plus a thinking trace as a fresh message.
-    fn post_thinking(&self, room: &str, assistant: &str, text: &str, thinking: &str) -> Result<(), String> {
+    fn post_thinking(
+        &self,
+        room: &str,
+        assistant: &str,
+        text: &str,
+        thinking: &str,
+    ) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
         self.api
             .chat

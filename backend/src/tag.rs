@@ -544,7 +544,9 @@ impl Assistant {
             return Err("an assistant has a maker".into());
         }
         if self.model.chars().count() > MAX_MODEL_CHARS {
-            return Err(format!("a model id is at most {MAX_MODEL_CHARS} characters"));
+            return Err(format!(
+                "a model id is at most {MAX_MODEL_CHARS} characters"
+            ));
         }
         if self.model.chars().any(char::is_control) {
             return Err("a model id has no control characters".into());
@@ -1495,8 +1497,6 @@ mod tests {
             snippet: Vec::new(),
         }]
     }
-
-
 
     #[test]
     fn spillover_moves_with_the_pressure() {

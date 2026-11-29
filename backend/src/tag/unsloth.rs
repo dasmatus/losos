@@ -127,7 +127,11 @@ impl Unsloth {
         let model = model
             .filter(|m| !m.trim().is_empty())
             .map(str::to_string)
-            .or_else(|| std::env::var(MODEL_ENV).ok().filter(|v| !v.trim().is_empty()))
+            .or_else(|| {
+                std::env::var(MODEL_ENV)
+                    .ok()
+                    .filter(|v| !v.trim().is_empty())
+            })
             .unwrap_or_else(|| DEFAULT_MODEL.to_string());
         Self::new(&url, &model)
     }
@@ -273,7 +277,9 @@ impl Unsloth {
                 }
             }
         }
-        let status = child.wait().map_err(|e| format!("waiting on Unsloth: {e}"))?;
+        let status = child
+            .wait()
+            .map_err(|e| format!("waiting on Unsloth: {e}"))?;
         if !status.success() {
             return Err(format!("Unsloth answered {status}"));
         }

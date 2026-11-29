@@ -82,8 +82,7 @@
       vim
       htop
       cryptsetup
-    ]
-
+    ];
 
   # Set-and-forget appliance: no remote shell access. SSH is off (and nothing
   # in the target config enables it), so the only way to reach a shell would be

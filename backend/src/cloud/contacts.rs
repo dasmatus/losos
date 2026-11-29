@@ -1111,15 +1111,24 @@ mod tests {
         let again = change_tags(&s, "eva", &made.id, TagChange::Add, vec!["work".into()]).unwrap();
         assert_eq!(again.contact.tags, ["Family", "Book club", "Work"]);
 
-        let removed =
-            change_tags(&s, "eva", &made.id, TagChange::Remove, vec!["family".into()]).unwrap();
+        let removed = change_tags(
+            &s,
+            "eva",
+            &made.id,
+            TagChange::Remove,
+            vec!["family".into()],
+        )
+        .unwrap();
         assert_eq!(removed.contact.tags, ["Book club", "Work"]);
 
         let set = change_tags(&s, "eva", &made.id, TagChange::Set, vec!["Only".into()]).unwrap();
         assert_eq!(set.contact.tags, ["Only"]);
         let cleared = change_tags(&s, "eva", &made.id, TagChange::Set, vec![]).unwrap();
         assert!(cleared.contact.tags.is_empty());
-        assert!(!get(&s, "eva", &made.id).unwrap().card.contains("CATEGORIES"));
+        assert!(!get(&s, "eva", &made.id)
+            .unwrap()
+            .card
+            .contains("CATEGORIES"));
     }
 
     #[test]
