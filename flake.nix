@@ -885,6 +885,11 @@
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs impermanence; };
+        # Two appliances joined to one mesh cluster: both register with the
+        # Longhorn disk-contribution label and can reach each other on the mesh
+        # LAN. The Longhorn chart and real volume replication are out of scope
+        # (nix/tests/mesh-storage.nix).
+        losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs; };
         # The text search behind the admin palette: the cloud index pass in
         # its sandbox, PDFs, a changed file, the Git search and who may ask
