@@ -13,24 +13,46 @@ Passwort bei LosOS Login anzumelden, der Anmeldeseite der Box unter
 
 ## Die Bereiche \{#the-sections}
 
-Die Seitenleiste links hat sechs Bereiche und darunter die Dinge, die du
-angeheftet hast. Eingeklappt schrumpft sie zu einer Leiste aus Symbolen. Auf
-dem Handy tritt an ihre Stelle eine Leiste am unteren Bildschirmrand, in
-Reichweite deines Daumens: die wichtigsten Bereiche, dann **Mehr**, das die
-ganze Seitenleiste von unten hochholt. Wisch sie nach unten, um sie zu
-schließen. Läuft auf der Box LosOS Chat und LosOS Mail, bekommen die beiden
-zwei der Plätze in der Leiste.
+Die Seitenleiste links enthält jeden Platz auf dieser Seite und darunter die
+Dinge, die du angeheftet hast. Eingeklappt schrumpft sie zu einer Leiste aus
+Symbolen. Auf dem Handy tritt an ihre Stelle eine Leiste am unteren
+Bildschirmrand, in Reichweite deines Daumens: die ersten vier Plätze, die
+diese Person öffnen darf, dann **Mehr**, das die ganze Seitenleiste von unten
+hochholt. Wisch sie nach unten, um sie zu schließen. Chat und Mail stehen in
+der Reihenfolge vor den eigenen Plätzen der Box, eine Box, auf der sie laufen,
+zeigt sie in der Leiste also vor Apps und Speicher.
+
+Welche Einträge du siehst, hängt von der Box und von deinem Konto ab: eine
+App, die nicht läuft, hat keinen Eintrag, und jemand, der einen Bereich nicht
+öffnen darf, sieht ihn nicht. Ein eingeklappter Eintrag öffnet sich von
+selbst, wenn die Seite auf einem seiner Untereinträge steht.
 
 ![Die Übersicht: links die Seitenleiste, der Name der Box und ob sie antwortet, die App-Kacheln, die Speicherkarte und das Board.](@site/docs/img/overview-de.png)
 
-| Bereich           | Was dort ist                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.            |
-| **Apps**          | Die Apps auf dieser Box mit ihren Einstellungen, eine Suche in Artifact Hub und die von dort installierten Apps.      |
-| **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                  |
+| Bereich           | Was dort ist                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.                                  |
+| **Apps**          | Die Apps auf dieser Box mit ihren Einstellungen, eine Suche in Artifact Hub und die von dort installierten Apps.                     |
+| **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
+| **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
+| **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
 | **Mesh**          | Anderen Boxen beitreten, die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
-| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten, dazu das Netzwerk dieser Box gezeichnet und simuliert. |
-| **Einstellungen** | Netzwerk, Aussehen, Hardware, Sicherheit, Benutzer, Zugriffstokens, Zugangsdaten, Erweitert, Historie, Sicherung, Über und Zurücksetzen, jeder davon ein eigener Bereich. |
+| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten, dazu das Netzwerk dieser Box gezeichnet und simuliert.                      |
+| **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
+| **Chat**          | LosOS Chat, solange Chat auf der Box läuft.                                                                                         |
+| **Mail**          | LosOS Mail, solange die Box ihren Speicher teilt.                                                                                   |
+| **Kontakte**      | LosOS Contacts, solange LosOS Cloud läuft.                                                                                          |
+| **Kalender**      | LosOS Calendar, solange LosOS Cloud läuft.                                                                                          |
+| **Mesh CI**       | Arbeitsabläufe auf dieser Box, solange Mesh CI läuft.                                                                               |
+| **Einstellungen** | Die unten aufgeführten Bereiche, unter einem Eintrag zusammengeklappt. Speicher, Mesh und Apps stehen in der Seitenleiste für sich, nicht hier. |
+
+**Einstellungen** enthält diese Bereiche in dieser Reihenfolge: Netzwerk,
+Aussehen, Hardware, Statistik, Sicherheit, Dein Konto, Benutzer, Moderation,
+Zugriffstokens, Zugangsdaten, Probleme, LosOS Tag, Erweitert, Historie,
+Protokolle, Sicherung, Über und Zurücksetzen. Welche davon du siehst, hängt
+von deinen Bereichen ab; eine Administratorin oder ein Administrator sieht
+alle, und Dein Konto, Benutzer und Moderation brauchen eine Box, die selbst
+Personen anmeldet.
 
 <img src={require("@site/docs/img/overview-phone-de.png").default} alt="Die Übersicht auf einem Handy: Übersicht, Apps, Speicher und Mesh in einer Leiste am unteren Rand, alles andere unter Mehr." width="260" /> <img src={require("@site/docs/img/overview-phone-sheet-de.png").default} alt="Dasselbe Handy nach einem Tipp auf Mehr: alle Bereiche in einem Blatt, das von unten aufsteigt." width="260" />
 
@@ -261,10 +283,10 @@ und der Ersatzschlüssel](sign-in-and-spare-key).
 
 ## Was die Admin-Seiten nicht können \{#what-the-admin-pages-cannot-do}
 
-Es gibt keinen Dateibrowser, kein Terminal und keine Log-Anzeige. Deine
+Es gibt keinen Dateibrowser und kein Terminal. Deine
 Dateien liegen in LosOS Cloud; der Tab **Dateien** in der Liste der
 angehefteten Einträge zeigt Ordner nur, damit du aus ihnen anheften kannst.
 Die Box hat keine Shell, also haben auch die Seiten keine. Über sich selbst
-berichtet die Box auf der Übersicht, im Bereich Speicher und im Bereich
-Über. Reicht das nicht, sagt [Wenn etwas nicht
+berichtet die Box auf der Übersicht und in den Bereichen Speicher,
+Protokolle, Probleme und Über. Reicht das nicht, sagt [Wenn etwas nicht
 funktioniert](../troubleshooting), was es sonst noch gibt.
