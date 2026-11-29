@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { gp } from "../paths";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { RepeatIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,7 @@ export function NewProject() {
       const p = await tracker.createProject({ name: name.trim(), key: key.trim() || undefined, description, visibility, repo: repo || undefined });
       toast.done(t("tracker.project.made", { name: p.name, key: p.key }));
       reloadHome();
-      navigate(`/issues/p/${p.key}`);
+      navigate(gp(`/issues/p/${p.key}`));
     } catch (e) {
       failed(t("tracker.error.project"), e);
       setBusy(false);
@@ -213,7 +214,7 @@ export function CyclesView({ project }: { project: Project }) {
             return (
               <li key={c.id}>
                 <Link
-                  to={`/issues/p/${project.key}?cycle=${c.id}`}
+                  to={gp(`/issues/p/${project.key}?cycle=${c.id}`)}
                   className={cn("flex flex-wrap items-center gap-3 rounded-card border bg-surface px-4 py-3 shadow-card transition-[border-color] duration-150 hover:border-faint", now ? "border-accent/50" : "border-line")}
                   data-cycle={c.number}
                 >
@@ -265,7 +266,7 @@ export function ProjectTabs({ project, tab, cycle }: { project: Project; tab: "i
         </Button>
       )}
       {project.repos.map((r) => (
-        <Link key={`${r.owner}/${r.name}`} to={`/${r.owner}/${r.name}`} className="rounded-full">
+        <Link key={`${r.owner}/${r.name}`} to={gp(`/${r.owner}/${r.name}`)} className="rounded-full">
           <Badge variant="outline" className="py-0 text-[11.5px] hover:border-faint">
             {r.owner}/{r.name}
           </Badge>

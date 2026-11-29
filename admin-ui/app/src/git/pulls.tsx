@@ -11,6 +11,7 @@ import { git, type Issue, type Repo } from "./api";
 import { when, whenFull } from "./format";
 import { ErrorAlert, Loading, Person, RepoHeader, WithRepo } from "./parts";
 import { useLoad } from "./store";
+import { gp } from "./paths";
 
 /* A repository's pull requests, open or closed. */
 
@@ -48,7 +49,7 @@ function Pulls({ repo }: { repo: Repo }) {
           <ToggleGroupItem value="closed">{t("git.pulls.closed")}</ToggleGroupItem>
         </ToggleGroup>
         {repo.permissions.push && !repo.empty && (
-          <Button size="sm" className="ml-auto" onClick={() => navigate(`${base}/compare`)}>
+          <Button size="sm" className="ml-auto" onClick={() => navigate(gp(`${base}/compare`))}>
             <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("git.pulls.new")}
           </Button>
@@ -73,7 +74,7 @@ function Pulls({ repo }: { repo: Repo }) {
                 <TableCell>
                   <div className="flex min-w-0 flex-col gap-1 py-0.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Link to={`${base}/pulls/${p.number}`} className="truncate font-medium text-ink hover:underline">
+                      <Link to={gp(`${base}/pulls/${p.number}`)} className="truncate font-medium text-ink hover:underline">
                         {p.title}
                       </Link>
                       <PullState pull={p} />

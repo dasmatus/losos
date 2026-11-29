@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, File01Icon, Folder01Icon, GitPullRequestIcon, Link01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,24 @@ import { git, type Dir, type File, type Repo, type TreeEntry } from "./api";
 import { Markdown } from "./markdown";
 import { BranchPicker, ErrorAlert, Loading, NotFound, RepoHeader } from "./parts";
 import { notFound, useLoad, useRepo } from "./store";
+import { gp, GIT_BASE } from "./paths";
 
 /* A repository's code at a branch: a folder's entries and its README, or
  * one file with its line numbers. The branch rides in `?ref=`, so a branch
  * name with slashes in it never mixes with the path. */
 
 export function CodeView({ file = false }: { file?: boolean }) {
-  const { owner = "", repo: name = "", "*": rest = "" } = useParams();
+  const { owner = "", repo: name = "" } = useParams();
+  /* The path inside the tree/blob. A parent `/git/*` route also exposes a
+   * `*` param, so match this route explicitly instead of reading `*`. */
+  const treeMatch = useMatch(`${GIT_BASE}/:owner/:repo/tree/*`);
+  const blobMatch = useMatch(`${GIT_BASE}/:owner/:repo/blob/*`);
+  const rest = ((file ? blobMatch : treeMatch)?.params["*"] ?? "").replace(/^\/+|\/+$/gu, "");
   const repo = useRepo(owner, name);
   if (notFound(repo.error)) return <NotFound />;
   if (repo.error !== null) return <ErrorAlert error={repo.error} />;
   if (repo.data === null) return <Loading />;
-  return <Code repo={repo.data} path={rest.replace(/^\/+|\/+$/gu, "")} file={file} />;
+  return <Code repo={repo.data} path={rest} file={file} />;
 }
 
 function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean }) {
@@ -44,7 +50,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
     [o, repo.name, ref, isRoot, repo.empty],
   );
   const refQuery = ref === repo.default_branch ? "" : `?ref=${encodeURIComponent(ref)}`;
-  const link = (p: string, dir: boolean) => `${base}/${dir ? "tree" : "blob"}/${p}${refQuery}`;
+  const link = (p: string, dir: boolean) => gp(`${base}/${dir ? "tree" : "blob"}/${p}${refQuery}`);
   const parts = path === "" ? [] : path.split("/");
 
   return (
@@ -59,10 +65,10 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
               branches={branches.data ?? []}
               value={ref}
               label={t("git.code.branch")}
-              onChange={(b) => navigate(`${base}/${file ? "blob" : "tree"}/${path}${b === repo.default_branch ? "" : `?ref=${encodeURIComponent(b)}`}`)}
+              onChange={(b) => navigate(gp(`${base}/${file ? "blob" : "tree"}/${path}${b === repo.default_branch ? "" : `?ref=${encodeURIComponent(b)}`}`))}
             />
             <nav aria-label={t("git.code.path")} className="flex min-w-0 flex-wrap items-center gap-1 text-[13.5px]">
-              <Link to={`${base}${refQuery}`} className={cn("hover:underline", parts.length === 0 ? "font-medium text-ink" : "text-muted")}>
+              <Link to={gp(`${base}${refQuery}`)} className={cn("hover:underline", parts.length === 0 ? "font-medium text-ink" : "text-muted")}>
                 {repo.name}
               </Link>
               {parts.map((part, i) => (
@@ -83,7 +89,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
                 size="sm"
                 variant="secondary"
                 className="ml-auto"
-                onClick={() => navigate(`${base}/compare?base=${encodeURIComponent(repo.default_branch)}&head=${encodeURIComponent(ref)}`)}
+                onClick={() => navigate(gp(`${base}/compare?base=${encodeURIComponent(repo.default_branch)}&head=${encodeURIComponent(ref)}`))}
               >
                 <HugeiconsIcon icon={GitPullRequestIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("git.code.openPull")}

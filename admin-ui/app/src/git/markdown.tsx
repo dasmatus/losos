@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { gp } from "./paths";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 
@@ -154,7 +155,7 @@ function refs(text: string, key: string): React.ReactNode[] {
       if (!keys.has(m[1])) continue;
       if (m.index > last) out.push(text.slice(last, m.index));
       out.push(
-        <Link key={k} to={`/issues/${m[1]}-${m[2]}`} className="font-medium text-accent hover:underline" data-issue-ref>
+        <Link key={k} to={gp(`/issues/${m[1]}-${m[2]}`)} className="font-medium text-accent hover:underline" data-issue-ref>
           {m[0]}
         </Link>,
       );
