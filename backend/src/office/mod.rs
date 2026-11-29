@@ -1,7 +1,7 @@
 //! LosOS Office: native document opening and format capabilities.
 //!
 //! Collabora Online / WOPI integration has been removed. Native LosOS
-//! Office handles `.md`, `.paper`, and `.slides` directly in the web app.
+//! Office handles `.md`, `.paper`, `.slides`, and `.tmplt` directly in the web app.
 //! Legacy Microsoft/ODF formats are offered for import into native LosOS
 //! Office formats (import to native + export), rather than edited in place
 //! by an embedded legacy engine.

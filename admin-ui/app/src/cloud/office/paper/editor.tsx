@@ -1,4 +1,5 @@
-/* A document (`.paper`) or a presentation (`.slides`) in LosOS Office,
+/* A document (`.paper`), a presentation (`.slides`) or a letterhead
+ * template (`.tmplt`) in LosOS Office,
  * edited as it looks: the formatting bar above the page (ribbon.tsx), the
  * fields of the selected part under it (fields.tsx), and the page itself,
  * sized and margined by the document's page setup.
@@ -44,7 +45,7 @@ import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { hardBreak, insertBlock, markdownRules, splitItem, toggle, indent, outdent, applyMark, marks as M } from "./commands";
 import { Fields } from "./fields";
-import { DEFAULT_PAGE, pageOf, printRule, properties, withPage, type PageSetup } from "./page";
+import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf } from "./present";
 import { kindOf } from "./new";
@@ -55,6 +56,7 @@ import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
+import "../template.css";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
@@ -310,7 +312,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const yaml = state?.doc.firstChild?.type.name === "front_matter" ? String(state.doc.firstChild.attrs["yaml"]) : null;
   const page = React.useMemo<PageSetup>(() => (ready ? pageOf(properties(yaml)) : DEFAULT_PAGE), [yaml, ready]);
   const edges = state === null ? { header: null, footer: null } : edgesOf(state);
-  const rule = printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
+  const rule =
+    kind === "tmplt"
+      ? TEMPLATE_PRINT_RULE
+      : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
   React.useEffect(() => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`@media print { ${rule} }`);
@@ -409,7 +414,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const loaded = view !== null && connection !== "connecting";
   const status = connection === "live" ? t("office.saved") : connection === "offline" ? t("office.md.offline") : t("collab.status.connecting");
-  const ext = kind === "slides" ? ".slides" : ".paper";
+  const ext = kind === "slides" ? ".slides" : kind === "tmplt" ? ".tmplt" : ".paper";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-paper-office={kind}>
@@ -437,7 +442,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           )}
         </div>
         <Badge variant="secondary" className="max-sm:hidden">
-          {t(kind === "slides" ? "paper.kind.slides" : "paper.kind.paper")}
+          {t(kind === "slides" ? "paper.kind.slides" : kind === "tmplt" ? "paper.kind.tmplt" : "paper.kind.paper")}
         </Badge>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
@@ -514,7 +519,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           <div
             className={cn(
               "paper-page",
-              kind === "slides" ? "paper-deck" : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
+              kind === "slides"
+                ? "paper-deck"
+                : kind === "tmplt"
+                  ? "paper-template"
+                  : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
             )}
             data-testid="paper-page"
             data-size={page.size}

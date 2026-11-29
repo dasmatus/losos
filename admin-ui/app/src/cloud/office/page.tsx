@@ -1,6 +1,6 @@
 /* A cloud document in LosOS Office, at /cloud/office/:file. Native
- * `.paper`/`.slides` and Markdown open in LosOS editors; legacy formats
- * are imported into native LosOS Office (Collabora has been removed). */
+ * `.paper`/`.slides`/`.tmplt` and Markdown open in LosOS editors; legacy
+ * formats are imported into native LosOS Office (Collabora has been removed). */
 
 import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
