@@ -46,6 +46,10 @@ without looping forever. A bot reads only up to its own visibility,
 whatever its persona says: the box's setting is the rule, not the
 model's mood.
 
+You can also make one without leaving Chat: **Message someone > New Bot**
+opens the very same dialog, and the new assistant joins that picker as a
+participant you can message.
+
 An ask does not disappear while it runs. The assistant posts one line as
 soon as it starts (`LosOS Tag is thinking…`), rewrites that same line as it
 moves on (`is reading what it found`, `is writing`), and leaves the

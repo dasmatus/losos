@@ -82,6 +82,10 @@ The lock button in the bar at the top opens **Secure messages** at any time. It 
   opens the same conversation. The tag button beside a person in this picker
   gives them a [tag](contacts#tags) in your contacts; if they are not there
   yet, they are added with it.
+- **A bot:** click **New Bot** in the **Message someone** picker. The same
+  compact dialog as in **Settings > LosOS Tag** sets the assistant's name,
+  colour, mascot and visibility; once saved it appears in this picker as a
+  participant you can message. The bot's model is set afterwards in Settings.
 - **A room:** click **New room**, give it a name, and choose whether it is
   public on the box or by invitation only. Invite people from the room's
   header.

@@ -51,6 +51,10 @@ endlos zu kreisen. Ein Bot liest nur bis zu seiner eigenen Sichtbarkeit,
 was seine Persona auch sagt: die Einstellung der Box ist die Regel,
 nicht die Laune des Modells.
 
+Du kannst einen Bot auch direkt im Chat anlegen: **Jemandem schreiben > Neuer Bot**
+öffnet denselben Dialog, und der neue Assistent steht danach in dieser Auswahl
+als Beteiligter, dem du schreiben kannst.
+
 Eine Anfrage verschwindet während ihrer Bearbeitung nicht. Der Assistent
 schreibt sofort eine Zeile (`LosOS Tag is thinking…`), schreibt dieselbe
 Zeile weiter, während er vorankommt (`is reading what it found`,

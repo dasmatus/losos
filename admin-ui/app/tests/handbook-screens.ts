@@ -2189,6 +2189,65 @@ const SHOTS: Shot[] = [
       await settle(page, 800);
     },
   },
+  /* Making a bot from the "Message someone" picker: the same compact dialog
+   * Settings uses, with the new entry point above the people list. */
+  {
+    name: "chat-create-bot-before",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+    },
+  },
+  {
+    name: "chat-create-bot-entry",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+    },
+  },
+  {
+    name: "chat-create-bot",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+      await page.getByRole("button", { name: t("chat.bots.new") }).click();
+      await page.locator("[data-bot-dialog]").waitFor();
+      await settle(page, 800);
+    },
+  },
   /* Each bot's own Unsloth model, highest TPS first, in Settings. */
   {
     name: "settings-tag-model",

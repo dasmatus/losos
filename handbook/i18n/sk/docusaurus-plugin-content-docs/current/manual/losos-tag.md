@@ -47,6 +47,10 @@ najviac tri odovzdania, takže dvaja boti môžu niesť vlákno medzi sebou
 bez nekonečnej slučky. Bot číta len do vlastnej viditeľnosti, nech jeho
 persona hovorí čokoľvek: nastavenie boxu je pravidlo, nie nálada modelu.
 
+Bota môžete vytvoriť aj priamo v Chate: **Napísať niekomu > Nový bot**
+otvorí ten istý dialóg a nový asistent sa pridá do výberu ako účastník,
+ktorému môžete napísať.
+
 Dopyt počas behu nemizne. Asistent hneď na začiatku napíše jeden
 riadok (`LosOS Tag is thinking…`), ten istý riadok prepisuje, ako sa posúva
 ďalej (`is reading what it found`, `is writing`), a po dokončení na jeho miesto
