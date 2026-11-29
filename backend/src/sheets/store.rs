@@ -1,0 +1,744 @@
+//! The data layer. One workbook is one SQLite (libSQL-readable) file; a
+//! sheet is a table and a field is a real column. Names people choose never
+//! reach SQL: every table and column is a generated identifier, and the
+//! human names live in `fields`, so a quote in a header cannot become a
+//! statement.
+
+use rand::Rng;
+use rusqlite::types::Value as Sql;
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// How many rows the query view shows in one answer.
+pub const QUERY_LIMIT: usize = 500;
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Workbook {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Sheet {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldKind {
+    /// Plain text.
+    Text,
+    /// A number stored as REAL.
+    Number,
+    /// A boolean stored as INTEGER.
+    Boolean,
+    /// An ISO date or datetime, stored as text.
+    Date,
+    /// A formula whose source starts with `=`; the value is SQL.
+    Formula,
+    /// MDX source, rendered by `losos-mdx` (never executed).
+    Mdx,
+}
+
+impl FieldKind {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "text" => Ok(Self::Text),
+            "number" => Ok(Self::Number),
+            "boolean" => Ok(Self::Boolean),
+            "date" => Ok(Self::Date),
+            "formula" => Ok(Self::Formula),
+            "mdx" => Ok(Self::Mdx),
+            _ => Err(format!("unknown field kind {s}")),
+        }
+    }
+
+    fn sql_type(self) -> &'static str {
+        match self {
+            Self::Number => "REAL",
+            Self::Boolean => "INTEGER",
+            _ => "TEXT",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Field {
+    pub id: String,
+    pub sheet: String,
+    pub name: String,
+    pub kind: FieldKind,
+    pub position: usize,
+    /// The generated SQL column; never shown as a user-facing name.
+    pub column: String,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Cell {
+    pub row: u64,
+    pub field: String,
+    pub raw: Value,
+    pub value: Value,
+}
+
+/// The spreadsheet letter for a field's position, so an imported formula
+/// that says `B2` reads the same row as a formula that says `Qty`.
+fn field_letter(position: usize) -> String {
+    let mut n = position;
+    let mut out = Vec::new();
+    loop {
+        out.push((b'A' + (n % 26) as u8) as char);
+        n /= 26;
+        if n == 0 {
+            break;
+        }
+        n -= 1;
+    }
+    out.into_iter().rev().collect()
+}
+
+fn safe_id() -> String {
+    let n: u64 = rand::thread_rng().gen();
+    format!("{n:016x}")
+}
+
+/// A fresh, hex-only id. Used by the importer when a workbook arrives from
+/// a `.sheets` file.
+pub fn new_id() -> String {
+    safe_id()
+}
+
+pub fn id_ok(id: &str) -> Result<(), String> {
+    if id.len() != 16
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        return Err("bad workbook or sheet id".to_string());
+    }
+    Ok(())
+}
+
+fn table(sheet: &str) -> Result<String, String> {
+    id_ok(sheet)?;
+    Ok(format!("s_{sheet}"))
+}
+
+fn db_path(root: &Path, id: &str) -> Result<PathBuf, String> {
+    id_ok(id)?;
+    Ok(root.join(format!("{id}.db")))
+}
+
+/// Creates a workbook file and its metadata in `root`, which must exist.
+pub fn create_workbook(root: &Path, name: &str) -> Result<Workbook, String> {
+    fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let id = safe_id();
+    let conn = Connection::open(db_path(root, &id)?).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         CREATE TABLE sheets_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+         CREATE TABLE sheets_list (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+         CREATE TABLE fields (
+           id TEXT PRIMARY KEY, sheet TEXT NOT NULL, name TEXT NOT NULL,
+           kind TEXT NOT NULL, position INTEGER NOT NULL, col TEXT NOT NULL);
+         CREATE TABLE mdx_docs (
+           sheet TEXT NOT NULL, row INTEGER NOT NULL, col TEXT NOT NULL,
+           source TEXT NOT NULL, PRIMARY KEY (sheet, row, col));",
+    )
+    .map_err(|e| e.to_string())?;
+    let clean = clean_name(name, "Workbook");
+    conn.execute(
+        "INSERT INTO sheets_meta (key, value) VALUES ('name', ?1)",
+        params![clean],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(Workbook { id, name: clean })
+}
+
+pub fn clean_name(name: &str, fallback: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(120)
+        .collect();
+    let s = s.trim();
+    if s.is_empty() {
+        fallback.to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+pub fn list_workbooks(root: &Path) -> Result<Vec<Workbook>, String> {
+    let mut out = Vec::new();
+    let entries = fs::read_dir(root).map_err(|e| e.to_string())?;
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(id) = name.strip_suffix(".db") else {
+            continue;
+        };
+        if id_ok(id).is_err() {
+            continue;
+        }
+        let conn = Connection::open_with_flags(entry.path(), OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| e.to_string())?;
+        let name: String = conn
+            .query_row(
+                "SELECT value FROM sheets_meta WHERE key = 'name'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or_else(|_| id.to_string());
+        out.push(Workbook {
+            id: id.to_string(),
+            name,
+        });
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+pub struct Store {
+    conn: Connection,
+    root: PathBuf,
+    id: String,
+}
+
+impl Store {
+    pub fn open(root: &Path, id: &str) -> Result<Self, String> {
+        id_ok(id)?;
+        let path = db_path(root, id)?;
+        if !path.exists() {
+            return Err("no such workbook".to_string());
+        }
+        let conn = Connection::open(path).map_err(|e| e.to_string())?;
+        conn.execute_batch("PRAGMA foreign_keys=ON;")
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            conn,
+            root: root.to_path_buf(),
+            id: id.to_string(),
+        })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn name(&self) -> Result<String, String> {
+        self.conn
+            .query_row(
+                "SELECT value FROM sheets_meta WHERE key = 'name'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn create_sheet(&mut self, name: &str) -> Result<Sheet, String> {
+        let id = safe_id();
+        let name = clean_name(name, "Sheet");
+        let table = table(&id)?;
+        self.conn
+            .execute_batch(&format!(
+                "CREATE TABLE \"{table}\" (\"_row\" INTEGER PRIMARY KEY);
+                 INSERT INTO sheets_list (id, name) VALUES ('{id}', '{}');",
+                name.replace('\'', "''")
+            ))
+            .map_err(|e| e.to_string())?;
+        Ok(Sheet { id, name })
+    }
+
+    pub fn list_sheets(&self) -> Result<Vec<Sheet>, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name FROM sheets_list ORDER BY rowid")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(Sheet {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn fields(&self, sheet: &str) -> Result<Vec<Field>, String> {
+        let _ = table(sheet)?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, sheet, name, kind, position, col FROM fields WHERE sheet = ?1 ORDER BY position")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![sheet], |r| {
+                Ok(Field {
+                    id: r.get(0)?,
+                    sheet: r.get(1)?,
+                    name: r.get(2)?,
+                    kind: FieldKind::parse(&r.get::<_, String>(3)?)
+                        .map_err(rusqlite::Error::InvalidColumnName)?,
+                    position: r.get::<_, i64>(4)? as usize,
+                    column: r.get(5)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Adds a typed column. `kind` is one of text, number, boolean, date,
+    /// formula or mdx.
+    pub fn add_field(&mut self, sheet: &str, name: &str, kind: FieldKind) -> Result<Field, String> {
+        let t = table(sheet)?;
+        if self.sheet_exists(sheet).is_err() {
+            return Err("no such sheet".to_string());
+        }
+        let fields = self.fields(sheet)?;
+        if fields.len() >= 256 {
+            return Err("a sheet may have at most 256 fields".to_string());
+        }
+        let id = safe_id();
+        let column = format!("c{}", fields.len());
+        let name = clean_name(name, "Column");
+        self.conn
+            .execute_batch(&format!(
+                "ALTER TABLE \"{t}\" ADD COLUMN \"{column}\" {};
+                 INSERT INTO fields (id, sheet, name, kind, position, col)
+                   VALUES ('{id}', '{sheet}', '{}', '{}', {}, '{column}');",
+                kind.sql_type(),
+                name.replace('\'', "''"),
+                kind.as_str(),
+                fields.len() as i64
+            ))
+            .map_err(|e| e.to_string())?;
+        Ok(Field {
+            id,
+            sheet: sheet.to_string(),
+            name,
+            kind,
+            position: fields.len(),
+            column,
+        })
+    }
+
+    fn sheet_exists(&self, sheet: &str) -> Result<(), String> {
+        let found: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT id FROM sheets_list WHERE id = ?1",
+                params![sheet],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        found.map(|_| ()).ok_or_else(|| "no such sheet".to_string())
+    }
+
+    /// The grid view: one object per row, with both the stored source and
+    /// the SQL-computed value of each cell. MDX is returned as source; the
+    /// browser renders it with the same `losos-mdx` wasm the box uses.
+    pub fn rows(&self, sheet: &str) -> Result<Vec<Value>, String> {
+        let t = table(sheet)?;
+        let fields = self.fields(sheet)?;
+        let mut select = vec!["\"_row\"".to_string()];
+        for f in &fields {
+            select.push(format!("\"{}\"", f.column));
+        }
+        let sql = format!(
+            "SELECT {} FROM \"{t}\" ORDER BY \"_row\" LIMIT {}",
+            select.join(", "),
+            QUERY_LIMIT * 20
+        );
+        let mut stmt = self.conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let columns: Vec<String> = stmt.column_names().map(str::to_string).collect();
+        let mapped = stmt
+            .query_map([], |r| {
+                let mut row = BTreeMap::new();
+                let mut number = 0u64;
+                for (i, name) in columns.iter().enumerate() {
+                    if name == "_row" {
+                        number = match r.get::<_, Sql>(i)? {
+                            Sql::Integer(n) => n.max(0) as u64,
+                            _ => 0,
+                        };
+                        continue;
+                    }
+                    let v = json_value(r.get(i)?);
+                    row.insert(name.to_string(), json!({ "raw": v.clone(), "value": v }));
+                }
+                Ok((number, row))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        let mut all = Vec::new();
+        for entry in mapped.take(QUERY_LIMIT * 20) {
+            let (number, cells) = entry.map_err(|e| e.to_string())?;
+            let mut row = BTreeMap::new();
+            row.insert("_row".to_string(), json!(number));
+            let mut values = serde_json::Map::new();
+            for (column, cell) in &cells {
+                values.insert(
+                    column.clone(),
+                    cell.get("raw").cloned().unwrap_or(Value::Null),
+                );
+            }
+            // Formulas people write use the field names they chose. Give
+            // the evaluator both those names and the generated columns.
+            let named = fields
+                .iter()
+                .filter_map(|f| {
+                    cells
+                        .get(&f.column)
+                        .and_then(|c| c.get("raw").cloned())
+                        .map(|v| (f.name.clone(), v))
+                })
+                .collect::<Vec<_>>();
+            for (name, value) in &named {
+                values.insert(name.clone(), value.clone());
+            }
+            for field in &fields {
+                if let Some(value) = cells.get(&field.column).and_then(|c| c.get("raw")) {
+                    values.insert(field_letter(field.position), value.clone());
+                }
+            }
+            let mut cells_object: serde_json::Map<String, Value> =
+                cells.clone().into_iter().collect();
+            for (name, value) in &named {
+                let mut cell = serde_json::Map::new();
+                cell.insert("raw".to_string(), value.clone());
+                cell.insert("value".to_string(), value.clone());
+                cells_object.insert(name.clone(), Value::Object(cell));
+            }
+            row.insert("cells".to_string(), Value::Object(cells_object));
+            let map: serde_json::Map<String, Value> = row.into_iter().collect();
+            out.push(Value::Object(map));
+            values.insert("_row".to_string(), json!(number));
+            all.push(Value::Object(values));
+        }
+        // Values are computed here with the same engine the WASM page uses,
+        // so a formula can differ row by row and a cross-row reference sees
+        // the committed table, not a snapshot of the first row.
+        let table = Value::Array(all.clone());
+        for (index, row) in out.iter_mut().enumerate() {
+            let Some(number) = row.get("_row").and_then(Value::as_u64) else {
+                continue;
+            };
+            let Some(cells) = row.get_mut("cells").and_then(Value::as_object_mut) else {
+                continue;
+            };
+            for field in fields.iter().filter(|f| f.kind == FieldKind::Formula) {
+                let Some(source) = cells
+                    .get(&field.column)
+                    .and_then(|c| c.get("raw"))
+                    .and_then(Value::as_str)
+                else {
+                    continue;
+                };
+                let current = &all[index];
+                match losos_sheets_core::evaluate(source, &current.to_string(), &table.to_string())
+                {
+                    Ok(text) => {
+                        if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                            if let Some(Value::Object(cell)) = cells.get_mut(&field.column) {
+                                cell.insert("value".to_string(), value);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        if let Some(Value::Object(cell)) = cells.get_mut(&field.column) {
+                            cell.insert("error".to_string(), json!(e));
+                        }
+                        let _ = number;
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Writes one cell. A formula is checked against the expression
+    /// allowlist before it is stored, so a hostile spreadsheet cannot write
+    /// SQL into a cell.
+    pub fn set_cell(
+        &mut self,
+        sheet: &str,
+        row: u64,
+        field_id: &str,
+        value: &Value,
+    ) -> Result<Cell, String> {
+        let t = table(sheet)?;
+        let field = self
+            .fields(sheet)?
+            .into_iter()
+            .find(|f| f.id == field_id)
+            .ok_or_else(|| "no such field".to_string())?;
+        if row == 0 || row > 1_000_000 {
+            return Err("row out of range".to_string());
+        }
+        let raw = coerce(value, field.kind)?;
+        if field.kind == FieldKind::Formula {
+            let text = raw.as_str().unwrap_or_default();
+            if !text.starts_with('=') {
+                return Err("a formula must start with =".to_string());
+            }
+            losos_sheets_core::to_sql(text, &t)?;
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            &format!("INSERT OR IGNORE INTO \"{t}\" (\"_row\") VALUES (?1)"),
+            params![row as i64],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            &format!(
+                "UPDATE \"{t}\" SET \"{}\" = ?1 WHERE \"_row\" = ?2",
+                field.column
+            ),
+            params![sql_value(&raw)?, row as i64],
+        )
+        .map_err(|e| e.to_string())?;
+        if field.kind == FieldKind::Mdx {
+            let source = raw.as_str().unwrap_or_default().to_string();
+            if source.len() > 1024 * 1024 {
+                return Err("MDX cell is too large".to_string());
+            }
+            tx.execute(
+                "INSERT INTO mdx_docs (sheet, row, col, source) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (sheet, row, col) DO UPDATE SET source = excluded.source",
+                params![sheet, row as i64, field.column, source],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Cell {
+            row,
+            field: field.id,
+            raw: raw.clone(),
+            value: raw,
+        })
+    }
+
+    /// The SQL view. Only a single SELECT/WITH is accepted, on a read-only
+    /// connection with `query_only` set, so an owner exploring data cannot
+    /// change it and an imported workbook cannot carry a statement.
+    pub fn query(&self, sql: &str) -> Result<Value, String> {
+        let text = sql.trim();
+        if text.is_empty() || text.contains(';') {
+            return Err("one SELECT statement, without a semicolon".to_string());
+        }
+        let lower = text.to_ascii_lowercase();
+        let first = lower.split_whitespace().next().unwrap_or_default();
+        if first != "select" && first != "with" {
+            return Err("only SELECT is allowed".to_string());
+        }
+        let word = lower
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .collect::<Vec<_>>();
+        for banned in [
+            "insert",
+            "update",
+            "delete",
+            "drop",
+            "alter",
+            "create",
+            "attach",
+            "detach",
+            "pragma",
+            "replace",
+            "trigger",
+            "vacuum",
+            "reindex",
+            "writable_schema",
+        ] {
+            if word.contains(&banned) {
+                return Err(format!("{banned} is not allowed in a query"));
+            }
+        }
+        let conn = Connection::open_with_flags(
+            self.root.join(format!("{}.db", self.id)),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .map_err(|e| e.to_string())?;
+        conn.execute_batch("PRAGMA query_only=ON;")
+            .map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(text).map_err(|e| e.to_string())?;
+        let count = stmt.column_names().len();
+        let columns = stmt
+            .column_names()
+            .map(|s| Value::String(s.to_string()))
+            .collect::<Vec<_>>();
+        let mut rows = Vec::new();
+        let mut mapped = stmt
+            .query_map([], |r| {
+                (0..count)
+                    .map(|i| Ok(json_value(r.get(i)?)))
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|e| e.to_string())?;
+        for row in mapped.by_ref().take(QUERY_LIMIT) {
+            rows.push(Value::Array(row.map_err(|e| e.to_string())?));
+        }
+        let truncated = mapped.next().is_some();
+        Ok(json!({ "columns": columns, "rows": rows, "truncated": truncated }))
+    }
+
+    /// MDX cells for the archive document, with their coordinates.
+    pub fn mdx_cells(&self, sheet: &str) -> Result<Vec<(String, u64, String)>, String> {
+        let _ = table(sheet)?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT row, col, source FROM mdx_docs WHERE sheet = ?1 ORDER BY row, col")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![sheet], |r| {
+                let row: i64 = r.get(0)?;
+                Ok((r.get(1)?, row as u64, r.get(2)?))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Applies an MDX document read from a `.sheets` archive: cells whose
+    /// coordinates name a real MDX field and row are written back.
+    pub fn apply_mdx_document(&mut self, source: &str) -> Result<usize, String> {
+        let mut at = 0usize;
+        let mut applied = 0usize;
+        for (sheet, col, row, text) in super::archive::parse_mdx_document(source)? {
+            let field = self
+                .fields(&sheet)?
+                .into_iter()
+                .find(|f| f.column == col && f.kind == FieldKind::Mdx);
+            let Some(field) = field else {
+                continue;
+            };
+            let t = table(&sheet)?;
+            let exists: Option<i64> = self
+                .conn
+                .query_row(
+                    &format!("SELECT \"_row\" FROM \"{t}\" WHERE \"_row\" = ?1"),
+                    params![row as i64],
+                    |r| r.get::<_, i64>(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if exists.is_none() {
+                continue;
+            }
+            self.set_cell(&sheet, row, &field.id, &Value::String(text))?;
+            applied += 1;
+            at += 1;
+            if at > 50_000 {
+                return Err("too many MDX cells in the document".to_string());
+            }
+        }
+        Ok(applied)
+    }
+
+    /// Closes the connection and returns the workbook file's bytes, for
+    /// export. The WAL is checkpointed first so the file stands alone.
+    pub fn into_bytes(self) -> Result<Vec<u8>, String> {
+        self.conn
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(|e| e.to_string())?;
+        drop(self.conn);
+        fs::read(self.root.join(format!("{}.db", self.id))).map_err(|e| e.to_string())
+    }
+}
+
+impl FieldKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Number => "number",
+            Self::Boolean => "boolean",
+            Self::Date => "date",
+            Self::Formula => "formula",
+            Self::Mdx => "mdx",
+        }
+    }
+}
+
+fn coerce(value: &Value, kind: FieldKind) -> Result<Value, String> {
+    Ok(match kind {
+        FieldKind::Number => match value {
+            Value::Number(_) => value.clone(),
+            Value::String(s) => {
+                let n = s.parse::<f64>().map_err(|_| "not a number".to_string())?;
+                Value::from(n)
+            }
+            _ => return Err("not a number".to_string()),
+        },
+        FieldKind::Boolean => match value {
+            Value::Bool(b) => Value::Bool(*b),
+            Value::Number(n) => Value::Bool(n.as_f64().unwrap_or(0.0) != 0.0),
+            Value::String(s) => Value::Bool(s == "true" || s == "1"),
+            _ => return Err("not a boolean".to_string()),
+        },
+        FieldKind::Formula | FieldKind::Mdx | FieldKind::Text | FieldKind::Date => match value {
+            Value::String(s) => Value::String(s.clone()),
+            Value::Number(n) => Value::String(n.to_string()),
+            Value::Bool(b) => Value::String(b.to_string()),
+            _ => return Err("expected text".to_string()),
+        },
+    })
+}
+
+fn sql_value(v: &Value) -> Result<Sql, String> {
+    Ok(match v {
+        Value::Null => Sql::Null,
+        Value::Bool(b) => Sql::Integer(if *b { 1 } else { 0 }),
+        Value::Number(n) => match n.as_i64() {
+            Some(i) => Sql::Integer(i),
+            None => Sql::Real(n.as_f64().ok_or_else(|| "bad number".to_string())?),
+        },
+        Value::String(s) => Sql::Text(s.clone()),
+        Value::Array(_) | Value::Object(_) => {
+            return Err("a cell cannot hold an object".to_string())
+        }
+    })
+}
+
+fn json_value(v: Sql) -> Value {
+    match v {
+        Sql::Null => Value::Null,
+        Sql::Integer(i) => Value::Number(i.into()),
+        Sql::Real(f) => serde_json::Number::from_f64(f)
+            .map(Value::Number)
+            .unwrap_or(Value::Null),
+        Sql::Text(s) => Value::String(s),
+        Sql::Blob(b) => Value::Array(b.into_iter().map(|n| Value::Number(n.into())).collect()),
+    }
+}
+
+/// Used by the archive importer: writes a validated database file into a new
+/// workbook without executing anything in it.
+pub fn install_database(root: &Path, id: &str, bytes: &[u8]) -> Result<(), String> {
+    id_ok(id)?;
+    if bytes.len() < 16 || &bytes[..16] != b"SQLite format 3\0" {
+        return Err("workbook.db is not a SQLite database".to_string());
+    }
+    let path = db_path(root, id)?;
+    fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn workbook_path(root: &Path, id: &str) -> Result<PathBuf, String> {
+    db_path(root, id)
+}

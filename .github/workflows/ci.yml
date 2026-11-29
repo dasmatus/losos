@@ -251,6 +251,7 @@ jobs:
           - backend/access
           - backend/edge-path
           - backend/mdx
+          - backend/sheets-core
           - backend/plugins
           - edge/registrar
           - edge/vercel
@@ -335,6 +336,9 @@ jobs:
           - id: mdx
             manifest: backend/mdx/Cargo.toml
             clippy_args: --target wasm32-unknown-unknown --features wasm
+          - id: sheets-core
+            manifest: backend/sheets-core/Cargo.toml
+            clippy_args: --target wasm32-unknown-unknown --features wasm
           - id: lab-render-webgl2
             manifest: admin-ui/lab/render/Cargo.toml
             clippy_args: --target wasm32-unknown-unknown --all-targets --no-default-features --features webgl2
@@ -376,6 +380,7 @@ jobs:
           - backend/access
           - backend/edge-path
           - backend/mdx
+          - backend/sheets-core
           - backend/plugins
           - edge/registrar
           - edge/vercel

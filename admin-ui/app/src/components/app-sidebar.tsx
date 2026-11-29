@@ -9,6 +9,7 @@ import {
   Image01Icon,
   LaptopPhoneSyncIcon,
   NoteIcon,
+  Table01Icon,
   StarIcon,
   UserSharingIcon,
   Doc01Icon,
@@ -155,6 +156,7 @@ const TREE: readonly Entry[] = [
   },
   { kind: "link", key: "apps", to: "/apps", label: "shell.nav.apps", icon: LayoutGridIcon, pane: "apps" },
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: Doc01Icon },
+  { kind: "link", key: "sheets", to: "/sheets", label: "sheets.title", icon: Table01Icon },
   {
     kind: "link",
     key: "cloud",

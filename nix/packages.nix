@@ -210,6 +210,25 @@ let
     printf 'export default "/wasm/mdx.wasm";\n' > src/mdx/pkg/losos_mdx_bg.wasm.url.ts
   '';
 
+  # The formula engine of LosOS Sheets (backend/sheets-core), built for
+  # the browser with the same wasm-bindgen CLI as losos-mdx. The CSR page
+  # evaluates a formula locally before the service commits it.
+  losos-sheets-wasm = labWasm {
+    pname = "losos-sheets-wasm";
+    dir = ./../backend/sheets-core;
+    wasm = "losos_sheets_core";
+    features = [ "wasm" ];
+    cargoHash = "sha256-bTkwQjfkE4xjySdBXSdcdJ6ZTa8C61QxLRv+ik5kZ7I=";
+  };
+  sheetsPkg = ''
+    mkdir -p src/sheets/pkg
+    cp ${losos-sheets-wasm}/* src/sheets/pkg/
+    chmod -R u+w src/sheets/pkg
+    mkdir -p public/wasm
+    cp src/sheets/pkg/losos_sheets_core_bg.wasm public/wasm/sheets.wasm
+    printf 'export default "/wasm/sheets.wasm";\n' > src/sheets/pkg/losos_sheets_core_bg.wasm.url.ts
+  '';
+
   # The Lab's libvirt client (admin-ui/lab/virt-rpc/README.md), loaded
   # lazily when a guest starts on that path.
   losos-lab-virt = labWasm {
@@ -450,6 +469,7 @@ images
   inherit losos-basic-classes;
   inherit losos-lab-core losos-lab-render losos-lab-virt;
   inherit losos-mdx-wasm;
+  inherit losos-sheets-wasm;
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "losos-admin-ui";
@@ -501,7 +521,7 @@ images
     '';
     # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
     # for guests on the relay path, the libvirt client.
-    preConfigure = mdxPkg;
+    preConfigure = mdxPkg + sheetsPkg;
     preBuild =
       labCorePkg
       + labVirtPkg
@@ -556,6 +576,7 @@ images
         labVirtPkg
         labRenderPkg
         mdxPkg
+        sheetsPkg
         ;
       # nix/tests/admin-ui.nix and the VM tests' Playwright reuse it. After a
       # change to bun.lock, `nix build .#losos-admin-ui.nodeModules` prints
@@ -660,7 +681,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-/vhyJj0aGibyvc5kUK9PYoUB7dVyf6MwEWxgsf4/Eqw=";
+    cargoHash = "sha256-3E9cMR3gg/wU+rA9wHr6euzOMdZFXy0CZbBG7NJOIGs=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in

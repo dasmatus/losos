@@ -566,6 +566,8 @@
             # Office documents in the browser: Collabora Online and its WOPI
             # host (backend/src/office/).
             ./modules/office.nix
+            # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
+            ./modules/sheets.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
             # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
@@ -896,6 +898,20 @@
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
         # LosOS Office's own .paper/.slides documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
+        # Not a VM: the Sheets module's service, socket and nginx route
+        # (nix/tests/sheets.nix).
+        losos-sheets = import ./nix/tests/sheets.nix {
+          inherit pkgs;
+          inherit (nixpkgs) lib;
+          inherit (self.nixosConfigurations.install) config;
+        };
+        # Not a VM: the browser package of the Sheets formula engine, loaded
+        # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
+        losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
+          inherit pkgs;
+          sheetsWasm = self.packages.${system}.losos-sheets-wasm;
+          mdxWasm = self.packages.${system}.losos-mdx-wasm;
+        };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's
         # own expectations and its limits inside a wasm stack

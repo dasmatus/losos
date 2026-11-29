@@ -6,11 +6,12 @@
  *   bun run lab:virt    admin-ui/lab/virt-rpc  -> src/lab/virt-pkg/
  *   bun run lab:render  admin-ui/lab/render    -> src/lab/render-pkg/{webgpu,webgl2}/
  *   bun run mdx         backend/mdx            -> src/mdx/pkg/ (LosOS Office, Notes)
+ *   bun run sheets      backend/sheets-core    -> src/sheets/pkg/ (LosOS Sheets)
  *
  * Needs cargo with the wasm32-unknown-unknown target and wasm-bindgen-cli at
  * exactly the version the crates pin (0.2.127): on PATH, or named by
  * $WASM_BINDGEN. The folders it writes are gitignored; `bun run typecheck`
- * and `bun run build` need all four to exist, so run these first.
+ * and `bun run build` need all five to exist, so run these first.
  *
  * The canvas (render) is built twice, once per backend, because Bevy picks
  * its WebGPU or WebGL2 code paths at compile time. Each build needs about
@@ -24,6 +25,7 @@ const CRATES: Record<string, { dir: string; wasm: string; out: string; features?
   core: { dir: '../lab/core', wasm: 'losos_lab_core', out: 'src/lab/core-pkg' },
   virt: { dir: '../lab/virt-rpc', wasm: 'losos_lab_virt', out: 'src/lab/virt-pkg' },
   mdx: { dir: '../../backend/mdx', wasm: 'losos_mdx', out: 'src/mdx/pkg', features: 'wasm' },
+  sheets: { dir: '../../backend/sheets-core', wasm: 'losos_sheets_core', out: 'src/sheets/pkg', features: 'wasm' },
   render: { dir: '../lab/render', wasm: 'losos_lab_render', out: 'src/lab/render-pkg', backends: ['webgpu', 'webgl2'] },
 };
 
