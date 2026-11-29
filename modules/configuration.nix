@@ -74,15 +74,13 @@
 
   # A small, sensible base package set. Service-specific packages
   # (the cluster tooling, LosOS Cloud) are pulled in by their modules.
-  environment.systemPackages =
-    with pkgs;
-    [
-      curl
-      git
-      vim
-      htop
-      cryptsetup
-    ];
+  environment.systemPackages = with pkgs; [
+    curl
+    git
+    vim
+    htop
+    cryptsetup
+  ];
 
   # Set-and-forget appliance: no remote shell access. SSH is off (and nothing
   # in the target config enables it), so the only way to reach a shell would be

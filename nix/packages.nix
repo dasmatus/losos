@@ -628,8 +628,6 @@ images
 
   losos-plugins = lososPlugins { };
 
-
-
   # The mail server, Stalwart 1.0 (nix/stalwart.nix), for modules/mail.nix.
   losos-stalwart = pkgs.callPackage ./stalwart.nix { };
 
