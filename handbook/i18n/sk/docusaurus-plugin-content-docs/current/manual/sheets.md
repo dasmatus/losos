@@ -1,0 +1,97 @@
+---
+title: LosOS Sheets
+sidebar_position: 4.7
+slug: /manual/sheets
+---
+
+# LosOS Sheets
+
+LosOS Sheets je tabuľka, ktorá je zároveň databázou. V lište súborov LosOS
+Cloudu na `https://<adresa>/cloud/files` vyberte **Nový zošit**; otvorí sa na
+`/sheets` s novým zošitom vybratým. Vyhľadávanie v boxe nájde LosOS Sheets a
+vaše zošity podľa mena. Tabuľka, ktorú upravujete, a SQL, ktorý dopytujete, sú
+dva pohľady na ten istý súbor: úprava v tabuľke je zápis
+do databázy a zmena cez SQL alebo súbor sa v tabuľke ukáže pri ďalšom načítaní.
+
+## Zošity, listy a stĺpce
+
+Zošit je databáza SQLite (čitateľná pre libSQL) v
+`/var/lib/losos-sheets`. Každý list v ňom je skutočná SQL tabuľka: stĺpce sú
+typované polia a riadky sú záznamy. Pole môže byť `text`, `number`,
+`boolean`, `date`, `formula` alebo `mdx`. Názvy, ktoré poliam dáte, sú len
+dáta; SQL stĺpce mají vygenerované názvy, aby sa z názvu nemohol stať príkaz.
+
+Použite **New workbook**, **Add sheet** a **Add column**. Bunka sa uloží,
+keď opustíte jej pole.
+
+## Vzorce
+
+Vzorec začína `=`, napríklad `=Qty*2`, `=SUM(Subtotal2:Subtotal9)` alebo
+`=IF(Qty>10;"veľa";"málo")`. Rovnakú malú gramatiku používa zariadenie aj
+prehliadač: prehliadač vzorec vyhodnotí vo WebAssembly, aby tabuľka ukázala
+hodnotu počas písania, a služba pred uložením overí, že sa dá previesť na
+jediný SQL výraz. Existujú len `SUM`, `AVG`, `MIN`, `MAX`, `COUNT`, `ABS`,
+`ROUND`, `POWER`, `LEN`, `UPPER`, `LOWER`, `COALESCE` a `IF`, plus aritmetika,
+porovnania a `&` na spájanie textu. Vzorec, ktorý nemožno vyjadriť, sa odmietne;
+nikdy sa nespustí ako SQL ani JavaScript.
+
+## Bunky MDX
+
+Bunka `mdx` obsahuje zdroj MDX. Stránka ho vykreslí rovnakým balíkom
+`losos-mdx`, ktorý používa zariadenie, skompilovaným do WebAssembly: pevná
+sada komponentov, bez výrazov a importov, a povolený zoznam značiek,
+atribútov a URL schém. `<script>`, obslužný atribút ani `javascript:` sa na
+stránku nedostanú. Zdroj zmeníte voľbou **Edit MDX**.
+
+## Pohľad SQL
+
+**SQL** v hornej časti listu otvorí čítacie dopytovacie pole. Prijme jeden
+príkaz `SELECT` alebo `WITH` bez bodkočiarky na pripojení s `query_only`.
+Výsledkom je tabuľka z tej istej databázy, ktorú čerpá tabuľka. Zápisy,
+`PRAGMA`, `ATTACH` a viacero príkazov sa odmietajú.
+
+## Import tabuliek
+
+Na stránke **Import Excel** prijme `.xlsx`, `.xlsm` alebo `.xls`. Názvy
+listov, hlavičky, typované stĺpce, hodnoty a vzorce sa prevedú; vzorec, ktorý
+gramatika nevie vyjadriť, zostane ako text a objaví sa v **Import notes**.
+Vzorec `.xls` sa importuje ako uložená hodnota, lebo tento formát ukladá
+tokeny namiesto zdroja; uložte ako `.xlsx`, aby sa vzorce previedli.
+
+Rovnaká cesta je aj príkaz na zariadení:
+
+```sh
+losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
+```
+
+Vypíše id nového zošita a poznámky. Služba ponúka ten istý prevod na
+`POST /sheets/api/import/excel`.
+
+## Natívny súbor `.sheets`
+
+**Export .sheets** stiahne zošit ako `<id>.sheets`, **Import .sheets** ho
+načíta späť. Súbor `.sheets` je archív `tar.xz` s tromi položkami:
+
+| Položka | Obsah |
+| ------- | ----- |
+| `manifest.json` | verzia formátu, názov zošita a id listov |
+| `workbook.db` | databáza SQLite/libSQL |
+| `document.mdx` | všetky bunky MDX s listom, stĺpcom a riadkom |
+
+Na zariadení:
+
+```sh
+losos-sheets export <id-zošita> --root /var/lib/losos-sheets --out budget.sheets
+losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
+```
+
+Import je zámerne úzky. Archív sa odmietne, ak položka nemá jedno z troch
+mien, je absolútna alebo obsahuje `..`, nie je bežný súbor alebo prekročí
+limity veľkosti a počtu položiek. Databáza sa pred zápisom skontroluje na
+hlavičku SQLite a každá bunka MDX prejde sanitizérom. Nič zo súboru sa
+nespustí.
+
+Modul je predvolene zapnutý (`losos.sheets.enable`). Beží ako neprivilegovaný
+používateľ `losos-sheets` na Unix sokete, ktorý vie otvoriť len skupina nginx,
+za LosOS Login. Stav je v `/var/lib/losos-sheets` na zašifrovanom trvalom
+zväzku.

@@ -1,13 +1,14 @@
 import * as React from "react";
 import { isAbort, isUnauthorized } from "@/lib/api";
+import { listWorkbooks, type Workbook } from "@/sheets/api";
 import { searchCatalogue, type CatalogueApp } from "@/screens/settings/catalogue";
 import { authedGet, isRecord, nonEmptyString, notPresent } from "@/screens/settings/http";
 
 export { issueHref, searchIssues, type TrackerIssue } from "@/lib/issues";
 
 /* What the palette asks the box for while the owner types: files in LosOS
- * cloud, repositories and issues in LosOS Git, text inside the files of
- * both, and apps to install.
+ * cloud, workbooks in LosOS Sheets, repositories and issues in LosOS Git,
+ * text inside the files of both, and apps to install.
  *
  * All but one go through lososd. The page is served under
  * `connect-src 'self'`, and the two apps' own APIs want credentials this
@@ -154,6 +155,12 @@ export async function searchGitText(query: string, signal: AbortSignal): Promise
 
 export async function searchApps(query: string, signal: AbortSignal): Promise<Answer<CatalogueApp>> {
   return { items: (await searchCatalogue(query, signal)).apps };
+}
+
+/** GET /sheets/api/workbooks : the service has no query parameter, so the
+ *  palette takes the whole list and narrows it with its own rank(). */
+export async function searchWorkbooks(_query: string, signal: AbortSignal): Promise<Answer<Workbook>> {
+  return { items: (await listWorkbooks(signal)) ?? [] };
 }
 
 export function fileHref(file: CloudFile): string {

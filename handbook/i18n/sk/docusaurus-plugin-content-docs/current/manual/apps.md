@@ -28,6 +28,13 @@ zariadenia je súkromný repozitár `notshared/losos-config`
 adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Git na paneli
 **Aplikácie**.
 
+## LosOS Sheets
+
+Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Tabuľka a
+čítací SQL pohľad čerpajú ten istý zošit; stĺpec `mdx` sa vykresľuje so
+sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
+ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
+
 ## Panel Aplikácie \{#the-apps-pane}
 
 Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
