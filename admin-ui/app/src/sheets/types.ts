@@ -12,6 +12,14 @@ export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 export const ALIGNMENTS = ["left", "center", "right"] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 
+/** Named families, never raw CSS: the grid maps each to a literal class. */
+export const FONT_FAMILIES = ["sans", "serif", "mono"] as const;
+export type FontFamily = (typeof FONT_FAMILIES)[number];
+
+/** A fixed set so every size has a literal class under the app's CSP. */
+export const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24] as const;
+export type FontSize = (typeof FONT_SIZES)[number];
+
 /** The only style fields the service stores and the grid paints. */
 export interface CellStyle {
   bold?: boolean;
@@ -22,6 +30,8 @@ export interface CellStyle {
   fill?: string;
   align?: Alignment;
   numberFormat?: NumberFormat;
+  fontFamily?: FontFamily;
+  fontSize?: FontSize;
 }
 
 export interface Field {
@@ -46,6 +56,8 @@ export interface CellData {
   value: unknown;
   error?: string;
   style?: CellStyle;
+  /** Anchor cells carry a span; covered cells are hidden in the grid. */
+  merge?: { rowspan?: number; colspan?: number; hidden?: boolean };
 }
 
 export interface GridRow {

@@ -89,6 +89,14 @@ export function removeField(workbook: string, sheet: string, field: string): Pro
   });
 }
 
+/** Inserts a blank row above `row`, or deletes `row` and closes the gap. */
+export function shiftRow(workbook: string, sheet: string, row: number, direction: "insert" | "delete"): Promise<{ ok: true; row: number }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/rows/shift`, {
+    method: "POST",
+    body: JSON.stringify({ row, direction }),
+  });
+}
+
 export function putCell(workbook: string, sheet: string, row: number, field: string, value: unknown): Promise<{ ok: true }> {
   return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/cells`, {
     method: "PUT",
@@ -97,6 +105,20 @@ export function putCell(workbook: string, sheet: string, row: number, field: str
 }
 
 /** One bounded batch of style writes. A null style clears the cell's style. */
+export function setMerge(workbook: string, sheet: string, row: number, field: string, rowspan: number, colspan: number): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/merges/set`, {
+    method: "POST",
+    body: JSON.stringify({ row, field, rowspan, colspan }),
+  });
+}
+
+export function clearMerge(workbook: string, sheet: string, row: number, field: string): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/merges/clear`, {
+    method: "POST",
+    body: JSON.stringify({ row, field }),
+  });
+}
+
 export function putStyles(
   workbook: string,
   sheet: string,

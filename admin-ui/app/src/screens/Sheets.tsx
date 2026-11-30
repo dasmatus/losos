@@ -30,9 +30,7 @@ import {
   FileInputIcon,
   FileSpreadsheetIcon,
   FilterIcon,
-  GridViewIcon,
   MoreVerticalIcon,
-  PlayIcon,
   RedoIcon,
   ScissorsIcon,
   Search01Icon,
@@ -62,11 +60,12 @@ import { HANDBOOK_BASE } from "@/lib/handbook";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { loadMdx, renderMdx } from "@/mdx/wasm";
+import { loadMdx, renderMdx, type Resolver } from "@/mdx/wasm";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
   addField,
   addSheet,
+  clearMerge,
   createWorkbook,
   listRows,
   listSheets,
@@ -75,7 +74,8 @@ import {
   putStyles,
   removeField,
   removeSheet,
-  runQuery,
+  setMerge,
+  shiftRow,
   updateField,
   updateSheet,
   type Workbook,
@@ -85,14 +85,15 @@ import type {
   CellRef,
   CellStyle,
   Field,
+  FontFamily,
+  FontSize,
   GridRow,
   HistoryEntry,
   NumberFormat,
-  QueryResult,
   SheetInfo,
 } from "@/sheets/types";
-import { KINDS, NUMBER_FORMATS } from "@/sheets/types";
-import { formulaSql, formulaValue } from "@/sheets/wasm";
+import { FONT_FAMILIES, FONT_SIZES, KINDS, NUMBER_FORMATS } from "@/sheets/types";
+import { formulaValue } from "@/sheets/wasm";
 
 const API = "/sheets/api";
 const MAX_PASTE = 500;
@@ -119,7 +120,44 @@ const NUMBER_FORMAT_KEYS: Record<NumberFormat, MessageKey> = {
   currency: "sheets.numCurrency",
   date: "sheets.numDate",
 };
+/* The Office bars use a NativeSelect for choices like a paragraph style;
+ * the font controls below follow that pattern. Values are named, never raw
+ * CSS, and every size has a literal class so CSP needs no style attribute. */
+const FONT_FAMILY_KEYS: Record<FontFamily, MessageKey> = {
+  sans: "sheets.fontSans",
+  serif: "sheets.fontSerif",
+  mono: "sheets.fontMono",
+};
+const FONT_FAMILY_CLASSES: Record<FontFamily, string> = {
+  sans: "font-sans",
+  serif: "font-serif",
+  mono: "font-mono",
+};
+const FONT_SIZE_CLASSES: Record<FontSize, string> = {
+  8: "text-[8px]",
+  9: "text-[9px]",
+  10: "text-[10px]",
+  11: "text-[11px]",
+  12: "text-[12px]",
+  14: "text-[14px]",
+  16: "text-[16px]",
+  18: "text-[18px]",
+  20: "text-[20px]",
+  24: "text-[24px]",
+};
 const HISTORY_LIMIT = 60;
+
+/* A cell has no vault to resolve a [[note]] or an attachment against, so
+ * those resolve to nothing; ordinary links keep their path the way Notes
+ * and Slides resolve one. The crate's allowlist still strips hostile URLs. */
+const CELL_RESOLVER: Resolver = {
+  note: () => null,
+  file: () => null,
+  href: (path, sub) => {
+    const safe = /^(https?:\/\/|\/|#|\.\/)/i.test(path) ? path : "#";
+    return sub === "" ? safe : `${safe}#${encodeURIComponent(sub)}`;
+  },
+};
 
 function show(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -173,6 +211,8 @@ function styleClasses(style?: CellStyle): string {
     style?.color !== undefined && style.color !== "" && PALETTE.find((p) => p.value === style.color)?.text,
     style?.fill !== undefined && style.fill !== "" && PALETTE.find((p) => p.value === style.fill)?.fill,
     style?.align !== undefined && ALIGN_CLASSES[style.align],
+    style?.fontFamily !== undefined && FONT_FAMILY_CLASSES[style.fontFamily],
+    style?.fontSize !== undefined && FONT_SIZE_CLASSES[style.fontSize],
   );
 }
 
@@ -183,7 +223,7 @@ function MdxCell({ source }: { source: string }) {
     setHtml("");
     void loadMdx()
       .then(() => {
-        const rendered = renderMdx(source, "mdx");
+        const rendered = renderMdx(source, "mdx", CELL_RESOLVER);
         if (live) setHtml(rendered.html);
       })
       .catch(() => {
@@ -196,7 +236,7 @@ function MdxCell({ source }: { source: string }) {
   // `html` is the allowlist output of losos-mdx's sanitizer, compiled to
   // wasm from the same crate the service renders with. No script, event
   // handler or style attribute can survive it.
-  return <div className="mdx-document text-[13px]" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div data-testid="sheets-mdx" className="mdx-document text-[13px]" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 interface MenuItem {
@@ -218,15 +258,11 @@ export default function Sheets() {
   const [sheets, setSheets] = React.useState<SheetInfo[]>([]);
   const [activeSheet, setActiveSheet] = React.useState<string | null>(null);
   const [rows, setRows] = React.useState<GridRow[]>([]);
-  const [mode, setMode] = React.useState<"grid" | "sql">("grid");
-  const [sql, setSql] = React.useState('SELECT * FROM "s_example" LIMIT 100');
-  const [result, setResult] = React.useState<QueryResult | null>(null);
   const [cell, setCell] = React.useState<CellRef | null>(null);
   const [anchor, setAnchor] = React.useState<CellRef | null>(null);
   const [editing, setEditing] = React.useState(false);
   const [editingMdx, setEditingMdx] = React.useState<{ row: number; field: string; source: string } | null>(null);
   const [drafts, setDrafts] = React.useState<Record<string, string>>({});
-  const [formulaPreviews, setFormulaPreviews] = React.useState<Record<string, string>>({});
   const [history, setHistory] = React.useState<HistoryEntry[]>([]);
   const [future, setFuture] = React.useState<HistoryEntry[]>([]);
   const [nameDraft, setNameDraft] = React.useState<string | null>(null);
@@ -236,7 +272,7 @@ export default function Sheets() {
   const [replaceText, setReplaceText] = React.useState("");
   const [findIndex, setFindIndex] = React.useState(0);
   const [rename, setRename] = React.useState<{ kind: "sheet" | "field"; id: string; value: string } | null>(null);
-  const [confirm, setConfirm] = React.useState<{ kind: "sheet" | "field"; id: string; name: string } | null>(null);
+  const [confirm, setConfirm] = React.useState<{ kind: "sheet" | "field" | "rows" | "unmerge"; id: string; name: string } | null>(null);
   const [newBook, setNewBook] = React.useState(false);
   const [newName, setNewName] = React.useState("");
   const [newField, setNewField] = React.useState("");
@@ -244,6 +280,7 @@ export default function Sheets() {
   const [message, setMessage] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [ribbonTab, setRibbonTab] = React.useState<"home" | "insert" | "format" | "view">("home");
   const excelInput = React.useRef<HTMLInputElement>(null);
   const sheetsInput = React.useRef<HTMLInputElement>(null);
   const columnInput = React.useRef<HTMLInputElement>(null);
@@ -255,6 +292,10 @@ export default function Sheets() {
   const shiftClick = React.useRef(false);
   const committing = React.useRef(new Set<string>());
   const clipboard = React.useRef<{ values: string[][]; styles: (CellStyle | null)[][]; height: number; width: number } | null>(null);
+  // The fill handle reuses the grid's mousedown/mouseenter/mouseup events.
+  const filling = React.useRef(false);
+  const fillSource = React.useRef<CellRef | null>(null);
+  const fillTargets = React.useRef<CellRef[]>([]);
 
   const sheet = sheets.find((s) => s.id === activeSheet) ?? null;
   const workbook = workbooks?.find((b) => b.id === selected) ?? null;
@@ -391,35 +432,6 @@ export default function Sheets() {
       };
     }
   }, [selected, activeSheet, loadRows, message]);
-
-  // The query view always addresses the sheet shown in the grid.
-  React.useEffect(() => {
-    if (activeSheet !== null) setSql(`SELECT * FROM "s_${activeSheet}" LIMIT 100`);
-  }, [activeSheet]);
-
-  React.useEffect(() => {
-    if (!sheet) return;
-    let live = true;
-    const table = `s_${sheet.id}`;
-    void Promise.all(
-      sheet.fields
-        .filter((field) => field.kind === "formula")
-        .map(async (field) => {
-          const source = show(rows[0]?.cells[field.column]?.raw ?? "");
-          if (!source) return [field.id, ""] as const;
-          try {
-            return [field.id, await formulaSql(source.startsWith("=") ? source : `=${source}`, table)] as const;
-          } catch {
-            return [field.id, ""] as const;
-          }
-        }),
-    ).then((pairs) => {
-      if (live) setFormulaPreviews(Object.fromEntries(pairs));
-    });
-    return () => {
-      live = false;
-    };
-  }, [sheet, rows]);
 
   const act = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -733,9 +745,123 @@ export default function Sheets() {
     void act(async () => {
       await putStyles(selected, activeSheet, after);
       historyForStyles(t("sheets.menu.format"), before, after);
+      // Keep the new style in local state: a second control changed in the
+      // same breath must merge into the first, not into a stale fetch.
+      setRows((current) =>
+        current.map((row) => {
+          const changes = after.filter((change) => change.row === row._row);
+          if (changes.length === 0) return row;
+          const cells = { ...row.cells };
+          for (const change of changes) {
+            const field = fields.find((f) => f.id === change.field);
+            if (field === undefined) continue;
+            const existing = cells[field.column] ?? { raw: null, value: null };
+            cells[field.column] = { ...existing, style: change.style ?? undefined };
+          }
+          return { ...row, cells };
+        }),
+      );
+    });
+  };
+
+  /* Row insert/delete is a service write: generated table identifiers, one
+   * bound row number, and styles/MDX coordinates move with the row. Undo is
+   * offered for insert only, where it cannot destroy data. */
+  const shiftRowNow = (row: number, direction: "insert" | "delete") => {
+    if (selected === null || activeSheet === null) return;
+    void act(async () => {
+      await shiftRow(selected, activeSheet, row, direction);
+      if (direction === "insert") {
+        push(t("sheets.insertRowAbove"), async () => {
+          await shiftRow(selected, activeSheet, row, "delete");
+          await loadRows(selected, activeSheet);
+        }, async () => {
+          await shiftRow(selected, activeSheet, row, "insert");
+          await loadRows(selected, activeSheet);
+        });
+      }
+      setCell(null);
+      setAnchor(null);
       await loadRows(selected, activeSheet);
     });
   };
+
+  const mergeSelection = () => {
+    if (selected === null || activeSheet === null) return;
+    const first = rangeRows[0];
+    const field = rangeFields[0];
+    if (first === undefined || field === undefined || rangeRows.length * rangeFields.length < 2 || active?.row !== first._row || active.fieldId !== field.id) {
+      setError(t("sheets.mergeAnchor"));
+      return;
+    }
+    const row = first._row;
+    const fieldId = field.id;
+    const rowspan = rangeRows.length;
+    const colspan = rangeFields.length;
+    void act(async () => {
+      await setMerge(selected, activeSheet, row, fieldId, rowspan, colspan);
+      push(t("sheets.mergeCells"), async () => {
+        await clearMerge(selected, activeSheet, row, fieldId);
+        await loadRows(selected, activeSheet);
+      }, async () => {
+        await setMerge(selected, activeSheet, row, fieldId, rowspan, colspan);
+        await loadRows(selected, activeSheet);
+      });
+      await loadRows(selected, activeSheet);
+    });
+  };
+
+  const unmergeNow = (row: number, field: string) => {
+    if (selected === null || activeSheet === null) return;
+    void act(async () => {
+      await clearMerge(selected, activeSheet, row, field);
+      await loadRows(selected, activeSheet);
+    });
+  };
+
+  /* The fill handle copies the active cell's value and style over every cell
+   * dragged through, committed once on mouse-up through the same API calls
+   * as paste. An older box without the style table still gets the values. */
+  const flushFill = () => {
+    const source = fillSource.current;
+    const targets = fillTargets.current;
+    filling.current = false;
+    fillSource.current = null;
+    fillTargets.current = [];
+    if (source === null || targets.length === 0 || selected === null || activeSheet === null) return;
+    const field = fields.find((f) => f.id === source.fieldId);
+    // baseRows includes the blank rows the grid shows: a fill can create one.
+    const sourceRow = baseRows.find((r) => r._row === source.row);
+    if (field === undefined || sourceRow === undefined) return;
+    const value = sourceRow.cells[field.column]?.raw ?? null;
+    const style = sourceRow.cells[field.column]?.style ?? null;
+    const before = targets.flatMap((ref) => {
+      const targetField = fields.find((f) => f.id === ref.fieldId);
+      const targetRow = baseRows.find((r) => r._row === ref.row);
+      return targetField !== undefined && targetRow !== undefined
+        ? [{ row: ref.row, field: ref.fieldId, value: targetRow.cells[targetField.column]?.raw ?? null, style: targetRow.cells[targetField.column]?.style ?? null }]
+        : [];
+    });
+    const after = before.map((change) => ({ ...change, value, style }));
+    void act(async () => {
+      for (const change of after) await putCell(selected, activeSheet, change.row, change.field, change.value);
+      try {
+        await putStyles(selected, activeSheet, after.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      } catch {
+        // Values still landed on a box without the style table.
+      }
+      push(t("sheets.fillHint"), async () => {
+        for (const change of before) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, before.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      }, async () => {
+        for (const change of after) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, after.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      });
+      await loadRows(selected, activeSheet);
+    });
+  };
+  const flushFillRef = React.useRef<() => void>(() => undefined);
+  flushFillRef.current = flushFill;
 
   const sortActive = (direction: "asc" | "desc") => {
     if (activeField === null || selected === null || activeSheet === null) return;
@@ -853,6 +979,22 @@ export default function Sheets() {
       if (kind === "sheet") {
         await removeSheet(selected, id);
         setActiveSheet(null);
+      } else if (kind === "rows") {
+        await shiftRowNow(Number(id), "delete");
+      } else if (kind === "unmerge") {
+        const anchor = active;
+        const rowspan = activeCellData?.merge?.rowspan ?? 1;
+        const colspan = activeCellData?.merge?.colspan ?? 1;
+        unmergeNow(Number(id), (anchor?.fieldId ?? ""));
+        if (anchor !== null && selected !== null && activeSheet !== null) {
+          push(t("sheets.unmergeCells"), async () => {
+            await setMerge(selected, activeSheet, anchor.row, anchor.fieldId, rowspan, colspan);
+            await loadRows(selected, activeSheet);
+          }, async () => {
+            await clearMerge(selected, activeSheet, anchor.row, anchor.fieldId);
+            await loadRows(selected, activeSheet);
+          });
+        }
       } else {
         await removeField(selected, activeSheet, id);
         setCell(null);
@@ -872,21 +1014,32 @@ export default function Sheets() {
     });
   };
 
-  const runQueryNow = async () => {
-    if (selected === null) return;
-    await act(async () => {
-      setMode("sql");
-      const out = await runQuery(selected, sql);
-      setResult(out);
-    });
-  };
-
   React.useEffect(() => {
     const onMouseUp = () => {
       dragging.current = false;
+      flushFillRef.current();
+    };
+    // A table cell's input can swallow mouseenter; tracking the element
+    // under the pointer makes the fill handle work across the whole grid.
+    const onMove = (event: MouseEvent) => {
+      if (!filling.current) return;
+      const element = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-cell]");
+      const key = element?.dataset["cell"];
+      if (key === undefined) return;
+      const [row, fieldId] = key.split(":");
+      if (row === undefined || fieldId === undefined) return;
+      const target = { row: Number(row), fieldId };
+      if (!fillTargets.current.some((item) => item.row === target.row && item.fieldId === target.fieldId)) {
+        fillTargets.current.push(target);
+      }
+      setCell(target);
     };
     window.addEventListener("mouseup", onMouseUp);
-    return () => window.removeEventListener("mouseup", onMouseUp);
+    window.addEventListener("mousemove", onMove);
+    return () => {
+      window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("mousemove", onMove);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -899,9 +1052,6 @@ export default function Sheets() {
       if (key === "f") {
         event.preventDefault();
         setFindOpen(true);
-      } else if (key === "enter") {
-        event.preventDefault();
-        void runQueryNow();
       } else if (!typing && (key === "z" || key === "y")) {
         event.preventDefault();
         if (key === "y" || event.shiftKey) redo();
@@ -960,6 +1110,8 @@ export default function Sheets() {
         { label: t("sheets.paste"), onSelect: () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined) },
         { separator: true },
         { label: t("sheets.findReplace"), onSelect: () => setFindOpen(true), keys: "Control+F" },
+        { separator: true },
+        { label: t("sheets.deleteRow"), disabled: sheet === null || active === null, onSelect: () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }) },
         ...(activeField?.kind === "mdx" ? [{ label: t("sheets.editMdx"), onSelect: () => beginEdit() }] : []),
       ] as MenuItem[],
     },
@@ -967,9 +1119,6 @@ export default function Sheets() {
       key: "view",
       label: t("sheets.view"),
       items: [
-        { label: t("sheets.grid"), checked: mode === "grid", onSelect: () => setMode("grid") },
-        { label: t("sheets.sql"), checked: mode === "sql", onSelect: () => setMode("sql") },
-        { separator: true },
         { label: t("sheets.freezeRow"), checked: sheet?.frozenRow === true, disabled: sheet === null, onSelect: () => toggleFreeze("row") },
         { label: t("sheets.freezeColumn"), checked: sheet?.frozenColumn === true, disabled: sheet === null, onSelect: () => toggleFreeze("column") },
       ] as MenuItem[],
@@ -980,6 +1129,9 @@ export default function Sheets() {
       items: [
         { label: t("sheets.addSheet"), disabled: selected === null, onSelect: addSheetNow },
         { label: t("sheets.addField"), disabled: sheet === null, onSelect: addColumnNow },
+        { separator: true },
+        { label: t("sheets.insertRowAbove"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow(active?.row ?? 1, "insert") },
+        { label: t("sheets.insertRowBelow"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow((active?.row ?? 1) + 1, "insert") },
       ] as MenuItem[],
     },
     {
@@ -989,6 +1141,20 @@ export default function Sheets() {
         { label: t("sheets.bold"), checked: activeStyle.bold === true, onSelect: () => applyStyle({ bold: activeStyle.bold !== true }) },
         { label: t("sheets.italic"), checked: activeStyle.italic === true, onSelect: () => applyStyle({ italic: activeStyle.italic !== true }) },
         { label: t("sheets.underline"), checked: activeStyle.underline === true, onSelect: () => applyStyle({ underline: activeStyle.underline !== true }) },
+        { separator: true },
+        { label: t("sheets.font"), disabled: true },
+        ...FONT_FAMILIES.map((family) => ({
+          label: t(FONT_FAMILY_KEYS[family]),
+          checked: (activeStyle.fontFamily ?? "sans") === family,
+          onSelect: () => applyStyle({ fontFamily: family }),
+        })),
+        { separator: true },
+        { label: t("sheets.fontSize"), disabled: true },
+        ...FONT_SIZES.map((size) => ({
+          label: String(size),
+          checked: (activeStyle.fontSize ?? 12) === size,
+          onSelect: () => applyStyle({ fontSize: size }),
+        })),
         { separator: true },
         ...PALETTE.filter((p) => p.value !== "").flatMap((p) => [
           { label: `${t("sheets.textColor")} · ${t(p.label)}`, onSelect: () => applyStyle({ color: p.value }) },
@@ -1007,6 +1173,13 @@ export default function Sheets() {
           checked: (activeStyle.numberFormat ?? "auto") === format,
           onSelect: () => applyStyle({ numberFormat: format }),
         })),
+        { separator: true },
+        { label: t("sheets.mergeCells"), disabled: sheet === null || active === null, onSelect: mergeSelection },
+        {
+          label: t("sheets.unmergeCells"),
+          disabled: activeCellData?.merge?.rowspan === undefined,
+          onSelect: () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }),
+        },
       ] as MenuItem[],
     },
     {
@@ -1018,8 +1191,6 @@ export default function Sheets() {
         { separator: true },
         { label: t("sheets.filter"), disabled: sheet === null, onSelect: () => columnInput.current?.blur() },
         { label: t("sheets.showAll"), disabled: filter === "", onSelect: () => setFilter("") },
-        { separator: true },
-        { label: t("sheets.run"), disabled: selected === null, onSelect: () => void runQueryNow(), keys: "Control+Enter" },
       ] as MenuItem[],
     },
     {
@@ -1067,7 +1238,7 @@ export default function Sheets() {
   const rule = <span aria-hidden="true" className="mx-1.5 h-5 w-px shrink-0 bg-line" />;
   const group = (label: string, content: React.ReactNode) => (
     <div role="group" aria-label={label} className="flex items-center gap-0.5">
-      <span aria-hidden="true" className="mr-1 hidden text-[10px] font-semibold uppercase tracking-wider text-faint xl:inline">{label}</span>
+      <span aria-hidden="true" className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-faint">{label}</span>
       {content}
     </div>
   );
@@ -1093,132 +1264,182 @@ export default function Sheets() {
           <span className="ml-auto truncate px-2 text-[11px] text-faint">{workbook?.name ?? ""}</span>
         </div>
 
-        {/* Ribbon: the same ghost buttons, pressed wash and separators as Docs. */}
-        <div
-          role="toolbar"
-          aria-label={t("office.toolbar")}
-          className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-hair bg-surface px-2 py-1.5 sm:px-3"
-          data-testid="sheets-toolbar"
-        >
-          {group(t("sheets.group.workbook"), (
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
-                >
-                  <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
-                  <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
-                  {(workbooks ?? []).map((book) => (
-                    <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>{book.name}</DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
-              {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
-              {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
-              {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
-              {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
-            </>
-          ))}
-          {rule}
-          {group(t("sheets.group.edit"), (
-            <>
-              {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
-              {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
-              {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
-              {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
-              {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
-              {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
-            </>
-          ))}
-          {rule}
-          {group(t("sheets.group.view"), (
-            <>
-              {icon("grid", t("sheets.grid"), GridViewIcon, () => setMode("grid"), false, mode === "grid")}
-              {icon("sql", t("sheets.sql"), Table01Icon, () => setMode("sql"), false, mode === "sql")}
-              {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
-              {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="sm" data-testid="sheets-view-menu" onMouseDown={(e) => e.preventDefault()} />}
-                >
-                  <HugeiconsIcon icon={GridViewIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  {t("sheets.view")}
-                  <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onSelect={() => setMode("grid")}>{t("sheets.grid")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setMode("sql")}>{t("sheets.sql")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          ))}
-          {rule}
-          {group(t("sheets.group.insert"), (
-            <>
-              {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
-              {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
-              {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
-            </>
-          ))}
-          {rule}
-          {group(t("sheets.menu.format"), (
-            <>
-              {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
-              {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
-              {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
-              {(["left", "center", "right"] as Alignment[]).map((align) =>
-                icon(
-                  `align-${align}`,
-                  t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
-                  align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
-                  () => applyStyle({ align }),
-                  sheet === null,
-                  (activeStyle.align ?? "left") === align,
-                ),
-              )}
-              <NativeSelect
-                aria-label={t("sheets.numberFormat")}
-                className="w-24 [&_select]:h-7 [&_select]:text-[12px]"
-                value={activeStyle.numberFormat ?? "auto"}
-                disabled={sheet === null}
-                onChange={(e) => applyStyle({ numberFormat: e.target.value as NumberFormat })}
+        {/* Ribbon: Office-style tabs over grouped ghost controls. The tab
+         * strip keeps the same tokens as the Docs/Slides ribbon; every tab
+         * reveals a distinct set of commands, nothing is duplicated. */}
+        <div className="shrink-0 border-b border-hair bg-surface">
+          <div className="flex items-end gap-1 border-b border-hair px-2 pt-1.5 sm:px-3" role="tablist" aria-label={t("office.toolbar")}>
+            {(["home", "insert", "format", "view"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={ribbonTab === tab}
+                className={cn(
+                  "h-8 rounded-t-control px-3 text-[12px] font-medium transition-colors",
+                  ribbonTab === tab ? "border-b-2 border-accent bg-accent-wash text-accent" : "text-muted hover:bg-sunk hover:text-ink",
+                )}
+                onClick={() => setRibbonTab(tab)}
               >
-                {NUMBER_FORMATS.map((format) => (
-                  <NativeSelectOption key={format} value={format}>{t(NUMBER_FORMAT_KEYS[format])}</NativeSelectOption>
+                {t(`sheets.ribbon.${tab}`)}
+              </button>
+            ))}
+            <span className="ml-auto truncate px-2 pb-1 text-[11px] text-faint">{workbook?.name ?? ""}</span>
+          </div>
+          <div
+            role="toolbar"
+            aria-label={t("office.toolbar")}
+            className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 bg-surface px-2 py-2 sm:px-3"
+            data-testid="sheets-toolbar"
+          >
+            {ribbonTab === "home" && (
+              <>
+                {group(t("sheets.group.workbook"), (
+                  <>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
+                      >
+                        <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
+                        <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
+                        {(workbooks ?? []).map((book) => (
+                          <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>{book.name}</DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
+                    {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
+                    {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
+                    {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
+                    {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+                  </>
                 ))}
-              </NativeSelect>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
-                >
-                  <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  {t("sheets.textColor")}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {PALETTE.map((paint) => (
-                    <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ color: paint.value })}>{t(paint.label)}</DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>{t("sheets.fillColor")}</DropdownMenuLabel>
-                  {PALETTE.map((paint) => (
-                    <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ fill: paint.value })}>{t(paint.label)}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          ))}
+                {rule}
+                {group(t("sheets.group.edit"), (
+                  <>
+                    {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
+                    {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
+                    {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
+                    {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
+                    {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
+                    {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
+                    {icon("delete-row", t("sheets.deleteRow"), Cancel01Icon, () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }), sheet === null || active === null)}
+                    {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+                    {icon("sort-desc", t("sheets.sortDesc"), ArrowDown01Icon, () => sortActive("desc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+                  </>
+                ))}
+              </>
+            )}
+            {ribbonTab === "insert" && (
+              <>
+                {group(t("sheets.group.insert"), (
+                  <>
+                    {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
+                    {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
+                    {icon("insert-row-above", t("sheets.insertRowAbove"), Add01Icon, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
+                    {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown01Icon, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
+                  </>
+                ))}
+              </>
+            )}
+            {ribbonTab === "format" && (
+              <>
+                {group(t("sheets.menu.format"), (
+                  <>
+                    {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
+                    {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
+                    {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
+                    <NativeSelect
+                      aria-label={t("sheets.font")}
+                      className="w-24 [&_select]:h-8"
+                      value={activeStyle.fontFamily ?? "sans"}
+                      disabled={sheet === null}
+                      data-field="fontFamily"
+                      data-testid="sheets-font"
+                      onChange={(e) => applyStyle({ fontFamily: e.target.value as FontFamily })}
+                    >
+                      {FONT_FAMILIES.map((family) => (
+                        <NativeSelectOption key={family} value={family}>{t(FONT_FAMILY_KEYS[family])}</NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    <NativeSelect
+                      aria-label={t("sheets.fontSize")}
+                      className="w-16 [&_select]:h-8"
+                      value={String(activeStyle.fontSize ?? 12)}
+                      disabled={sheet === null}
+                      data-field="fontSize"
+                      data-testid="sheets-font-size"
+                      onChange={(e) => applyStyle({ fontSize: Number(e.target.value) as FontSize })}
+                    >
+                      {FONT_SIZES.map((size) => (
+                        <NativeSelectOption key={size} value={String(size)}>{size}</NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    {(["left", "center", "right"] as Alignment[]).map((align) =>
+                      icon(
+                        `align-${align}`,
+                        t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
+                        align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
+                        () => applyStyle({ align }),
+                        sheet === null,
+                        (activeStyle.align ?? "left") === align,
+                      ),
+                    )}
+                    <NativeSelect
+                      aria-label={t("sheets.numberFormat")}
+                      className="w-24 [&_select]:h-8"
+                      value={activeStyle.numberFormat ?? "auto"}
+                      disabled={sheet === null}
+                      onChange={(e) => applyStyle({ numberFormat: e.target.value as NumberFormat })}
+                    >
+                      {NUMBER_FORMATS.map((format) => (
+                        <NativeSelectOption key={format} value={format}>{t(NUMBER_FORMAT_KEYS[format])}</NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
+                      >
+                        <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        {t("sheets.textColor")}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        {PALETTE.map((paint) => (
+                          <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ color: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>{t("sheets.fillColor")}</DropdownMenuLabel>
+                        {PALETTE.map((paint) => (
+                          <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ fill: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    {icon("merge-cells", t("sheets.mergeCells"), Add01Icon, mergeSelection, sheet === null || active === null)}
+                    {icon("unmerge-cells", t("sheets.unmergeCells"), Cancel01Icon, () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }), activeCellData?.merge?.rowspan === undefined)}
+                  </>
+                ))}
+              </>
+            )}
+            {ribbonTab === "view" && (
+              <>
+                {group(t("sheets.group.view"), (
+                  <>
+                    {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
+                    {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
+                  </>
+                ))}
+              </>
+            )}
+          </div>
         </div>
 
-        {mode === "grid" && (
-          <>
-            <div className="flex h-9 shrink-0 items-stretch border-b border-hair bg-surface">
+        <div className="flex h-9 shrink-0 items-stretch border-b border-hair bg-surface">
               <input
                 className={cn("w-20 shrink-0 border-r border-line bg-transparent px-2 text-center font-mono text-[12px] outline-none", nameBox !== "" && "text-accent")}
                 aria-label={t("sheets.nameBox")}
@@ -1370,6 +1591,7 @@ export default function Sheets() {
                       {fields.map((field, index) => {
                         const key = `${row._row}:${field.id}`;
                         const cellData = row.cells[field.column];
+                        if (cellData?.merge?.hidden === true) return null;
                         const literal = field.kind === "mdx" ? show(cellData?.raw) : show(cellData?.value ?? cellData?.raw);
                         const raw = show(cellData?.raw ?? "");
                         const selectedCell = active?.row === row._row && active.fieldId === field.id;
@@ -1379,6 +1601,9 @@ export default function Sheets() {
                           <td
                             key={field.id}
                             data-cell={key}
+                            data-merge={cellData?.merge?.rowspan !== undefined ? `${cellData.merge.rowspan}x${cellData.merge.colspan ?? 1}` : undefined}
+                            rowSpan={cellData?.merge?.rowspan}
+                            colSpan={cellData?.merge?.colspan}
                             tabIndex={-1}
                             aria-selected={selectedCell}
                             data-in-range={inRange(ref) && !selectedCell ? true : undefined}
@@ -1400,6 +1625,12 @@ export default function Sheets() {
                             }}
                             onMouseEnter={() => {
                               if (dragging.current) setCell(ref);
+                              if (filling.current) {
+                                if (!fillTargets.current.some((target) => target.row === ref.row && target.fieldId === ref.fieldId)) {
+                                  fillTargets.current.push(ref);
+                                }
+                                setCell(ref);
+                              }
                             }}
                             className={cn(
                               "h-9 border-r border-b border-hair p-0 align-top outline-none",
@@ -1471,6 +1702,24 @@ export default function Sheets() {
                               />
                             )}
                             {cellData?.error !== undefined && <span className="block px-2 text-[11px] text-crit">{cellData.error}</span>}
+                            {selectedCell && !editingCell && (
+                              <button
+                                type="button"
+                                aria-label={t("sheets.fillHint")}
+                                data-action="fill-handle"
+                                title={t("sheets.fillHint")}
+                                className="absolute -right-1 -bottom-1 z-20 size-2 border border-accent bg-surface hover:bg-accent"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  filling.current = true;
+                                  fillSource.current = ref;
+                                  fillTargets.current = [];
+                                  setAnchor(ref);
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                            )}
                           </td>
                         );
                       })}
@@ -1515,54 +1764,6 @@ export default function Sheets() {
                 {t("sheets.filter")}
               </Button>
             </div>
-          </>
-        )}
-
-        {mode === "sql" && (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 border-b border-hair bg-surface px-3 py-2">
-              <p className="mb-1.5 text-[12px] text-muted">{t("sheets.queryHint")}</p>
-              <div className="flex items-start gap-2">
-                <textarea
-                  className="min-h-20 min-w-0 flex-1 rounded-control border border-line bg-surface p-2 font-mono text-[13px] outline-none focus:border-accent"
-                  aria-label={t("sheets.sql")}
-                  value={sql}
-                  onChange={(e) => setSql(e.target.value)}
-                />
-                <Button type="button" className="shrink-0" disabled={busy || selected === null} onClick={() => void runQueryNow()}>
-                  <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  {t("sheets.run")}
-                </Button>
-              </div>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto bg-surface" data-testid="sheets-query-result">
-              <table className="w-max min-w-full border-collapse text-[13px]">
-                <thead className="sticky top-0 z-20 bg-surface">
-                  <tr>
-                    <th scope="col" className="sticky left-0 z-30 w-10 min-w-10 border-r border-b border-line bg-sunk p-0" aria-label={t("sheets.sheets")} />
-                    {result?.columns.map((column, index) => (
-                      <th key={index} scope="col" className="min-w-44 border-r border-b border-line bg-sunk px-2 py-1 text-left font-medium">
-                        <span className="block text-[11px] leading-tight text-faint">{columnLetter(index)}</span>
-                        <span className="block truncate text-[12px] leading-tight">{column}</span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result?.rows.map((row, index) => (
-                    <tr key={index}>
-                      <th scope="row" className="sticky left-0 z-10 w-10 min-w-10 border-r border-b border-hair bg-sunk p-0 text-center text-[11px] font-normal text-faint tabular-nums">{index + 1}</th>
-                      {row.map((value, column) => (
-                        <td key={column} className="h-9 min-w-44 border-r border-b border-hair px-2 align-middle">{show(value)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {result?.truncated === true && <p className="px-2 py-1 text-[11px] text-muted">…</p>}
-            </div>
-          </div>
-        )}
 
         <div className="flex h-9 shrink-0 flex-wrap items-center gap-2 border-t border-hair bg-surface px-3 text-[12px]">
           {error !== "" ? (
@@ -1570,10 +1771,8 @@ export default function Sheets() {
           ) : (
             <span role="status" className="min-w-0 flex-1 truncate text-muted">
               {message}
-              {message !== "" && (sheet !== null && sheet.fields.some((f) => f.kind === "formula") || aggregate !== null) ? " · " : ""}
+              {message !== "" && aggregate !== null ? " · " : ""}
               {aggregate !== null && `${t("sheets.sum")}: ${aggregate.sum.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.average")}: ${aggregate.average.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.count")}: ${aggregate.count}`}
-              {aggregate !== null && sheet !== null && sheet.fields.some((f) => f.kind === "formula") ? " · " : ""}
-              {sheet !== null && sheet.fields.filter((f) => f.kind === "formula").map((f) => `${f.name}: ${formulaPreviews[f.id] ?? ""}`).join(" · ")}
             </span>
           )}
           {workbooks !== null && workbooks.length === 0 && <span className="text-faint">{t("sheets.empty")}</span>}
@@ -1620,15 +1819,6 @@ export default function Sheets() {
             </button>
           ))}
           {icon("add-sheet-tab", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null || busy)}
-          <span className="ml-auto" />
-          <div role="group" aria-label={t("sheets.view")} className="flex items-center gap-0.5 rounded-control bg-sunk p-0.5">
-            <Button type="button" variant={mode === "grid" ? "secondary" : "ghost"} size="sm" aria-pressed={mode === "grid"} className="h-7" onClick={() => setMode("grid")}>
-              {t("sheets.grid")}
-            </Button>
-            <Button type="button" variant={mode === "sql" ? "secondary" : "ghost"} size="sm" aria-pressed={mode === "sql"} className="h-7" onClick={() => setMode("sql")}>
-              {t("sheets.sql")}
-            </Button>
-          </div>
         </div>
       </div>
 
@@ -1762,11 +1952,17 @@ export default function Sheets() {
       </Dialog>
 
       <Dialog open={confirm !== null} onOpenChange={(open) => { if (!open) setConfirm(null); }} labelledBy={`${titleId}-confirm`}>
-        <DialogHeader><DialogTitle id={`${titleId}-confirm`}>{t(confirm?.kind === "sheet" ? "sheets.deleteSheet" : "sheets.deleteColumn", { name: confirm?.name ?? "" })}</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle id={`${titleId}-confirm`}>
+            {confirm?.kind === "unmerge"
+              ? t("sheets.unmergeCells")
+              : t(confirm?.kind === "sheet" ? "sheets.deleteSheet" : confirm?.kind === "rows" ? "sheets.deleteRows" : "sheets.deleteColumn", { name: confirm?.name ?? "" })}
+          </DialogTitle>
+        </DialogHeader>
         <DialogBody><p className="text-[13px] text-muted">{t("sheets.confirmDelete")}</p></DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>{t("sheets.cancel")}</Button>
-          <Button type="button" onClick={doDelete}>{t("sheets.delete")}</Button>
+          <Button type="button" onClick={doDelete}>{t(confirm?.kind === "unmerge" ? "sheets.unmergeCells" : "sheets.delete")}</Button>
         </DialogFooter>
       </Dialog>
     </div>

@@ -55,6 +55,26 @@ struct StylesInput {
 }
 
 #[derive(Deserialize)]
+struct RowShiftInput {
+    row: u64,
+    direction: String,
+}
+
+#[derive(Deserialize)]
+struct MergeInput {
+    row: u64,
+    field: String,
+    rowspan: u64,
+    colspan: u64,
+}
+
+#[derive(Deserialize)]
+struct UnmergeInput {
+    row: u64,
+    field: String,
+}
+
+#[derive(Deserialize)]
 struct MdxInput {
     source: String,
 }
@@ -117,12 +137,24 @@ pub fn configure(prefix: &str, dir: PathBuf) -> impl FnOnce(&mut web::ServiceCon
                 web::put().to(set_styles),
             )
             .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/merges/set"),
+                web::post().to(set_merge),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/merges/clear"),
+                web::post().to(clear_merge),
+            )
+            .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/export.csv"),
                 web::get().to(export_csv),
             )
             .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/rows"),
                 web::get().to(rows),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/rows/shift"),
+                web::post().to(shift_row),
             )
             .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/cells"),
@@ -378,6 +410,62 @@ async fn rows(data: web::Data<PathBuf>, path: web::Path<(String, String)>) -> Ht
     answer(move || {
         let store = Store::open(&dir, &id)?;
         store.rows(&sheet)
+    })
+    .await
+}
+
+async fn set_merge(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<MergeInput>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let MergeInput { row, field, rowspan, colspan } = body.into_inner();
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.set_merge(&sheet, row, &field, rowspan, colspan)
+    })
+    .await
+}
+
+async fn clear_merge(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<UnmergeInput>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let UnmergeInput { row, field } = body.into_inner();
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.clear_merge(&sheet, row, &field)
+    })
+    .await
+}
+
+async fn shift_row(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<RowShiftInput>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let RowShiftInput { row, direction } = body.into_inner();
+    let insert = match direction.as_str() {
+        "insert" => true,
+        "delete" => false,
+        _ => return bad("direction must be insert or delete"),
+    };
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.shift_row(&sheet, row, insert)
     })
     .await
 }

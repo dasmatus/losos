@@ -152,7 +152,11 @@ pub fn create_workbook(root: &Path, name: &str) -> Result<Workbook, String> {
            source TEXT NOT NULL, PRIMARY KEY (sheet, row, col));
           CREATE TABLE cell_styles (
             sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
-            style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));",
+            style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));
+          CREATE TABLE cell_merges (
+            sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
+            rowspan INTEGER NOT NULL, colspan INTEGER NOT NULL,
+            PRIMARY KEY (sheet, row, field));",
     )
     .map_err(|e| e.to_string())?;
     let clean = clean_name(name, "Workbook");
@@ -226,7 +230,11 @@ impl Store {
             "PRAGMA foreign_keys=ON;
              CREATE TABLE IF NOT EXISTS cell_styles (
                sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
-               style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));",
+               style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));
+             CREATE TABLE IF NOT EXISTS cell_merges (
+               sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
+               rowspan INTEGER NOT NULL, colspan INTEGER NOT NULL,
+               PRIMARY KEY (sheet, row, field));",
         )
         .map_err(|e| e.to_string())?;
         Ok(Self {
@@ -505,6 +513,39 @@ impl Store {
                 }
             }
         }
+        // A merge is drawn once, by its anchor. Covered cells are marked so
+        // the grid can skip them without losing the underlying typed value.
+        for (at_row, field_id, height, width) in self.merges(sheet)? {
+            let Some(at_col) = fields.iter().position(|f| f.id == field_id) else {
+                continue;
+            };
+            for r in at_row..at_row + height {
+                let Some(row) = out
+                    .iter_mut()
+                    .find(|item| item.get("_row").and_then(Value::as_u64) == Some(r.max(0) as u64))
+                else {
+                    continue;
+                };
+                let Some(cells) = row.get_mut("cells").and_then(Value::as_object_mut) else {
+                    continue;
+                };
+                for c in at_col..at_col + width as usize {
+                    let Some(field) = fields.get(c) else {
+                        continue;
+                    };
+                    if !cells.contains_key(&field.column) {
+                        cells.insert(field.column.clone(), json!({ "raw": Value::Null, "value": Value::Null }));
+                    }
+                    if let Some(cell) = cells.get_mut(&field.column).and_then(Value::as_object_mut) {
+                        if r == at_row && c == at_col {
+                            cell.insert("merge".to_string(), json!({ "rowspan": height, "colspan": width }));
+                        } else {
+                            cell.insert("merge".to_string(), json!({ "hidden": true }));
+                        }
+                    }
+                }
+            }
+        }
         Ok(out)
     }
 
@@ -608,10 +649,21 @@ impl Store {
                         return Err("unknown number format".to_string());
                     }
                 }
+                "fontFamily" => {
+                    if !matches!(entry.as_str(), Some("sans" | "serif" | "mono")) {
+                        return Err("unknown font family".to_string());
+                    }
+                }
+                "fontSize" => {
+                    let size = entry.as_u64().ok_or_else(|| "font size must be a number".to_string())?;
+                    if !(8..=24).contains(&size) {
+                        return Err("font size must be between 8 and 24".to_string());
+                    }
+                }
                 _ => return Err(format!("unknown style property {key}")),
             }
         }
-        if object.len() > 7 {
+        if object.len() > 9 {
             return Err("too many style properties".to_string());
         }
         serde_json::to_string(value).map_err(|e| e.to_string())
@@ -699,7 +751,7 @@ impl Store {
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(&format!("DROP TABLE \"{t}\""), [])
             .map_err(|e| e.to_string())?;
-        for table_name in ["fields", "mdx_docs", "cell_styles"] {
+        for table_name in ["fields", "mdx_docs", "cell_styles", "cell_merges"] {
             tx.execute(
                 &format!("DELETE FROM {table_name} WHERE sheet = ?1"),
                 params![sheet],
@@ -765,6 +817,8 @@ impl Store {
             params![sheet, field],
         )
         .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM cell_merges WHERE sheet = ?1", params![sheet])
+            .map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
         Ok(json!({ "ok": true }))
     }
@@ -812,6 +866,200 @@ impl Store {
         tx.commit().map_err(|e| e.to_string())?;
         let (frozen_row, frozen_column) = self.frozen(sheet)?;
         Ok(json!({ "frozenRow": frozen_row, "frozenColumn": frozen_column }))
+    }
+
+    /// The merges of a sheet as (row, field id, rowspan, colspan).
+    pub fn merges(&self, sheet: &str) -> Result<Vec<(i64, String, i64, i64)>, String> {
+        let _ = table(sheet)?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT row, field, rowspan, colspan FROM cell_merges WHERE sheet = ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![sheet], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
+
+    /// Merges a rectangle into its anchor cell. A merge is refused, rather
+    /// than applied, if any covered cell holds a value or a style: a
+    /// spreadsheet may never silently drop someone's data to look tidy.
+    pub fn set_merge(&mut self, sheet: &str, row: u64, field_id: &str, rowspan: u64, colspan: u64) -> Result<Value, String> {
+        let t = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        id_ok(field_id)?;
+        if row == 0 || row > 1_000_000 || !(1..=20).contains(&rowspan) || !(1..=20).contains(&colspan) {
+            return Err("the merge is out of range".to_string());
+        }
+        if rowspan == 1 && colspan == 1 {
+            return Err("a merge needs more than one cell".to_string());
+        }
+        let fields = self.fields(sheet)?;
+        let column = fields
+            .iter()
+            .position(|f| f.id == field_id)
+            .ok_or_else(|| "no such field".to_string())?;
+        if column + colspan as usize > fields.len() || row + rowspan > 1_000_001 {
+            return Err("the merge exceeds the sheet".to_string());
+        }
+        for (at_row, at_field, height, width) in self.merges(sheet)? {
+            let Some(at_col) = fields.iter().position(|f| f.id == at_field) else {
+                continue;
+            };
+            let overlap = (row as i64) < at_row + height
+                && (row as i64 + rowspan as i64) > at_row
+                && (column as i64) < (at_col as i64 + width)
+                && (column as i64 + colspan as i64) > at_col as i64;
+            if overlap {
+                return Err("the range overlaps an existing merge".to_string());
+            }
+        }
+        for r in row..row + rowspan {
+            for c in column..column + colspan as usize {
+                if r == row && c == column {
+                    continue;
+                }
+                let field = &fields[c];
+                let stored: Option<Sql> = self
+                    .conn
+                    .query_row(&format!("SELECT \"{}\" FROM \"{t}\" WHERE \"_row\" = ?1", field.column), params![r as i64], |x| x.get(0))
+                    .optional()
+                    .map_err(|e| e.to_string())?;
+                if stored.is_some_and(|v| !matches!(v, Sql::Null)) {
+                    return Err("merge would hide a value".to_string());
+                }
+                let styled: Option<String> = self
+                    .conn
+                    .query_row(
+                        "SELECT style FROM cell_styles WHERE sheet = ?1 AND row = ?2 AND field = ?3",
+                        params![sheet, r as i64, field.id],
+                        |x| x.get(0),
+                    )
+                    .optional()
+                    .map_err(|e| e.to_string())?;
+                if styled.is_some() {
+                    return Err("merge would hide a style".to_string());
+                }
+            }
+        }
+        self.conn
+            .execute(
+                "INSERT INTO cell_merges (sheet, row, field, rowspan, colspan) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![sheet, row as i64, field_id, rowspan as i64, colspan as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true, "row": row, "field": field_id, "rowspan": rowspan, "colspan": colspan }))
+    }
+
+    pub fn clear_merge(&mut self, sheet: &str, row: u64, field_id: &str) -> Result<Value, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        id_ok(field_id)?;
+        self.conn
+            .execute(
+                "DELETE FROM cell_merges WHERE sheet = ?1 AND row = ?2 AND field = ?3",
+                params![sheet, row as i64, field_id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true }))
+    }
+
+    /// Inserts a blank row above `row`, or deletes `row` and closes the gap.
+    /// The table and column names are generated identifiers; the row number
+    /// is always a bound parameter. Styles and MDX sources carry row
+    /// coordinates, so they move with the row in the same transaction.
+    pub fn shift_row(&mut self, sheet: &str, row: u64, insert: bool) -> Result<Value, String> {
+        let t = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        if row == 0 || row > 1_000_000 {
+            return Err("row out of range".to_string());
+        }
+        let highest: Option<i64> = self
+            .conn
+            .query_row(&format!("SELECT MAX(\"_row\") FROM \"{t}\""), [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        if insert && highest.unwrap_or(0) >= 1_000_000 {
+            return Err("too many rows".to_string());
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        if insert {
+            tx.execute(
+                &format!("UPDATE \"{t}\" SET \"_row\" = \"_row\" + 1 WHERE \"_row\" >= ?1"),
+                params![row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        } else {
+            tx.execute(
+                &format!("DELETE FROM \"{t}\" WHERE \"_row\" = ?1"),
+                params![row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                &format!("UPDATE \"{t}\" SET \"_row\" = \"_row\" - 1 WHERE \"_row\" > ?1"),
+                params![row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        for (select, delete, insert_sql, table_name) in [
+            (
+                "SELECT row, field, style FROM cell_styles WHERE sheet = ?1 AND row >= ?2",
+                "DELETE FROM cell_styles WHERE sheet = ?1 AND row >= ?2",
+                "INSERT OR REPLACE INTO cell_styles (sheet, row, field, style) VALUES (?1, ?2, ?3, ?4)",
+                "styles",
+            ),
+            (
+                "SELECT row, col, source FROM mdx_docs WHERE sheet = ?1 AND row >= ?2",
+                "DELETE FROM mdx_docs WHERE sheet = ?1 AND row >= ?2",
+                "INSERT OR REPLACE INTO mdx_docs (sheet, row, col, source) VALUES (?1, ?2, ?3, ?4)",
+                "mdx",
+            ),
+        ] {
+            let entries: Vec<(i64, String, String)> = tx
+                .prepare(select)
+                .and_then(|mut statement| {
+                    statement
+                        .query_map(params![sheet, row as i64], |r| {
+                            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                        })?
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .map_err(|e| e.to_string())?;
+            tx.execute(delete, params![sheet, row as i64])
+                .map_err(|e| e.to_string())?;
+            for (at, column, value) in entries {
+                if !insert && at == row as i64 {
+                    continue;
+                }
+                let next = if insert { at + 1 } else { at - 1 };
+                if table_name == "styles" && value.len() > 4096 {
+                    return Err("style is too large".to_string());
+                }
+                tx.execute(insert_sql, params![sheet, next, column, value])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        if insert {
+            tx.execute(
+                "UPDATE cell_merges SET row = row + 1 WHERE sheet = ?1 AND row >= ?2",
+                params![sheet, row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        } else {
+            tx.execute(
+                "DELETE FROM cell_merges WHERE sheet = ?1 AND row = ?2",
+                params![sheet, row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE cell_merges SET row = row - 1 WHERE sheet = ?1 AND row > ?2",
+                params![sheet, row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true, "row": row }))
     }
 
     /// A plain CSV view of the same grid, with human column names. Values

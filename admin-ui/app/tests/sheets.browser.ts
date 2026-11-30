@@ -63,6 +63,17 @@ async function open(): Promise<Context> {
           c2: { raw: "=c1*2", value: 8 },
         },
       },
+      {
+        _row: 3,
+        cells: {
+          c0: {
+            raw: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
+            value: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
+          },
+          c1: { raw: 2, value: 2 },
+          c2: { raw: "=c1*2", value: 4 },
+        },
+      },
     ]),
   );
   await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells", (route) => {
@@ -72,6 +83,18 @@ async function open(): Promise<Context> {
   await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/styles", (route) => {
     writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
     return json(route, 200, { ok: true });
+  });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/merges/set", (route) => {
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+    return json(route, 200, { ok: true });
+  });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/merges/clear", (route) => {
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+    return json(route, 200, { ok: true });
+  });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/rows/shift", (route) => {
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+    return json(route, 200, { ok: true, row: 2 });
   });
   await page.goto(`${origin}/sheets`);
   return { page, context, errors, writes };
@@ -178,6 +201,7 @@ await check("arrow keys move the active cell and a range shows aggregates", asyn
   assert.equal((await name.inputValue()) !== before, true, "ArrowDown did not move the active cell");
   await page.keyboard.press("ArrowRight");
   assert.equal(/^B\d+$/.test(await name.inputValue()), true, "ArrowRight did not move across columns");
+  await page.getByLabel("Qty 2").click();
   await page.getByLabel("Double 2").click({ modifiers: ["Shift"] });
   const status = await page.locator('span[role="status"]').last().innerText();
   assert.equal(status.includes("Sum: 12"), true, `aggregate missing from ${status}`);
@@ -205,12 +229,98 @@ await check("editing commits a write and undo restores the old value", async () 
 
 await check("formatting writes persisted styles through the API", async () => {
   const { page, context, errors, writes } = await open();
+  await page.getByRole("tab", { name: "Format" }).click();
   await page.getByRole("button", { name: "Bold" }).click();
   await page.waitForTimeout(150);
   const styles = writes.filter((w) => w.path.endsWith("/styles"));
   assert.equal(styles.length, 1, "one style batch should be written");
   const changes = (styles[0]?.body as { changes: { row: number; field: string; style: { bold: boolean } }[] }).changes;
   assert.equal(changes[0]?.style.bold, true);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("font family and size are written with the cell's style", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByLabel("Qty 2").waitFor();
+  await page.getByRole("tab", { name: "Format" }).click();
+  await page.getByTestId("sheets-font").selectOption("mono");
+  await page.getByTestId("sheets-font-size").selectOption("16");
+  await page.waitForTimeout(150);
+  const styles = writes.filter((w) => w.path.endsWith("/styles"));
+  assert.equal(styles.length >= 2, true, "both font controls must write a style");
+  const last = (styles[styles.length - 1]?.body as { changes: { style: Record<string, unknown> }[] }).changes[0]?.style;
+  assert.equal(last?.fontFamily, "mono");
+  assert.equal(last?.fontSize, 16);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("row insert and the confirmed row delete reach the service", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByLabel("Qty 2").waitFor();
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator('[data-action="insert-row-above"]').click();
+  await page.waitForTimeout(150);
+  const shifts = writes.filter((w) => w.path.endsWith("/rows/shift"));
+  assert.equal(shifts.length >= 1, true, "insert row must call the shift endpoint");
+  assert.deepEqual((shifts[0]?.body as { direction: string }).direction, "insert");
+  await page.getByRole("tab", { name: "Home" }).click();
+  await page.locator('[data-action="delete-row"]').click();
+  await page.getByText(/Delete row \d+\?/).waitFor();
+  await page.locator("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await page.waitForTimeout(150);
+  const after = writes.filter((w) => w.path.endsWith("/rows/shift"));
+  assert.equal(after.length >= 2, true, "confirmed delete row must call the shift endpoint");
+  assert.deepEqual((after[after.length - 1]?.body as { direction: string }).direction, "delete");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("dragging the fill handle copies the active cell", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByLabel("Qty 2").click();
+  const handle = page.locator('[data-action="fill-handle"]');
+  await handle.hover();
+  await page.mouse.down();
+  await page.getByLabel("Qty 3").hover();
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const cells = writes.filter((w) => w.path.endsWith("/cells"));
+  assert.equal(cells.some((w) => (w.body as { row: number }).row === 3), true, "the filled cell was not written");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("a rich MDX cell uses the shared renderer and stays inert", async () => {
+  const { page, context, errors } = await open();
+  const cell = page.getByTestId("sheets-mdx").last();
+  await cell.locator("li").first().waitFor();
+  assert.equal((await cell.locator("li").count()) >= 2, true, "allowlisted list items did not render");
+  assert.equal(await cell.locator("[onerror]").count(), 0, "an event handler reached the DOM");
+  assert.equal(await cell.locator('a[href^="javascript:"]').count(), 0, "a javascript: link reached the DOM");
+  const hostile = await page
+    .locator("script")
+    .evaluateAll((nodes) => nodes.filter((n) => n.textContent?.includes("alert(1)")).length);
+  assert.equal(hostile, 0, "MDX supplied a script element");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("merging a selected range writes a bounded merge", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByLabel("Qty 2").waitFor();
+  await page.getByLabel("Double 2").click();
+  await page.getByLabel("Qty 2").click({ modifiers: ["Shift"] });
+  await page.getByRole("tab", { name: "Format" }).click();
+  await page.locator('[data-action="merge-cells"]').click();
+  await page.waitForTimeout(150);
+  const merges = writes.filter((w) => w.path.endsWith("/merges/set"));
+  assert.equal(merges.length, 1, "merge was not written");
+  const body = merges[0]?.body as { row: number; field: string; rowspan: number; colspan: number };
+  assert.deepEqual(body.row, 2);
+  assert.deepEqual(body.rowspan, 1);
+  assert.deepEqual(body.colspan, 2);
   assert.deepEqual(errors, []);
   await context.close();
 });
