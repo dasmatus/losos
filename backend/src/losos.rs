@@ -343,6 +343,32 @@ pub trait Losos {
     /// it, and read it back.
     fn write_erase_report(&mut self, report: &crate::erase::Outside) -> anyhow::Result<()>;
     fn read_erase_report(&mut self) -> anyhow::Result<Option<crate::erase::Outside>>;
+
+    // ── The app store ────────────────────────────────────────────────────
+    // The aggregate at `/var/lib/losos/store/store.json` and one document
+    // per installed item beside it. Every mutation runs under `serialized`,
+    // like every other writer of `state.json`.
+    /// The whole store, or an empty one when there is no file yet or it does
+    /// not parse. A read error is an error: the quadlet worker reads the
+    /// same file.
+    fn load_store(&mut self) -> anyhow::Result<crate::store::State>;
+    fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()>;
+    /// One installed item's own file, for the Nix/quadlet worker.
+    fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()>;
+    fn remove_installed(&mut self, id: &str) -> anyhow::Result<()>;
+    /// One bounded HTTPS GET from a catalog host. The URL is checked against
+    /// the allowlist in `crate::store` before the effect happens; `Err`
+    /// means the fetch could not be made, which the caller turns into its
+    /// checked-in fallback.
+    fn store_fetch(
+        &mut self,
+        url: &str,
+        max_bytes: usize,
+        timeout_secs: u32,
+    ) -> anyhow::Result<String>;
+    /// A fresh opaque token for an install record or a share: 192 bits from
+    /// the system random source on a box, a counter in the fake.
+    fn store_token(&mut self) -> anyhow::Result<String>;
 }
 
 /// Message stamped on a rebuild the moment it is queued.
@@ -3007,6 +3033,32 @@ mod tests {
             }
             fn read_erase_report(&mut self) -> anyhow::Result<Option<crate::erase::Outside>> {
                 self.0.read_erase_report()
+            }
+            fn load_store(&mut self) -> anyhow::Result<crate::store::State> {
+                self.0.load_store()
+            }
+            fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()> {
+                self.0.save_store(state)
+            }
+            fn save_installed(
+                &mut self,
+                record: &crate::store::StoreInstalled,
+            ) -> anyhow::Result<()> {
+                self.0.save_installed(record)
+            }
+            fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
+                self.0.remove_installed(id)
+            }
+            fn store_fetch(
+                &mut self,
+                url: &str,
+                max_bytes: usize,
+                timeout_secs: u32,
+            ) -> anyhow::Result<String> {
+                self.0.store_fetch(url, max_bytes, timeout_secs)
+            }
+            fn store_token(&mut self) -> anyhow::Result<String> {
+                self.0.store_token()
             }
         }
 
