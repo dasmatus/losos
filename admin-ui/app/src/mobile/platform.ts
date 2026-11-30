@@ -33,12 +33,6 @@ export const hitSlop = isTV ? 12 : 8;
 
 export type NativePlatform = "ios" | "android" | "web" | "windows" | "macos" | "tv" | "visionos";
 
-/** The Apple platforms, for surfaces that wear one look on all of them.
- *  The web SPA's phone bar uses this to pick its implementation. */
-export function isApplePlatform(platform: NativePlatform): boolean {
-  return platform === "ios" || platform === "macos" || platform === "visionos" || platform === "tv";
-}
-
 export interface NativeLook {
   platform: NativePlatform;
   fontFamily: string | undefined;

@@ -230,7 +230,9 @@ export function LiquidGlass({
 
   const id = "lg" + React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [enabled, setEnabled] = React.useState(false);
-  React.useLayoutEffect(() => setEnabled(supportsLiquidGlass()), []);
+  // refraction={0} opts out of the displacement filter and keeps the frosted
+  // fallback; useful where a dark bar over dense text would otherwise smear.
+  React.useLayoutEffect(() => setEnabled(refraction !== 0 && supportsLiquidGlass()), [refraction]);
 
   const { width, height, radius } = useSize(innerRef);
   const rim = bezel ?? Math.max(6, Math.min(Math.min(width, height) * 0.4, 40));
