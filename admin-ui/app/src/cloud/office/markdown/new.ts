@@ -8,7 +8,7 @@ import { CloudError, joinPath, upload, type Entry } from "../../api";
 
 export type Kind = "doc" | "deck";
 
-/** Whether a file opens in LosOS's own editor rather than in Collabora. */
+/** Whether a file opens in LosOS's own Markdown editor. */
 export function isMarkdown(name: string): boolean {
   return /\.(md|markdown)$/i.test(name);
 }

@@ -33,6 +33,8 @@ export default defineMessages({
     sk: "Táto adresa sa nepýta nič, na čo tento box odpovedá. Začnite znova zo stránky druhého boxu.",
     de: "Diese Adresse fragt nichts, was diese Box beantwortet. Fang auf der Seite der anderen Box noch einmal an.",
   },
+  "chat.office.comment.in": { en: "Comment on {name}", sk: "Komentár k {name}", de: "Kommentar zu {name}" },
+  "chat.office.comment.open": { en: "Open the sentence", sk: "Otvoriť vetu", de: "Satz öffnen" },
   "chat.back": { en: "Back to the list", sk: "Späť na zoznam", de: "Zurück zur Liste" },
   "chat.offline": {
     en: "The box is not answering. Chat reconnects by itself.",

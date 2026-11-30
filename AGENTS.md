@@ -45,4 +45,8 @@ Use Bend primarily for validation alongside existing scripts. Set it up using `c
 - run `bend PROOF.bend` before committing
 - parallelize the code whenever possible, with hard bans on build times since we don't have enough RAM right now (optimize within code and find redundant/compile-time-prolonging stuff that should be removed).
 
+## Local instances only
+
+Only local/self-hosted instances are allowed. Do not search for, recommend, design around, or depend on hosted Unsloth instances or any hosted external inference service. Privacy and security are hard constraints that override convenience.
+
 Do not put anything under this line.

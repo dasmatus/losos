@@ -867,6 +867,9 @@ impl<'a> Writer<'a> {
                     ("class", "mdx-comment".to_string()),
                     ("data-comment", get("text")),
                 ];
+                if let Some(id) = props.get("id") {
+                    attrs.push(("data-comment-id", id.clone()));
+                }
                 if let Some(a) = props.get("author") {
                     attrs.push(("data-author", a.clone()));
                 }

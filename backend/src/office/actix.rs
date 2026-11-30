@@ -4,11 +4,15 @@
 //! the web app's capability and open requests.
 
 use super::capabilities::Capabilities;
+use super::import::{self, CreateError, ImportError, MAX_MDX};
 use super::store::DirStore;
 use super::{extension, open, OpenError, Person, StoreError};
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::sync::Arc;
+
+const MAX_CREATE_JSON: usize = 16 * 1024 * 1024;
 
 /// What the session routes need.
 pub struct Sessions {
@@ -37,7 +41,14 @@ pub fn session_routes(
                 &format!("{prefix}/extensions"),
                 web::get().to(extensions_handler),
             )
-            .route(&format!("{prefix}/import"), web::post().to(import_handler));
+            .route(
+                &format!("{prefix}/import/prepare"),
+                web::post().to(prepare_handler),
+            )
+            .route(
+                &format!("{prefix}/import/create"),
+                web::post().to(create_handler),
+            );
     }
 }
 
@@ -112,13 +123,16 @@ pub async fn extensions_answer(sessions: Arc<Sessions>) -> HttpResponse {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ImportBody {
+struct CreateBody {
     file_id: String,
+    body: String,
+    #[serde(default)]
+    media: BTreeMap<String, String>,
 }
 
-async fn import_handler(
+async fn prepare_handler(
     req: HttpRequest,
-    body: web::Json<ImportBody>,
+    body: web::Json<OpenBody>,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
     let Some(person) = person(&req) else {
@@ -126,36 +140,69 @@ async fn import_handler(
     };
     let sessions = sessions.into_inner();
     let file_id = body.into_inner().file_id;
-    let result = web::block(move || -> Result<serde_json::Value, StoreError> {
+    let result = web::block(move || -> Result<serde_json::Value, CreateError> {
         let info = sessions.store.stat(&person.login, &file_id)?;
         let bytes = sessions.store.read(&person.login, &file_id)?;
-        let text = super::import::extract_text(&info.name, &bytes);
+        let prepared = import::prepare_office_import(&info.name, &bytes)?;
+        Ok(serde_json::json!({
+            "html": prepared.html,
+            "name": prepared.name,
+            "target": prepared.target,
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => HttpResponse::Ok().json(v),
+        Ok(Err(e)) => crate::cloud::office::create_error(e),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+async fn create_handler(
+    req: HttpRequest,
+    body: web::Payload,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    let Some(person) = person(&req) else {
+        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+    };
+    let bytes = match crate::cloud::dav::read_body(body, MAX_CREATE_JSON).await {
+        Ok(bytes) => bytes,
+        Err(response) => return response,
+    };
+    let input: CreateBody = match serde_json::from_slice(&bytes) {
+        Ok(input) => input,
+        Err(e) => {
+            return HttpResponse::BadRequest()
+                .json(serde_json::json!({ "error": e.to_string() }))
+        }
+    };
+    if input.body.len() > MAX_MDX {
+        return crate::cloud::office::import_error(ImportError::BodyTooLarge);
+    }
+    let sessions = sessions.into_inner();
+    let result = web::block(move || -> Result<serde_json::Value, CreateError> {
+        let info = sessions.store.stat(&person.login, &input.file_id)?;
+        let (id, name) = import::create_imported(
+            sessions.store.as_ref(),
+            &person.login,
+            &input.file_id,
+            &info.name,
+            &input.body,
+            &input.media,
+        )?;
         let ext = extension(&info.name).unwrap_or_default();
         let target = sessions
             .capabilities
             .action(&ext)
             .and_then(|a| a.import_target)
             .unwrap_or("paper");
-        let (new_name, body) = super::import::native_body(&info.name, &text, target);
-        let (id, info) = sessions.store.create(
-            &person.login,
-            &file_id,
-            &new_name,
-            body.as_bytes(),
-            super::store::CreateMode::Unique,
-        )?;
-        Ok(serde_json::json!({ "id": id, "name": info.name, "kind": target }))
+        Ok(serde_json::json!({ "id": id, "name": name, "kind": target }))
     })
     .await;
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(StoreError::NotFound | StoreError::Forbidden)) => {
-            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
-        }
-        Ok(Err(e)) => {
-            tracing::warn!(error=%e, "office import failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
-        }
+        Ok(Err(e)) => crate::cloud::office::create_error(e),
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
 }

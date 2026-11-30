@@ -32,7 +32,7 @@
 //! is never chunked), behind the two traits below so the logic is tested
 //! without either server.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
@@ -778,6 +778,222 @@ impl Chat {
             });
         }
         Ok(room)
+    }
+
+    /// Make an encrypted, private room for a LosOS Office document, as its
+    /// owner. Everyone with access to the document is invited at creation,
+    /// along with LosOS Office's account, which posts the comment events.
+    pub fn office_room(
+        &self,
+        owner: &str,
+        name: &str,
+        topic: &str,
+        invite: &[String],
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let hs = &*inner.homeserver;
+        // The room is made by the document's owner, whose account may not
+        // exist yet on a box where no one has used chat before.
+        let local = owner
+            .strip_prefix('@')
+            .and_then(|id| id.split(':').next())
+            .unwrap_or(owner);
+        let owner_id = self.account(&token, local, local)?;
+        let bot = self.account(
+            &token,
+            crate::office_rooms::OFFICE_BOT,
+            crate::office_rooms::OFFICE_BOT_NAME,
+        )?;
+        let mut invited = vec![bot];
+        invited.extend(
+            invite
+                .iter()
+                .filter(|id| id.as_str() != owner_id.as_str())
+                .cloned(),
+        );
+        let made = hs.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/createRoom?user_id={}",
+                encode(&owner_id)
+            ),
+            &token,
+            Some(&json!({
+                "name": name,
+                "topic": topic,
+                "preset": "private_chat",
+                "visibility": "private",
+                "invite": invited,
+                "initial_state": [{
+                    "type": "m.room.encryption",
+                    "state_key": "",
+                    "content": { "algorithm": "m.megolm.v1.aes-sha2" },
+                }],
+            })),
+        )?;
+        let room = made
+            .body
+            .get("room_id")
+            .and_then(Value::as_str)
+            .filter(|_| made.status == 200)
+            .map(str::to_string);
+        let Some(room) = room else {
+            return Err(ChatError::Homeserver {
+                status: made.status,
+                errcode: made.errcode(),
+            });
+        };
+        let joined = hs.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/join?user_id={}",
+                encode(&room),
+                encode(&bot)
+            ),
+            &token,
+            Some(&json!({})),
+        )?;
+        if joined.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: joined.status,
+                errcode: joined.errcode(),
+            });
+        }
+        Ok(room)
+    }
+
+    /// Invite or remove a member of a document's room as access to the
+    /// document is granted or revoked. `as_user` is the room's creator, the
+    /// document's owner, whose power level allows both.
+    pub fn office_member(
+        &self,
+        room: &str,
+        as_user: &str,
+        member: &str,
+        remove: bool,
+    ) -> Result<(), ChatError> {
+        if member == as_user {
+            return Ok(());
+        }
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let (action, body) = if remove {
+            (
+                "kick",
+                json!({ "user_id": member, "reason": "No longer has access to the document." }),
+            )
+        } else {
+            ("invite", json!({ "user_id": member }))
+        };
+        let answer = inner.homeserver.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/{action}?user_id={}",
+                encode(room),
+                encode(as_user)
+            ),
+            &token,
+            Some(&body),
+        )?;
+        // An already-invited or already-kicked member needs no second action.
+        if answer.status == 200 || answer.errcode() == "M_FORBIDDEN" {
+            return Ok(());
+        }
+        Err(ChatError::Homeserver {
+            status: answer.status,
+            errcode: answer.errcode(),
+        })
+    }
+
+    /// The people invited to or joined in a document's room, as Matrix IDs.
+    /// A sync compares this with who has access to the document now.
+    pub fn office_members(&self, room: &str, as_user: &str) -> Result<BTreeSet<String>, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let answer = inner.homeserver.call(
+            "GET",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/members?user_id={}",
+                encode(room),
+                encode(as_user)
+            ),
+            &token,
+            None,
+        )?;
+        if answer.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: answer.status,
+                errcode: answer.errcode(),
+            });
+        }
+        let mut out = BTreeSet::new();
+        if let Some(chunk) = answer.body.get("chunk").and_then(Value::as_array) {
+            for event in chunk {
+                let content = event.get("content").and_then(Value::as_object);
+                let member = event.get("state_key").and_then(Value::as_str);
+                let inside = content
+                    .and_then(|c| c.get("membership"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|m| m == "join" || m == "invite");
+                if inside {
+                    if let Some(member) = member {
+                        out.insert(member.to_string());
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Post a custom document event as LosOS Office's account.
+    pub fn office_event(
+        &self,
+        room: &str,
+        event_type: &str,
+        content: &Value,
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let bot = self.account(
+            &token,
+            crate::office_rooms::OFFICE_BOT,
+            crate::office_rooms::OFFICE_BOT_NAME,
+        )?;
+        let txn = format!(
+            "office-{}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let sent = inner.homeserver.call(
+            "PUT",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/send/{}/{}?user_id={}",
+                encode(room),
+                encode(event_type),
+                encode(&txn),
+                encode(&bot)
+            ),
+            &token,
+            Some(content),
+        )?;
+        if sent.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: sent.status,
+                errcode: sent.errcode(),
+            });
+        }
+        sent.body
+            .get("event_id")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| ChatError::Homeserver {
+                status: sent.status,
+                errcode: "the homeserver answered without an event id".into(),
+            })
     }
 
     /// Join the account of `agent_localpart` to `room`: an invited
