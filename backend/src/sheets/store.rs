@@ -860,16 +860,32 @@ impl Store {
         Ok(out)
     }
 
-    /// The SQL view. Only a single SELECT/WITH is accepted, on a read-only
-    /// connection with `query_only` set, so an owner exploring data cannot
-    /// change it and an imported workbook cannot carry a statement.
-    pub fn query(&self, sql: &str) -> Result<Value, String> {
-        let text = sql.trim();
+    fn token_is_forbidden(token: &str) -> bool {
+        matches!(
+            token,
+            "insert"
+                | "update"
+                | "delete"
+                | "drop"
+                | "alter"
+                | "create"
+                | "attach"
+                | "detach"
+                | "pragma"
+                | "replace"
+                | "trigger"
+                | "vacuum"
+                | "reindex"
+                | "writable_schema"
+                | "load_extension"
+        )
+    }
+
+    fn is_safe_readonly_query(text: &str) -> Result<(), String> {
         if text.is_empty() || text.contains(';') {
             return Err("one SELECT statement, without a semicolon".to_string());
         }
-        // A comment could hide a second statement from the keyword check or
-        // comment out a guard, so the query view accepts none of them.
+        // A comment could hide a second statement from validation.
         if text.contains("--") || text.contains("/*") || text.contains("*/") {
             return Err("SQL comments are not allowed in a query".to_string());
         }
@@ -878,29 +894,20 @@ impl Store {
         if first != "select" && first != "with" {
             return Err("only SELECT is allowed".to_string());
         }
-        let word = lower
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .collect::<Vec<_>>();
-        for banned in [
-            "insert",
-            "update",
-            "delete",
-            "drop",
-            "alter",
-            "create",
-            "attach",
-            "detach",
-            "pragma",
-            "replace",
-            "trigger",
-            "vacuum",
-            "reindex",
-            "writable_schema",
-        ] {
-            if word.contains(&banned) {
-                return Err(format!("{banned} is not allowed in a query"));
+        for token in lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+            if Self::token_is_forbidden(token) {
+                return Err(format!("{token} is not allowed in a query"));
             }
         }
+        Ok(())
+    }
+
+    /// The SQL view. Only a single SELECT/WITH is accepted, on a read-only
+    /// connection with `query_only` set, so an owner exploring data cannot
+    /// change it and an imported workbook cannot carry a statement.
+    pub fn query(&self, sql: &str) -> Result<Value, String> {
+        let text = sql.trim();
+        Self::is_safe_readonly_query(text)?;
         // db_path validates the id at the use site; no caller-controlled
         // string is ever joined into a filesystem path here.
         let conn = Connection::open_with_flags(
