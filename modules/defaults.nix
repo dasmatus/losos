@@ -30,6 +30,8 @@ in
   # SPA the front vhost serves, so the admin endpoint works out of the box.
   losos.backend.package = lib.mkDefault pkgs'.losos-ctl;
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
+  # LosOS Sheets ships inside the backend package (modules/sheets.nix).
+  losos.sheets.enable = lib.mkDefault true;
   losos.ci.pm = lib.mkDefault pkgs'.pm;
   losos.ci.pmPlugin = lib.mkDefault pkgs'.losos-ci-pm-plugin;
   losos.admin.ui = lib.mkDefault pkgs'.losos-admin-ui;
