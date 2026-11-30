@@ -29,6 +29,8 @@ import {
   WorkflowSquare01Icon,
 } from "@hugeicons/core-free-icons";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
+import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
+import { isApplePlatform, useNativeLook } from "@/mobile/platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ShellPersonMenu } from "@/components/person-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -360,6 +362,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   useLocale(); // the tree's text is read during render
   const pathname = useSitePath();
   const { state, isMobile, setOpenMobile } = useSidebar();
+  const look = useNativeLook();
   const rail = !isMobile && state === "collapsed";
   const me = useMe();
   const folder = useOfficeFolderState();
@@ -491,7 +494,11 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   return (
     <>
-      <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      {isApplePlatform(look.platform) ? (
+        <AppleBottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      ) : (
+        <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      )}
       <Sidebar
         aria-label={t("shell.nav.label")}
         mobileTitle={t("shell.nav.label")}
