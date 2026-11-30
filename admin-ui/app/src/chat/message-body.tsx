@@ -11,6 +11,7 @@ import { openFileHref } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import { saveAttachment, useCloud, useSaved } from "./cloud";
 import { download, mediaUrl, type MediaSource } from "./media";
+import { OFFICE_COMMENT_EVENT } from "./model";
 
 /* A message's body. Only the plain `body` is drawn, never `formatted_body`:
  * HTML from other servers would need a sanitiser, and the plain text is
@@ -246,6 +247,38 @@ export interface BodyProps {
   onOpenImage: (url: string) => void;
 }
 
+/** Only a same-box document link is followed, whatever the event claims. */
+function officeHref(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const url = new URL(raw, "http://losos.local");
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.pathname.startsWith("/cloud/office/")) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The custom event a document comment posts as: quoted sentence and link. */
+function OfficeComment({ content }: { content: Record<string, unknown> }) {
+  const t = useT();
+  const name = typeof content["name"] === "string" ? content["name"] : "";
+  const quote = typeof content["quote"] === "string" ? content["quote"] : "";
+  const href = officeHref(content["permalink"]);
+  return (
+    <div className="rounded-md border border-border bg-muted/30 px-2.5 py-2" data-office-comment>
+      <p className="mb-1 text-[12.5px] text-muted">{t("chat.office.comment.in", { name })}</p>
+      <blockquote className="border-l-2 border-accent pl-2 text-[14.5px] leading-relaxed break-words">“{quote}”</blockquote>
+      {href !== null && (
+        <a href={href} className="mt-1.5 inline-block text-[13px] text-accent underline">
+          {t("chat.office.comment.open")}
+        </a>
+      )}
+    </div>
+  );
+}
+
 /** What a message says or carries. */
 export function MessageBody({ client, event, content, me, onOpenImage }: BodyProps) {
   const t = useT();
@@ -262,6 +295,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
     return <p className="text-[13.5px] text-faint italic">{t("chat.message.decrypting")}</p>;
   }
   if (event.getType() === EventType.Sticker) return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
+  if (event.getType() === OFFICE_COMMENT_EVENT) return <OfficeComment content={content} />;
   const msgtype = content["msgtype"];
   const body = typeof content["body"] === "string" ? content["body"] : "";
   const thinking = typeof content["org.losos.thinking"] === "string" ? content["org.losos.thinking"] : "";
