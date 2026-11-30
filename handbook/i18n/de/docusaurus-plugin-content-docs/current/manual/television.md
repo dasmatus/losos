@@ -21,12 +21,27 @@ dieses Banner.
 Der Startbildschirm nennt die Box und zeigt die Uhrzeit. Darunter liegen
 zwei Kacheln. **Die Box** sagt, ob sie antwortet. **Platte** sagt, wie
 voll sie ist, sobald du angemeldet bist. Darunter stehen die Apps, die
-wirklich da sind: Dateien, Fotos, Code, Issues. Einstellungen ist auch
-da. Sie öffnet nicht die Formulare. Sie öffnet **Schreibtisch**, und
-der sagt, dass diese Formulare für einen Computer aus der Nähe sind.
+wirklich da sind: Dateien, Fotos, Code, Issues und Einstellungen. Jede
+Kachel öffnet eine Ansicht innerhalb der TV-Ansicht, keine eigene Seite.
+Dateien listet einen Ordner, Fotos zeigt Bilder nach Monaten, Code listet
+Repositorys, Issues zeigt ein Jira-artiges Board mit Spalten für die
+Workflow-Zustände, und Einstellungen ist eine kurze Übersicht über Box,
+Teilen und Härtung. Alle fünf sind nur lesbar: mit der Fernbedienung lässt
+sich dort nichts ändern, und eine Zeile sagt, wie viel angezeigt wird,
+damit nichts unter dem unteren Rand verschwindet.
 
-Dateien, Fotos, Code und Issues öffnen ihre eigenen Seiten. Zurück auf
-dem Gerät bringt dich zur TV-Ansicht.
+Platte, Schreibtisch und die fünf App-Ansichten brauchen eine Anmeldung.
+Dateien, Fotos, Code und Issues lesen zusätzlich über eine Anmeldesitzung,
+deshalb sieht ein Besucher mit nur einem Ersatzschlüssel auf diesen
+Ansichten ein Anmeldefeld. Die TV-Ansicht bleibt stehen: es gibt kein
+zweites Anmeldeformular und keinen Sprung auf eine andere Seite. Melde
+dich an einem Computer an und komm dann zurück.
+
+**Zurück** (die Zurück-Taste am Gerät oder Escape) kehrt von einer App zur
+vorherigen Ansicht zurück, und **Home** kehrt sofort zum Startbildschirm
+zurück. Beides verlässt die TV-Ansicht nicht. **Schreibtisch** ist das
+einzige Steuerelement, das es tut: es öffnet die Formulare für einen
+Computer aus der Nähe.
 
 Die Ränder bleiben in dem Streifen, den ein Fernseher abschneiden kann,
 bei 1080p und bei 4K. Die Schrift wächst mit dem Bildschirm, damit ein

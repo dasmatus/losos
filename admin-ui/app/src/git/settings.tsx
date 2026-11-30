@@ -10,6 +10,7 @@ import { AiReviewSetting } from "./ai-review";
 import { git, type Repo } from "./api";
 import { ChatRoomSetting } from "./chat-room";
 import { explain, NotFound, RepoHeader, VisibilityField, WithRepo } from "./parts";
+import { gp } from "./paths";
 
 /* A repository's own settings, for the people who administer it: its
  * name, its description, who may see it, its room in LosOS Chat, and
@@ -47,7 +48,7 @@ function Settings({ repo, reload }: { repo: Repo; reload: () => void }) {
               // A new name is a new route, which loads the repository again;
               // the same name stays on this route, so it is loaded here.
               if (next.name === repo.name) reload();
-              else navigate(`/${next.owner.login}/${next.name}/settings`, { replace: true });
+              else navigate(gp(`/${next.owner.login}/${next.name}/settings`), { replace: true });
             },
             (err: unknown) => {
               setBusy(false);

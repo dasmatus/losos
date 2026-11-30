@@ -18,10 +18,10 @@ name: opencode fix
 # The harness is OpenCode itself, not a second client over its endpoint:
 # Zen's free-tier chat models are served with OpenCode identification, and
 # every client that cannot present it is refused (the -free model ids do
-# not route anywhere else). A prior attempt drove tinycode against Zen's
+# not route anywhere else). A prior attempt drove an agent against Zen's
 # Go gateway instead — it needed the paid variants of the same families,
 # and its runner runs kept dying on a session-file race
-# (dasmatus/tinycode: "tc-…tmp.….json: No such file or directory"), so
+# (a temporary session file went missing), so
 # both jobs went back to the opencode CLI and the free models.
 #
 # Models: OpenCode Zen's free tier only, the same ids the opencode-autofix

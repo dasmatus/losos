@@ -13,31 +13,43 @@ tým, čo našlo jeho vlastné vyhľadávanie: vaše súbory v LosOS Cloude,
 kód v LosOS Gite, vaša pošta, miestnosti chatu. Nič neopúšťa box;
 odpoveď beží na vlastnom modeli boxu.
 
-Značka býva v **Nastavenia › LosOS značka**, kde určujete štyri veci.
+Značka býva v **Nastavenia › LosOS značka**, kde spravujete svojich
+botov, nastavujete vlastné oprávnenie na čítanie a píšete zručnosti
+pre dopyty.
 
-## Úrovne a oblasti
+## Viditeľnosť
 
-*Úroveň* je slovo tohto boxu pre to, aké súkromné je jedno dátum, od
-najmenej súkromných (predvolene `everyday`; správca pridáva ďalšie —
-`personal`, `secret`, akékoľvek vlastné slová boxu). *Oblasť* označuje
-jednu časť dát boxu jednou úrovňou: priečinok vo vašich súboroch,
-repozitár, miestnosť, poštový priečinok, jednotka žurnálu.
+Bot číta s jedným z troch nastavení, ktoré LosOS Git dáva repozitáru,
+v rovnakom poradí — súkromné, interné, verejné:
 
-Pravidlo je jeden riadok: **značka číta oblasť len keď jej oprávnenie
-dosahuje úroveň oblasti.** Čím súkromnejšia oblasť, tým vyššie
-oprávnenie asistent potrebuje. Vaše vlastné oprávnenie (to, čo značka a
-spoločník vo vašich AI nástrojoch číta za vás) si nastavíte na rovnakej
-stránke.
+- **Súkromné**: vaše vlastné dáta, vaši boti a ľudia, ktorých pridáte.
+  Toto je predvolené.
+- **Tento box** (interné): každý, kto má na boxe účet, po prihlásení.
+  Bot s touto viditeľnosťou môže čítať čokoľvek na boxe.
+- **Verejné**: čokoľvek, čo môže box ukázať cez okraj, pre kohokoľvek,
+  kto sa k boxu dostane bez prihlásenia.
 
-## Asistenti
+Pravidlo je jeden riadok: **bot číta len to, čo mu dovolí jeho
+viditeľnosť.** Súkromné je najprísnejšie, verejné najvoľnejšie. Vaše
+vlastné oprávnenie (to, čo značka a spoločník vo vašich AI nástrojoch
+číta za vás) používa tie isté tri slová a nastavíte ho na rovnakej
+stránke. Značka je vždy čitateľ, nikdy vydavateľ: nič neposiela,
+neklonuje ani nezverejňuje.
 
-Každý asistent je skutočný účastník chatu — `@LosOS` je ten vstavaný —
-s vlastnou personou, oprávnením a tvorcom. Označte ho v správe a
-odpovie; označte dvoch a odpovedia obaja, a odpoveď, ktorá označí
-iného asistenta, odovzdá ťah ďalej, najviac tri odovzdania, takže dvaja
-asistenti môžu niesť vlákno medzi sebou bez nekonečnej slučky.
-Asistent číta len do vlastného oprávnenia, nech jeho persona hovorí
-čokoľvek: úrovne sú pravidlo boxu, nie nálada modelu.
+## Boti
+
+Každý bot je skutočný účastník chatu — `@LosOS` je ten vstavaný —
+s menom, farbou a maskotom, viditeľnosťou a tvorcom. **Nový bot**
+otvorí jeden kompaktný dialóg na vytvorenie aj úpravu; maskot, ktorého
+vyberiete, zobrazí chat. Označte ho v správe a odpovie; označte dvoch a
+odpovedia obaja, a odpoveď, ktorá označí iného bota, odovzdá ťah ďalej,
+najviac tri odovzdania, takže dvaja boti môžu niesť vlákno medzi sebou
+bez nekonečnej slučky. Bot číta len do vlastnej viditeľnosti, nech jeho
+persona hovorí čokoľvek: nastavenie boxu je pravidlo, nie nálada modelu.
+
+Bota môžete vytvoriť aj priamo v Chate: **Napísať niekomu > Nový bot**
+otvorí ten istý dialóg a nový asistent sa pridá do výberu ako účastník,
+ktorému môžete napísať.
 
 Dopyt počas behu nemizne. Asistent hneď na začiatku napíše jeden
 riadok (`LosOS Tag is thinking…`), ten istý riadok prepisuje, ako sa posúva
@@ -54,18 +66,19 @@ je po anglicky, nech je stránka v akomkoľvek jazyku.
 Zručnosť je pokyn, ktorý si dopyt môže vziať — vstavané prichádzajú s
 boxom (*Nájdi, kde som to napísal*, *Zhrň toto vlákno*, *Čo mi ušlo*,
 *Naplánuj to*) a vlastné si môžete napísať. Zručnosť nikdy nezvyšuje
-oprávnenie a nikdy nedarí nástroj; hovorí len ako postupovať pri
+viditeľnosť a nikdy nedarí nástroj; hovorí len ako postupovať pri
 odpovedi.
 
 ## Čo značka nikdy nerobí
 
-Bez ohľadu na oprávnenie značka nikdy nevolá `sudo` ani shell, nikdy
+Pri akejkoľvek viditeľnosti značka nikdy nevolá `sudo` ani shell, nikdy
 nekupuje, nepredáva, neprenajíma ani nepožičiava úložisko či výpočty a
 nikdy sa nedotýka ničoho na disku v adresároch vlastníka — jeho súbory
 sa čítajú a píšu cez vlastnú aplikáciu LosOS Cloudu, nie cez asistenta.
-Webové vyhľadávanie, keď ho box prevádzkuje (vlastné SearXNG, nikdy
-otvorený internet), berie len predmet: žiadne mená, súbory ani pošta z
-boxu sa nikdy nedostanú do dopytu.
+Webové vyhľadávanie a akcie prehliadača idú cez natívne volanie
+nástrojov na vlastnom sebavedomom Unsloth koncovom bode boxu; dopyty
+ostávajú v boxe, žiadne mená, súbory ani pošta neopustia box a nič
+neodchádza k hostovanej službe.
 
 ## Väčšie modely, cez mesh
 

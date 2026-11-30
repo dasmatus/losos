@@ -15,7 +15,7 @@
 //! refused. An export asks for [`Rendered::strict`] instead.
 //!
 //! The two flavours share everything but the parser's rules: [`Flavour::Mdx`]
-//! for `.paper`, `.slides`, `.note` and `.mdx`, [`Flavour::Md`] for `.md`, where `<`
+//! for `.paper`, `.slides`, `.tmplt`, `.note` and `.mdx`, [`Flavour::Md`] for `.md`, where `<`
 //! and `{` are plain text and raw HTML is allowed through the same
 //! allowlist.
 
@@ -66,7 +66,7 @@ impl Flavour {
     pub fn for_name(name: &str) -> Option<Flavour> {
         let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
         match ext.as_str() {
-            "paper" | "slides" | "note" | "mdx" => Some(Flavour::Mdx),
+            "paper" | "slides" | "tmplt" | "note" | "mdx" => Some(Flavour::Mdx),
             "md" | "markdown" => Some(Flavour::Md),
             _ => None,
         }

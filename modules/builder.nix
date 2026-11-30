@@ -43,9 +43,7 @@ in
       host = "127.0.0.1";
       inherit port;
       loadModels = lib.unique (
-        lib.optional cfg.enable cfg.model
-        ++ lib.optional assistant.enable assistant.model
-        ++ lib.optional tag.enable tag.model
+        lib.optional cfg.enable cfg.model ++ lib.optional assistant.enable assistant.model
       );
       environmentVariables = {
         # One answer at a time, one model in memory: a mini PC shares its

@@ -20,9 +20,11 @@ export interface User {
 
 export type Permission = "none" | "read" | "write" | "admin";
 
-/** Who may read a repository: its people, everyone signed in to the box,
- *  or anyone. */
-export type Visibility = "private" | "internal" | "public";
+/** Who may read: one shared vocabulary across Git, Wiki and Tag. Git's
+ *  own callers keep importing it from here; the definition lives in the
+ *  common API types beside Tag's. */
+import type { Visibility } from "@/lib/api";
+export type { Visibility };
 
 export interface Repo {
   id: number;

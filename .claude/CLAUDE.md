@@ -427,10 +427,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   market or storage trades, nothing on disk in `notshared`'s
   directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
   box's features as one stateless MCP server (JSON-RPC over stdio, one
-  HTTP call per tool, `LOSOS_MCP_TOKEN`); the tag's web tools go to the
-  box's own SearXNG (`tag.searxng`) and its Playwright wrapper
-  (`tag.browser`, `losos-tag-browse`) reads public pages only, never
-  confidential terms in a query.
+  HTTP call per tool, `LOSOS_MCP_TOKEN`); web search and browser
+  actions go through native tool calling on the self-hosted Unsloth
+  endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
   GitHub Actions workflows of LosOS Git's repositories, only on a box that
   shares and is in a mesh. `losos-ci serve` (user `losos-ci`) plans runs

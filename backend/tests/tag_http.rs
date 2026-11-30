@@ -153,8 +153,12 @@ fn the_tag_route_needs_the_token() {
     let open = daemon.admin("GET", "/api/tag", None);
     assert_eq!(open.status, 200, "{}", open.body);
     let view = open.json();
-    // The seeds: one level, the built-in assistant, the four skills.
-    assert_eq!(view["levels"][0]["name"], "everyday");
+    // The seeds: three fixed visibilities, the built-in assistant, the
+    // four skills. A tag reads; it is never a publisher.
+    assert_eq!(
+        view["levels"],
+        serde_json::json!(["private", "internal", "public"])
+    );
     assert_eq!(view["assistants"][0]["slug"], "losos-tag");
     assert!(view["skills"]
         .as_array()
@@ -164,59 +168,78 @@ fn the_tag_route_needs_the_token() {
 }
 
 #[test]
-fn the_levels_areas_and_assistants_land_in_one_file() {
+fn the_visibilities_areas_and_assistants_land_in_one_file() {
     let daemon = Daemon::start();
 
-    let level = daemon.admin(
-        "POST",
-        "/api/tag/levels",
-        Some(r#"{"name":"personal","description":"mine"}"#),
-    );
-    assert_eq!(level.status, 200, "{}", level.body);
-
-    // An area at a level the box does not have is refused.
+    // An area at a visibility that is not one of the three is refused.
     let bad = daemon.admin(
         "POST",
         "/api/tag/areas",
         Some(r#"{"kind":"git","ref":"eva/wallet","level":"secret"}"#),
     );
     assert_eq!(bad.status, 400, "{}", bad.body);
+    // The old free-text level name is no longer a visibility.
+    let old = daemon.admin(
+        "POST",
+        "/api/tag/areas",
+        Some(r#"{"kind":"git","ref":"eva/wallet","level":"everyday"}"#),
+    );
+    assert_eq!(old.status, 400, "{}", old.body);
 
     let area = daemon.admin(
         "POST",
         "/api/tag/areas",
-        Some(r#"{"kind":"git","ref":"eva/wallet","level":"personal"}"#),
+        Some(r#"{"kind":"git","ref":"eva/wallet","level":"private"}"#),
     );
     assert_eq!(area.status, 200, "{}", area.body);
 
     let assistant = daemon.admin(
         "POST",
         "/api/tag/assistants",
-        Some(r#"{"slug":"gardener","display":"Gardener","clearance":"personal","prompt":"tend the plants"}"#),
+        Some(r#"{"slug":"gardener","display":"Gardener","clearance":"internal","prompt":"tend the plants"}"#),
     );
     assert_eq!(assistant.status, 200, "{}", assistant.body);
 
     let view = daemon.admin("GET", "/api/tag", None).json();
-    let levels: Vec<&str> = view["levels"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|l| l["name"].as_str().unwrap())
-        .collect();
-    assert_eq!(levels, ["everyday", "personal"]);
+    // The three fixed visibilities, in Git's order.
+    assert_eq!(
+        view["levels"],
+        serde_json::json!(["private", "internal", "public"])
+    );
     assert!(view["areas"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|a| a["ref"] == "eva/wallet" && a["level"] == "personal"));
+        .any(|a| a["ref"] == "eva/wallet" && a["level"] == "private"));
     assert!(view["assistants"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|a| a["slug"] == "gardener" && a["clearance"] == "personal"));
+        .any(|a| a["slug"] == "gardener" && a["clearance"] == "internal"));
 
-    // A level name that is not letters, digits and - is refused.
-    let bad = daemon.admin("POST", "/api/tag/levels", Some(r#"{"name":"top secret!"}"#));
+    // Assistant clearance must be one of the three; anything else is refused.
+    let bad = daemon.admin(
+        "POST",
+        "/api/tag/assistants",
+        Some(r#"{"slug":"gardener","display":"Gardener","clearance":"top secret!"}"#),
+    );
+    assert_eq!(bad.status, 400, "{}", bad.body);
+}
+
+#[test]
+fn a_persons_own_clearance_is_one_of_the_three() {
+    let daemon = Daemon::start();
+    let ok = daemon.admin("POST", "/api/tag/clearance", Some(r#"{"level":"public"}"#));
+    assert_eq!(ok.status, 200, "{}", ok.body);
+    // The old free-text level is no longer a visibility.
+    let old = daemon.admin(
+        "POST",
+        "/api/tag/clearance",
+        Some(r#"{"level":"everyday"}"#),
+    );
+    assert_eq!(old.status, 400, "{}", old.body);
+    // Anything unknown is rejected.
+    let bad = daemon.admin("POST", "/api/tag/clearance", Some(r#"{"level":"secret"}"#));
     assert_eq!(bad.status, 400, "{}", bad.body);
 }
 

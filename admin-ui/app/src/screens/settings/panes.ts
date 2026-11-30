@@ -243,10 +243,10 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "personalize",
   ]),
   /* LosOS Tag right after Look: the two panes everyone who is signed in
-   * sees (`paneOpen`'s `signed-in` section), the assistant people tag in
-   * chat, with its levels, areas, custom assistants and skills. It must
-   * not sit between Access tokens and Credentials: those two are pinned
-   * together by CI (credentials.browser.ts) as the ways into the box. */
+   * sees (`paneOpen`'s `signed-in` section), the bots people tag in chat,
+   * their Git visibility, and the skills an ask can use. It must not sit
+   * between Access tokens and Credentials: those two are pinned together
+   * by CI (credentials.browser.ts) as the ways into the box. */
   pane("tag", ArtificialIntelligence02Icon, [
     "tag",
     "assistant",
@@ -254,7 +254,8 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "ask",
     "chat ai",
     "agent",
-    "levels",
+    "bots",
+    "visibility",
     "confidentiality",
     "privacy",
     "clearance",
@@ -397,8 +398,8 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "github",
     "issue",
   ]),
-  /* LosOS Tag after Problems: the assistant people tag in chat, with its
-   * levels, areas, custom assistants and skills. */
+  /* LosOS Tag after Problems: the bots people tag in chat, their Git
+   * visibility, and the skills an ask can use. */
   pane("tag", ArtificialIntelligence02Icon, [
     "tag",
     "assistant",
@@ -406,7 +407,8 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "ask",
     "chat ai",
     "agent",
-    "levels",
+    "bots",
+    "visibility",
     "confidentiality",
     "privacy",
     "clearance",

@@ -1,4 +1,6 @@
 import * as React from "react";
+import { BotIcon, Tag01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import {
   EventType,
   KnownMembership,
@@ -7,6 +9,7 @@ import {
   type Room,
   Visibility,
 } from "matrix-js-sdk";
+import { BotDialog, type BotSave } from "@/bots/bot-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +22,8 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { directPartner, directRooms, isSpace, localpart, maySend, roomName } from "./model";
-import { getTag, suggestContacts, type TagAssistant } from "@/lib/api";
+import { TagPersonDialog, type TagPerson } from "./person-tags";
+import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssistant } from "@/lib/api";
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
 
@@ -158,11 +162,13 @@ interface Found {
   user_id: string;
   display_name?: string;
   avatar_url?: string;
+  /** The person's card in LosOS Contacts, when they have one. */
+  contactId?: string;
 }
 
 /** People on this box, then the homeserver's directory (people who share a
  *  room, and other servers' people by full ID), matching a search. */
-function PeoplePicker({ client, onPick, exclude, busy }: { client: MatrixClient; onPick: (userId: string) => void; exclude: Set<string>; busy: string | null }) {
+function PeoplePicker({ client, onPick, onTag, exclude, busy, reload }: { client: MatrixClient; onPick: (userId: string) => void; onTag?: (person: TagPerson) => void; exclude: Set<string>; busy: string | null; reload: number }) {
   const t = useT();
   const [term, setTerm] = React.useState("");
   const [found, setFound] = React.useState<Found[] | null>(null);
@@ -173,15 +179,26 @@ function PeoplePicker({ client, onPick, exclude, busy }: { client: MatrixClient;
     // this box (LosOS Contacts, src/contacts/), and after both, the
     // assistants of LosOS Tag as the Matrix users they are
     // (`@tag-<slug>:<server>`, backend/src/tag.rs): someone can start a
-    // chat with LosOS the way they can with anyone else.
+    // chat with LosOS the way they can with anyone else. `reload` changes
+    // after a bot is made here, so the new assistant joins the list at once.
     const contacts = suggestContacts("", "matrix", { limit: 50 }).catch(() => []);
     const tag = getTag().catch(() => null);
     void Promise.all([boxPeople().catch(() => []), contacts, tag]).then(([people, book, tagView]) => {
       if (!live) return;
-      const list: Found[] = people.map((p) => ({ user_id: p.userId, display_name: p.displayName }));
+      // Someone on the box who is also a contact is one row, shown by the
+      // name from their card and carrying its id, so Chat can tag that card
+      // instead of making a second one with the same chat address.
+      const byMatrix = new Map<string, ContactSuggestion>();
+      for (const c of book) {
+        if (c.source === "contact" && c.matrixId !== undefined) byMatrix.set(c.matrixId, c);
+      }
+      const list: Found[] = people.map((p) => {
+        const c = byMatrix.get(p.userId);
+        return { user_id: p.userId, display_name: c?.name ?? p.displayName, contactId: c?.contactId };
+      });
       for (const c of book) {
         if (c.source === "contact" && c.matrixId !== undefined && !list.some((p) => p.user_id === c.matrixId)) {
-          list.push({ user_id: c.matrixId, display_name: c.name });
+          list.push({ user_id: c.matrixId, display_name: c.name, contactId: c.contactId });
         }
       }
       if (tagView !== null) {
@@ -199,7 +216,7 @@ function PeoplePicker({ client, onPick, exclude, busy }: { client: MatrixClient;
     return () => {
       live = false;
     };
-  }, []);
+  }, [client, reload]);
   React.useEffect(() => {
     let live = true;
     const wanted = term.trim().toLowerCase();
@@ -235,23 +252,39 @@ function PeoplePicker({ client, onPick, exclude, busy }: { client: MatrixClient;
           </li>
         )}
         {found?.length === 0 && <li className="p-2 text-[13px] text-muted">{t("chat.people.none")}</li>}
-        {found?.map((person) => (
-          <li key={person.user_id}>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => onPick(person.user_id)}
-              className="flex w-full items-center gap-2.5 rounded-control p-2 text-left hover:bg-sunk disabled:opacity-45"
-            >
-              <Avatar client={client} id={person.user_id} name={person.display_name ?? localpart(person.user_id)} mxc={person.avatar_url} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-medium">{person.display_name ?? localpart(person.user_id)}</span>
-                <span className="block truncate text-[12px] text-muted">{person.user_id}</span>
-              </span>
-              {busy === person.user_id && <Spinner size={14} />}
-            </button>
-          </li>
-        ))}
+        {found?.map((person) => {
+          const name = person.display_name ?? localpart(person.user_id);
+          return (
+            <li key={person.user_id} className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => onPick(person.user_id)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-2 text-left hover:bg-sunk disabled:opacity-45"
+              >
+                <Avatar client={client} id={person.user_id} name={name} mxc={person.avatar_url} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-medium">{name}</span>
+                  <span className="block truncate text-[12px] text-muted">{person.user_id}</span>
+                </span>
+                {busy === person.user_id && <Spinner size={14} />}
+              </button>
+              {onTag !== undefined && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busy !== null}
+                  aria-label={t("chat.tags.title", { name })}
+                  title={t("chat.tags.title", { name })}
+                  onClick={() => onTag({ userId: person.user_id, displayName: person.display_name, contactId: person.contactId })}
+                >
+                  <HugeiconsIcon icon={Tag01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -278,33 +311,103 @@ export async function openDirect(client: MatrixClient, userId: string): Promise<
 export function StartChatDialog({ client, open, onOpenChange, onCreated }: Omit<NewRoomProps, "space">) {
   const t = useT();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [tagging, setTagging] = React.useState<TagPerson | null>(null);
+  const [creatingBot, setCreatingBot] = React.useState(false);
+  const [botsReload, setBotsReload] = React.useState(0);
+  const [taken, setTaken] = React.useState<ReadonlySet<string>>(() => new Set());
   const exclude = React.useMemo(() => new Set([client.getSafeUserId()]), [client]);
+
+  /* A new bot must not take another one's slug. The picker also reads the
+   * tag; this copy is only for the dialog's uniqueness check. */
+  React.useEffect(() => {
+    if (!open) return;
+    let live = true;
+    getTag()
+      .then((view) => {
+        if (live) setTaken(new Set(view.assistants.map((a) => a.slug)));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, botsReload]);
+
+  const saveBot: BotSave = async (request) => {
+    try {
+      await request();
+      return true;
+    } catch (error) {
+      toast.status(error instanceof ApiError ? error.message : String(error));
+      return false;
+    }
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-start">
-      <DialogHeader>
-        <DialogTitle id="chat-start">{t("chat.start.title")}</DialogTitle>
-        <DialogDescription>{t("chat.start.lead")}</DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        {open && (
-          <PeoplePicker
-            client={client}
-            exclude={exclude}
-            busy={busy}
-            onPick={(userId) => {
-              setBusy(userId);
-              openDirect(client, userId)
-                .then((roomId) => {
-                  onOpenChange(false);
-                  onCreated(roomId);
-                })
-                .catch((error: unknown) => failed(t, error))
-                .finally(() => setBusy(null));
-            }}
-          />
-        )}
-      </DialogBody>
-    </Dialog>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          // The tag dialog and the bot dialog sit on top; Escape there must
+          // not close the picker underneath.
+          if (!next && (tagging !== null || creatingBot)) return;
+          onOpenChange(next);
+        }}
+        labelledBy="chat-start"
+      >
+        <DialogHeader>
+          <DialogTitle id="chat-start">{t("chat.start.title")}</DialogTitle>
+          <DialogDescription>{t("chat.start.lead")}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-3">
+          <Button type="button" variant="secondary" size="sm" className="w-full" onClick={() => setCreatingBot(true)}>
+            <HugeiconsIcon icon={BotIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("chat.bots.new")}
+          </Button>
+          {open && (
+            <PeoplePicker
+              client={client}
+              exclude={exclude}
+              busy={busy}
+              reload={botsReload}
+              onTag={(person) => setTagging(person)}
+              onPick={(userId) => {
+                setBusy(userId);
+                openDirect(client, userId)
+                  .then((roomId) => {
+                    onOpenChange(false);
+                    onCreated(roomId);
+                  })
+                  .catch((error: unknown) => failed(t, error))
+                  .finally(() => setBusy(null));
+              }}
+            />
+          )}
+        </DialogBody>
+      </Dialog>
+      {tagging !== null && (
+        <TagPersonDialog
+          person={tagging}
+          onClose={() => setTagging(null)}
+          onSaved={() => {
+            setTagging(null);
+            toast.done(t("contacts.done.saved"));
+          }}
+        />
+      )}
+      {creatingBot && (
+        <BotDialog
+          bot={null}
+          taken={taken}
+          locked={false}
+          save={saveBot}
+          onClose={() => setCreatingBot(false)}
+          onSaved={() => {
+            setCreatingBot(false);
+            setBotsReload((n) => n + 1);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -326,6 +429,7 @@ export function InviteDialog({ client, room, open, onOpenChange }: { client: Mat
             client={client}
             exclude={exclude}
             busy={busy}
+            reload={0}
             onPick={(userId) => {
               setBusy(userId);
               client

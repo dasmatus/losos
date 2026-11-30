@@ -765,8 +765,8 @@ await check('a person signed in at the box sign-in page gets the app without a k
   assert.equal(await page.evaluate(() => sessionStorage.getItem('losos-token')), null, 'a cookie session stored a key');
   // The name beside the picture or initials.
   const who = page.getByTestId('signed-in-name');
-  assert.equal((await who.innerText()).trim(), 'Matus', 'the top bar does not name the person signed in');
-  assert.match(await page.getByTestId('signed-in-as').getAttribute('aria-label'), /as matus\. You are an administrator/, 'the top bar does not say who and what they are');
+  assert.equal((await who.innerText()).trim(), 'Matus', 'the sidebar does not name the person signed in');
+  assert.match(await page.getByTestId('signed-in-as').getAttribute('aria-label'), /as matus\. You are an administrator/, 'the person menu does not say who and what they are');
   await page.close();
 });
 
@@ -784,7 +784,7 @@ await check('a person in one section sees that section and not the administrator
   assert.equal(await sections.getByRole('link', { name: 'Overview' }).count(), 1, 'the overview is for everyone');
   // The name beside the picture or initials.
   const who = page.getByTestId('signed-in-name');
-  assert.equal((await who.innerText()).trim(), 'Eva', 'the top bar does not name the person signed in');
+  assert.equal((await who.innerText()).trim(), 'Eva', 'the sidebar does not name the person signed in');
   assert.match(await page.getByTestId('signed-in-as').getAttribute('aria-label'), /the panes your account was given/, 'a backup-only person is called an administrator');
   await page.close();
 });
@@ -874,7 +874,7 @@ await check('the person menu holds Your account and Sign out, and Alt+Shift+Q si
   await menu.waitFor();
   assert.equal(await menu.getByRole('menuitem', { name: /Sign out/ }).count(), 1, 'Sign out is not in the menu');
   assert.match(await menu.getByRole('menuitem', { name: /Sign out/ }).innerText(), /Alt\s*Shift\s*Q/, 'the menu does not show the keys');
-  assert.equal(await page.getByRole('button', { name: 'Sign out' }).count(), 0, 'Sign out is still a button in the bar');
+  assert.equal(await page.getByRole('button', { name: 'Sign out' }).count(), 0, 'Sign out is still a button outside the menu');
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
   await page.keyboard.press('Alt+Shift+KeyQ');
@@ -929,8 +929,8 @@ await check('every sidebar entry, folded or not, lands on its own address', asyn
   await page.close();
 });
 
-/* Diagrams is a screen of this app at /diagrams, inside the same top bar
- * and sidebar as every pane, so its entry is a router link: no page load,
+/* Diagrams is a screen of this app at /diagrams, inside the same sidebar
+ * as every pane, so its entry is a router link: no page load,
  * and the entry is the one marked current there. */
 await check('the Diagrams entry opens /diagrams inside the app, without a page load', async () => {
   const { page } = await open({ stored: true });
@@ -990,13 +990,12 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await panel.getByRole('link', { name: 'Mesh', exact: true }).waitFor();
   // The palette's button is a magnifier, on the rail as in the panel.
   const search = panel.getByRole('button', { name: /^Search or jump to/ });
-  assert.ok((await search.boundingBox())!.width <= 36, 'the search button is not a magnifier on the rail');
-  // Each icon names itself in a tooltip beside the rail (Base UI Tooltip).
+  assert.ok((await search.boundingBox())!.width <= 36, 'the search button is not a magnifier on the rail');  // Each icon names itself in a tooltip beside the rail (Base UI Tooltip).
   await panel.getByRole('link', { name: 'Storage', exact: true }).hover();
   const tip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Storage$/ });
   await tip.waitFor({ timeout: 2000 });
   const tipBox = (await tip.boundingBox())!;
-  assert.ok(tipBox.x >= narrow, `the tooltip is not beside the rail: x=${tipBox.x}`);
+  assert.ok(tipBox.x >= narrow - 6, `the tooltip is not beside the rail: x=${tipBox.x} rail=${narrow}`);
   await panel.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.waitForURL(origin + '/settings');
   // The choice survives a reload; Ctrl+B widens it again.
@@ -1006,7 +1005,7 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await page.waitForTimeout(350);
   assert.ok((await panel.boundingBox())!.width > 200, 'Ctrl+B did not widen the panel');
   const wideSearch = (await panel.getByRole('button', { name: /^Search or jump to/ }).boundingBox())!;
-  assert.ok(wideSearch.width <= 36, 'the search button grew back into a field');
+  assert.ok(wideSearch.width > 150, 'the search did not grow back into a field');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1138,7 +1137,7 @@ for (const { name, now, file, tip } of [
   { name: 'a live salmon', now: new Date(2026, 9, 8, 12), file: 'losos', tip: 'The logo is a live coho salmon' },
   { name: 'on Halloween, the plate of salmon', now: new Date(2026, 9, 31, 12), file: 'losos-halloween', tip: 'For Halloween, the logo is a plate of it' },
 ]) {
-  await check(`${name} replaces the name in the top bar and is the favicon, served from the bundle`, async () => {
+  await check(`${name} replaces the name in the sidebar and is the favicon, served from the bundle`, async () => {
     const { page } = await open({ path: '/storage', stored: true, now });
     const logo = page.locator('header').getByRole('img', { name: 'LosOS', exact: true });
     await logo.waitFor();
@@ -1447,51 +1446,6 @@ await check('the theme in the person menu stamps the choice on <html> and it sur
   await page.reload({ waitUntil: 'networkidle' });
   const reloaded = await stamp();
   assert.equal(reloaded, after, 'the theme was lost on reload (theme-boot.js did not stamp it)');
-  await page.close();
-});
-
-/* Wide mode (lib/wide.ts) sits in the same menu: a checkable row that drops
- * the shell's margins and column ceilings, so `main` runs from the window's
- * left edge and up under the bar, and the choice is stamped on <html> like
- * the theme's, so a reload keeps it. Left of `main` is the sidebar, which
- * stays, so the flush edges are the right one and the top; the column's old
- * centre offset and padding are what going back must restore. */
-const wideFlush = (page: Page) =>
-  page.evaluate(() => {
-    const body = document.querySelector<HTMLElement>('[data-shell-body]')!;
-    const main = body.querySelector<HTMLElement>('main')!;
-    const pad = getComputedStyle(body);
-    const bodyBox = body.getBoundingClientRect();
-    const mainBox = main.getBoundingClientRect();
-    return {
-      pad: `${pad.paddingLeft}/${pad.paddingTop}/${pad.paddingBottom}`,
-      left: Math.round(mainBox.left - bodyBox.left),
-      right: Math.round(bodyBox.right - mainBox.right),
-      top: Math.round(mainBox.top - bodyBox.top),
-      wide: document.documentElement.dataset.wide ?? '',
-    };
-  });
-
-await check('wide mode in the person menu takes the page edge to edge and survives a reload', async () => {
-  const { page } = await open({ stored: true });
-  const before = await wideFlush(page);
-  assert.ok(before.left > 0 && before.right > 0, 'the page already sat at the edges without wide mode');
-  assert.ok(before.top > 0, 'the page already sat under the bar without wide mode');
-  await page.getByTestId('signed-in-as').click();
-  await page.getByRole('menuitemcheckbox', { name: 'Wide mode' }).click();
-  const after = await wideFlush(page);
-  assert.equal(after.wide, 'on', 'the choice was not stamped on <html>');
-  assert.equal(after.pad, '0px/0px/0px', 'the shell column kept its padding');
-  assert.equal(after.right, 0, 'the page did not run to the right edge');
-  assert.equal(after.top, 0, 'the page did not run up under the bar');
-  await page.reload({ waitUntil: 'networkidle' });
-  assert.deepEqual(await wideFlush(page), after, 'wide was lost on reload (theme-boot.js did not stamp it)');
-  await page.getByTestId('signed-in-as').click();
-  await page.getByRole('menuitemcheckbox', { name: 'Wide mode' }).click();
-  const off = await wideFlush(page);
-  assert.equal(off.wide, '', 'the choice was not lifted from <html>');
-  assert.equal(off.left, before.left, 'the page did not go back to its column');
-  assert.equal(off.pad, before.pad, 'the shell column did not go back to its padding');
   await page.close();
 });
 

@@ -280,9 +280,6 @@ export default defineMessages({
     sk: "Jazyk prehliadača",
     de: "Browsersprache",
   },
-  /* The layout switch beside them: the shell takes the whole window, no
-   * margins, no gaps (lib/wide.ts, styles/index.css). */
-  "ui.wide.label": { en: "Wide mode", sk: "Široký režim", de: "Breitbildmodus" },
   /* Leanback / 10-foot layout: the preferences menu shows tv-layout-preview
    * when the owner picks On on a desktop browser. */
   "ui.tv.label": { en: "TV layout", sk: "Rozloženie pre TV", de: "TV-Layout" },

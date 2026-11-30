@@ -1,6 +1,6 @@
 # losos-mdx
 
-MDX and Markdown to sanitized HTML, for LosOS Office (`.paper`, `.slides`)
+MDX and Markdown to sanitized HTML, for LosOS Office (`.paper`, `.slides`, `.tmplt`)
 and Notes (`.note`, `.md`). The same crate runs in three places: on the box,
 inside lososd's document plugin, which hands the HTML to Pandoc for an
 export; in the browser, as the `losos-mdx-wasm` package
@@ -65,7 +65,7 @@ break it.
 
 | Files | Flavour | `<` and `{` | Raw HTML |
 |---|---|---|---|
-| `.paper`, `.slides`, `.note`, `.mdx` | `Flavour::Mdx` | syntax | no; components instead |
+| `.paper`, `.slides`, `.tmplt`, `.note`, `.mdx` | `Flavour::Mdx` | syntax | no; components instead |
 | `.md`, `.markdown` | `Flavour::Md` | text | through the allowlist |
 
 Both read CommonMark, GFM (tables, task lists, strikethrough, footnotes,

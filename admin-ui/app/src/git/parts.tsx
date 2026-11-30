@@ -1,7 +1,8 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { BubbleChatIcon, Copy01Icon, Globe02Icon, LockIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { gp } from "./paths";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { BubbleChatIcon, Copy01Icon } from "@hugeicons/core-free-icons";
 import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +13,10 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { t as translate, type MessageKey } from "@/lib/i18n";
+import { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { chatToken, GitError, roomLink, type Branch, type Repo, type Visibility } from "./api";
+import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
 import { notFound, useFaces, useMe, useRepo } from "./store";
 
 /* Pieces every page of LosOS Git draws the same way. */
@@ -95,50 +95,11 @@ export function Person({
   );
 }
 
-const VISIBILITY: Record<Visibility, { icon: IconSvgElement; label: MessageKey; hint: MessageKey }> = {
-  private: { icon: LockIcon, label: "git.visibility.private", hint: "git.visibility.privateHint" },
-  internal: { icon: UserGroupIcon, label: "git.visibility.internal", hint: "git.visibility.internalHint" },
-  public: { icon: Globe02Icon, label: "git.visibility.public", hint: "git.visibility.publicHint" },
-};
-
-/** Who may read a repository, as a badge; `compact` is the icon alone. */
-export function VisibilityBadge({ visibility, compact = false }: { visibility: Visibility; compact?: boolean }) {
-  const t = useT();
-  const v = VISIBILITY[visibility];
-  return (
-    <Badge variant="outline" className={cn(compact && "px-1.5 py-0")} data-visibility={visibility} title={t(v.hint)}>
-      <HugeiconsIcon
-        icon={v.icon}
-        size={compact ? 11 : 12}
-        strokeWidth={1.5}
-        color="currentColor"
-        aria-hidden={compact ? undefined : true}
-        aria-label={compact ? t(v.label) : undefined}
-      />
-      {!compact && t(v.label)}
-    </Badge>
-  );
-}
-
-/** The three visibilities to pick from, with what the chosen one means. */
-export function VisibilityField({ value, onChange }: { value: Visibility; onChange: (v: Visibility) => void }) {
-  const t = useT();
-  const id = React.useId();
-  return (
-    <Field>
-      <FieldLabel id={`${id}-label`}>{t("git.visibility.label")}</FieldLabel>
-      <ToggleGroup variant="outline" value={value} onValueChange={(v) => onChange(v as Visibility)} aria-labelledby={`${id}-label`} data-visibility-field>
-        {(Object.keys(VISIBILITY) as Visibility[]).map((v) => (
-          <ToggleGroupItem key={v} value={v}>
-            <HugeiconsIcon icon={VISIBILITY[v].icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t(VISIBILITY[v].label)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <FieldDescription>{t(VISIBILITY[value].hint)}</FieldDescription>
-    </Field>
-  );
-}
+/* Visibility is shared with LosOS Wiki and LosOS Tag. The components live in
+ * components/visibility.tsx; the re-export keeps every Git caller importing
+ * from here, so Git keeps drawing the same badge and field as before. */
+import { VisibilityBadge } from "@/components/visibility";
+export { VisibilityBadge, VisibilityField, VISIBILITY, VISIBILITIES, type Visibility } from "@/components/visibility";
 
 /** owner / repo, who may read it, and the clone address. */
 export function RepoHeader({ repo, children }: { repo: Repo; children?: React.ReactNode }) {
@@ -149,11 +110,11 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
     <div className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <PageTitle className="flex min-w-0 items-center gap-1.5">
-          <Link to="/" className="truncate font-normal text-muted hover:text-ink">
+          <Link to={gp("/")} className="truncate font-normal text-muted hover:text-ink">
             {repo.owner.login}
           </Link>
           <span className="text-faint">/</span>
-          <Link to={`/${repo.owner.login}/${repo.name}`} className="truncate hover:underline">
+          <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
             {repo.name}
           </Link>
         </PageTitle>
@@ -269,7 +230,7 @@ export function NotFound() {
         <EmptyTitle>{t("git.notFound.title")}</EmptyTitle>
         <EmptyDescription>
           {owner === undefined ? t("git.notFound.body") : t("git.notFound.repo")}{" "}
-          <Link to="/" className="underline">
+          <Link to={gp("/")} className="underline">
             {t("git.nav.repos")}
           </Link>
         </EmptyDescription>

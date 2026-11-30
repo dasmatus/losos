@@ -88,7 +88,15 @@ einzelne überprüfen oder abmelden.
 - **Eine Direktnachricht:** Klick auf **Jemandem schreiben** und wähle eine
   Person. In der Liste stehen alle mit einem Konto bei LosOS Login auf dem
   Gerät und alle deine [Kontakte](contacts) mit einer Chat-Adresse. Der Knopf
-  **Chat** auf der Seite eines Kontakts öffnet dieselbe Unterhaltung.
+  **Chat** auf der Seite eines Kontakts öffnet dieselbe Unterhaltung. Der
+  Tag-Knopf neben einer Person in dieser Auswahl vergibt einen
+  [Tag](contacts#tags) in deinen Kontakten; ist sie noch nicht dort, wird sie
+  damit hinzugefügt.
+- **Ein Bot:** Klick auf **Neuer Bot** in der Auswahl **Jemandem schreiben**.
+  Der gleiche kompakte Dialog wie unter **Einstellungen > LosOS Tag** stellt
+  Name, Farbe, Maskottchen und Sichtbarkeit ein; nach dem Speichern steht der
+  Bot in dieser Auswahl als Beteiligter, dem du schreiben kannst. Sein Modell
+  wählst du danach in den Einstellungen.
 - **Ein Raum:** Klick auf **Neuer Raum**, gib ihm einen Namen und wähle, ob
   er auf dem Gerät öffentlich ist oder nur auf Einladung. Personen lädst du
   über die Kopfzeile des Raums ein.

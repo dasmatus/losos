@@ -20,6 +20,7 @@ import {
   probeApps,
   recallAvailability,
   rememberAvailability,
+  type AppId,
   type AppTileModel,
   type Availabilities,
 } from "@/lib/apps";
@@ -28,6 +29,7 @@ import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { setTvLayout } from "@/lib/tv";
 import { directionOf, nextFocus, type TvRect } from "@/tv/nav";
+import AppScreen from "./apps-view";
 
 /* The television.
  *
@@ -50,7 +52,8 @@ type Screen =
   | { id: "health" }
   | { id: "storage" }
   | { id: "signin" }
-  | { id: "desk" };
+  | { id: "desk" }
+  | { id: "app"; app: AppId };
 
 const HEALTH_PERIOD_MS = 60_000;
 
@@ -80,7 +83,10 @@ export default function TvView() {
   const actions = React.useRef({ back, goHome });
   actions.current = { back, goHome };
   useRemote(rootRef, actions);
-  useInitialFocus(rootRef, screen.id);
+  /* Going from one app to another is a screen change even though the union
+   * member is the same, so the focus effect needs the app id in its key. */
+  const focusKey = screen.id === "app" ? `app:${screen.app}` : screen.id;
+  useInitialFocus(rootRef, focusKey);
 
   const host =
     glance.settings?.hostName && glance.settings.hostName.length > 0
@@ -129,7 +135,7 @@ export default function TvView() {
           apps={apps}
           onHealth={() => push({ id: "health" })}
           onStorage={() => push(signedIn ? { id: "storage" } : { id: "signin" })}
-          onDesk={() => push({ id: "desk" })}
+          onApp={(app) => push({ id: "app", app })}
         />
       )}
       {screen.id === "health" && <HealthScreen t={t} health={health} />}
@@ -140,6 +146,7 @@ export default function TvView() {
       {screen.id === "desk" && (
         <DeskScreen t={t} signedIn={signedIn} onOpen={openDesk} onSignedOut={goHome} />
       )}
+      {screen.id === "app" && <AppScreen app={screen.app} signedIn={signedIn} />}
     </div>
   );
 }
@@ -153,7 +160,7 @@ function HomeScreen({
   apps,
   onHealth,
   onStorage,
-  onDesk,
+  onApp,
 }: {
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   health: Health;
@@ -163,7 +170,7 @@ function HomeScreen({
   apps: { tiles: readonly AppTileModel[]; pending: number };
   onHealth: () => void;
   onStorage: () => void;
-  onDesk: () => void;
+  onApp: (app: AppId) => void;
 }) {
   const share = used !== null && total !== null && total > 0 ? Math.round((used / total) * 100) : null;
   const storageName = !signedIn ? t("tv.signIn") : share !== null ? `${share}%` : t("tv.storage.unread");
@@ -200,35 +207,18 @@ function HomeScreen({
           {Array.from({ length: apps.pending }, (_, index) => (
             <div key={`pending-${String(index)}`} className="tv-tile tv-tile-pending" aria-hidden="true" />
           ))}
-          {apps.tiles.map((tile) =>
-            tile.leavesAdmin ? (
-              <a
-                key={tile.app.id}
-                className="tv-tile"
-                data-tv-item={`app-${tile.app.id}`}
-                href={tile.href}
-              >
-                <TileBody
-                  icon={
-                    <HugeiconsIcon icon={tile.app.icon} size={48} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  }
-                  name={t(tile.app.name)}
-                  note={tile.detail ?? t(tile.app.note)}
-                />
-              </a>
-            ) : (
-              <TileButton
-                key={tile.app.id}
-                id={`app-${tile.app.id}`}
-                icon={
-                  <HugeiconsIcon icon={tile.app.icon} size={48} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                }
-                name={t(tile.app.name)}
-                note={t(tile.app.note)}
-                onClick={onDesk}
-              />
-            ),
-          )}
+          {apps.tiles.map((tile) => (
+            <TileButton
+              key={tile.app.id}
+              id={`app-${tile.app.id}`}
+              icon={
+                <HugeiconsIcon icon={tile.app.icon} size={48} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              }
+              name={t(tile.app.name)}
+              note={tile.detail ?? t(tile.app.note)}
+              onClick={() => onApp(tile.app.id)}
+            />
+          ))}
         </div>
       </section>
     </div>
@@ -613,7 +603,7 @@ function useRemote(
   }, [rootRef, actions]);
 }
 
-function useInitialFocus(rootRef: React.RefObject<HTMLDivElement | null>, screenId: Screen["id"]) {
+function useInitialFocus(rootRef: React.RefObject<HTMLDivElement | null>, focusKey: string) {
   React.useEffect(() => {
     const root = rootRef.current;
     if (root === null) return;
@@ -621,7 +611,7 @@ function useInitialFocus(rootRef: React.RefObject<HTMLDivElement | null>, screen
       root.querySelector<HTMLElement>("[data-tv-initial]") ??
       root.querySelector<HTMLElement>("[data-tv-item]");
     initial?.focus({ preventScroll: true });
-  }, [rootRef, screenId]);
+  }, [rootRef, focusKey]);
 }
 
 function isBack(event: KeyboardEvent): boolean {

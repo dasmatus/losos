@@ -77,6 +77,8 @@ export default defineMessages({
   "chat.list.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "chat.list.rooms": { en: "Rooms", sk: "Miestnosti", de: "Räume" },
   "chat.list.newChat": { en: "Message someone", sk: "Napísať niekomu", de: "Jemandem schreiben" },
+  // The entry point in that picker to the shared New Bot dialog.
+  "chat.bots.new": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
   "chat.list.newRoom": { en: "New room", sk: "Nová miestnosť", de: "Neuer Raum" },
   "chat.list.join": { en: "Find rooms to join", sk: "Nájsť miestnosti", de: "Räume zum Beitreten finden" },
   "chat.list.noPeople": { en: "No conversations yet.", sk: "Zatiaľ žiadne konverzácie.", de: "Noch keine Unterhaltungen." },
@@ -120,6 +122,7 @@ export default defineMessages({
     sk: "Vymazať túto správu pre všetkých?",
     de: "Diese Nachricht für alle löschen?",
   },
+  "chat.thinking.trace": { en: "Thinking trace", sk: "Sledovanie uvažovania", de: "Denkspur" },
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {
