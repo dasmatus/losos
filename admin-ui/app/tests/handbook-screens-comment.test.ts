@@ -49,17 +49,17 @@ test("falls back without embeds when push refused", () => {
 
 test("records skipped platforms explicitly", () => {
   const body = buildPrScreenshotComment({
-    platform: "visionos",
+    platform: "apple",
     changed: [],
     skipped: true,
-    skipReason: "requires Apple visionOS tooling",
+    skipReason: "requires Apple native tooling",
     pushed: false,
     owner: "o",
     repo: "r",
     baseSha: "b",
     headSha: "h",
   });
-  expect(body).toContain("Skipped: requires Apple visionOS tooling");
+  expect(body).toContain("Skipped: requires Apple native tooling");
 });
 
 test("main PR body embeds changed images", () => {
