@@ -83,6 +83,12 @@ let
       ];
     }
     {
+      id = "sheets";
+      units = [
+        "losos-sheets.service"
+      ];
+    }
+    {
       id = "mail";
       units = [
         "losos-mail.service"

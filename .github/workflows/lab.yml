@@ -24,7 +24,9 @@ on:
       - "admin-ui/app/diagrams/**"
       - "admin-ui/app/src/lab/**"
       - "admin-ui/app/src/mdx/**"
+      - "admin-ui/app/src/sheets/**"
       - "backend/mdx/**"
+      - "backend/sheets-core/**"
       - "admin-ui/app/bun.lock"
       - ".github/workflows/lab.yml"
   pull_request:
@@ -33,7 +35,9 @@ on:
       - "admin-ui/app/diagrams/**"
       - "admin-ui/app/src/lab/**"
       - "admin-ui/app/src/mdx/**"
+      - "admin-ui/app/src/sheets/**"
       - "backend/mdx/**"
+      - "backend/sheets-core/**"
       - "admin-ui/app/bun.lock"
       - ".github/workflows/lab.yml"
   workflow_dispatch:

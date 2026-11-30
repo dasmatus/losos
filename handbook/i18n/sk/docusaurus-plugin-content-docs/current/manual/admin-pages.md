@@ -64,6 +64,7 @@ kdekoľvek mimo textového poľa. Nájde:
   „hostname“, v jazyku na obrazovke alebo v angličtine
 - aplikácie v LosOS Cloud a LosOS Git
 - súbory a priečinky v LosOS Cloud, podľa mena
+- LosOS Sheets a vaše zošity, podľa mena
 - repozitáre v LosOS Git
 - úlohy v LosOS Git, podľa slov alebo kľúča ako `BT-12`; keď nič
   nenapíšete, otvorené úlohy pridelené vám

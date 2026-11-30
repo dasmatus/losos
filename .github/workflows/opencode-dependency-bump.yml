@@ -284,7 +284,7 @@ jobs:
             elif ! (cd admin-ui/app \
                     && bun install --frozen-lockfile --ignore-scripts \
                     && bun run lab:core && bun run lab:virt && bun run mdx \
-                    && bun build.ts) >>"$log" 2>&1; then
+                    && bun run sheets && bun build.ts) >>"$log" 2>&1; then
               echo "   admin-ui lane red"
             else
               ok=true

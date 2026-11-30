@@ -96,7 +96,8 @@ vytvoria v priečinku, v ktorom ste, súbor Markdown s názvom *Dokument bez
 názvu* alebo *Prezentácia bez názvu* a otvoria ho v LosOS Office. Názov
 zmeníte kliknutím naň hore. Súbory Markdown sú vlastné LosOS, takže sa
 otvoria ako každý iný dokument, a každý súbor `.md` ponúka v
-ponuke pravého tlačidla **Otvoriť v LosOS Office**.
+ponuke pravého tlačidla **Otvoriť v LosOS Office**. **Nový zošit** v tej istej
+lište otvorí zošit v LosOS Sheets.
 
 Lišta nad textom má tlačidlo na všetko, čo Markdown vie zapísať, v podobe,
 ktorú čítajú GitHub aj Obsidian: nadpisy, tučné písmo, kurzívu,

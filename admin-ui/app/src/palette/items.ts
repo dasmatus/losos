@@ -3,6 +3,7 @@ import {
   BubbleChatIcon,
   BookOpen01Icon,
   ComputerIcon,
+  FileSpreadsheetIcon,
   Home01Icon,
   LanguageSquareIcon,
   Logout01Icon,
@@ -37,7 +38,7 @@ export type Target =
   | { kind: "href"; href: string; newTab?: boolean }
   | { kind: "run"; run: () => void };
 
-export type GroupId = "pins" | "pages" | "people" | "apps" | "files" | "repos" | "issues" | "text" | "install" | "actions";
+export type GroupId = "pins" | "pages" | "people" | "apps" | "files" | "workbooks" | "repos" | "issues" | "text" | "install" | "actions";
 
 export interface Item {
   /** Unique across the whole list; also the option's DOM id suffix. */
@@ -126,6 +127,16 @@ export function pageItems(): Item[] {
       target: { kind: "route", to: paneHref(pane.id) },
     });
   }
+  // Sheets has no sidebar row: the palette is its page-level way in.
+  items.push({
+    id: "page-sheets",
+    group: "pages",
+    title: t("sheets.title"),
+    detail: t("sheets.summary"),
+    icon: FileSpreadsheetIcon,
+    words: `${template("sheets.title", undefined, "en")} spreadsheet workbook grid sql table`,
+    target: { kind: "route", to: "/sheets" },
+  });
   if (canUse("lab")) items.push({
     id: "page-lab",
     group: "pages",

@@ -88,6 +88,10 @@ losos-names = { path = "plugins/names" }
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
 # plugin, so the page and its sidebar look alike while lososd is down.
 losos-page = { path = "plugins/page" }
+# LosOS Sheets: the MDX renderer is shared with Office and Notes (one
+# sanitizer), and the formula grammar is shared with the browser's wasm.
+losos-mdx = { path = "mdx" }
+losos-sheets-core = { path = "sheets-core" }
 # The log reader's redaction (src/logs/redact.rs). Already in the lock
 # file through other crates.
 regex = "1"
@@ -274,6 +278,10 @@ path = "src/bin/losos-logs.rs"
 [[bin]]
 name = "losos-mcp"
 path = "src/bin/losos-mcp.rs"
+
+[[bin]]
+name = "losos-sheets"
+path = "src/bin/losos-sheets.rs"
 
 # Test builds carry line tables alone: backtraces keep their file:line for
 # the daemon tests' panics, but full debug info was making every

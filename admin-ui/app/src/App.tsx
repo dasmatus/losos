@@ -77,6 +77,8 @@ const PageEditorDock = React.lazy(() =>
 /* Documents (losos.office.folder) and the editor, on boxes that edit a
  * folder of documents. */
 const Office = React.lazy(() => import("@/screens/Office"));
+/* LosOS Sheets: the CSR grid/SQL page (src/screens/Sheets.tsx). */
+const Sheets = React.lazy(() => import("@/screens/Sheets"));
 const AppScreen = React.lazy(() => import("@/apps/screens").then((m) => ({ default: m.AppScreen })));
 const AppEditorScreen = React.lazy(() =>
   import("@/apps/screens").then((m) => ({ default: m.AppEditorScreen })),
@@ -447,6 +449,7 @@ function Shell() {
             <Route path="/machines" element={<SettingsRoute pane="machines" />} />
             <Route path="/apps" element={<SettingsRoute pane="apps" />} />
             <Route path="/office" element={<Office hash={location.hash} />} />
+            <Route path="/sheets" element={<Sheets />} />
             <Route path="/apps/new" element={<AppEditorScreen />} />
             <Route path="/apps/:id" element={<AppScreen />} />
             <Route path="/apps/:id/edit" element={<AppEditorScreen />} />

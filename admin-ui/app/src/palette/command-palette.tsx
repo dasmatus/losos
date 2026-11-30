@@ -6,6 +6,7 @@ import {
   CodeIcon,
   File01Icon,
   FileSearchIcon,
+  FileSpreadsheetIcon,
   Folder01Icon,
   PackageIcon,
   Search01Icon,
@@ -35,6 +36,7 @@ import {
   searchGitText,
   searchIssues,
   searchRepos,
+  searchWorkbooks,
   useRemote,
   type Remote,
 } from "./sources";
@@ -70,6 +72,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
   people: "palette.group.people",
   apps: "palette.group.apps",
   files: "palette.group.files",
+  workbooks: "palette.group.workbooks",
   repos: "palette.group.repos",
   issues: "palette.group.issues",
   text: "palette.group.text",
@@ -78,7 +81,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, repos: 6, issues: 6, text: 8, install: 5, actions: 8 };
+const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, install: 5, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
@@ -151,6 +154,7 @@ function PaletteBody({ initial }: { initial: string }) {
   const typed = query.trim().length > 0;
 
   const files = useRemote(true, query, 2, searchFiles);
+  const workbooks = useRemote(true, query, 2, searchWorkbooks);
   const repos = useRemote(true, query, 0, searchRepos);
   const issues = useRemote(true, query, 0, searchIssues);
   const install = useRemote(true, query, 2, searchApps);
@@ -239,6 +243,21 @@ function PaletteBody({ initial }: { initial: string }) {
       signIn: "palette.files.signIn",
       notUp: "palette.files.notUp",
       failed: "palette.files.failed",
+    }, t),
+  );
+  push(
+    "workbooks",
+    remoteItems(workbooks, query, (book) => ({
+      id: `workbook-${book.id}`,
+      group: "workbooks",
+      title: book.name,
+      detail: t("sheets.title"),
+      icon: FileSpreadsheetIcon,
+      target: { kind: "route", to: `/sheets?workbook=${encodeURIComponent(book.id)}` },
+    })),
+    remoteNote(workbooks, {
+      busy: "palette.workbooks.looking",
+      failed: "palette.workbooks.failed",
     }, t),
   );
   push(

@@ -97,6 +97,9 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  *     Calendar
  *     plan.pdf
  *
+ * LosOS Sheets has no entry here: a workbook is made in LosOS Cloud's files
+ * bar, beside New document and New presentation, and opens at /sheets.
+ *
  * The pins are the owner's, kept on the box (lib/pins.ts); each opens in
  * its own app, and the pencil opens the dialog that adds, orders and
  * removes them (components/pins-dialog.tsx). The palette finds them too.

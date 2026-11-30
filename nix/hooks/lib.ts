@@ -516,9 +516,10 @@ export function hookBun(args: string[]): Promise<number> {
 // ── The WebAssembly packages the admin UI typechecks against ─────────────
 
 // The WebAssembly packages admin-ui/app imports and git ignores: Diagrams'
-// three (src/lab/{core,virt,render}-pkg) and losos-mdx (src/mdx/pkg). tsc
-// needs them, so a checkout without one gets the package the flake builds
-// (`bun run lab:<name>` and `bun run mdx` would need cargo for wasm32 and
+// three (src/lab/{core,virt,render}-pkg), losos-mdx (src/mdx/pkg) and the
+// Sheets formula engine (src/sheets/pkg). tsc needs them, so a checkout
+// without one gets the package the flake builds
+// (`bun run lab:<name>`, `bun run mdx` and `bun run sheets` would need cargo for wasm32 and
 // the pinned wasm-bindgen). A copy made here names its store path in
 // .losos-hooks-out and is replaced once the crate builds to another one,
 // since a stale package fails tsc on whatever the crate added since. One
@@ -528,6 +529,7 @@ const wasmPkgs: Array<[string, string]> = [
   ["src/lab/virt-pkg", "losos-lab-virt"],
   ["src/lab/render-pkg", "losos-lab-render"],
   ["src/mdx/pkg", "losos-mdx-wasm"],
+  ["src/sheets/pkg", "losos-sheets-wasm"],
 ];
 
 export async function hookWasmPkgs(): Promise<number> {
