@@ -3335,7 +3335,7 @@ fn office_want(
             if host != server {
                 return true;
             }
-            locals.as_ref().map_or(true, |names| names.contains(local))
+            locals.as_ref().is_none_or(|names| names.contains(local))
         })
         .cloned()
         .collect()

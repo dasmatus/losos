@@ -805,7 +805,7 @@ impl Chat {
             crate::office_rooms::OFFICE_BOT,
             crate::office_rooms::OFFICE_BOT_NAME,
         )?;
-        let mut invited = vec![bot];
+        let mut invited = vec![bot.clone()];
         invited.extend(
             invite
                 .iter()
