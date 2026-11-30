@@ -91,6 +91,7 @@ pub mod sections;
 pub mod setup;
 pub mod signin;
 pub mod site;
+pub mod store;
 pub mod supervisor;
 pub mod tag;
 pub mod textsearch;

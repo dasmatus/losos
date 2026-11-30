@@ -394,125 +394,667 @@ let
         archive = webuiImage;
       }
     ];
+  # ── The app store ───────────────────────────────────────────────────────
+  # lososd writes `store.json` and one `installed/<id>.json` per install.
+  # This unit (a systemd path unit watches the directory too) turns each
+  # MCP and each Docker Hub service into its OWN rootless .container file,
+  # using the same jq generator and the same rootless [Service] stub the
+  # installed apps use. Every field of a record is revalidated by the sync
+  # script: a record is data, never a unit directive.
+  storeCfg = config.losos.store;
+  storeUid = config.users.users.notshared.uid;
+  storeSync = pkgs.writeShellScriptBin "losos-store-sync" ''
+    # losos-store-sync, inline here so every external command is an absolute
+    # store path (no assembled PATH) and this box's paths and limits are
+    # interpolated straight into the script. Nothing is derived from the
+    # network.
+    #
+    # The records under the store state dir are DATA, not code. Every field that
+    # reaches a unit is revalidated here; a record an unprivileged account could
+    # edit is refused outright, and this root-run unit is the only writer of the
+    # credentials directory.
+
+    set -euo pipefail
+
+    state="''${LOSOS_STORE_DIR:-${storeCfg.stateDir}}"
+    qdir="''${LOSOS_STORE_QUADLET_DIR:-${storeCfg.quadletDir}}"
+    dry="''${LOSOS_STORE_DRY_RUN:-0}"
+    trustUid="''${LOSOS_STORE_TRUST_UID:-0}"
+    uid="${toString storeUid}"
+    user="notshared"
+    group="notshared"
+    dataDir="''${LOSOS_STORE_DATA_DIR:-${storeCfg.dataDir}}"
+    runtimeDir="/run/user/$uid"
+    registries="${lib.concatStringsSep " " storeCfg.allowedRegistries}"
+    mcpFrom="${toString storeCfg.mcpPorts.from}"
+    mcpTo="${toString storeCfg.mcpPorts.to}"
+    appsFrom="${toString config.losos.apps.ports.from}"
+    appsTo="${toString config.losos.apps.ports.to}"
+    socat="${pkgs.socat}/bin/socat"
+    traefikDir="''${LOSOS_STORE_TRAEFIK_DIR:-${config.lososInternal.apps.traefikDir}}"
+
+    tmp=$( ${pkgs.coreutils}/bin/mktemp -d)
+    trap '${pkgs.coreutils}/bin/rm -rf "$tmp"' EXIT
+    log() { printf 'losos-store-sync: %s\n' "$*" >&2; }
+
+    # A record is trusted only while root owns it and neither its group nor
+    # anybody else can write it. This is the line an unprivileged install cannot
+    # cross: a file in a world-writable directory never becomes a root-started
+    # unit, whatever it says.
+    trusted() {
+      local path="$1" owner mode
+      if [[ ! -e "$path" || -L "$path" ]]; then
+        log "refusing $path: missing or a symlink"
+        return 1
+      fi
+      owner=$( ${pkgs.coreutils}/bin/stat -c %u "$path")
+      mode=$( ${pkgs.coreutils}/bin/stat -c %a "$path")
+      if [[ "$owner" != "$trustUid" ]]; then
+        log "refusing $path: owned by uid $owner, not uid $trustUid"
+        return 1
+      fi
+      if (( (8#$mode & 022) != 0 )); then
+        log "refusing $path: mode $mode is group/other writable"
+        return 1
+      fi
+    }
+
+    ${pkgs.coreutils}/bin/mkdir -p "$qdir" "$state/credentials" "$state/mcp" "$state/services" "$state/launchers"
+    registriesJson=$( ${pkgs.jq}/bin/jq -nc --arg r "$registries" '$r | split(" ") | map(select(. != ""))')
+
+    # The ids come from every shape lososd may write: `store.json` with an
+    # `installed` array, the registry's `installed.json` with `items`, and one
+    # file per install under `installed/`. The per-install file is always the
+    # source of the record's contents.
+    ids=""
+    if [[ -e "$state/store.json" ]]; then
+      trusted "$state" || exit 0
+      trusted "$state/installed" || exit 0
+      trusted "$state/store.json" || exit 0
+      ids=$( ${pkgs.jq}/bin/jq -r '(.installed // []) | .[] | (.id // .) | tostring' "$state/store.json" 2>/dev/null) || {
+        log "store.json is not valid JSON; nothing is generated"
+        exit 0
+      }
+    fi
+    if [[ -e "$state/installed.json" ]] && trusted "$state/installed.json"; then
+      ids="$ids
+    $( ${pkgs.jq}/bin/jq -r '((.items // .) | .[]) | (.id // .itemId // .) | tostring' "$state/installed.json" 2>/dev/null || ${pkgs.coreutils}/bin/true)"
+    fi
+    if [[ -d "$state/installed" ]]; then
+      ids="$ids
+    $( ${pkgs.findutils}/bin/find "$state/installed" -maxdepth 1 -type f -name '*.json' -printf '%f\n' | ${pkgs.gnused}/bin/sed 's/\.json$//')"
+    fi
+    ids=$(printf '%s\n' "$ids" | ${pkgs.gnused}/bin/sed '/^$/d' | ${pkgs.coreutils}/bin/sort -u)
+
+    expected=()
+    for id in $ids; do
+      # Never use a record name as a path or a unit name before it is clean.
+      [[ "$id" =~ ^[a-z0-9][a-z0-9_-]{0,47}$ ]] || {
+        log "refusing id $id: not a store id"
+        continue
+      }
+      record="$state/installed/$id.json"
+      trusted "$record" || continue
+
+      # One jq program decides whether the record may run at all. It returns a
+      # normalised object; everything else in the record is discarded. In
+      # particular none of the fields that could ask for root, a capability, a
+      # device, a host path or a cluster token is copied into the output.
+      if ! ${pkgs.jq}/bin/jq -e --arg id "$id" --argjson registries "$registriesJson" \
+        --argjson mcpFrom "$mcpFrom" --argjson mcpTo "$mcpTo" \
+        --argjson appsFrom "$appsFrom" --argjson appsTo "$appsTo" \
+        --arg npm "${storeCfg.mcpRuntimes.npm}" --arg pip "${storeCfg.mcpRuntimes.pip}" --arg cargo "${storeCfg.mcpRuntimes.cargo}" '
+        def refok:
+          split("/") as $parts | $parts[0] as $host
+          | (test("^[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,64})?(@sha256:[0-9a-f]{64})?$")
+             and (contains("//") | not) and (contains("..") | not)
+             and (if (($parts | length) > 1) and ($host | test("[.:]"))
+                  then ($registries | index($host)) != null else true end));
+        def npmeok: test("^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9._+-]+)?$");
+        def pipeok: test("^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$");
+        def cargook: test("^[a-z0-9][a-z0-9_-]{0,63}(@[A-Za-z0-9._+-]+)?$");
+        . as $r
+        | if ($r | type) != "object" then error("not an object") else . end
+        | if ($r.id | type) != "string" or ($r.id | test("^[a-z0-9][a-z0-9_-]{0,47}$") | not) or $r.id != $id
+          then error("bad id") else . end
+        | if any($r | keys[]; test("^(privileged|cap_add|capAdd|cap_drop|devices|device|pid|ipc|network_mode|networkMode|volumes|volume|binds|tmpfs|user|runAs|uid|gid|userns|userns_mode|security_opt|securityOpt|cgroup|restart_policy|secrets|env_file|podman_args|PodmanArgs|entrypoint)$"))
+          then error("the record asks for a privilege or a mount of its own") else . end
+        | if ($r.kind | IN("mcp", "service") | not) then error("bad kind") else . end
+        | if ($r.name | type) != "string" or ($r.name | test("^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$") | not)
+          then error("bad name") else . end
+        | if ($r.target | IN("assistant", "box") | not) then error("bad target") else . end
+        | if ($r.source | IN("npm", "pip", "cargo", "oci", "dockerhub") | not) then error("bad source") else . end
+        | if ($r.kind == "mcp" and ($r.source | IN("npm", "pip", "cargo", "oci") | not))
+          or ($r.kind == "service" and ($r.source | IN("dockerhub", "oci") | not))
+          then error("source does not match kind") else . end
+        | if ($r.installRef | type) != "string" then error("bad installRef") else . end
+        | if (($r.source == "oci" or $r.source == "dockerhub") and ($r.installRef | refok | not))
+          then error("installRef is not an allowlisted OCI ref") else . end
+        | if ($r.source == "npm" and ($r.installRef | npmeok | not))
+          then error("installRef is not an npm package") else . end
+        | if ($r.source == "pip" and ($r.installRef | pipeok | not))
+          then error("installRef is not a pip package") else . end
+        | if ($r.source == "cargo" and ($r.installRef | cargook | not))
+          then error("installRef is not a cargo crate") else . end
+        | if ($r.assistantSlug != null and (
+              ($r.assistantSlug | type) != "string"
+              or ($r.assistantSlug | test("^[a-z0-9][a-z0-9-]{0,39}$") | not)))
+          then error("bad assistantSlug") else . end
+        | ($r.values // {}) as $v
+        | if ($v | type) != "object" then error("values must be an object") else . end
+        | if any($v | keys[];
+                 (test("^[A-Za-z_][A-Za-z0-9_]*$") | not)
+                 or test("(KUBECONFIG|KUBE_|CREDENTIAL|SERVICE_ACCOUNT|SA_TOKEN|RANCHER|DOCKER_CONFIG|SSH_AUTH|GPG_)"))
+          then error("a value names a cluster credential or is not an env name") else . end
+        | if any($v | to_entries[] | select(.key | IN("transport", "command", "port", "frontPort") | not);
+                 (.value | type | IN("string", "number", "boolean") | not)
+                 or ((.value | tostring | length) > 4096)
+                 or (.value | tostring | test("\\n|\\r|\\t"))
+                 or (.value | tostring | contains("\""))
+                 or (.value | tostring | contains("\\")))
+          then error("values must be short single-line scalars") else . end
+        | ($v.transport // $r.transport // (if $v.port then "http" else "stdio" end)) as $transport
+        | if ($transport | IN("stdio", "http") | not) then error("bad transport") else . end
+        | if ($v.port != null and ($v.port | type) != "number")
+          or ($v.frontPort != null and ($v.frontPort | type) != "number")
+          then error("ports must be numbers") else . end
+        | if ($r.kind == "mcp" and $transport == "http" and $v.port != null
+               and ($v.port < $mcpFrom or $v.port > $mcpTo))
+          then error("MCP port is outside losos.store.mcpPorts") else . end
+        | if ($r.kind == "service" and $v.frontPort != null
+               and ($v.frontPort < $appsFrom or $v.frontPort > $appsTo))
+          then error("service port is outside losos.apps.ports") else . end
+        | ($v.command // []) as $cmd
+        | if ($cmd | type) != "array"
+          or any($cmd[]; (type != "string") or (test("^[A-Za-z0-9_./@:=%+,-]{1,256}$") | not))
+          then error("command must be simple shell words") else . end
+        | if any($cmd[]; test("(?i)(token=|password=|passwd=|secret=|api_key=|apikey=|--token|--password|--api-key|bearer_|private_key=)"))
+          then error("a command carries a secret; put it in values, which is loaded as a credential") else . end
+        | {
+            id: $r.id,
+            kind: $r.kind,
+            name: $r.name,
+            source: $r.source,
+            installRef: $r.installRef,
+            target: $r.target,
+            assistantSlug: $r.assistantSlug,
+            transport: $transport,
+            command: $cmd,
+            port: $v.port,
+            frontPort: $v.frontPort,
+            image: (if $r.source == "npm" then $npm
+                    elif $r.source == "pip" then $pip
+                    elif $r.source == "cargo" then $cargo
+                    else $r.installRef end),
+            env: ($v | del(.transport, .command, .port, .frontPort)),
+          }
+      ' "$record" > "$tmp/$id.json" 2> "$tmp/$id.err"; then
+        log "refusing $id: $( ${pkgs.coreutils}/bin/tail -n 1 "$tmp/$id.err")"
+        continue
+      fi
+
+      kind=$( ${pkgs.jq}/bin/jq -r .kind "$tmp/$id.json")
+      unit="losos-store-$kind-$id"
+      expected+=("$unit.container")
+      envDir="$state/credentials/$id"
+      envFile="$envDir/env"
+      launcherDir="$state/launchers/$id"
+      manifestDir="$state/mcp"
+      [[ "$kind" == "service" ]] && manifestDir="$state/services"
+      ${pkgs.coreutils}/bin/mkdir -p "$envDir" "$launcherDir" "$manifestDir"
+      ${pkgs.coreutils}/bin/chmod 0700 "$envDir"
+
+      # Secrets go here, never into a unit file. systemd's LoadCredential puts
+      # this file in the unit's own credential directory, and Podman reads it as
+      # an env file there.
+      ${pkgs.jq}/bin/jq -r '.env | to_entries[] | "\(.key)=\(.value | tostring)"' "$tmp/$id.json" > "$envFile.tmp"
+      ${pkgs.coreutils}/bin/chmod 0600 "$envFile.tmp"
+      ${pkgs.coreutils}/bin/mv -f "$envFile.tmp" "$envFile"
+
+      # The data volume is this install's own folder under the unprivileged
+      # account's persisted data domain; no record can name a host path.
+      if [[ "$dry" == 1 ]]; then
+        ${pkgs.coreutils}/bin/install -d -m 0700 "$dataDir/$id"
+      else
+        ${pkgs.coreutils}/bin/install -d -o "$user" -g "$group" -m 0700 "$dataDir/$id"
+      fi
+      if [[ "$kind" == "mcp" && "$dry" != 1 ]]; then
+        ${pkgs.coreutils}/bin/install -d -o "$user" -g "$group" -m 0700 "$runtimeDir/losos-store/$id"
+      fi
+
+      # Entry script: npm exec, pip --user, cargo install, or the OCI command.
+      # Every argument is shell-quoted by jq, so a record cannot smuggle a
+      # command into the script.
+      entry=""
+      if [[ "$kind" == "mcp" && $( ${pkgs.jq}/bin/jq -r .source "$tmp/$id.json") != "oci" ]]; then
+        {
+          # This is the launcher's own shell, not ours.
+          # shellcheck disable=SC2016
+          printf '#!/bin/sh\nset -eu\nexport HOME=/home/mcp\nexport PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"\n'
+          # The launcher expands its own $HOME; shellcheck must not read ours.
+          # shellcheck disable=SC2016
+          case $( ${pkgs.jq}/bin/jq -r .source "$tmp/$id.json") in
+            npm) printf 'npm exec --yes --package=%s --\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
+            pip) printf 'python -m pip install --no-cache-dir --user %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
+            cargo) printf 'cargo install --locked --root "$HOME/.cargo" %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
+          esac
+          if [[ $( ${pkgs.jq}/bin/jq -r '.command | length' "$tmp/$id.json") -gt 0 ]]; then
+            printf 'exec %s\n' "$( ${pkgs.jq}/bin/jq -r '.command | map(@sh) | join(" ")' "$tmp/$id.json")"
+          else
+            printf 'exec %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | sub("^@[^/]+/"; "") | sub("@[^@]*$"; "") | @sh' "$tmp/$id.json")"
+          fi
+        } > "$launcherDir/entry.sh.tmp"
+        ${pkgs.coreutils}/bin/chmod 0644 "$launcherDir/entry.sh.tmp"
+        ${pkgs.coreutils}/bin/mv -f "$launcherDir/entry.sh.tmp" "$launcherDir/entry.sh"
+        entry=/entry/entry.sh
+      elif [[ "$kind" == "mcp" && $( ${pkgs.jq}/bin/jq -r '.command | length' "$tmp/$id.json") -gt 0 ]]; then
+        {
+          printf '#!/bin/sh\nexec %s\n' "$( ${pkgs.jq}/bin/jq -r '.command | map(@sh) | join(" ")' "$tmp/$id.json")"
+        } > "$launcherDir/entry.sh.tmp"
+        ${pkgs.coreutils}/bin/chmod 0644 "$launcherDir/entry.sh.tmp"
+        ${pkgs.coreutils}/bin/mv -f "$launcherDir/entry.sh.tmp" "$launcherDir/entry.sh"
+        entry=/entry/entry.sh
+      fi
+
+      # A stdio MCP is reached through a Unix socket: socat bridges the
+      # container's stdio to it. The backend's stdio registry entry can name
+      # this same socat binary with `UNIX-CONNECT` as a literal argument.
+      socket=""
+      if [[ "$kind" == "mcp" && $( ${pkgs.jq}/bin/jq -r .transport "$tmp/$id.json") == "stdio" ]]; then
+        socket="$runtimeDir/losos-store/$id/mcp.sock"
+        printf '#!/bin/sh\nexec %s UNIX-LISTEN:/socket/mcp.sock,fork,reuseaddr EXEC:%s\n' "$socat" "$entry" \
+          > "$launcherDir/stdio.sh.tmp"
+        ${pkgs.coreutils}/bin/chmod 0644 "$launcherDir/stdio.sh.tmp"
+        ${pkgs.coreutils}/bin/mv -f "$launcherDir/stdio.sh.tmp" "$launcherDir/stdio.sh"
+        entry=/entry/stdio.sh
+      fi
+
+      # One shaped Compose service per install, rendered by the SAME jq
+      # generator the installed apps use. No record can add a key here: the
+      # hardening fields are literals of this script.
+      ${pkgs.jq}/bin/jq -c --arg id "$id" --arg kind "$kind" --arg entry "$entry" --arg uid "$uid" \
+        --arg dataDir "$dataDir" --arg launcherDir "$launcherDir" --arg socat "$socat" \
+        --arg socketDir "$runtimeDir/losos-store/$id" '
+        . as $r
+        | {
+            image: $r.image,
+            user: "\($uid):\($uid)",
+            network_mode: "host",
+            userns_mode: "keep-id",
+            cap_drop: ["ALL"],
+            security_opt: ["no-new-privileges"],
+            command: (if $entry == "" then $r.command else [$entry] end),
+            environment: ({
+              LOSOS_STORE_ID: $r.id,
+              LOSOS_STORE_KIND: $r.kind,
+              HOME: (if $r.kind == "mcp" then "/home/mcp" else "/data" end),
+              PATH: "/usr/local/bin:/usr/bin:/bin"
+            } + (if $r.port != null then { PORT: ($r.port | tostring) } else {} end)),
+            env_file: ["%d/store-values.env"],
+            labels: {
+              "losos.store.id": $r.id,
+              "losos.store.kind": $r.kind
+            },
+            volumes: ([{
+              type: "bind",
+              source: "\($dataDir)/\($r.id)",
+              target: (if $r.kind == "mcp" then "/home/mcp" else "/data" end)
+            }]
+              + (if $entry != "" then [{
+                  type: "bind", source: $launcherDir, target: "/entry", read_only: true
+                }] else [] end)
+              + (if $socketDir != "" and ($r.kind == "mcp") and ($r.transport == "stdio") then [{
+                  type: "bind", source: $socketDir, target: "/socket"
+                }, {
+                  type: "bind", source: $socat, target: $socat, read_only: true
+                }] else [] end))
+          }
+      ' "$tmp/$id.json" > "$tmp/$id.compose.json"
+
+      ${pkgs.jq}/bin/jq -r --arg appPrefix losos-store --arg release "$kind" --arg name "$id" \
+        -f ${config.lososInternal.apps.quadletGenerator} "$tmp/$id.compose.json" > "$tmp/$unit.container"
+      {
+        printf '[Unit]\nDescription=LosOS store %s %s\nAfter=network-online.target\nWants=network-online.target\n' "$kind" "$id"
+        ${pkgs.coreutils}/bin/cat ${config.lososInternal.apps.quadletService}
+        printf 'LoadCredential=store-values.env:%s\n' "$envFile"
+        printf '[Install]\nWantedBy=losos-store-quadlets.target\n'
+      } >> "$tmp/$unit.container"
+      ${pkgs.coreutils}/bin/mv -f "$tmp/$unit.container" "$qdir/$unit.container"
+
+      # Discovery manifest: no values, no secrets. `registry` is shaped exactly
+      # as backend/src/tag/mcps.rs::McpEntry expects, so the other worker can
+      # read one file per install instead of parsing a unit.
+      ${pkgs.jq}/bin/jq -c --arg unit "$unit.service" --arg container "$unit" --arg slug "$(printf '%s' "$id" | ${pkgs.coreutils}/bin/tr '_' '-')" \
+        --arg socket "$socket" --arg socat "$socat" \
+        '{
+          id, name, kind, target, assistantSlug, transport,
+          unit: $unit, container: $container,
+          endpoint: (if .transport == "stdio" then "unix:\($socket)"
+                     else "http://127.0.0.1:\(.port)" end),
+          registry: {
+            slug: $slug, display: .name, enabled: true, owner: "everyone",
+            transport: (if .transport == "stdio" then {
+              type: "stdio", command: $socat,
+              args: ["-", "UNIX-CONNECT:\($socket)"]
+            } else { type: "http", url: "http://127.0.0.1:\(.port)" } end)
+          }
+        }' "$tmp/$id.json" > "$tmp/$id.manifest.tmp"
+      ${pkgs.coreutils}/bin/chmod 0644 "$tmp/$id.manifest.tmp"
+      ${pkgs.coreutils}/bin/mv -f "$tmp/$id.manifest.tmp" "$manifestDir/$id.json"
+
+      # A service's LAN port is opened the way an app's is: a Traefik route file
+      # behind the same lan-only middleware, on a port of the apps' range.
+      if [[ "$kind" == "service" ]]; then
+        front=$( ${pkgs.jq}/bin/jq -r '.frontPort // empty' "$tmp/$id.json")
+        port=$( ${pkgs.jq}/bin/jq -r '.port // empty' "$tmp/$id.json")
+        route="$traefikDir/losos-store-$id.yml"
+        if [[ -n "$front" && -n "$port" ]]; then
+          ${pkgs.jq}/bin/jq -n --arg name "losos-store-$id" --arg ep "port-$front" --arg url "http://127.0.0.1:$port" '{
+            http: {
+              routers: { ($name): {
+                entryPoints: [$ep], rule: "PathPrefix(`/`)",
+                middlewares: ["lan-only@file"], service: $name
+              } },
+              services: { ($name): { loadBalancer: { servers: [{ url: $url }] } } }
+            }
+          }' > "$route.tmp"
+          ${pkgs.coreutils}/bin/chmod 0644 "$route.tmp"
+          ${pkgs.coreutils}/bin/mv -f "$route.tmp" "$route"
+        else
+          ${pkgs.coreutils}/bin/rm -f "$route"
+        fi
+      fi
+    done
+
+    # Anything whose record went away loses its unit, its credentials and its
+    # manifest. A removed unit is stopped before its file is unlinked.
+    for f in "$qdir"/*.container; do
+      [[ -e "$f" ]] || continue
+      base=$( ${pkgs.coreutils}/bin/basename "$f" .container)
+      if ! printf '%s\n' "''${expected[@]}" | ${pkgs.gnugrep}/bin/grep -Fxq "$base.container"; then
+        if [[ "$dry" != 1 ]]; then
+          ${config.systemd.package}/bin/systemctl stop "$base.service" >/dev/null 2>&1 || ${pkgs.coreutils}/bin/true
+        fi
+        ${pkgs.coreutils}/bin/rm -f "$f"
+        id=''${base#losos-store-mcp-}
+        id=''${id#losos-store-service-}
+        ${pkgs.coreutils}/bin/rm -rf "$state/credentials/$id" "$state/launchers/$id" \
+          "$state/mcp/$id.json" "$state/services/$id.json" \
+          "$traefikDir/losos-store-$id.yml"
+      fi
+    done
+
+    if [[ "$dry" != 1 ]]; then
+      ${config.systemd.package}/bin/systemctl daemon-reload
+      for unit in "''${expected[@]}"; do
+        ${config.systemd.package}/bin/systemctl restart "''${unit%.container}.service"
+      done
+    fi
+    printf 'losos-store-sync: %s unit(s) generated\n' "''${#expected[@]}"
+
+  '';
+
+  storeRefuse = ip: ''
+    ip${ip}tables -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true
+    ip${ip}tables -w -I INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset
+  '';
+
 in
 {
-  config = lib.mkIf cfg.enable {
-    # The quadlet generator rides in the podman package (systemd.packages,
-    # the NixOS Podman module's): every daemon-reload turns the .container
-    # files into units.
-    virtualisation.podman.enable = true;
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      # The quadlet generator rides in the podman package (systemd.packages,
+      # the NixOS Podman module's): every daemon-reload turns the .container
+      # files into units.
+      virtualisation.podman.enable = true;
 
-    # The account: linger (a user manager from boot, without a login) and
-    # a range of sub-ids of its own for the user namespace.
-    users.users.${cfg.user} = {
-      linger = true;
-      subUidRanges = [
-        {
-          startUid = subIdBase.${cfg.user};
-          count = 65536;
-        }
+      # The account: linger (a user manager from boot, without a login) and
+      # a range of sub-ids of its own for the user namespace.
+      users.users.${cfg.user} = {
+        linger = true;
+        subUidRanges = [
+          {
+            startUid = subIdBase.${cfg.user};
+            count = 65536;
+          }
+        ];
+        subGidRanges = [
+          {
+            startGid = subIdBase.${cfg.user};
+            count = 65536;
+          }
+        ];
+      };
+
+      # The account's store and state directories, owned by it.
+      systemd.tmpfiles.rules = [
+        "d ${podmanHome} 0700 ${cfg.user} ${cfg.user} -"
+        "d ${podmanHome}/storage 0700 ${cfg.user} ${cfg.user} -"
+        "d /var/lib/losos-quadlets 0755 root root -"
+        "d /var/lib/losos-quadlets/loaded 0755 root root -"
       ];
-      subGidRanges = [
+
+      lososInternal.quadlets.units = lib.mkMerge (
+        (map (i: { ${i.unit} = "LosOS Login"; }) autheliaInstances)
+        ++ (lib.optionals uiConverted [
+          {
+            losos-webui = "Admin pages";
+          }
+        ])
+      );
+
+      systemd.services = lib.mkMerge [
         {
-          startGid = subIdBase.${cfg.user};
-          count = 65536;
-        }
-      ];
-    };
-
-    # The account's store and state directories, owned by it.
-    systemd.tmpfiles.rules = [
-      "d ${podmanHome} 0700 ${cfg.user} ${cfg.user} -"
-      "d ${podmanHome}/storage 0700 ${cfg.user} ${cfg.user} -"
-      "d /var/lib/losos-quadlets 0755 root root -"
-      "d /var/lib/losos-quadlets/loaded 0755 root root -"
-    ];
-
-    lososInternal.quadlets.units = lib.mkMerge (
-      (map (i: { ${i.unit} = "LosOS Login"; }) autheliaInstances)
-      ++ (lib.optionals uiConverted [
-        {
-          losos-webui = "Admin pages";
-        }
-      ])
-    );
-
-    systemd.services = lib.mkMerge [
-      {
-        # What the account must own before anything starts: the images in
-        # its store (as the account itself — the store is rootless's), and
-        # the state directories of every converted service (the container
-        # writes what its settings name, so the files it leaves are the
-        # account's, not root's).
-        losos-quadlet-prepare = {
-          description = "Prepare the quadlets' Podman store and state";
-          wantedBy = [ "multi-user.target" ];
-          before =
-            map (i: "${i.unit}.service") autheliaInstances
-            ++ lib.optionals uiConverted [ "losos-webui.service" ];
-          wants = [ "user@${toString sideUid}.service" ];
-          after = [ "user@${toString sideUid}.service" ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
+          # What the account must own before anything starts: the images in
+          # its store (as the account itself — the store is rootless's), and
+          # the state directories of every converted service (the container
+          # writes what its settings name, so the files it leaves are the
+          # account's, not root's).
+          losos-quadlet-prepare = {
+            description = "Prepare the quadlets' Podman store and state";
+            wantedBy = [ "multi-user.target" ];
+            before =
+              map (i: "${i.unit}.service") autheliaInstances
+              ++ lib.optionals uiConverted [ "losos-webui.service" ];
+            wants = [ "user@${toString sideUid}.service" ];
+            after = [ "user@${toString sideUid}.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+            };
+            path = [
+              pkgs.coreutils
+              pkgs.util-linux
+              podmanPkg
+            ];
+            script = ''
+              export XDG_RUNTIME_DIR=${runtimeDir} CONTAINERS_STORAGE_CONF=${storageConf}
+              ${lib.concatMapStrings (i: ''
+                for d in ${i.stateDirs}; do
+                  install -d -o ${cfg.user} -g ${cfg.user} "$d"
+                done
+              '') autheliaInstances}
+              ${lib.concatMapStrings (img: ''
+                if ! runuser -u ${cfg.user} -- ${podmanPkg}/bin/podman image exists "${img.imageRef}" 2> /dev/null; then
+                  runuser -u ${cfg.user} -- ${podmanPkg}/bin/podman load --quiet --input "${img.archive}"
+                fi
+              '') images}
+            '';
           };
-          path = [
-            pkgs.coreutils
-            pkgs.util-linux
-            podmanPkg
-          ];
-          script = ''
-            export XDG_RUNTIME_DIR=${runtimeDir} CONTAINERS_STORAGE_CONF=${storageConf}
-            ${lib.concatMapStrings (i: ''
-              for d in ${i.stateDirs}; do
-                install -d -o ${cfg.user} -g ${cfg.user} "$d"
-              done
-            '') autheliaInstances}
-            ${lib.concatMapStrings (img: ''
-              if ! runuser -u ${cfg.user} -- ${podmanPkg}/bin/podman image exists "${img.imageRef}" 2> /dev/null; then
-                runuser -u ${cfg.user} -- ${podmanPkg}/bin/podman load --quiet --input "${img.archive}"
-              fi
-            '') images}
-          '';
-        };
-      }
-
-      # The native unit steps aside for the container one. Everything the
-      # identity and Authelia modules hang off the unit's name (the
-      # restarts of modules/identity.nix, the path unit that starts LosOS
-      # Login once the first person exists) keeps working: the name stays.
-      (lib.listToAttrs (
-        map (i: lib.nameValuePair i.unit { enable = lib.mkForce false; }) autheliaInstances
-      ))
-    ];
-
-    environment.etc = lib.mkMerge (
-      (map (i: {
-        "containers/systemd/${i.unit}.container".source = i.container;
-      }) autheliaInstances)
-      ++ (lib.optionals uiConverted [
-        {
-          "containers/systemd/losos-webui.container".source = webuiContainer;
         }
-      ])
-    );
 
-    # The generated units into multi-user.target: the .container file's
-    # [Install] alone does nothing until something enables the unit, and
-    # the box has no hand to run `systemctl enable`.
-    systemd.targets.multi-user.wants =
-      map (i: "${i.unit}.service") autheliaInstances
-      ++ lib.optionals uiConverted [ "losos-webui.service" ];
+        # The native unit steps aside for the container one. Everything the
+        # identity and Authelia modules hang off the unit's name (the
+        # restarts of modules/identity.nix, the path unit that starts LosOS
+        # Login once the first person exists) keeps working: the name stays.
+        (lib.listToAttrs (
+          map (i: lib.nameValuePair i.unit { enable = lib.mkForce false; }) autheliaInstances
+        ))
+      ];
 
-    # The front vhost hands the SPA's document root to the container and
-    # keeps everything else: the LAN guard and the no-JavaScript
-    # sub_filter (which run on the proxied response too), the server-level
-    # headers, and the root for the locations that keep serving from the
-    # store (/assets/, the handbook, the Git pages — all faster from the
-    # host's own nginx than through the proxy).
-    services.nginx.virtualHosts."losos-front".locations."/" = lib.mkIf uiConverted {
-      proxyPass = "http://127.0.0.1:${toString cfg.uiPort}";
-      tryFiles = lib.mkForce null;
-    };
-  };
+      environment.etc = lib.mkMerge (
+        (map (i: {
+          "containers/systemd/${i.unit}.container".source = i.container;
+        }) autheliaInstances)
+        ++ (lib.optionals uiConverted [
+          {
+            "containers/systemd/losos-webui.container".source = webuiContainer;
+          }
+        ])
+      );
+
+      # The generated units into multi-user.target: the .container file's
+      # [Install] alone does nothing until something enables the unit, and
+      # the box has no hand to run `systemctl enable`.
+      systemd.targets.multi-user.wants =
+        map (i: "${i.unit}.service") autheliaInstances
+        ++ lib.optionals uiConverted [ "losos-webui.service" ];
+
+      # The front vhost hands the SPA's document root to the container and
+      # keeps everything else: the LAN guard and the no-JavaScript
+      # sub_filter (which run on the proxied response too), the server-level
+      # headers, and the root for the locations that keep serving from the
+      # store (/assets/, the handbook, the Git pages — all faster from the
+      # host's own nginx than through the proxy).
+      services.nginx.virtualHosts."losos-front".locations."/" = lib.mkIf uiConverted {
+        proxyPass = "http://127.0.0.1:${toString cfg.uiPort}";
+        tryFiles = lib.mkForce null;
+      };
+    })
+
+    # The store reuses apps.nix's generator. A configuration that imports
+    # this module on its own (nix/tests/quadlets.nix) has no generator and
+    # simply runs no store quadlets.
+    (lib.mkIf (storeCfg.enable && config.lososInternal.apps ? quadletGenerator) {
+      virtualisation.podman.enable = true;
+
+      lososInternal.store.syncScript = storeSync;
+
+      # The account every store container runs as. mkDefault: on the
+      # appliance modules/apps.nix declares the same uid/sub-id range, and
+      # its definition must win rather than being concatenated twice.
+      users.users.notshared = lib.mkDefault {
+        linger = true;
+        subUidRanges = [
+          {
+            startUid = 200000;
+            count = 65536;
+          }
+        ];
+        subGidRanges = [
+          {
+            startGid = 200000;
+            count = 65536;
+          }
+        ];
+      };
+      users.groups.notshared = lib.mkDefault { };
+
+      systemd.tmpfiles.rules = [
+        "d ${storeCfg.stateDir} 0755 root root -"
+        "d ${storeCfg.stateDir}/installed 0755 root root -"
+        "d ${storeCfg.stateDir}/credentials 0700 root root -"
+        "d ${storeCfg.stateDir}/mcp 0755 root root -"
+        "d ${storeCfg.stateDir}/services 0755 root root -"
+        "d ${storeCfg.stateDir}/launchers 0755 root root -"
+        "d ${storeCfg.quadletDir} 0755 root root -"
+        "d ${storeCfg.dataDir} 0755 notshared notshared -"
+        "d /var/lib/losos-podman 0755 root root -"
+        "d /var/lib/losos-podman/notshared 0700 notshared notshared -"
+        "d /var/lib/losos-podman/notshared/storage 0700 notshared notshared -"
+        "d /var/lib/losos-podman/notshared/projects 0700 notshared notshared -"
+        "d /var/lib/losos-podman/notshared/loaded 0700 notshared notshared -"
+      ];
+
+      # The pool the generated units belong to, itself reachable from the
+      # same multi-user.target the other quadlets use: `systemctl status
+      # losos-store-quadlets.target` lists every store install.
+      systemd.targets.losos-store-quadlets = {
+        description = "Store-installed MCP servers and services, one quadlet each";
+        wantedBy = [ "multi-user.target" ];
+      };
+
+      # A triggered path (lososd calls the script; the path unit catches a
+      # record written some other way). Both run the same validation.
+      systemd.services.losos-store-sync = {
+        description = "Regenerate store quadlets from the records lososd wrote";
+        wantedBy = [ "losos-store-quadlets.target" ];
+        wants = [ "user@${toString storeUid}.service" ];
+        after = [
+          "network-online.target"
+          "user@${toString storeUid}.service"
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = lib.getExe storeSync;
+        };
+      };
+      systemd.paths.losos-store-watch = {
+        description = "Watch the store's installed records";
+        wantedBy = [ "multi-user.target" ];
+        pathConfig = {
+          PathChanged = [
+            "${storeCfg.stateDir}/installed"
+            "${storeCfg.stateDir}/installed.json"
+            "${storeCfg.stateDir}/store.json"
+          ];
+          Unit = "losos-store-sync.service";
+        };
+      };
+
+      # The script lososd runs from its install/remove flow, and the paths
+      # it passes to the MCP registry worker. No secret is ever an env var
+      # here: values live in the credential files the sync writes.
+      systemd.services.lososd.environment = {
+        LOSOS_STORE_SYNC_JOB = lib.getExe storeSync;
+        LOSOS_STORE_STATE_DIR = storeCfg.stateDir;
+        LOSOS_STORE_QUADLET_DIR = storeCfg.quadletDir;
+        LOSOS_STORE_INSTALLED_FILE = "${storeCfg.stateDir}/installed.json";
+        LOSOS_STORE_INSTALLED_DIR = "${storeCfg.stateDir}/installed";
+        LOSOS_STORE_MCP_DIR = "${storeCfg.stateDir}/mcp";
+        LOSOS_STORE_SERVICES_DIR = "${storeCfg.stateDir}/services";
+      };
+
+      # An HTTP MCP listens on the host's network, so the firewall keeps
+      # that range away from the LAN; the daemon reaches it on loopback.
+      networking.firewall = lib.mkIf config.networking.firewall.enable {
+        extraCommands = ''
+          ${storeRefuse "4"}
+          ${storeRefuse "6"}
+        '';
+        extraStopCommands = ''
+          iptables -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true
+          ip6tables -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true
+        '';
+      };
+
+      assertions = [
+        {
+          assertion = storeCfg.mcpPorts.from <= storeCfg.mcpPorts.to && storeCfg.mcpPorts.from >= 1024;
+          message = "losos.store.mcpPorts must start at 1024 or above, with `from` at most `to`.";
+        }
+        {
+          assertion =
+            storeCfg.mcpPorts.to < config.losos.apps.ports.from
+            || storeCfg.mcpPorts.from > config.losos.apps.ports.to;
+          message = "losos.store.mcpPorts overlaps the LAN range in losos.apps.ports.";
+        }
+        {
+          assertion = lib.hasPrefix "/home/notshared/data/" storeCfg.dataDir;
+          message = "losos.store.dataDir must be under notshared's persisted data domain.";
+        }
+        {
+          assertion =
+            lib.all (image: lib.any (host: lib.hasPrefix "${host}/" image) storeCfg.allowedRegistries)
+              [
+                storeCfg.mcpRuntimes.npm
+                storeCfg.mcpRuntimes.pip
+                storeCfg.mcpRuntimes.cargo
+              ];
+          message = "an MCP runtime image is not from an allowlisted registry.";
+        }
+      ];
+    })
+  ];
 }

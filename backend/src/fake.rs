@@ -199,6 +199,17 @@ pub struct FakeLosos {
     /// Whether the box was told to wipe and reboot.
     pub rebooted: bool,
     pub erase_report: Option<crate::erase::Outside>,
+
+    // ── The app store ────────────────────────────────────────────────────
+    /// Stands in for `/var/lib/losos/store/store.json`.
+    pub store: crate::store::State,
+    /// Canned bodies by exact URL. A URL with no entry fails like a catalogue
+    /// that did not answer, which is the path the fallbacks are tested by.
+    pub store_responses: std::collections::BTreeMap<String, String>,
+    /// Every URL the store asked for, in order.
+    pub store_fetches: Vec<String>,
+    /// Numbers the deterministic tokens the fake mints.
+    pub store_token_seq: u64,
 }
 
 /// One commit in the fake's history.
@@ -392,6 +403,10 @@ impl FakeLosos {
             grace_secs: 900,
             rebooted: false,
             erase_report: None,
+            store: crate::store::State::default(),
+            store_responses: std::collections::BTreeMap::new(),
+            store_fetches: Vec::new(),
+            store_token_seq: 1,
         }
     }
 
@@ -1125,5 +1140,46 @@ impl Losos for FakeLosos {
 
     fn read_erase_report(&mut self) -> anyhow::Result<Option<crate::erase::Outside>> {
         Ok(self.erase_report.clone())
+    }
+
+    fn load_store(&mut self) -> anyhow::Result<crate::store::State> {
+        Ok(self.store.clone())
+    }
+
+    fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()> {
+        self.store = state.clone();
+        Ok(())
+    }
+
+    fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()> {
+        // The fake keeps the same one-file-per-record view as the box, so a
+        // test can assert both documents were written.
+        self.store.installed.retain(|r| r.id != record.id);
+        self.store.installed.push(record.clone());
+        Ok(())
+    }
+
+    fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
+        self.store.installed.retain(|r| r.id != id);
+        Ok(())
+    }
+
+    fn store_fetch(
+        &mut self,
+        url: &str,
+        _max_bytes: usize,
+        _timeout_secs: u32,
+    ) -> anyhow::Result<String> {
+        self.store_fetches.push(url.to_string());
+        self.store_responses
+            .get(url)
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("the store catalogue did not answer"))
+    }
+
+    fn store_token(&mut self) -> anyhow::Result<String> {
+        let token = format!("{:048x}", self.store_token_seq);
+        self.store_token_seq += 1;
+        Ok(token)
     }
 }

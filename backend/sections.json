@@ -75,6 +75,17 @@
     "GET /api/assistant/asks/{id}": "signed-in",
     "DELETE /api/assistant/asks/{id}": "signed-in",
 
+    "GET /api/store/mcps": "signed-in",
+    "GET /api/store/services": "admin",
+    "GET /api/store/skills": "signed-in",
+    "GET /api/store/installed": "signed-in",
+    "POST /api/store/install": "signed-in",
+    "DELETE /api/store/installed/{id}": "signed-in",
+    "POST /api/store/share": "signed-in",
+    "GET /api/store/share/{token}": "signed-in",
+    "GET /api/store/shares": "signed-in",
+    "DELETE /api/store/share/{token}": "signed-in",
+
     "GET /api/tag": "signed-in",
     "POST /api/tag/areas": "signed-in",
     "POST /api/tag/assistants": "signed-in",

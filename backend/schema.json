@@ -613,6 +613,141 @@
       },
       "description": "GET /api/backup: backups to an S3 bucket and the full erase."
     },
+    "storeKind": {
+      "type": "string",
+      "enum": ["mcp", "service", "skill", "config"],
+      "description": "What a store entry is. Mirrors the admin UI's StoreKind."
+    },
+    "storeInstallTarget": {
+      "type": "string",
+      "enum": ["assistant", "box"],
+      "description": "Where an install lands: one assistant, or the whole box."
+    },
+    "storeShareMode": {
+      "type": "string",
+      "enum": ["git", "link"],
+      "description": "How a config travels: a private Git repository, or a signed link."
+    },
+    "storeItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "summary", "source", "publisher", "installRef"],
+      "properties": {
+        "id": {"type": "string", "description": "Stable id inside its source catalog. Prefixed by kind and source: mcp:mcphub:…, mcp:openchamber:…, service:dockerhub:…, skill:…, config:…."},
+        "kind": {"$ref": "#/$defs/storeKind"},
+        "name": {"type": "string"},
+        "summary": {"type": "string", "description": "One or two sentences from the upstream description, or a checked-in sentence when upstream names none."},
+        "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: MCPHub, OpenChamber integrations, Docker Hub, This box, or an owner/repo[subpath]."},
+        "publisher": {"type": "string"},
+        "verified": {"type": "boolean", "description": "Absent or false when the source has not checked the entry."},
+        "category": {"type": "string"},
+        "installRef": {"type": "string", "description": "Package reference, repository URL, image reference or GitHub source passed back with install."},
+        "iconUrl": {"type": "string", "description": "An https icon URL from the source; never upstream HTML."}
+      }
+    },
+    "storeList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "total"],
+      "properties": {
+        "kind": {"$ref": "#/$defs/storeKind"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/storeItem"}},
+        "total": {"type": "integer", "description": "items.length; catalogs are not paged."}
+      }
+    },
+    "storeInstallRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "target"],
+      "properties": {
+        "itemId": {"type": "string", "description": "A StoreItem.id from a catalog."},
+        "target": {"$ref": "#/$defs/storeInstallTarget"},
+        "assistantSlug": {"type": "string", "description": "Required when target is assistant; lowercase letters, digits and dashes."},
+        "values": {"type": "object", "description": "At most 16 KiB, with bounded string keys and values."}
+      }
+    },
+    "storeInstalled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "itemId", "kind", "name", "source", "publisher", "installRef", "target", "installedAt"],
+      "properties": {
+        "id": {"type": "string", "description": "Installation record id, prefixed ins-; this, not itemId, is what DELETE takes."},
+        "itemId": {"type": "string"},
+        "kind": {"$ref": "#/$defs/storeKind"},
+        "name": {"type": "string"},
+        "source": {"type": "string"},
+        "publisher": {"type": "string"},
+        "installRef": {"type": "string"},
+        "target": {"$ref": "#/$defs/storeInstallTarget"},
+        "assistantSlug": {"type": "string"},
+        "values": {"type": "object"},
+        "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."}
+      }
+    },
+    "storeInstalledList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "total"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/storeInstalled"}},
+        "total": {"type": "integer"}
+      }
+    },
+    "storeRemoval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "deleted"],
+      "properties": {
+        "id": {"type": "string"},
+        "deleted": {"type": "boolean"}
+      }
+    },
+    "storeShareRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "mode"],
+      "properties": {
+        "itemId": {"type": "string"},
+        "mode": {"$ref": "#/$defs/storeShareMode"},
+        "repoUrl": {"type": "string", "description": "Required for git, refused for link; https, http, ssh, git or git@. Stored, never fetched."},
+        "values": {"type": "object", "description": "Refused in link mode: values would travel with the signed link."},
+        "expiresAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "storeShare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "mode", "item", "createdAt"],
+      "properties": {
+        "token": {"type": "string", "description": "192 bits of system randomness in hex; the whole check on a read."},
+        "mode": {"$ref": "#/$defs/storeShareMode"},
+        "item": {"$ref": "#/$defs/storeItem"},
+        "url": {"type": ["string", "null"], "description": "/api/store/share/<token>#<signature> for link mode, null otherwise."},
+        "repoUrl": {"type": ["string", "null"]},
+        "signature": {"type": ["string", "null"], "description": "sha256:<hex> over the token, the shared item and the expiry; link mode only."},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "expiresAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "storeShareList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shares", "total"],
+      "properties": {
+        "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}},
+        "total": {"type": "integer"}
+      }
+    },
+    "storeStateFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["installed", "shares"],
+      "description": "/var/lib/losos/store/store.json, mode 0600, read by the Nix/quadlet worker. One more document per installed item lives in store/installed/<id>.json.",
+      "properties": {
+        "installed": {"type": "array", "items": {"$ref": "#/$defs/storeInstalled"}},
+        "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}}
+      }
+    },
     "appsSearchResponse": {
       "type": "object",
       "additionalProperties": false,
@@ -1962,6 +2097,59 @@
         "in": "{\"id\": \"<job id>\", \"log\": \"...\", \"state\"?: \"success|failure|cancelled|error\", \"exitCode\"?, \"outputs\"?}",
         "out": "{\"stop\": bool}",
         "note": "The computer's log and result for a job it took; `stop` says the run was cancelled. A computer reports only on its own running jobs (403 otherwise). Only a directory token. HTTP-only."
+      },
+      "GET /api/store/mcps": {
+        "auth": true,
+        "out": "storeList",
+        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like /api/apps/search."
+      },
+      "GET /api/store/services": {
+        "auth": true,
+        "out": "storeList",
+        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
+      },
+      "GET /api/store/skills": {
+        "auth": true,
+        "in": "query string: sources=<owner/repo[subpath][#ref],…> (optional, at most 8)",
+        "out": "storeList",
+        "note": "Skills discovered from skills/<name>/SKILL.md frontmatter in backnotprop/pstack, mattpocock/skills, anthropics/skills (without docx/pdf/pptx/xlsx), openai/plugins, the curated part of openai/skills and dasmatus/dots. Custom sources are restricted to owner/repo[subpath][#ref]; no scheme or host is accepted. Anyone signed in."
+      },
+      "GET /api/store/installed": {
+        "auth": true,
+        "out": "storeInstalledList",
+        "note": "Everything installed from the store, newest append last, from /var/lib/losos/store/store.json. Anyone signed in."
+      },
+      "POST /api/store/install": {
+        "auth": true,
+        "in": "storeInstallRequest",
+        "out": "storeInstalled",
+        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in; an assistant target cannot take a service. Audited."
+      },
+      "DELETE /api/store/installed/{id}": {
+        "auth": true,
+        "out": "storeRemoval",
+        "note": "Removes one installation record from the aggregate and deletes its per-item file. 404 for an id that is not installed. Audited."
+      },
+      "POST /api/store/share": {
+        "auth": true,
+        "in": "storeShareRequest",
+        "out": "storeShare",
+        "note": "Shares a catalog entry or a config from this box. git mode stores a private repository address (never fetched); link mode makes a signed link and refuses values, which would travel with it. expiresAt is RFC 3339 or null. Audited."
+      },
+      "GET /api/store/share/{token}": {
+        "auth": true,
+        "out": "storeShare",
+        "note": "Reads one share by its opaque token. An expired link is a 400; an unknown token a 404. Anyone signed in."
+      },
+      "GET /api/store/shares": {
+        "auth": true,
+        "out": "storeShareList",
+        "note": "Every share this box has made. Anyone signed in."
+      },
+      "DELETE /api/store/share/{token}": {
+        "auth": true,
+        "out": "storeRemoval",
+        "note": "Removes one share from the aggregate. 404 for an unknown token. Audited."
       },
       "GET /api/apps/search": {
         "auth": true,

@@ -1,0 +1,247 @@
+//! The store API against both interpreters of the `Losos` trait: the fake,
+//! which answers catalogue fetches from canned bodies, and the real file
+//! backend in a throwaway state directory. No network, no daemon, no box.
+
+use assert_fs::TempDir;
+use losos_ctl::fake::FakeLosos;
+use losos_ctl::io_backend::{IoLosos, Paths};
+use losos_ctl::losos::Losos;
+use losos_ctl::store::{self, InstallRequest, ShareRequest, StoreKind};
+use serde_json::{json, Value};
+
+fn paths_in(dir: &TempDir) -> Paths {
+    Paths {
+        state_dir: dir.path().join("state"),
+        overrides_file: dir.path().join("overrides.nix"),
+        flake_ref: "/etc/nixos#install".to_string(),
+        config_dir: "/etc/nixos".into(),
+        options_file: "/etc/losos/options.json".into(),
+    }
+}
+
+fn install_doc(item: &str, target: &str) -> Value {
+    json!({ "itemId": item, "target": target })
+}
+
+#[test]
+fn one_install_is_one_record_with_its_own_id() {
+    let mut fake = FakeLosos::new();
+    let request = InstallRequest::parse(&install_doc("mcp:curated:filesystem", "box")).unwrap();
+    let first = store::cmd_install(&mut fake, &request, false).unwrap();
+    let second = store::cmd_install(&mut fake, &request, false).unwrap();
+
+    assert_ne!(first.id, second.id, "each install must be its own record");
+    assert_eq!(first.item_id, "mcp:curated:filesystem");
+    assert_eq!(first.kind, StoreKind::Mcp);
+    assert_eq!(first.target.as_str(), "box");
+    assert_eq!(fake.store.installed.len(), 2);
+
+    let removed = store::cmd_remove(&mut fake, &first.id).unwrap();
+    assert!(removed.deleted);
+    assert_eq!(fake.store.installed.len(), 1);
+    assert_eq!(fake.store.installed[0].id, second.id);
+    assert!(store::cmd_remove(&mut fake, &first.id).is_err());
+}
+
+#[test]
+fn a_docker_service_needs_an_administrator() {
+    let mut fake = FakeLosos::new();
+    let request = InstallRequest::parse(&install_doc("service:dockerhub:postgres", "box")).unwrap();
+
+    let refused = store::cmd_install(&mut fake, &request, false);
+    assert!(refused.is_err(), "an ordinary user must not install a service");
+    assert!(fake.store.installed.is_empty());
+
+    let one = store::cmd_install(&mut fake, &request, true).unwrap();
+    assert_eq!(one.kind, StoreKind::Service);
+    assert_eq!(one.install_ref, "postgres:latest");
+    assert_eq!(fake.store.installed.len(), 1);
+}
+
+#[test]
+fn a_skill_install_can_name_an_assistant_and_carry_checked_values() {
+    let mut fake = FakeLosos::new();
+    let doc = json!({
+        "itemId": "skill:curated:architect", "target": "assistant",
+        "assistantSlug": "main-bot", "values": {"path": "/srv/skills"}
+    });
+    let request = InstallRequest::parse(&doc).unwrap();
+    let one = store::cmd_install(&mut fake, &request, false).unwrap();
+    assert_eq!(one.kind, StoreKind::Skill);
+    assert_eq!(one.assistant_slug.as_deref(), Some("main-bot"));
+    assert_eq!(one.values, doc.get("values").cloned());
+}
+
+#[test]
+fn sharing_creates_reads_lists_and_removes_one_token() {
+    let mut fake = FakeLosos::new();
+    let git = ShareRequest::parse(&json!({
+        "itemId": "tag-skill:find", "mode": "git",
+        "repoUrl": "git@github.com:me/private.git"
+    }))
+    .unwrap();
+    let link = ShareRequest::parse(&json!({
+        "itemId": "tag-assistant:main", "mode": "link",
+        "expiresAt": "2030-01-01T00:00:00Z"
+    }))
+    .unwrap();
+
+    let git_share = store::cmd_share(&mut fake, &git).unwrap();
+    let link_share = store::cmd_share(&mut fake, &link).unwrap();
+    assert_ne!(git_share.token, link_share.token);
+    assert_eq!(git_share.repo_url.as_deref(), Some("git@github.com:me/private.git"));
+    assert!(git_share.url.is_none() && git_share.signature.is_none());
+    assert!(link_share.url.as_deref().unwrap().contains(&link_share.token));
+    assert!(link_share.signature.as_deref().unwrap().starts_with("sha256:"));
+
+    assert_eq!(store::get_share(&mut fake, &link_share.token).unwrap(), link_share);
+    let list = store::shares(&mut fake).unwrap();
+    assert_eq!(list.total, 2);
+    assert_eq!(list.shares.len(), 2);
+
+    let removed = store::remove_share(&mut fake, &git_share.token).unwrap();
+    assert_eq!(removed.id, git_share.token);
+    assert_eq!(store::shares(&mut fake).unwrap().total, 1);
+    assert!(store::get_share(&mut fake, &git_share.token).is_err());
+}
+
+#[test]
+fn an_expired_signed_link_cannot_be_read() {
+    let mut fake = FakeLosos::new();
+    fake.clock = chrono::DateTime::parse_from_rfc3339("2031-01-01T00:00:00Z")
+        .unwrap()
+        .timestamp() as u64;
+    let request = ShareRequest::parse(&json!({
+        "itemId": "tag-skill:find", "mode": "link",
+        "expiresAt": "2030-01-01T00:00:00Z"
+    }))
+    .unwrap();
+    let share = store::cmd_share(&mut fake, &request).unwrap();
+    assert!(store::get_share(&mut fake, &share.token).is_err());
+}
+
+#[test]
+fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
+    let dir = TempDir::new().unwrap();
+    let paths = paths_in(&dir);
+    let backend = IoLosos::new(paths.clone());
+    let request = InstallRequest::parse(&install_doc("mcp:curated:memory", "box")).unwrap();
+
+    let record = backend
+        .serialized(|b| store::cmd_install(b, &request, false))
+        .unwrap();
+
+    let aggregate: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
+        .unwrap();
+    assert_eq!(aggregate["installed"].as_array().unwrap().len(), 1);
+    assert_eq!(aggregate["shares"].as_array().unwrap().len(), 0);
+    assert_eq!(aggregate.as_object().unwrap().len(), 2, "exact aggregate shape");
+
+    let one: Value = serde_json::from_slice(
+        &std::fs::read(paths.store_installed_file(&record.id)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(one["id"], record.id);
+    assert_eq!(one["kind"], "mcp");
+    assert_eq!(one["source"], "MCPHub");
+    assert_eq!(one["installRef"], "npm:@modelcontextprotocol/server-memory");
+    assert_eq!(one["target"], "box");
+    assert!(one.get("assistantSlug").is_none());
+    assert!(one.get("values").is_none());
+    assert!(one["installedAt"].as_str().unwrap().ends_with('Z'));
+
+    // A remove takes both the aggregate entry and the item's own file.
+    backend
+        .serialized(|b| store::cmd_remove(b, &record.id))
+        .unwrap();
+    assert!(!paths.store_installed_file(&record.id).exists());
+    let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
+        .unwrap();
+    assert!(after["installed"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn concurrent_installs_each_keep_their_own_record() {
+    let dir = TempDir::new().unwrap();
+    let paths = paths_in(&dir);
+    let backend = IoLosos::new(paths.clone());
+    let request = InstallRequest::parse(&install_doc("mcp:curated:filesystem", "box")).unwrap();
+    let handles: Vec<_> = (0..8)
+        .map(|_| {
+            let b = backend.clone();
+            let r = request.clone();
+            std::thread::spawn(move || b.serialized(|l| store::cmd_install(l, &r, false)).unwrap())
+        })
+        .collect();
+    let records: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let ids: std::collections::BTreeSet<_> = records.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids.len(), 8, "a lost update would reuse an id");
+
+    let aggregate: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
+        .unwrap();
+    assert_eq!(aggregate["installed"].as_array().unwrap().len(), 8);
+    assert_eq!(
+        std::fs::read_dir(paths.store_dir().join("installed"))
+            .unwrap()
+            .count(),
+        8
+    );
+}
+
+#[test]
+fn the_file_backend_refuses_a_loopback_or_plain_http_catalog_url() {
+    let dir = TempDir::new().unwrap();
+    let mut backend = IoLosos::new(paths_in(&dir));
+    for bad in [
+        "http://127.0.0.1:8082/api/state",
+        "https://localhost/api",
+        "https://192.168.1.1/api",
+        "https://www.mcphub.ai@evil.example/x",
+        "http://169.254.169.254/latest/meta-data/",
+    ] {
+        assert!(backend.store_fetch(bad, 1024, 1).is_err(), "{bad}");
+    }
+    assert!(store::validate_fetch_url(store::MCPHUB_URL).is_ok());
+}
+
+#[test]
+fn the_wire_spec_and_access_map_name_every_store_route() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let schema: Value =
+        serde_json::from_slice(&std::fs::read(root.join("schema.json")).unwrap()).unwrap();
+    let routes = schema["http"]["routes"].as_object().unwrap();
+    for route in [
+        "GET /api/store/mcps",
+        "GET /api/store/services",
+        "GET /api/store/skills",
+        "GET /api/store/installed",
+        "POST /api/store/install",
+        "DELETE /api/store/installed/{id}",
+        "POST /api/store/share",
+        "GET /api/store/share/{token}",
+        "GET /api/store/shares",
+        "DELETE /api/store/share/{token}",
+    ] {
+        assert!(routes.contains_key(route), "{route} is missing from schema.json");
+    }
+    for def in [
+        "storeItem",
+        "storeList",
+        "storeInstallRequest",
+        "storeInstalled",
+        "storeShare",
+        "storeStateFile",
+    ] {
+        assert!(schema["$defs"].get(def).is_some(), "{def} is missing");
+    }
+
+    let sections: Value =
+        serde_json::from_slice(&std::fs::read(root.join("sections.json")).unwrap()).unwrap();
+    let access = sections["routes"].as_object().unwrap();
+    assert_eq!(access["GET /api/store/mcps"], "signed-in");
+    assert_eq!(access["GET /api/store/skills"], "signed-in");
+    assert_eq!(access["GET /api/store/installed"], "signed-in");
+    assert_eq!(access["POST /api/store/install"], "signed-in");
+    assert_eq!(access["GET /api/store/services"], "admin");
+    assert_eq!(access["GET /api/store/shares"], "signed-in");
+}
