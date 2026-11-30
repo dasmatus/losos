@@ -54,19 +54,26 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
 
 ## Compared with alternatives
 
-- **A NAS (Synology, QNAP).** Same idea, a box with a web UI. The difference
-  is that the root here is discarded on every boot, so an attacker's changes
-  last until the next reboot, which comes at 00:07 each night at the latest.
-  You can also read and rebuild everything the box runs.
-- **A VPS.** The box is in your home and its disk is encrypted. The key is
-  sealed to the box's TPM chip, or kept on the boot partition on a machine
-  without one. The optional [master proxy](master-proxy.md) gives it a public
-  address without an inbound port.
-- **Plain NixOS.** You could write all of this yourself. Here it is already
-  written, and the user isolation, encrypted persistence, disk growth,
-  hardening and mesh gating each have a VM test.
-- **Other self-hosting stacks.** None of them lend capacity to a mesh only
-  while the owner's time window is open *and* the box is idle.
+LosOS is a NixOS appliance for a mini-PC, not a general-purpose server. The
+table sets it beside the systems a school project would most naturally pick.
+The LosOS column comes from this repository only: the root `README.md`,
+[What LosOS is](../start/what-is-losos.md), the
+[security model](../reference/security-model.md) and `modules/cluster.nix`.
+The other columns describe each product's general design, not a particular
+release. **This is a qualitative design comparison for a school project, not a
+benchmark**: nothing was measured, and no version-specific features or figures
+are claimed for the alternatives.
+
+| Dimension | LosOS | Vanilla NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Base and update model** | NixOS appliance built from a flake; it upgrades itself, rebooting nightly at 00:07 and updating at 03:00. The nightly reboot is its self-repair path. | NixOS declarative system; you assemble the appliance yourself and run `nixos-rebuild`. | Debian-based NAS distribution with its own release and update mechanism. | Debian-based virtualisation platform with its own release and update mechanism. | Debian-based NAS distribution with its own update mechanism. | Vendor-maintained appliance OS, updated through the vendor's UI. | General-purpose Ubuntu release, updated with the usual package tooling. |
+| **Root filesystem** | tmpfs, rebuilt from scratch on every boot; only the listed directories survive, on encrypted `/persist`. | Persistent root by default; statelessness is something you would have to build. | Persistent install on disk. | Persistent install on disk. | Persistent install on disk. | Persistent install on internal storage. | Persistent install on disk. |
+| **Administration surface** | Web admin UI at `<host>.local`, reachable only from the LAN. | No UI by default; configured from the shell. | Web UI. | Web UI. | Web UI. | Vendor web UI. | Command line; no web admin UI by default. |
+| **SSH / login shell** | None, by design: nothing on the box needs one. | Available; enable as needed. | Available (SSH is an optional service). | Shell and SSH on the host. | Available (SSH is an optional service). | Optional SSH; the vendor UI is the normal surface. | Shell is the primary interface; SSH is normally enabled. |
+| **Shared or replicated storage** | LosOS Cloud (the Nextcloud apps sync with it) and LosOS Git on the host; optional mesh disk from the `shared` user, replicated by Longhorn on rke2. | Whatever you install; nothing included by default. | ZFS-based NAS storage. | Storage for VM images; sharing is optional. | NAS file shares. | NAS file shares. | No storage service by default; add your own. |
+| **Spare capacity to a mesh** | Yes, optional and gated: spare disk and CPU are lent only inside an owner-set time window and only while the box is idle; an rke2 agent joins the edge for Longhorn and compute. | Not built in; you could write it yourself. | No. | No. | No. | No. | No. |
+| **Target hardware** | Small or repurposed mini-PC; UEFI; TPM 2.0 preferred, but it works without one at the cost of weaker key protection. | Any machine NixOS supports. | Server/NAS-class x86 hardware. | Server-class x86 hardware with virtualisation support. | Small x86 or ARM hardware. | Vendor appliances. | General-purpose servers and cloud instances. |
+| **Licence / cost** | AGPL-3.0-or-later; libre software, you supply the hardware. | Open source; no licence fee. | Open source; no licence fee. | Open-source core; optional paid support. | Open source; no licence fee. | Commercial appliance; the OS comes with the hardware. | Open source and free; optional paid support. |
 
 ## What it is not
 

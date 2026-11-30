@@ -116,7 +116,7 @@ under `src/` typecheck without Bun's or Node's types; the build and the
 dev server, which run on Bun, are typechecked by `tsconfig.tools.json`.
 
 Bun bundles the admin UI. `build.ts` runs `Bun.build` over the pages
-(`index.html`, `chat/`, `manage/`, `cloud/`, `kb/`, `git/`, `wiki/`, and
+(`index.html`, `chat/`, `manage/`, `cloud/`, `kb/`, `wiki/`, and
 `guest.html` on its own under `/calls/guest/`) into `dist/`. It uses
 Tailwind's Bun plugin and the app's own plugin in `bundler.ts`, which
 provides `losos:build` (the build's settings), `?url` imports, the files

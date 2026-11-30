@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
+import { gp } from "./paths";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BubbleChatIcon, Copy01Icon } from "@hugeicons/core-free-icons";
 import { PersonAvatar, type AvatarSize } from "@/components/person";
@@ -109,11 +110,11 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
     <div className="flex flex-col gap-2">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <PageTitle className="flex min-w-0 items-center gap-1.5">
-          <Link to="/" className="truncate font-normal text-muted hover:text-ink">
+          <Link to={gp("/")} className="truncate font-normal text-muted hover:text-ink">
             {repo.owner.login}
           </Link>
           <span className="text-faint">/</span>
-          <Link to={`/${repo.owner.login}/${repo.name}`} className="truncate hover:underline">
+          <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
             {repo.name}
           </Link>
         </PageTitle>
@@ -229,7 +230,7 @@ export function NotFound() {
         <EmptyTitle>{t("git.notFound.title")}</EmptyTitle>
         <EmptyDescription>
           {owner === undefined ? t("git.notFound.body") : t("git.notFound.repo")}{" "}
-          <Link to="/" className="underline">
+          <Link to={gp("/")} className="underline">
             {t("git.nav.repos")}
           </Link>
         </EmptyDescription>

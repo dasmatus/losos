@@ -59,21 +59,26 @@ oddiele `/persist`.
 
 ## Porovnanie s alternatívami {#compared-with-alternatives}
 
-- **NAS (Synology, QNAP).** Rovnaký nápad, krabička s webovým rozhraním.
-  Rozdiel je v tom, že koreň sa tu pri každom štarte zahodí, takže zmeny
-  útočníka vydržia len do najbližšieho reštartu, ktorý príde najneskôr
-  o 00:07 každú noc. Všetko, čo na zariadení beží, si navyše môžete prečítať
-  a znova zostaviť.
-- **VPS.** Zariadenie je u vás doma a jeho disk je šifrovaný. Kľúč je
-  zapečatený do TPM čipu zariadenia, alebo na počítači bez neho uložený na
-  bootovacom oddiele. Voliteľný [master proxy](/in-depth/master-proxy.md) mu dá
-  verejnú adresu bez prichádzajúceho portu.
-- **Čistý NixOS.** Toto všetko by ste si mohli napísať sami. Tu je to už
-  napísané a izolácia používateľov, šifrovaná perzistencia, zväčšovanie
-  disku, hardening a obmedzenia mesh siete majú každé svoj VM test.
-- **Iné self-hosting riešenia.** Žiadne z nich nepožičiava kapacitu do mesh
-  siete iba vtedy, keď je otvorené časové okno vlastníka *a zároveň* je
-  zariadenie nečinné.
+LosOS je NixOS appliance pre mini-PC, nie univerzálny server. Tabuľka ho stavia
+vedľa systémov, ktoré by školský projekt najskôr vybral. Stĺpec LosOS vychádza
+výlučne z tohto repozitára: koreňový `README.md`,
+[Čo je LosOS](/start/what-is-losos.md),
+[bezpečnostný model](/reference/security-model.md) a `modules/cluster.nix`.
+Ostatné stĺpce popisujú všeobecný dizajn jednotlivých produktov, nie konkrétnu
+verziu. **Ide o kvalitatívne porovnanie dizajnu pre školský projekt, nie
+o benchmark**: nič sa nemeralo a alternatívam sa nepripisujú vlastnosti ani
+čísla viazané na konkrétnu verziu.
+
+| Rozmer | LosOS | Čistý NixOS | TrueNAS SCALE | Proxmox VE | OpenMediaVault | Synology / QNAP | Ubuntu Server |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Základ a model aktualizácií** | NixOS appliance zostavený z flake; aktualizuje sa sám, každú noc reštartuje o 00:07 a aktualizuje sa o 03:00. Nočný reštart je jeho spôsob samoopravy. | Deklaratívny systém NixOS; appliance by ste si museli zostaviť sami a spúšťať `nixos-rebuild`. | NAS distribúcia založená na Debiane s vlastným modelom vydaní a aktualizácií. | Virtualizačná platforma založená na Debiane s vlastným modelom vydaní a aktualizácií. | NAS distribúcia založená na Debiane s vlastným mechanizmom aktualizácií. | Appliance OS spravovaná dodávateľom, aktualizovaná cez jeho rozhranie. | Univerzálna distribúcia Ubuntu aktualizovaná bežnými balíčkovými nástrojmi. |
+| **Koreňový súborový systém** | tmpfs, pri každom štarte zostavený úplne nanovo; prežijú iba uvedené adresáre na šifrovanom oddiele `/persist`. | Predvolene perzistentný koreň; bezstavovosť by ste museli vybudovať. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia na disku. | Predvolene perzistentná inštalácia vo vnútornom úložisku. | Predvolene perzistentná inštalácia na disku. |
+| **Správa** | Webové admin stránky na `<host>.local`, dostupné iba z LAN. | Predvolene žiadne rozhranie; nastavuje sa zo shellu. | Webové rozhranie. | Webové rozhranie. | Webové rozhranie. | Webové rozhranie dodávateľa. | Príkazový riadok; predvolene žiadne webové admin rozhranie. |
+| **SSH / prihlasovací shell** | Žiadny, zámerne: nič na zariadení ho nepotrebuje. | Dostupné, podľa potreby zapnuté. | Dostupné (SSH je voliteľná služba). | Shell a SSH na hostiteľovi. | Dostupné (SSH je voliteľná služba). | Voliteľné SSH; bežná správa ide cez rozhranie dodávateľa. | Shell je hlavné rozhranie; SSH je zvyčajne zapnuté. |
+| **Zdieľané alebo replikované úložisko** | LosOS Cloud (synchronizujú ho aplikácie Nextcloud) a LosOS Git na hostiteľovi; voliteľný disk pre mesh od používateľa `shared`, replikovaný cez Longhorn na rke2. | Čokoľvek nainštalujete; predvolene nič. | Úložisko NAS založené na ZFS. | Úložisko pre obrazy VM; zdieľanie je voliteľné. | Zdieľané priečinky NAS. | Zdieľané priečinky NAS. | Predvolene žiadna služba úložiska; pridáte si ju sami. |
+| **Voľná kapacita pre mesh** | Áno, voliteľné a obmedzené: voľný disk a CPU sa požičiavajú iba v časovom okne, ktoré určí vlastník, a iba keď je zariadenie nečinné; agent rke2 sa pripája k edge kvôli Longhornu a výpočtovému výkonu. | Nie je to zabudované; mohli by ste si to napísať sami. | Nie. | Nie. | Nie. | Nie. | Nie. |
+| **Cieľový hardvér** | Malý alebo vyslužený mini-PC; UEFI; uprednostňuje sa TPM 2.0, ale bez neho to funguje za cenu slabšej ochrany kľúča. | Akýkoľvek stroj podporovaný NixOS. | Hardvér triedy server/NAS (x86). | Serverový hardvér x86 s podporou virtualizácie. | Malý hardvér x86 alebo ARM. | Zariadenia dodávateľa (appliance). | Univerzálne servery a cloudové inštancie. |
+| **Licencia / náklady** | AGPL-3.0-or-later; slobodný softvér, hardvér dodáte vy. | Open source; bez licenčného poplatku. | Open source; bez licenčného poplatku. | Open-source jadro; voliteľná platená podpora. | Open source; bez licenčného poplatku. | Komerčné zariadenie; OS sa dodáva s hardvérom. | Open source a slobodné; voliteľná platená podpora. |
 
 ## Čo to nie je {#what-it-is-not}
 

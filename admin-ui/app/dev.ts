@@ -12,7 +12,6 @@ import chat from "./chat/index.html";
 import manage from "./manage/index.html";
 import cloud from "./cloud/index.html";
 import kb from "./kb/index.html";
-import git from "./git/index.html";
 import wiki from "./wiki/index.html";
 import diagrams from "./diagrams/index.html";
 import guest from "./guest.html";
@@ -56,7 +55,7 @@ const css = { "Content-Type": "text/css", "Cache-Control": "no-store" };
 /* Each page's own route, under /_page/, is Bun's bundled HTML; the paths
  * a browser asks for answer with that HTML, its placeholder made into the
  * classic tag (build.ts's classicScripts). */
-const PAGES = { index, chat, manage, cloud, kb, git, wiki, diagrams, guest };
+const PAGES = { index, chat, manage, cloud, kb, wiki, diagrams, guest };
 type Page = keyof typeof PAGES;
 const pageRoutes = Object.fromEntries(Object.entries(PAGES).map(([name, html]) => [`/_page/${name}`, html]));
 
@@ -107,7 +106,8 @@ const server = Bun.serve({
     "/manage/*": page("manage"),
     "/cloud/*": page("cloud"),
     "/kb/*": page("kb"),
-    "/git/*": page("git"),
+    // LosOS Git is a screen of the admin SPA; /git/* falls through to index.
+    "/git/api/*": proxy(api),
     "/wiki/*": page("wiki"),
     "/calls/guest/*": page("guest"),
     // The hosted copy's own page; on a box, the SPA's screen.

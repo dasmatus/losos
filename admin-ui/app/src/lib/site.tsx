@@ -20,9 +20,11 @@ const SiteBase = React.createContext("");
 export const SiteBaseProvider = SiteBase.Provider;
 
 /* The documents of their own under the admin page's root: nginx serves
- * each from its own location (modules/containers.nix, cloud.nix, git.nix,
- * the wiki and knowledge bases), so the admin router cannot draw them. */
-const ELSEWHERE = ["/cloud/", "/git/", "/wiki/", "/kb/", "/manage/"];
+ * each from its own location (modules/containers.nix, cloud.nix,
+ * the wiki and knowledge bases), so the admin router cannot draw them.
+ * LosOS Git at /git/ is NOT one: it is a screen of this document now
+ * (src/git/, `<Route path="/git/*">`), so its links route in-app. */
+const ELSEWHERE = ["/cloud/", "/wiki/", "/kb/", "/manage/"];
 
 /** The router path for `href` in the document under `base`, or null when
  *  another document serves it. */
