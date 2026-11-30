@@ -174,6 +174,7 @@
 .paper-footnote-label { user-select: none; }
 .paper-footnote-ref { color: var(--accent); font-size: 0.75em; }
 .paper-text .mdx-comment { background: color-mix(in srgb, var(--person-amber) 22%, transparent); border-bottom: 2px solid var(--person-amber); }
+.paper-text .paper-comment-target { background: color-mix(in srgb, var(--person-amber) 48%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-amber) 60%, transparent); }
 .paper-raw { font: 12px/1.5 var(--font-code); color: var(--muted); background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--control-radius); padding: 0.4em 0.7em; }
 .paper-raw pre { background: none; padding: 0; margin: 0; }
 .paper-text .mdx-speaker-notes { border-top: 1px dashed var(--line); padding-top: 0.5em; color: var(--muted); font-size: 0.9em; }

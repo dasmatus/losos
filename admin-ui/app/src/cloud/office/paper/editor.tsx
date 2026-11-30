@@ -19,9 +19,10 @@ import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { keymap } from "prosemirror-keymap";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
-import { EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import type { Node as PMNode } from "prosemirror-model";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -42,6 +43,7 @@ import type { Connection, Presence } from "../../collab/editor";
 import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
+import { postOfficeComment } from "./chat";
 import { hardBreak, insertBlock, markdownRules, splitItem, toggle, indent, outdent, applyMark, marks as M } from "./commands";
 import { Fields } from "./fields";
 import { DEFAULT_PAGE, pageOf, printRule, properties, withPage, type PageSetup } from "./page";
@@ -49,7 +51,7 @@ import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf } from "./present";
 import { kindOf } from "./new";
 import { Ribbon } from "./ribbon";
-import { paperSync, syncKey } from "./sync";
+import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
@@ -61,6 +63,7 @@ const TEXT = "content";
 
 interface Comment {
   from: number;
+  id: string | null;
   text: string;
   author: string | null;
   date: string | null;
@@ -82,6 +85,7 @@ function commentsOf(state: EditorState): Comment[] {
     }
     const comment = {
       from: pos,
+      id: (mark.attrs["id"] as string | null) ?? null,
       text: String(mark.attrs["text"]),
       author: (mark.attrs["author"] as string | null) ?? null,
       date: (mark.attrs["date"] as string | null) ?? null,
@@ -92,6 +96,58 @@ function commentsOf(state: EditorState): Comment[] {
     return false;
   });
   return out;
+}
+
+/** The page positions of a mark with this id, so a chat link can find the
+ *  sentence even after other text has been edited around it. */
+function commentRange(doc: PMNode, id: string): { from: number; to: number } | null {
+  let from: number | null = null;
+  let to: number | null = null;
+  const type = schema.marks["comment"]!;
+  doc.descendants((node, pos) => {
+    const mark = type.isInSet(node.marks);
+    if (mark === undefined || mark.attrs["id"] !== id) return true;
+    if (from === null) from = pos;
+    to = pos + node.nodeSize;
+    return false;
+  });
+  return from === null || to === null ? null : { from, to };
+}
+
+/** Where `quote` is now, nearest the selection it came from. A comment is
+ *  posted before its mark is applied, so another edit can land in between. */
+function quoteRange(doc: PMNode, quote: string, near: number): { from: number; to: number } | null {
+  let best: { from: number; to: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (!node.isText) return true;
+    const at = (node.text ?? "").indexOf(quote);
+    if (at < 0) return false;
+    const found = { from: pos + at, to: pos + at + quote.length };
+    if (best === null || Math.abs(found.from - near) < Math.abs(best.from - near)) best = found;
+    return false;
+  });
+  return best;
+}
+
+const commentTargetKey = new PluginKey<DecorationSet>("paper-comment-target");
+
+/** A short-lived highlight on the sentence a chat link opened. */
+function commentTargetPlugin() {
+  return new Plugin<DecorationSet>({
+    key: commentTargetKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (tr, set) => {
+        const range = tr.getMeta(commentTargetKey) as { from: number; to: number } | null | undefined;
+        if (range === undefined) return set.map(tr.mapping, tr.doc);
+        if (range === null) return DecorationSet.empty;
+        return DecorationSet.create(tr.doc, [Decoration.inline(range.from, range.to, { class: "paper-comment-target" })]);
+      },
+    },
+    props: {
+      decorations: (state) => commentTargetKey.getState(state) ?? DecorationSet.empty,
+    },
+  });
 }
 
 /** The page's header text, and its footer as text with null for each
@@ -145,9 +201,12 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [renaming, setRenaming] = React.useState(false);
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [pictureError, setPictureError] = React.useState<string | null>(null);
+  const [commentBusy, setCommentBusy] = React.useState(false);
+  const [commentError, setCommentError] = React.useState<string | null>(null);
   const mountRef = React.useRef<HTMLDivElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const history = React.useRef<{ undo: () => boolean; redo: () => boolean } | null>(null);
+  const commentTargetRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     loadMdx().then(
@@ -197,6 +256,15 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const labelsRef = React.useRef(t);
   labelsRef.current = t;
+
+  // A new link in the address bar is a new sentence to reveal.
+  React.useEffect(() => {
+    const reset = () => {
+      commentTargetRef.current = null;
+    };
+    window.addEventListener("hashchange", reset);
+    return () => window.removeEventListener("hashchange", reset);
+  }, []);
 
   // The page: ProseMirror over the shared text, for this file.
   React.useEffect(() => {
@@ -261,6 +329,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         gapCursor(),
         tableEditing(),
         tocPlugin(ctx),
+        commentTargetPlugin(),
       ],
     });
     const pm = new EditorView(host, {
@@ -373,6 +442,63 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
+
+  // Only `.paper` offers the immediate chat comment on a text selection.
+  const selected = React.useMemo(() => {
+    if (state === null || kind !== "paper" || readOnly || state.selection.empty) return null;
+    const { from, to } = state.selection;
+    const quote = state.doc.textBetween(from, to, "\n").trim();
+    return quote === "" ? null : { from, to, quote };
+  }, [state, kind, readOnly]);
+
+  // A link from chat is `#comment-<mark id>`. Once that mark arrives from
+  // the shared text, reveal and highlight its sentence once.
+  React.useEffect(() => {
+    if (view === null || sync?.broken != null) return;
+    const found = /^#comment-([A-Za-z0-9_-]+)$/.exec(window.location.hash);
+    if (found === null) return;
+    const id = found[1]!;
+    if (commentTargetRef.current === id) return;
+    const range = commentRange(view.state.doc, id);
+    if (range === null) return;
+    commentTargetRef.current = id;
+    view.focus();
+    view.dispatch(
+      view.state.tr
+        .setSelection(TextSelection.create(view.state.doc, range.from, range.to))
+        .scrollIntoView()
+        .setMeta(commentTargetKey, range),
+    );
+  }, [view, state?.doc, sync?.broken]);
+
+  const commentOnSelection = async () => {
+    if (view === null || selected === null || commentBusy) return;
+    const { from, quote } = selected;
+    const author = me?.name ?? login ?? "";
+    const anchor = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    setCommentError(null);
+    setCommentBusy(true);
+    try {
+      // Post first: a mark in the file with no event in chat would be a
+      // comment whose link leads nowhere.
+      await postOfficeComment({ fileId: entry.id, anchor, quote, author });
+      const range = quoteRange(view.state.doc, quote, from) ?? selected;
+      const mark = schema.marks["comment"]!.create({
+        id: anchor,
+        text: quote,
+        author: author === "" ? null : author,
+        date: new Date().toISOString(),
+      });
+      view.focus();
+      view.dispatch(
+        view.state.tr.addMark(range.from, range.to, mark).setMeta(STEP, true).setMeta(commentTargetKey, range),
+      );
+    } catch (err) {
+      setCommentError(`${t("paper.comment.failed")}: ${explain(err)}`);
+    } finally {
+      setCommentBusy(false);
+    }
+  };
 
   const addPicture = async (file: File) => {
     setPictureError(null);
@@ -490,6 +616,26 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           {pictureError}
         </div>
       )}
+      {selected !== null && (
+        <div className="paper-chrome-bar flex items-center gap-2 border-b border-hair bg-surface px-3 py-1.5" data-testid="paper-selection">
+          <span className="min-w-0 flex-1 truncate text-[13px] text-muted">“{selected.quote}”</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void commentOnSelection()}
+            disabled={commentBusy || sync?.broken != null}
+            data-action="comment"
+          >
+            {commentBusy && <Spinner size={14} />}
+            {t("paper.insert.comment")}
+          </Button>
+        </div>
+      )}
+      {commentError !== null && (
+        <div role="alert" className="paper-chrome-bar border-b border-hair bg-crit/10 px-3 py-2 text-[13px]">
+          {commentError}
+        </div>
+      )}
       <input
         ref={fileInput}
         type="file"
@@ -533,7 +679,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             <h2 className="mb-2 text-[13px] font-medium">{t("paper.comments")}</h2>
             <ul className="flex flex-col gap-2">
               {comments.map((c, i) => (
-                <li key={`${c.from}-${i}`}>
+                <li key={c.id ?? `${c.from}-${i}`}>
                   <button
                     type="button"
                     className="w-full rounded-control border border-line p-2 text-left text-[13px] hover:bg-sunk"

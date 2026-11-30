@@ -115,6 +115,11 @@ export default defineMessages({
   "paper.layout.picture": { en: "Picture", sk: "Obrázok", de: "Bild" },
   "paper.comments": { en: "Comments", sk: "Komentáre", de: "Kommentare" },
   "paper.comment.new": { en: "New comment", sk: "Nový komentár", de: "Neuer Kommentar" },
+  "paper.comment.failed": {
+    en: "The comment could not be posted, so the sentence was left unmarked",
+    sk: "Komentár sa nepodarilo odoslať, preto veta zostala neoznačená",
+    de: "Der Kommentar konnte nicht gesendet werden, daher bleibt der Satz unmarkiert",
+  },
   "paper.slides": { en: "Slides", sk: "Snímky", de: "Folien" },
   "paper.present.hint": {
     en: "Arrows move between slides, N shows the notes, Esc ends",

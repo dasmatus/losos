@@ -9,8 +9,10 @@
  * lists, table, callout and footnote, with the bar above it; the bar's
  * buttons and the Insert menu change the shared text the box keeps, a
  * block nobody touched staying byte for byte; a component's fields come up under the bar when
- * it is selected; Page setup writes the page into the front matter and the
- * page takes its size; two people on one file see each other's typing; a
+ * it is selected; a selected sentence posts a chat comment and its link opens
+ * the mark, while a failed post says so and leaves no mark; Page setup writes
+ * the page into the front matter and the page takes its size; two people on
+ * one file see each other's typing; a
  * presentation has its slides in a strip and plays full screen, and a
  * strip longer than the window scrolls inside itself instead of growing
  * the page; a document with script in it runs none of it and keeps it as
@@ -357,6 +359,72 @@ await check('Insert puts a component in, its fields come up, and the file has it
 
   // What was there before is still the file's own text.
   assert.ok(room.text().startsWith(SAMPLE.slice(0, SAMPLE.indexOf('<Callout'))), room.text());
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('a selected sentence posts a chat comment and a link opens the mark', async () => {
+  const room = yroom(SAMPLE);
+  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE, { room });
+  const posted: { fileId: number; anchor: string; quote: string; author: string }[] = [];
+  await page.route('**/api/chat/office-comment', async (route) => {
+    posted.push(route.request().postDataJSON() as typeof posted[number]);
+    await json(route, 200, {
+      room: '!office:mattbox.local',
+      eventId: '$comment1',
+      permalink: '/cloud/office/77#comment-c-test',
+    });
+  });
+
+  await select(page, 'as it was.');
+  const selectionBar = page.getByTestId('paper-selection');
+  await selectionBar.waitFor();
+  await selectionBar.getByText('“as it was.”').waitFor();
+  await selectionBar.getByRole('button', { name: 'Comment' }).click();
+
+  assert.equal(posted.length, 1, JSON.stringify(posted));
+  const sent = posted[0]!;
+  assert.equal(sent.fileId, 77);
+  assert.equal(sent.quote, 'as it was.');
+  assert.equal(sent.author, 'Matus');
+  assert.match(sent.anchor, /^c-[a-z0-9]+(?:-[a-z0-9]+)*$/, 'the anchor is a plain mark id');
+  await roomHas(
+    room,
+    (t) => t.includes(`<Comment id="${sent.anchor}" text="as it was." author="Matus"`) && t.includes(`>as it was.</Comment>`),
+    'the comment mark was written into the file',
+  );
+  assert.deepEqual(errors, []);
+
+  // Following the event's link reopens the file at that sentence.
+  await page.goto(`${origin}/cloud/office/77#comment-${sent.anchor}`);
+  await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
+  await page.locator('[data-testid=office-saved][data-connection=live]').waitFor();
+  await page.locator(`[data-comment-id="${sent.anchor}"]`).waitFor();
+  const highlight = page.locator('.paper-comment-target');
+  await highlight.waitFor();
+  assert.equal(await highlight.first().textContent(), 'as it was.', 'the linked sentence is highlighted');
+  assert.equal(await page.evaluate(() => getSelection()?.toString()), 'as it was.');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('a failed comment post says so and leaves no mark', async () => {
+  const room = yroom(SAMPLE);
+  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE, { room });
+  let calls = 0;
+  await page.route('**/api/chat/office-comment', async (route) => {
+    calls += 1;
+    await json(route, 500, { error: 'chat is off' });
+  });
+
+  await select(page, 'as it was.');
+  await page.getByTestId('paper-selection').getByRole('button', { name: 'Comment' }).click();
+  await page.locator('[role=alert]').filter({ hasText: 'could not be posted' }).waitFor();
+  assert.equal(calls, 1);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(room.text().includes('<Comment'), false, 'a failed post left no mark in the file');
   assert.deepEqual(errors, []);
   await context.close();
   room.close();
