@@ -38,6 +38,7 @@ import manage from "./manage";
 import menu from "./menu";
 import moderation from "./moderation";
 import notes from "./notes";
+import notifications from "./notifications";
 import office from "./office";
 import paper from "./paper";
 import pages from "./pages";
@@ -79,6 +80,7 @@ export const MESSAGES = {
   ...cloud,
   ...collab,
   ...notes,
+  ...notifications,
   ...git,
   ...tracker,
   ...gitReview,

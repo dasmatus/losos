@@ -29,6 +29,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -523,7 +524,10 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
-          <ShellPersonMenu />
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <ShellPersonMenu />
+          </div>
         </SidebarFooter>
       </Sidebar>
       <PinsDialog open={editing} onOpenChange={setEditing} />
