@@ -558,8 +558,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           <div className="flex items-center gap-1">
-            <NotificationBell />
             <ShellPersonMenu />
+            <NotificationBell />
           </div>
         </SidebarFooter>
       </Sidebar>
