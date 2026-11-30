@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!--
+  Šablóna titulného listu technickej dokumentácie maturitného projektu.
+
+  Použité pravidlá a zdroje (overené 2026-11-29):
+  - STN 01 6910:2023 "Pravidlá písania a úpravy písomností" (úplné znenie,
+    §6.1 okraje, §6.2 riadkovanie, §6.3 písmo, §6.4 číslovanie):
+    https://www.stuba.sk/new/docs/stu/pracoviska/rektorat/odd_pravne_organizacne/STN_01_6910_Pravidla_pisania_a_upravy_pisomnosti.pdf
+    (mirror: https://oanba.edupage.org/files/ADK/STN_01_6910_Pravidla_pisania_a_upravy_pisomnosti.pdf)
+    Z normy: formát A4 (297 x 210 mm); ľavý okraj 25 mm, pravý najmenej 15 mm;
+    základné jednoduché riadkovanie; pri textových editoroch stojaté písmo 12 bodov.
+  - Školské/smernicové doplnenie pre záverečné práce (1,5 riadkovanie, zarovnanie
+    do bloku, arabské číslice v strede dolu, titulný list sa nečísluje viditeľne,
+    názov práce 16 bodov, škola a_autor zarovnané na stred):
+    https://gymal.edupage.org/files/ukazka_seminarnej_prace_s_poznamkami.pdf
+    https://www.encyklopediapoznania.sk/data/eknihy/ako_napisat_bp_a_dp/mika_horacek_ako_pisat_bakalarsku_a_diplomovu_pracu.pdf
+    https://www.tuzvo.sk/sites/default/files/smernica%25281%2529.pdf (príloha č. 2 – vzor titulného listu)
+  - Záznam normy a dátum vydania: https://normy.normoff.gov.sk/vyhladavanie?search=on&classSign=016910
+
+  Poznámka: STN 01 6910 presne určuje okraje textového stĺpca, nie horný/dolný
+  okraj ani podrobné rozloženie titulného listu; tie sú prevzaté z konsistentných
+  školských pravidiel vyššie (horný/dolný 25 mm, stredové zarovnanie titulu).
+
+  Identifikačné údaje sú zástupné symboly – žiadne reálne osoby ani adresy.
+-->
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>[Téma] – titulný list</title>
+  <style>
+    /* STN 01 6910 §6.1 + A4: papier A4 na výšku, ľavý okraj 25 mm, pravý 15 mm;
+       horný/dolný 25 mm podľa školských smerníc. */
+    @page {
+      size: A4 portrait;
+      margin: 25mm 15mm 25mm 25mm;
+      /* STN 01 6910 §6.4 + školské pravidlá: číslo strany v strede dolu,
+         arabskou číslicou, počítané od titulného listu. */
+      @bottom-center {
+        content: counter(page);
+        font-family: "Times New Roman", Times, serif;
+        font-size: 10pt;
+      }
+    }
+    /* Titulný list sa viditeľne nečísluje (číslo sa až od úvodu). */
+    @page :first {
+      @bottom-center { content: none; }
+    }
+
+    /* STN 01 6910 §6.3: stojaté písmo, v textových editoroch 12 bodov. */
+    html {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12pt;
+      color: #000;
+      background: #fff;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    /* STN 01 6910 §6.2: základné jednoduché riadkovanie; školské záverečné
+       práce používajú 1,5 riadka – používa sa tu pre odseky identifikácie. */
+    body {
+      margin: 0;
+      line-height: 1.5;
+      text-align: justify; /* školské pravidlo: zarovnanie textu do bloku */
+    }
+
+    /* Titulný list: celá plocha strany medzi okrajmi, bez medzier odsekov. */
+    .title-page {
+      min-height: 247mm; /* 297 - 25 - 25: výška textového stĺpca na A4 */
+      display: flex;
+      flex-direction: column;
+      text-align: center; /* školské pravidlo: údaje na titulnom liste na stred */
+    }
+    .title-page p { margin: 0; }
+
+    /* Záhlavie titulného listu: škola, odbor, trieda (pravidlá školy). */
+    .identity { margin-top: 12mm; font-size: 14pt; }
+    .identity .school { font-weight: bold; }
+
+    /* Názov práce: 16 bodov, tučné, na stred (školské pravidlo pre titulný list). */
+    .topic {
+      margin-top: 30mm;
+      font-size: 16pt;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .topic-kind { margin-top: 4mm; font-size: 12pt; }
+
+    /* Blok identifikácie autora a konzultanta: 12 bodov, 1,5 riadkovania. */
+    .details {
+      margin-top: 24mm;
+      font-size: 12pt;
+    }
+    .details p + p { margin-top: 2mm; }
+
+    /* Miesto a rok: dolná časť titulného listu, na stred. */
+    .place-year {
+      margin-top: auto;
+      padding-top: 12mm;
+      font-size: 12pt;
+    }
+
+    /* Pri prehliadaní na obrazovke zobraziť list ako papier, tlač ho ignoruje. */
+    @media screen {
+      body { padding: 10mm; background: #f2f2f2; }
+      .title-page {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0 auto;
+        padding: 25mm 15mm 25mm 25mm;
+        background: #fff;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="title-page">
+    <p class="identity"><span class="school">[Názov školy]</span></p>
+    <p class="identity">[Študijný odbor] &middot; [Trieda]</p>
+
+    <p class="topic">[Téma]</p>
+    <p class="topic-kind">Technická dokumentácia k maturitnému projektu</p>
+
+    <div class="details">
+      <p>Vypracoval: [Meno študenta]</p>
+      <p>Konzultant: [Meno konzultanta]</p>
+    </div>
+
+    <p class="place-year">[Školský rok]</p>
+  </main>
+</body>
+</html>

@@ -74,7 +74,7 @@ const ICONS: Record<string, typeof File01Icon> = {
   doc: Doc01Icon, docx: Doc01Icon, docm: Doc01Icon, dotx: Doc01Icon, odt: Doc01Icon, rtf: Doc01Icon, txt: Doc01Icon,
   xls: Xls01Icon, xlsx: Xls01Icon, xlsm: Xls01Icon, xlsb: Xls01Icon, ods: Xls01Icon, csv: Xls01Icon,
   ppt: Ppt01Icon, pptx: Ppt01Icon, pptm: Ppt01Icon, ppsx: Ppt01Icon, odp: Ppt01Icon,
-  pdf: Pdf01Icon, paper: Doc01Icon, slides: Ppt01Icon, md: Doc01Icon,
+  pdf: Pdf01Icon, paper: Doc01Icon, slides: Ppt01Icon, tmplt: Doc01Icon, md: Doc01Icon,
 };
 
 function iconFor(name: string) {

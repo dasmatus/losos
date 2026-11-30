@@ -1,11 +1,13 @@
-/* LosOS Office's own documents and presentations (src/cloud/office/paper/),
- * inside LosOS Cloud: `.paper` and `.slides`, MDX edited as it looks.
+/* LosOS Office's own documents, presentations and templates
+ * (src/cloud/office/paper/), inside LosOS Cloud: `.paper`, `.slides` and
+ * `.tmplt`, MDX edited as it looks.
  *
- * What is checked: the files bar's New document and New presentation make
- * "Untitled document.paper" (the next free name when it is taken) and
- * "Untitled presentation.slides" with the text the editor itself would
- * write, and open them at /cloud/office/<id> in the editor, never in
- * Collabora; the page draws a document's headings, marks, lists, table,
+ * What is checked: the files bar's New document, New presentation and New
+ * template make "Untitled document.paper" (the next free name when it is
+ * taken), "Untitled presentation.slides" and "Untitled template.tmplt"
+ * with the text the editor itself would write, and open them at
+ * /cloud/office/<id> in the editor, never in Collabora; the page draws a
+ * document's headings, marks, lists, table,
  * callout and footnote, with the bar above it; the bar's buttons and the
  * Insert menu change the shared text the box keeps, a block nobody touched
  * staying byte for byte; a component's fields come up under the bar when
@@ -54,6 +56,9 @@ interface Entry {
   mime: string;
   favorite: boolean;
 }
+
+const mimeOf = (name: string): string =>
+  name.endsWith('.slides') ? 'text/vnd.losos.slides' : name.endsWith('.tmplt') ? 'text/vnd.losos.tmplt' : 'text/vnd.losos.paper';
 
 const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): Entry => ({
   id,
@@ -111,7 +116,7 @@ async function openCloud(
     if (p === '/files/content' && req.method() === 'PUT') {
       const at = url.searchParams.get('path') ?? '';
       if (taken.includes(at)) return json(route, 409, { code: 'exists', error: 'exists' });
-      const e = entry(next++, at, at.endsWith('.slides') ? 'text/vnd.losos.slides' : 'text/vnd.losos.paper');
+      const e = entry(next++, at, mimeOf(at));
       made.push({ path: at, ifNew: url.searchParams.get('ifNew'), body: req.postData(), entry: e });
       byId[e.id] = e;
       return json(route, 201, e);
@@ -153,7 +158,7 @@ const action = (page: Page, key: string) => bar(page).locator(`[data-action="${k
  * live and drawn. */
 async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
   const room = extra.room ?? yroom(source);
-  const byId: Record<string, Entry> = { 77: entry(77, name, name.endsWith('.slides') ? 'text/vnd.losos.slides' : 'text/vnd.losos.paper') };
+  const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
   const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
   await opened.page.locator('[data-paper-office]').waitFor();
   await opened.page.locator('[data-testid=paper-editor][data-ready]').waitFor();
@@ -273,6 +278,31 @@ await check('New presentation starts with a title slide and one more', async () 
   assert.equal(made[0]!.path, 'Untitled presentation.slides');
   assert.match(made[0]!.body!, /^<Slide layout="title">\n# Untitled presentation\n\n.+\n<\/Slide>\n\n<Slide layout="content">\n## .+\n\n- .+\n<\/Slide>\n$/);
   await page.locator('[data-paper-office=slides]').waitFor();
+  await context.close();
+});
+
+await check('New template starts with a title page in the STN stylesheet', async () => {
+  const { page, context, made } = await openCloud('/cloud/files');
+  await page.getByRole('button', { name: 'New template' }).click();
+  await page.waitForURL(/\/cloud\/office\/\d+$/);
+  assert.equal(made[0]!.path, 'Untitled template.tmplt');
+  assert.equal(
+    made[0]!.body,
+    '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
+  );
+  await page.locator('[data-paper-office=tmplt]').waitFor();
+  await page.getByTestId('office-bar').getByText('Template', { exact: true }).waitFor();
+  await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
+  const look = await page.getByTestId('paper-page').evaluate((el) => {
+    const sheet = getComputedStyle(el);
+    const text = getComputedStyle(el.querySelector('.paper-text')!);
+    return { left: sheet.paddingLeft, font: text.fontFamily, size: text.fontSize, spacing: text.lineHeight, align: text.textAlign };
+  });
+  assert.ok(Math.abs(parseFloat(look.left) - (25 * 96) / 25.4) < 1, `left margin: ${look.left}`);
+  assert.ok(look.font.includes('Times New Roman'), look.font);
+  assert.equal(look.size, '16px'); // 12 pt
+  assert.equal(look.spacing, '24px'); // 1.5 × 12 pt
+  assert.equal(look.align, 'justify');
   await context.close();
 });
 

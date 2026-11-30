@@ -1,5 +1,5 @@
 import * as React from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -20,33 +20,16 @@ import {
 import { PersonAvatar } from "@/components/person";
 import { PersonMenu } from "@/components/person-menu";
 import { DisplayMenu } from "@/components/preferences-menu";
-import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuIcon,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/toast";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { ContextMenuHost, usePageMenu } from "@/components/context-menu";
 import { logoFor } from "@/lib/logo";
-import { paintOwnAccent, paintOwnLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
+import { paintOwnAccent, paintOwnLook } from "@/lib/look";
 import { chatServerOf, chatToken, dropChatToken, git, GitError, matrixSignIn, whenSignedOut, type User } from "./api";
 import { ErrorAlert, failed, Loading, NotFound } from "./parts";
 import { BranchesView, CommitsView } from "./history";
@@ -61,6 +44,7 @@ import { tracker } from "./tracker/api";
 import { IssuesRoot, TrackerProvider } from "./tracker/screen";
 import { useTracker } from "./tracker/store";
 import { WorktreesView } from "./worktrees";
+import { gp, gitPathname } from "./paths";
 
 /* LosOS Git at /git/: the person's repositories in the browser. The list
  * of repositories, and per repository its code, pull requests with their
@@ -78,16 +62,15 @@ import { WorktreesView } from "./worktrees";
  * (`#chat-token=…&chat-server=…`). LosOS Git checks it with that server and
  * hands back a token of its own (backend/src/forge/matrix.rs). */
 
-export function GitRoot() {
-  return (
-    <BrowserRouter basename="/git">
-      <Shell />
-      <Toaster />
-    </BrowserRouter>
-  );
+/* LosOS Git as a lazy screen of the main SPA at /git (src/App.tsx), inside
+ * the same shell: no document, no router, no toaster and no right-click
+ * host of its own. Routes below are nested under `<Route path="/git/*">`;
+ * every link is `/git`-prefixed (paths.ts `gp`). */
+export function GitApp() {
+  return <GitShell />;
 }
 
-function Shell() {
+function GitShell() {
   const [me, setMe] = React.useState<User | null>(null);
   const [visitor, setVisitor] = React.useState(false);
   const [signedOut, setSignedOut] = React.useState(false);
@@ -127,11 +110,10 @@ function Shell() {
   }, []);
   const faces = useFaceBook(me);
   // The issues lay a list and an issue side by side, as Mail does: they
-  // take the width of the screen.
-  const wide = useLocation().pathname.startsWith("/issues");
-  // The right-click menu every LosOS page has; picked text searches the issues.
-  const pageMenu = usePageMenu();
-  const navigate = useNavigate();
+  // take the width of the screen. `pathname` names the address on the box;
+  // Git's own paths drop the `/git` base.
+  const local = gitPathname(useLocation().pathname);
+  const wide = local.startsWith("/issues");
 
   return (
     <MeContext.Provider value={me}>
@@ -140,11 +122,10 @@ function Shell() {
           <TrackerProvider>
           <div className="losos-shell min-h-dvh text-ink">
             <TopBar />
-            <ContextMenuHost page={pageMenu} search={signedOut ? undefined : (text) => navigate(`/issues/all?q=${encodeURIComponent(text)}`)} />
             {signedOut ? (
               <SignedOut />
             ) : (
-              <SidebarProvider className={cn("mx-auto flex w-full px-4 pt-5 pb-12 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl", "max-md:flex-col max-md:gap-3 md:gap-6")}>
+              <div className={cn("mx-auto flex w-full px-4 pt-5 pb-12 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl", "max-md:flex-col max-md:gap-3 md:gap-6")}>
                 <Places />
                 <main className="min-w-0 flex-1">
                   <Routes>
@@ -166,7 +147,7 @@ function Shell() {
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </main>
-              </SidebarProvider>
+              </div>
             )}
           </div>
           </TrackerProvider>
@@ -269,7 +250,7 @@ function TopBar() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-sm">
       <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <Link to={gp("/")} className="flex shrink-0 items-center gap-2.5 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <img src={logo.url} alt="" width={32} height={32} className="size-8" />
           <span className="text-[15px] font-semibold tracking-tight max-sm:sr-only">LosOS Git</span>
         </Link>
@@ -347,10 +328,10 @@ function repoPlaces(base: string, admin: boolean): Place[] {
 
 function Places() {
   const t = useT();
-  const { pathname, search } = useLocation();
+  const loc = useLocation();
+  const pathname = gitPathname(loc.pathname);
+  const search = loc.search;
   const visitor = useVisitor();
-  const { state, isMobile, setOpenMobile } = useSidebar();
-  const rail = !isMobile && state === "collapsed";
   const parts = pathname.split("/").filter((p) => p !== "");
   const inIssues = parts[0] === "issues";
   const inRepo = parts.length >= 2 && !inIssues;
@@ -366,108 +347,86 @@ function Places() {
       : pathname === p.to || pathname.startsWith(`${p.to}/`) || (p.also ?? []).some((a) => pathname.startsWith(a));
   const current = places.find(lit);
 
-  React.useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
-
-  // The phone's bottom bar: Repositories, then inside a repository its
-  // code, pull requests and issues, elsewhere the issues; More has the rest.
-  const tab = (to: string, label: MessageKey, icon: IconSvgElement, active: boolean): BottomNavTab => ({ key: to, to, label: t(label), icon, active });
-  const byPath = (to: string) => places.find((p) => p.to === to);
-  const tabs: BottomNavTab[] = [tab("/", "git.nav.repos", Book02Icon, pathname === "/")];
-  if (base !== null) {
-    for (const p of [byPath(base), byPath(`${base}/pulls`), byPath(`${base}/issues`)]) {
-      if (p !== undefined) tabs.push(tab(p.to, p.label, p.icon, current === p));
-    }
-  } else if (!visitor) {
-    tabs.push(tab("/issues", "git.nav.issues", Task01Icon, inIssues));
-  }
-
   const item: PlaceItem = (to, label, icon, active, count) => (
-    <SidebarMenuItem key={to}>
-      <SidebarMenuButton isActive={active} tooltip={label} render={<Link to={to} aria-current={active ? "page" : undefined} />}>
-        <SidebarMenuIcon active={active}>
-          <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
-        </SidebarMenuIcon>
-        <span className={cn("min-w-0 flex-1 truncate", rail && "sr-only")}>{label}</span>
-        {count !== undefined && count > 0 && !rail && (
+    <li key={to}>
+      <Link
+        to={gp(to)}
+        aria-current={active ? "page" : undefined}
+        data-active={active ? "" : undefined}
+        className={cn("flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-[13px] hover:bg-sunk", active ? "bg-sunk font-medium text-ink" : "text-muted")}
+      >
+        <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {count !== undefined && count > 0 && (
           <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4 font-medium text-surface tabular-nums" data-count>
             {count}
           </span>
         )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+      </Link>
+    </li>
   );
 
+  /* Git's own places inside LosOS Git; the app shell already draws its
+   * sidebar and phone bar, so this is a plain nav, not a second sidebar. */
   return (
-    <>
-      <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
-      <Sidebar aria-label={t("git.nav.label")} mobileTitle={t("git.nav.label")} closeLabel={t("git.close")}>
-        {!isMobile && (
-          <SidebarHeader>
-            <SidebarTrigger label={t(rail ? "git.nav.expand" : "git.nav.collapse")} />
-          </SidebarHeader>
-        )}
-        <SidebarContent>
-          <SidebarMenu>
-            {item("/", t("git.nav.repos"), Book02Icon, pathname === "/")}
-            {visitor ? null : item("/issues", t("git.nav.issues"), Task01Icon, false)}
-          </SidebarMenu>
-          {inIssues && <IssuePlaces pathname={pathname} search={search} rail={rail} item={item} />}
-          {base !== null && (
-            <SidebarGroup>
-              {!rail && <SidebarGroupLabel className="truncate">{parts[1]}</SidebarGroupLabel>}
-              <SidebarMenu>
-                {places.map((p) => item(p.to, t(p.label), p.icon, current === p))}
-                {/* The repository's wiki, as LosOS Wiki publishes it: a
-                    site of its own outside these pages (src/wiki/site.tsx). */}
-                <SidebarMenuItem>
-                  <SidebarMenuButton tooltip={t("git.nav.wiki")} render={<a href={`/wiki${base}/`} data-repo-wiki />}>
-                    <SidebarMenuIcon active={false}>
-                      <HugeiconsIcon icon={LibraryIcon} size={13} strokeWidth={1.5} color="currentColor" />
-                    </SidebarMenuIcon>
-                    <span className={cn(rail && "sr-only")}>{t("git.nav.wiki")}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroup>
-          )}
-        </SidebarContent>
-      </Sidebar>
-    </>
+    <nav aria-label={t("git.nav.label")} className="w-56 shrink-0 max-md:w-full">
+      <ul className="flex flex-col gap-0.5">
+        {item("/", t("git.nav.repos"), Book02Icon, pathname === "/")}
+        {visitor ? null : item("/issues", t("git.nav.issues"), Task01Icon, false)}
+      </ul>
+      {inIssues && <IssuePlaces pathname={pathname} search={search} item={item} />}
+      {base !== null && (
+        <section className="mt-4">
+          <h3 className="mb-1 truncate px-2 text-[11px] font-medium text-faint">{parts[1]}</h3>
+          <ul className="flex flex-col gap-0.5">
+            {places.map((p) => item(p.to, t(p.label), p.icon, current === p))}
+            {/* The repository's wiki, as LosOS Wiki publishes it: a
+                site of its own outside these pages (src/wiki/site.tsx). */}
+            <li>
+              <a href={`/wiki${base}/`} data-repo-wiki className="flex min-w-0 items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-muted hover:bg-sunk">
+                <HugeiconsIcon icon={LibraryIcon} size={13} strokeWidth={1.5} color="currentColor" />
+                <span className="min-w-0 flex-1 truncate">{t("git.nav.wiki")}</span>
+              </a>
+            </li>
+          </ul>
+        </section>
+      )}
+    </nav>
   );
 }
 
 type PlaceItem = (to: string, label: string, icon: IconSvgElement, active: boolean, count?: number) => React.ReactNode;
 
 /** Under Issues: the inbox, mine, all, each project and each saved view. */
-function IssuePlaces({ pathname, search, rail, item }: { pathname: string; search: string; rail: boolean; item: PlaceItem }) {
+function IssuePlaces({ pathname, search, item }: { pathname: string; search: string; item: PlaceItem }) {
   const t = useT();
   const { home } = useTracker();
   const open = new URLSearchParams(search).get("open");
   const inProject = (key: string) => pathname.startsWith(`/issues/p/${key}`) || (open?.startsWith(`${key}-`) ?? false);
   return (
     <>
-      <SidebarGroup>
-        {!rail && <SidebarGroupLabel>{t("git.nav.issues")}</SidebarGroupLabel>}
-        <SidebarMenu>
+      <section className="mt-4">
+        <h3 className="mb-1 px-2 text-[11px] font-medium text-faint">{t("git.nav.issues")}</h3>
+        <ul className="flex flex-col gap-0.5">
           {item("/issues/inbox", t("tracker.nav.inbox"), InboxIcon, pathname === "/issues/inbox", home?.unread)}
           {item("/issues", t("tracker.nav.mine"), UserCircleIcon, pathname === "/issues" && open === null, home?.assigned)}
           {item("/issues/all", t("tracker.nav.all"), Task01Icon, pathname === "/issues/all")}
-        </SidebarMenu>
-      </SidebarGroup>
-      <SidebarGroup>
-        {!rail && <SidebarGroupLabel>{t("tracker.nav.projects")}</SidebarGroupLabel>}
-        <SidebarMenu>
+        </ul>
+      </section>
+      <section className="mt-4">
+        <h3 className="mb-1 px-2 text-[11px] font-medium text-faint">{t("tracker.nav.projects")}</h3>
+        <ul className="flex flex-col gap-0.5">
           {(home?.projects ?? [])
             .filter((p) => !p.archived)
             .map((p) => item(`/issues/p/${p.key}`, p.name, Folder01Icon, inProject(p.key), p.counts?.open))}
           {item("/issues/new-project", t("tracker.project.new"), Add01Icon, pathname === "/issues/new-project")}
-        </SidebarMenu>
-      </SidebarGroup>
+        </ul>
+      </section>
       {(home?.views.length ?? 0) > 0 && (
-        <SidebarGroup>
-          {!rail && <SidebarGroupLabel>{t("tracker.nav.views")}</SidebarGroupLabel>}
-          <SidebarMenu>{(home?.views ?? []).map((v) => item(`/issues/views/${v.id}`, v.name, Bookmark01Icon, pathname === `/issues/views/${v.id}`))}</SidebarMenu>
-        </SidebarGroup>
+        <section className="mt-4">
+          <h3 className="mb-1 px-2 text-[11px] font-medium text-faint">{t("tracker.nav.views")}</h3>
+          <ul className="flex flex-col gap-0.5">{(home?.views ?? []).map((v) => item(`/issues/views/${v.id}`, v.name, Bookmark01Icon, pathname === `/issues/views/${v.id}`))}</ul>
+        </section>
       )}
     </>
   );
@@ -483,7 +442,7 @@ function RepoIssues() {
   React.useEffect(() => {
     if (project.data !== null) reloadHome();
   }, [project.data, reloadHome]);
-  if (project.data !== null) return <Navigate to={`/issues/p/${project.data.key}`} replace />;
+  if (project.data !== null) return <Navigate to={gp(`/issues/p/${project.data.key}`)} replace />;
   if (project.error !== null) {
     return project.error instanceof GitError && project.error.status === 404 ? (
       <Empty className="mt-10">

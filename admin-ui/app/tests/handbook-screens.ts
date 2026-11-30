@@ -1569,7 +1569,7 @@ const TV = {
 } satisfies Partial<Shot>;
 const tvReady = async (page: Page, t: Translator) => {
   await page.getByTestId("tv-view").waitFor();
-  await page.getByRole("link", { name: t("apps.files.name") }).waitFor();
+  await page.getByRole("button", { name: t("apps.files.name") }).waitFor();
   await page.locator("[data-tv-initial]").focus();
   await settle(page, 200);
 };

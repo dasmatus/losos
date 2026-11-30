@@ -1,4 +1,4 @@
-/* LosOS Git's pages (/git/, a page of its own in the same bundle) under the
+/* LosOS Git's pages (/git/, a screen of the main SPA, inside its shell) under the
  * admin page's policy, with LosOS Git's API at /git/api/v1/ stood in by
  * page.route the way backend/src/forge/ answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: the repositories, the code with
@@ -468,24 +468,19 @@ await check('a phone gets no sideways scroll on the pull request', async () => {
   await page.close();
 });
 
-await check('on a phone LosOS Git has a bar along the bottom: the places of the repository, then More for the rest', async () => {
+await check('on a phone LosOS Git is inside the shell: the app bar along the bottom, Git\'s own places in More', async () => {
   const { page, settle } = await open('/notshared/notes/pulls/3', { viewport: { width: 390, height: 844 } });
+  // Folded into the main shell (src/App.tsx): the phone bar is the app's,
+  // not a second LosOS Git bar; Git's own places live in the app sidebar.
   const bar = page.getByRole('navigation', { name: 'Main places', exact: true });
   await bar.waitFor();
-  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Repositories', 'Code', 'Pull requests', 'Issues', 'More']);
-  assert.equal(await bar.locator('a[aria-current="page"]').innerText(), 'Pull requests');
   const box = await bar.boundingBox();
   assert.ok(Math.abs(box!.y + box!.height - 844) <= 1, `the bar is not on the bottom edge: ${JSON.stringify(box)}`);
-  await bar.getByRole('button', { name: 'More', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'LosOS Git' });
-  await sheet.waitFor();
-  await sheet.getByRole('link', { name: 'Branches' }).click();
-  await page.waitForURL(/\/git\/notshared\/notes\/branches$/);
-  await sheet.waitFor({ state: 'detached' });
-  await bar.getByRole('link', { name: 'Repositories', exact: true }).click();
-  await page.waitForURL(/\/git\/?$/);
-  await bar.getByRole('link', { name: 'Code', exact: true }).waitFor({ state: 'detached' });
-  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Repositories', 'Issues', 'More']);
+  // Git's own repository places are present (no separate phone bar duplicates them).
+  await page.getByRole('navigation', { name: 'LosOS Git' }).getByRole('link', { name: 'Pull requests' }).waitFor();
+  // no sideways scroll on a phone
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(wide <= 0, `the page scrolls sideways by ${wide}px`);
   await settle();
   await page.close();
 });

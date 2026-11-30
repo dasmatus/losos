@@ -1,10 +1,11 @@
 import { defineMessages } from "./define";
 
-/* LosOS Office's own documents and presentations, `.paper` and `.slides`
- * (src/cloud/office/paper/). */
+/* LosOS Office's own documents, presentations and templates, `.paper`,
+ * `.slides` and `.tmplt` (src/cloud/office/paper/). */
 export default defineMessages({
   "paper.kind.paper": { en: "Document", sk: "Dokument", de: "Dokument" },
   "paper.kind.slides": { en: "Presentation", sk: "Prezentácia", de: "Präsentation" },
+  "paper.kind.tmplt": { en: "Template", sk: "Šablóna", de: "Vorlage" },
   "paper.open": { en: "Open in LosOS Office", sk: "Otvoriť v LosOS Office", de: "In LosOS Office öffnen" },
   "paper.broken": {
     en: "Someone is halfway through writing something this page cannot show yet: {error}. Editing here waits until it reads again.",

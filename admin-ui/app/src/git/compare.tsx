@@ -13,6 +13,7 @@ import { DiffFiles } from "./diff";
 import { CommitTable } from "./history";
 import { BranchPicker, ErrorAlert, explain, Loading, RepoHeader, WithRepo } from "./parts";
 import { useLoad } from "./store";
+import { gp } from "./paths";
 
 /* What a branch would bring into another, and the form that opens a pull
  * request for it. */
@@ -53,7 +54,7 @@ function Compare({ repo }: { repo: Repo }) {
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => navigate(`/${o}/${repo.name}/pulls`)}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(gp(`/${o}/${repo.name}/pulls`))}>
           <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("git.nav.pulls")}
         </Button>
@@ -93,7 +94,7 @@ function Compare({ repo }: { repo: Repo }) {
                 if (title.trim() === "" || busy) return;
                 setBusy(true);
                 git.createPull(o, repo.name, { title: title.trim(), body, head, base }).then(
-                  (pr) => navigate(`/${o}/${repo.name}/pulls/${pr.number}`),
+                  (pr) => navigate(gp(`/${o}/${repo.name}/pulls/${pr.number}`)),
                   (err: unknown) => {
                     setBusy(false);
                     setError(explain(err));

@@ -1,6 +1,6 @@
-# nixos-test-vms config for LosOS Office's own documents and presentations
-# (admin-ui/app/src/cloud/office/paper/): `.paper` and `.slides`, MDX
-# edited as it looks, behind the real front vhost and LosOS Login, with
+# nixos-test-vms config for LosOS Office's own documents, presentations and
+# templates (admin-ui/app/src/cloud/office/paper/): `.paper`, `.slides` and
+# `.tmplt`, MDX edited as it looks, behind the real front vhost and LosOS Login, with
 # lososd claiming the box. The box runs LosOS Cloud and no Collabora.
 #
 # The laptop is the owner's computer on the LAN. Chromium
@@ -167,7 +167,7 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("authelia-losos.service")
         box.wait_for_open_port(9091)
 
-    with subtest("a document full of script arrives over WebDAV"):
+    with subtest("a document full of script and a template arrive over WebDAV"):
         laptop.wait_until_succeeds(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 0' {BASE}/remote.php/webdav/ -o /dev/null",
             timeout=120,
@@ -175,9 +175,13 @@ pkgs.testers.nixosTest {
         # The picture stays on the laptop: the page uploads it.
         laptop.succeed("cp ${picture} /tmp/tomato.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
-        # The cloud calls it its own kind of text.
+        laptop.succeed(
+            f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
+        )
+        # The cloud calls them its own kinds of text.
         listing = curl(f"-f -u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 1' {BASE}/remote.php/webdav/")
         assert "text/vnd.losos.paper" in listing, listing
+        assert "text/vnd.losos.tmplt" in listing, listing
 
     with subtest("Chromium writes a document and a presentation as they look, and plays it"):
         laptop.succeed("rm -rf /tmp/shots")
@@ -213,8 +217,9 @@ pkgs.testers.nixosTest {
         assert "## This year" in deck, deck
         assert "<Notes>" in deck, deck
 
-    with subtest("the document full of script is as it was"):
+    with subtest("the document full of script and the template are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")
+        assert dav("sablona-titulny-list.tmplt") == box.succeed("cat ${../../maturita/sablona-titulny-list.tmplt}")
 
     if BEFORE:
         with subtest("the pictures: the same places before"):

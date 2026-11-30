@@ -3,8 +3,9 @@
 //!
 //! Collabora/WOPI integration has been removed. `POST /cloud/api/office/open`
 //! resolves how a file should be handled by native LosOS Office (native open,
-//! import to native, or view/unsupported). The web app opens `.md/.paper/.slides`
-//! directly; legacy formats are imported into native formats.
+//! import to native, or view/unsupported). The web app opens
+//! `.md/.paper/.slides/.tmplt` directly; legacy formats are imported into
+//! native formats.
 
 use crate::cloud::auth::Who;
 use crate::cloud::store::{self, Entry, StoreError as CloudError};

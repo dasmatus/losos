@@ -531,6 +531,11 @@ function Option({
   );
 }
 
+/* A LosOS Git address on this document (`/git`, `/git/…`). */
+function isGitAddress(href: string): boolean {
+  return href === "/git" || href.startsWith("/git/");
+}
+
 /* `base` is the router's basename (lib/site.tsx): a route is the admin
  * page's, so from LosOS Cloud it is a page load; an address in LosOS Cloud
  * is a router move there and a page load from anywhere else. */
@@ -545,8 +550,11 @@ function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavi
         window.open(target.href, "_blank", "noopener");
         return;
       }
-      const route = base === "" ? null : routeIn(base, target.href);
+      // `/git` is folded into this document (lib/site.tsx routeIn): a
+      // LosOS Git address navigates in-app; anything else still loads.
+      const route = routeIn(base, target.href);
       if (route === null) window.location.assign(target.href);
+      else if (base === "" && route === target.href && !isGitAddress(route)) window.location.assign(target.href);
       else navigate(route);
       return;
     }
