@@ -1069,6 +1069,13 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
     })
 }
 
+/// The body of `POST /api/people/vouch`: one signed assertion, typed so the
+/// request cannot bring in an arbitrary JSON value.
+#[derive(serde::Deserialize)]
+struct PeopleVouchInput {
+    assertion: String,
+}
+
 /// `POST /api/people/vouch`: apply a signed identity fact from a home box.
 /// The assertion carries no password; the account gets one nobody knows. The
 /// route is admin-only in `sections.json` and audited by `guarded_as`.
@@ -1082,12 +1089,13 @@ async fn post_people_vouch(
         if !api.people.headers {
             return not_standalone();
         }
-        let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        let Ok(input) = serde_json::from_slice::<PeopleVouchInput>(&body) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        let Some(wire) = doc.get("assertion").and_then(|a| a.as_str()) else {
+        let wire = input.assertion.as_str();
+        if wire.trim().is_empty() {
             return err(StatusCode::BAD_REQUEST, SHAPE);
-        };
+        }
         let refused = |why: crate::vouched::Refusal| {
             let status = match why {
                 crate::vouched::Refusal::Format | crate::vouched::Refusal::Expired => {
