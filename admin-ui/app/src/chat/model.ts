@@ -165,7 +165,10 @@ const NOTICE_TYPES = new Set<string>([
   "org.losos.call",
 ]);
 
-const MESSAGE_TYPES = new Set<string>([EventType.RoomMessage, EventType.Sticker, EventType.RoomMessageEncrypted]);
+/** A LosOS Office comment, posted by the document's bot (`office_rooms.rs`). */
+export const OFFICE_COMMENT_EVENT = "org.losos.office.comment";
+
+const MESSAGE_TYPES = new Set<string>([EventType.RoomMessage, EventType.Sticker, EventType.RoomMessageEncrypted, OFFICE_COMMENT_EVENT]);
 
 export function relationOf(ev: MatrixEvent): { rel_type?: string; event_id?: string; key?: string } | null {
   const relation = ev.getWireContent()["m.relates_to"] ?? ev.getContent()["m.relates_to"];

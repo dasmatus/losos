@@ -74,6 +74,10 @@ pub struct Record {
     pub email: String,
     #[serde(default)]
     pub groups: Vec<String>,
+    /// Sequence of the last signed assertion applied to this account. Zero
+    /// for everyone who signed up on this box.
+    #[serde(default, rename = "vouchedSequence")]
+    pub vouched_sequence: u64,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -677,11 +681,113 @@ impl People {
                 password: hash,
                 email: email.to_string(),
                 groups: groups.iter().map(ToString::to_string).collect(),
+                vouched_sequence: 0,
             },
         );
         self.write(&doc)?;
         self.learn_windows(&doc, name, secret);
         Ok(())
+    }
+
+    /// What this box already holds for vouched people, for the sequence and
+    /// group checks before a new assertion changes anything.
+    pub fn vouched(&self) -> anyhow::Result<BTreeMap<String, crate::vouched::Existing>> {
+        Ok(self
+            .read()?
+            .users
+            .iter()
+            .map(|(name, r)| {
+                (
+                    name.clone(),
+                    crate::vouched::Existing {
+                        groups: r.groups.clone(),
+                        sequence: r.vouched_sequence,
+                        disabled: r.disabled,
+                    },
+                )
+            })
+            .collect())
+    }
+
+    /// Apply a checked assertion: make the account with a password nobody
+    /// knows, or update its groups and sequence. Local marks and other local
+    /// groups stay; self, the owner, the last administrator and a newer
+    /// sequence are refused.
+    pub fn vouch(
+        &self,
+        name: &str,
+        display_name: &str,
+        email: &str,
+        groups: &[String],
+        sequence: u64,
+        by: Option<&str>,
+    ) -> anyhow::Result<()> {
+        let name = validate_name(name).map_err(|e| anyhow::anyhow!(e))?;
+        if by == Some(name) {
+            return Err(Refused::Yourself.into());
+        }
+        if !email.contains('@') || email.contains(char::is_whitespace) || email.len() > 254 {
+            anyhow::bail!("the assertion does not carry a usable email address");
+        }
+        let groups: Vec<String> = groups
+            .iter()
+            .filter(|g| !MARKS.contains(&g.as_str()))
+            .cloned()
+            .collect();
+        if groups.iter().any(|g| g == OWNER) {
+            return Err(Refused::Owner(name.to_string()).into());
+        }
+        if groups.iter().any(|g| g == ADMINS) {
+            anyhow::bail!("an assertion cannot grant the administrators group");
+        }
+        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut doc = self.read()?;
+        let display = if display_name.trim().is_empty() {
+            name.to_string()
+        } else {
+            display_name.trim().to_string()
+        };
+        if let Some(record) = doc.users.get_mut(name) {
+            if record.groups.iter().any(|g| g == OWNER) {
+                return Err(Refused::Owner(name.to_string()).into());
+            }
+            if record.vouched_sequence > sequence {
+                anyhow::bail!("a newer assertion has already been applied to {name}");
+            }
+            let mut next: Vec<String> = record
+                .groups
+                .iter()
+                .filter(|g| *g == OWNER || MARKS.contains(&g.as_str()) || !g.starts_with("losos-"))
+                .cloned()
+                .collect();
+            for g in &groups {
+                if !next.contains(g) {
+                    next.push(g.clone());
+                }
+            }
+            record.displayname = display;
+            record.email = email.to_string();
+            record.groups = next;
+            record.vouched_sequence = sequence;
+        } else {
+            let seed = rand::random::<[u8; 32]>();
+            let secret = Secret::new(&seed.iter().map(|b| format!("{b:02x}")).collect::<String>());
+            doc.users.insert(
+                name.to_string(),
+                Record {
+                    disabled: false,
+                    displayname: display,
+                    password: hash_password(&secret)?,
+                    email: email.to_string(),
+                    groups,
+                    vouched_sequence: sequence,
+                },
+            );
+        }
+        if !any_admin(&doc) {
+            return Err(Refused::LastAdmin.into());
+        }
+        self.write(&doc)
     }
 
     /// Put `name` in `group` if they are not in it yet. Writes nothing when

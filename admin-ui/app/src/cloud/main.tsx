@@ -17,7 +17,7 @@ import "./open-diagrams";
 import "./office/paper/opener";
 import "./notes/opener";
 import "./collab/opener";
-// Office once the box says which types its Collabora opens.
+// Office once the box says which types it opens.
 import "./office/opener";
 
 applyStoredTheme();

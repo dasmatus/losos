@@ -266,7 +266,12 @@ in
 
     # LosOS Contacts is LosOS Cloud's address books (backend/src/cloud/contacts.rs):
     # lososd lists it in /api/me and asks the book for the people pickers.
-    systemd.services.lososd.environment.LOSOS_CLOUD_CONTACTS = "1";
+    systemd.services.lososd.environment = {
+      LOSOS_CLOUD_CONTACTS = "1";
+      # lososd reads the file store and the mesh shares to keep a document's
+      # chat room in step with who may see the document (office-rooms.rs).
+      LOSOS_CLOUD_ROOT = stateDir;
+    };
 
     # Once, on the first boot without Nextcloud: everything it held comes
     # into LosOS Cloud before LosOS Cloud starts. Should it fail, the cloud
