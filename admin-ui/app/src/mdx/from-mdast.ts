@@ -308,8 +308,13 @@ class Reader {
       case "Equation":
         return empty && fits(props, { tex: "text", inline: "flag" }, ["tex"]) ? atom("math", { tex: props["tex"], form: "component" }) : null;
       case "Comment":
-        return fits(props, { text: "text", author: "text", date: "date" }, ["text"])
-          ? mark("comment", { text: props["text"], author: props["author"] ?? null, date: props["date"] ?? null })
+        return fits(props, { id: "text", text: "text", author: "text", date: "date" }, ["text"])
+          ? mark("comment", {
+              id: props["id"] ?? null,
+              text: props["text"],
+              author: props["author"] ?? null,
+              date: props["date"] ?? null,
+            })
           : null;
       case "br":
         return empty && fits(props, {}) ? atom("hard_break", {}) : null;
