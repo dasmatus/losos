@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use ring::signature::KeyPair;
 use losos_ctl::vouched::{
     validate, verify, verify_with_existing, Claims, Existing, Refusal, VOUCHED_HEADER,
 };
+use ring::signature::KeyPair;
 
 fn key_pair() -> (ring::signature::Ed25519KeyPair, Vec<u8>) {
     let seed = [7_u8; 32];
@@ -52,7 +52,10 @@ fn a_current_signed_assertion_validates_and_carries_preferences() {
 
     let checked = verify(&wire, &public, 1_000).unwrap();
     assert_eq!(checked.claims.subject, "@eva:home.example");
-    assert_eq!(checked.claims.preferences.get("theme").map(String::as_str), Some("dark"));
+    assert_eq!(
+        checked.claims.preferences.get("theme").map(String::as_str),
+        Some("dark")
+    );
     assert_eq!(VOUCHED_HEADER, "x-losos-vouched-assertion");
 }
 

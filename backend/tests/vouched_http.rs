@@ -79,7 +79,8 @@ impl Daemon {
     }
 
     fn request(&self, method: &str, path: &str, user: Option<&str>, body: &str) -> Option<String> {
-        let mut raw = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
+        let mut raw =
+            format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if let Some(user) = user {
             raw.push_str(&format!("Remote-User: {user}\r\n"));
         }

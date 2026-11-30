@@ -97,8 +97,7 @@ pub struct Checked {
 
 /// The issuer keys an admin has opted into, as `{"issuer": "base64 key"}`.
 pub fn keys_from_json(raw: &str) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
-    let doc: BTreeMap<String, String> =
-        serde_json::from_str(raw).map_err(|_| Refusal::Format)?;
+    let doc: BTreeMap<String, String> = serde_json::from_str(raw).map_err(|_| Refusal::Format)?;
     doc.into_iter()
         .map(|(issuer, key)| {
             let bytes = STANDARD.decode(key).map_err(|_| Refusal::Format)?;
@@ -130,14 +129,13 @@ pub fn validate(claims: &Claims, now: u64) -> Result<String, Refusal> {
         .subject
         .strip_prefix('@')
         .and_then(|rest| rest.split_once(':'))
-        .map(|(local, server)| {
+        .and_then(|(local, server)| {
             if !local.is_empty() && server == claims.issuer {
                 Some(local)
             } else {
                 None
             }
         })
-        .flatten()
         .ok_or(Refusal::Issuer)?;
 
     if local == OWNER {
