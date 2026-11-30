@@ -58,11 +58,13 @@ export function Filmstrip({
   current,
   onPick,
   onCommand,
+  onPresent,
 }: {
   slides: SlideShown[];
   current: number;
   onPick: (index: number) => void;
   onCommand: (index: number, command: SlideCommand) => void;
+  onPresent?: () => void;
 }) {
   const t = useT();
   const ref = React.useRef<HTMLElement>(null);
@@ -90,7 +92,19 @@ export function Filmstrip({
     return menu(el);
   }, [menu]);
   return (
-    <nav ref={ref} aria-label={t("paper.slides")} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-testid="paper-filmstrip">
+    <nav
+      ref={ref}
+      tabIndex={0}
+      aria-label={t("paper.slides")}
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+      data-testid="paper-filmstrip"
+      onKeyDown={(e) => {
+        if ((e.key === "f" || e.key === "F") && onPresent !== undefined) {
+          e.preventDefault();
+          onPresent();
+        }
+      }}
+    >
       {slides.map((s, i) => (
         <button
           key={`${i}-${s.pos}`}

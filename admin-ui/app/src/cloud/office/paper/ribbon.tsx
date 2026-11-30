@@ -145,7 +145,8 @@ export interface RibbonProps {
   onPageSetup: () => void;
   onPrint: () => void;
   onPresent: () => void;
-  onFind: () => void;
+  onFind: (replace?: boolean) => void;
+  onShortcuts: () => void;
   tab: RibbonTab;
   onTab: (tab: RibbonTab) => void;
   zoom: number;
@@ -170,6 +171,7 @@ export function Ribbon({
   onPrint,
   onPresent,
   onFind,
+  onShortcuts,
   tab,
   onTab,
   zoom,
@@ -283,7 +285,7 @@ export function Ribbon({
       {icon("undo", t("office.tool.undo"), UndoIcon, undo, undefined, "Ctrl Z")}
       {icon("redo", t("office.tool.redo"), RedoIcon, redo, undefined, "Ctrl Y")}
       <Rule />
-      {icon("find", t("paper.find.title"), Search01Icon, onFind, undefined, "Ctrl F")}
+      {icon("find", t("paper.find.title"), Search01Icon, () => onFind(), undefined, "Ctrl F")}
       <Rule />
       {kind === "slides" && (
         <>
@@ -425,7 +427,9 @@ export function Ribbon({
         100%
       </Button>
       <Rule />
-      {icon("find", t("paper.find.title"), Search01Icon, onFind, undefined, "Ctrl F")}
+      {icon("find", t("paper.find.title"), Search01Icon, () => onFind(), undefined, "Ctrl F")}
+      {icon("findReplace", t("paper.find.replaceTitle"), Search01Icon, () => onFind(true), undefined, "Ctrl H")}
+      {icon("shortcuts", t("paper.shortcuts"), KeyboardIcon, onShortcuts, undefined, "Ctrl /")}
       {kind === "slides" && (
         <Button
           variant="ghost"

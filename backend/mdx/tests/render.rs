@@ -8,7 +8,9 @@ fn mdx(source: &str) -> Rendered {
 
 #[test]
 fn flavour_follows_the_file_name() {
-    for name in ["a.paper", "b.slides", "c.note", "d.mdx", "E.PAPER"] {
+    for name in [
+        "a.paper", "b.slides", "c.tmplt", "d.note", "e.mdx", "E.PAPER",
+    ] {
         assert_eq!(Flavour::for_name(name), Some(Flavour::Mdx), "{name}");
     }
     assert_eq!(Flavour::for_name("f.md"), Some(Flavour::Md));

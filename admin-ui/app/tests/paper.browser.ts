@@ -1,18 +1,22 @@
-/* LosOS Office's own documents and presentations (src/cloud/office/paper/),
- * inside LosOS Cloud: `.paper` and `.slides`, MDX edited as it looks.
+/* LosOS Office's own documents, presentations and templates
+ * (src/cloud/office/paper/), inside LosOS Cloud: `.paper`, `.slides` and
+ * `.tmplt`, MDX edited as it looks.
  *
- * What is checked: the files bar's New document and New presentation make
- * "Untitled document.paper" (the next free name when it is taken) and
- * "Untitled presentation.slides" with the text the editor itself would
- * write, and open them at /cloud/office/<id> in the editor, never in an
- * embedded legacy editor; the page draws a document's headings, marks,
- * lists, table, callout and footnote, with the bar above it; the bar's
- * buttons and the Insert menu change the shared text the box keeps, a
- * block nobody touched staying byte for byte; a component's fields come up under the bar when
- * it is selected; a selected sentence posts a chat comment and its link opens
- * the mark, while a failed post says so and leaves no mark; Page setup writes
- * the page into the front matter and the page takes its size; two people on
- * one file see each other's typing; a
+ * What is checked: the files bar's New document, New presentation and New
+ * template make "Untitled document.paper" (the next free name when it is
+ * taken), "Untitled presentation.slides" and "Untitled template.tmplt" with
+ * the text the editor itself would write, and open them at
+ * /cloud/office/<id> in the editor, never in an embedded legacy editor; the
+ * page draws a document's headings, marks, lists, table, callout and
+ * footnote, with the bar above it; the bar's buttons and the Insert menu
+ * change the shared text the box keeps, a block nobody touched staying byte
+ * for byte; a component's fields come up under the bar when it is selected;
+ * a selected sentence posts a chat comment from the hover selection bar and
+ * its link opens the mark, while a failed post says so and leaves no mark;
+ * the hover bar's other formatting acts and the page menu act on the picked
+ * words; find and replace, shortcuts, ribbon tabs, zoom, the slide strip and
+ * presenter work; Page setup writes the page into the front matter and the
+ * page takes its size; two people on one file see each other's typing; a
  * presentation has its slides in a strip and plays full screen, and a
  * strip longer than the window scrolls inside itself instead of growing
  * the page; a document with script in it runs none of it and keeps it as
@@ -56,6 +60,9 @@ interface Entry {
   mime: string;
   favorite: boolean;
 }
+
+const mimeOf = (name: string): string =>
+  name.endsWith('.slides') ? 'text/vnd.losos.slides' : name.endsWith('.tmplt') ? 'text/vnd.losos.tmplt' : 'text/vnd.losos.paper';
 
 const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): Entry => ({
   id,
@@ -113,7 +120,7 @@ async function openCloud(
     if (p === '/files/content' && req.method() === 'PUT') {
       const at = url.searchParams.get('path') ?? '';
       if (taken.includes(at)) return json(route, 409, { code: 'exists', error: 'exists' });
-      const e = entry(next++, at, at.endsWith('.slides') ? 'text/vnd.losos.slides' : 'text/vnd.losos.paper');
+      const e = entry(next++, at, mimeOf(at));
       made.push({ path: at, ifNew: url.searchParams.get('ifNew'), body: req.postData(), entry: e });
       byId[e.id] = e;
       return json(route, 201, e);
@@ -155,7 +162,7 @@ const action = (page: Page, key: string) => bar(page).locator(`[data-action="${k
  * live and drawn. */
 async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
   const room = extra.room ?? yroom(source);
-  const byId: Record<string, Entry> = { 77: entry(77, name, name.endsWith('.slides') ? 'text/vnd.losos.slides' : 'text/vnd.losos.paper') };
+  const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
   const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
   await opened.page.locator('[data-paper-office]').waitFor();
   await opened.page.locator('[data-testid=paper-editor][data-ready]').waitFor();
@@ -278,6 +285,31 @@ await check('New presentation starts with a title slide and one more', async () 
   await context.close();
 });
 
+await check('New template starts with a title page in the STN stylesheet', async () => {
+  const { page, context, made } = await openCloud('/cloud/files');
+  await page.getByRole('button', { name: 'New template' }).click();
+  await page.waitForURL(/\/cloud\/office\/\d+$/);
+  assert.equal(made[0]!.path, 'Untitled template.tmplt');
+  assert.equal(
+    made[0]!.body,
+    '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
+  );
+  await page.locator('[data-paper-office=tmplt]').waitFor();
+  await page.getByTestId('office-bar').getByText('Template', { exact: true }).waitFor();
+  await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
+  const look = await page.getByTestId('paper-page').evaluate((el) => {
+    const sheet = getComputedStyle(el);
+    const text = getComputedStyle(el.querySelector('.paper-text')!);
+    return { left: sheet.paddingLeft, font: text.fontFamily, size: text.fontSize, spacing: text.lineHeight, align: text.textAlign };
+  });
+  assert.ok(Math.abs(parseFloat(look.left) - (25 * 96) / 25.4) < 1, `left margin: ${look.left}`);
+  assert.ok(look.font.includes('Times New Roman'), look.font);
+  assert.equal(look.size, '16px'); // 12 pt
+  assert.equal(look.spacing, '24px'); // 1.5 × 12 pt
+  assert.equal(look.align, 'justify');
+  await context.close();
+});
+
 await check('the page draws the document as it looks, under the bar', async () => {
   const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
   const pm = text(page);
@@ -378,9 +410,10 @@ await check('a selected sentence posts a chat comment and a link opens the mark'
   });
 
   await select(page, 'as it was.');
-  const selectionBar = page.getByTestId('paper-selection');
+  // The Comment action lives in the shared hover selection bar now.
+  const selectionBar = page.locator('[data-quick-actions]');
   await selectionBar.waitFor();
-  await selectionBar.getByText('“as it was.”').waitFor();
+  assert.equal(await page.evaluate(() => getSelection()?.toString()), 'as it was.');
   await selectionBar.getByRole('button', { name: 'Comment' }).click();
 
   assert.equal(posted.length, 1, JSON.stringify(posted));
@@ -420,7 +453,7 @@ await check('a failed comment post says so and leaves no mark', async () => {
   });
 
   await select(page, 'as it was.');
-  await page.getByTestId('paper-selection').getByRole('button', { name: 'Comment' }).click();
+  await page.locator('[data-quick-actions]').getByRole('button', { name: 'Comment' }).click();
   await page.locator('[role=alert]').filter({ hasText: 'could not be posted' }).waitFor();
   assert.equal(calls, 1);
   await new Promise((r) => setTimeout(r, 100));
@@ -658,17 +691,52 @@ await check('find and replace walks the matches and writes only the replacements
   const find = page.getByTestId('paper-find');
   await find.waitFor();
   await page.getByTestId('paper-find-input').fill('Lake');
-  await page.getByTestId('paper-find-count').getByText('1 of 1').waitFor();
+  await page.getByTestId('paper-find-count').getByText('1/1').waitFor();
   assert.equal(await page.locator('.paper-find-hit, .paper-find-current').count() > 0, true, 'the match is painted on the page');
 
+  await page.getByTestId('paper-find-replace-toggle').click();
   await page.getByTestId('paper-find-replace-input').fill('River');
   await page.getByTestId('paper-find-replace').click();
   await roomHas(room, (t) => t.includes('| 1 | River |') && !t.includes('Lake'), 'one match was replaced');
-  await page.getByTestId('paper-find-count').getByText('No matches').waitFor();
+  await page.getByTestId('paper-find-count').getByText('No matches found').waitFor();
   assert.equal(room.text().startsWith(SAMPLE.slice(0, SAMPLE.indexOf('| 1 |'))), true, 'the rest is byte for byte');
   assert.deepEqual(errors, []);
   await context.close();
   room.close();
+});
+
+await check('the find bar works like Firefox: as you type, enter walks, escape returns to the page', async () => {
+  const { page, context, errors } = await openPaper('Words.paper', 'One lake, two lake, three lake.\n');
+  await text(page).click();
+  await page.keyboard.press('Control+f');
+  const find = page.getByTestId('paper-find');
+  await find.waitFor();
+  const input = page.getByTestId('paper-find-input');
+  assert.equal(await input.evaluate((el) => document.activeElement === el), true, 'Ctrl F focuses the box');
+
+  await input.fill('lake');
+  await page.getByTestId('paper-find-count').getByText('1/3').waitFor();
+  assert.equal(await page.locator('.paper-find-hit, .paper-find-current').count(), 3, 'every match is painted as you type');
+  assert.equal(await page.locator('.paper-find-current').first().textContent(), 'lake', 'the first match is the current one');
+  assert.equal(await input.evaluate((el) => document.activeElement === el), true, 'typing keeps the box focused');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('paper-find-count').getByText('2/3').waitFor();
+  await page.keyboard.press('Shift+Enter');
+  await page.getByTestId('paper-find-count').getByText('1/3').waitFor();
+
+  await page.keyboard.press('Escape');
+  await find.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), true, 'Escape gives the page focus back');
+
+  await page.keyboard.press('Control+f');
+  await find.waitFor();
+  const picked = await input.evaluate((el) => [el.selectionStart, el.selectionEnd, el.value]);
+  assert.deepEqual(picked, [0, 4, 'lake'], 'Ctrl F again selects the last search');
+  await page.getByTestId('paper-find-close').click();
+  await find.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), true, 'close gives the page focus back');
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 await check('the status bar counts the words and the View tab zooms the page', async () => {
@@ -735,6 +803,68 @@ await check('the presenter shows the next slide and a clock', async () => {
   await presenter.waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+await check('Google-style keys set styles and lists, open find and replace, and show the shortcut sheet', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await select(page, 'Kept');
+  await page.keyboard.press('Control+Alt+2');
+  await roomHas(room, (t) => t.includes('## Kept as it was.'), 'Ctrl Alt 2 made it a heading');
+  await page.keyboard.press('Control+0');
+  await roomHas(room, (t) => !t.includes('## Kept') && t.includes('\nKept as it was.'), 'Ctrl 0 made it body text');
+
+  await caretAfter(page, 'as it was.');
+  await page.keyboard.press('Control+Shift+8');
+  await roomHas(room, (t) => t.includes('- Kept as it was.'), 'Ctrl Shift 8 made a bullet');
+  await page.keyboard.press('Control+Shift+7');
+  await roomHas(room, (t) => t.includes('1. Kept as it was.'), 'Ctrl Shift 7 made a numbered list');
+
+  await page.keyboard.press('Control+h');
+  await page.getByTestId('paper-find').waitFor();
+  await page.getByTestId('paper-find-replace-input').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('paper-find').waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+/');
+  await page.getByTestId('paper-shortcuts').waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('the hover bar and the page menu act on the selected words', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await select(page, 'water');
+  const bar = page.locator('[data-quick-actions]');
+  await bar.waitFor();
+  await bar.locator('[data-action="strong"]').click();
+  await roomHas(room, (t) => t.includes('take ***water***.'), 'the hover bar bolded the selection');
+
+  await select(page, 'early');
+  await text(page).locator('strong', { hasText: 'early' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Bold' }).click();
+  await roomHas(room, (t) => t.includes('Leave early and take') && !t.includes('**early**'), 'the page menu removed the bold');
+  await text(page).locator('strong', { hasText: 'water' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).waitFor();
+  await page.getByRole('menuitem', { name: 'Find and replace' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('presentation keys make, duplicate and present a slide', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
+  await caretAfter(page, 'Route');
+  await page.keyboard.press('Control+m');
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 4, 'Ctrl M made a slide');
+  await page.keyboard.press('Control+Shift+d');
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 5, 'Ctrl Shift D duplicated a slide');
+  await page.getByTestId('paper-filmstrip').focus();
+  await page.keyboard.press('f');
+  await page.getByTestId('paper-presenter').waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
 });
 
 await browser.close();

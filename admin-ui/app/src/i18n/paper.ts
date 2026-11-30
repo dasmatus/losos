@@ -1,10 +1,11 @@
 import { defineMessages } from "./define";
 
-/* LosOS Office's own documents and presentations, `.paper` and `.slides`
- * (src/cloud/office/paper/). */
+/* LosOS Office's own documents, presentations and templates, `.paper`,
+ * `.slides` and `.tmplt` (src/cloud/office/paper/). */
 export default defineMessages({
   "paper.kind.paper": { en: "Document", sk: "Dokument", de: "Dokument" },
   "paper.kind.slides": { en: "Presentation", sk: "Prezentácia", de: "Präsentation" },
+  "paper.kind.tmplt": { en: "Template", sk: "Šablóna", de: "Vorlage" },
   "paper.open": { en: "Open in LosOS Office", sk: "Otvoriť v LosOS Office", de: "In LosOS Office öffnen" },
   "paper.broken": {
     en: "Someone is halfway through writing something this page cannot show yet: {error}. Editing here waits until it reads again.",
@@ -139,8 +140,13 @@ export default defineMessages({
   "paper.tab.view": { en: "View", sk: "Zobrazenie", de: "Ansicht" },
   "paper.format.clear": { en: "Clear formatting", sk: "Odstrániť formátovanie", de: "Formatierung entfernen" },
   "paper.find.title": { en: "Find", sk: "Hľadať", de: "Suchen" },
-  "paper.find.count": { en: "{n} of {of}", sk: "{n} z {of}", de: "{n} von {of}" },
-  "paper.find.none": { en: "No matches", sk: "Žiadne výsledky", de: "Keine Treffer" },
+  "paper.find.replaceTitle": { en: "Find and replace", sk: "Hľadať a nahradiť", de: "Suchen und ersetzen" },
+  "paper.shortcuts": { en: "Keyboard shortcuts", sk: "Klávesové skratky", de: "Tastenkürzel" },
+  "paper.hover.format": { en: "Format the selection", sk: "Formátovať výber", de: "Auswahl formatieren" },
+  "paper.menu.cut": { en: "Cut", sk: "Vystrihnúť", de: "Ausschneiden" },
+  "paper.menu.copy": { en: "Copy", sk: "Kopírovať", de: "Kopieren" },
+  "paper.find.count": { en: "{n}/{of}", sk: "{n}/{of}", de: "{n}/{of}" },
+  "paper.find.none": { en: "No matches found", sk: "Nenašli sa žiadne výsledky", de: "Keine Treffer gefunden" },
   "paper.find.case": { en: "Match case", sk: "Rozlišovať veľkosť", de: "Groß-/Kleinschreibung" },
   "paper.find.previous": { en: "Previous match", sk: "Predchádzajúci výsledok", de: "Vorheriger Treffer" },
   "paper.find.next": { en: "Next match", sk: "Ďalší výsledok", de: "Nächster Treffer" },

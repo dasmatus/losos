@@ -1,0 +1,77 @@
+/* LosOS Office letterhead templates (`.tmplt`), after STN 01 6910
+ * "Pravidlá písania a úpravy písomností" and the school's rules for final
+ * work, as written in maturita/sablona-titulny-list.html: A4 portrait,
+ * 25 mm left, 15 mm right (25 mm top and bottom), Times New Roman 12 pt
+ * upright, 1.5 line spacing, justified body, Arabic page numbers centred
+ * at the bottom, and no visible number on the title page. The @page rule
+ * itself is in paper/page.ts (TEMPLATE_PRINT_RULE), because @page cannot be
+ * scoped to an element; this sheet is scoped to templates only. */
+
+[data-paper-office="tmplt"] .paper-page.paper-template {
+  --page-w: 210mm;
+  --page-h: 297mm;
+  width: min(var(--page-w), 100%);
+  min-height: var(--page-h);
+  padding: 25mm 15mm 25mm 25mm;
+  color: #000;
+  background: #fff;
+}
+
+[data-paper-office="tmplt"] .paper-text,
+.paper-print-tmplt .paper-text {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 12pt;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: justify;
+  color: #000;
+}
+
+/* Headings stay inside the body text's size; only a title page's heading
+ * is the school's 16 pt, bold and centred. */
+[data-paper-office="tmplt"] .paper-text h1,
+.paper-print-tmplt h1 {
+  font-family: inherit;
+  font-size: 12pt;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+}
+
+[data-paper-office="tmplt"] .paper-text > h1:has(~ .page-break),
+.paper-print-tmplt > .paper-text > h1:has(~ .page-break) {
+  margin-top: 30mm;
+  font-size: 16pt;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Everything before the first page break is the title page: the school,
+ * course and class, then the topic, the two names and the school year,
+ * centred as in the school's sample. `:has(~ .page-break)` keeps the body
+ * paragraphs after the break justified. */
+[data-paper-office="tmplt"] .paper-text > p:has(~ .page-break),
+.paper-print-tmplt > .paper-text > p:has(~ .page-break) {
+  text-align: center;
+  font-size: 12pt;
+}
+
+[data-paper-office="tmplt"] .paper-text > p:first-of-type:has(~ .page-break),
+[data-paper-office="tmplt"] .paper-text > p:nth-of-type(2):has(~ .page-break),
+.paper-print-tmplt > .paper-text > p:first-of-type:has(~ .page-break),
+.paper-print-tmplt > .paper-text > p:nth-of-type(2):has(~ .page-break) {
+  font-size: 14pt;
+}
+
+[data-paper-office="tmplt"] .paper-text > p:first-of-type:has(~ .page-break),
+.paper-print-tmplt > .paper-text > p:first-of-type:has(~ .page-break) {
+  font-weight: 700;
+}
+
+[data-paper-office="tmplt"] .paper-text > p:nth-of-type(5):has(~ .page-break),
+.paper-print-tmplt > .paper-text > p:nth-of-type(5):has(~ .page-break) {
+  margin-top: 24mm;
+}
