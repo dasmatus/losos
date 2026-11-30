@@ -20,7 +20,8 @@ import { Confirmations } from "@/components/ui/toaster";
 import { PaneHeader } from "@/screens/settings/rows";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { confirm, dismissConfirmation } from "@/components/ui/use-toast";
+import { toast } from "@/components/ui/toast";
+import { dismissConfirmation } from "@/components/ui/use-toast";
 import { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,9 @@ function say(text: string, ms = 3600): void {
   const prev = showing.get(text);
   if (prev) dismissConfirmation(prev);
   if (showing.size > 64) showing.clear();
-  showing.set(text, confirm({ tone: "done", title: text, duration: ms }));
+  // Through the house toast API: the same corner notice, but now it is also
+  // kept at the bell and held back by do not disturb.
+  showing.set(text, toast.done(text, undefined, { duration: ms }));
 }
 
 let booting: Promise<void> | null = null;

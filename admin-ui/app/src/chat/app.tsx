@@ -33,6 +33,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
+import { recordNotification } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
 import { PaneHeader } from "@/screens/settings/rows";
 import { Avatar } from "./avatar";
@@ -211,10 +212,21 @@ function useNotifications(client: MatrixClient, current: string | null): void {
       // A call rings on its own; its notice for other apps does not.
       if (isStartNotice(ev.getContent())) return;
       if (!document.hidden && room.roomId === current) return;
-      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       if (client.getPushActionsForEvent(ev)?.notify !== true) return;
       const text = plainBody(ev.getContent());
       const body = (detailsOn ? blackOut(text) : text) || t("chat.reply.attachment");
+      // The history keeps the message even when the browser denied desktop
+      // notifications: someone else's message is still worth finding later.
+      const recorded = recordNotification({
+        title: t("notifications.person.message"),
+        description: `${roomName(room)}: ${ev.sender?.name ?? ""}: ${body}`,
+        source: "person",
+        tone: "info",
+      });
+      // Do not disturb holds back the desktop alert too; the queued record
+      // above is where the message waits until the owner looks at the bell.
+      if (recorded.queued) return;
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });
       note.onclick = () => {
         window.focus();
