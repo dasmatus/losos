@@ -1059,7 +1059,7 @@ export default function Sheets() {
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
-        {keys !== undefined && <span className="ml-2 text-faint">{keys.replace("+", "+")}</span>}
+        {keys !== undefined && <span className="ml-2 text-faint">{keys.replaceAll("+", " + ")}</span>}
       </TooltipContent>
     </Tooltip>
   );
