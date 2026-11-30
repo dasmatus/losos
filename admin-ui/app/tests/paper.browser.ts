@@ -734,6 +734,68 @@ await check('the presenter shows the next slide and a clock', async () => {
   await context.close();
 });
 
+await check('Google-style keys set styles and lists, open find and replace, and show the shortcut sheet', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await select(page, 'Kept');
+  await page.keyboard.press('Control+Alt+2');
+  await roomHas(room, (t) => t.includes('## Kept as it was.'), 'Ctrl Alt 2 made it a heading');
+  await page.keyboard.press('Control+0');
+  await roomHas(room, (t) => !t.includes('## Kept') && t.includes('\nKept as it was.'), 'Ctrl 0 made it body text');
+
+  await caretAfter(page, 'as it was.');
+  await page.keyboard.press('Control+Shift+8');
+  await roomHas(room, (t) => t.includes('- Kept as it was.'), 'Ctrl Shift 8 made a bullet');
+  await page.keyboard.press('Control+Shift+7');
+  await roomHas(room, (t) => t.includes('1. Kept as it was.'), 'Ctrl Shift 7 made a numbered list');
+
+  await page.keyboard.press('Control+h');
+  await page.getByTestId('paper-find').waitFor();
+  await page.getByTestId('paper-find-replace-input').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('paper-find').waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+/');
+  await page.getByTestId('paper-shortcuts').waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('the hover bar and the page menu act on the selected words', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await select(page, 'water');
+  const bar = page.locator('[data-quick-actions]');
+  await bar.waitFor();
+  await bar.locator('[data-action="strong"]').click();
+  await roomHas(room, (t) => t.includes('take ***water***.'), 'the hover bar bolded the selection');
+
+  await select(page, 'early');
+  await text(page).locator('strong', { hasText: 'early' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Bold' }).click();
+  await roomHas(room, (t) => t.includes('Leave early and take') && !t.includes('**early**'), 'the page menu removed the bold');
+  await text(page).locator('strong', { hasText: 'water' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).waitFor();
+  await page.getByRole('menuitem', { name: 'Find and replace' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('presentation keys make, duplicate and present a slide', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
+  await caretAfter(page, 'Route');
+  await page.keyboard.press('Control+m');
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 4, 'Ctrl M made a slide');
+  await page.keyboard.press('Control+Shift+d');
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 5, 'Ctrl Shift D duplicated a slide');
+  await page.getByTestId('paper-filmstrip').focus();
+  await page.keyboard.press('f');
+  await page.getByTestId('paper-presenter').waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
 await browser.close();
 await closeServer();
 finish();

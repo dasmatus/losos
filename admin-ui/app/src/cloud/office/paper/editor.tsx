@@ -45,6 +45,7 @@ import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import {
   applyMark,
+  clearFormatting,
   deleteSlide,
   duplicateSlide,
   hardBreak,
@@ -55,14 +56,21 @@ import {
   markdownRules,
   moveSlide,
   outdent,
+  setStyle,
+  slideIndexAt,
   slideLayoutAt,
   splitItem,
   toggle,
+  toggleList,
+  today,
 } from "./commands";
 import { Fields } from "./fields";
 import { FindBar } from "./find-bar";
 import { findPlugin } from "./find";
+import { SelectionBar } from "./selection-bar";
+import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
+import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
 import { kindOf } from "./new";
@@ -166,6 +174,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [pictureError, setPictureError] = React.useState<string | null>(null);
   const [findOpen, setFindOpen] = React.useState(false);
   const [findTick, setFindTick] = React.useState(0);
+  const [findReplace, setFindReplace] = React.useState(false);
+  const [shortcuts, setShortcuts] = React.useState(false);
+  const [pageMenu, setPageMenu] = React.useState<{ x: number; y: number } | null>(null);
   const [tab, setTab] = React.useState<RibbonTab>("home");
   const [zoom, setZoom] = React.useState(1);
   const [showFilmstrip, setShowFilmstrip] = React.useState(true);
@@ -174,13 +185,16 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const deskRef = React.useRef<HTMLDivElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const history = React.useRef<{ undo: () => boolean; redo: () => boolean } | null>(null);
-  const openFind = React.useRef<() => void>(() => {});
+  const openFind = React.useRef<(replace?: boolean) => void>(() => {});
+  const openShortcuts = React.useRef<() => void>(() => {});
 
   React.useEffect(() => {
-    openFind.current = () => {
+    openFind.current = (replace = false) => {
+      setFindReplace(replace);
       setFindOpen(true);
       setFindTick((n) => n + 1);
     };
+    openShortcuts.current = () => setShortcuts(true);
   }, []);
   React.useEffect(() => {
     setCssVar(deskRef.current, "--paper-zoom", String(zoom));
@@ -226,6 +240,68 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const readOnly = meta !== null && meta.perm !== "edit";
   const readOnlyRef = React.useRef(readOnly);
   readOnlyRef.current = readOnly;
+
+  // Right-click on the page: the same actions as the ribbon and the find
+  // bar, at the place the cursor or the selection already is. The shared
+  // context-menu handler leaves editable text alone, so this menu is opened
+  // from the ProseMirror view and drawn at the pointer (page-menu.tsx).
+  const menuSpec = () => {
+      if (readOnly || view === null || state === null) return null;
+      const { from, to, empty } = state.selection;
+      const selected = state.doc.textBetween(from, to, " ");
+      const run = (cmd: import("prosemirror-state").Command) =>
+        cmd(view.state, (tr) => view.dispatch(tr.setMeta(STEP, true)), view);
+      const clipboard = async (cut: boolean) => {
+        if (empty || navigator.clipboard === undefined) return;
+        try {
+          await navigator.clipboard.writeText(selected);
+        } catch {
+          return;
+        }
+        if (cut) view.dispatch(view.state.tr.delete(from, to).setMeta(STEP, true));
+        view.focus();
+      };
+      const slide = kind === "slides" ? Math.max(0, slideIndexAt(state)) : -1;
+      return {
+        label: t(kind === "slides" ? "paper.kind.slides" : "paper.kind.paper"),
+        sections: [
+          [
+            { id: "undo", label: t("office.tool.undo"), keys: ["Ctrl Z"], onSelect: () => history.current?.undo() },
+            { id: "redo", label: t("office.tool.redo"), keys: ["Ctrl Y"], onSelect: () => history.current?.redo() },
+          ],
+          [
+            { id: "cut", label: t("paper.menu.cut"), keys: ["Ctrl X"], hidden: empty, onSelect: () => void clipboard(true) },
+            { id: "copy", label: t("paper.menu.copy"), keys: ["Ctrl C"], hidden: empty, onSelect: () => void clipboard(false) },
+          ],
+          [
+            { id: "bold", label: t("office.tool.bold"), keys: ["Ctrl B"], onSelect: () => run(toggle("strong")) },
+            { id: "italic", label: t("office.tool.italic"), keys: ["Ctrl I"], onSelect: () => run(toggle("em")) },
+            { id: "underline", label: t("paper.underline"), keys: ["Ctrl U"], onSelect: () => run(toggle("underline")) },
+            { id: "highlight", label: t("office.md.highlight"), keys: ["Ctrl Shift H"], onSelect: () => run(toggle("highlight")) },
+            { id: "link", label: t("office.tool.link"), keys: ["Ctrl K"], onSelect: () => run(applyMark(M["link"]!.create({ href: "https://" }), "https://")) },
+            {
+              id: "comment",
+              label: t("paper.insert.comment"),
+              onSelect: () => run(applyMark(M["comment"]!.create({ text: t("paper.comment.new"), author: login ?? "", date: today() }), t("paper.comment.new"))),
+            },
+            { id: "clear", label: t("paper.format.clear"), keys: ["Ctrl Shift \\"], hidden: empty, onSelect: () => run(clearFormatting) },
+          ],
+          [
+            { id: "find", label: t("paper.find.title"), keys: ["Ctrl F"], onSelect: () => openFind.current() },
+            { id: "findReplace", label: t("paper.find.replaceTitle"), keys: ["Ctrl H"], onSelect: () => openFind.current(true) },
+            { id: "shortcuts", label: t("paper.shortcuts"), keys: ["Ctrl /"], onSelect: () => setShortcuts(true) },
+          ],
+          [
+            { id: "newSlide", label: t("office.tool.newSlide"), keys: ["Ctrl M"], hidden: kind !== "slides", onSelect: () => run(insertSlideAfter(slide)) },
+            { id: "duplicateSlide", label: t("paper.slide.duplicate"), keys: ["Ctrl Shift D"], hidden: kind !== "slides", onSelect: () => run(duplicateSlide(slide)) },
+            { id: "deleteSlide", label: t("paper.slide.delete"), danger: true, hidden: kind !== "slides", onSelect: () => run(deleteSlide(slide)) },
+            { id: "pageSetup", label: t("paper.pageSetup"), hidden: kind !== "paper", onSelect: () => setSetup(true) },
+            { id: "print", label: t("paper.print"), keys: ["Ctrl P"], onSelect: () => printPage() },
+          ],
+        ],
+      };
+  };
+  const shownMenu = pageMenu === null ? null : menuSpec();
 
   const resolver: Resolver = React.useMemo(
     () => ({ file: (target: string) => pictureUrl(folder, target), href: (path: string, sub: string) => (sub ? `${path}#${sub}` : path) }),
@@ -282,6 +358,14 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             openFind.current();
             return true;
           },
+          "Mod-h": () => {
+            openFind.current(true);
+            return true;
+          },
+          "Mod-/": () => {
+            openShortcuts.current();
+            return true;
+          },
           "Mod-z": undoKey,
           "Mod-y": redoKey,
           "Mod-Shift-z": redoKey,
@@ -291,6 +375,16 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           "Mod-e": toggle("code"),
           "Mod-Shift-x": toggle("strike"),
           "Mod-Shift-h": toggle("highlight"),
+          "Mod-Shift-\\": clearFormatting,
+          "Mod-Alt-1": setStyle(1),
+          "Mod-Alt-2": setStyle(2),
+          "Mod-Alt-3": setStyle(3),
+          "Mod-Alt-4": setStyle(4),
+          "Mod-0": setStyle(0),
+          "Mod-Shift-7": toggleList("numbers"),
+          "Mod-Shift-8": toggleList("bullets"),
+          "Mod-m": (state, dispatch, view) => (kind === "slides" ? insertSlideAfter(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
+          "Mod-Shift-d": (state, dispatch, view) => (kind === "slides" ? duplicateSlide(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
           "Mod-k": applyMark(M["link"]!.create({ href: "https://" }), "https://"),
           "Mod-Enter": chainCommands(exitCode, insertBlock(schema.nodes["page_break"]!.create())),
           "Shift-Enter": hardBreak,
@@ -312,6 +406,14 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       attributes: { class: "paper-text mdx-document", "aria-label": t("collab.label", { name: entry.name }), spellcheck: "true" },
       // The page never follows a link or opens what it shows.
       handleClickOn: (_v, _pos, _node, _nodePos, event) => (event.target as HTMLElement).closest("a") !== null,
+      handleDOMEvents: {
+        contextmenu: (_v, event) => {
+          if (readOnlyRef.current) return false;
+          setPageMenu({ x: event.clientX, y: event.clientY });
+          event.preventDefault();
+          return true;
+        },
+      },
       // `this`, not `pm`: the sync plugin reads the room's text in while
       // the view is still being made.
       dispatchTransaction(this: EditorView, tr) {
@@ -540,7 +642,8 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             onPageSetup={() => setSetup(true)}
             onPrint={printPage}
             onPresent={() => setPresenting(current)}
-            onFind={() => openFind.current()}
+            onFind={(replace) => openFind.current(replace)}
+            onShortcuts={() => setShortcuts(true)}
             tab={tab}
             onTab={setTab}
             zoom={zoom}
@@ -580,12 +683,22 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       />
 
       <main className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
-        {findOpen && <FindBar view={view} state={state} focusTick={findTick} onClose={() => setFindOpen(false)} />}
+        {findOpen && (
+          <FindBar
+            view={view}
+            state={state}
+            focusTick={findTick}
+            replace={findReplace}
+            onReplaceToggle={setFindReplace}
+            onClose={() => setFindOpen(false)}
+          />
+        )}
+        <SelectionBar view={view} state={state} me={login ?? ""} name={entry.name} path={entry.path} readOnly={readOnly} />
         {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
           // min-h-0 the column grows with the slides and the shell clips them.
           <aside className="paper-chrome-bar flex h-full min-h-0 w-56 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
-            <Filmstrip slides={slides} current={current} onPick={goToSlide} onCommand={slideCommand} />
+            <Filmstrip slides={slides} current={current} onPick={goToSlide} onCommand={slideCommand} onPresent={() => setPresenting(current)} />
           </aside>
         )}
         <div ref={deskRef} className="paper-desk min-h-0 min-w-0 flex-1 overflow-auto" data-testid="paper-desk">
@@ -669,6 +782,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       )}
 
       <PageSetupDialog open={setup} onOpenChange={setSetup} page={page} onApply={applyPage} />
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+      {pageMenu !== null && shownMenu !== null && (
+        <PageMenu at={pageMenu} label={shownMenu.label} sections={shownMenu.sections} onClose={() => setPageMenu(null)} />
+      )}
 
       <NameDialog
         open={renaming}

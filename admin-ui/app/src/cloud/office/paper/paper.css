@@ -316,6 +316,44 @@
 .paper-find-button { height: 26px; min-width: 26px; padding: 0 6px; }
 .paper-find-on { background: var(--accent-wash); color: var(--accent); }
 
+/* The bar over a marked piece of text. Its place is set through CSS custom
+ * properties from the editor's own coordinates (setCssVar). */
+.paper-selection-bar {
+  position: fixed;
+  top: var(--paper-sel-y, 0);
+  left: var(--paper-sel-x, 0);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+.paper-selection-button { display: flex; height: 26px; width: 26px; align-items: center; justify-content: center; border-radius: 5px; color: var(--ink); }
+.paper-selection-button:hover { background: var(--accent-wash); color: var(--accent); }
+
+/* The page's own right-click menu, at the pointer. */
+.paper-page-menu {
+  position: fixed;
+  top: var(--paper-menu-y, 0);
+  left: var(--paper-menu-x, 0);
+  z-index: 45;
+  max-height: 70dvh;
+  min-width: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+.paper-page-menu-item { display: flex; min-height: 28px; width: 100%; align-items: center; gap: 12px; padding: 4px 8px; border-radius: 5px; color: var(--ink); font: 400 13px/18px var(--font-ui); text-align: left; }
+.paper-page-menu-item:hover { background: var(--accent-wash); color: var(--accent); }
+.paper-page-menu-rule { height: 1px; margin: 4px 2px; background: var(--hair); }
+
 /* The presenter's console: the slide that is coming and how long we have
  * been speaking. */
 .paper-present-side {

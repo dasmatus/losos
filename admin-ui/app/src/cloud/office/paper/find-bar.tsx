@@ -19,18 +19,21 @@ export function FindBar({
   view,
   state,
   focusTick,
+  replace,
+  onReplaceToggle,
   onClose,
 }: {
   view: EditorView | null;
   state: EditorState | null;
   focusTick: number;
+  replace: boolean;
+  onReplaceToggle: (open: boolean) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const found = state === null ? undefined : findKey.getState(state);
   const [value, setValue] = React.useState(found?.query ?? "");
   const [replacement, setReplacement] = React.useState("");
-  const [replacing, setReplacing] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
 
   // Ctrl F with the bar already up selects the previous query, as it does
@@ -106,11 +109,11 @@ export function FindBar({
         <Button
           variant="ghost"
           size="sm"
-          className={cn("paper-find-button", replacing && "paper-find-on")}
-          aria-pressed={replacing}
+          className={cn("paper-find-button", replace && "paper-find-on")}
+          aria-pressed={replace}
           data-testid="paper-find-replace-toggle"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setReplacing((v) => !v)}
+          onClick={() => onReplaceToggle(!replace)}
         >
           {t("paper.find.replace")}
         </Button>
@@ -118,7 +121,7 @@ export function FindBar({
           <HugeiconsIcon icon={Cancel01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </div>
-      {replacing && (
+      {replace && (
         <div className="paper-find-row paper-find-replace-row">
           <Input
             type="text"
