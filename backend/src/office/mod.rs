@@ -15,7 +15,7 @@ pub mod token;
 pub mod utf7;
 
 pub use capabilities::{Capabilities, OfficeMode, OfficeType};
-pub use discovery::{Action, Coolwsd, Discovery};
+pub use discovery::{Action, Discovery};
 pub use store::{FileInfo, OfficeStore, StoreError};
 pub use token::{AccessToken, TokenKey};
 

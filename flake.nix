@@ -563,8 +563,8 @@
             # LosOS Cloud (backend/src/cloud/): files, calendars, contacts and
             # boards at /cloud/, and to the Nextcloud desktop and phone apps.
             ./modules/cloud.nix
-            # Office documents in the browser: Collabora Online and its WOPI
-            # host (backend/src/office/).
+            # Office documents in the browser: the native LosOS Office
+            # editors and their import path (backend/src/office/).
             ./modules/office.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix

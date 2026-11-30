@@ -4,11 +4,11 @@
  * What is checked: the files bar's New document and New presentation make
  * "Untitled document.paper" (the next free name when it is taken) and
  * "Untitled presentation.slides" with the text the editor itself would
- * write, and open them at /cloud/office/<id> in the editor, never in
- * Collabora; the page draws a document's headings, marks, lists, table,
- * callout and footnote, with the bar above it; the bar's buttons and the
- * Insert menu change the shared text the box keeps, a block nobody touched
- * staying byte for byte; a component's fields come up under the bar when
+ * write, and open them at /cloud/office/<id> in the editor, never in an
+ * embedded legacy editor; the page draws a document's headings, marks,
+ * lists, table, callout and footnote, with the bar above it; the bar's
+ * buttons and the Insert menu change the shared text the box keeps, a
+ * block nobody touched staying byte for byte; a component's fields come up under the bar when
  * it is selected; Page setup writes the page into the front matter and the
  * page takes its size; two people on one file see each other's typing; a
  * presentation has its slides in a strip and plays full screen, and a
@@ -132,7 +132,7 @@ async function openCloud(
         me: { name, address: `${login}@mattbox.local` },
       });
     }
-    if (p === '/office/open') return json(route, 500, { error: 'not Collabora' });
+    if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
   if (room !== null) await routeWebSocket(context as unknown as Page, /\/cloud\/api\/collab\/ws/, (ws) => room.connect(ws, login));
@@ -261,7 +261,7 @@ await check('New document makes the next free Untitled document.paper and opens 
   await page.locator('[data-paper-office=paper]').waitFor();
   await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paper' }).waitFor();
   await page.getByTestId('office-bar').getByText('Document', { exact: true }).waitFor();
-  assert.equal(await page.locator('iframe').count(), 0, 'never Collabora');
+  assert.equal(await page.locator('iframe').count(), 0, 'never an embedded editor');
   assert.deepEqual(errors, []);
   await context.close();
 });
