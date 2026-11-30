@@ -563,7 +563,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-dtBM/X9DlTYjZ9Uh57gRcC5cGU1CyQOcWxXjWj0XUpg=";
+        hash = "sha256-mipAOFvvkiPIlQH3e4Um2QrH3KgFGeHt1Hfp0lc8844=";
       };
     };
   });
