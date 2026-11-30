@@ -89,13 +89,14 @@ každa iná rukou napísaná voľka stále prevažuje nad predpísanou.
 
 ## Ako boxy zostávajú v kroku
 
-Zapnutie (`modules/autoprovision.nix`):
+So nastaveným `mirror` je táto synchronizácia predvolene zapnutá; explicitný
+riadok `enable` nižšie možno vynechať (`modules/autoprovision.nix`):
 
 ```nix
 losos = {
   autoprovision = {
-    enable = true;
-    mirror = "https://git.home.example/mesh-config.git";
+    # enable = true;  # už predvolené, keď je nastavený mirror
+    mirror = "<git URL, ktorú mesh dosiahne bez výzvy>";
     # box = "mattbox";  # defaults to losos.hostName
   };
 };
@@ -133,6 +134,6 @@ jeden state lock, takže neumožnia si písať v rovnakom čase:
   nevracajú zo zápisu `boxes/`.
 
 Publikovať do zrkadla meshe, verejného pre cudzích, je presne tak
-úmyselné ako požičať úložisko: `losos.autoprovision.enable` je v predvolenom
-vypnuté, a vziať konfiguráciu meshe znamená pustiť si to, čo mesh
-commituje.
+úmyselné ako požičať úložisko: `losos.autoprovision.enable` je predvolene
+zapnuté, keď je nastavený `losos.autoprovision.mirror`, a inak vypnuté;
+vziať konfiguráciu meshe znamená pustiť si to, čo mesh commituje.

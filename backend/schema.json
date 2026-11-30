@@ -1808,6 +1808,12 @@
         "out": "{\"name\": \"...\"}",
         "note": "Add someone who may sign in at /auth/. `groups` are losos-admins, losos-viewers or losos-<section>; anything else is a 400, as are a bad name or a short password. `email` defaults to <name>@<hostname>.local. 409 for a name already taken, or with standalone:false on a box that does not sign people in itself. Administrators only."
       },
+      "POST /api/people/vouch": {
+        "auth": true,
+        "in": "{\"assertion\": \"<signed assertion JSON as a string>\"}",
+        "out": "{\"name\": \"...\", \"issuer\": \"...\", \"groups\": [\"...\"], \"sequence\": n}",
+        "note": "Apply an assertion signed by a home box whose Ed25519 key is in $LOSOS_VOUCHED_KEYS ({\"issuer\": \"base64 public key\"}). The assertion carries identity facts only: no password, hash or token. A new account gets a password nobody knows; its groups and sequence come from the issuer, while local marks stay and the owner's account is never federated. A lower sequence, an expired assertion, a subject from another server, an administrator group, a change to your own account or a change that removes the last administrator is refused. Administrators only."
+      },
       "POST /api/people/access": {
         "auth": true,
         "in": "{\"name\":\"...\",\"groups\":[\"...\"]}",
