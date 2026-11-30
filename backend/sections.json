@@ -53,6 +53,9 @@
     "GET /api/chat/people": "signed-in",
     "POST /api/chat/openid": "signed-in",
     "POST /api/chat/git-room": "signed-in",
+    "POST /api/chat/office-room": "signed-in",
+    "POST /api/chat/office-room/sync": "signed-in",
+    "POST /api/chat/office-comment": "signed-in",
     "GET /api/contacts/suggest": "signed-in",
     "GET /api/pictures": "signed-in",
     "POST /api/pictures": "signed-in",
@@ -198,6 +201,7 @@
 
     "GET /api/people": "admin",
     "POST /api/people": "admin",
+    "POST /api/people/vouch": "admin",
     "POST /api/people/access": "admin",
     "POST /api/people/password": "admin",
     "POST /api/people/remove": "admin",

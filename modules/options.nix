@@ -2090,14 +2090,15 @@ in
     # --mirror URL`).
     autoprovision.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = config.losos.autoprovision.mirror != null;
+      defaultText = lib.literalExpression "config.losos.autoprovision.mirror != null";
       description = ''
         Keep this box's modified configuration (modules/overrides.nix, the
         one file lososd writes for its owner) in step with the mesh's mirror
         repository, so every box of the local mesh runs the same settings.
         Take the mirror's text after the gates every Apply goes through, and
         push this box's text when it is newer; on a clash, the newest push
-        wins. Needs losos.autoprovision.mirror.
+        wins. Needs losos.autoprovision.mirror; on by default once it is set.
       '';
     };
     autoprovision.mirror = lib.mkOption {

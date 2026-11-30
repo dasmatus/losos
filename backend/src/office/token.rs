@@ -1,10 +1,10 @@
-//! The WOPI access token: who may do what to which file, until when.
+//! The Office access token: who may do what to which file, until when.
 //!
-//! The token is the only thing coolwsd shows the WOPI host, so it carries
-//! everything the host needs and is signed so nobody can make one: the
-//! payload as JSON, hex-encoded, then a dot, then HMAC-SHA256 of the hex
-//! payload under the box's own key. Hex rather than base64 keeps it to
-//! characters no URL, header or log line needs to escape.
+//! The host hands the token to the editor page, so it carries everything the
+//! host needs and is signed so nobody can make one: the payload as JSON,
+//! hex-encoded, then a dot, then HMAC-SHA256 of the hex payload under the
+//! box's own key. Hex rather than base64 keeps it to characters no URL,
+//! header or log line needs to escape.
 //!
 //! The key is 32 random bytes in a file the service makes on its first start
 //! ([`TokenKey::load_or_create`]). A new key ends every open editor session,
@@ -24,12 +24,12 @@ pub struct AccessToken {
     /// The LosOS Login name the store checks every call against.
     #[serde(rename = "u")]
     pub login: String,
-    /// The name Collabora shows beside this person's cursor.
+    /// The name shown beside this person's cursor.
     #[serde(rename = "n")]
     pub display_name: String,
     #[serde(rename = "w")]
     pub writable: bool,
-    /// The editor page's origin, for Collabora's `PostMessageOrigin`.
+    /// The editor page's origin, for its cross-frame message checks.
     #[serde(rename = "o")]
     pub origin: String,
     /// Milliseconds since 1970.

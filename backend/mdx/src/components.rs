@@ -182,6 +182,7 @@ pub const COMPONENTS: &[Component] = &[
     Component {
         name: "Comment",
         props: &[
+            ("id", Prop::Text),
             ("author", Prop::Text),
             ("date", Prop::Date),
             ("text", Prop::Text),
