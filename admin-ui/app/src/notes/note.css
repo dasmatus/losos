@@ -395,16 +395,6 @@
   margin: 0;
   min-width: 0;
 }
-.note-properties-raw {
-  font-family: var(--font-code);
-  font-size: 12.5px;
-  background: var(--sunk);
-  padding: 0.75em 1em;
-  border-radius: 8px;
-  margin: 0 0 1.5em;
-  white-space: pre-wrap;
-}
-
 /* Code colours: highlight.js classes on the palette. */
 .note-body .hljs-comment,
 .note-body .hljs-quote {

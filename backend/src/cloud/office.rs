@@ -296,8 +296,7 @@ async fn create(
     let input: CreateBody = match serde_json::from_slice(&bytes) {
         Ok(input) => input,
         Err(e) => {
-            return HttpResponse::BadRequest()
-                .json(serde_json::json!({ "error": e.to_string() }))
+            return HttpResponse::BadRequest().json(serde_json::json!({ "error": e.to_string() }))
         }
     };
     if input.body.len() > MAX_MDX {

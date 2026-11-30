@@ -1,8 +1,15 @@
 import * as React from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon, LaptopIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import { LaptopIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
@@ -16,24 +23,17 @@ function phoneLike(name: string): boolean {
 }
 
 function Address({ label, value }: { label: string; value: string }) {
-  const t = useT();
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[12.5px] text-muted">{label}</span>
-      <div className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-sunk px-3 py-1.5 font-mono text-[13px]">{value}</code>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={t("cloud.devices.copy", { what: label })}
-          title={t("cloud.devices.copy", { what: label })}
-          onClick={() => {
-            void navigator.clipboard?.writeText(value).then(() => toast.done(t("cloud.devices.copied")));
-          }}
-        >
-          <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </Button>
-      </div>
+      <CodeBlock size="sm" className="w-full">
+        <CodeBlockHeader>
+          <CodeBlockActions>
+            <CodeBlockCopyButton value={value} className="size-5 [&_svg]:size-3.5" />
+          </CodeBlockActions>
+        </CodeBlockHeader>
+        <CodeBlockContent wrap>{value}</CodeBlockContent>
+      </CodeBlock>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { cn } from "@/lib/utils";
 import "@/mdx/document.css";
 import { flavourOf, loadNotes, notesReady, renderNote, section, type Rendered, type Resolver } from "./markdown";
@@ -175,7 +176,11 @@ export function NoteView({ path, rendered, resolverFor, load, onOpen, onTag, onM
   return (
     <article className={cn("note", className)} data-note={path}>
       {rendered.properties !== null && <Properties properties={rendered.properties} label={labels.properties} />}
-      {rendered.propertiesError !== null && <pre className="note-properties-raw">{rendered.propertiesError}</pre>}
+      {rendered.propertiesError !== null && (
+        <CodeBlock variant="destructive" size="sm" className="mb-5">
+          <CodeBlockContent wrap>{rendered.propertiesError}</CodeBlockContent>
+        </CodeBlock>
+      )}
       {rendered.problems.length > 0 && (
         <ul className="note-problems" aria-label={labels.problems} data-problems>
           {rendered.problems.map((p, i) => (

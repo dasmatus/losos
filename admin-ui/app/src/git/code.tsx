@@ -3,6 +3,15 @@ import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-r
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, File01Icon, Folder01Icon, GitPullRequestIcon, Link01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
@@ -183,18 +192,15 @@ function FileView({ file }: { file: File }) {
       ) : markdown ? (
         <Markdown source={file.text ?? ""} className="px-5 py-4" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse font-mono text-[12.5px] leading-[1.6]">
-            <tbody>
-              {lines.map((l, i) => (
-                <tr key={i} id={`L${i + 1}`}>
-                  <td className="w-0 px-3 text-right align-top text-faint select-none">{i + 1}</td>
-                  <td className="pr-4 whitespace-pre text-ink">{l}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <CodeBlock size="sm" className="rounded-none border-0 ring-0 [--radius-card:0]">
+          <CodeBlockContent lineNumbers className="py-2 text-[12.5px] leading-[1.6] [--code-line-px:0.75rem]">
+            {lines.map((l, i) => (
+              <CodeBlockLine key={i} id={`L${i + 1}`} className="scroll-mt-24">
+                {l}
+              </CodeBlockLine>
+            ))}
+          </CodeBlockContent>
+        </CodeBlock>
       )}
       {file.truncated && <p className="border-t border-line px-4 py-2 text-[12px] text-muted">{t("git.code.truncated")}</p>}
     </section>
@@ -213,9 +219,15 @@ function EmptyRepo({ repo }: { repo: Repo }) {
         <EmptyTitle>{t("git.code.emptyTitle")}</EmptyTitle>
         <EmptyDescription>{t("git.code.emptyBody")}</EmptyDescription>
       </EmptyHeader>
-      <pre className="w-full max-w-xl overflow-x-auto rounded-control border border-line bg-sunk px-3 py-2 text-left font-mono text-[12.5px]">
-        {commands}
-      </pre>
+      <CodeBlock size="sm" className="w-full max-w-xl">
+        <CodeBlockHeader>
+          <CodeBlockTitle>shell</CodeBlockTitle>
+          <CodeBlockActions>
+            <CodeBlockCopyButton value={commands} size="icon-xs" className="[&_svg]:size-3.5" />
+          </CodeBlockActions>
+        </CodeBlockHeader>
+        <CodeBlockContent className="font-mono text-[12.5px] leading-snug">{commands}</CodeBlockContent>
+      </CodeBlock>
     </Empty>
   );
 }

@@ -1021,9 +1021,12 @@ function chatWithEva(typing: boolean): ChatScene {
   };
 }
 
+type ToolCallFixture = { id: string; name: string; arguments: string };
+
 /* A room where Matus tagged @LosOS: the one status line while the ask runs
- * (`step`), or the answer that replaced it. */
-function tagAsk(step: string | null, thinking = ""): ChatScene {
+ * (`step`), or the answer that replaced it. Optional traces travel in the
+ * same shape the backend puts on the wire: absent means no rows. */
+function tagAsk(step: string | null, thinking = "", toolCalls: ToolCallFixture[] = []): ChatScene {
   const id = `!holiday:${HS}`;
   const t0 = CHAT_AT(-30);
   const line = "$tag-line";
@@ -1039,14 +1042,19 @@ function tagAsk(step: string | null, thinking = ""): ChatScene {
     }),
     mxEvent("m.room.message", TAG_BOT, { msgtype: "m.notice", body: "LosOS Tag is thinking…" }, CHAT_AT(0) + 3000, { event_id: line }),
   ];
+  const trace = {
+    ...(thinking !== "" ? { "org.losos.thinking": thinking } : {}),
+    ...(toolCalls.length > 0 ? { "org.losos.tool_calls": toolCalls } : {}),
+  };
   const edit = (text: string, at: number) =>
     mxEvent("m.room.message", TAG_BOT, {
       msgtype: "m.notice",
       body: `* ${text}`,
+      ...trace,
       "m.new_content": {
         msgtype: "m.notice",
         body: text,
-        ...(thinking !== "" ? { "org.losos.thinking": thinking } : {}),
+        ...trace,
       },
       "m.relates_to": { rel_type: "m.replace", event_id: line },
     }, at);
@@ -1456,6 +1464,10 @@ async function open({
 }
 
 const settle = (page: Page, ms = 500) => page.waitForTimeout(ms);
+const countIs = async (page: Page, selector: string, expected: number) => {
+  const got = await page.locator(selector).count();
+  if (got !== expected) throw new Error(`${selector}: expected ${expected}, got ${got}`);
+};
 /* Notifications are drawn over the corner of a shot; hide them through the
  * CSSOM (the admin CSP refuses an injected <style>, as it should). */
 const hideToasts = (page: Page) =>
@@ -2159,11 +2171,15 @@ const SHOTS: Shot[] = [
     act: async (page, t) => {
       await openRoom(page, t, "Holiday");
       await page.getByText(/You booked the 9:00 ferry/).first().waitFor();
+      // An old event has no trace fields at all: no rows may be invented.
+      await countIs(page, '[data-slot="trace"]', 0);
+      await countIs(page, '[data-slot="trace-collapsible"]', 0);
       await settle(page, 800);
     },
   },
   /* The same answer with its thinking trace opened: the trace is a
-   * collapsible detail beside the answer, not a status line in its place. */
+   * shadcn Trace collapsible beside the answer, not a status line in its
+   * place. */
   {
     name: "losos-tag-thinking",
     path: "/chat/",
@@ -2176,8 +2192,42 @@ const SHOTS: Shot[] = [
     act: async (page, t) => {
       await openRoom(page, t, "Holiday");
       await page.getByText(/You booked the 9:00 ferry/).first().waitFor();
-      await page.getByText(t("chat.thinking.trace")).first().click();
+      await countIs(page, '[data-slot="trace"]', 1);
+      await countIs(page, '[data-slot="trace-collapsible"]', 1);
+      await countIs(page, '[data-slot="trace-icon"]', 2); // one inline, one chevron
+      await page.getByRole("button", { name: t("chat.thinking.trace") }).first().click();
+      await countIs(page, '[data-slot="trace-collapsible-content"]', 1);
       await page.getByText(/Read the ferry booking/).first().waitFor();
+      await settle(page, 800);
+    },
+  },
+  /* A completed tool call: the line says what the agent called, and its
+   * arguments open in a small wrapping CodeBlock inside the Trace. */
+  {
+    name: "losos-tag-tool-call",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: tagAsk(null, "", [
+      {
+        id: "call-1",
+        name: "search_cloud",
+        arguments: '{"path":"Documents/Holiday","query":"ferry"}',
+      },
+    ]),
+    langs: true,
+    act: async (page, t) => {
+      await openRoom(page, t, "Holiday");
+      await page.getByText(/You booked the 9:00 ferry/).first().waitFor();
+      await countIs(page, '[data-slot="trace"]', 1);
+      await countIs(page, '[data-slot="trace-collapsible"]', 1);
+      await page
+        .getByRole("button", { name: t("chat.toolCall.called", { name: "search_cloud" }) })
+        .first()
+        .click();
+      await countIs(page, '[data-slot="trace-description"]', 1);
+      await countIs(page, '[data-slot="code-block"]', 1);
+      const args = await page.locator('[data-slot="code-block-content"]').innerText();
+      if (!args.includes('"query":"ferry"')) throw new Error(`tool arguments missing: ${args}`);
       await settle(page, 800);
     },
   },
