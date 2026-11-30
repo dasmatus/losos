@@ -33,7 +33,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, setCssVar } from "@/lib/utils";
 import { schema } from "@/mdx/schema";
 import { loadMdx, type Resolver } from "@/mdx/wasm";
 import { cloud, CloudError, contentUrl, joinPath, parentOf, upload, type Entry } from "../../api";
@@ -42,14 +42,31 @@ import type { Connection, Presence } from "../../collab/editor";
 import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
-import { hardBreak, insertBlock, markdownRules, splitItem, toggle, indent, outdent, applyMark, marks as M } from "./commands";
+import {
+  applyMark,
+  deleteSlide,
+  duplicateSlide,
+  hardBreak,
+  indent,
+  insertBlock,
+  insertSlideAfter,
+  marks as M,
+  markdownRules,
+  moveSlide,
+  outdent,
+  slideLayoutAt,
+  splitItem,
+  toggle,
+} from "./commands";
 import { Fields } from "./fields";
+import { FindBar } from "./find-bar";
+import { findPlugin } from "./find";
 import { DEFAULT_PAGE, pageOf, printRule, properties, withPage, type PageSetup } from "./page";
 import { PageSetupDialog } from "./page-setup";
-import { Filmstrip, Presenter, slidesOf } from "./present";
+import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
 import { kindOf } from "./new";
-import { Ribbon } from "./ribbon";
-import { paperSync, syncKey } from "./sync";
+import { Ribbon, type RibbonTab } from "./ribbon";
+import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
@@ -145,9 +162,23 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [renaming, setRenaming] = React.useState(false);
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [pictureError, setPictureError] = React.useState<string | null>(null);
+  const [findOpen, setFindOpen] = React.useState(false);
+  const [tab, setTab] = React.useState<RibbonTab>("home");
+  const [zoom, setZoom] = React.useState(1);
+  const [showFilmstrip, setShowFilmstrip] = React.useState(true);
+  const [showComments, setShowComments] = React.useState(true);
   const mountRef = React.useRef<HTMLDivElement>(null);
+  const deskRef = React.useRef<HTMLDivElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const history = React.useRef<{ undo: () => boolean; redo: () => boolean } | null>(null);
+  const openFind = React.useRef<() => void>(() => {});
+
+  React.useEffect(() => {
+    openFind.current = () => setFindOpen(true);
+  }, []);
+  React.useEffect(() => {
+    setCssVar(deskRef.current, "--paper-zoom", String(zoom));
+  }, [zoom]);
 
   React.useEffect(() => {
     loadMdx().then(
@@ -238,8 +269,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       schema,
       plugins: [
         ...sync.plugins,
+        findPlugin(),
         markdownRules(),
         keymap({
+          "Mod-f": () => {
+            openFind.current();
+            return true;
+          },
           "Mod-z": undoKey,
           "Mod-y": redoKey,
           "Mod-Shift-z": redoKey,
@@ -373,6 +409,26 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
+  const counts = React.useMemo(() => {
+    const text = state?.doc.textContent ?? "";
+    const trimmed = text.trim();
+    return { words: trimmed === "" ? 0 : trimmed.split(/\s+/).length, characters: text.length };
+  }, [state?.doc]);
+  const layout = state === null ? null : slideLayoutAt(state);
+
+  // The filmstrip manages whole slides; each command is a step of its own
+  // in the shared text, so one undo takes one slide action back.
+  const slideCommand = (index: number, command: SlideCommand) => {
+    if (view === null) return;
+    const run = (cmd: import("prosemirror-state").Command) =>
+      cmd(view.state, (tr) => view.dispatch(tr.setMeta(STEP, true)), view);
+    if (command === "new") run(insertSlideAfter(index));
+    else if (command === "duplicate") run(duplicateSlide(index));
+    else if (command === "delete") run(deleteSlide(index));
+    else if (command === "up") run(moveSlide(index, -1));
+    else run(moveSlide(index, 1));
+    view.focus();
+  };
 
   const addPicture = async (file: File) => {
     setPictureError(null);
@@ -473,8 +529,27 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             }}
             onPicture={() => fileInput.current?.click()}
             onPageSetup={() => setSetup(true)}
+            onPrint={printPage}
+            onPresent={() => setPresenting(current)}
+            onFind={() => setFindOpen(true)}
+            tab={tab}
+            onTab={setTab}
+            zoom={zoom}
+            onZoom={setZoom}
+            filmstrip={showFilmstrip}
+            onFilmstrip={setShowFilmstrip}
+            comments={showComments}
+            onComments={setShowComments}
+            layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
+          {findOpen && (
+            <FindBar
+              view={view}
+              state={state}
+              onClose={() => setFindOpen(false)}
+            />
+          )}
         </div>
       )}
       {sync !== null && sync.broken !== null && (
@@ -503,14 +578,14 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       />
 
       <main className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
-        {kind === "slides" && (
+        {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
           // min-h-0 the column grows with the slides and the shell clips them.
           <aside className="paper-chrome-bar flex h-full min-h-0 w-56 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
-            <Filmstrip slides={slides} current={current} onPick={goToSlide} />
+            <Filmstrip slides={slides} current={current} onPick={goToSlide} onCommand={slideCommand} />
           </aside>
         )}
-        <div className="paper-desk min-h-0 min-w-0 flex-1 overflow-auto" data-testid="paper-desk">
+        <div ref={deskRef} className="paper-desk min-h-0 min-w-0 flex-1 overflow-auto" data-testid="paper-desk">
           <div
             className={cn(
               "paper-page",
@@ -528,7 +603,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        {comments.length > 0 && (
+        {comments.length > 0 && showComments && (
           <aside className="paper-chrome-bar w-64 shrink-0 overflow-y-auto border-l border-hair bg-surface p-3 max-lg:hidden" data-testid="paper-comments">
             <h2 className="mb-2 text-[13px] font-medium">{t("paper.comments")}</h2>
             <ul className="flex flex-col gap-2">
@@ -561,6 +636,19 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           </div>
         )}
       </main>
+
+      <footer className="paper-chrome-bar flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair bg-surface px-3 py-1 text-[12px] text-muted" data-testid="paper-status">
+        <span data-testid="paper-words">{t("paper.status.words", { count: counts.words })}</span>
+        <span data-testid="paper-characters">{t("paper.status.characters", { count: counts.characters })}</span>
+        <span data-testid="paper-pages">
+          {kind === "slides"
+            ? t("paper.status.slides", { count: slides.length })
+            : t("paper.status.pages", { count: 1 })}
+        </span>
+        <span className="ml-auto tabular-nums" data-testid="paper-status-zoom">
+          {Math.round(zoom * 100)}%
+        </span>
+      </footer>
 
       {presenting !== null && (
         <Presenter

@@ -68,6 +68,14 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ![A text document open in LosOS Office: the box's bars above it with the way back, the name, the zoom, Download as PDF and Save, then the formatting bar.](../img/office-document.png)
 
+### Native documents and presentations
+
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints and presents.
+
+**Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
+
+In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same
