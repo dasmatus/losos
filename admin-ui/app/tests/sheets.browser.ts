@@ -23,11 +23,48 @@ interface Write {
   method: string;
   body: unknown;
 }
+interface StoredChart {
+  id: string;
+  sheet: string;
+  type: string;
+  title: string;
+  range: { startRow: number; endRow: number; fields: string[] };
+}
+interface State {
+  rows: unknown[];
+  charts: StoredChart[];
+}
 interface Context {
   page: import("playwright").Page;
   context: import("playwright").BrowserContext;
   errors: string[];
   writes: Write[];
+  state: State;
+}
+
+/** The stubbed rows are mutable so a chart can be checked after an edit. */
+function fixtureRows(): unknown[] {
+  return [
+    {
+      _row: 2,
+      cells: {
+        c0: { raw: "# Rich\n\n<script>alert(1)</script>\nText", value: "# Rich\n\n<script>alert(1)</script>\nText" },
+        c1: { raw: 4, value: 4 },
+        c2: { raw: "=c1*2", value: 8 },
+      },
+    },
+    {
+      _row: 3,
+      cells: {
+        c0: {
+          raw: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
+          value: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
+        },
+        c1: { raw: 2, value: 2 },
+        c2: { raw: "=c1*2", value: 4 },
+      },
+    },
+  ];
 }
 
 async function open(): Promise<Context> {
@@ -53,29 +90,26 @@ async function open(): Promise<Context> {
       },
     ]),
   );
+  const state: State = { rows: fixtureRows(), charts: [] };
   await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/rows", (route) =>
-    json(route, 200, [
-      {
-        _row: 2,
-        cells: {
-          c0: { raw: "# Rich\n\n<script>alert(1)</script>\nText", value: "# Rich\n\n<script>alert(1)</script>\nText" },
-          c1: { raw: 4, value: 4 },
-          c2: { raw: "=c1*2", value: 8 },
-        },
-      },
-      {
-        _row: 3,
-        cells: {
-          c0: {
-            raw: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
-            value: "## Details\n\n- alpha\n- beta\n\n> quoted\n\n<Callout type=\"note\">Safe</Callout>\n\n[ok](https://example.com)",
-          },
-          c1: { raw: 2, value: 2 },
-          c2: { raw: "=c1*2", value: 4 },
-        },
-      },
-    ]),
+    json(route, 200, state.rows),
   );
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/charts", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Omit<StoredChart, "id" | "sheet">;
+      writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body });
+      const created: StoredChart = { ...body, id: `chart${state.charts.length + 1}`, sheet: "sheet01" };
+      state.charts.push(created);
+      return json(route, 200, created);
+    }
+    return json(route, 200, state.charts);
+  });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/charts/*", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: null });
+    state.charts = state.charts.filter((chart) => chart.id !== id);
+    return json(route, 200, { ok: true });
+  });
   await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells", (route) => {
     writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
     return json(route, 200, { ok: true });
@@ -97,7 +131,7 @@ async function open(): Promise<Context> {
     return json(route, 200, { ok: true, row: 2 });
   });
   await page.goto(`${origin}/sheets`);
-  return { page, context, errors, writes };
+  return { page, context, errors, writes, state };
 }
 
 await check("the Sheets page opens in the admin shell", async () => {
@@ -183,6 +217,9 @@ await check("the menu bar exposes only commands the app can run", async () => {
   await bar.getByRole("menuitem", { name: "File" }).click();
   await page.getByRole("menuitem", { name: "New workbook" }).waitFor();
   await page.getByRole("menuitem", { name: "Export CSV" }).waitFor();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("menuitem", { name: "Insert" }).click();
+  await page.getByRole("menuitem", { name: "Insert chart" }).waitFor();
   await page.keyboard.press("Escape");
   await bar.getByRole("menuitem", { name: "Format" }).click();
   await page.getByRole("menuitem", { name: "Bold" }).waitFor();
@@ -321,6 +358,86 @@ await check("merging a selected range writes a bounded merge", async () => {
   assert.deepEqual(body.row, 2);
   assert.deepEqual(body.rowspan, 1);
   assert.deepEqual(body.colspan, 2);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+/** Selects B2:C3 through the grid and inserts a chart from the ribbon. */
+async function insertChart(page: import("playwright").Page, type: string, title: string) {
+  await page.getByLabel("Qty 2").click();
+  await page.getByLabel("Double 3").click({ modifiers: ["Shift"] });
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator('[data-action="chart"]').click();
+  await page.getByTestId("sheets-chart-type").selectOption(type);
+  await page.getByTestId("sheets-chart-title").fill(title);
+  await page.getByRole("dialog").getByRole("button", { name: "Insert chart" }).click();
+}
+
+await check("the Insert ribbon adds a chart backed by the selected range", async () => {
+  const { page, context, errors, writes, state } = await open();
+  await insertChart(page, "bar", "Qty by row");
+  const figure = page.locator("[data-chart-id]");
+  await figure.waitFor();
+  const svg = figure.locator("svg[data-chart]");
+  assert.equal(await svg.getAttribute("data-chart"), "bar");
+  assert.equal((await svg.getAttribute("aria-label"))?.includes("Qty by row"), true);
+  assert.equal((await svg.locator("rect").count()) >= 2, true, "the series did not draw bars");
+  const posted = writes.filter((w) => w.path.endsWith("/charts") && w.method === "POST");
+  assert.equal(posted.length, 1, "one chart definition must be written");
+  const body = posted[0]?.body as StoredChart;
+  assert.deepEqual(body.type, "bar");
+  assert.deepEqual(body.range, { startRow: 2, endRow: 3, fields: ["f2", "f3"] });
+  assert.deepEqual(body.title, "Qty by row");
+  assert.equal(state.charts.length, 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("a chart follows live cell values and animates unless motion is reduced", async () => {
+  const { page, context, errors, state } = await open();
+  await insertChart(page, "bar", "Live");
+  const svg = page.locator("[data-chart-id] svg[data-chart]");
+  await svg.waitFor();
+  const before = await svg.getAttribute("data-chart-signature");
+  const animation = await page.locator("[data-chart-anim]").evaluate((node) => getComputedStyle(node).animationName);
+  assert.equal(animation === "none" || animation === "", false, "the chart did not animate on appearance");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reduced = await page.locator("[data-chart-anim]").evaluate((node) => getComputedStyle(node).animationName);
+  assert.equal(reduced, "none", "reduced motion did not stop the chart animation");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // The service's row view changes under the chart; the next grid reload
+  // must redraw without re-inserting the chart definition.
+  const rows = state.rows as { _row: number; cells: Record<string, { raw: unknown; value: unknown }> }[];
+  rows.find((row) => row._row === 2)!.cells["c1"] = { raw: 9, value: 9 };
+  rows.find((row) => row._row === 2)!.cells["c2"] = { raw: 18, value: 18 };
+  await page.getByLabel("Qty 2").fill("9");
+  await page.getByLabel("Qty 2").press("Enter");
+  await page.waitForFunction((previous) => {
+    const node = document.querySelector("[data-chart-id] svg[data-chart]");
+    const titles = [...document.querySelectorAll("[data-chart-id] svg[data-chart] title")].map((title) => title.textContent ?? "");
+    return node !== null
+      && node.getAttribute("data-chart-signature") !== previous
+      && titles.some((text) => text.includes("18"));
+  }, before);
+  const after = await svg.getAttribute("data-chart-signature");
+  assert.equal(after !== before, true, "the chart did not redraw after the edit");
+  assert.equal(state.charts.length, 1, "an edit must not rewrite the chart definition");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("a pie chart draws one slice per value and can be removed", async () => {
+  const { page, context, errors, writes, state } = await open();
+  await insertChart(page, "pie", "Split");
+  const figure = page.locator("[data-chart-id]");
+  await figure.waitFor();
+  assert.equal(await figure.locator("svg[data-chart] path").count(), 2, "the pie needs two slices");
+  await figure.getByRole("button", { name: /Remove chart/ }).click();
+  await page.waitForTimeout(150);
+  assert.equal(state.charts.length, 0);
+  const deleted = writes.filter((w) => w.method === "DELETE" && w.path.includes("/charts/"));
+  assert.equal(deleted.length, 1, "removing a chart must call the service");
   assert.deepEqual(errors, []);
   await context.close();
 });

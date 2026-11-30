@@ -454,6 +454,107 @@ fn styles_and_sheet_management_round_trip() {
 }
 
 #[test]
+fn charts_follow_rows_and_survive_an_archive_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Charts").unwrap();
+    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let sheet = s.create_sheet("Data").unwrap();
+    let label = s.add_field(&sheet.id, "Item", FieldKind::Text).unwrap();
+    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let double = s.add_field(&sheet.id, "Double", FieldKind::Formula).unwrap();
+    s.set_cell(&sheet.id, 2, &label.id, &json!("apple")).unwrap();
+    s.set_cell(&sheet.id, 2, &qty.id, &json!(4)).unwrap();
+    s.set_cell(&sheet.id, 3, &label.id, &json!("pear")).unwrap();
+    s.set_cell(&sheet.id, 3, &qty.id, &json!(2)).unwrap();
+
+    let chart = s
+        .set_chart(
+            &sheet.id,
+            &json!({
+                "type": "bar",
+                "title": "Qty by item",
+                "range": { "startRow": 2, "endRow": 3, "fields": [label.id, qty.id, double.id] },
+            }),
+        )
+        .unwrap();
+    assert_eq!(chart["id"].as_str().unwrap().len(), 16);
+    let charts = s.charts(&sheet.id).unwrap();
+    assert_eq!(charts.len(), 1);
+    assert_eq!(charts[0]["type"], json!("bar"));
+    assert_eq!(charts[0]["range"]["fields"][1], json!(qty.id));
+
+    // The same allowlist discipline as styles: a request cannot smuggle a
+    // type, a field id or a range that would point outside the sheet.
+    assert!(s
+        .set_chart(
+            &sheet.id,
+            &json!({ "type": "scatter", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id] } })
+        )
+        .is_err());
+    assert!(s
+        .set_chart(
+            &sheet.id,
+            &json!({ "type": "pie", "range": { "startRow": 2, "endRow": 3, "fields": ["deadbeefdeadbeef"] } })
+        )
+        .is_err());
+    assert!(s
+        .set_chart(
+            &sheet.id,
+            &json!({ "type": "line", "range": { "startRow": 9, "endRow": 2, "fields": [qty.id] } })
+        )
+        .is_err());
+    assert!(s
+        .set_chart(
+            &sheet.id,
+            &json!({ "type": "bar", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id, qty.id] } })
+        )
+        .is_err());
+
+    // A row insert moves the window; deleting its last row shrinks it.
+    s.shift_row(&sheet.id, 2, true).unwrap();
+    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["startRow"], json!(3));
+    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(4));
+    s.shift_row(&sheet.id, 4, false).unwrap();
+    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(3));
+
+    // A chart pointing at a deleted column goes with it.
+    s.remove_field(&sheet.id, &double.id).unwrap();
+    assert!(s.charts(&sheet.id).unwrap().is_empty());
+
+    let chart = s
+        .set_chart(
+            &sheet.id,
+            &json!({
+                "type": "pie",
+                "title": "Qty",
+                "range": { "startRow": 2, "endRow": 3, "fields": [label.id, qty.id] },
+            }),
+        )
+        .unwrap();
+    let out = dir.path().join("charts.sheets");
+    archive::export_workbook(dir.path(), &book.id, &out).unwrap();
+    let members = archive_members(&out);
+    assert_eq!(
+        members.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        vec!["manifest.json", "workbook.db", "document.mdx"]
+    );
+    let imported_dir = tempfile::tempdir().unwrap();
+    let imported = archive::import_sheets(&out, imported_dir.path()).unwrap();
+    let restored = Store::open(imported_dir.path(), &imported.id).unwrap();
+    let restored_sheets = restored.list_sheets().unwrap();
+    let restored_charts = restored.charts(&restored_sheets[0].id).unwrap();
+    assert_eq!(restored_charts.len(), 1);
+    assert_eq!(restored_charts[0]["id"], chart["id"]);
+    assert_eq!(restored_charts[0]["type"], json!("pie"));
+    assert_eq!(restored_charts[0]["title"], json!("Qty"));
+    assert_eq!(restored_charts[0]["range"]["fields"][0], json!(label.id));
+
+    s.remove_chart(&sheet.id, chart["id"].as_str().unwrap())
+        .unwrap();
+    assert!(s.charts(&sheet.id).unwrap().is_empty());
+}
+
+#[test]
 fn hostile_archives_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let good = {

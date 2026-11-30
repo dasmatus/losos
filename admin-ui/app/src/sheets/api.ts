@@ -4,7 +4,7 @@
  * Sheet, column, style and view mutations are all parameterised writes on
  * the same workbook; none of them names a SQL identifier from user input. */
 
-import type { CellStyle, Field, GridRow, SheetInfo } from "./types";
+import type { CellStyle, Chart, ChartInput, Field, GridRow, SheetInfo } from "./types";
 
 const API = "/sheets/api";
 
@@ -127,6 +127,25 @@ export function putStyles(
   return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/styles`, {
     method: "PUT",
     body: JSON.stringify({ changes }),
+  });
+}
+
+/** Charts are first-class workbook objects: the definition lives beside the
+ * cells in workbook.db, so a .sheets export carries it in the same file. */
+export function listCharts(workbook: string, sheet: string): Promise<Chart[]> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/charts`);
+}
+
+export function putChart(workbook: string, sheet: string, chart: ChartInput): Promise<Chart> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/charts`, {
+    method: "POST",
+    body: JSON.stringify(chart),
+  });
+}
+
+export function deleteChart(workbook: string, sheet: string, id: string): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/charts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

@@ -15,6 +15,10 @@ use std::path::{Path, PathBuf};
 /// How many rows the query view shows in one answer.
 pub const QUERY_LIMIT: usize = 500;
 
+/// The MDX chart node's four types. A sheet chart is the same figure with a
+/// local range instead of an external src.
+pub const CHART_TYPES: [&str; 4] = ["bar", "line", "area", "pie"];
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Workbook {
     pub id: String,
@@ -156,7 +160,9 @@ pub fn create_workbook(root: &Path, name: &str) -> Result<Workbook, String> {
           CREATE TABLE cell_merges (
             sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
             rowspan INTEGER NOT NULL, colspan INTEGER NOT NULL,
-            PRIMARY KEY (sheet, row, field));",
+            PRIMARY KEY (sheet, row, field));
+          CREATE TABLE cell_charts (
+            id TEXT PRIMARY KEY, sheet TEXT NOT NULL, definition TEXT NOT NULL);",
     )
     .map_err(|e| e.to_string())?;
     let clean = clean_name(name, "Workbook");
@@ -234,7 +240,9 @@ impl Store {
              CREATE TABLE IF NOT EXISTS cell_merges (
                sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
                rowspan INTEGER NOT NULL, colspan INTEGER NOT NULL,
-               PRIMARY KEY (sheet, row, field));",
+               PRIMARY KEY (sheet, row, field));
+             CREATE TABLE IF NOT EXISTS cell_charts (
+               id TEXT PRIMARY KEY, sheet TEXT NOT NULL, definition TEXT NOT NULL);",
         )
         .map_err(|e| e.to_string())?;
         Ok(Self {
@@ -751,7 +759,7 @@ impl Store {
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(&format!("DROP TABLE \"{t}\""), [])
             .map_err(|e| e.to_string())?;
-        for table_name in ["fields", "mdx_docs", "cell_styles", "cell_merges"] {
+        for table_name in ["fields", "mdx_docs", "cell_styles", "cell_merges", "cell_charts"] {
             tx.execute(
                 &format!("DELETE FROM {table_name} WHERE sheet = ?1"),
                 params![sheet],
@@ -819,6 +827,31 @@ impl Store {
         .map_err(|e| e.to_string())?;
         tx.execute("DELETE FROM cell_merges WHERE sheet = ?1", params![sheet])
             .map_err(|e| e.to_string())?;
+        // A chart pointing at a removed column would draw a gap, so it goes
+        // with the column rather than silently losing its series.
+        let charts: Vec<(String, String)> = tx
+            .prepare("SELECT id, definition FROM cell_charts WHERE sheet = ?1")
+            .and_then(|mut statement| {
+                statement
+                    .query_map(params![sheet], |r| {
+                        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                    })?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|e| e.to_string())?;
+        for (chart_id, stored) in charts {
+            let definition: Value = match serde_json::from_str(&stored) {
+                Ok(value) => value,
+                Err(_) => continue,
+            };
+            let uses_field = definition["range"]["fields"]
+                .as_array()
+                .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(field)));
+            if uses_field {
+                tx.execute("DELETE FROM cell_charts WHERE id = ?1", params![chart_id])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
         tx.commit().map_err(|e| e.to_string())?;
         Ok(json!({ "ok": true }))
     }
@@ -966,6 +999,143 @@ impl Store {
         Ok(json!({ "ok": true }))
     }
 
+    /// Charts are additive objects inside this database. Only the definition
+    /// is stored: the values it draws stay in the typed cells, so a live edit
+    /// is reflected without keeping a second copy in sync. The definition's
+    /// field ids are the generated column ids, which survive an export/import.
+    pub fn charts(&self, sheet: &str) -> Result<Vec<Value>, String> {
+        let _ = table(sheet)?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, definition FROM cell_charts WHERE sheet = ?1 ORDER BY rowid")
+            .map_err(|e| e.to_string())?;
+        let entries = stmt
+            .query_map(params![sheet], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for entry in entries {
+            let (id, stored) = entry.map_err(|e| e.to_string())?;
+            let mut definition: Value =
+                serde_json::from_str(&stored).map_err(|e| e.to_string())?;
+            let object = definition
+                .as_object_mut()
+                .ok_or_else(|| "bad chart definition".to_string())?;
+            object.insert("id".to_string(), json!(id));
+            object.insert("sheet".to_string(), json!(sheet));
+            out.push(Value::Object(object.clone()));
+        }
+        Ok(out)
+    }
+
+    /// Writes one bounded chart definition. A request may omit the id to have
+    /// one assigned, or send an existing 16-hex id to replace that chart.
+    pub fn set_chart(&mut self, sheet: &str, value: &Value) -> Result<Value, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        let known: Vec<String> = self.fields(sheet)?.into_iter().map(|f| f.id).collect();
+        let id = match value.get("id") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(id)) if id_ok(id).is_ok() => Some(id.clone()),
+            _ => return Err("bad chart id".to_string()),
+        };
+        let chart_type = value.get("type").and_then(Value::as_str).unwrap_or("");
+        if !CHART_TYPES.contains(&chart_type) {
+            return Err("unknown chart type".to_string());
+        }
+        // An empty title stays empty: the figure's label is translated by
+        // the UI, not frozen into the workbook as English text.
+        let title = clean_name(value.get("title").and_then(Value::as_str).unwrap_or(""), "");
+        let range = value
+            .get("range")
+            .and_then(Value::as_object)
+            .ok_or_else(|| "chart range is required".to_string())?;
+        let start = range
+            .get("startRow")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "chart start row must be a number".to_string())?;
+        let end = range
+            .get("endRow")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| "chart end row must be a number".to_string())?;
+        if start == 0 || end < start || end > 1_000_000 || end - start >= 500 {
+            return Err("chart range is out of bounds".to_string());
+        }
+        let ids = range
+            .get("fields")
+            .and_then(Value::as_array)
+            .ok_or_else(|| "chart fields are required".to_string())?;
+        if ids.is_empty() || ids.len() > 20 {
+            return Err("a chart needs between 1 and 20 fields".to_string());
+        }
+        let mut columns = Vec::new();
+        for entry in ids {
+            let field = entry
+                .as_str()
+                .ok_or_else(|| "chart field must be an id".to_string())?;
+            id_ok(field)?;
+            if !known.iter().any(|id| id == field) {
+                return Err("no such field".to_string());
+            }
+            if columns.iter().any(|id| id == field) {
+                return Err("duplicate field in chart".to_string());
+            }
+            columns.push(field.to_string());
+        }
+        if (end - start + 1) as usize * columns.len() > 500 {
+            return Err("chart range is too large".to_string());
+        }
+        let definition = json!({
+            "type": chart_type,
+            "title": title,
+            "range": { "startRow": start, "endRow": end, "fields": columns.clone() },
+        });
+        let stored = serde_json::to_string(&definition).map_err(|e| e.to_string())?;
+        if stored.len() > 4096 {
+            return Err("chart definition is too large".to_string());
+        }
+        let count: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM cell_charts WHERE sheet = ?1",
+                params![sheet],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if count >= 30 && id.is_none() {
+            return Err("too many charts on this sheet".to_string());
+        }
+        let id = id.unwrap_or_else(new_id);
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO cell_charts (id, sheet, definition) VALUES (?1, ?2, ?3)
+             ON CONFLICT (id) DO UPDATE SET sheet = excluded.sheet, definition = excluded.definition",
+            params![id, sheet, stored],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(json!({
+            "id": id,
+            "sheet": sheet,
+            "type": chart_type,
+            "title": title,
+            "range": { "startRow": start, "endRow": end, "fields": columns },
+        }))
+    }
+
+    pub fn remove_chart(&mut self, sheet: &str, id: &str) -> Result<Value, String> {
+        let _ = table(sheet)?;
+        id_ok(id)?;
+        self.conn
+            .execute(
+                "DELETE FROM cell_charts WHERE sheet = ?1 AND id = ?2",
+                params![sheet, id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true }))
+    }
+
     /// Inserts a blank row above `row`, or deletes `row` and closes the gap.
     /// The table and column names are generated identifiers; the row number
     /// is always a bound parameter. Styles and MDX sources carry row
@@ -1055,6 +1225,59 @@ impl Store {
             tx.execute(
                 "UPDATE cell_merges SET row = row - 1 WHERE sheet = ?1 AND row > ?2",
                 params![sheet, row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        // A chart's window follows the rows it covers. A range emptied by a
+        // delete is dropped rather than left pointing at the wrong values.
+        let charts: Vec<(String, String)> = tx
+            .prepare("SELECT id, definition FROM cell_charts WHERE sheet = ?1")
+            .and_then(|mut statement| {
+                statement
+                    .query_map(params![sheet], |r| {
+                        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                    })?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|e| e.to_string())?;
+        for (chart_id, stored) in charts {
+            let Ok(mut definition) = serde_json::from_str::<Value>(&stored) else {
+                continue;
+            };
+            let Some(range) = definition.get_mut("range").and_then(Value::as_object_mut) else {
+                continue;
+            };
+            let Some(start) = range.get("startRow").and_then(Value::as_u64) else {
+                continue;
+            };
+            let Some(end) = range.get("endRow").and_then(Value::as_u64) else {
+                continue;
+            };
+            let next_start = if insert {
+                if start >= row { start + 1 } else { start }
+            } else if start > row {
+                start - 1
+            } else {
+                start
+            };
+            let next_end = if insert {
+                if end >= row { end + 1 } else { end }
+            } else if end > row {
+                end - 1
+            } else {
+                end
+            };
+            if next_start == 0 || next_end < next_start {
+                tx.execute("DELETE FROM cell_charts WHERE id = ?1", params![chart_id])
+                    .map_err(|e| e.to_string())?;
+                continue;
+            }
+            range.insert("startRow".to_string(), json!(next_start));
+            range.insert("endRow".to_string(), json!(next_end));
+            let updated = serde_json::to_string(&definition).map_err(|e| e.to_string())?;
+            tx.execute(
+                "UPDATE cell_charts SET definition = ?1 WHERE id = ?2",
+                params![updated, chart_id],
             )
             .map_err(|e| e.to_string())?;
         }

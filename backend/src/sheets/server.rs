@@ -145,6 +145,18 @@ pub fn configure(prefix: &str, dir: PathBuf) -> impl FnOnce(&mut web::ServiceCon
                 web::post().to(clear_merge),
             )
             .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts"),
+                web::get().to(list_charts),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts"),
+                web::post().to(set_chart),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts/{{chart}}"),
+                web::delete().to(remove_chart),
+            )
+            .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/export.csv"),
                 web::get().to(export_csv),
             )
@@ -353,6 +365,50 @@ async fn set_styles(
     answer(move || {
         let mut store = Store::open(&dir, &id)?;
         store.set_styles(&sheet, &changes)
+    })
+    .await
+}
+
+async fn list_charts(data: web::Data<PathBuf>, path: web::Path<(String, String)>) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    answer(move || {
+        let store = Store::open(&dir, &id)?;
+        store.charts(&sheet)
+    })
+    .await
+}
+
+async fn set_chart(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<Value>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let value = body.into_inner();
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.set_chart(&sheet, &value)
+    })
+    .await
+}
+
+async fn remove_chart(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String, String)>,
+) -> HttpResponse {
+    let (dir, id, sheet, chart) = {
+        let (id, sheet, chart) = path.into_inner();
+        (data.as_ref().clone(), id, sheet, chart)
+    };
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.remove_chart(&sheet, &chart)
     })
     .await
 }

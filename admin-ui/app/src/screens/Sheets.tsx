@@ -31,6 +31,7 @@ import {
   FileSpreadsheetIcon,
   FilterIcon,
   MoreVerticalIcon,
+  PresentationBarChart01Icon,
   RedoIcon,
   ScissorsIcon,
   Search01Icon,
@@ -62,15 +63,19 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { loadMdx, renderMdx, type Resolver } from "@/mdx/wasm";
 import { PaneHeader } from "@/screens/settings/rows";
+import { CHART_TYPE_KEYS, SheetChart } from "@/sheets/chart";
 import {
   addField,
   addSheet,
   clearMerge,
   createWorkbook,
+  deleteChart,
+  listCharts,
   listRows,
   listSheets,
   listWorkbooks,
   putCell,
+  putChart,
   putStyles,
   removeField,
   removeSheet,
@@ -84,6 +89,9 @@ import type {
   Alignment,
   CellRef,
   CellStyle,
+  Chart,
+  ChartRange,
+  ChartType,
   Field,
   FontFamily,
   FontSize,
@@ -92,7 +100,7 @@ import type {
   NumberFormat,
   SheetInfo,
 } from "@/sheets/types";
-import { FONT_FAMILIES, FONT_SIZES, KINDS, NUMBER_FORMATS } from "@/sheets/types";
+import { CHART_TYPES, FONT_FAMILIES, FONT_SIZES, KINDS, NUMBER_FORMATS } from "@/sheets/types";
 import { formulaValue } from "@/sheets/wasm";
 
 const API = "/sheets/api";
@@ -177,6 +185,24 @@ function columnIndex(reference: string): number {
   let index = 0;
   for (const char of letters) index = index * 26 + char.charCodeAt(0) - 64;
   return index - 1;
+}
+
+/** Turns an A1-style rectangle into a chart range of real field ids. The
+ * dialog pre-fills it from the grid's selection, but it stays editable. */
+function parseRange(text: string, fields: Field[]): ChartRange | null {
+  const match = /^([A-Za-z]+)(\d+)\s*:\s*([A-Za-z]+)(\d+)$/.exec(text.trim());
+  if (match === null) return null;
+  const first = columnIndex(match[1]!);
+  const last = columnIndex(match[3]!);
+  const from = Number(match[2]);
+  const to = Number(match[4]);
+  if (first < 0 || last < 0 || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)) return null;
+  const startRow = Math.min(from, to);
+  const endRow = Math.max(from, to);
+  if (startRow < 1 || endRow > 1_000_000 || endRow - startRow >= 500) return null;
+  const picked = fields.slice(Math.min(first, last), Math.max(first, last) + 1);
+  if (picked.length === 0) return null;
+  return { startRow, endRow, fields: picked.map((f) => f.id) };
 }
 
 function displayed(value: unknown, format?: NumberFormat): string {
@@ -281,6 +307,11 @@ export default function Sheets() {
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [ribbonTab, setRibbonTab] = React.useState<"home" | "insert" | "format" | "view">("home");
+  const [charts, setCharts] = React.useState<Chart[]>([]);
+  const [chartOpen, setChartOpen] = React.useState(false);
+  const [chartType, setChartType] = React.useState<ChartType>("bar");
+  const [chartRange, setChartRange] = React.useState("");
+  const [chartTitle, setChartTitle] = React.useState("");
   const excelInput = React.useRef<HTMLInputElement>(null);
   const sheetsInput = React.useRef<HTMLInputElement>(null);
   const columnInput = React.useRef<HTMLInputElement>(null);
@@ -351,6 +382,42 @@ export default function Sheets() {
     return { count: numbers.length, sum, average: sum / numbers.length };
   }, [rangeRows, rangeFields]);
 
+  // The dialog opens with the grid's current rectangle in A1 notation.
+  const selectionLabel = rangeRows.length === 0 || rangeFields.length === 0
+    ? ""
+    : `${columnLetter(loCol)}${rangeRows[0]!._row}:${columnLetter(hiCol)}${rangeRows[rangeRows.length - 1]!._row}`;
+
+  // A chart's definition says which cells to read; this is the live view of
+  // it. No cached values: editing a cell recomputes the very next render
+  // after the grid reloads, and a .sheets import keeps the same field ids.
+  const chartViews = React.useMemo(() => {
+    return charts.map((chart) => {
+      const picked = chart.range.fields
+        .map((id) => fields.find((f) => f.id === id))
+        .filter((f): f is Field => f !== undefined);
+      const labelField = picked.length > 1 ? picked[0] : undefined;
+      const seriesFields = labelField === undefined ? picked : picked.slice(1);
+      const pickedRows = rows
+        .filter((row) => row._row >= chart.range.startRow && row._row <= chart.range.endRow)
+        .sort((a, b) => a._row - b._row);
+      const labels = pickedRows.map((row) => {
+        const cell = labelField === undefined ? undefined : row.cells[labelField.column];
+        const name = show(cell?.value ?? cell?.raw ?? "");
+        return name === "" ? String(row._row) : name;
+      });
+      const series = seriesFields.map((field) => ({
+        name: field.name,
+        values: pickedRows.map((row) => {
+          const cell = row.cells[field.column];
+          const raw = cell?.value ?? cell?.raw;
+          const number = typeof raw === "number" ? raw : Number(raw);
+          return Number.isFinite(number) ? number : 0;
+        }),
+      }));
+      return { chart, labels, series };
+    });
+  }, [charts, rows, fields]);
+
   const matches = React.useMemo(() => {
     if (findText.trim() === "") return [] as CellRef[];
     const needle = findText.trim().toLowerCase();
@@ -413,8 +480,15 @@ export default function Sheets() {
   }, [selected, loadSheets]);
 
   const loadRows = React.useCallback(async (id: string, name: string) => {
-    const list = await listRows(id, name);
+    // Charts are read with the grid: their definitions point at field ids
+    // and rows, and their values are taken from the rows already in state.
+    const [list, chartList] = await Promise.all([
+      listRows(id, name),
+      // An older box has no chart route; the grid still opens without one.
+      listCharts(id, name).catch(() => [] as Chart[]),
+    ]);
     setRows(list);
+    setCharts(chartList);
     setDrafts({});
     setCell(null);
     setAnchor(null);
@@ -819,6 +893,64 @@ export default function Sheets() {
     });
   };
 
+  const openChartDialog = () => {
+    if (sheet === null) return;
+    setChartType("bar");
+    setChartTitle("");
+    setChartRange(selectionLabel);
+    setChartOpen(true);
+  };
+
+  const insertChartNow = () => {
+    if (selected === null || activeSheet === null) return;
+    const range = parseRange(chartRange, fields);
+    if (range === null) {
+      setError(t("sheets.chartBadRange"));
+      return;
+    }
+    const numeric = range.fields.some((id) => {
+      const kind = fields.find((f) => f.id === id)?.kind;
+      return kind === "number" || kind === "formula";
+    });
+    if (!numeric) {
+      setError(t("sheets.chartNoNumeric"));
+      return;
+    }
+    const book = selected;
+    const name = activeSheet;
+    void act(async () => {
+      const created = await putChart(book, name, { type: chartType, title: chartTitle, range });
+      setCharts((current) => [...current, created]);
+      push(t("sheets.chartInsert"), async () => {
+        await deleteChart(book, name, created.id);
+        setCharts((current) => current.filter((item) => item.id !== created.id));
+      }, async () => {
+        await putChart(book, name, created);
+        setCharts((current) => [...current.filter((item) => item.id !== created.id), created]);
+      });
+      setChartOpen(false);
+      setMessage(t("sheets.chartCreated"));
+    });
+  };
+
+  const removeChartNow = (chart: Chart) => {
+    if (selected === null || activeSheet === null) return;
+    const book = selected;
+    const name = activeSheet;
+    void act(async () => {
+      await deleteChart(book, name, chart.id);
+      setCharts((current) => current.filter((item) => item.id !== chart.id));
+      push(t("sheets.chartRemoved"), async () => {
+        await putChart(book, name, chart);
+        setCharts((current) => [...current.filter((item) => item.id !== chart.id), chart]);
+      }, async () => {
+        await deleteChart(book, name, chart.id);
+        setCharts((current) => current.filter((item) => item.id !== chart.id));
+      });
+      setMessage(t("sheets.chartRemoved"));
+    });
+  };
+
   /* The fill handle copies the active cell's value and style over every cell
    * dragged through, committed once on mouse-up through the same API calls
    * as paste. An older box without the style table still gets the values. */
@@ -1129,6 +1261,7 @@ export default function Sheets() {
       items: [
         { label: t("sheets.addSheet"), disabled: selected === null, onSelect: addSheetNow },
         { label: t("sheets.addField"), disabled: sheet === null, onSelect: addColumnNow },
+        { label: t("sheets.chartInsert"), disabled: sheet === null || selectionLabel === "", onSelect: openChartDialog },
         { separator: true },
         { label: t("sheets.insertRowAbove"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow(active?.row ?? 1, "insert") },
         { label: t("sheets.insertRowBelow"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow((active?.row ?? 1) + 1, "insert") },
@@ -1342,6 +1475,7 @@ export default function Sheets() {
                   <>
                     {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
                     {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
+                    {icon("chart", t("sheets.chartInsert"), PresentationBarChart01Icon, openChartDialog, sheet === null || selectionLabel === "")}
                     {icon("insert-row-above", t("sheets.insertRowAbove"), Add01Icon, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
                     {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown01Icon, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
                   </>
@@ -1729,6 +1863,38 @@ export default function Sheets() {
               </table>
             </div>
 
+            {chartViews.length > 0 && (
+              <section
+                aria-label={t("sheets.charts")}
+                data-testid="sheets-charts"
+                className="flex max-h-60 shrink-0 flex-wrap items-start gap-3 overflow-auto border-t border-hair bg-sunk px-3 py-2"
+              >
+                {chartViews.map(({ chart, labels, series }) => (
+                  <article
+                    key={chart.id}
+                    data-chart-id={chart.id}
+                    className="w-80 max-w-full shrink-0 rounded-control border border-line bg-surface p-2 shadow-card"
+                  >
+                    <header className="mb-1 flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{chart.title === "" ? t("sheets.chart") : chart.title}</span>
+                      <span className="shrink-0 text-[10px] uppercase tracking-wider text-faint">{t(CHART_TYPE_KEYS[chart.type])}</span>
+                      <button
+                        type="button"
+                        aria-label={`${t("sheets.chartRemove")} ${chart.title}`}
+                        title={t("sheets.chartRemove")}
+                        className="size-6 shrink-0 rounded-control text-faint hover:bg-accent-wash hover:text-accent"
+                        disabled={busy}
+                        onClick={() => removeChartNow(chart)}
+                      >
+                        <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      </button>
+                    </header>
+                    <SheetChart type={chart.type} labels={labels} series={series} title={chart.title} emptyLabel={t("sheets.chartEmpty")} />
+                  </article>
+                ))}
+              </section>
+            )}
+
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hair bg-surface px-2 py-1.5">
               {filter !== "" && (
                 <span className="flex items-center gap-1 rounded-control bg-accent-wash px-2 py-1 text-[11px] text-accent">
@@ -1858,6 +2024,52 @@ export default function Sheets() {
         download={activeSheet === null ? undefined : `${activeSheet}.csv`}
         aria-label={t("sheets.exportCsv")}
       />
+
+      <Dialog open={chartOpen} onOpenChange={setChartOpen} labelledBy={`${titleId}-chart`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            insertChartNow();
+          }}
+        >
+          <DialogHeader><DialogTitle id={`${titleId}-chart`}>{t("sheets.chartInsert")}</DialogTitle></DialogHeader>
+          <DialogBody className="space-y-2">
+            <NativeSelect
+              aria-label={t("sheets.chartType")}
+              data-testid="sheets-chart-type"
+              className="w-full [&_select]:h-8"
+              value={chartType}
+              disabled={busy}
+              onChange={(e) => setChartType(e.target.value as ChartType)}
+            >
+              {CHART_TYPES.map((type) => (
+                <NativeSelectOption key={type} value={type}>{t(CHART_TYPE_KEYS[type])}</NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <input
+              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+              aria-label={t("sheets.chartRange")}
+              data-testid="sheets-chart-range"
+              placeholder={t("sheets.chartRangeHint")}
+              value={chartRange}
+              disabled={busy}
+              onChange={(e) => setChartRange(e.target.value)}
+            />
+            <input
+              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+              aria-label={t("sheets.chartTitle")}
+              data-testid="sheets-chart-title"
+              value={chartTitle}
+              disabled={busy}
+              onChange={(e) => setChartTitle(e.target.value)}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setChartOpen(false)}>{t("sheets.cancel")}</Button>
+            <Button type="submit" disabled={busy || chartRange.trim() === ""}>{t("sheets.chartInsert")}</Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
 
       <Dialog open={newBook} onOpenChange={setNewBook} labelledBy={titleId}>
         <form
