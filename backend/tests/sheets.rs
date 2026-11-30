@@ -70,6 +70,9 @@ fn grid_and_sql_are_two_views_of_one_table() {
     assert!(s.query("DELETE FROM \"s_data\"").is_err());
     assert!(s.query("SELECT 1; SELECT 2").is_err());
     assert!(s.query("SELECT 1 AS one").is_ok());
+    assert!(s.query("SELECT 1 -- trailing comment").is_err());
+    assert!(s.query("SELECT /* inline */ 1").is_err());
+    assert!(s.query("SELECT 1; SELECT 2").is_err());
 
     let rendered = archive::render_mdx("# Hi\n\n<script>alert(1)</script>").unwrap();
     let html = rendered["html"].as_str().unwrap();
@@ -362,6 +365,86 @@ fn sheets_round_trip_keeps_data_and_mdx() {
     assert_eq!(cell_text(&rows[0], &fields[1].column), "9");
     let rendered = archive::render_mdx(&cell_text(&rows[0], &fields[0].column)).unwrap();
     assert!(rendered["html"].as_str().unwrap().contains("Safe"));
+}
+
+#[test]
+fn styles_and_sheet_management_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Format").unwrap();
+    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let sheet = s.create_sheet("Data").unwrap();
+    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let note = s.add_field(&sheet.id, "Note", FieldKind::Text).unwrap();
+    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+    s.set_cell(&sheet.id, 2, &note.id, &json!("a,b \"quoted\"")).unwrap();
+
+    let style = json!({ "bold": true, "color": "#b42318", "align": "right", "numberFormat": "currency" });
+    s.set_styles(
+        &sheet.id,
+        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+    )
+    .unwrap();
+    let rows = s.rows(&sheet.id).unwrap();
+    assert_eq!(rows[0]["cells"][&qty.column]["style"]["bold"], json!(true));
+    assert_eq!(
+        rows[0]["cells"][&qty.column]["style"]["color"],
+        json!("#b42318")
+    );
+    assert!(rows[0]["cells"][&note.column].get("style").is_none());
+
+    // Bounded and validated: no CSS injection, no oversized batch.
+    assert!(s
+        .set_styles(
+            &sheet.id,
+            &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "color": "url(x)" } }] })
+        )
+        .is_err());
+    assert!(s
+        .set_styles(
+            &sheet.id,
+            &json!({ "changes": (0..501).map(|n| json!({ "row": n + 1, "field": qty.id, "style": null })).collect::<Vec<_>>() })
+        )
+        .is_err());
+
+    // Freeze flags are additive metadata in sheets_meta.
+    s.set_frozen(&sheet.id, Some(true), Some(false)).unwrap();
+    assert_eq!(s.frozen(&sheet.id).unwrap(), (true, false));
+
+    // Renames and deletes keep the generated columns and their data intact.
+    s.rename_sheet(&sheet.id, "Renamed").unwrap();
+    s.rename_field(&sheet.id, &qty.id, "Amount").unwrap();
+    let fields = s.fields(&sheet.id).unwrap();
+    assert_eq!(fields[0].name, "Amount");
+    assert_eq!(cell_text(&s.rows(&sheet.id).unwrap()[0], &fields[0].column), "7");
+
+    let csv = s.csv(&sheet.id).unwrap();
+    assert!(csv.starts_with("Amount,Note\n"));
+    assert!(csv.contains("\"a,b \"\"quoted\"\"\""));
+
+    let other = s.create_sheet("Other").unwrap();
+    s.remove_sheet(&other.id).unwrap();
+    assert!(s.remove_sheet(&sheet.id).is_err());
+    s.remove_field(&sheet.id, &note.id).unwrap();
+    assert!(s.remove_field(&sheet.id, &qty.id).is_err());
+
+    // The style lives in workbook.db, so a .sheets round trip carries it.
+    s.set_styles(
+        &sheet.id,
+        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+    )
+    .unwrap();
+    let out = dir.path().join("styled.sheets");
+    archive::export_workbook(dir.path(), &book.id, &out).unwrap();
+    let imported_dir = tempfile::tempdir().unwrap();
+    let imported = archive::import_sheets(&out, imported_dir.path()).unwrap();
+    let restored = Store::open(imported_dir.path(), &imported.id).unwrap();
+    let sheets = restored.list_sheets().unwrap();
+    let restored_fields = restored.fields(&sheets[0].id).unwrap();
+    assert_eq!(restored.frozen(&sheets[0].id).unwrap(), (true, false));
+    assert_eq!(
+        restored.rows(&sheets[0].id).unwrap()[0]["cells"][&restored_fields[0].column]["style"]["bold"],
+        json!(true)
+    );
 }
 
 #[test]

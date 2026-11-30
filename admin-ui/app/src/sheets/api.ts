@@ -1,6 +1,11 @@
-/* The one Sheets API call the shell and the Sheets screen share. The
+/* The one Sheets API surface the shell and the Sheets screen share. The
  * service in backend/src/sheets/server.rs owns workbook creation: POST
- * /workbooks with a name answers 201 with the new workbook's id and name. */
+ * /workbooks with a name answers 201 with the new workbook's id and name.
+ * Sheet, column, style and view mutations are all parameterised writes on
+ * the same workbook; none of them names a SQL identifier from user input. */
+
+import type { CellStyle, Field, GridRow, SheetInfo } from "./types";
+
 const API = "/sheets/api";
 
 export interface Workbook {
@@ -26,4 +31,83 @@ export async function createWorkbook(name: string): Promise<Workbook> {
   });
   if (!response.ok) throw new Error((await response.text()).slice(0, 400));
   return (await response.json()) as Workbook;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    ...init,
+    credentials: "same-origin",
+    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+  });
+  if (!response.ok) throw new Error((await response.text()).slice(0, 400));
+  return (await response.json()) as T;
+}
+
+export function listSheets(workbook: string): Promise<SheetInfo[]> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets`);
+}
+
+export function addSheet(workbook: string, name: string): Promise<SheetInfo> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function updateSheet(workbook: string, sheet: string, change: { name?: string; frozenRow?: boolean; frozenColumn?: boolean }): Promise<SheetInfo> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}`, {
+    method: "PATCH",
+    body: JSON.stringify(change),
+  });
+}
+
+export function removeSheet(workbook: string, sheet: string): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}`, { method: "DELETE" });
+}
+
+export function listRows(workbook: string, sheet: string): Promise<GridRow[]> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/rows`);
+}
+
+export function addField(workbook: string, sheet: string, name: string, kind: string): Promise<Field> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/fields`, {
+    method: "POST",
+    body: JSON.stringify({ name, kind }),
+  });
+}
+
+export function updateField(workbook: string, sheet: string, field: string, name: string): Promise<Field> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/fields/${encodeURIComponent(field)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function removeField(workbook: string, sheet: string, field: string): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/fields/${encodeURIComponent(field)}`, {
+    method: "DELETE",
+  });
+}
+
+export function putCell(workbook: string, sheet: string, row: number, field: string, value: unknown): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/cells`, {
+    method: "PUT",
+    body: JSON.stringify({ row, field, value }),
+  });
+}
+
+/** One bounded batch of style writes. A null style clears the cell's style. */
+export function putStyles(
+  workbook: string,
+  sheet: string,
+  changes: { row: number; field: string; style: CellStyle | null }[],
+): Promise<{ ok: true }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/sheets/${encodeURIComponent(sheet)}/styles`, {
+    method: "PUT",
+    body: JSON.stringify({ changes }),
+  });
+}
+
+export function runQuery(workbook: string, sql: string): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }> {
+  return request(`/workbooks/${encodeURIComponent(workbook)}/query`, { method: "POST", body: JSON.stringify({ sql }) });
 }

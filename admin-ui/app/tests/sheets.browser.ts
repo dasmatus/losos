@@ -18,10 +18,16 @@ const { check, finish } = runner();
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
+interface Write {
+  path: string;
+  method: string;
+  body: unknown;
+}
 interface Context {
   page: import("playwright").Page;
   context: import("playwright").BrowserContext;
   errors: string[];
+  writes: Write[];
 }
 
 async function open(): Promise<Context> {
@@ -29,6 +35,7 @@ async function open(): Promise<Context> {
   const page = await context.newPage();
   await shellRoutes(page);
   const errors: string[] = [];
+  const writes: Write[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.route("**/sheets/api/workbooks", (route) =>
     json(route, 200, [{ id: "demo01", name: "Budget" }]),
@@ -58,11 +65,16 @@ async function open(): Promise<Context> {
       },
     ]),
   );
-  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells", (route) =>
-    json(route, 200, { ok: true }),
-  );
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/cells", (route) => {
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+    return json(route, 200, { ok: true });
+  });
+  await page.route("**/sheets/api/workbooks/demo01/sheets/sheet01/styles", (route) => {
+    writes.push({ path: new URL(route.request().url()).pathname, method: route.request().method(), body: route.request().postDataJSON() });
+    return json(route, 200, { ok: true });
+  });
   await page.goto(`${origin}/sheets`);
-  return { page, context, errors };
+  return { page, context, errors, writes };
 }
 
 await check("the Sheets page opens in the admin shell", async () => {
@@ -137,6 +149,68 @@ await check("unified search finds the Sheets page and a workbook by name", async
   await book.waitFor();
   await book.click();
   await page.waitForURL(/\/sheets\?workbook=demo01$/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("the menu bar exposes only commands the app can run", async () => {
+  const { page, context, errors } = await open();
+  const bar = page.getByTestId("sheets-menubar");
+  await bar.waitFor();
+  await bar.getByRole("menuitem", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: "New workbook" }).waitFor();
+  await page.getByRole("menuitem", { name: "Export CSV" }).waitFor();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("menuitem", { name: "Format" }).click();
+  await page.getByRole("menuitem", { name: "Bold" }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("arrow keys move the active cell and a range shows aggregates", async () => {
+  const { page, context, errors } = await open();
+  await page.getByLabel("Qty 2").waitFor();
+  const name = page.getByTestId("sheets-name-box");
+  await page.getByTestId("sheets-grid").focus();
+  const before = await name.inputValue();
+  await page.keyboard.press("ArrowDown");
+  assert.equal((await name.inputValue()) !== before, true, "ArrowDown did not move the active cell");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(/^B\d+$/.test(await name.inputValue()), true, "ArrowRight did not move across columns");
+  await page.getByLabel("Double 2").click({ modifiers: ["Shift"] });
+  const status = await page.locator('span[role="status"]').last().innerText();
+  assert.equal(status.includes("Sum: 12"), true, `aggregate missing from ${status}`);
+  assert.equal(status.includes("Count: 2"), true, `count missing from ${status}`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("editing commits a write and undo restores the old value", async () => {
+  const { page, context, errors, writes } = await open();
+  const qty = page.getByLabel("Qty 2");
+  await qty.waitFor();
+  await qty.fill("9");
+  await qty.press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll('[data-slot="button"]').length > 0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.waitForTimeout(150);
+  const cells = writes.filter((w) => w.path.endsWith("/cells"));
+  assert.equal(cells.length >= 2, true, "the edit and the undo must both write a cell");
+  assert.deepEqual((cells[0]?.body as { value: unknown }).value, 9);
+  assert.deepEqual((cells[cells.length - 1]?.body as { value: unknown }).value, 4);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("formatting writes persisted styles through the API", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByRole("button", { name: "Bold" }).click();
+  await page.waitForTimeout(150);
+  const styles = writes.filter((w) => w.path.endsWith("/styles"));
+  assert.equal(styles.length, 1, "one style batch should be written");
+  const changes = (styles[0]?.body as { changes: { row: number; field: string; style: { bold: boolean } }[] }).changes;
+  assert.equal(changes[0]?.style.bold, true);
   assert.deepEqual(errors, []);
   await context.close();
 });

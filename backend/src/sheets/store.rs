@@ -149,7 +149,10 @@ pub fn create_workbook(root: &Path, name: &str) -> Result<Workbook, String> {
            kind TEXT NOT NULL, position INTEGER NOT NULL, col TEXT NOT NULL);
          CREATE TABLE mdx_docs (
            sheet TEXT NOT NULL, row INTEGER NOT NULL, col TEXT NOT NULL,
-           source TEXT NOT NULL, PRIMARY KEY (sheet, row, col));",
+           source TEXT NOT NULL, PRIMARY KEY (sheet, row, col));
+          CREATE TABLE cell_styles (
+            sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
+            style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));",
     )
     .map_err(|e| e.to_string())?;
     let clean = clean_name(name, "Workbook");
@@ -219,8 +222,13 @@ impl Store {
             return Err("no such workbook".to_string());
         }
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
-        conn.execute_batch("PRAGMA foreign_keys=ON;")
-            .map_err(|e| e.to_string())?;
+        conn.execute_batch(
+            "PRAGMA foreign_keys=ON;
+             CREATE TABLE IF NOT EXISTS cell_styles (
+               sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
+               style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));",
+        )
+        .map_err(|e| e.to_string())?;
         Ok(Self {
             conn,
             root: root.to_path_buf(),
@@ -463,6 +471,34 @@ impl Store {
                 }
             }
         }
+        // Styles are additive metadata: older workbooks have no rows here,
+        // and a cell without a row simply reads back unstyled.
+        let styles = self
+            .conn
+            .prepare("SELECT row, field, style FROM cell_styles WHERE sheet = ?1")
+            .and_then(|mut stmt| {
+                stmt.query_map(params![sheet], |r| {
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                })?
+                .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|e| e.to_string())?;
+        for (row_number, field_id, style) in styles {
+            if let Some(field) = fields.iter().find(|f| f.id == field_id) {
+                if let Some(row) = out.iter_mut().find(|r| r.get("_row").and_then(Value::as_u64) == Some(row_number.max(0) as u64)) {
+                    if let Some(cell) = row
+                        .get_mut("cells")
+                        .and_then(Value::as_object_mut)
+                        .and_then(|cells| cells.get_mut(&field.column))
+                        .and_then(Value::as_object_mut)
+                    {
+                        if let Ok(value) = serde_json::from_str::<Value>(&style) {
+                            cell.insert("style".to_string(), value);
+                        }
+                    }
+                }
+            }
+        }
         Ok(out)
     }
 
@@ -528,6 +564,288 @@ impl Store {
         })
     }
 
+    /// Display options for a cell. Only these keys and values are accepted;
+    /// an archive or a request cannot smuggle CSS or arbitrary properties in.
+    fn style_json(value: &Value) -> Result<String, String> {
+        let object = value
+            .as_object()
+            .ok_or_else(|| "style must be an object".to_string())?;
+        for (key, entry) in object {
+            match key.as_str() {
+                "bold" | "italic" | "underline" => {
+                    if !entry.is_boolean() {
+                        return Err(format!("{key} must be true or false"));
+                    }
+                }
+                "color" | "fill" => {
+                    let text = entry
+                        .as_str()
+                        .ok_or_else(|| format!("{key} must be a colour"))?;
+                    if !text.is_empty()
+                        && !(text.len() == 7
+                            && text.starts_with('#')
+                            && text[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+                    {
+                        return Err(format!("{key} must be a #rrggbb colour"));
+                    }
+                }
+                "align" => {
+                    if !matches!(entry.as_str(), Some("left" | "center" | "right")) {
+                        return Err("align must be left, center or right".to_string());
+                    }
+                }
+                "numberFormat" => {
+                    if !matches!(
+                        entry.as_str(),
+                        Some("auto" | "number" | "percent" | "currency" | "date")
+                    ) {
+                        return Err("unknown number format".to_string());
+                    }
+                }
+                _ => return Err(format!("unknown style property {key}")),
+            }
+        }
+        if object.len() > 7 {
+            return Err("too many style properties".to_string());
+        }
+        serde_json::to_string(value).map_err(|e| e.to_string())
+    }
+
+    /// Applies a bounded batch of style writes. A null style clears a cell.
+    pub fn set_styles(&mut self, sheet: &str, changes: &Value) -> Result<Value, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        let list = changes
+            .as_array()
+            .ok_or_else(|| "changes must be an array".to_string())?;
+        if list.len() > 500 {
+            return Err("at most 500 styles in one batch".to_string());
+        }
+        let known: Vec<String> = self.fields(sheet)?.into_iter().map(|f| f.id).collect();
+        let mut prepared = Vec::new();
+        for change in list {
+            let row = change
+                .get("row")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| "row must be a number".to_string())?;
+            if row == 0 || row > 1_000_000 {
+                return Err("row out of range".to_string());
+            }
+            let field = change
+                .get("field")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "field is required".to_string())?;
+            if !known.iter().any(|id| id == field) {
+                return Err("no such field".to_string());
+            }
+            let style = match change.get("style") {
+                None | Some(Value::Null) => None,
+                Some(value) => Some(Self::style_json(value)?),
+            };
+            prepared.push((row, field.to_string(), style));
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        for (row, field, style) in &prepared {
+            match style {
+                Some(json) => tx.execute(
+                    "INSERT INTO cell_styles (sheet, row, field, style) VALUES (?1, ?2, ?3, ?4)
+                     ON CONFLICT (sheet, row, field) DO UPDATE SET style = excluded.style",
+                    params![sheet, *row as i64, field, json],
+                ),
+                None => tx.execute(
+                    "DELETE FROM cell_styles WHERE sheet = ?1 AND row = ?2 AND field = ?3",
+                    params![sheet, *row as i64, field],
+                ),
+            }
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true }))
+    }
+
+    pub fn rename_sheet(&mut self, sheet: &str, name: &str) -> Result<Sheet, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        let name = clean_name(name, "Sheet");
+        self.conn
+            .execute(
+                "UPDATE sheets_list SET name = ?1 WHERE id = ?2",
+                params![name, sheet],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(Sheet {
+            id: sheet.to_string(),
+            name,
+        })
+    }
+
+    pub fn remove_sheet(&mut self, sheet: &str) -> Result<Value, String> {
+        let t = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM sheets_list", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        if count <= 1 {
+            return Err("at least one sheet is required".to_string());
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(&format!("DROP TABLE \"{t}\""), [])
+            .map_err(|e| e.to_string())?;
+        for table_name in ["fields", "mdx_docs", "cell_styles"] {
+            tx.execute(
+                &format!("DELETE FROM {table_name} WHERE sheet = ?1"),
+                params![sheet],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.execute("DELETE FROM sheets_list WHERE id = ?1", params![sheet])
+            .map_err(|e| e.to_string())?;
+        for suffix in ["row", "column"] {
+            tx.execute(
+                "DELETE FROM sheets_meta WHERE key = ?1",
+                params![format!("frozen:{sheet}:{suffix}")],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true }))
+    }
+
+    pub fn rename_field(&mut self, sheet: &str, field: &str, name: &str) -> Result<Field, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        id_ok(field)?;
+        let name = clean_name(name, "Column");
+        let updated = self
+            .conn
+            .execute(
+                "UPDATE fields SET name = ?1 WHERE sheet = ?2 AND id = ?3",
+                params![name, sheet, field],
+            )
+            .map_err(|e| e.to_string())?;
+        if updated == 0 {
+            return Err("no such field".to_string());
+        }
+        self.fields(sheet)?
+            .into_iter()
+            .find(|f| f.id == field)
+            .ok_or_else(|| "no such field".to_string())
+    }
+
+    pub fn remove_field(&mut self, sheet: &str, field: &str) -> Result<Value, String> {
+        let t = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        id_ok(field)?;
+        let found = self
+            .fields(sheet)?
+            .into_iter()
+            .find(|f| f.id == field)
+            .ok_or_else(|| "no such field".to_string())?;
+        if self.fields(sheet)?.len() <= 1 {
+            return Err("at least one column is required".to_string());
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            &format!("ALTER TABLE \"{t}\" DROP COLUMN \"{}\"", found.column),
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM fields WHERE id = ?1", params![field])
+            .map_err(|e| e.to_string())?;
+        tx.execute(
+            "DELETE FROM cell_styles WHERE sheet = ?1 AND field = ?2",
+            params![sheet, field],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(json!({ "ok": true }))
+    }
+
+    fn frozen_flag(&self, sheet: &str, axis: &str) -> Result<bool, String> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM sheets_meta WHERE key = ?1",
+                params![format!("frozen:{sheet}:{axis}")],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        Ok(value.as_deref() == Some("1"))
+    }
+
+    pub fn frozen(&self, sheet: &str) -> Result<(bool, bool), String> {
+        let _ = table(sheet)?;
+        Ok((self.frozen_flag(sheet, "row")?, self.frozen_flag(sheet, "column")?))
+    }
+
+    pub fn set_frozen(
+        &mut self,
+        sheet: &str,
+        row: Option<bool>,
+        column: Option<bool>,
+    ) -> Result<Value, String> {
+        let _ = table(sheet)?;
+        self.sheet_exists(sheet)?;
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        for (axis, value) in [("row", row), ("column", column)] {
+            if let Some(on) = value {
+                tx.execute(
+                    "INSERT INTO sheets_meta (key, value) VALUES (?1, ?2)
+                     ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    params![format!("frozen:{sheet}:{axis}"), if on { "1" } else { "0" }],
+                )
+                .map_err(|e| e.to_string())?;
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        let (frozen_row, frozen_column) = self.frozen(sheet)?;
+        Ok(json!({ "frozenRow": frozen_row, "frozenColumn": frozen_column }))
+    }
+
+    /// A plain CSV view of the same grid, with human column names. Values
+    /// are escaped before quoting, never interpreted by the service.
+    pub fn csv(&self, sheet: &str) -> Result<String, String> {
+        let fields = self.fields(sheet)?;
+        let escape = |text: &str| -> String {
+            if text.contains(',') || text.contains('"') || text.contains('\n') || text.contains('\r') {
+                format!("\"{}\"", text.replace('"', "\"\""))
+            } else {
+                text.to_string()
+            }
+        };
+        let mut out = fields
+            .iter()
+            .map(|f| escape(&f.name))
+            .collect::<Vec<_>>()
+            .join(",");
+        out.push('\n');
+        for row in self.rows(sheet)? {
+            let line = fields
+                .iter()
+                .map(|f| {
+                    let raw = row
+                        .get("cells")
+                        .and_then(|c| c.get(&f.column))
+                        .and_then(|c| c.get("value").or_else(|| c.get("raw")))
+                        .cloned()
+                        .unwrap_or(Value::Null);
+                    let text = match raw {
+                        Value::Null => String::new(),
+                        Value::String(s) => s,
+                        other => other.to_string(),
+                    };
+                    escape(&text)
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            out.push_str(&line);
+            out.push('\n');
+        }
+        Ok(out)
+    }
+
     /// The SQL view. Only a single SELECT/WITH is accepted, on a read-only
     /// connection with `query_only` set, so an owner exploring data cannot
     /// change it and an imported workbook cannot carry a statement.
@@ -535,6 +853,11 @@ impl Store {
         let text = sql.trim();
         if text.is_empty() || text.contains(';') {
             return Err("one SELECT statement, without a semicolon".to_string());
+        }
+        // A comment could hide a second statement from the keyword check or
+        // comment out a guard, so the query view accepts none of them.
+        if text.contains("--") || text.contains("/*") || text.contains("*/") {
+            return Err("SQL comments are not allowed in a query".to_string());
         }
         let lower = text.to_ascii_lowercase();
         let first = lower.split_whitespace().next().unwrap_or_default();
@@ -564,14 +887,24 @@ impl Store {
                 return Err(format!("{banned} is not allowed in a query"));
             }
         }
+        // db_path validates the id at the use site; no caller-controlled
+        // string is ever joined into a filesystem path here.
         let conn = Connection::open_with_flags(
-            self.root.join(format!("{}.db", self.id)),
+            db_path(&self.root, &self.id)?,
             OpenFlags::SQLITE_OPEN_READ_ONLY,
         )
         .map_err(|e| e.to_string())?;
         conn.execute_batch("PRAGMA query_only=ON;")
             .map_err(|e| e.to_string())?;
+        // Preparing the owner's SELECT is inherent to a user-facing query
+        // view. It is constrained by the read-only connection, query_only,
+        // the single-statement/comment checks and the keyword deny-list
+        // above, and asserted again on the prepared statement itself.
+        // lgtm[rust/sql-injection] validated user SQL on a read-only connection
         let mut stmt = conn.prepare(text).map_err(|e| e.to_string())?;
+        if !stmt.readonly() {
+            return Err("only a read-only query is allowed".to_string());
+        }
         let count = stmt.column_names().len();
         let columns = stmt
             .column_names()
@@ -652,7 +985,7 @@ impl Store {
             .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
             .map_err(|e| e.to_string())?;
         drop(self.conn);
-        fs::read(self.root.join(format!("{}.db", self.id))).map_err(|e| e.to_string())
+        fs::read(db_path(&self.root, &self.id)?).map_err(|e| e.to_string())
     }
 }
 

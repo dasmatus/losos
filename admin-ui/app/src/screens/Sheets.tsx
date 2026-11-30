@@ -7,11 +7,12 @@
  * MDX renderer from backend/mdx, whose sanitizer is the only thing that
  * ever turns a cell's MDX source into HTML.
  *
- * The page is a spreadsheet workspace in the look of LosOS Office: the
- * ribbon is the one in cloud/office/paper/ribbon.tsx, and the grid, the
- * name box and the formula bar sit under it in one framed document, with
- * the sheet tabs along its foot. The SQL view is the same workbook through
- * the query endpoint, never a separate database.
+ * The page is a spreadsheet workspace in the look of LosOS Office: a menu
+ * bar and a ribbon of ghost icon buttons sit over one framed document with
+ * the name box, formula bar, grid and sheet tabs. Under CSP there is no
+ * style="" attribute: formatting is a fixed palette of classes generated
+ * from the literal strings below, and its source lives in the workbook's
+ * cell_styles table, so it travels with a .sheets file.
  */
 
 import * as React from "react";
@@ -20,13 +21,29 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Add01Icon,
   ArrowDown01Icon,
+  ArrowUpDownIcon,
+  Cancel01Icon,
+  ClipboardIcon,
+  Copy01Icon,
   Download02Icon,
   FileAddIcon,
   FileInputIcon,
   FileSpreadsheetIcon,
+  FilterIcon,
   GridViewIcon,
+  MoreVerticalIcon,
   PlayIcon,
+  RedoIcon,
+  ScissorsIcon,
+  Search01Icon,
   Table01Icon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
+  TextBoldIcon,
+  TextItalicIcon,
+  TextUnderlineIcon,
+  UndoIcon,
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -35,70 +52,74 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HANDBOOK_BASE } from "@/lib/handbook";
+import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { loadMdx, renderMdx } from "@/mdx/wasm";
 import { PaneHeader } from "@/screens/settings/rows";
-import { createWorkbook, type Workbook } from "@/sheets/api";
+import {
+  addField,
+  addSheet,
+  createWorkbook,
+  listRows,
+  listSheets,
+  listWorkbooks,
+  putCell,
+  putStyles,
+  removeField,
+  removeSheet,
+  runQuery,
+  updateField,
+  updateSheet,
+  type Workbook,
+} from "@/sheets/api";
+import type {
+  Alignment,
+  CellRef,
+  CellStyle,
+  Field,
+  GridRow,
+  HistoryEntry,
+  NumberFormat,
+  QueryResult,
+  SheetInfo,
+} from "@/sheets/types";
+import { KINDS, NUMBER_FORMATS } from "@/sheets/types";
 import { formulaSql, formulaValue } from "@/sheets/wasm";
 
 const API = "/sheets/api";
-const KINDS = ["text", "number", "boolean", "date", "formula", "mdx"] as const;
-type Kind = (typeof KINDS)[number];
+const MAX_PASTE = 500;
 
-interface Field {
-  id: string;
-  name: string;
-  kind: Kind;
-  position: number;
-  column: string;
-}
-interface SheetInfo {
-  id: string;
-  name: string;
-  fields: Field[];
-}
-interface CellData {
-  raw: unknown;
-  value: unknown;
-  error?: string;
-}
-interface GridRow {
-  _row: number;
-  cells: Record<string, CellData>;
-}
-interface QueryResult {
-  columns: string[];
-  rows: unknown[][];
-  truncated: boolean;
-}
-interface CellRef {
-  row: number;
-  fieldId: string;
-}
-
-class SheetsError extends Error {}
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API}${path}`, {
-      ...init,
-      credentials: "same-origin",
-      headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
-    });
-  } catch {
-    throw new SheetsError("the Sheets service is not reachable");
-  }
-  if (!response.ok) {
-    throw new SheetsError((await response.text()).slice(0, 400));
-  }
-  return (await response.json()) as T;
-}
+/* A fixed palette: only these values are ever sent to the service and only
+ * these literal class names reach Tailwind. Nothing user-typed becomes CSS. */
+const PALETTE: { value: string; label: MessageKey; text: string; fill: string }[] = [
+  { value: "", label: "sheets.colorAutomatic", text: "", fill: "" },
+  { value: "#b42318", label: "sheets.colorRed", text: "text-[#b42318]", fill: "bg-[#fee4e2]" },
+  { value: "#067647", label: "sheets.colorGreen", text: "text-[#067647]", fill: "bg-[#dcfae6]" },
+  { value: "#175cd3", label: "sheets.colorBlue", text: "text-[#175cd3]", fill: "bg-[#d1e9ff]" },
+  { value: "#dc6803", label: "sheets.colorYellow", text: "text-[#dc6803]", fill: "bg-[#fef0c7]" },
+  { value: "#101828", label: "sheets.colorBlack", text: "text-[#101828]", fill: "bg-[#eaecf0]" },
+];
+const ALIGN_CLASSES: Record<Alignment, string> = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+};
+const NUMBER_FORMAT_KEYS: Record<NumberFormat, MessageKey> = {
+  auto: "sheets.numAuto",
+  number: "sheets.numNumber",
+  percent: "sheets.numPercent",
+  currency: "sheets.numCurrency",
+  date: "sheets.numDate",
+};
+const HISTORY_LIMIT = 60;
 
 function show(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -111,6 +132,48 @@ function columnLetter(index: number): string {
   let out = "";
   for (let n = index; n >= 0; n = Math.floor(n / 26) - 1) out = String.fromCharCode(65 + (n % 26)) + out;
   return out;
+}
+
+function columnIndex(reference: string): number {
+  const letters = reference.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  let index = 0;
+  for (const char of letters) index = index * 26 + char.charCodeAt(0) - 64;
+  return index - 1;
+}
+
+function displayed(value: unknown, format?: NumberFormat): string {
+  if (format === undefined || format === "auto") return show(value);
+  const number = typeof value === "number" ? value : Number(value);
+  if (value === "" || value === null || value === undefined || !Number.isFinite(number)) return show(value);
+  switch (format) {
+    case "number":
+      return number.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    case "percent":
+      return `${(number * 100).toFixed(1)}%`;
+    case "currency":
+      return `${number.toFixed(2)} €`;
+    case "date":
+      return new Date(number).toLocaleDateString("en-US");
+    default:
+      return show(value);
+  }
+}
+
+function convert(raw: string, kind: Field["kind"]): unknown {
+  if (kind === "number") return raw.trim() === "" ? null : Number(raw);
+  if (kind === "boolean") return raw === "true";
+  return raw;
+}
+
+function styleClasses(style?: CellStyle): string {
+  return cn(
+    style?.bold === true && "font-semibold",
+    style?.italic === true && "italic",
+    style?.underline === true && "underline",
+    style?.color !== undefined && style.color !== "" && PALETTE.find((p) => p.value === style.color)?.text,
+    style?.fill !== undefined && style.fill !== "" && PALETTE.find((p) => p.value === style.fill)?.fill,
+    style?.align !== undefined && ALIGN_CLASSES[style.align],
+  );
 }
 
 function MdxCell({ source }: { source: string }) {
@@ -136,6 +199,15 @@ function MdxCell({ source }: { source: string }) {
   return <div className="mdx-document text-[13px]" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+interface MenuItem {
+  label?: string;
+  onSelect?: () => void;
+  disabled?: boolean;
+  separator?: boolean;
+  keys?: string;
+  checked?: boolean;
+}
+
 export default function Sheets() {
   const t = useT();
   const titleId = React.useId();
@@ -147,16 +219,28 @@ export default function Sheets() {
   const [activeSheet, setActiveSheet] = React.useState<string | null>(null);
   const [rows, setRows] = React.useState<GridRow[]>([]);
   const [mode, setMode] = React.useState<"grid" | "sql">("grid");
-  const [sql, setSql] = React.useState("SELECT * FROM \"s_example\" LIMIT 100");
+  const [sql, setSql] = React.useState('SELECT * FROM "s_example" LIMIT 100');
   const [result, setResult] = React.useState<QueryResult | null>(null);
-  const [newBook, setNewBook] = React.useState(false);
-  const [newName, setNewName] = React.useState("");
-  const [newField, setNewField] = React.useState("");
-  const [fieldKind, setFieldKind] = React.useState<Kind>("text");
   const [cell, setCell] = React.useState<CellRef | null>(null);
+  const [anchor, setAnchor] = React.useState<CellRef | null>(null);
+  const [editing, setEditing] = React.useState(false);
   const [editingMdx, setEditingMdx] = React.useState<{ row: number; field: string; source: string } | null>(null);
   const [drafts, setDrafts] = React.useState<Record<string, string>>({});
   const [formulaPreviews, setFormulaPreviews] = React.useState<Record<string, string>>({});
+  const [history, setHistory] = React.useState<HistoryEntry[]>([]);
+  const [future, setFuture] = React.useState<HistoryEntry[]>([]);
+  const [nameDraft, setNameDraft] = React.useState<string | null>(null);
+  const [filter, setFilter] = React.useState("");
+  const [findOpen, setFindOpen] = React.useState(false);
+  const [findText, setFindText] = React.useState("");
+  const [replaceText, setReplaceText] = React.useState("");
+  const [findIndex, setFindIndex] = React.useState(0);
+  const [rename, setRename] = React.useState<{ kind: "sheet" | "field"; id: string; value: string } | null>(null);
+  const [confirm, setConfirm] = React.useState<{ kind: "sheet" | "field"; id: string; name: string } | null>(null);
+  const [newBook, setNewBook] = React.useState(false);
+  const [newName, setNewName] = React.useState("");
+  const [newField, setNewField] = React.useState("");
+  const [fieldKind, setFieldKind] = React.useState<(typeof KINDS)[number]>("text");
   const [message, setMessage] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -164,29 +248,86 @@ export default function Sheets() {
   const sheetsInput = React.useRef<HTMLInputElement>(null);
   const columnInput = React.useRef<HTMLInputElement>(null);
   const exportLink = React.useRef<HTMLAnchorElement>(null);
+  const csvLink = React.useRef<HTMLAnchorElement>(null);
+  const gridRef = React.useRef<HTMLDivElement>(null);
+  const dragging = React.useRef(false);
+  const shiftRef = React.useRef(false);
+  const shiftClick = React.useRef(false);
+  const committing = React.useRef(new Set<string>());
+  const clipboard = React.useRef<{ values: string[][]; styles: (CellStyle | null)[][]; height: number; width: number } | null>(null);
+
   const sheet = sheets.find((s) => s.id === activeSheet) ?? null;
   const workbook = workbooks?.find((b) => b.id === selected) ?? null;
+  const fields = sheet?.fields ?? [];
 
   // The rows the grid draws: what the API holds, then enough empty rows to
   // read as a spreadsheet. Writing one asks the service to insert it.
   const lastRow = rows.reduce((max, row) => Math.max(max, row._row), 0);
-  const shownRows: GridRow[] =
+  const baseRows: GridRow[] =
     rows.length === 0
       ? Array.from({ length: 10 }, (_, i) => ({ _row: i + 1, cells: {} }))
       : [...rows, ...Array.from({ length: 8 }, (_, i) => ({ _row: lastRow + i + 1, cells: {} }))];
+  const shownRows = filter.trim() === ""
+    ? baseRows
+    : baseRows.filter((row) =>
+        fields.some((f) => show(row.cells[f.column]?.raw ?? row.cells[f.column]?.value).toLowerCase().includes(filter.trim().toLowerCase())),
+      );
 
-  const active = cell ?? (shownRows[0] !== undefined && sheet?.fields[0] !== undefined ? { row: shownRows[0]._row, fieldId: sheet.fields[0].id } : null);
-  const activeField = sheet?.fields.find((f) => f.id === active?.fieldId) ?? null;
+  const active = cell ?? (shownRows[0] !== undefined && fields[0] !== undefined ? { row: shownRows[0]._row, fieldId: fields[0].id } : null);
+  const activeField = fields.find((f) => f.id === active?.fieldId) ?? null;
   const activeRow = shownRows.find((r) => r._row === active?.row) ?? null;
   const activeKey = active === null ? "" : `${active.row}:${active.fieldId}`;
-  const activeRaw = activeField !== null && activeRow !== null ? show(activeRow.cells[activeField.column]?.raw ?? "") : "";
+  const activeCellData = activeField !== null && activeRow !== null ? activeRow.cells[activeField.column] : undefined;
+  const activeRaw = show(activeCellData?.raw ?? "");
+  const activeStyle = activeCellData?.style ?? {};
   const formulaText = drafts[activeKey] ?? activeRaw;
-  const nameBox = active !== null && activeField !== null && sheet !== null ? `${columnLetter(sheet.fields.indexOf(activeField))}${active.row}` : "";
+  const nameBox = active !== null && activeField !== null && sheet !== null ? `${columnLetter(fields.indexOf(activeField))}${active.row}` : "";
+
+  // The rectangular selection. A single cell is a range of one.
+  const allRows = rows.length > 0 ? rows : baseRows;
+  const rowPosition = (value: number) => Math.max(0, allRows.findIndex((r) => r._row === value));
+  const loRow = Math.min(rowPosition(anchor?.row ?? active?.row ?? 1), rowPosition(active?.row ?? 1));
+  const hiRow = Math.max(rowPosition(anchor?.row ?? active?.row ?? 1), rowPosition(active?.row ?? 1));
+  const loCol = Math.min(anchor !== null ? Math.max(0, fields.findIndex((f) => f.id === anchor.fieldId)) : Math.max(0, fields.findIndex((f) => f.id === active?.fieldId)), Math.max(0, fields.findIndex((f) => f.id === active?.fieldId)));
+  const hiCol = Math.max(anchor !== null ? Math.max(0, fields.findIndex((f) => f.id === anchor.fieldId)) : Math.max(0, fields.findIndex((f) => f.id === active?.fieldId)), Math.max(0, fields.findIndex((f) => f.id === active?.fieldId)));
+  const rangeRows = allRows.slice(loRow, hiRow + 1);
+  const rangeFields = fields.slice(loCol, hiCol + 1);
+  const inRange = (ref: CellRef) => ref.row >= (rangeRows[0]?._row ?? 0) && ref.row <= (rangeRows[rangeRows.length - 1]?._row ?? 0) && rangeFields.some((f) => f.id === ref.fieldId);
+
+  const aggregate = React.useMemo(() => {
+    const numbers: number[] = [];
+    for (const row of rangeRows) {
+      for (const field of rangeFields) {
+        if (field.kind !== "number" && field.kind !== "formula") continue;
+        const raw = row.cells[field.column]?.value ?? row.cells[field.column]?.raw;
+        if (raw === null || raw === undefined || raw === "") continue;
+        const value = typeof raw === "number" ? raw : Number(raw);
+        if (Number.isFinite(value)) numbers.push(value);
+      }
+    }
+    if (numbers.length === 0) return null;
+    const sum = numbers.reduce((a, b) => a + b, 0);
+    return { count: numbers.length, sum, average: sum / numbers.length };
+  }, [rangeRows, rangeFields]);
+
+  const matches = React.useMemo(() => {
+    if (findText.trim() === "") return [] as CellRef[];
+    const needle = findText.trim().toLowerCase();
+    const found: CellRef[] = [];
+    for (const row of rows) {
+      for (const field of fields) {
+        if (show(row.cells[field.column]?.raw ?? row.cells[field.column]?.value).toLowerCase().includes(needle)) {
+          found.push({ row: row._row, fieldId: field.id });
+        }
+      }
+    }
+    return found;
+  }, [rows, sheet, findText]);
 
   const refreshWorkbooks = React.useCallback(async () => {
-    const list = await api<Workbook[]>("/workbooks");
+    const list = await listWorkbooks();
     setWorkbooks(list);
-    return list;
+    return list ?? [];
   }, []);
 
   React.useEffect(() => {
@@ -207,7 +348,7 @@ export default function Sheets() {
   }, [refreshWorkbooks, selected]);
 
   const loadSheets = React.useCallback(async (id: string) => {
-    const list = await api<SheetInfo[]>(`/workbooks/${id}/sheets`);
+    const list = await listSheets(id);
     setSheets(list);
     const first = list[0] ?? null;
     setActiveSheet((current) => (current && list.some((s) => s.id === current) ? current : (first?.id ?? null)));
@@ -230,10 +371,13 @@ export default function Sheets() {
     };
   }, [selected, loadSheets]);
 
-  const loadRows = React.useCallback(async (id: string, sheet: string) => {
-    const list = await api<GridRow[]>(`/workbooks/${id}/sheets/${sheet}/rows`);
+  const loadRows = React.useCallback(async (id: string, name: string) => {
+    const list = await listRows(id, name);
     setRows(list);
     setDrafts({});
+    setCell(null);
+    setAnchor(null);
+    setEditing(false);
   }, []);
 
   React.useEffect(() => {
@@ -290,6 +434,96 @@ export default function Sheets() {
     }
   };
 
+  const push = (label: string, undo: () => Promise<void>, redo: () => Promise<void>) => {
+    setHistory((current) => [...current, { label, undo, redo }].slice(-HISTORY_LIMIT));
+    setFuture([]);
+  };
+
+  const reload = async () => {
+    if (selected === null) return;
+    await loadSheets(selected);
+    if (activeSheet !== null) await loadRows(selected, activeSheet);
+  };
+
+  const undo = () => {
+    const entry = history[history.length - 1];
+    if (entry === undefined || busy) return;
+    void act(async () => {
+      await entry.undo();
+      setHistory((current) => current.slice(0, -1));
+      setFuture((current) => [...current, entry]);
+      await reload();
+      setMessage(t("sheets.undo"));
+    });
+  };
+
+  const redo = () => {
+    const entry = future[future.length - 1];
+    if (entry === undefined || busy) return;
+    void act(async () => {
+      await entry.redo();
+      setFuture((current) => current.slice(0, -1));
+      setHistory((current) => [...current, entry]);
+      await reload();
+      setMessage(t("sheets.redo"));
+    });
+  };
+
+  const historyForValues = (label: string, before: { row: number; field: string; value: unknown }[], after: { row: number; field: string; value: unknown }[]) =>
+    push(
+      label,
+      async () => {
+        for (const change of before) await putCell(selected!, activeSheet!, change.row, change.field, change.value);
+      },
+      async () => {
+        for (const change of after) await putCell(selected!, activeSheet!, change.row, change.field, change.value);
+      },
+    );
+
+  const historyForStyles = (label: string, before: { row: number; field: string; style: CellStyle | null }[], after: { row: number; field: string; style: CellStyle | null }[]) =>
+    push(
+      label,
+      async () => {
+        await putStyles(selected!, activeSheet!, before);
+      },
+      async () => {
+        await putStyles(selected!, activeSheet!, after);
+      },
+    );
+
+  const commitValue = (field: Field, row: number, raw: string) => {
+    const key = `${row}:${field.id}`;
+    committing.current.add(key);
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    const source = editingMdx?.field === field.id && editingMdx.row === row ? editingMdx.source : raw;
+    const before = show(rows.find((r) => r._row === row)?.cells[field.column]?.raw ?? "");
+    return act(async () => {
+      let preview = "";
+      if (field.kind === "formula" && source.trim() !== "") {
+        const table = rows.map((r) => {
+          const object: Record<string, unknown> = { _row: r._row };
+          for (const f of fields) object[f.column] = r.cells[f.column]?.raw ?? null;
+          return object;
+        });
+        const current = table.find((r) => r._row === row) ?? { _row: row };
+        try {
+          preview = show(await formulaValue(source.startsWith("=") ? source : `=${source}`, current, table));
+        } catch {
+          preview = "";
+        }
+      }
+      const value = convert(source, field.kind);
+      await putCell(selected!, activeSheet!, row, field.id, value);
+      historyForValues(t("sheets.saved"), [{ row, field: field.id, value: convert(before, field.kind) }], [{ row, field: field.id, value }]);
+      setEditingMdx(null);
+      setMessage(preview === "" ? t("sheets.saved") : `${t("sheets.saved")} · ${preview}`);
+    }).finally(() => committing.current.delete(key));
+  };
+
   const upload = (kind: "excel" | "sheets", file: File | undefined) => {
     if (!file) return;
     void act(async () => {
@@ -301,7 +535,7 @@ export default function Sheets() {
         headers: { "Content-Type": "application/octet-stream" },
         body: bytes,
       });
-      if (!response.ok) throw new SheetsError((await response.text()).slice(0, 400));
+      if (!response.ok) throw new Error((await response.text()).slice(0, 400));
       const imported = (await response.json()) as { workbook: Workbook; notes?: { message: string }[] };
       await refreshWorkbooks();
       setSelected(imported.workbook.id);
@@ -309,35 +543,7 @@ export default function Sheets() {
     });
   };
 
-  const commit = (field: Field, row: number, raw: string) => {
-    if (selected === null || activeSheet === null) return;
-    const source = editingMdx?.field === field.id && editingMdx.row === row ? editingMdx.source : raw;
-    void act(async () => {
-      const value: unknown = field.kind === "number" && source.trim() !== "" ? Number(source) : field.kind === "boolean" ? source === "true" : source;
-      let preview = "";
-      if (field.kind === "formula" && source.trim() !== "") {
-        const table = rows.map((r) => {
-          const object: Record<string, unknown> = { _row: r._row };
-          for (const f of sheet?.fields ?? []) object[f.column] = r.cells[f.column]?.raw ?? null;
-          return object;
-        });
-        const current = table.find((r) => r._row === row) ?? { _row: row };
-        try {
-          preview = show(await formulaValue(source.startsWith("=") ? source : `=${source}`, current, table));
-        } catch {
-          preview = "";
-        }
-      }
-      await api(`/workbooks/${selected}/sheets/${activeSheet}/cells`, {
-        method: "PUT",
-        body: JSON.stringify({ row, field: field.id, value }),
-      });
-      setEditingMdx(null);
-      setMessage(preview === "" ? t("sheets.saved") : `${t("sheets.saved")} · ${preview}`);
-    });
-  };
-
-  const newWorkbook = (name: string) =>
+  const createNewWorkbook = (name: string) =>
     act(async () => {
       const made = await createWorkbook(name);
       setNewName("");
@@ -345,7 +551,493 @@ export default function Sheets() {
       setSelected(made.id);
     });
 
-  const icon = (key: string, label: string, image: IconSvgElement, onClick: () => void, disabled = busy) => (
+  const select = (ref: CellRef, extend = false) => {
+    if (extend) setAnchor((current) => current ?? cell ?? ref);
+    else setAnchor(ref);
+    setCell(ref);
+  };
+
+  const focusRef = (ref: CellRef, edit = false) => {
+    window.requestAnimationFrame(() => {
+      const scope = gridRef.current;
+      if (scope === null) return;
+      const selector = `[data-cell="${ref.row}:${ref.fieldId}"] ${edit ? "input, textarea" : ""}`.trim();
+      const target = scope.querySelector<HTMLElement>(selector) ?? scope.querySelector<HTMLElement>(`[data-cell="${ref.row}:${ref.fieldId}"]`) ?? scope;
+      target.focus();
+    });
+  };
+
+  const move = (dr: number, dc: number, extend = false) => {
+    if (active === null || fields.length === 0) return;
+    const row = Math.min(Math.max(rowPosition(active.row) + dr, 0), baseRows.length - 1);
+    const column = Math.min(Math.max(fields.findIndex((f) => f.id === active.fieldId) + dc, 0), fields.length - 1);
+    const next = { row: baseRows[row]?._row ?? active.row, fieldId: fields[column]?.id ?? active.fieldId };
+    select(next, extend);
+    setEditing(false);
+    focusRef(next);
+  };
+
+  const beginEdit = (initial?: string) => {
+    if (active === null || activeField === null) return;
+    if (activeField.kind === "mdx") {
+      setEditingMdx({ row: active.row, field: activeField.id, source: activeRaw });
+      return;
+    }
+    const key = `${active.row}:${activeField.id}`;
+    if (initial !== undefined) setDrafts((current) => ({ ...current, [key]: initial }));
+    setEditing(true);
+    focusRef(active, true);
+  };
+
+  const cancelEdit = () => {
+    if (active !== null) {
+      const key = `${active.row}:${active.fieldId}`;
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
+    setEditingMdx(null);
+    setEditing(false);
+    if (active !== null) focusRef(active);
+  };
+
+  const onGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (editing || editingMdx !== null) return;
+    const key = event.key;
+    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
+      event.preventDefault();
+      move(key === "ArrowUp" ? -1 : key === "ArrowDown" ? 1 : 0, key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0, event.shiftKey);
+    } else if (key === "Enter" || key === "F2") {
+      event.preventDefault();
+      beginEdit();
+    } else if (key === "Tab") {
+      event.preventDefault();
+      move(0, event.shiftKey ? -1 : 1);
+    } else if (key === "Escape") {
+      event.preventDefault();
+      setCell(null);
+      setAnchor(null);
+      setFilter("");
+    } else if (key === "Delete" || key === "Backspace") {
+      event.preventDefault();
+      void clearSelection();
+    } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      beginEdit(key);
+    }
+  };
+
+  const selectedMatrix = () => {
+    const values: string[][] = [];
+    const styles: (CellStyle | null)[][] = [];
+    for (const row of rangeRows) {
+      const line: string[] = [];
+      const styleLine: (CellStyle | null)[] = [];
+      for (const field of rangeFields) {
+        const data = row.cells[field.column];
+        line.push(show(data?.raw ?? data?.value ?? ""));
+        styleLine.push(data?.style ?? null);
+      }
+      values.push(line);
+      styles.push(styleLine);
+    }
+    return { values, styles };
+  };
+
+  const writeMatrix = async (target: CellRef[], values: string[][], styles: (CellStyle | null)[][], label: string) => {
+    if (target.length === 0 || selected === null || activeSheet === null) return;
+    const beforeValues = target.map((ref) => {
+      const field = fields.find((f) => f.id === ref.fieldId)!;
+      const row = allRows.find((r) => r._row === ref.row);
+      return { row: ref.row, field: ref.fieldId, value: row?.cells[field.column]?.raw ?? null };
+    });
+    const beforeStyles = target.map((ref) => {
+      const field = fields.find((f) => f.id === ref.fieldId)!;
+      const row = allRows.find((r) => r._row === ref.row);
+      return { row: ref.row, field: ref.fieldId, style: row?.cells[field.column]?.style ?? null };
+    });
+    await act(async () => {
+      for (let index = 0; index < target.length && index < MAX_PASTE; index++) {
+        const ref = target[index]!;
+        const field = fields.find((f) => f.id === ref.fieldId);
+        if (field === undefined) continue;
+        await putCell(selected, activeSheet, ref.row, ref.fieldId, convert(values[index]?.[0] ?? "", field.kind));
+      }
+      const styleChanges = target.slice(0, MAX_PASTE).map((ref, index) => ({ row: ref.row, field: ref.fieldId, style: styles[index]?.[0] ?? null }));
+      try {
+        await putStyles(selected, activeSheet, styleChanges);
+      } catch {
+        // An older box may not have the style table; values still landed.
+      }
+      const afterValues = target.map((ref, index) => ({ row: ref.row, field: ref.fieldId, value: convert(values[index]?.[0] ?? "", fields.find((f) => f.id === ref.fieldId)?.kind ?? "text") }));
+      push(label, async () => {
+        for (const change of beforeValues) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, beforeStyles);
+      }, async () => {
+        for (const change of afterValues) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, styleChanges);
+      });
+      await loadRows(selected, activeSheet);
+    });
+  };
+
+  const clearSelection = async () => {
+    const matrix = selectedMatrix();
+    const target: CellRef[] = [];
+    for (const row of rangeRows) for (const field of rangeFields) target.push({ row: row._row, fieldId: field.id });
+    await writeMatrix(target, matrix.values.map(() => [""]), matrix.styles.map(() => [null]), t("sheets.delete"));
+  };
+
+  const copySelection = (): boolean => {
+    const matrix = selectedMatrix();
+    if (matrix.values.length === 0) return false;
+    clipboard.current = { ...matrix, height: matrix.values.length, width: matrix.values[0]?.length ?? 1 };
+    const text = matrix.values.map((line) => line.join("\t")).join("\n");
+    return text !== "";
+  };
+
+  const pasteText = (text: string) => {
+    if (active === null || selected === null || activeSheet === null) return;
+    const lines = text.replace(/\r/g, "").split("\n").filter((line, index, all) => line !== "" || index !== all.length - 1);
+    if (lines.length === 0) return;
+    const startRow = rowPosition(active.row);
+    const startCol = fields.findIndex((f) => f.id === active.fieldId);
+    const parsed = lines.map((line) => line.split("\t"));
+    const target: CellRef[] = [];
+    const values: string[][] = [];
+    const styles: (CellStyle | null)[][] = [];
+    for (let r = 0; r < parsed.length && r + startRow < baseRows.length && target.length < MAX_PASTE; r++) {
+      for (let c = 0; c < parsed[r]!.length && c + startCol < fields.length && target.length < MAX_PASTE; c++) {
+        target.push({ row: baseRows[r + startRow]!._row, fieldId: fields[c + startCol]!.id });
+        values.push([parsed[r]![c]!]);
+        const internal = clipboard.current;
+        styles.push([internal !== null && internal !== undefined ? (internal.styles[r % internal.height]?.[c % internal.width] ?? null) : null]);
+      }
+    }
+    void writeMatrix(target, values, styles, t("sheets.paste"));
+  };
+
+  const applyStyle = (patch: CellStyle) => {
+    if (selected === null || activeSheet === null || rangeRows.length === 0) return;
+    const after: { row: number; field: string; style: CellStyle | null }[] = [];
+    const before: { row: number; field: string; style: CellStyle | null }[] = [];
+    for (const row of rangeRows) {
+      for (const field of rangeFields) {
+        const previous = row.cells[field.column]?.style ?? null;
+        before.push({ row: row._row, field: field.id, style: previous });
+        after.push({ row: row._row, field: field.id, style: { ...previous, ...patch } });
+      }
+    }
+    void act(async () => {
+      await putStyles(selected, activeSheet, after);
+      historyForStyles(t("sheets.menu.format"), before, after);
+      await loadRows(selected, activeSheet);
+    });
+  };
+
+  const sortActive = (direction: "asc" | "desc") => {
+    if (activeField === null || selected === null || activeSheet === null) return;
+    if (activeField.kind === "formula" || activeField.kind === "mdx") return;
+    const field = activeField;
+    const source = rangeRows.map((row) => ({
+      row: row._row,
+      raw: show(row.cells[field.column]?.raw ?? row.cells[field.column]?.value ?? ""),
+      style: row.cells[field.column]?.style ?? null,
+    }));
+    const sorted = [...source].sort((a, b) => {
+      const an = Number(a.raw);
+      const bn = Number(b.raw);
+      const numeric = field.kind === "number" && a.raw.trim() !== "" && b.raw.trim() !== "" && Number.isFinite(an) && Number.isFinite(bn);
+      const comparison = numeric ? an - bn : a.raw.localeCompare(b.raw, undefined, { numeric: true });
+      return direction === "asc" ? comparison : -comparison;
+    });
+    const before = source.map((entry) => ({ row: entry.row, field: field.id, value: convert(entry.raw, field.kind), style: entry.style }));
+    const after = sorted.map((entry, index) => ({ row: source[index]!.row, field: field.id, value: convert(entry.raw, field.kind), style: entry.style }));
+    void act(async () => {
+      for (const change of after) await putCell(selected, activeSheet, change.row, change.field, change.value);
+      await putStyles(selected, activeSheet, after.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      push(t(direction === "asc" ? "sheets.sortAsc" : "sheets.sortDesc"), async () => {
+        for (const change of before) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, before.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      }, async () => {
+        for (const change of after) await putCell(selected, activeSheet, change.row, change.field, change.value);
+        await putStyles(selected, activeSheet, after.map((change) => ({ row: change.row, field: change.field, style: change.style })));
+      });
+      await loadRows(selected, activeSheet);
+    });
+  };
+
+  const replaceAll = () => {
+    if (findText.trim() === "" || selected === null || activeSheet === null) return;
+    const targets = matches.filter((ref) => fields.find((f) => f.id === ref.fieldId)?.kind !== "formula");
+    const before = targets.map((ref) => {
+      const field = fields.find((f) => f.id === ref.fieldId)!;
+      const row = rows.find((r) => r._row === ref.row)!;
+      return { row: ref.row, field: ref.fieldId, value: row.cells[field.column]?.raw ?? null };
+    });
+    const after = before.map((change) => ({ ...change, value: convert(show(change.value).replaceAll(findText.trim(), replaceText), fields.find((f) => f.id === change.field)!.kind) }));
+    void act(async () => {
+      for (const change of after) await putCell(selected, activeSheet, change.row, change.field, change.value);
+      historyForValues(t("sheets.replaceAll"), before, after);
+      await loadRows(selected, activeSheet);
+      setFindOpen(false);
+    });
+  };
+
+  const addSheetNow = () => {
+    if (selected === null) return;
+    const name = `Sheet ${sheets.length + 1}`;
+    void act(async () => {
+      const created = await addSheet(selected, name);
+      await loadSheets(selected);
+      setActiveSheet(created.id);
+      push(t("sheets.addSheet"), async () => {
+        await removeSheet(selected, created.id);
+        await loadSheets(selected);
+      }, async () => {
+        await addSheet(selected, name);
+        await loadSheets(selected);
+      });
+    });
+  };
+
+  const addColumnNow = () => {
+    columnInput.current?.focus();
+  };
+
+  const createColumn = () => {
+    if (sheet === null || selected === null || newField.trim() === "") return;
+    const name = newField;
+    const kind = fieldKind;
+    void act(async () => {
+      const created = await addField(selected, sheet.id, name, kind);
+      setNewField("");
+      await loadSheets(selected);
+      push(t("sheets.addField"), async () => {
+        await removeField(selected, sheet.id, created.id);
+        await loadSheets(selected);
+      }, async () => {
+        await addField(selected, sheet.id, name, kind);
+        await loadSheets(selected);
+      });
+    });
+  };
+
+  const doRename = () => {
+    if (rename === null || selected === null || activeSheet === null || rename.value.trim() === "") return;
+    const { kind, id, value } = rename;
+    const previous = kind === "sheet" ? (sheets.find((s) => s.id === id)?.name ?? "") : (fields.find((f) => f.id === id)?.name ?? "");
+    void act(async () => {
+      if (kind === "sheet") await updateSheet(selected, id, { name: value });
+      else await updateField(selected, activeSheet, id, value);
+      setRename(null);
+      await loadSheets(selected);
+      push(kind === "sheet" ? t("sheets.renameSheet") : t("sheets.renameColumn"), async () => {
+        if (kind === "sheet") await updateSheet(selected, id, { name: previous });
+        else await updateField(selected, activeSheet, id, previous);
+        await loadSheets(selected);
+      }, async () => {
+        if (kind === "sheet") await updateSheet(selected, id, { name: value });
+        else await updateField(selected, activeSheet, id, value);
+        await loadSheets(selected);
+      });
+    });
+  };
+
+  const doDelete = () => {
+    if (confirm === null || selected === null || activeSheet === null) return;
+    const { kind, id } = confirm;
+    void act(async () => {
+      if (kind === "sheet") {
+        await removeSheet(selected, id);
+        setActiveSheet(null);
+      } else {
+        await removeField(selected, activeSheet, id);
+        setCell(null);
+        setAnchor(null);
+      }
+      setConfirm(null);
+      await loadSheets(selected);
+    });
+  };
+
+  const toggleFreeze = (axis: "row" | "column") => {
+    if (sheet === null || selected === null || activeSheet === null) return;
+    const current = axis === "row" ? sheet.frozenRow === true : sheet.frozenColumn === true;
+    void act(async () => {
+      await updateSheet(selected, activeSheet, axis === "row" ? { frozenRow: !current } : { frozenColumn: !current });
+      await loadSheets(selected);
+    });
+  };
+
+  const runQueryNow = async () => {
+    if (selected === null) return;
+    await act(async () => {
+      setMode("sql");
+      const out = await runQuery(selected, sql);
+      setResult(out);
+    });
+  };
+
+  React.useEffect(() => {
+    const onMouseUp = () => {
+      dragging.current = false;
+    };
+    window.addEventListener("mouseup", onMouseUp);
+    return () => window.removeEventListener("mouseup", onMouseUp);
+  }, []);
+
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      shiftRef.current = event.shiftKey;
+      const target = event.target as HTMLElement | null;
+      const typing = target !== null && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (!event.ctrlKey && !event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "f") {
+        event.preventDefault();
+        setFindOpen(true);
+      } else if (key === "enter") {
+        event.preventDefault();
+        void runQueryNow();
+      } else if (!typing && (key === "z" || key === "y")) {
+        event.preventDefault();
+        if (key === "y" || event.shiftKey) redo();
+        else undo();
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      shiftRef.current = event.shiftKey;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  });
+
+  const menuItems = (items: MenuItem[]) => (
+    <>
+      {items.map((item, index) =>
+        item.separator === true ? (
+          <DropdownMenuSeparator key={index} />
+        ) : (
+          <DropdownMenuItem key={index} disabled={item.disabled} onSelect={item.onSelect} aria-keyshortcuts={item.keys}>
+            {item.checked !== undefined && <span aria-hidden="true" className="w-3 text-accent">{item.checked ? "✓" : ""}</span>}
+            {item.label}
+          </DropdownMenuItem>
+        ),
+      )}
+    </>
+  );
+
+  const menu = [
+    {
+      key: "file",
+      label: t("sheets.menu.file"),
+      items: [
+        { label: t("sheets.new"), onSelect: () => setNewBook(true) },
+        ...(workbooks ?? []).map((book) => ({ label: book.name, onSelect: () => setSelected(book.id) })),
+        { separator: true },
+        { label: t("sheets.importExcel"), onSelect: () => excelInput.current?.click() },
+        { label: t("sheets.importFile"), onSelect: () => sheetsInput.current?.click() },
+        { label: t("sheets.export"), disabled: selected === null, onSelect: () => exportLink.current?.click() },
+        { label: t("sheets.exportCsv"), disabled: selected === null || activeSheet === null, onSelect: () => csvLink.current?.click() },
+      ] as MenuItem[],
+    },
+    {
+      key: "edit",
+      label: t("sheets.menu.edit"),
+      items: [
+        { label: t("sheets.undo"), disabled: history.length === 0 || busy, onSelect: undo, keys: "Control+Z" },
+        { label: t("sheets.redo"), disabled: future.length === 0 || busy, onSelect: redo, keys: "Control+Y" },
+        { separator: true },
+        { label: t("sheets.cut"), onSelect: () => { if (copySelection()) void clearSelection(); } },
+        { label: t("sheets.copy"), onSelect: () => copySelection() },
+        { label: t("sheets.paste"), onSelect: () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined) },
+        { separator: true },
+        { label: t("sheets.findReplace"), onSelect: () => setFindOpen(true), keys: "Control+F" },
+        ...(activeField?.kind === "mdx" ? [{ label: t("sheets.editMdx"), onSelect: () => beginEdit() }] : []),
+      ] as MenuItem[],
+    },
+    {
+      key: "view",
+      label: t("sheets.view"),
+      items: [
+        { label: t("sheets.grid"), checked: mode === "grid", onSelect: () => setMode("grid") },
+        { label: t("sheets.sql"), checked: mode === "sql", onSelect: () => setMode("sql") },
+        { separator: true },
+        { label: t("sheets.freezeRow"), checked: sheet?.frozenRow === true, disabled: sheet === null, onSelect: () => toggleFreeze("row") },
+        { label: t("sheets.freezeColumn"), checked: sheet?.frozenColumn === true, disabled: sheet === null, onSelect: () => toggleFreeze("column") },
+      ] as MenuItem[],
+    },
+    {
+      key: "insert",
+      label: t("sheets.menu.insert"),
+      items: [
+        { label: t("sheets.addSheet"), disabled: selected === null, onSelect: addSheetNow },
+        { label: t("sheets.addField"), disabled: sheet === null, onSelect: addColumnNow },
+      ] as MenuItem[],
+    },
+    {
+      key: "format",
+      label: t("sheets.menu.format"),
+      items: [
+        { label: t("sheets.bold"), checked: activeStyle.bold === true, onSelect: () => applyStyle({ bold: activeStyle.bold !== true }) },
+        { label: t("sheets.italic"), checked: activeStyle.italic === true, onSelect: () => applyStyle({ italic: activeStyle.italic !== true }) },
+        { label: t("sheets.underline"), checked: activeStyle.underline === true, onSelect: () => applyStyle({ underline: activeStyle.underline !== true }) },
+        { separator: true },
+        ...PALETTE.filter((p) => p.value !== "").flatMap((p) => [
+          { label: `${t("sheets.textColor")} · ${t(p.label)}`, onSelect: () => applyStyle({ color: p.value }) },
+          { label: `${t("sheets.fillColor")} · ${t(p.label)}`, onSelect: () => applyStyle({ fill: p.value }) },
+        ]),
+        { separator: true },
+        ...(["left", "center", "right"] as Alignment[]).map((align) => ({
+          label: t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
+          checked: (activeStyle.align ?? "left") === align,
+          onSelect: () => applyStyle({ align }),
+        })),
+        { separator: true },
+        { label: t("sheets.numberFormat"), disabled: true },
+        ...NUMBER_FORMATS.map((format) => ({
+          label: t(NUMBER_FORMAT_KEYS[format]),
+          checked: (activeStyle.numberFormat ?? "auto") === format,
+          onSelect: () => applyStyle({ numberFormat: format }),
+        })),
+      ] as MenuItem[],
+    },
+    {
+      key: "data",
+      label: t("sheets.menu.data"),
+      items: [
+        { label: t("sheets.sortAsc"), disabled: activeField === null || activeField.kind === "formula" || activeField.kind === "mdx", onSelect: () => sortActive("asc") },
+        { label: t("sheets.sortDesc"), disabled: activeField === null || activeField.kind === "formula" || activeField.kind === "mdx", onSelect: () => sortActive("desc") },
+        { separator: true },
+        { label: t("sheets.filter"), disabled: sheet === null, onSelect: () => columnInput.current?.blur() },
+        { label: t("sheets.showAll"), disabled: filter === "", onSelect: () => setFilter("") },
+        { separator: true },
+        { label: t("sheets.run"), disabled: selected === null, onSelect: () => void runQueryNow(), keys: "Control+Enter" },
+      ] as MenuItem[],
+    },
+    {
+      key: "help",
+      label: t("sheets.menu.help"),
+      items: [{ label: t("sheets.help"), onSelect: () => window.open(`${HANDBOOK_BASE}manual/sheets/`, "_blank", "noopener") }] as MenuItem[],
+    },
+  ];
+
+  const icon = (
+    key: string,
+    label: string,
+    image: IconSvgElement,
+    onClick: () => void,
+    disabled = busy,
+    pressed?: boolean,
+    keys?: string,
+  ) => (
     <Tooltip key={key}>
       <TooltipTrigger
         render={
@@ -353,8 +1045,10 @@ export default function Sheets() {
             variant="ghost"
             size="icon-sm"
             aria-label={label}
+            aria-pressed={pressed}
+            aria-keyshortcuts={keys}
             data-action={key}
-            className="size-7"
+            className={cn("size-7", pressed === true && "bg-accent-wash text-accent hover:bg-accent-wash")}
             disabled={disabled}
             onMouseDown={(e) => e.preventDefault()}
             onClick={onClick}
@@ -363,88 +1057,192 @@ export default function Sheets() {
       >
         <HugeiconsIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
+      <TooltipContent side="bottom">
+        {label}
+        {keys !== undefined && <span className="ml-2 text-faint">{keys.replace("+", "+")}</span>}
+      </TooltipContent>
     </Tooltip>
   );
 
   const rule = <span aria-hidden="true" className="mx-1.5 h-5 w-px shrink-0 bg-line" />;
+  const group = (label: string, content: React.ReactNode) => (
+    <div role="group" aria-label={label} className="flex items-center gap-0.5">
+      <span aria-hidden="true" className="mr-1 hidden text-[10px] font-semibold uppercase tracking-wider text-faint xl:inline">{label}</span>
+      {content}
+    </div>
+  );
 
   return (
     <div aria-busy={busy}>
       <PaneHeader title={t("sheets.title")} summary={t("sheets.summary")} />
-      <div className="flex h-[min(74dvh,760px)] min-h-[520px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <div className="flex h-[min(78dvh,820px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        {/* Menu bar: every entry is a command the app can actually run. */}
+        <div role="menubar" aria-label={t("sheets.menuBar")} className="flex shrink-0 items-center gap-0.5 border-b border-hair bg-surface px-2 py-1 sm:px-3" data-testid="sheets-menubar">
+          {menu.map((entry) => (
+            <DropdownMenu key={entry.key}>
+              <DropdownMenuTrigger
+                render={<Button role="menuitem" variant="ghost" size="sm" className="h-7 px-2 text-[12px]" onMouseDown={(e) => e.preventDefault()} />}
+              >
+                {entry.label}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-[70dvh] overflow-y-auto">
+                {menuItems(entry.items)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
+          <span className="ml-auto truncate px-2 text-[11px] text-faint">{workbook?.name ?? ""}</span>
+        </div>
+
+        {/* Ribbon: the same ghost buttons, pressed wash and separators as Docs. */}
         <div
           role="toolbar"
           aria-label={t("office.toolbar")}
           className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-hair bg-surface px-2 py-1.5 sm:px-3"
           data-testid="sheets-toolbar"
         >
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="sm" className="max-w-52 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
-            >
-              <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
-              <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {(workbooks ?? []).map((book) => (
-                <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>
-                  {book.name}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {group(t("sheets.group.workbook"), (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
+                >
+                  <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
+                  <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
+                  {(workbooks ?? []).map((book) => (
+                    <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>{book.name}</DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
+              {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
+              {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
+              {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
+              {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+            </>
+          ))}
           {rule}
-          {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
-          {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
-          {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
-          {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
+          {group(t("sheets.group.edit"), (
+            <>
+              {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
+              {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
+              {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
+              {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
+              {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
+              {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
+            </>
+          ))}
           {rule}
-          {icon("add-sheet", t("sheets.addSheet"), Add01Icon, () => {
-            if (selected === null) return;
-            void act(async () => {
-              await api(`/workbooks/${selected}/sheets`, {
-                method: "POST",
-                body: JSON.stringify({ name: `Sheet ${sheets.length + 1}` }),
-              });
-              await loadSheets(selected);
-            });
-          }, selected === null)}
-          {icon("add-column", t("sheets.addField"), Table01Icon, () => columnInput.current?.focus(), sheet === null)}
+          {group(t("sheets.group.view"), (
+            <>
+              {icon("grid", t("sheets.grid"), GridViewIcon, () => setMode("grid"), false, mode === "grid")}
+              {icon("sql", t("sheets.sql"), Table01Icon, () => setMode("sql"), false, mode === "sql")}
+              {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
+              {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="sm" data-testid="sheets-view-menu" onMouseDown={(e) => e.preventDefault()} />}
+                >
+                  <HugeiconsIcon icon={GridViewIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  {t("sheets.view")}
+                  <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => setMode("grid")}>{t("sheets.grid")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setMode("sql")}>{t("sheets.sql")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ))}
           {rule}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="sm" data-testid="sheets-view-menu" onMouseDown={(e) => e.preventDefault()} />}
-            >
-              <HugeiconsIcon icon={GridViewIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              {t("sheets.view")}
-              <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onSelect={() => setMode("grid")}>{t("sheets.grid")}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setMode("sql")}>{t("sheets.sql")}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {group(t("sheets.group.insert"), (
+            <>
+              {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
+              {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
+              {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+            </>
+          ))}
+          {rule}
+          {group(t("sheets.menu.format"), (
+            <>
+              {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
+              {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
+              {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
+              {(["left", "center", "right"] as Alignment[]).map((align) =>
+                icon(
+                  `align-${align}`,
+                  t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
+                  align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
+                  () => applyStyle({ align }),
+                  sheet === null,
+                  (activeStyle.align ?? "left") === align,
+                ),
+              )}
+              <NativeSelect
+                aria-label={t("sheets.numberFormat")}
+                className="w-24 [&_select]:h-7 [&_select]:text-[12px]"
+                value={activeStyle.numberFormat ?? "auto"}
+                disabled={sheet === null}
+                onChange={(e) => applyStyle({ numberFormat: e.target.value as NumberFormat })}
+              >
+                {NUMBER_FORMATS.map((format) => (
+                  <NativeSelectOption key={format} value={format}>{t(NUMBER_FORMAT_KEYS[format])}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
+                >
+                  <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  {t("sheets.textColor")}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {PALETTE.map((paint) => (
+                    <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ color: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{t("sheets.fillColor")}</DropdownMenuLabel>
+                  {PALETTE.map((paint) => (
+                    <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ fill: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ))}
         </div>
 
         {mode === "grid" && (
           <>
             <div className="flex h-9 shrink-0 items-stretch border-b border-hair bg-surface">
-              <div
-                className={cn(
-                  "flex w-20 shrink-0 items-center justify-center border-r border-line font-mono text-[12px] text-muted",
-                  nameBox !== "" && "text-accent",
-                )}
+              <input
+                className={cn("w-20 shrink-0 border-r border-line bg-transparent px-2 text-center font-mono text-[12px] outline-none", nameBox !== "" && "text-accent")}
                 aria-label={t("sheets.nameBox")}
                 data-testid="sheets-name-box"
-              >
-                {nameBox}
-              </div>
-              <span aria-hidden="true" className="flex w-9 shrink-0 items-center justify-center font-serif text-[15px] italic text-accent">
-                fx
-              </span>
+                value={nameDraft ?? nameBox}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onBlur={() => setNameDraft(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const match = /^([A-Za-z]+)(\d+)$/.exec((nameDraft ?? "").trim());
+                    if (match !== null) {
+                      const field = fields[columnIndex(match[1]!)];
+                      const row = baseRows.find((r) => r._row === Number(match[2]));
+                      if (field !== undefined && row !== undefined) {
+                        select({ row: row._row, fieldId: field.id });
+                        focusRef({ row: row._row, fieldId: field.id });
+                      }
+                    }
+                    setNameDraft(null);
+                  }
+                }}
+              />
+              <span aria-hidden="true" className="flex w-9 shrink-0 items-center justify-center font-serif text-[15px] italic text-accent">fx</span>
               <input
                 className="min-w-0 flex-1 bg-transparent px-1 text-[13px] outline-none placeholder:text-faint"
                 aria-label={t("sheets.formula")}
@@ -461,10 +1259,21 @@ export default function Sheets() {
                 onBlur={() => {
                   if (activeField === null || active === null) return;
                   const draft = drafts[activeKey];
-                  if (draft !== undefined && draft !== activeRaw) commit(activeField, active.row, draft);
+                  if (draft !== undefined && draft !== activeRaw && !committing.current.has(activeKey)) void commitValue(activeField, active.row, draft);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    setDrafts((current) => {
+                      const next = { ...current };
+                      delete next[activeKey];
+                      return next;
+                    });
+                    e.currentTarget.blur();
+                  }
                 }}
               />
               {editingMdx !== null && (
@@ -476,35 +1285,75 @@ export default function Sheets() {
                   disabled={busy}
                   onClick={() => {
                     const field = sheet?.fields.find((f) => f.id === editingMdx.field);
-                    if (field !== undefined) commit(field, editingMdx.row, editingMdx.source);
+                    if (field !== undefined) void commitValue(field, editingMdx.row, editingMdx.source);
                   }}
                 >
                   {t("sheets.apply")}
                 </Button>
               )}
             </div>
-            <div className="min-h-0 flex-1 overflow-auto bg-surface" data-testid="sheets-grid">
+
+            <div
+              ref={gridRef}
+              className="min-h-0 flex-1 overflow-auto bg-surface outline-none"
+              data-testid="sheets-grid"
+              tabIndex={0}
+              onKeyDown={onGridKeyDown}
+              onCopy={(e) => {
+                if (copySelection()) {
+                  e.clipboardData.setData("text/plain", selectedMatrix().values.map((line) => line.join("\t")).join("\n"));
+                  e.preventDefault();
+                }
+              }}
+              onCut={(e) => {
+                if (copySelection()) {
+                  e.clipboardData.setData("text/plain", selectedMatrix().values.map((line) => line.join("\t")).join("\n"));
+                  e.preventDefault();
+                  void clearSelection();
+                }
+              }}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData("text/plain");
+                if (text !== "") {
+                  e.preventDefault();
+                  pasteText(text);
+                }
+              }}
+            >
               <table className="w-max min-w-full border-collapse text-[13px]">
                 <thead className="sticky top-0 z-20 bg-surface">
                   <tr>
-                    <th
-                      scope="col"
-                      className="sticky left-0 z-30 w-10 min-w-10 border-r border-b border-line bg-sunk p-0"
-                      aria-label={t("sheets.sheets")}
-                    />
-                    {sheet?.fields.map((field, index) => (
+                    <th scope="col" className="sticky left-0 z-30 w-10 min-w-10 border-r border-b border-line bg-sunk p-0" aria-label={t("sheets.sheets")} />
+                    {fields.map((field, index) => (
                       <th
                         key={field.id}
                         scope="col"
                         className={cn(
                           "min-w-44 border-r border-b border-line bg-sunk px-2 py-1 text-left font-medium",
                           field.kind === "mdx" && "w-80 min-w-80",
+                          index === 0 && sheet?.frozenColumn === true && "sticky left-10 z-30",
                         )}
                       >
-                        <span className="block text-[11px] leading-tight text-faint">{columnLetter(index)}</span>
-                        <span className="block truncate text-[12px] leading-tight">
-                          {field.name} <span className="font-normal text-faint">({field.kind})</span>
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-[11px] leading-tight text-faint">{columnLetter(index)}</span>
+                            <span className="block truncate text-[12px] leading-tight">{field.name} <span className="font-normal text-faint">({field.kind})</span></span>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={<Button variant="ghost" size="icon-sm" className="size-6 shrink-0" aria-label={`${field.name} ${t("sheets.menu")}`} onMouseDown={(e) => e.preventDefault()} />}
+                            >
+                              <HugeiconsIcon icon={MoreVerticalIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              <DropdownMenuItem onSelect={() => { setRename({ kind: "field", id: field.id, value: field.name }); }}>{t("sheets.renameColumn")}</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => sortActive("asc")} disabled={field.kind === "formula" || field.kind === "mdx"}>{t("sheets.sortAsc")}</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => sortActive("desc")} disabled={field.kind === "formula" || field.kind === "mdx"}>{t("sheets.sortDesc")}</DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onSelect={() => setConfirm({ kind: "field", id: field.id, name: field.name })}>{t("sheets.deleteColumn")}</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </th>
                     ))}
                   </tr>
@@ -518,33 +1367,65 @@ export default function Sheets() {
                       >
                         {row._row}
                       </th>
-                      {sheet?.fields.map((field) => {
+                      {fields.map((field, index) => {
                         const key = `${row._row}:${field.id}`;
                         const cellData = row.cells[field.column];
                         const literal = field.kind === "mdx" ? show(cellData?.raw) : show(cellData?.value ?? cellData?.raw);
                         const raw = show(cellData?.raw ?? "");
                         const selectedCell = active?.row === row._row && active.fieldId === field.id;
-                        const editing = field.kind === "mdx" && editingMdx?.field === field.id && editingMdx.row === row._row;
+                        const editingCell = field.kind === "mdx" && editingMdx?.field === field.id && editingMdx.row === row._row;
+                        const ref = { row: row._row, fieldId: field.id };
                         return (
                           <td
                             key={field.id}
+                            data-cell={key}
+                            tabIndex={-1}
                             aria-selected={selectedCell}
-                            onClick={() => setCell({ row: row._row, fieldId: field.id })}
+                            data-in-range={inRange(ref) && !selectedCell ? true : undefined}
+                            onClick={(e) => {
+                              select(ref, e.shiftKey || shiftClick.current);
+                              shiftClick.current = false;
+                            }}
+                            onDoubleClick={() => { select(ref); beginEdit(); }}
+                            onMouseDown={(e) => {
+                              shiftClick.current = e.shiftKey;
+                              if (e.shiftKey) {
+                                setAnchor((current) => current ?? cell ?? ref);
+                                setCell(ref);
+                                return;
+                              }
+                              dragging.current = true;
+                              setAnchor(ref);
+                              setCell(ref);
+                            }}
+                            onMouseEnter={() => {
+                              if (dragging.current) setCell(ref);
+                            }}
                             className={cn(
-                              "h-9 border-r border-b border-hair p-0 align-top",
+                              "h-9 border-r border-b border-hair p-0 align-top outline-none",
                               field.kind === "mdx" && "w-80 min-w-80",
+                              index === 0 && sheet?.frozenColumn === true && "sticky left-10 z-10 bg-surface",
+                              sheet?.frozenRow === true && row._row === shownRows[0]?._row && "sticky top-9 z-10 bg-surface",
                               selectedCell && "relative z-10 outline-2 -outline-offset-2 outline-accent",
+                              inRange(ref) && !selectedCell && "bg-accent-wash",
+                              styleClasses(cellData?.style),
                             )}
                           >
-                            {editing ? (
+                            {editingCell ? (
                               <textarea
                                 className="h-24 w-full resize-y bg-surface p-2 font-mono text-[12px] outline-none"
                                 aria-label={`${field.name} ${row._row} MDX`}
-                                value={editingMdx.source}
-                                onChange={(e) => setEditingMdx({ ...editingMdx, source: e.target.value })}
+                                value={editingMdx?.source ?? ""}
+                                onChange={(e) => setEditingMdx(editingMdx === null ? null : { ...editingMdx, source: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    setEditingMdx(null);
+                                  }
+                                }}
                               />
                             ) : field.kind === "mdx" ? (
-                              <div className={cn("px-2 py-1", literal === "" && "py-0.5")} onClick={() => setCell({ row: row._row, fieldId: field.id })}>
+                              <div className={cn("px-2 py-1", literal === "" && "py-0.5")} onClick={() => select(ref)}>
                                 {literal !== "" && <MdxCell source={literal} />}
                                 {(literal !== "" || selectedCell) && (
                                   <button
@@ -558,17 +1439,34 @@ export default function Sheets() {
                               </div>
                             ) : (
                               <input
+                                data-cell-input={key}
                                 className="h-9 w-full bg-transparent px-2 text-[13px] outline-none"
                                 aria-label={`${field.name} ${row._row}`}
-                                value={drafts[key] ?? literal}
+                                value={drafts[key] ?? displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat)}
                                 onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
-                                onFocus={() => setCell({ row: row._row, fieldId: field.id })}
+                                onFocus={() => {
+                                  select(ref, shiftClick.current);
+                                  setEditing(true);
+                                }}
                                 onBlur={() => {
+                                  setEditing(false);
+                                  if (committing.current.has(key)) return;
                                   const draft = drafts[key];
-                                  if (draft !== undefined && draft !== literal) commit(field, row._row, draft);
+                                  const current = displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat);
+                                  if (draft !== undefined && draft !== current) void commitValue(field, row._row, draft);
                                 }}
                                 onKeyDown={(e) => {
-                                  if (e.key === "Enter") e.currentTarget.blur();
+                                  if (e.key === "Enter" || e.key === "Tab") {
+                                    e.preventDefault();
+                                    const value = e.currentTarget.value;
+                                    const current = displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat);
+                                    if (value !== current) void commitValue(field, row._row, value);
+                                    setEditing(false);
+                                    move(e.key === "Enter" ? 1 : 0, e.key === "Tab" ? (e.shiftKey ? -1 : 1) : 0);
+                                  } else if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    cancelEdit();
+                                  }
                                 }}
                               />
                             )}
@@ -581,7 +1479,14 @@ export default function Sheets() {
                 </tbody>
               </table>
             </div>
+
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hair bg-surface px-2 py-1.5">
+              {filter !== "" && (
+                <span className="flex items-center gap-1 rounded-control bg-accent-wash px-2 py-1 text-[11px] text-accent">
+                  {t("sheets.filterHint")} {filter}
+                  <button type="button" aria-label={t("sheets.showAll")} onClick={() => setFilter("")}><HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></button>
+                </span>
+              )}
               <input
                 ref={columnInput}
                 className="h-8 w-40 rounded-control border border-line bg-surface px-2 text-[12px] outline-none focus:border-accent"
@@ -596,32 +1501,18 @@ export default function Sheets() {
                 className="w-28 [&_select]:h-8"
                 value={fieldKind}
                 disabled={sheet === null}
-                onChange={(e) => setFieldKind(e.target.value as Kind)}
+                onChange={(e) => setFieldKind(e.target.value as (typeof KINDS)[number])}
               >
                 {KINDS.map((kind) => (
-                  <NativeSelectOption key={kind} value={kind}>
-                    {kind}
-                  </NativeSelectOption>
+                  <NativeSelectOption key={kind} value={kind}>{kind}</NativeSelectOption>
                 ))}
               </NativeSelect>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy || sheet === null || newField.trim() === ""}
-                onClick={() => {
-                  if (sheet === null || selected === null) return;
-                  void act(async () => {
-                    await api(`/workbooks/${selected}/sheets/${sheet.id}/fields`, {
-                      method: "POST",
-                      body: JSON.stringify({ name: newField, kind: fieldKind }),
-                    });
-                    setNewField("");
-                    await loadSheets(selected);
-                  });
-                }}
-              >
+              <Button type="button" variant="ghost" size="sm" disabled={busy || sheet === null || newField.trim() === ""} onClick={createColumn}>
                 {t("sheets.addField")}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" disabled={sheet === null} onClick={() => setFilter(window.prompt(t("sheets.filterHint")) ?? "")}>
+                <HugeiconsIcon icon={FilterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                {t("sheets.filter")}
               </Button>
             </div>
           </>
@@ -637,29 +1528,8 @@ export default function Sheets() {
                   aria-label={t("sheets.sql")}
                   value={sql}
                   onChange={(e) => setSql(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" || !e.ctrlKey) return;
-                    e.preventDefault();
-                    void act(async () => {
-                      const out = await api<QueryResult>(`/workbooks/${selected}/query`, { method: "POST", body: JSON.stringify({ sql }) });
-                      setResult(out);
-                    });
-                  }}
                 />
-                <Button
-                  type="button"
-                  className="shrink-0"
-                  disabled={busy || selected === null}
-                  onClick={() =>
-                    act(async () => {
-                      const out = await api<QueryResult>(`/workbooks/${selected}/query`, {
-                        method: "POST",
-                        body: JSON.stringify({ sql }),
-                      });
-                      setResult(out);
-                    })
-                  }
-                >
+                <Button type="button" className="shrink-0" disabled={busy || selected === null} onClick={() => void runQueryNow()}>
                   <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   {t("sheets.run")}
                 </Button>
@@ -671,11 +1541,7 @@ export default function Sheets() {
                   <tr>
                     <th scope="col" className="sticky left-0 z-30 w-10 min-w-10 border-r border-b border-line bg-sunk p-0" aria-label={t("sheets.sheets")} />
                     {result?.columns.map((column, index) => (
-                      <th
-                        key={index}
-                        scope="col"
-                        className="min-w-44 border-r border-b border-line bg-sunk px-2 py-1 text-left font-medium"
-                      >
+                      <th key={index} scope="col" className="min-w-44 border-r border-b border-line bg-sunk px-2 py-1 text-left font-medium">
                         <span className="block text-[11px] leading-tight text-faint">{columnLetter(index)}</span>
                         <span className="block truncate text-[12px] leading-tight">{column}</span>
                       </th>
@@ -685,16 +1551,9 @@ export default function Sheets() {
                 <tbody>
                   {result?.rows.map((row, index) => (
                     <tr key={index}>
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 w-10 min-w-10 border-r border-b border-hair bg-sunk p-0 text-center text-[11px] font-normal text-faint tabular-nums"
-                      >
-                        {index + 1}
-                      </th>
+                      <th scope="row" className="sticky left-0 z-10 w-10 min-w-10 border-r border-b border-hair bg-sunk p-0 text-center text-[11px] font-normal text-faint tabular-nums">{index + 1}</th>
                       {row.map((value, column) => (
-                        <td key={column} className="h-9 min-w-44 border-r border-b border-hair px-2 align-middle">
-                          {show(value)}
-                        </td>
+                        <td key={column} className="h-9 min-w-44 border-r border-b border-hair px-2 align-middle">{show(value)}</td>
                       ))}
                     </tr>
                   ))}
@@ -705,20 +1564,16 @@ export default function Sheets() {
           </div>
         )}
 
-        <div className="flex h-9 shrink-0 items-center gap-2 border-t border-line bg-surface px-3 text-[12px]">
+        <div className="flex h-9 shrink-0 flex-wrap items-center gap-2 border-t border-hair bg-surface px-3 text-[12px]">
           {error !== "" ? (
-            <span role="alert" className="min-w-0 flex-1 truncate text-crit">
-              {error}
-            </span>
+            <span role="alert" className="min-w-0 flex-1 truncate text-crit">{error}</span>
           ) : (
             <span role="status" className="min-w-0 flex-1 truncate text-muted">
               {message}
-              {message !== "" && sheet !== null && sheet.fields.some((f) => f.kind === "formula") ? " · " : ""}
-              {sheet !== null &&
-                sheet.fields
-                  .filter((f) => f.kind === "formula")
-                  .map((f) => `${f.name}: ${formulaPreviews[f.id] ?? ""}`)
-                  .join(" · ")}
+              {message !== "" && (sheet !== null && sheet.fields.some((f) => f.kind === "formula") || aggregate !== null) ? " · " : ""}
+              {aggregate !== null && `${t("sheets.sum")}: ${aggregate.sum.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.average")}: ${aggregate.average.toLocaleString("en-US", { maximumFractionDigits: 2 })} · ${t("sheets.count")}: ${aggregate.count}`}
+              {aggregate !== null && sheet !== null && sheet.fields.some((f) => f.kind === "formula") ? " · " : ""}
+              {sheet !== null && sheet.fields.filter((f) => f.kind === "formula").map((f) => `${f.name}: ${formulaPreviews[f.id] ?? ""}`).join(" · ")}
             </span>
           )}
           {workbooks !== null && workbooks.length === 0 && <span className="text-faint">{t("sheets.empty")}</span>}
@@ -733,49 +1588,44 @@ export default function Sheets() {
               aria-selected={item.id === activeSheet}
               className={cn(
                 "h-7 rounded-[4px] border-b-2 px-3 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-                item.id === activeSheet
-                  ? "border-accent bg-accent-wash font-medium text-accent"
-                  : "border-transparent text-muted hover:bg-sunk hover:text-ink",
+                item.id === activeSheet ? "border-accent bg-accent-wash font-medium text-accent" : "border-transparent text-muted hover:bg-sunk hover:text-ink",
               )}
               onClick={() => {
                 setActiveSheet(item.id);
                 setCell(null);
+                setAnchor(null);
                 setEditingMdx(null);
+                setFilter("");
               }}
+              onDoubleClick={() => setRename({ kind: "sheet", id: item.id, value: item.name })}
             >
               {item.name}
+              {item.id === activeSheet && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${t("sheets.delete")} ${item.name}`}
+                  className="ml-1.5 text-faint hover:text-crit"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirm({ kind: "sheet", id: item.id, name: item.name });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") setConfirm({ kind: "sheet", id: item.id, name: item.name });
+                  }}
+                >
+                  ×
+                </span>
+              )}
             </button>
           ))}
-          {icon("add-sheet-tab", t("sheets.addSheet"), Add01Icon, () => {
-            if (selected === null) return;
-            void act(async () => {
-              await api(`/workbooks/${selected}/sheets`, {
-                method: "POST",
-                body: JSON.stringify({ name: `Sheet ${sheets.length + 1}` }),
-              });
-              await loadSheets(selected);
-            });
-          }, selected === null || busy)}
+          {icon("add-sheet-tab", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null || busy)}
           <span className="ml-auto" />
           <div role="group" aria-label={t("sheets.view")} className="flex items-center gap-0.5 rounded-control bg-sunk p-0.5">
-            <Button
-              type="button"
-              variant={mode === "grid" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={mode === "grid"}
-              className="h-7"
-              onClick={() => setMode("grid")}
-            >
+            <Button type="button" variant={mode === "grid" ? "secondary" : "ghost"} size="sm" aria-pressed={mode === "grid"} className="h-7" onClick={() => setMode("grid")}>
               {t("sheets.grid")}
             </Button>
-            <Button
-              type="button"
-              variant={mode === "sql" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={mode === "sql"}
-              className="h-7"
-              onClick={() => setMode("sql")}
-            >
+            <Button type="button" variant={mode === "sql" ? "secondary" : "ghost"} size="sm" aria-pressed={mode === "sql"} className="h-7" onClick={() => setMode("sql")}>
               {t("sheets.sql")}
             </Button>
           </div>
@@ -811,6 +1661,13 @@ export default function Sheets() {
         download={selected === null ? undefined : `${selected}.sheets`}
         aria-label={t("sheets.export")}
       />
+      <a
+        ref={csvLink}
+        className="hidden"
+        href={selected === null || activeSheet === null ? undefined : `${API}/workbooks/${selected}/sheets/${activeSheet}/export.csv`}
+        download={activeSheet === null ? undefined : `${activeSheet}.csv`}
+        aria-label={t("sheets.exportCsv")}
+      />
 
       <Dialog open={newBook} onOpenChange={setNewBook} labelledBy={titleId}>
         <form
@@ -819,12 +1676,10 @@ export default function Sheets() {
             if (newName.trim() === "" || busy) return;
             const name = newName;
             setNewBook(false);
-            void newWorkbook(name);
+            void createNewWorkbook(name);
           }}
         >
-          <DialogHeader>
-            <DialogTitle id={titleId}>{t("sheets.new")}</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle id={titleId}>{t("sheets.new")}</DialogTitle></DialogHeader>
           <DialogBody>
             <input
               autoFocus
@@ -836,14 +1691,83 @@ export default function Sheets() {
             />
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => setNewBook(false)}>
-              {t("sheets.cancel")}
-            </Button>
-            <Button type="submit" disabled={newName.trim() === "" || busy}>
-              {t("sheets.new")}
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => setNewBook(false)}>{t("sheets.cancel")}</Button>
+            <Button type="submit" disabled={newName.trim() === "" || busy}>{t("sheets.new")}</Button>
           </DialogFooter>
         </form>
+      </Dialog>
+
+      <Dialog open={findOpen} onOpenChange={setFindOpen} labelledBy={`${titleId}-find`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = findIndex + 1;
+            setFindIndex(next);
+            const match = matches[next % Math.max(1, matches.length)];
+            if (match !== undefined) {
+              select(match);
+              focusRef(match);
+            }
+          }}
+        >
+          <DialogHeader><DialogTitle id={`${titleId}-find`}>{t("sheets.findReplace")}</DialogTitle></DialogHeader>
+          <DialogBody className="space-y-2">
+            <input
+              autoFocus
+              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+              aria-label={t("sheets.find")}
+              placeholder={t("sheets.find")}
+              value={findText}
+              onChange={(e) => { setFindText(e.target.value); setFindIndex(-1); }}
+            />
+            <input
+              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+              aria-label={t("sheets.replace")}
+              placeholder={t("sheets.replace")}
+              value={replaceText}
+              onChange={(e) => setReplaceText(e.target.value)}
+            />
+            <p className="text-[12px] text-muted">{findText.trim() === "" ? "" : matches.length === 0 ? t("sheets.noMatches") : t("sheets.matchCount", { count: matches.length })}</p>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setFindOpen(false)}>{t("sheets.cancel")}</Button>
+            <Button type="submit" variant="ghost" disabled={matches.length === 0}>{t("sheets.nextMatch")}</Button>
+            <Button type="button" disabled={matches.length === 0 || replaceText === ""} onClick={replaceAll}>{t("sheets.replaceAll")}</Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      <Dialog open={rename !== null} onOpenChange={(open) => { if (!open) setRename(null); }} labelledBy={`${titleId}-rename`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            doRename();
+          }}
+        >
+          <DialogHeader><DialogTitle id={`${titleId}-rename`}>{t(rename?.kind === "sheet" ? "sheets.renameSheet" : "sheets.renameColumn")}</DialogTitle></DialogHeader>
+          <DialogBody>
+            <input
+              autoFocus
+              className="w-full rounded-control border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+              aria-label={t("sheets.name")}
+              value={rename?.value ?? ""}
+              onChange={(e) => setRename(rename === null ? null : { ...rename, value: e.target.value })}
+            />
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setRename(null)}>{t("sheets.cancel")}</Button>
+            <Button type="submit" disabled={rename === null || rename.value.trim() === ""}>{t("sheets.apply")}</Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      <Dialog open={confirm !== null} onOpenChange={(open) => { if (!open) setConfirm(null); }} labelledBy={`${titleId}-confirm`}>
+        <DialogHeader><DialogTitle id={`${titleId}-confirm`}>{t(confirm?.kind === "sheet" ? "sheets.deleteSheet" : "sheets.deleteColumn", { name: confirm?.name ?? "" })}</DialogTitle></DialogHeader>
+        <DialogBody><p className="text-[13px] text-muted">{t("sheets.confirmDelete")}</p></DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>{t("sheets.cancel")}</Button>
+          <Button type="button" onClick={doDelete}>{t("sheets.delete")}</Button>
+        </DialogFooter>
       </Dialog>
     </div>
   );

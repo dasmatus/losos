@@ -36,6 +36,25 @@ struct QueryInput {
 }
 
 #[derive(Deserialize)]
+struct SheetInput {
+    name: Option<String>,
+    #[serde(rename = "frozenRow")]
+    frozen_row: Option<bool>,
+    #[serde(rename = "frozenColumn")]
+    frozen_column: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct RenameInput {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct StylesInput {
+    changes: Value,
+}
+
+#[derive(Deserialize)]
 struct MdxInput {
     source: String,
 }
@@ -74,8 +93,32 @@ pub fn configure(prefix: &str, dir: PathBuf) -> impl FnOnce(&mut web::ServiceCon
                 web::post().to(create_sheet),
             )
             .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}"),
+                web::patch().to(update_sheet),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}"),
+                web::delete().to(delete_sheet),
+            )
+            .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields"),
                 web::post().to(add_field),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields/{{field}}"),
+                web::patch().to(update_field),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields/{{field}}"),
+                web::delete().to(delete_field),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/styles"),
+                web::put().to(set_styles),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/export.csv"),
+                web::get().to(export_csv),
             )
             .route(
                 &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/rows"),
@@ -153,10 +196,13 @@ async fn list_sheets(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpRes
         let store = Store::open(&dir, &id)?;
         let mut out = Vec::new();
         for sheet in store.list_sheets()? {
+            let (frozen_row, frozen_column) = store.frozen(&sheet.id)?;
             out.push(json!({
                 "id": sheet.id,
                 "name": sheet.name,
                 "fields": store.fields(&sheet.id)?,
+                "frozenRow": frozen_row,
+                "frozenColumn": frozen_column,
             }));
         }
         Ok(out)
@@ -179,6 +225,128 @@ async fn create_sheet(
         store.create_sheet(&name)
     })
     .await
+}
+
+async fn update_sheet(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<SheetInput>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let SheetInput {
+        name,
+        frozen_row,
+        frozen_column,
+    } = body.into_inner();
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        if let Some(name) = name {
+            store.rename_sheet(&sheet, &name)?;
+        }
+        store.set_frozen(&sheet, frozen_row, frozen_column)?;
+        let (frozen_row, frozen_column) = store.frozen(&sheet)?;
+        let info = store
+            .list_sheets()?
+            .into_iter()
+            .find(|s| s.id == sheet)
+            .ok_or_else(|| "no such sheet".to_string())?;
+        Ok(json!({
+            "id": info.id,
+            "name": info.name,
+            "fields": store.fields(&sheet)?,
+            "frozenRow": frozen_row,
+            "frozenColumn": frozen_column,
+        }))
+    })
+    .await
+}
+
+async fn delete_sheet(data: web::Data<PathBuf>, path: web::Path<(String, String)>) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.remove_sheet(&sheet)
+    })
+    .await
+}
+
+async fn update_field(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String, String)>,
+    body: web::Json<RenameInput>,
+) -> HttpResponse {
+    let (dir, id, sheet, field) = {
+        let (id, sheet, field) = path.into_inner();
+        (data.as_ref().clone(), id, sheet, field)
+    };
+    let name = body.into_inner().name;
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.rename_field(&sheet, &field, &name)
+    })
+    .await
+}
+
+async fn delete_field(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String, String)>,
+) -> HttpResponse {
+    let (dir, id, sheet, field) = {
+        let (id, sheet, field) = path.into_inner();
+        (data.as_ref().clone(), id, sheet, field)
+    };
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.remove_field(&sheet, &field)
+    })
+    .await
+}
+
+async fn set_styles(
+    data: web::Data<PathBuf>,
+    path: web::Path<(String, String)>,
+    body: web::Json<StylesInput>,
+) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let changes = body.into_inner().changes;
+    answer(move || {
+        let mut store = Store::open(&dir, &id)?;
+        store.set_styles(&sheet, &changes)
+    })
+    .await
+}
+
+async fn export_csv(data: web::Data<PathBuf>, path: web::Path<(String, String)>) -> HttpResponse {
+    let (dir, id, sheet) = {
+        let (id, sheet) = path.into_inner();
+        (data.as_ref().clone(), id, sheet)
+    };
+    let filename = format!("{sheet}.csv");
+    let csv = web::block(move || {
+        let store = Store::open(&dir, &id)?;
+        store.csv(&sheet)
+    })
+    .await;
+    match csv {
+        Ok(Ok(text)) => HttpResponse::Ok()
+            .content_type("text/csv; charset=utf-8")
+            .insert_header((
+                "Content-Disposition",
+                format!("attachment; filename=\"{filename}\""),
+            ))
+            .body(text),
+        Ok(Err(message)) => bad(message),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
 }
 
 async fn add_field(
