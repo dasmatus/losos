@@ -81,6 +81,21 @@ export const setFind = (patch: Partial<Query>): Command => (state, dispatch) => 
   return true;
 };
 
+/** Typing in the find box: paint every match and land on the first one,
+ * without taking the caret out of the box. Firefox's bar does this on each
+ * keystroke. */
+export const setFindQuery = (query: string, caseSensitive: boolean): Command => (state, dispatch) => {
+  const found = findKey.getState(state);
+  if (found === undefined) return false;
+  const first = hitsOf(state.doc, query, caseSensitive)[0];
+  if (dispatch !== undefined) {
+    const tr = state.tr.setMeta(findKey, { query, caseSensitive, current: 0 });
+    if (first !== undefined) tr.setSelection(TextSelection.create(tr.doc, first.from, first.to)).scrollIntoView();
+    dispatch(tr);
+  }
+  return true;
+};
+
 /** Select the next (or previous) match, wrapping round. */
 export const findStep = (by: number): Command => (state, dispatch) => {
   const found = findKey.getState(state);
@@ -115,9 +130,14 @@ export const replaceAllHits = (replacement: string): Command => (state, dispatch
   return true;
 };
 
-/** Run a find command on the view, keeping the page's own selection rules. */
-export function runFind(view: EditorView | null, command: Command): void {
+/** Run a find command without stealing focus from the find box. */
+export function dispatchFind(view: EditorView | null, command: Command): void {
   if (view === null) return;
   command(view.state, (tr) => view.dispatch(tr), view);
-  view.focus();
+}
+
+/** Run a find command from a place that should end with the page focused. */
+export function runFind(view: EditorView | null, command: Command): void {
+  dispatchFind(view, command);
+  view?.focus();
 }

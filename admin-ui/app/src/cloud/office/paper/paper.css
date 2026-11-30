@@ -284,9 +284,37 @@
  * proportions at any zoom. Set through the CSSOM (setCssVar). */
 .paper-desk { zoom: var(--paper-zoom, 1); }
 
-/* Words found by Ctrl F: painted, never written into the file. */
-.paper-find-hit { border-radius: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.paper-find-current { border-radius: 2px; outline: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* Words found by Ctrl F: painted, never written into the file. Every hit
+ * is amber, the one the bar is on is darker, as in Firefox. */
+.paper-find-hit { border-radius: 2px; background: color-mix(in srgb, var(--warn) 28%, transparent); }
+.paper-find-current { border-radius: 2px; outline: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 65%, transparent); }
+
+/* Firefox's find bar: a small rounded strip floating over the top of the
+ * page, not another row of chrome above it. */
+.paper-find-bar {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
+  color: var(--ink);
+}
+.paper-find-row { display: flex; align-items: center; gap: 2px; }
+.paper-find-field { display: flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.paper-find-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.paper-find-icon { flex: none; color: var(--muted); }
+.paper-find-bar .paper-find-input { width: 190px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: 400 13px/20px var(--font-ui); }
+.paper-find-bar .paper-find-input:focus-visible { outline: none; }
+.paper-find-count { min-width: 44px; color: var(--muted); font: 400 12px/20px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.paper-find-button { height: 26px; min-width: 26px; padding: 0 6px; }
+.paper-find-on { background: var(--accent-wash); color: var(--accent); }
 
 /* The presenter's console: the slide that is coming and how long we have
  * been speaking. */

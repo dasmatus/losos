@@ -165,6 +165,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [pictureError, setPictureError] = React.useState<string | null>(null);
   const [findOpen, setFindOpen] = React.useState(false);
+  const [findTick, setFindTick] = React.useState(0);
   const [tab, setTab] = React.useState<RibbonTab>("home");
   const [zoom, setZoom] = React.useState(1);
   const [showFilmstrip, setShowFilmstrip] = React.useState(true);
@@ -176,7 +177,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const openFind = React.useRef<() => void>(() => {});
 
   React.useEffect(() => {
-    openFind.current = () => setFindOpen(true);
+    openFind.current = () => {
+      setFindOpen(true);
+      setFindTick((n) => n + 1);
+    };
   }, []);
   React.useEffect(() => {
     setCssVar(deskRef.current, "--paper-zoom", String(zoom));
@@ -536,7 +540,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             onPageSetup={() => setSetup(true)}
             onPrint={printPage}
             onPresent={() => setPresenting(current)}
-            onFind={() => setFindOpen(true)}
+            onFind={() => openFind.current()}
             tab={tab}
             onTab={setTab}
             zoom={zoom}
@@ -548,13 +552,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
-          {findOpen && (
-            <FindBar
-              view={view}
-              state={state}
-              onClose={() => setFindOpen(false)}
-            />
-          )}
         </div>
       )}
       {sync !== null && sync.broken !== null && (
@@ -583,6 +580,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       />
 
       <main className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
+        {findOpen && <FindBar view={view} state={state} focusTick={findTick} onClose={() => setFindOpen(false)} />}
         {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
           // min-h-0 the column grows with the slides and the shell clips them.

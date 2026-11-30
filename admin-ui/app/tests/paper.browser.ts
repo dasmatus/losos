@@ -620,17 +620,52 @@ await check('find and replace walks the matches and writes only the replacements
   const find = page.getByTestId('paper-find');
   await find.waitFor();
   await page.getByTestId('paper-find-input').fill('Lake');
-  await page.getByTestId('paper-find-count').getByText('1 of 1').waitFor();
+  await page.getByTestId('paper-find-count').getByText('1/1').waitFor();
   assert.equal(await page.locator('.paper-find-hit, .paper-find-current').count() > 0, true, 'the match is painted on the page');
 
+  await page.getByTestId('paper-find-replace-toggle').click();
   await page.getByTestId('paper-find-replace-input').fill('River');
   await page.getByTestId('paper-find-replace').click();
   await roomHas(room, (t) => t.includes('| 1 | River |') && !t.includes('Lake'), 'one match was replaced');
-  await page.getByTestId('paper-find-count').getByText('No matches').waitFor();
+  await page.getByTestId('paper-find-count').getByText('No matches found').waitFor();
   assert.equal(room.text().startsWith(SAMPLE.slice(0, SAMPLE.indexOf('| 1 |'))), true, 'the rest is byte for byte');
   assert.deepEqual(errors, []);
   await context.close();
   room.close();
+});
+
+await check('the find bar works like Firefox: as you type, enter walks, escape returns to the page', async () => {
+  const { page, context, errors } = await openPaper('Words.paper', 'One lake, two lake, three lake.\n');
+  await text(page).click();
+  await page.keyboard.press('Control+f');
+  const find = page.getByTestId('paper-find');
+  await find.waitFor();
+  const input = page.getByTestId('paper-find-input');
+  assert.equal(await input.evaluate((el) => document.activeElement === el), true, 'Ctrl F focuses the box');
+
+  await input.fill('lake');
+  await page.getByTestId('paper-find-count').getByText('1/3').waitFor();
+  assert.equal(await page.locator('.paper-find-hit, .paper-find-current').count(), 3, 'every match is painted as you type');
+  assert.equal(await page.locator('.paper-find-current').first().textContent(), 'lake', 'the first match is the current one');
+  assert.equal(await input.evaluate((el) => document.activeElement === el), true, 'typing keeps the box focused');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('paper-find-count').getByText('2/3').waitFor();
+  await page.keyboard.press('Shift+Enter');
+  await page.getByTestId('paper-find-count').getByText('1/3').waitFor();
+
+  await page.keyboard.press('Escape');
+  await find.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), true, 'Escape gives the page focus back');
+
+  await page.keyboard.press('Control+f');
+  await find.waitFor();
+  const picked = await input.evaluate((el) => [el.selectionStart, el.selectionEnd, el.value]);
+  assert.deepEqual(picked, [0, 4, 'lake'], 'Ctrl F again selects the last search');
+  await page.getByTestId('paper-find-close').click();
+  await find.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), true, 'close gives the page focus back');
+  assert.deepEqual(errors, []);
+  await context.close();
 });
 
 await check('the status bar counts the words and the View tab zooms the page', async () => {

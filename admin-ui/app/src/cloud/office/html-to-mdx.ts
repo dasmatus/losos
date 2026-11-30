@@ -268,7 +268,9 @@ function gfmTable(rows: string[][]): string[] {
   const line = (cells: string[]) => {
     const padded = [...cells];
     while (padded.length < width) padded.push("");
-    return `| ${padded.map((c) => c.replace(/\|/g, "\\|")).join(" | ")} |`;
+    // A backslash must be doubled first: a lone one before the escaped
+    // pipe would escape it again and break the table.
+    return `| ${padded.map((c) => c.replace(/\\/g, "\\\\").replace(/\|/g, "\\|")).join(" | ")} |`;
   };
   return [
     line(rows[0] ?? []),
