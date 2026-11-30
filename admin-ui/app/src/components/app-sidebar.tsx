@@ -25,6 +25,7 @@ import {
   Search01Icon,
   Settings01Icon,
   Share08Icon,
+  Shield01Icon,
   WorkflowSquare01Icon,
 } from "@hugeicons/core-free-icons";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
@@ -81,6 +82,7 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  *   Mesh                ▾   (the link opens Mesh; the chevron folds)
  *     Market                selling storage and compute, and disk sharing
  *     Machines              virtual machines on the mesh
+ *     Managed from the edge (administrators only; the switch on Mesh)
  *   Diagrams                (LosOS Diagrams at /diagrams)
  *   Wiki                    (LosOS Wiki at /wikis, every wiki on the box)
  *   Chat                    (LosOS Chat at /chat/, wherever chat is on)
@@ -89,7 +91,7 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  *   Calendar                (LosOS Calendar at /calendar, the same)
  *   Mesh CI                 (workflows at /ci, only on the shared side)
  *   Settings            ▾   (a fold only; /settings opens Network)
- *     Network, Hardware, Security, About, Reset
+ *     Network, Hardware, Security, Features, About, Reset
  *
  *   Pinned              ✎   (the owner's own: apps, files, repositories)
  *     Calendar
@@ -125,6 +127,11 @@ interface LinkEntry {
   shared?: string;
   /** More addresses that are this entry, besides `to` and below it. */
   also?: readonly string[];
+  /** A second way into a pane already in the tree: it does not light up as
+   *  current, so the pane's own entry stays the one marked. */
+  shortcut?: boolean;
+  /** Only an administrator sees it, whatever their sections say. */
+  adminOnly?: boolean;
   children?: readonly Entry[];
 }
 
@@ -143,6 +150,19 @@ type Entry = LinkEntry | FoldEntry;
 const settingsLeaf = (pane: SettingsPaneId): LinkEntry => {
   const meta = paneById(pane);
   return { kind: "link", key: pane, to: paneHref(pane), label: meta.labelKey, icon: meta.icon, pane };
+};
+
+/* A shortcut to the edge-management switch on Mesh. It reuses the pane's
+ * address; the switch itself checks `me.admin` again (pane-mesh.tsx). */
+const edgeManageLeaf: LinkEntry = {
+  kind: "link",
+  key: "edge-manage",
+  to: paneHref("mesh"),
+  label: "panes.mesh.manage.title",
+  icon: Shield01Icon,
+  pane: "mesh",
+  adminOnly: true,
+  shortcut: true,
 };
 
 const TREE: readonly Entry[] = [
@@ -182,7 +202,7 @@ const TREE: readonly Entry[] = [
     label: "shell.nav.mesh",
     icon: Share08Icon,
     pane: "mesh",
-    children: [settingsLeaf("market"), settingsLeaf("machines")],
+    children: [settingsLeaf("market"), settingsLeaf("machines"), edgeManageLeaf],
   },
   {
     kind: "link",
@@ -245,7 +265,7 @@ const TREE: readonly Entry[] = [
     icon: Settings01Icon,
     railTo: "/settings",
     children: (
-      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "advanced", "history", "logs", "backup", "about", "reset"] as const
+      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
     ).map(
       settingsLeaf,
     ),
@@ -256,7 +276,8 @@ const TREE: readonly Entry[] = [
  * anyone else the panes of their sections (GET /api/me). A hidden link's
  * own children that stay visible move up a level, so someone in the market
  * section sees Market without Mesh. A fold left empty goes. */
-function allowed(entry: LinkEntry, office: boolean, shared: (app: string) => boolean): boolean {
+function allowed(entry: LinkEntry, office: boolean, shared: (app: string) => boolean, admin: boolean): boolean {
+  if (entry.adminOnly === true) return admin;
   if (entry.pane !== undefined) return paneOpen(entry.pane);
   if (entry.key === "lab") return canUse("lab");
   if (entry.key === "documents") return office;
@@ -267,13 +288,18 @@ function allowed(entry: LinkEntry, office: boolean, shared: (app: string) => boo
   return true;
 }
 
-function visible(entries: readonly Entry[], office: boolean, shared: (app: string) => boolean): Entry[] {
+function visible(
+  entries: readonly Entry[],
+  office: boolean,
+  shared: (app: string) => boolean,
+  admin: boolean,
+): Entry[] {
   const out: Entry[] = [];
   for (const entry of entries) {
-    const children = visible(entry.children ?? [], office, shared);
+    const children = visible(entry.children ?? [], office, shared, admin);
     if (entry.kind === "fold") {
       if (children.length > 0) out.push({ ...entry, children });
-    } else if (allowed(entry, office, shared)) {
+    } else if (allowed(entry, office, shared, admin)) {
       out.push(entry.children === undefined ? entry : { ...entry, children });
     } else {
       out.push(...children);
@@ -304,6 +330,8 @@ function bottomTabs(tree: readonly Entry[], pathname: string, t: ReturnType<type
 }
 
 function isCurrent(entry: LinkEntry, pathname: string): boolean {
+  // A shortcut stays unmarked: the pane's own entry is the current one.
+  if (entry.shortcut === true) return false;
   // An app of the owner's own (/apps/<id>, src/apps/) is under Apps.
   if (entry.pane === "apps" && pathname.startsWith("/apps/")) return true;
   if (entry.pane !== undefined) return paneFromPath(pathname) === entry.pane;
@@ -348,7 +376,12 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
     () =>
       (me?.locked?.length ?? 0) > 0
         ? [settingsLeaf("account")]
-        : visible(TREE, officeShown, (app) => (sharedHint === null ? sharedApp(app) : sharedHint.shared.includes(app))),
+        : visible(
+            TREE,
+            officeShown,
+            (app) => (sharedHint === null ? sharedApp(app) : sharedHint.shared.includes(app)),
+            me !== null && me.admin === true,
+          ),
     [me, officeShown, sharedHint],
   );
   React.useEffect(() => {

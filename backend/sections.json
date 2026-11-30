@@ -187,6 +187,7 @@
 
     "GET /api/people": "admin",
     "POST /api/people": "admin",
+    "POST /api/people/vouch": "admin",
     "POST /api/people/access": "admin",
     "POST /api/people/password": "admin",
     "POST /api/people/remove": "admin",
