@@ -6,6 +6,7 @@
  * in lab.css (.dg-md). */
 
 import * as React from "react";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { PersonAvatar } from "@/components/person";
 import { usePeople } from "@/lib/mentions";
 import { type Block, type Inline, parse } from "./markdown";
@@ -116,9 +117,9 @@ function Blocks({ blocks }: { blocks: Block[] }) {
             return <hr key={i} />;
           case "code":
             return (
-              <pre key={i}>
-                <code>{b.text}</code>
-              </pre>
+              <CodeBlock key={i} size="sm">
+                <CodeBlockContent wrap>{b.text}</CodeBlockContent>
+              </CodeBlock>
             );
           case "quote":
             return (
