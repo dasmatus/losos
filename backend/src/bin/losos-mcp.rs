@@ -43,12 +43,21 @@
 //! files, mail and git stay read-only here, since writes there go
 //! through the applications people can see and undo. `losos.tag.harness`
 //! adapters that want more reach run as the person, not as this server.
+//!
+//! The MCP registry is a Tag object too: `mcp_install`, `mcp_list` and
+//! `mcp_remove` read and write its sibling of `tag.json` locally, after
+//! `/api/me` says who the token is. Every persisted entry is validated:
+//! no shell metacharacters, credentials or loopback/private endpoints.
+//! `store_installed_services` and `skill_list` only look; the store
+//! backend owns the installed-records file and this adapter never writes
+//! it. A skill is prose instruction, not a callable tool.
 
 use std::io::{BufRead, Write};
 
 use serde_json::{json, Value};
 
 use losos_ctl::boxid::sha256;
+use losos_ctl::tag::mcps::{self, McpEntry, Transport};
 
 const HOST: &str = "http://127.0.0.1:8082";
 
@@ -106,6 +115,15 @@ fn tools() -> &'static [Tool] {
             Tool { name: "tag_skill", route: "POST /api/tag/skills", description: "Add or replace one skill: instructions an ask carries. The seeded LosOS ones are read-only but for an administrator. The validation carries the skill as the box now carries it.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 }, "display": { "type": "string", "maxLength": 64 }, "prompt": { "type": "string", "maxLength": 2000 } }, "required": ["slug", "display", "prompt"] }), method: "POST", kind: Kind::Write, verify: &["slug"] },
             Tool { name: "tag_clearance", route: "POST /api/tag/clearance", description: "Set the person's own clearance to one of Git's three visibilities: what their companion and their own asks read at. The validation carries the clearance as the box now carries it.", schema: json!({ "type": "object", "properties": { "level": { "type": "string", "enum": ["private", "internal", "public"] } }, "required": ["level"] }), method: "POST", kind: Kind::Write, verify: &["level"] },
             Tool { name: "tag_stop", route: "DELETE /api/tag/asks/$id", description: "Stop one ask: the caller's own, an administrator's anything. The validation carries the ask's own state after the stop.", schema: json!({ "type": "object", "properties": { "id": { "type": "string", "maxLength": 24, "minLength": 24 } }, "required": ["id"] }), method: "DELETE", kind: Kind::Write, verify: &["id"] },
+            // The MCP registry is a Tag object: it lives beside tag.json,
+            // and it is the only local file these tools may write. Every
+            // entry is validated before it persists (no shell, no
+            // credentials, no loopback or private HTTP endpoint).
+            Tool { name: "mcp_install", route: "LOCAL /var/lib/losos/tag/mcps.json", description: "Register one MCP server for this box's assistants, or replace one you made: a local command with literal arguments or a remote JSON-RPC endpoint. No secret belongs in the entry. The validation reads the entry back from the registry.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 }, "display": { "type": "string", "maxLength": 64 }, "enabled": { "type": "boolean" }, "owner": { "type": "string", "maxLength": 64 }, "transport": { "type": "object", "properties": { "type": { "type": "string", "enum": ["stdio", "http"] }, "command": { "type": "string" }, "args": { "type": "array", "items": { "type": "string" } }, "url": { "type": "string" } }, "required": ["type"] } }, "required": ["slug", "display", "transport"] }), method: "LOCAL", kind: Kind::Write, verify: &["slug"] },
+            Tool { name: "mcp_list", route: "LOCAL /var/lib/losos/tag/mcps.json", description: "List the MCP servers registered on this box that the token's person may see. Read-only; no command arguments or credentials are added.", schema: json!({ "type": "object" }), method: "LOCAL", kind: Kind::Read, verify: &[] },
+            Tool { name: "mcp_remove", route: "LOCAL /var/lib/losos/tag/mcps.json", description: "Remove one MCP server you registered (an administrator removes anyone's). The validation reads the registry back to confirm it is gone.", schema: json!({ "type": "object", "properties": { "slug": { "type": "string", "maxLength": 48 } }, "required": ["slug"] }), method: "LOCAL", kind: Kind::Write, verify: &["slug"] },
+            Tool { name: "store_installed_services", route: "LOCAL /var/lib/losos/store/installed.json", description: "Read-only: list the services installed from this box's store, with names and sources. Settings that may hold secrets are left out, and a store that has never installed anything answers an empty list.", schema: json!({ "type": "object" }), method: "LOCAL", kind: Kind::Read, verify: &[] },
+            Tool { name: "skill_list", route: "LOCAL /api/tag", description: "Read-only: list the skills an ask may name. A skill is prose instruction, not a callable tool; it never widens an ask's clearance.", schema: json!({ "type": "object" }), method: "LOCAL", kind: Kind::Read, verify: &[] },
         ]
     })
 }
@@ -283,6 +301,125 @@ fn verify_document(tool: &Tool, args: &Value, state: &Value, raw: &Value) -> (Va
     }
 }
 
+/// The registry and the store's installed records are local state: the
+/// box's own read of them needs no HTTP route. The token still says who
+/// calls — `GET /api/me` over loopback decides ownership — and the write
+/// stays inside the Tag domain. The envelope is the same one every other
+/// tool answers, including its second, authoritative read.
+fn local_tool_call(tool: &Tool, args: &Value, token: &str) -> Result<Value, String> {
+    let asked = token.trim();
+    if asked.is_empty() {
+        return Err("run losos-mcp with LOSOS_MCP_TOKEN: a token of the person the tools read as (losos_access::COMPANION or the Access tokens pane)".into());
+    }
+    let failed = |why: String| {
+        Ok(json!({
+            "answer": { "error": why },
+            "validation": {
+                "tool": tool.name, "route": tool.route, "options": args.clone(),
+                "status": "failed", "error": why, "matched": false,
+            },
+        }))
+    };
+    let me = match ask("/api/me", "GET", None, asked) {
+        Ok(me) => me,
+        Err(why) => return failed(why),
+    };
+    let named = me.get("name").and_then(Value::as_str).unwrap_or("");
+    let admin = me.get("admin").and_then(Value::as_bool).unwrap_or(false);
+    let who = if named.is_empty() && admin {
+        "admin"
+    } else {
+        named
+    };
+    if who.is_empty() {
+        return failed("the token carries no person to own an MCP".into());
+    }
+    let outcome: Result<(Value, &str, Value, bool), String> = match tool.name {
+        "mcp_install" => (|| {
+            let get = |field: &str| {
+                args.get(field)
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| format!("an MCP needs {field}"))
+            };
+            let slug = get("slug")?.to_string();
+            let display = get("display")?.to_string();
+            let transport: Transport = serde_json::from_value(
+                args.get("transport")
+                    .cloned()
+                    .ok_or_else(|| "an MCP needs a transport".to_string())?,
+            )
+            .map_err(|e| format!("an MCP transport: {e}"))?;
+            let owner = args
+                .get("owner")
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty())
+                .unwrap_or(who)
+                .to_string();
+            let entry = McpEntry {
+                slug: slug.clone(),
+                display,
+                transport,
+                enabled: args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+                owner,
+            };
+            mcps::install(who, admin, entry)?;
+            let kept = mcps::load().find(&slug).cloned();
+            let hit = kept.is_some();
+            Ok((
+                json!({ "ok": true, "slug": slug }),
+                "written",
+                json!(kept),
+                hit,
+            ))
+        })(),
+        "mcp_list" => Ok((
+            json!({ "entries": mcps::load().list(who, admin) }),
+            "read",
+            json!({ "entries": mcps::load().list(who, admin) }),
+            true,
+        )),
+        "mcp_remove" => (|| {
+            let slug = args
+                .get("slug")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "an MCP needs a slug".to_string())?;
+            mcps::remove(who, admin, slug)?;
+            let gone = mcps::load().find(slug).is_none();
+            Ok((
+                json!({ "ok": true, "slug": slug }),
+                "written",
+                json!({ "slug": slug, "removed": gone }),
+                gone,
+            ))
+        })(),
+        "store_installed_services" => {
+            let answer = mcps::store_installed();
+            Ok((answer.clone(), "read", answer, true))
+        }
+        "skill_list" => {
+            let state = match ask("/api/tag", "GET", None, asked) {
+                Ok(state) => state,
+                Err(why) => return failed(why),
+            };
+            let answer = json!({ "skills": state["skills"] });
+            Ok((answer.clone(), "read", answer, true))
+        }
+        _ => Err(format!("no local tool is called {}", tool.name)),
+    };
+    let (answer, status, document, matched) = match outcome {
+        Ok(outcome) => outcome,
+        Err(why) => return failed(why),
+    };
+    Ok(json!({
+        "answer": answer,
+        "validation": {
+            "tool": tool.name, "route": tool.route, "options": args.clone(),
+            "status": status, "document": document,
+            "digest": digest(&document), "matched": matched,
+        },
+    }))
+}
+
 /// Call one tool by name, and put its answer and its validation into one
 /// envelope. A write runs its verifying second call; a failed write
 /// carries the error alone.
@@ -291,6 +428,9 @@ fn tool_call(name: &str, args: &Value, token: &str) -> Result<Value, String> {
         .iter()
         .find(|tool| tool.name == name)
         .ok_or_else(|| format!("no such tool: {name}"))?;
+    if tool.route.starts_with("LOCAL ") {
+        return local_tool_call(tool, args, token);
+    }
     let (method, template) = tool
         .route
         .split_once(' ')
@@ -465,6 +605,11 @@ mod tests {
             "tag_skill",
             "tag_clearance",
             "tag_stop",
+            "mcp_install",
+            "mcp_list",
+            "mcp_remove",
+            "store_installed_services",
+            "skill_list",
         ] {
             assert!(names.contains(&wanted), "{wanted} missing");
         }

@@ -229,6 +229,19 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             &r.message,
         );
     }
+    // Store requests the caller can fix, and ids/tokens that are not here.
+    if let Some(why) = e
+        .downcast_ref::<crate::store::Invalid>()
+        .map(ToString::to_string)
+    {
+        return err(StatusCode::BAD_REQUEST, &why);
+    }
+    if let Some(why) = e
+        .downcast_ref::<crate::store::Missing>()
+        .map(ToString::to_string)
+    {
+        return err(StatusCode::NOT_FOUND, &why);
+    }
     // Sentences the owner can act on, as 400s: an apply the option document
     // turned down (the pane puts it beside the field), a look request that is
     // not one, an install with a bad name or a chart the box will not run, a
@@ -8066,6 +8079,134 @@ fn owner_in_owner_group(api: &Api) {
     }
 }
 
+// ── The app store ──────────────────────────────────────────────────────────
+// The SPA's typed client (`admin-ui/app/src/store/api.ts`) talks to these ten
+// routes. Every answer is the exact shape of `store/types.ts`; the UI still
+// reads its fixtures, so this boundary is not swapped over in this phase.
+
+/// A command answer as the JSON `run` reports it.
+fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<serde_json::Value> {
+    value.and_then(|v| serde_json::to_value(v).context("encoding the store answer"))
+}
+
+/// `GET /api/store/mcps` — external MCP servers, with the ones this box
+/// already implements filtered out.
+async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/mcps", false, || {
+        run(&api, |b| {
+            store_value(Ok(crate::store::mcps(&mut crate::store::LososWire(b))))
+        })
+    })
+}
+
+/// `GET /api/store/services` — Docker Hub, an administrator's whole-box
+/// catalogue (sections.json keeps it admin-only).
+async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/services", false, || {
+        run(&api, |b| {
+            store_value(Ok(crate::store::services(
+                &mut crate::store::LososWire(b),
+            )))
+        })
+    })
+}
+
+/// `GET /api/store/skills` — `?sources=owner/repo[subpath][#ref],…` adds
+/// custom repositories; each is validated before it becomes a URL.
+async fn get_store_skills(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/skills", false, || {
+        let sources = web::Query::<std::collections::BTreeMap<String, String>>::from_query(
+            req.query_string(),
+        )
+        .ok()
+        .and_then(|q| q.get("sources").cloned())
+        .unwrap_or_default();
+        run(&api, |b| {
+            store_value(Ok(crate::store::skills(
+                &mut crate::store::LososWire(b),
+                &sources,
+            )))
+        })
+    })
+}
+
+/// `GET /api/store/installed`.
+async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/installed", false, || {
+        run(&api, |b| store_value(crate::store::installed(b)))
+    })
+}
+
+/// `POST /api/store/install`. A Docker service is a whole-box change, so it
+/// needs an administrator even though the route is signed-in.
+async fn post_store_install(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    guarded_as(&api, &req, "/api/store/install", true, |who| {
+        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+        match crate::store::InstallRequest::parse(&doc) {
+            Ok(request) => {
+                let admin = who.is_admin();
+                run(&api, |b| {
+                    store_value(crate::store::cmd_install(b, &request, admin))
+                })
+            }
+            Err(e) => error_response(e.into()),
+        }
+    })
+}
+
+/// `DELETE /api/store/installed/{id}`.
+async fn delete_store_installed(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    id: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/installed/{id}", true, || {
+        run(&api, |b| store_value(crate::store::cmd_remove(b, &id)))
+    })
+}
+
+/// `POST /api/store/share`.
+async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share", true, || {
+        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+        match crate::store::ShareRequest::parse(&doc) {
+            Ok(request) => run(&api, |b| {
+                store_value(crate::store::cmd_share(b, &request))
+            }),
+            Err(e) => error_response(e.into()),
+        }
+    })
+}
+
+/// `GET /api/store/share/{token}` — the opaque token is the whole check.
+async fn get_store_share(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    token: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share/{token}", false, || {
+        run(&api, |b| store_value(crate::store::get_share(b, &token)))
+    })
+}
+
+/// `GET /api/store/shares` — everything this box has shared.
+async fn get_store_shares(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/shares", false, || {
+        run(&api, |b| store_value(crate::store::shares(b)))
+    })
+}
+
+/// `DELETE /api/store/share/{token}`.
+async fn delete_store_share(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    token: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share/{token}", true, || {
+        run(&api, |b| store_value(crate::store::remove_share(b, &token)))
+    })
+}
+
 /// Serve the API. Blocking: runs its own actix `System` on the calling thread.
 ///
 /// Returns only on failure or on the server stopping, and the caller is
@@ -8144,6 +8285,25 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // picture over its limit with a sentence.
                 .app_data(web::PayloadConfig::new(payload_cap))
                 .route("/api/health", web::get().to(health))
+                .route("/api/store/mcps", web::get().to(get_store_mcps))
+                .route("/api/store/services", web::get().to(get_store_services))
+                .route("/api/store/skills", web::get().to(get_store_skills))
+                .route("/api/store/installed", web::get().to(get_store_installed))
+                .route("/api/store/install", web::post().to(post_store_install))
+                .route(
+                    "/api/store/installed/{id}",
+                    web::delete().to(delete_store_installed),
+                )
+                .route("/api/store/share", web::post().to(post_store_share))
+                .route("/api/store/shares", web::get().to(get_store_shares))
+                .route(
+                    "/api/store/share/{token}",
+                    web::get().to(get_store_share),
+                )
+                .route(
+                    "/api/store/share/{token}",
+                    web::delete().to(delete_store_share),
+                )
                 .route("/api/mail", web::get().to(get_mail))
                 // A message carries its attachments, so this one route takes
                 // more than the cap above.
