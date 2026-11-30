@@ -10,12 +10,58 @@ use crate::cloud::auth::Who;
 use crate::cloud::store::{self, Entry, StoreError as CloudError};
 use crate::cloud::Cloud;
 use crate::office::actix::{extensions_answer, open_answer, Sessions};
+use crate::office::import::{self, CreateError, ImportError, MAX_MDX};
 use crate::office::store::{valid_name, CreateMode, FileInfo, OfficeStore, StoreError};
 use crate::office::Person;
+use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse, Scope};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
+
+/// A create request carries up to four megabytes of base64 media. The normal
+/// cloud JSON limit is one megabyte, so this route reads its own body with a
+/// bound that matches the import caps instead of loosening the whole API.
+const MAX_CREATE_JSON: usize = 16 * 1024 * 1024;
+
+pub(crate) fn import_error(e: ImportError) -> HttpResponse {
+    let status = match e {
+        ImportError::PackageTooLarge
+        | ImportError::HtmlTooLarge
+        | ImportError::MediaTooLarge(_)
+        | ImportError::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        ImportError::Unsupported(_)
+        | ImportError::InvalidMediaName(_)
+        | ImportError::InvalidMedia(_)
+        | ImportError::EmptyBody
+        | ImportError::RawMarkup
+        | ImportError::LossyNotice
+        | ImportError::BadPackage(_)
+        | ImportError::BadPart(_)
+        | ImportError::MissingPart(_) => StatusCode::BAD_REQUEST,
+    };
+    HttpResponse::build(status).json(serde_json::json!({ "error": e.to_string() }))
+}
+
+pub(crate) fn create_error(e: CreateError) -> HttpResponse {
+    match e {
+        CreateError::Import(e) => import_error(e),
+        CreateError::Store(StoreError::NotFound | StoreError::Forbidden) => {
+            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
+        }
+        CreateError::Store(StoreError::Exists) => {
+            HttpResponse::Conflict().json(serde_json::json!({"error":"exists"}))
+        }
+        CreateError::Store(StoreError::InvalidName) => {
+            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
+        }
+        CreateError::Store(e) => {
+            tracing::warn!(error=%e, "office import create failed");
+            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+        }
+    }
+}
 
 pub struct CloudFiles {
     pub cloud: Arc<Cloud>,
@@ -188,115 +234,22 @@ async fn extensions(_who: Who, sessions: web::Data<Sessions>) -> HttpResponse {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ImportBody {
+struct CreateBody {
     file_id: String,
+    body: String,
+    #[serde(default)]
+    media: BTreeMap<String, String>,
 }
 
-fn escape_mdx(text: &str) -> String {
-    text.replace('\\', "\\\\")
-        .replace('{', "\\{")
-        .replace('}', "\\}")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
-fn extract_text(name: &str, bytes: &[u8]) -> String {
-    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if matches!(ext.as_str(), "txt" | "csv" | "md" | "markdown") {
-        return String::from_utf8_lossy(bytes).into_owned();
-    }
-    if let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
-        let mut out = String::new();
-        let targets: &[&str] = match ext.as_str() {
-            "odt" | "odp" | "ods" => &["content.xml"],
-            "docx" => &["word/document.xml"],
-            "pptx" => &[
-                "ppt/slides/slide1.xml",
-                "ppt/slides/slide2.xml",
-                "ppt/slides/slide3.xml",
-            ],
-            "xlsx" => &["xl/sharedStrings.xml"],
-            _ => &[],
-        };
-        for target in targets {
-            if let Ok(mut f) = zip.by_name(target) {
-                let mut xml = String::new();
-                if std::io::Read::read_to_string(&mut f, &mut xml).is_ok() {
-                    // Very rough text extraction: strip tags, collapse whitespace.
-                    let mut text = String::with_capacity(xml.len() / 2);
-                    let mut in_tag = false;
-                    for c in xml.chars() {
-                        match c {
-                            '<' => in_tag = true,
-                            '>' => {
-                                in_tag = false;
-                                text.push(' ');
-                            }
-                            _ if !in_tag => text.push(c),
-                            _ => {}
-                        }
-                    }
-                    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                    if !collapsed.is_empty() {
-                        if !out.is_empty() {
-                            out.push_str("\n\n");
-                        }
-                        out.push_str(&collapsed);
-                    }
-                }
-            }
-        }
-        // DOCX: also try to get all word/*.xml text if targeted extraction missed.
-        if out.is_empty() && ext == "docx" {
-            for i in 0..zip.len() {
-                if let Ok(mut f) = zip.by_index(i) {
-                    let n = f.name().map(|s| s.to_string()).unwrap_or_default();
-                    if n.starts_with("word/")
-                        && n.ends_with(".xml")
-                        && !n.contains("fontTable")
-                        && !n.contains("settings")
-                    {
-                        let mut xml = String::new();
-                        if std::io::Read::read_to_string(&mut f, &mut xml).is_ok() {
-                            let mut text = String::new();
-                            let mut in_tag = false;
-                            for c in xml.chars() {
-                                match c {
-                                    '<' => in_tag = true,
-                                    '>' => {
-                                        in_tag = false;
-                                        text.push(' ');
-                                    }
-                                    _ if !in_tag => text.push(c),
-                                    _ => {}
-                                }
-                            }
-                            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                            if collapsed.len() > 40 {
-                                out = collapsed;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if !out.is_empty() {
-            return out;
-        }
-    }
-    format!("Imported from {name}. Formatting was not preserved.")
-}
-
-async fn import_legacy(
+async fn prepare(
     req: HttpRequest,
     who: Who,
-    body: web::Json<ImportBody>,
+    body: web::Json<OpenBody>,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
     if crate::cloud::server::cross_site(&req) {
         return crate::cloud::api::error(
-            actix_web::http::StatusCode::FORBIDDEN,
+            StatusCode::FORBIDDEN,
             "crossSite",
             "a request from another site",
         );
@@ -304,30 +257,75 @@ async fn import_legacy(
     let sessions = sessions.into_inner();
     let login = who.login.clone();
     let file_id = body.into_inner().file_id;
-    let result = web::block(move || -> Result<serde_json::Value, StoreError> {
+    let result = web::block(move || -> Result<serde_json::Value, CreateError> {
         let info = sessions.store.stat(&login, &file_id)?;
         let bytes = sessions.store.read(&login, &file_id)?;
-        let text = extract_text(&info.name, &bytes);
-        let ext = crate::office::extension(&info.name).unwrap_or_default();
-        let target = sessions.capabilities.action(&ext).and_then(|a| a.import_target).unwrap_or("paper");
-        let stem = info.name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&info.name);
-        let (new_name, body) = if target == "slides" {
-            (format!("{stem}.slides"), format!("# {title}\n\n{body}\n", title = escape_mdx(stem), body = escape_mdx(&text)))
-        } else {
-            (format!("{stem}.paper"), format!("# {title}\n\n{body}\n", title = escape_mdx(stem), body = escape_mdx(&text)))
-        };
-        let (id, info) = sessions.store.create(&login, &file_id, &new_name, body.as_bytes(), crate::office::store::CreateMode::Unique)?;
-        Ok(serde_json::json!({ "id": id.parse::<i64>().unwrap_or(0), "name": info.name, "kind": target }))
-    }).await;
+        let prepared = import::prepare_office_import(&info.name, &bytes)?;
+        Ok(serde_json::json!({
+            "html": prepared.html,
+            "name": prepared.name,
+            "target": prepared.target,
+        }))
+    })
+    .await;
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(StoreError::NotFound | StoreError::Forbidden)) => {
-            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
+        Ok(Err(e)) => create_error(e),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+async fn create(
+    req: HttpRequest,
+    who: Who,
+    body: web::Payload,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    if crate::cloud::server::cross_site(&req) {
+        return crate::cloud::api::error(
+            StatusCode::FORBIDDEN,
+            "crossSite",
+            "a request from another site",
+        );
+    }
+    let bytes = match crate::cloud::dav::read_body(body, MAX_CREATE_JSON).await {
+        Ok(bytes) => bytes,
+        Err(response) => return response,
+    };
+    let input: CreateBody = match serde_json::from_slice(&bytes) {
+        Ok(input) => input,
+        Err(e) => {
+            return HttpResponse::BadRequest()
+                .json(serde_json::json!({ "error": e.to_string() }))
         }
-        Ok(Err(e)) => {
-            tracing::warn!(error=%e, "office import failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
-        }
+    };
+    if input.body.len() > MAX_MDX {
+        return import_error(ImportError::BodyTooLarge);
+    }
+    let sessions = sessions.into_inner();
+    let login = who.login.clone();
+    let result = web::block(move || -> Result<serde_json::Value, CreateError> {
+        let info = sessions.store.stat(&login, &input.file_id)?;
+        let (id, name) = import::create_imported(
+            sessions.store.as_ref(),
+            &login,
+            &input.file_id,
+            &info.name,
+            &input.body,
+            &input.media,
+        )?;
+        let ext = crate::office::extension(&info.name).unwrap_or_default();
+        let target = sessions
+            .capabilities
+            .action(&ext)
+            .and_then(|a| a.import_target)
+            .unwrap_or("paper");
+        Ok(serde_json::json!({ "id": id, "name": name, "kind": target }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => HttpResponse::Ok().json(v),
+        Ok(Err(e)) => create_error(e),
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
 }
@@ -337,7 +335,8 @@ pub fn scope() -> Scope {
     web::scope("/cloud/api/office")
         .route("/open", web::post().to(open))
         .route("/extensions", web::get().to(extensions))
-        .route("/import", web::post().to(import_legacy))
+        .route("/import/prepare", web::post().to(prepare))
+        .route("/import/create", web::post().to(create))
 }
 
 #[cfg(test)]
