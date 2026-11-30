@@ -47,6 +47,21 @@ import { hasSiteSettings, SiteSettings } from "./site-settings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { SettingsForm } from "./use-settings-form";
 import { YourApps } from "@/apps/your-apps";
+import { useMe } from "@/lib/api";
+import { StoreMcpsSection } from "@/store/mcps-section";
+import { StoreServicesSection } from "@/store/services-section";
+import { StoreSkillsSection } from "@/store/skills-section";
+import { StoreSharingSection } from "@/store/sharing-section";
+import {
+  canSeeStoreSection,
+  STORE_MCPS_SECTION,
+  STORE_SERVICES_SECTION,
+  STORE_SHARING_SECTION,
+  STORE_SKILLS_SECTION,
+  STORE_USER_SCOPE,
+  storeCategoryOptions,
+} from "@/store/sections";
+import { StoreCategorySwitcher } from "@/store/category-switcher";
 
 /* The apps this box runs, and where to look for more.
  *
@@ -60,6 +75,10 @@ import { YourApps } from "@/apps/your-apps";
 
 export function AppsPane({ form }: { form: SettingsForm }) {
   const t = useT();
+  const me = useMe();
+  /* Which store scope/category the switcher shows; sections below are
+   * gated independently by canSeeStoreSection. */
+  const [category, setCategory] = React.useState<string>(STORE_USER_SCOPE);
 
   const disabled = form.locked || !form.ready;
   const location = useLocation();
@@ -102,6 +121,31 @@ export function AppsPane({ form }: { form: SettingsForm }) {
       )}
 
       <YourApps active={!form.locked} disabled={form.locked} />
+
+      {/* The app store, beside the widget builder and the box-wide apps.
+          User scope for everyone who can open this pane; the system-scope
+          section below needs an administrator. The same locks apply:
+          form.locked / form.ready still decide what inside is disabled. */}
+      <StoreCategorySwitcher
+          value={category}
+          onValueChange={setCategory}
+          me={me}
+          disabled={disabled}
+          categories={storeCategoryOptions(me)}
+        />
+
+      {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
+        <StoreMcpsSection active={!form.locked} disabled={disabled} />
+      )}
+      {canSeeStoreSection(STORE_SERVICES_SECTION, me) && (
+        <StoreServicesSection active={!form.locked} disabled={disabled} />
+      )}
+      {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
+        <StoreSkillsSection active={!form.locked} disabled={disabled} />
+      )}
+      {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
+        <StoreSharingSection active={!form.locked} disabled={disabled} />
+      )}
 
       <BoxApps active={!form.locked} disabled={disabled} />
     </>

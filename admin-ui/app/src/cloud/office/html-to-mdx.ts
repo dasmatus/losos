@@ -33,15 +33,17 @@ function documentOf(xml: string): Document {
   return parser.parseFromString(xml, "text/html");
 }
 
-function all(root: ParentNode, name: string): Element[] {
+function all(root: ParentNode | null, name: string): Element[] {
+  if (!root) return [];
   return Array.from(root.querySelectorAll(name));
 }
 
-function first(root: ParentNode, name: string): Element | null {
-  return root.querySelector(name);
+function first(root: ParentNode | null, name: string): Element | null {
+  return root?.querySelector(name) ?? null;
 }
 
-function kids(root: ParentNode, name: string): Element[] {
+function kids(root: ParentNode | null, name: string): Element[] {
+  if (!root) return [];
   return Array.from(root.children).filter((el) => el.localName.toLowerCase() === name.toLowerCase());
 }
 
@@ -606,7 +608,7 @@ function convertXlsx(
 
   for (const { name, doc } of sheets) {
     pushBlock(blocks, `# ${escapeText(name || "Sheet", true)}`);
-    const sheet = first(doc, "worksheet") ?? doc;
+    const sheet = first(doc, "worksheet") ?? doc.documentElement;
     const cells = new Map<string, { text: string; bold: boolean }>();
     let maxRow = 0;
     let maxCol = 0;
@@ -625,7 +627,7 @@ function convertXlsx(
     const spans = mergeSpans(sheet);
     const covered = new Set<string>();
     for (const [key, span] of spans) {
-      const [row, col] = key.split(":").map(Number);
+      const [row = 0, col = 0] = key.split(":").map(Number);
       for (let r = row; r < row + span[1]; r++)
         for (let c = col; c < col + span[0]; c++) covered.add(`${r}:${c}`);
     }
@@ -737,7 +739,7 @@ function convertOdf(
     footnotes.push(plainText(first(note, "text-note-body") ?? note));
     note.setAttribute("data-losos-note-id", String(footnotes.length));
   }
-  const body = first(content, "office-body") ?? content;
+  const body = first(content, "office-body") ?? content.documentElement;
   const slides = ["odp", "odg"].includes(attr(section, "data-ext"));
 
   const withContent = (root: Element, layout: string, slide: boolean, title = ""): void => {
