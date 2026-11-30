@@ -309,6 +309,7 @@ pub trait Post: Send + Sync {
         text: &str,
         _message: Option<&str>,
         _thinking: &str,
+        _tool_calls: &[crate::chat::AgentToolCall],
     ) -> Result<(), String> {
         self.post(room, assistant_localpart, text)
     }
@@ -470,9 +471,21 @@ pub fn take(
     let (start, pressured) = spill_pair();
     let spill = spillover(start, pressured, constrained);
     let answer = turn(&tag.clone(), &config.clone(), job, spill, &say);
-    let (state, text, thinking, error) = match answer {
-        Ok(outcome) => ("done", outcome.answer, outcome.thinking, None),
-        Err(why) => ("failed", String::new(), String::new(), Some(why)),
+    let (state, text, thinking, tool_calls, error) = match answer {
+        Ok(outcome) => (
+            "done",
+            outcome.answer,
+            outcome.thinking,
+            outcome.tool_calls,
+            None,
+        ),
+        Err(why) => (
+            "failed",
+            String::new(),
+            String::new(),
+            Vec::new(),
+            Some(why),
+        ),
     };
     if stopped_before_finish(tag, &id) {
         // The page stopped this ask; say so where the line already is.
@@ -483,6 +496,7 @@ pub fn take(
                 "stopped before it answered.",
                 message.as_deref(),
                 "",
+                &[],
             );
         }
         return Ok(());
@@ -506,13 +520,21 @@ pub fn take(
                 &format!("could not answer: {why}"),
                 message.as_deref(),
                 "",
+                &[],
             );
         }
         return Err(error.unwrap_or_else(|| "the turn failed".into()));
     }
     tag.archive(id.clone(), job, &text);
     if let Some(room) = room {
-        post.finish(room, &job.assistant, &text, message.as_deref(), &thinking)?;
+        post.finish(
+            room,
+            &job.assistant,
+            &text,
+            message.as_deref(),
+            &thinking,
+            &tool_calls,
+        )?;
     }
     handoff(tag, job, &text);
     Ok(())
@@ -603,12 +625,33 @@ pub fn reap_finished(
     });
 }
 
-/// One ask's turn output: the final answer plus any **thinking trace**
-/// the model emitted (empty when it emits none).
+/// One ask's turn output: the final answer, any **thinking trace** the
+/// model emitted (empty when it emits none), and the tool calls it already
+/// completed on the way there.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TurnResult {
     pub answer: String,
     pub thinking: String,
+    pub tool_calls: Vec<crate::chat::AgentToolCall>,
+}
+
+/// Bridge the self-hosted model's reply to the chat's wire type without
+/// changing either one: completed calls only, in the order the model made
+/// them.
+fn turn_result(reply: crate::tag::unsloth::Reply) -> TurnResult {
+    TurnResult {
+        answer: reply.answer,
+        thinking: reply.thinking,
+        tool_calls: reply
+            .tool_calls
+            .into_iter()
+            .map(|call| crate::chat::AgentToolCall {
+                id: call.id,
+                name: call.name,
+                arguments: call.arguments,
+            })
+            .collect(),
+    }
 }
 
 /// The reducer that one ask's turn calls for: the material it holds. For
@@ -690,6 +733,7 @@ pub fn turn(
                 TurnResult {
                     answer,
                     thinking: String::new(),
+                    tool_calls: Vec::new(),
                 }
             })
         }
@@ -701,6 +745,7 @@ pub fn turn(
         .map(|answer| TurnResult {
             answer,
             thinking: String::new(),
+            tool_calls: Vec::new(),
         }),
         crate::tag::Harness::Builtin => {
             // The bot's own model, else the box-wide, else best-TPS default.
@@ -712,10 +757,11 @@ pub fn turn(
                 .or_else(|| config.model.clone());
             let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
             match unsloth_turn(&unsloth, &prompt, say, &dispatch) {
-                Ok(reply) => Ok(TurnResult {
-                    answer: reply.answer,
-                    thinking: reply.thinking,
-                }),
+                // Our built-in dispatcher consumes model tool calls internally
+                // (bounded, local-only); chat-facing `tool_calls` stays empty
+                // for Unsloth, while `turn_result` keeps main's wire type.
+                Ok(reply) => Ok(turn_result(reply)),
+
                 Err(local) => match config.mesh_url.as_deref() {
                     // The box could not answer itself; a mesh lender on our
                     // own infra answers, never a hosted third party.
@@ -727,6 +773,7 @@ pub fn turn(
                     .map(|answer| TurnResult {
                         answer,
                         thinking: String::new(),
+                        tool_calls: Vec::new(),
                     })
                     .map_err(|mesh| format!("the box: {local}; the mesh: {mesh}")),
                     None => Err(local),
@@ -1145,6 +1192,7 @@ mod tests {
             text: &str,
             message: Option<&str>,
             _thinking: &str,
+            _tool_calls: &[crate::chat::AgentToolCall],
         ) -> Result<(), String> {
             match message {
                 Some(_) => {
@@ -1228,9 +1276,34 @@ mod tests {
     }
 
     #[test]
+    fn a_builtin_turn_keeps_completed_tool_calls() {
+        let got = turn_result(crate::tag::unsloth::Reply {
+            answer: "done".into(),
+            thinking: "checked the booking".into(),
+            tool_calls: vec![crate::tag::unsloth::ToolCall {
+                id: "call-1".into(),
+                name: "search_cloud".into(),
+                arguments: r#"{"query":"ferry"}"#.into(),
+            }],
+        });
+        assert_eq!(
+            got,
+            TurnResult {
+                answer: "done".into(),
+                thinking: "checked the booking".into(),
+                tool_calls: vec![crate::chat::AgentToolCall {
+                    id: "call-1".into(),
+                    name: "search_cloud".into(),
+                    arguments: r#"{"query":"ferry"}"#.into(),
+                }],
+            }
+        );
+    }
+
+    #[test]
     fn a_post_that_cannot_edit_still_posts_the_answer() {
         let post = Record::default();
-        post.finish("!room:b", "tag-losos-tag", "done", None, "")
+        post.finish("!room:b", "tag-losos-tag", "done", None, "", &[])
             .unwrap();
         assert_eq!(
             post.0

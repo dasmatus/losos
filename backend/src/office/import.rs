@@ -190,12 +190,18 @@ pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice,
 /// the store's `CreateMode::Unique`.
 pub fn native_name(name: &str, target: &str) -> String {
     let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
-    let ext = if target == "slides" { "slides" } else { "paper" };
+    let ext = if target == "slides" {
+        "slides"
+    } else {
+        "paper"
+    };
     format!("{stem}.{ext}")
 }
 
 /// Decode and validate the media map the browser sends with a converted body.
-pub fn decode_media(media: &BTreeMap<String, String>) -> Result<Vec<(String, Vec<u8>)>, ImportError> {
+pub fn decode_media(
+    media: &BTreeMap<String, String>,
+) -> Result<Vec<(String, Vec<u8>)>, ImportError> {
     let mut out = Vec::with_capacity(media.len());
     for (name, encoded) in media {
         if !safe_basename(name) {
@@ -221,16 +227,15 @@ fn select_parts(ext: &str, bytes: &[u8]) -> Result<Selection, ImportError> {
         if matches!(ext, "txt" | "csv" | "md" | "markdown") {
             let text = String::from_utf8_lossy(bytes);
             let mut selection = Selection::default();
-            selection.parts.push(Part::main(
-                "text/plain",
-                escape_html_text(&text),
-            ));
+            selection
+                .parts
+                .push(Part::main("text/plain", escape_html_text(&text)));
             return Ok(selection);
         }
         return Err(ImportError::Unsupported(ext.to_string()));
     }
-    let mut zip = ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| ImportError::BadPackage(e.to_string()))?;
+    let mut zip =
+        ZipArchive::new(Cursor::new(bytes)).map_err(|e| ImportError::BadPackage(e.to_string()))?;
     match ext {
         "docx" | "docm" | "dotx" => select_docx(&mut zip),
         "xlsx" | "xlsm" | "xlsb" => select_xlsx(&mut zip),
@@ -260,7 +265,9 @@ fn select_docx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
     let names = entry_names(zip)?;
     let mut headers: Vec<String> = names
         .iter()
-        .filter(|n| numbered_part(n, "word/header", ".xml") || numbered_part(n, "word/footer", ".xml"))
+        .filter(|n| {
+            numbered_part(n, "word/header", ".xml") || numbered_part(n, "word/footer", ".xml")
+        })
         .cloned()
         .collect();
     headers.sort_by_key(|n| n.clone());
@@ -297,8 +304,8 @@ fn select_xlsx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
         if !path.starts_with("xl/worksheets/") || !path.ends_with(".xml") {
             continue;
         }
-        let content = read_text(zip, &path)?
-            .ok_or_else(|| ImportError::MissingPart(path.clone()))?;
+        let content =
+            read_text(zip, &path)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
         let mut part = Part::main(&path, content);
         part.sheet = Some(name);
         out.parts.push(part);
@@ -355,8 +362,8 @@ fn select_pptx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
         add_template(zip, &mut out, &rels_path)?;
     }
     for (index, path) in slides.iter().enumerate() {
-        let content = read_text(zip, path)?
-            .ok_or_else(|| ImportError::MissingPart(path.clone()))?;
+        let content =
+            read_text(zip, path)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
         let mut part = Part::main(path, content);
         part.slide = Some((index + 1).to_string());
         out.parts.push(part);
@@ -461,19 +468,18 @@ fn read_text(
     Ok(Some(text))
 }
 
-fn read_required(
-    zip: &mut ZipArchive<Cursor<&[u8]>>,
-    path: &str,
-) -> Result<String, ImportError> {
-    read_text(zip, path)?
-        .ok_or_else(|| ImportError::MissingPart(path.to_string()))
+fn read_required(zip: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Result<String, ImportError> {
+    read_text(zip, path)?.ok_or_else(|| ImportError::MissingPart(path.to_string()))
 }
 
 fn entry_names(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, ImportError> {
     (0..zip.len())
         .map(|index| {
-            zip.by_index(index)
-                .map(|f| f.name().to_string())
+            let file = zip
+                .by_index(index)
+                .map_err(|e| ImportError::BadPackage(e.to_string()))?;
+            file.name()
+                .map(|name| name.to_string())
                 .map_err(|e| ImportError::BadPackage(e.to_string()))
         })
         .collect()
@@ -508,7 +514,11 @@ fn slide_rels_path(slide: &str) -> String {
 }
 
 fn mime_for(name: &str) -> String {
-    let ext = name.rsplit_once('.').map(|(_, e)| e).unwrap_or("").to_ascii_lowercase();
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e)
+        .unwrap_or("")
+        .to_ascii_lowercase();
     match ext.as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
@@ -607,7 +617,9 @@ fn escape_html_text(text: &str) -> String {
 }
 
 fn escape_attr(text: &str) -> String {
-    escape_html_text(text).replace('"', "&quot;").replace('\'', "&apos;")
+    escape_html_text(text)
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 fn render_html(
@@ -711,9 +723,7 @@ pub fn normalize_xml(xml: &str) -> String {
 }
 
 fn skip_until(xml: &str, from: usize, needle: &str) -> Option<usize> {
-    xml[from..]
-        .find(needle)
-        .map(|at| from + at + needle.len())
+    xml[from..].find(needle).map(|at| from + at + needle.len())
 }
 
 fn skip_doctype(xml: &str, from: usize) -> usize {
@@ -809,6 +819,7 @@ fn embedded(xml: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::office::store::DirStore;
     use std::io::{Cursor, Write};
 
     fn package(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -851,7 +862,10 @@ mod tests {
         let html = prepared(
             "Trip.docx",
             &[
-                ("word/document.xml", b"<w:document><w:t>Trip</w:t></w:document>"),
+                (
+                    "word/document.xml",
+                    b"<w:document><w:t>Trip</w:t></w:document>",
+                ),
                 ("word/styles.xml", b"<w:styles/>"),
                 ("word/numbering.xml", b"<w:numbering/>"),
                 ("word/_rels/document.xml.rels", b"<Relationships/>"),
@@ -871,7 +885,9 @@ mod tests {
         ];
         let mut last = 0;
         for part in order {
-            let at = html.find(part).unwrap_or_else(|| panic!("missing {part}: {html}"));
+            let at = html
+                .find(part)
+                .unwrap_or_else(|| panic!("missing {part}: {html}"));
             assert!(at > last, "{part} came too early: {html}");
             last = at;
         }
@@ -900,15 +916,27 @@ mod tests {
                 ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
                 ("xl/sharedStrings.xml", b"<sst><si><t>Tent</t></si></sst>"),
                 ("xl/styles.xml", b"<styleSheet/>"),
-                ("xl/worksheets/sheet1.xml", b"<worksheet><c r=\"A1\">1</c></worksheet>"),
-                ("xl/worksheets/sheet2.xml", b"<worksheet><c r=\"A1\">2</c></worksheet>"),
+                (
+                    "xl/worksheets/sheet1.xml",
+                    b"<worksheet><c r=\"A1\">1</c></worksheet>",
+                ),
+                (
+                    "xl/worksheets/sheet2.xml",
+                    b"<worksheet><c r=\"A1\">2</c></worksheet>",
+                ),
             ],
         );
         let budget = html.find("data-losos-sheet=\"Budget\"").unwrap();
         let trip = html.find("data-losos-sheet=\"Trip\"").unwrap();
         assert!(budget < trip, "{html}");
-        assert!(html.contains("data-losos-part=\"xl/sharedStrings.xml\""), "{html}");
-        assert!(html.contains("data-losos-part=\"xl/worksheets/sheet2.xml\""), "{html}");
+        assert!(
+            html.contains("data-losos-part=\"xl/sharedStrings.xml\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("data-losos-part=\"xl/worksheets/sheet2.xml\""),
+            "{html}"
+        );
     }
 
     #[test]
@@ -935,7 +963,10 @@ mod tests {
                 ("ppt/slides/slide1.xml", b"<p:sld><a:t>One</a:t></p:sld>"),
                 ("ppt/slides/slide2.xml", b"<p:sld><a:t>Two</a:t></p:sld>"),
                 ("ppt/slides/slide3.xml", b"<p:sld><a:t>Three</a:t></p:sld>"),
-                ("ppt/notesSlides/notesSlide1.xml", b"<p:notes><a:t>Note</a:t></p:notes>"),
+                (
+                    "ppt/notesSlides/notesSlide1.xml",
+                    b"<p:notes><a:t>Note</a:t></p:notes>",
+                ),
                 ("ppt/slideLayouts/slideLayout1.xml", b"<p:sldLayout/>"),
                 ("ppt/media/hero.jpg", b"jpeg"),
             ],
@@ -947,12 +978,20 @@ mod tests {
         ];
         let mut last = 0;
         for part in parts {
-            let at = html.find(part).unwrap_or_else(|| panic!("missing {part}: {html}"));
+            let at = html
+                .find(part)
+                .unwrap_or_else(|| panic!("missing {part}: {html}"));
             assert!(at > last, "{part} came too early: {html}");
             last = at;
         }
-        assert!(html.contains("data-losos-part=\"ppt/notesSlides/notesSlide1.xml\""), "{html}");
-        assert!(html.contains("data-losos-media=\"ppt/media/hero.jpg\""), "{html}");
+        assert!(
+            html.contains("data-losos-part=\"ppt/notesSlides/notesSlide1.xml\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("data-losos-media=\"ppt/media/hero.jpg\""),
+            "{html}"
+        );
     }
 
     #[test]
@@ -960,7 +999,10 @@ mod tests {
         let html = prepared(
             "Trip.odt",
             &[
-                ("content.xml", b"<office:text><text:p>Trip</text:p></office:text>"),
+                (
+                    "content.xml",
+                    b"<office:text><text:p>Trip</text:p></office:text>",
+                ),
                 ("styles.xml", b"<office:styles/>"),
                 ("meta.xml", b"<office:meta/>"),
                 ("META-INF/manifest.xml", b"<manifest:manifest/>"),
@@ -969,12 +1011,18 @@ mod tests {
         );
         assert!(html.contains("data-losos-part=\"content.xml\""), "{html}");
         assert!(html.contains("data-losos-part=\"styles.xml\""), "{html}");
-        assert!(html.contains("data-losos-media=\"Pictures/tent.png\""), "{html}");
+        assert!(
+            html.contains("data-losos-media=\"Pictures/tent.png\""),
+            "{html}"
+        );
     }
 
     #[test]
     fn packages_over_eight_mib_are_rejected() {
-        let bytes = package(&[("word/document.xml", &vec![b'x'; 8 * 1024 * 1024])]);
+        // The size check runs before the ZIP is opened, so the bytes need not
+        // be a package. Deflate compresses a run of one byte to a few KiB,
+        // which is what made this fixture pass the limit it means to cross.
+        let bytes = vec![b'x'; MAX_PACKAGE + 1];
         assert!(matches!(
             prepare_office_import("Huge.docx", &bytes),
             Err(ImportError::PackageTooLarge)
@@ -1000,7 +1048,8 @@ mod tests {
         std::fs::create_dir(dir.path().join("Trips")).unwrap();
         std::fs::write(dir.path().join("Trips/Trip.docx"), b"source").unwrap();
         let id = DirStore::id_for("Trips/Trip.docx");
-        (dir, DirStore::new(dir.path()), id)
+        let store = DirStore::new(dir.path());
+        (dir, store, id)
     }
 
     #[test]
@@ -1011,7 +1060,10 @@ mod tests {
             create_imported(&store, "u", &id, "Trip.docx", "# Trip plan\n", &media).unwrap();
         assert_eq!(name, "Trip.paper");
         assert_eq!(new_id, DirStore::id_for("Trips/Trip.paper"));
-        assert_eq!(std::fs::read(dir.path().join("Trips/tent.png")).unwrap(), b"hello");
+        assert_eq!(
+            std::fs::read(dir.path().join("Trips/tent.png")).unwrap(),
+            b"hello"
+        );
         assert_eq!(store.read("u", &new_id).unwrap(), b"# Trip plan\n");
     }
 
@@ -1030,7 +1082,10 @@ mod tests {
     fn validate_body_refuses_empty_raw_and_lossy_documents() {
         assert!(validate_body("# Trip\n").is_ok());
         assert!(matches!(validate_body(" \n"), Err(ImportError::EmptyBody)));
-        assert!(matches!(validate_body("<w-t>Trip</w-t>"), Err(ImportError::RawMarkup)));
+        assert!(matches!(
+            validate_body("<w-t>Trip</w-t>"),
+            Err(ImportError::RawMarkup)
+        ));
         assert!(matches!(
             validate_body("Imported from Trip.docx. Formatting was not preserved."),
             Err(ImportError::LossyNotice)

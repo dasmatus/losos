@@ -125,6 +125,8 @@ export default defineMessages({
     de: "Diese Nachricht für alle löschen?",
   },
   "chat.thinking.trace": { en: "Thinking trace", sk: "Sledovanie uvažovania", de: "Denkspur" },
+  "chat.toolCall.called": { en: "Called {name}", sk: "Zavolal {name}", de: "{name} aufgerufen" },
+  "chat.toolCall.arguments": { en: "Arguments", sk: "Argumenty", de: "Argumente" },
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {

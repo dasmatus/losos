@@ -266,24 +266,26 @@ pub fn access(
             let mut rows = db.prepare(
                 "SELECT file_id, folder, recipient, perm FROM outgoing WHERE owner = ?1 AND state = 'accepted'",
             )?;
-            rows.query_map([entry.owner.as_str()], |r| {
-                let file_id: i64 = r.get(0)?;
-                let folder: i64 = r.get(1)?;
-                let recipient: String = r.get(2)?;
-                let perm: String = r.get(3)?;
-                Ok(ShareRef {
-                    file_id,
-                    folder: folder != 0,
-                    recipient,
-                    perm: match perm.as_str() {
-                        "edit" => Perm::Edit,
-                        "read" => Perm::Read,
-                        _ => Perm::None,
-                    },
-                })
-            })?
-            .filter_map(Result::ok)
-            .collect()
+            let shares: Vec<ShareRef> = rows
+                .query_map([entry.owner.as_str()], |r| {
+                    let file_id: i64 = r.get(0)?;
+                    let folder: i64 = r.get(1)?;
+                    let recipient: String = r.get(2)?;
+                    let perm: String = r.get(3)?;
+                    Ok(ShareRef {
+                        file_id,
+                        folder: folder != 0,
+                        recipient,
+                        perm: match perm.as_str() {
+                            "edit" => Perm::Edit,
+                            "read" => Perm::Read,
+                            _ => Perm::None,
+                        },
+                    })
+                })?
+                .filter_map(Result::ok)
+                .collect();
+            shares
         }
     };
     let parent_of = |id: i64| -> Option<i64> {
@@ -415,7 +417,7 @@ mod tests {
             ])
         );
         // Revoking a share removes the person from the room's membership.
-        let after = shares[..2].iter().cloned().collect::<Vec<_>>();
+        let after = shares[..2].to_vec();
         assert_eq!(
             members("@matus:box.example", "box.example", &after, 42, parents),
             BTreeSet::from(["@matus:box.example".into(), "@eva:other.example".into()])

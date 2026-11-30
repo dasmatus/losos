@@ -45,6 +45,12 @@ import {
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Button } from "@/components/ui/button";
 import {
+  CodeBlock,
+  CodeBlockContent,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -671,7 +677,7 @@ function WaitingPanel({ state, offer }: { state: ReadinessState; offer: React.Re
  * and nowhere else. */
 function AdminKey({ value, boxName }: { value: string; boxName: string }) {
   const t = useT();
-  const keyRef = React.useRef<HTMLElement>(null);
+  const keyRef = React.useRef<HTMLPreElement>(null);
 
   const copy = async (): Promise<void> => {
     if (await copyText(value, keyRef.current)) {
@@ -690,19 +696,14 @@ function AdminKey({ value, boxName }: { value: string; boxName: string }) {
       <AlertTitle>{t("wizard.signin.key.title")}</AlertTitle>
       <AlertDescription>
         <p>{t("wizard.signin.key.body")}</p>
-        <div className="mt-3 flex flex-col gap-3 rounded-card border border-line bg-surface px-3.5 py-3">
-          <span className="text-[12px] font-medium tracking-wide text-faint uppercase">
-            {t("wizard.signin.key.label")}
-          </span>
-          {/* select-all: one click takes the whole key, so a manual Ctrl+C works
-              even where the clipboard API is unavailable. */}
-          <code
-            ref={keyRef}
-            className="numeric text-[13px] leading-snug break-all text-ink select-all"
-          >
+        <CodeBlock size="sm" className="mt-3">
+          <CodeBlockHeader>
+            <CodeBlockTitle>{t("wizard.signin.key.label")}</CodeBlockTitle>
+          </CodeBlockHeader>
+          <CodeBlockContent ref={keyRef} wrap>
             {value}
-          </code>
-        </div>
+          </CodeBlockContent>
+        </CodeBlock>
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <Button variant="secondary" size="sm" onClick={() => void copy()}>
             <HugeiconsIcon

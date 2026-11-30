@@ -3348,7 +3348,7 @@ fn office_want(
             if host != server {
                 return true;
             }
-            locals.as_ref().map_or(true, |names| names.contains(local))
+            locals.as_ref().is_none_or(|names| names.contains(local))
         })
         .cloned()
         .collect()
@@ -3701,18 +3701,19 @@ impl TagPost {
 }
 
 impl TagPost {
-    /// Post the final answer plus a thinking trace as a fresh message.
+    /// Post the final answer plus its traces as a fresh message.
     fn post_thinking(
         &self,
         room: &str,
         assistant: &str,
         text: &str,
         thinking: &str,
+        tool_calls: &[crate::chat::AgentToolCall],
     ) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
         self.api
             .chat
-            .agent_message_thinking(room, &slug, &display, text, thinking)
+            .agent_message_thinking(room, &slug, &display, text, thinking, tool_calls)
             .map(|_| ())
             .map_err(|e| format!("{e:#}"))
     }
@@ -3754,21 +3755,28 @@ impl crate::tag::queue::Post for TagPost {
         text: &str,
         message: Option<&str>,
         thinking: &str,
+        tool_calls: &[crate::chat::AgentToolCall],
     ) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
         let _ = self.api.chat.agent_typing(room, &slug, &display, false);
         let Some(message) = message else {
-            return self.post_thinking(room, assistant, text, thinking);
+            return self.post_thinking(room, assistant, text, thinking, tool_calls);
         };
-        match self
-            .api
-            .chat
-            .agent_edit_thinking(room, &slug, &display, message, text, thinking)
-        {
+        match self.api.chat.agent_edit_thinking(
+            room,
+            &slug,
+            &display,
+            crate::chat::ThinkingEdit {
+                event_id: message,
+                text,
+                thinking,
+                tool_calls,
+            },
+        ) {
             // An edit that the homeserver refuses must not swallow the
             // answer: post it as its own message instead.
             Ok(()) => Ok(()),
-            Err(_) => self.post_thinking(room, assistant, text, thinking),
+            Err(_) => self.post_thinking(room, assistant, text, thinking, tool_calls),
         }
     }
 }

@@ -50,6 +50,7 @@ import profile from "./profile";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
+import sheets from "./sheets";
 import statistics from "./statistics";
 import store from "./store";
 import storeMcps from "./store-mcps";
@@ -75,6 +76,7 @@ export const MESSAGES = {
   ...home,
   ...wizard,
   ...settings,
+  ...sheets,
   ...panes,
   ...inference,
   ...widgets,

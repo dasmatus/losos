@@ -91,6 +91,7 @@ pub mod roles;
 pub mod schizo;
 pub mod sections;
 pub mod setup;
+pub mod sheets;
 pub mod signin;
 pub mod site;
 pub mod store;

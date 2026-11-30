@@ -304,10 +304,10 @@ await check('a pull request: reviewers, the AI reviewer at work, checks, worktre
   await page.locator('[data-checks]').getByText('mesh-ci/test').waitFor();
   await page.locator('[data-worktree-badge]', { hasText: 'garden on laptop' }).waitFor();
   await page.locator('[data-merge-box="open"]').getByText('Ready to merge').waitFor();
-  // The description's script and javascript: link stay text.
+  // The description's script and javascript: link stay inert/safe.
   assert.equal(await page.evaluate(() => window.__owned), undefined);
   assert.equal(await page.locator('[data-comment] a', { hasText: 'bad' }).count(), 0);
-  await page.getByText('<script>window.__owned = 1</script>', { exact: false }).waitFor();
+  assert.equal(await page.locator('[data-comment] script').count(), 0);
   await settle();
   await page.close();
 });

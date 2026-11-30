@@ -1675,6 +1675,17 @@ in
       '';
     };
 
+    # ── LosOS Sheets (modules/sheets.nix) ──────────────────────────────
+    sheets.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
+        behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
+        files under /var/lib/losos-sheets and travel as .sheets archives.
+      '';
+    };
+
     startupSound.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
