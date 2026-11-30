@@ -1072,6 +1072,101 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
     })
 }
 
+/// The body of `POST /api/people/vouch`: one signed assertion, typed so the
+/// request cannot bring in an arbitrary JSON value.
+#[derive(serde::Deserialize)]
+struct PeopleVouchInput {
+    assertion: String,
+}
+
+/// `POST /api/people/vouch`: apply a signed identity fact from a home box.
+/// The assertion carries no password; the account gets one nobody knows. The
+/// route is admin-only in `sections.json` and audited by `guarded_as`.
+async fn post_people_vouch(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    const SHAPE: &str = r#"body must be JSON: {"assertion": "signed assertion"}"#;
+    guarded_as(&api, &req, "/api/people/vouch", true, |who| {
+        if !api.people.headers {
+            return not_standalone();
+        }
+        let Ok(input) = serde_json::from_slice::<PeopleVouchInput>(&body) else {
+            return err(StatusCode::BAD_REQUEST, SHAPE);
+        };
+        let wire = input.assertion.as_str();
+        if wire.trim().is_empty() {
+            return err(StatusCode::BAD_REQUEST, SHAPE);
+        }
+        let refused = |why: crate::vouched::Refusal| {
+            let status = match why {
+                crate::vouched::Refusal::Format | crate::vouched::Refusal::Expired => {
+                    StatusCode::BAD_REQUEST
+                }
+                _ => StatusCode::FORBIDDEN,
+            };
+            err(status, why.detail())
+        };
+        let raw_keys = match std::env::var(crate::vouched::KEYS_ENV) {
+            Ok(keys) => keys,
+            Err(_) => {
+                return err(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "this box accepts no vouched issuers",
+                )
+            }
+        };
+        let keys = match crate::vouched::keys_from_json(&raw_keys) {
+            Ok(keys) => keys,
+            Err(why) => return refused(why),
+        };
+        let issuer = match crate::vouched::issuer(wire) {
+            Ok(issuer) => issuer,
+            Err(why) => return refused(why),
+        };
+        let Some(key) = keys.get(&issuer) else {
+            return err(
+                StatusCode::FORBIDDEN,
+                "this box does not accept assertions from that issuer",
+            );
+        };
+        let existing = match api.people.vouched() {
+            Ok(existing) => existing,
+            Err(e) => return error_response(e),
+        };
+        let now = crate::login::now();
+        let checked = match crate::vouched::verify_with_existing(wire, key, now, &existing) {
+            Ok(checked) => checked,
+            Err(why) => return refused(why),
+        };
+        let by = who.person().map(|p| p.name.as_str());
+        if let Err(e) = api.people.vouch(
+            &checked.name,
+            &checked.claims.display_name,
+            &checked.claims.email,
+            &checked.claims.groups,
+            checked.claims.sequence,
+            by,
+        ) {
+            return error_response(e);
+        }
+        api.moderation.note(
+            now,
+            who.audit_name(),
+            "role",
+            Some(&checked.name),
+            &role_words(&api, &checked.claims.groups),
+        );
+        HttpResponse::Ok().json(serde_json::json!({
+            "name": checked.name,
+            "issuer": issuer,
+            "groups": checked.claims.groups,
+            "sequence": checked.claims.sequence,
+        }))
+    })
+}
+
 /// The `name` in a request body.
 fn named(body: &[u8]) -> Option<(String, serde_json::Value)> {
     let doc = serde_json::from_slice::<serde_json::Value>(body).ok()?;
@@ -8097,6 +8192,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/set-password", web::post().to(post_set_password))
                 .route("/api/people", web::get().to(get_people))
                 .route("/api/people", web::post().to(post_person))
+                .route("/api/people/vouch", web::post().to(post_people_vouch))
                 .route("/api/people/access", web::post().to(post_person_access))
                 .route("/api/people/password", web::post().to(post_person_password))
                 .route("/api/people/remove", web::post().to(post_person_remove))
