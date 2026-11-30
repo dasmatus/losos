@@ -38,6 +38,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use serde_json::{json, Value};
 
 /// How long a token's owner is remembered. A token never changes owner, so
@@ -71,6 +72,31 @@ pub struct RepoRoom {
 pub struct Notice {
     pub text: String,
     pub html: String,
+}
+
+/// One tool call that an agent turn already finished. Only completed calls
+/// reach the chat: the wire field carries `{ id, name, arguments }`, and the
+/// absence of the field means there were none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AgentToolCall {
+    /// The model's id for the call, used as a trace's secondary text.
+    pub id: String,
+    /// The tool that was called.
+    pub name: String,
+    /// The arguments exactly as the model wrote them, shown as code.
+    pub arguments: String,
+}
+
+/// The replacement and traces of an edited agent message.
+pub struct ThinkingEdit<'a> {
+    /// The event the edit replaces.
+    pub event_id: &'a str,
+    /// The answer shown in the edited message.
+    pub text: &'a str,
+    /// The model's reasoning, when there is any.
+    pub thinking: &'a str,
+    /// Calls already finished in this turn.
+    pub tool_calls: &'a [AgentToolCall],
 }
 
 /// What a person is called in chat: their display name, or their name.
@@ -914,9 +940,10 @@ impl Chat {
     }
 
     /// Post an agent message carrying a **thinking trace**: the answer in
-    /// `body`, the model's reasoning in `org.losos.thinking`, rendered by
-    /// the chat as a collapsible trace distinct from the final answer.
-    /// `m.notice`, same as [`Self::agent_message`]; keyless; nothing extra.
+    /// `body`, the model's reasoning in `org.losos.thinking`, and any
+    /// completed calls in `org.losos.tool_calls`. Both are rendered by the
+    /// chat as collapsible traces distinct from the final answer. `m.notice`,
+    /// same as [`Self::agent_message`]; keyless; nothing extra.
     pub fn agent_message_thinking(
         &self,
         room: &str,
@@ -924,6 +951,7 @@ impl Chat {
         display: &str,
         text: &str,
         thinking: &str,
+        tool_calls: &[AgentToolCall],
     ) -> Result<String, ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
@@ -943,6 +971,9 @@ impl Chat {
         });
         if !thinking.trim().is_empty() {
             content["org.losos.thinking"] = json!(thinking);
+        }
+        if !tool_calls.is_empty() {
+            content["org.losos.tool_calls"] = json!(tool_calls);
         }
         let sent = inner.homeserver.call(
             "PUT",
@@ -972,17 +1003,22 @@ impl Chat {
     }
 
     /// [`Self::agent_edit`] that also carries a **thinking trace** in
-    /// `org.losos.thinking` (both top-level and inside `m.new_content`),
-    /// preserving the single edited status line; empty thinking omits it.
+    /// `org.losos.thinking` and completed calls in `org.losos.tool_calls`
+    /// (both top-level and inside `m.new_content`), preserving the single
+    /// edited status line; empty traces omit their fields.
     pub fn agent_edit_thinking(
         &self,
         room: &str,
         agent_localpart: &str,
         display: &str,
-        event_id: &str,
-        text: &str,
-        thinking: &str,
+        edit: ThinkingEdit<'_>,
     ) -> Result<(), ChatError> {
+        let ThinkingEdit {
+            event_id,
+            text,
+            thinking,
+            tool_calls,
+        } = edit;
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let agent = self.account(&token, agent_localpart, display)?;
@@ -1005,6 +1041,13 @@ impl Chat {
         if !thinking.trim().is_empty() {
             new_content["org.losos.thinking"] = json!(thinking);
             top["org.losos.thinking"] = json!(thinking);
+        }
+        if !tool_calls.is_empty() {
+            let calls = json!(tool_calls);
+            new_content["org.losos.tool_calls"] = calls.clone();
+            top["org.losos.tool_calls"] = calls;
+        }
+        if !thinking.trim().is_empty() || !tool_calls.is_empty() {
             top["m.new_content"] = new_content;
         }
         let sent = inner.homeserver.call(
@@ -1729,6 +1772,109 @@ mod tests {
             sent["body"]["m.relates_to"],
             json!({ "rel_type": "m.replace", "event_id": "$line" })
         );
+    }
+
+    #[test]
+    fn an_agent_message_carries_completed_tool_calls() {
+        let r = rig();
+        let calls = vec![AgentToolCall {
+            id: "call-1".into(),
+            name: "search_cloud".into(),
+            arguments: r#"{"path":"Documents/Holiday","query":"ferry"}"#.into(),
+        }];
+        r.chat
+            .agent_message_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                "answer",
+                "looked it up",
+                &calls,
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("a notice");
+        assert_eq!(sent["body"]["body"], "answer");
+        assert_eq!(sent["body"]["org.losos.thinking"], "looked it up");
+        assert_eq!(
+            sent["body"]["org.losos.tool_calls"],
+            json!([{
+                "id": "call-1",
+                "name": "search_cloud",
+                "arguments": r#"{"path":"Documents/Holiday","query":"ferry"}"#
+            }])
+        );
+    }
+
+    #[test]
+    fn an_agent_edit_carries_completed_tool_calls_in_both_contents() {
+        let r = rig();
+        let calls = vec![AgentToolCall {
+            id: "call-2".into(),
+            name: "read_room".into(),
+            arguments: r#"{"room":"Holiday","message":"$q"}"#.into(),
+        }];
+        r.chat
+            .agent_edit_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                ThinkingEdit {
+                    event_id: "$line",
+                    text: "answer",
+                    thinking: "looked it up",
+                    tool_calls: &calls,
+                },
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("an edit");
+        let expected = json!([{
+            "id": "call-2",
+            "name": "read_room",
+            "arguments": r#"{"room":"Holiday","message":"$q"}"#
+        }]);
+        assert_eq!(sent["body"]["org.losos.tool_calls"], expected);
+        assert_eq!(
+            sent["body"]["m.new_content"]["org.losos.tool_calls"],
+            expected
+        );
+        assert_eq!(sent["body"]["body"], "* answer");
+        assert_eq!(sent["body"]["m.new_content"]["body"], "answer");
+    }
+
+    #[test]
+    fn no_tool_calls_leave_the_field_off_the_wire() {
+        let r = rig();
+        r.chat
+            .agent_message_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                "answer",
+                "",
+                &[],
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("a notice");
+        assert!(sent["body"].get("org.losos.tool_calls").is_none());
+        assert!(sent["body"].get("org.losos.thinking").is_none());
     }
 
     #[test]

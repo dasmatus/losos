@@ -748,17 +748,6 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.9em;
 }
-.dg-md pre {
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--sunk);
-  padding: 0.5em 0.7em;
-  white-space: pre-wrap;
-}
-.dg-md pre code {
-  background: none;
-  padding: 0;
-}
 .dg-md blockquote {
   border-left: 3px solid var(--line);
   padding-left: 0.7em;

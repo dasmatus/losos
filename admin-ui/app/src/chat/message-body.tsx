@@ -1,9 +1,29 @@
 import * as React from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { CloudSavingDone01Icon, CloudUploadIcon, Download01Icon, File01Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
+import { BrainIcon, CloudSavingDone01Icon, CloudUploadIcon, Download01Icon, File01Icon, SquareLock01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import { EventType, type MatrixClient, type MatrixEvent } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { HiddenPicture, NudityGuard } from "@/components/hidden-picture";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
+import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import { valid as validBlurHash } from "@/lib/blurhash";
 import { useT } from "@/lib/i18n-react";
 import { trustSender, useRevealed, useSenderShown } from "@/lib/pictures";
@@ -62,6 +82,32 @@ export function infoOf(content: Record<string, unknown>): { mimetype: string; si
   if (typeof info["w"] === "number") out.w = info["w"];
   if (typeof info["h"] === "number") out.h = info["h"];
   if (typeof info["duration"] === "number") out.duration = info["duration"];
+  return out;
+}
+
+/* A tool call that the agent has already finished. The Matrix field is
+ * additive: an old event has no field at all, and a malformed one yields no
+ * rows. Nothing here invents a running, pending or failed step. */
+interface CompletedToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+function toolCallsOf(content: Record<string, unknown>): CompletedToolCall[] {
+  const raw = content["org.losos.tool_calls"];
+  if (!Array.isArray(raw)) return [];
+  const out: CompletedToolCall[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const call = item as Record<string, unknown>;
+    if (typeof call.name !== "string" || call.name.trim() === "" || typeof call.arguments !== "string") continue;
+    out.push({
+      id: typeof call.id === "string" ? call.id : "",
+      name: call.name,
+      arguments: call.arguments,
+    });
+  }
   return out;
 }
 
@@ -238,6 +284,63 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
   );
 }
 
+/* The model's reasoning, in the same Trace group as its tool calls. The
+ * title says what the row is; the icon is decorative (TraceIcon hides it). */
+function ThinkingTrace({ thinking }: { thinking: string }) {
+  const t = useT();
+  return (
+    <TraceCollapsible>
+      <TraceCollapsibleTrigger>
+        <TraceLine>
+          <TraceIcon>
+            <HugeiconsIcon icon={BrainIcon} />
+          </TraceIcon>
+          <TraceTitle>{t("chat.thinking.trace")}</TraceTitle>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <p className="whitespace-pre-wrap break-words leading-relaxed">{thinking}</p>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
+}
+
+/* One finished tool call. The line says what happened, the id is secondary
+ * text, and the arguments are the small, wrapping, height-capped code block
+ * shadcn recommends for Trace output. */
+function ToolCallTrace({ call }: { call: CompletedToolCall }) {
+  const t = useT();
+  const lines = useHighlightedCode(call.arguments, "json");
+  return (
+    <TraceCollapsible>
+      <TraceCollapsibleTrigger>
+        <TraceLine>
+          <TraceIcon>
+            <HugeiconsIcon icon={Wrench01Icon} />
+          </TraceIcon>
+          <TraceTitle>{t("chat.toolCall.called", { name: call.name })}</TraceTitle>
+          {call.id !== "" ? <TraceDescription>{call.id}</TraceDescription> : null}
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <CodeBlock size="sm">
+          <CodeBlockHeader>
+            <CodeBlockTitle>{t("chat.toolCall.arguments")}</CodeBlockTitle>
+            <CodeBlockActions>
+              <CodeBlockCopyButton value={call.arguments} />
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent wrap className="max-h-64">
+            {lines.map((line, index) => (
+              <CodeBlockLine key={index}>{line}</CodeBlockLine>
+            ))}
+          </CodeBlockContent>
+        </CodeBlock>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
+}
+
 export interface BodyProps {
   client: MatrixClient;
   event: MatrixEvent;
@@ -265,60 +368,62 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
   const msgtype = content["msgtype"];
   const body = typeof content["body"] === "string" ? content["body"] : "";
   const thinking = typeof content["org.losos.thinking"] === "string" ? content["org.losos.thinking"] : "";
-  // Thinking trace: a collapsible trace distinct from the final answer,
-  // preserving the message's own body/status line.
-  const answer =
-    thinking !== "" ? (
-      <div>
-        <details className="mb-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-[12.5px] text-muted">
-          <summary className="cursor-pointer select-none text-muted-foreground">{t("chat.thinking.trace")}</summary>
-          <div className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-muted">{thinking}</div>
-        </details>
-        <RichText text={body} me={me} />
-      </div>
+  const toolCalls = toolCallsOf(content);
+  // Traces sit above the answer in their own group. The message's body and
+  // its status line stay exactly what they were before traces existed.
+  const trace =
+    thinking.trim() !== "" || toolCalls.length > 0 ? (
+      <Trace className="mb-1.5">
+        {thinking.trim() !== "" ? <ThinkingTrace thinking={thinking} /> : null}
+        {toolCalls.map((call, index) => (
+          <ToolCallTrace key={`${call.id}-${index}`} call={call} />
+        ))}
+      </Trace>
     ) : null;
-  if (answer !== null) return answer;
-  switch (msgtype) {
-    case "m.image":
-      return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
-    case "m.video":
-      return <Playable client={client} content={content} video />;
-    case "m.audio":
-      return <Playable client={client} content={content} video={false} />;
-    case "m.file":
-      return <FileCard client={client} event={event} content={content} />;
-    case "m.emote":
-      return (
-        <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap italic">
-          * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} />
-        </p>
-      );
-    case "m.notice":
-      return (
-        <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap text-muted">
-          <RichText text={body} me={me} />
-        </p>
-      );
-    case "m.location": {
-      const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
-      const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);
-      const href = lat !== undefined && lon !== undefined ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}` : null;
-      return (
-        <p className="text-[14.5px]">
-          {t("chat.message.location")}{" "}
-          {href !== null && (
-            <a href={href} target="_blank" rel="noreferrer noopener" className="text-accent underline">
-              {lat}, {lon}
-            </a>
-          )}
-        </p>
-      );
+  const answer = (() => {
+    switch (msgtype) {
+      case "m.image":
+        return <Picture client={client} event={event} content={content} me={me} onOpen={onOpenImage} />;
+      case "m.video":
+        return <Playable client={client} content={content} video />;
+      case "m.audio":
+        return <Playable client={client} content={content} video={false} />;
+      case "m.file":
+        return <FileCard client={client} event={event} content={content} />;
+      case "m.emote":
+        return (
+          <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap italic">
+            * {event.sender?.name ?? event.getSender()} <RichText text={body} me={me} />
+          </p>
+        );
+      case "m.notice":
+        return (
+          <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap text-muted">
+            <RichText text={body} me={me} />
+          </p>
+        );
+      case "m.location": {
+        const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
+        const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);
+        const href = lat !== undefined && lon !== undefined ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}` : null;
+        return (
+          <p className="text-[14.5px]">
+            {t("chat.message.location")}{" "}
+            {href !== null && (
+              <a href={href} target="_blank" rel="noreferrer noopener" className="text-accent underline">
+                {lat}, {lon}
+              </a>
+            )}
+          </p>
+        );
+      }
+      default:
+        return (
+          <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap">
+            <RichText text={body} me={me} />
+          </p>
+        );
     }
-    default:
-      return (
-        <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap">
-          <RichText text={body} me={me} />
-        </p>
-      );
-  }
+  })();
+  return trace !== null ? <div>{trace}{answer}</div> : answer;
 }

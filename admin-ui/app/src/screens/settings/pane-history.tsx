@@ -4,6 +4,13 @@ import { Alert02Icon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getConfig,
@@ -162,9 +169,14 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
           {cloneAddress !== null && (
             <StackRow last>
               <p className="text-sm leading-snug text-ink">{t("history.repo.clone")}</p>
-              <code className="numeric block rounded-control bg-sunk px-2.5 py-1.5 text-[12.5px] break-all select-all">
-                {cloneAddress}
-              </code>
+              <CodeBlock size="sm" className="w-full">
+                <CodeBlockHeader>
+                  <CodeBlockActions>
+                    <CodeBlockCopyButton value={cloneAddress} />
+                  </CodeBlockActions>
+                </CodeBlockHeader>
+                <CodeBlockContent wrap>{cloneAddress}</CodeBlockContent>
+              </CodeBlock>
             </StackRow>
           )}
         </Group>
