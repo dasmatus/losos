@@ -3,6 +3,7 @@ import { Toaster as StatusStack } from "./sonner";
 import { Confirmations } from "./toaster";
 import { confirm, dismissAllConfirmations, type ToastAction } from "./use-toast";
 import type { HandbookEntry } from "@/lib/handbook";
+import { recordNotification, type NotificationSource } from "@/lib/notification-center";
 
 /* Status updates and confirmations, in the shape of a macOS notification.
  *
@@ -31,13 +32,20 @@ import type { HandbookEntry } from "@/lib/handbook";
  * An error names its handbook page (`help`, lib/handbook.ts) and the toast
  * carries a "What to do" link to it; `index` when no page fits. Every
  * toast.error() call passes one, so no refusal leaves the owner with only
- * the box's sentence. */
+ * the box's sentence.
+ *
+ * Both kinds are recorded in the notification centre (lib/notification-center.ts)
+ * as they are raised, so the history at the bell outlives the corner. With Do
+ * not disturb on, the record is still made but marked queued and neither
+ * stack is called: this file is the one switch that decides both. */
 
 export interface StatusOptions {
   /** A stable name, so a later status replaces it and a confirmation can settle it. */
   id?: string;
   /** How long it stays, in milliseconds; Infinity until settled or dismissed. */
   duration?: number;
+  /** Who the notification centre credits with this event; "system" by default. */
+  source?: NotificationSource;
 }
 
 export interface ConfirmOptions {
@@ -47,6 +55,8 @@ export interface ConfirmOptions {
   settles?: string;
   /** A button on it, for the one thing to do next. */
   action?: ToastAction;
+  /** Who the notification centre credits with this event; "system" by default. */
+  source?: NotificationSource;
 }
 
 export interface ErrorOptions extends ConfirmOptions {
@@ -67,6 +77,10 @@ export const CONFIRM_MS: Record<ConfirmTone, number> = {
 };
 
 function status(title: string, description?: string, options: StatusOptions = {}): string | number {
+  /* Every event is kept, even while Do not disturb holds the corner: the
+   * `queued` answer says no toast was raised for this one. */
+  const recorded = recordNotification({ title, description, source: options.source, tone: "info" });
+  if (recorded.queued) return `queued-${recorded.id}`;
   return sonner.info(title, {
     ...(options.id !== undefined ? { id: options.id } : {}),
     duration: options.duration ?? STATUS_MS,
@@ -80,7 +94,16 @@ function settle(
   description?: string,
   options: ConfirmOptions & { help?: HandbookEntry } = {},
 ): string {
+  const recorded = recordNotification({
+    title,
+    description,
+    source: options.source,
+    tone: tone === "error" ? "error" : "success",
+  });
+  // An outcome still replaces the status that announced it, even when the
+  // outcome itself is held back by Do not disturb.
   if (options.settles !== undefined) sonner.dismiss(options.settles);
+  if (recorded.queued) return `queued-${recorded.id}`;
   return confirm({
     tone,
     title,

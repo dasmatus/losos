@@ -31,6 +31,7 @@ import {
 } from "@/lib/api";
 import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
+import { recordNotification } from "@/lib/notification-center";
 
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
@@ -170,12 +171,22 @@ export function AskAiDialog({
           ask = await getAssistantAsk(ask.id, { signal });
           setRun({ state: "answering", ask });
         }
+        // The answer is worth keeping after this dialog closes. A record,
+        // never a toast: the model's words are already on screen here.
+        if (ask.state === "done") {
+          recordNotification({
+            title: t("notifications.assistant.answer"),
+            description: material[0]?.title ?? q,
+            source: "assistant",
+            tone: "success",
+          });
+        }
       } catch (error) {
         if (signal.aborted) return;
         setRun({ state: "error", message: error instanceof Error ? error.message : "" });
       }
     },
-    [sources, lang],
+    [sources, lang, t],
   );
 
   // Opening with a preset question asks it at once; closing stops waiting.

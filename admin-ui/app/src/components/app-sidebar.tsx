@@ -32,6 +32,7 @@ import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -566,7 +567,10 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
-          <ShellPersonMenu />
+          <div className="flex items-center gap-1">
+            <ShellPersonMenu />
+            <NotificationBell />
+          </div>
         </SidebarFooter>
       </Sidebar>
       <PinsDialog open={editing} onOpenChange={setEditing} />
