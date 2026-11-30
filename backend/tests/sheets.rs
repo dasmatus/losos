@@ -3,6 +3,7 @@
 //! (doCheck is off); `cargo test --manifest-path backend/Cargo.toml` does.
 
 use losos_ctl::sheets::{archive, excel, store, store::FieldKind, store::Store};
+use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{Cursor, Write};
@@ -368,6 +369,23 @@ fn sheets_round_trip_keeps_data_and_mdx() {
 }
 
 #[test]
+fn create_workbook_creates_cell_styles_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Schema").unwrap();
+    // Deliberately no Store::open: that also creates cell_styles, which would
+    // hide a missing CREATE TABLE in create_workbook itself.
+    let conn = Connection::open(dir.path().join(format!("{}.db", book.id))).unwrap();
+    let count: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'cell_styles'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[test]
 fn styles_and_sheet_management_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Format").unwrap();
@@ -451,6 +469,94 @@ fn styles_and_sheet_management_round_trip() {
             ["bold"],
         json!(true)
     );
+}
+
+#[test]
+fn null_style_clears_a_cell_style() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Clear").unwrap();
+    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let sheet = s.create_sheet("Data").unwrap();
+    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+    s.set_styles(
+        &sheet.id,
+        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "bold": true } }] }),
+    )
+    .unwrap();
+    assert_eq!(
+        s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]["style"]["bold"],
+        json!(true)
+    );
+
+    s.set_styles(
+        &sheet.id,
+        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": null }] }),
+    )
+    .unwrap();
+    assert!(s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]
+        .get("style")
+        .is_none());
+}
+
+#[test]
+fn style_batch_is_atomic() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Atomic").unwrap();
+    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let sheet = s.create_sheet("Data").unwrap();
+    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let note = s.add_field(&sheet.id, "Note", FieldKind::Text).unwrap();
+    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+    s.set_cell(&sheet.id, 2, &note.id, &json!("kept")).unwrap();
+    s.set_styles(
+        &sheet.id,
+        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "bold": true } }] }),
+    )
+    .unwrap();
+
+    // The first change is valid and would overwrite the existing style; the
+    // second is rejected. Neither may be written.
+    assert!(s
+        .set_styles(
+            &sheet.id,
+            &json!({ "changes": [
+                { "row": 2, "field": qty.id, "style": { "bold": false } },
+                { "row": 2, "field": note.id, "style": { "numberFormat": "bogus" } },
+            ] }),
+        )
+        .is_err());
+    let rows = s.rows(&sheet.id).unwrap();
+    assert_eq!(rows[0]["cells"][&qty.column]["style"]["bold"], json!(true));
+    assert!(rows[0]["cells"][&note.column].get("style").is_none());
+}
+
+#[test]
+fn style_allowlist_rejects_unknown_and_out_of_range_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let book = store::create_workbook(dir.path(), "Bounds").unwrap();
+    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let sheet = s.create_sheet("Data").unwrap();
+    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+
+    for style in [
+        json!({ "css": "color:red" }),           // unknown property
+        json!({ "numberFormat": "scientific" }), // not in the allowlist
+        json!({ "color": "#b42318ffffff" }),     // longer than #rrggbb
+    ] {
+        assert!(
+            s.set_styles(
+                &sheet.id,
+                &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+            )
+            .is_err(),
+            "style was accepted: {style}"
+        );
+    }
+    assert!(s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]
+        .get("style")
+        .is_none());
 }
 
 #[test]
