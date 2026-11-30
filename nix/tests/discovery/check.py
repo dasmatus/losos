@@ -18,6 +18,7 @@ uses:
               in its place, which still opens
 
 Every step prints what it saw; the first that fails ends the run non-zero.
+A boot whose guest never starts is booted again before the run gives up.
 
     python3 check.py --os linux|macos|windows --box DIR --netdev ARGS [--kvm]
 """
@@ -51,6 +52,19 @@ WORK = Path(tempfile.mkdtemp(prefix="losos-discovery-"))
 
 class NoDavClient(Exception):
     """The computer has no WebDAV file system to mount the address with."""
+
+
+class BootTimeout(Exception):
+    """The box did not come up far enough to answer on its serial port."""
+
+
+# A boot that comes up takes a few minutes under TCG and seconds under KVM.
+# One that has not answered in a quarter of an hour is not slow, it never
+# started: on the macOS runner QEMU has stayed alive with the console open and
+# the guest silent for the whole half hour it was given. Boot it again rather
+# than spend the lane on it.
+BOOT_ATTEMPTS = 3
+BOOT_TIMEOUT = 900
 
 
 def say(msg):
@@ -105,10 +119,15 @@ class Serial:
     def read(self):
         try:
             chunk = self.sock.recv(65536)
-            self.buf += chunk
-            return chunk
         except socket.timeout:
             return b""
+        except OSError as e:
+            raise BootTimeout(f"the box's serial port closed: {e}") from e
+        if not chunk:
+            # QEMU closed the console (it exited); nothing more will arrive.
+            raise BootTimeout("the box's serial port closed: QEMU is gone")
+        self.buf += chunk
+        return chunk
 
     def sh(self, cmd, timeout=600):
         """Runs cmd as root on the box and returns its output."""
@@ -119,23 +138,39 @@ class Serial:
         end = time.time() + timeout
         pat = re.compile(rf"{tag}B\r?\n([A-Za-z0-9+/=\r\n]*)\r?\n{tag}E (\d+)".encode())
         while time.time() < end:
-            self.read()
+            try:
+                self.read()
+            except BootTimeout as e:
+                raise SystemExit(f"lost the box while running {cmd!r}: {e}") from e
             m = pat.search(self.buf)
             if m:
                 return base64.b64decode(m.group(1).replace(b"\r", b"").replace(b"\n", b"")).decode(errors="replace")
         raise SystemExit(f"timed out on the box: {cmd}")
 
-    def wait_shell(self, timeout=1800):
-        def ready():
-            self.sock.sendall(b"\n")
+    def wait_shell(self, timeout=BOOT_TIMEOUT):
+        end = time.time() + timeout
+        while True:
+            try:
+                self.sock.sendall(b"\n")
+            except OSError as e:
+                raise BootTimeout(f"the box's serial port is gone: {e}") from e
             time.sleep(2)
             self.read()
-            return b"root@" in self.buf
+            if b"root@" in self.buf:
+                say("ok: root shell on the box's serial port")
+                return
+            if time.time() >= end:
+                # Where the boot stopped is the one thing a red leg needs and
+                # the runner's own log does not carry: the console is a TCP
+                # port, not QEMU's stderr.
+                console = self.buf.decode(errors="replace").strip()
+                raise BootTimeout(
+                    f"no root shell on the box's serial port after {timeout} s; "
+                    + (f"the console last said:\n{console[-2000:]}" if console else "the console said nothing")
+                )
 
-        until("root shell on the box's serial port", ready, timeout=timeout, every=10)
 
-
-def boot(args):
+def boot(args, attempt=1):
     box = Path(args.box)
     cmdline = (box / "cmdline").read_text().strip()
     accel = "kvm" if args.kvm else "tcg,thread=multi"
@@ -156,9 +191,52 @@ def boot(args):
     ]
     if args.sudo:
         cmd = ["sudo"] + cmd
-    say("booting the box: " + " ".join(cmd))
-    log = open(WORK / "qemu.log", "w")
+    say(f"booting the box (boot {attempt}): " + " ".join(cmd))
+    # Appended: the artifact keeps every boot's errors, not just the last's.
+    log = open(WORK / "qemu.log", "a")
+    if attempt > 1:
+        log.write(f"\n--- boot {attempt} ---\n")
+        log.flush()
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+
+
+def stop(qemu):
+    qemu.terminate()
+    try:
+        qemu.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        qemu.kill()
+        qemu.wait()
+
+
+def boot_until_shell(args, client, attempts=BOOT_ATTEMPTS, timeout=BOOT_TIMEOUT):
+    """Boots the box and hands back (QEMU, Shell) once its root shell answers.
+
+    A boot that never starts costs a boot, not the lane: QEMU has been left
+    alive with the console open and the guest silent, on a runner whose
+    virtualisation was not going to come up that time, while the next boot was
+    fine. The console's tail goes in the reason, so a run that gives up says
+    where the box stopped.
+    """
+    problem = None
+    for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            # The console's port is the previous boot's; let it go first.
+            time.sleep(5)
+        qemu = boot(args, attempt)
+        serial = None
+        try:
+            until("the link to the box is up", client.link_up, timeout=300)
+            serial = Serial()
+            serial.wait_shell(timeout=timeout)
+            return qemu, serial
+        except (BootTimeout, SystemExit) as e:
+            problem = e
+            say(f"the box did not come up on boot {attempt} of {attempts}: {e}")
+            if serial is not None:
+                serial.sock.close()
+            stop(qemu)
+    raise SystemExit(f"the box's root shell never answered in {attempts} boots: {problem}")
 
 
 def https_ctx(ca):
@@ -482,11 +560,9 @@ def main():
     client = {"linux": Linux, "macos": MacOS, "windows": Windows}[args.os]()
     say(f"{platform.platform()}, work in {WORK}")
 
-    qemu = boot(args)
+    qemu = None
     try:
-        until("the link to the box is up", client.link_up, timeout=300)
-        serial = Serial()
-        serial.wait_shell()
+        qemu, serial = boot_until_shell(args, client)
         until(
             "nginx, lososd, LosOS Cloud, Samba and wsdd running",
             lambda: serial.sh("systemctl is-active nginx lososd losos-cloud samba-smbd samba-wsdd").split().count("active") == 5,
@@ -571,11 +647,8 @@ def main():
         say("WebDAV still opens with the share off")
         say("all good")
     finally:
-        qemu.terminate()
-        try:
-            qemu.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            qemu.kill()
+        if qemu is not None:
+            stop(qemu)
         print((WORK / "qemu.log").read_text()[-4000:])
 
 
