@@ -65,6 +65,7 @@ ENTRIES = [
     ("losos-lab-virt", f"packages.{SYSTEM}.losos-lab-virt.{CARGO}", [], ["admin-ui/lab/virt-rpc/Cargo.lock"]),
     ("losos-lab-render", f"packages.{SYSTEM}.losos-lab-render.{CARGO}", [], ["admin-ui/lab/render/Cargo.lock"]),
     ("losos-mdx-wasm", f"packages.{SYSTEM}.losos-mdx-wasm.{CARGO}", [], ["backend/mdx/Cargo.lock"]),
+    ("losos-sheets-wasm", f"packages.{SYSTEM}.losos-sheets-wasm.{CARGO}", [], ["backend/sheets-core/Cargo.lock"]),
     ("losos-admin-ui", f"packages.{SYSTEM}.losos-admin-ui.{BUN}", [], ["admin-ui/app/bun.lock"]),
     (
         "losos-handbook",

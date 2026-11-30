@@ -90,8 +90,9 @@
     in
     {
       # Flake packages: losos-ctl (the Rust lososd daemon + losos-ctl facade),
-      # losos-registrar (the master-proxy edge) and losos-admin-ui (the static
-      # admin SPA). See nix/packages.nix.
+      # losos-registrar (the master-proxy edge), losos-admin-ui (the static
+      # admin SPA) and the pinned wasm packages the pages import. See
+      # nix/packages.nix.
       packages.${system} =
         import ./nix/packages.nix {
           inherit pkgs version;
@@ -566,6 +567,8 @@
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
             ./modules/office.nix
+            # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
+            ./modules/sheets.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
             # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
@@ -901,6 +904,20 @@
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
         # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
+        # Not a VM: the Sheets module's service, socket and nginx route
+        # (nix/tests/sheets.nix).
+        losos-sheets = import ./nix/tests/sheets.nix {
+          inherit pkgs;
+          inherit (nixpkgs) lib;
+          inherit (self.nixosConfigurations.install) config;
+        };
+        # Not a VM: the browser package of the Sheets formula engine, loaded
+        # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
+        losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
+          inherit pkgs;
+          sheetsWasm = self.packages.${system}.losos-sheets-wasm;
+          mdxWasm = self.packages.${system}.losos-mdx-wasm;
+        };
         # Legacy Office files become native .paper/.slides through prepare and
         # create, with no Collabora backend (nix/tests/office-import.nix).
         losos-office-import = import ./nix/tests/office-import.nix { inherit pkgs; };

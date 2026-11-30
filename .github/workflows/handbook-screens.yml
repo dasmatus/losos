@@ -97,6 +97,7 @@ jobs:
           bun run lab:core
           bun run lab:virt
           bun run mdx
+          bun run sheets
           # render is large and only needed for the Lab page; stub it for
           # screens. The build typechecks now, and tsc reads the stub's .d.ts
           # (not its .js), so the stand-in keeps the surfaces the page imports:

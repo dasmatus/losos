@@ -76,6 +76,7 @@ let
   appDirs = [
     "/var/lib/losos-cloud"
     "/var/lib/losos-git"
+    "/var/lib/losos-sheets"
   ];
   # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
   # file is copied with SQLite's own backup into the staging folder, and the
@@ -267,6 +268,17 @@ let
         sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
       fi
 
+      # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
+      # too, one file per workbook, so each gets SQLite's own consistent copy.
+      if [ -d /var/lib/losos-sheets ]; then
+        echo "backup: copying LosOS Sheets' workbooks"
+        mkdir -p "$stage/sheets"
+        for db in /var/lib/losos-sheets/*.db; do
+          [ -f "$db" ] || continue
+          sqlite3 "$db" ".backup '$stage/sheets/$(basename "$db")'"
+        done
+      fi
+
       if [ -f /etc/nixos/modules/overrides.nix ]; then
         cp /etc/nixos/modules/overrides.nix "$stage/settings/overrides.nix"
       fi
@@ -315,6 +327,8 @@ let
       summary=$(restic "''${s3opts[@]}" backup --json --quiet --tag losos \
         --exclude '${cloudDb}' --exclude '${cloudDb}-wal' --exclude '${cloudDb}-shm' \
         --exclude '/var/lib/losos-cloud/.previews' --exclude '/var/lib/losos-cloud/*/uploads' \
+        --exclude '/var/lib/losos-sheets/*.db' --exclude '/var/lib/losos-sheets/*.db-wal' \
+        --exclude '/var/lib/losos-sheets/*.db-shm' \
         "''${paths[@]}" | jq -c 'select(.message_type == "summary")')
       close_domains
       rm -rf "$stage"
@@ -375,7 +389,7 @@ let
       staged="$out$dir/stage"
 
       echo "restore: stopping the apps"
-      for unit in losos-cloud.service losos-git.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
+      for unit in losos-cloud.service losos-git.service losos-sheets.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
         if systemctl is-active --quiet "$unit"; then
           systemctl stop "$unit" || true
           stopped+=("$unit")
@@ -407,6 +421,18 @@ let
         rm -f ${gitDb}-wal ${gitDb}-shm
         # losos-git's uid and gid (modules/git.nix).
         install -m 0600 -o 1003 -g 1003 "$staged/git/git.db" ${gitDb}
+      fi
+
+      if [ -d "$staged/sheets" ]; then
+        echo "restore: putting back LosOS Sheets' workbooks"
+        mkdir -p /var/lib/losos-sheets
+        rm -f /var/lib/losos-sheets/*.db-wal /var/lib/losos-sheets/*.db-shm
+        for db in "$staged"/sheets/*.db; do
+          [ -f "$db" ] || continue
+          name=$(basename "$db")
+          install -m 0600 "$db" "/var/lib/losos-sheets/$name"
+          chown --reference=/var/lib/losos-sheets "/var/lib/losos-sheets/$name"
+        done
       fi
 
       # A backup from before LosOS Git holds Forgejo's folder and database
@@ -511,6 +537,8 @@ let
     # What a box's Nextcloud left behind once LosOS Cloud took its files in.
     "/persist/var/lib/nextcloud"
     "/persist/var/lib/losos-git"
+    # LosOS Sheets' workbooks (modules/sheets.nix).
+    "/persist/var/lib/losos-sheets"
     # What LosOS Git's import leaves of Forgejo on an upgraded box
     # (modules/git.nix keeps it). Without it the old owner's database and
     # attachments outlive the reset, and the import runs again next boot.
