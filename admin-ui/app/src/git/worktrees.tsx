@@ -175,7 +175,7 @@ function HowTo({ repo }: { repo: Repo }) {
         <CodeBlockHeader>
           <CodeBlockTitle>shell</CodeBlockTitle>
           <CodeBlockActions>
-            <CodeBlockCopyButton value={commands} />
+            <CodeBlockCopyButton value={commands} size="icon-xs" className="[&_svg]:size-3.5" />
           </CodeBlockActions>
         </CodeBlockHeader>
         <CodeBlockContent className="font-mono text-[12.5px] leading-snug">{commands}</CodeBlockContent>

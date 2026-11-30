@@ -29,7 +29,7 @@ function Address({ label, value }: { label: string; value: string }) {
       <CodeBlock size="sm" className="w-full">
         <CodeBlockHeader>
           <CodeBlockActions>
-            <CodeBlockCopyButton value={value} />
+            <CodeBlockCopyButton value={value} className="size-5 [&_svg]:size-3.5" />
           </CodeBlockActions>
         </CodeBlockHeader>
         <CodeBlockContent wrap>{value}</CodeBlockContent>

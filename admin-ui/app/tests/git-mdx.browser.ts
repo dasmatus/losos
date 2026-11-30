@@ -256,7 +256,22 @@ await check('Git Markdown renders fences as CodeBlock, suggestions, safe tables,
   assert.equal(await codeBlock.getAttribute('data-slot'), 'code-block');
   assert.equal(await codeBlock.getAttribute('data-size'), 'sm');
   assert.equal(await codeBlock.locator('[data-slot="code-block-title"]').textContent(), 'ts');
-  assert.equal(await codeBlock.locator('[data-slot="code-block-copy-button"]').count(), 1);
+  const copyButton = codeBlock.locator('[data-slot="code-block-copy-button"]');
+  assert.equal(await copyButton.count(), 1);
+  // An sm CodeBlock keeps the icon-xs hit target (24px, no padding) and scales
+  // the icon down to the sm token (14px), not the 24px Hugeicons default.
+  const copySize = await copyButton.evaluate((el) => {
+    const button = getComputedStyle(el);
+    const icon = el.querySelector('svg');
+    const svg = icon === null ? null : getComputedStyle(icon);
+    return {
+      width: button.width, height: button.height, padding: button.padding,
+      iconWidth: svg?.width ?? null, iconHeight: svg?.height ?? null,
+    };
+  });
+  assert.deepEqual(copySize, {
+    width: '24px', height: '24px', padding: '0px', iconWidth: '14px', iconHeight: '14px',
+  });
   assert.equal(await codeBlock.locator('[data-slot="code-block-content"]').count(), 1);
 
   const suggestion = body.locator('[data-suggestion]');

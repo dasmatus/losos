@@ -549,7 +549,7 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
         <CodeBlock size="sm">
           <CodeBlockHeader>
             <CodeBlockActions>
-              <CodeBlockCopyButton value={command} />
+              <CodeBlockCopyButton value={command} className="size-5 [&_svg]:size-3.5" />
             </CodeBlockActions>
           </CodeBlockHeader>
           <CodeBlockContent data-testid="access-created-command">{command}</CodeBlockContent>

@@ -10,7 +10,7 @@
  * route of its own.
  */
 
-import type { Route } from 'playwright';
+import type { Locator, Route } from 'playwright';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -95,6 +95,28 @@ const onlyCounterStyles = async (page: import('playwright').Page) => {
   const found = await inlineStyles(page);
   assert.ok(found.every((style) => /^counter-reset:\s*line\s*-?\d+;?$/.test(style)), JSON.stringify(found));
 };
+
+/* A `size="sm"` block uses 12px text. Its copy affordance must be one line
+ * high, with the glyph smaller than the box, not a full-size 24px icon. */
+async function smallCopyButton(button: Locator) {
+  await button.waitFor();
+  const seen = await button.evaluate((el) => {
+    const svg = el.querySelector('svg');
+    return {
+      className: el.className,
+      width: el.getBoundingClientRect().width,
+      height: el.getBoundingClientRect().height,
+      iconWidth: svg?.getBoundingClientRect().width ?? -1,
+      iconHeight: svg?.getBoundingClientRect().height ?? -1,
+    };
+  });
+  assert.match(seen.className, /(?:^|\s)size-5(?:\s|$)/, `copy button class: ${seen.className}`);
+  assert.match(seen.className, /\[&_svg\]:size-3\.5/, `copy button class: ${seen.className}`);
+  assert.ok(seen.width >= 18 && seen.width <= 21, `copy button box: ${JSON.stringify(seen)}`);
+  assert.ok(seen.height >= 18 && seen.height <= 21, `copy button box: ${JSON.stringify(seen)}`);
+  assert.ok(seen.iconWidth >= 12 && seen.iconWidth <= 15, `copy icon box: ${JSON.stringify(seen)}`);
+  assert.ok(seen.iconHeight >= 12 && seen.iconHeight <= 15, `copy icon box: ${JSON.stringify(seen)}`);
+}
 
 /* The admin shell logs a refused third-party stylesheet on every load. The
  * checks compare against that, as the other browser tests do, rather than
@@ -211,6 +233,7 @@ await check('the Access token and its login command are CodeBlocks with their co
   const commandBlock = page.locator('[data-slot="code-block"]').filter({ has: command });
   assert.equal(await tokenBlock.locator('[data-slot="code-block-copy-button"]').count(), 0);
   assert.equal(await commandBlock.locator('[data-slot="code-block-copy-button"]').count(), 1);
+  await smallCopyButton(commandBlock.locator('[data-slot="code-block-copy-button"]'));
   assert.deepEqual(await violations(page), BASELINE);
   await onlyCounterStyles(page);
   assert.deepEqual(errors, []);
@@ -237,6 +260,7 @@ await check('the History clone address and Problems report body are wrapped Code
   await address.waitFor();
   assert.equal(await address.evaluate((el) => el.closest('[data-slot="code-block"]')?.getAttribute('data-size')), 'sm');
   assert.equal(await address.evaluate((el) => el.closest('[data-slot="code-block-content"]')?.getAttribute('data-wrap')), 'true');
+  await smallCopyButton(page.locator('[data-slot="code-block-copy-button"]'));
 
   await page.route('**/api/problems', (route) =>
     json(route, 200, {
@@ -269,6 +293,7 @@ await check('the History clone address and Problems report body are wrapped Code
   assert.equal(await body.getAttribute('data-slot'), 'code-block-content');
   assert.equal(await body.getAttribute('data-wrap'), 'true');
   assert.equal(await body.evaluate((el) => el.closest('[data-slot="code-block"]')?.getAttribute('data-size')), 'sm');
+  await smallCopyButton(page.locator('[data-slot="code-block-copy-button"]'));
   assert.deepEqual(await violations(page), BASELINE);
   await onlyCounterStyles(page);
   assert.deepEqual(errors, []);

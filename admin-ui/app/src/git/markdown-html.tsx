@@ -226,7 +226,7 @@ function MarkdownCodeBlock({ text, lang }: { text: string; lang: string }) {
       <CodeBlockHeader>
         <CodeBlockTitle>{label}</CodeBlockTitle>
         <CodeBlockActions>
-          <CodeBlockCopyButton value={text} />
+          <CodeBlockCopyButton value={text} size="icon-xs" className="[&_svg]:size-3.5" />
         </CodeBlockActions>
       </CodeBlockHeader>
       <CodeBlockContent className="font-mono text-[12.5px] leading-snug">

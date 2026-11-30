@@ -172,7 +172,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
               <CodeBlock size="sm" className="w-full">
                 <CodeBlockHeader>
                   <CodeBlockActions>
-                    <CodeBlockCopyButton value={cloneAddress} />
+                    <CodeBlockCopyButton value={cloneAddress} className="size-5 [&_svg]:size-3.5" />
                   </CodeBlockActions>
                 </CodeBlockHeader>
                 <CodeBlockContent wrap>{cloneAddress}</CodeBlockContent>

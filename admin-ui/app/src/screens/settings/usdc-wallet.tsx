@@ -1183,7 +1183,7 @@ export function UsdcWallet({
                   <CodeBlock size="sm">
                     <CodeBlockHeader>
                       <CodeBlockActions>
-                        <CodeBlockCopyButton value={otherMessage} />
+                        <CodeBlockCopyButton value={otherMessage} className="size-5 [&_svg]:size-3.5" />
                       </CodeBlockActions>
                     </CodeBlockHeader>
                     <CodeBlockContent wrap>{otherMessage}</CodeBlockContent>

@@ -319,7 +319,7 @@ function ReportDialog({
           <CodeBlock size="sm" className="max-h-[45vh]">
             <CodeBlockHeader>
               <CodeBlockActions>
-                <CodeBlockCopyButton value={report.report.body} />
+                <CodeBlockCopyButton value={report.report.body} className="size-5 [&_svg]:size-3.5" />
               </CodeBlockActions>
             </CodeBlockHeader>
             <CodeBlockContent wrap data-testid="problem-report-body">
