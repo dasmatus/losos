@@ -6,6 +6,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type { Node as PMNode } from "prosemirror-model";
+import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { block } from "@/mdx/to-mdx";
@@ -50,14 +51,51 @@ function SlideFace({ slide, className }: { slide: SlideShown; className?: string
   );
 }
 
-export function Filmstrip({ slides, current, onPick }: { slides: SlideShown[]; current: number; onPick: (index: number) => void }) {
+export type SlideCommand = "new" | "duplicate" | "delete" | "up" | "down";
+
+export function Filmstrip({
+  slides,
+  current,
+  onPick,
+  onCommand,
+}: {
+  slides: SlideShown[];
+  current: number;
+  onPick: (index: number) => void;
+  onCommand: (index: number, command: SlideCommand) => void;
+}) {
   const t = useT();
+  const ref = React.useRef<HTMLElement>(null);
+  const menu = contextMenu((hit) => {
+    const el = (hit.target as Element).closest("[data-slide-index]");
+    const i = el === null ? current : Number(el.getAttribute("data-slide-index"));
+    return {
+      label: t("paper.slides"),
+      sections: [
+        [
+          { id: "slide-new", label: t("office.tool.newSlide"), onSelect: () => onCommand(i, "new") },
+          { id: "slide-duplicate", label: t("paper.slide.duplicate"), onSelect: () => onCommand(i, "duplicate") },
+          { id: "slide-delete", label: t("paper.slide.delete"), danger: true, hidden: slides.length <= 1, onSelect: () => onCommand(i, "delete") },
+        ],
+        [
+          { id: "slide-up", label: t("paper.slide.moveUp"), hidden: i === 0, onSelect: () => onCommand(i, "up") },
+          { id: "slide-down", label: t("paper.slide.moveDown"), hidden: i === slides.length - 1, onSelect: () => onCommand(i, "down") },
+        ],
+      ],
+    };
+  });
+  React.useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    return menu(el);
+  }, [menu]);
   return (
-    <nav aria-label={t("paper.slides")} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-testid="paper-filmstrip">
+    <nav ref={ref} aria-label={t("paper.slides")} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-testid="paper-filmstrip">
       {slides.map((s, i) => (
         <button
           key={`${i}-${s.pos}`}
           type="button"
+          data-slide-index={i}
           onClick={() => onPick(i)}
           aria-current={i === current ? "true" : undefined}
           aria-label={`${i + 1}. ${s.title}`}
@@ -81,9 +119,15 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
   const t = useT();
   const [at, setAt] = React.useState(start);
   const [notes, setNotes] = React.useState(false);
+  const [elapsed, setElapsed] = React.useState(0);
   const ref = React.useRef<HTMLDivElement>(null);
   const atRef = React.useRef(at);
   atRef.current = at;
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     const el = ref.current;
@@ -101,6 +145,9 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
 
   const go = (d: number) => setAt((n) => Math.max(0, Math.min(slides.length - 1, n + d)));
   const slide = slides[at];
+  const next = slides[at + 1];
+  const minutes = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const seconds = String(elapsed % 60).padStart(2, "0");
 
   return createPortal(
     <div
@@ -125,6 +172,16 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
       onClick={(e) => go(e.clientX > window.innerWidth / 3 ? 1 : -1)}
     >
       {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" />}
+      <div className="paper-present-side" data-testid="paper-present-next" onClick={(e) => e.stopPropagation()}>
+        <p className="paper-present-side-label">{t("paper.present.next")}</p>
+        <div className="paper-thumb">
+          {next !== undefined ? <SlideFace slide={next} /> : <span className="paper-present-side-empty">{t("paper.present.last")}</span>}
+        </div>
+        <p className="paper-present-side-label mt-3">{t("paper.present.timer")}</p>
+        <p className="paper-present-clock text-[20px] tabular-nums" data-testid="paper-present-timer">
+          {minutes}:{seconds}
+        </p>
+      </div>
       <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 text-[12px] text-white/50">
         {at + 1} / {slides.length} · {t("paper.present.hint")}
       </p>

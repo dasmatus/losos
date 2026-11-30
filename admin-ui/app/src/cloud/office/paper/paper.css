@@ -261,6 +261,51 @@
   z-index: 10;
 }
 
+/* The ribbon's tabs. The row of buttons under them is the one that changes
+ * with the tab; Home is what opens, so the familiar tools stay put. */
+.paper-ribbon-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--hair);
+  background: var(--surface);
+  padding: 4px 8px 0;
+}
+.paper-ribbon-tab {
+  border-radius: 6px 6px 0 0;
+  padding: 5px 12px;
+  color: var(--muted);
+  font: 500 13px/18px var(--font-ui);
+  white-space: nowrap;
+}
+.paper-ribbon-tab:hover { background: var(--sunk); color: var(--ink); }
+.paper-ribbon-tab[aria-selected="true"] { background: var(--accent-wash); color: var(--accent); }
+
+/* The desk scales as one piece, so the page and its text keep their
+ * proportions at any zoom. Set through the CSSOM (setCssVar). */
+.paper-desk { zoom: var(--paper-zoom, 1); }
+
+/* Words found by Ctrl F: painted, never written into the file. */
+.paper-find-hit { border-radius: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.paper-find-current { border-radius: 2px; outline: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* The presenter's console: the slide that is coming and how long we have
+ * been speaking. */
+.paper-present-side {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 220px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.paper-present-side .paper-thumb { width: 100%; background: #fff; }
+.paper-present-side-label { margin-bottom: 6px; color: rgb(255 255 255 / 0.6); font: 500 11px/16px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.paper-present-side-empty { display: flex; height: 100%; align-items: center; justify-content: center; color: rgb(255 255 255 / 0.5); font-size: 12px; }
+.paper-present-clock { color: #fff; }
+
 /* The print: only the copy of the page (editor.tsx, printPage), in black
  * on white, the page rule from page.ts setting size, margins, header and
  * footer. */

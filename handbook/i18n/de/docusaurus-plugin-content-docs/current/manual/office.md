@@ -78,6 +78,14 @@ deinen Computern holen sich den neuen.
 
 ![Ein Textdokument, geöffnet in LosOS Office: darüber die Leisten der Box mit dem Weg zurück, dem Namen, dem Zoom, Als PDF herunterladen und Speichern, darunter die Formatierungsleiste.](@site/docs/img/office-document-de.png)
 
+### Eigene Dokumente und Präsentationen
+
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Seine Leiste hat Register. **Start** behält Rückgängig und Wiederholen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen und das Einfügen-Menü. **Einfügen** legt direkt eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, einen Seitenumbruch, eine Fußnote, einen Kommentar oder Sprechernotizen ein. **Format** ändert eine Vorlage oder entfernt die Formatierung einer Auswahl. **Ansicht** zoomt die Seite, blendet den Folienbereich oder die Kommentare aus, druckt und präsentiert.
+
+**Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
+
+In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in

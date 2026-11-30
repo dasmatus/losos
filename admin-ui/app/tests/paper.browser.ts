@@ -632,6 +632,111 @@ await check('a .paper opens in Office from its menu, with its text one item away
   room.close();
 });
 
+await check('the ribbon tabs reach the tools without moving the Home bar', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  const tabs = page.getByTestId('paper-toolbar').locator('xpath=..').getByRole('tab');
+  assert.equal(await tabs.count(), 4, 'Home, Insert, Format and View');
+  assert.equal(await tabs.nth(0).getAttribute('aria-selected'), 'true', 'Home opens');
+  // Home keeps the bar the earlier checks use: undo, a style and the insert menu.
+  await action(page, 'undo').waitFor();
+  await page.getByTestId('paper-insert').waitFor();
+  await page.getByTestId('paper-style').waitFor();
+
+  await select(page, 'early');
+  await tabs.nth(2).click();
+  assert.equal(await tabs.nth(2).getAttribute('aria-selected'), 'true');
+  await action(page, 'clearFormatting').click();
+  await roomHas(room, (t) => t.includes('Leave early and take') && !t.includes('**early**'), 'clear formatting took the bold off');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('find and replace walks the matches and writes only the replacements', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await action(page, 'find').click();
+  const find = page.getByTestId('paper-find');
+  await find.waitFor();
+  await page.getByTestId('paper-find-input').fill('Lake');
+  await page.getByTestId('paper-find-count').getByText('1 of 1').waitFor();
+  assert.equal(await page.locator('.paper-find-hit, .paper-find-current').count() > 0, true, 'the match is painted on the page');
+
+  await page.getByTestId('paper-find-replace-input').fill('River');
+  await page.getByTestId('paper-find-replace').click();
+  await roomHas(room, (t) => t.includes('| 1 | River |') && !t.includes('Lake'), 'one match was replaced');
+  await page.getByTestId('paper-find-count').getByText('No matches').waitFor();
+  assert.equal(room.text().startsWith(SAMPLE.slice(0, SAMPLE.indexOf('| 1 |'))), true, 'the rest is byte for byte');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('the status bar counts the words and the View tab zooms the page', async () => {
+  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE);
+  const status = page.getByTestId('paper-status');
+  await status.waitFor();
+  assert.match(await page.getByTestId('paper-words').textContent() ?? '', /\d+ words/);
+  assert.match(await page.getByTestId('paper-characters').textContent() ?? '', /\d+ characters/);
+  assert.match(await page.getByTestId('paper-pages').textContent() ?? '', /1 page/);
+  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '100%');
+  const before = await page.getByTestId('paper-page').boundingBox();
+
+  const tabs = page.getByRole('tab');
+  await tabs.nth(3).click();
+  await action(page, 'zoomIn').click();
+  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '110%');
+  const after = await page.getByTestId('paper-page').boundingBox();
+  assert.ok(after!.width > before!.width, `${after!.width} > ${before!.width}`);
+  await action(page, 'fit').click();
+  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '100%');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('the slide strip duplicates, moves and deletes a slide from its menu', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
+  const strip = page.getByTestId('paper-filmstrip');
+  await strip.waitFor();
+  await strip.locator('[data-slide-index="0"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Duplicate slide' }).click();
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 4, 'a copy of the first slide was written');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=paper-filmstrip] [data-slide-index]').length === 4);
+
+  // The copy has the same title, so move it (the second slide) and look
+  // for the second "Trip plan" turning up after Gear.
+  await strip.locator('[data-slide-index="1"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move slide down' }).click();
+  await roomHas(room, (t) => t.lastIndexOf('Trip plan') > t.indexOf('Gear'), 'the copy moved after Gear');
+
+  await strip.locator('[data-slide-index="3"]').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete slide' }).click();
+  await roomHas(room, (t) => (t.match(/<Slide/g) ?? []).length === 3, 'the last slide was removed');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
+await check('the presenter shows the next slide and a clock', async () => {
+  const { page, context, errors } = await openPaper('Trip.slides', DECK);
+  await page.getByTestId('paper-present').click();
+  const presenter = page.getByTestId('paper-presenter');
+  await presenter.waitFor();
+  await presenter.getByTestId('paper-present-next').waitFor();
+  // Present starts where the cursor is, which is the last slide on a fresh
+  // open. Go to the first one; the console then shows the slide after it.
+  await page.keyboard.press('Home');
+  await presenter.getByText('Gear', { exact: true }).first().waitFor();
+  await presenter.getByTestId('paper-present-timer').getByText(/^\d\d:\d\d$/).waitFor();
+  await page.keyboard.press('ArrowRight');
+  await presenter.getByText('Route', { exact: true }).first().waitFor();
+  await page.keyboard.press('ArrowRight');
+  await presenter.getByText('Last slide').waitFor();
+  await page.keyboard.press('Escape');
+  await presenter.waitFor({ state: 'detached' });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await browser.close();
 await closeServer();
 finish();

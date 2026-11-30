@@ -72,6 +72,14 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ![Textový dokument otvorený v LosOS Office: nad ním lišty zariadenia s cestou späť, názvom, priblížením, stiahnutím ako PDF a uložením, pod nimi lišta formátovania.](@site/docs/img/office-document-sk.png)
 
+### Vlastné dokumenty a prezentácie
+
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí a prezentuje.
+
+**Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
+
+V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
+
 ## Spoločná práca \{#working-together}
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.

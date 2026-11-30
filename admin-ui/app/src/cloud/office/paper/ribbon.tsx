@@ -1,8 +1,9 @@
-/* The bar above the page, as in a word processor: undo, the paragraph
- * style, the marks, lists, and an Insert menu with every component. A
- * button acts on the selection and shows pressed for what the cursor is
- * in; the menu puts a component in and selects it, so its fields come up
- * under the bar (fields.tsx). */
+/* The bar above the page. Its tabs are the ones a word processor or a
+ * presentation app puts there: Home for the words, Insert for what goes in,
+ * Format for how it looks, View for the page itself. A button acts on the
+ * selection and shows pressed for what the cursor is in; the Insert buttons
+ * put a component in and select it, so its fields come up under the bar
+ * (fields.tsx). */
 
 import * as React from "react";
 import type { EditorState } from "prosemirror-state";
@@ -11,15 +12,22 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Add01Icon,
   ArrowDown01Icon,
+  ArrowUp01Icon,
   CheckListIcon,
   CodeSquareIcon,
+  Copy01Icon,
+  Delete02Icon,
+  File01Icon,
   HighlighterIcon,
   KeyboardIcon,
   LeftToRightBlockQuoteIcon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
   Link01Icon,
+  PlayIcon,
+  PrinterIcon,
   RedoIcon,
+  Search01Icon,
   SourceCodeIcon,
   TextBoldIcon,
   TextIndentLessIcon,
@@ -30,7 +38,8 @@ import {
   TextSuperscriptIcon,
   TextUnderlineIcon,
   UndoIcon,
-  File01Icon,
+  ZoomInIcon,
+  ZoomOutIcon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -39,9 +48,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { SLIDE_LAYOUTS } from "@/mdx/schema";
 import {
   applyMark,
+  clearFormatting,
   codeBlock,
+  deleteSlide,
+  duplicateSlide,
   indent,
   insertBlock,
   insertColumns,
@@ -55,10 +68,13 @@ import {
   listAt,
   markActive,
   marks,
+  moveSlide,
   nodes,
   outdent,
   quoteActive,
+  setSlideLayout,
   setStyle,
+  slideIndexAt,
   styleAt,
   toggle,
   toggleList,
@@ -72,6 +88,7 @@ import type { Kind } from "./new";
 import { STEP } from "./sync";
 
 export type { Kind };
+export type RibbonTab = "home" | "insert" | "format" | "view";
 
 interface MarkTool {
   mark: MarkName;
@@ -90,6 +107,7 @@ const MARKS: MarkTool[] = [
   { mark: "highlight", icon: HighlighterIcon, label: "office.md.highlight", keys: "Ctrl Shift H" },
   { mark: "code", icon: SourceCodeIcon, label: "office.md.code", keys: "Ctrl E" },
   { mark: "kbd", icon: KeyboardIcon, label: "office.md.kbd" },
+  { mark: "small", icon: TextBoldIcon, label: "paper.small" },
 ];
 
 const LISTS: { kind: ListKind; icon: IconSvgElement; label: MessageKey }[] = [
@@ -106,6 +124,15 @@ const STYLES: ReadonlyArray<readonly [number, MessageKey]> = [
   [4, "office.md.heading4"],
 ];
 
+const TABS: ReadonlyArray<readonly [RibbonTab, MessageKey]> = [
+  ["home", "paper.tab.home"],
+  ["insert", "paper.tab.insert"],
+  ["format", "paper.tab.format"],
+  ["view", "paper.tab.view"],
+];
+
+type InsertItem = { id: string; label: MessageKey; run: () => void; slidesOnly?: boolean; paperOnly?: boolean; sep?: boolean };
+
 export interface RibbonProps {
   view: EditorView | null;
   state: EditorState | null;
@@ -116,9 +143,43 @@ export interface RibbonProps {
   redo: () => void;
   onPicture: () => void;
   onPageSetup: () => void;
+  onPrint: () => void;
+  onPresent: () => void;
+  onFind: () => void;
+  tab: RibbonTab;
+  onTab: (tab: RibbonTab) => void;
+  zoom: number;
+  onZoom: (zoom: number) => void;
+  filmstrip: boolean;
+  onFilmstrip: (show: boolean) => void;
+  comments: boolean;
+  onComments: (show: boolean) => void;
+  layout: string | null;
 }
 
-export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture, onPageSetup }: RibbonProps) {
+export function Ribbon({
+  view,
+  state,
+  kind,
+  disabled,
+  me,
+  undo,
+  redo,
+  onPicture,
+  onPageSetup,
+  onPrint,
+  onPresent,
+  onFind,
+  tab,
+  onTab,
+  zoom,
+  onZoom,
+  filmstrip,
+  onFilmstrip,
+  comments,
+  onComments,
+  layout,
+}: RibbonProps) {
   const t = useT();
   const off = disabled || view === null || state === null;
   const run = (cmd: Command) => {
@@ -158,9 +219,10 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
 
   const list = state === null ? null : listAt(state);
   const style = state === null ? 0 : styleAt(state);
+  const slide = state === null ? -1 : slideIndexAt(state);
   const word = (key: MessageKey) => t(key);
 
-  const inserts: { id: string; label: MessageKey; run: () => void; slidesOnly?: boolean; paperOnly?: boolean; sep?: boolean }[] = [
+  const inserts: InsertItem[] = [
     { id: "table", label: "paper.insert.table", run: () => run(insertTable()) },
     { id: "picture", label: "paper.insert.picture", run: onPicture },
     { id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ src: "", type: "bar" }))) },
@@ -194,15 +256,34 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
     { id: "notes", label: "paper.insert.notes", run: () => run(insertContainer("notes")), slidesOnly: true },
   ];
 
-  return (
-    <div
-      role="toolbar"
-      aria-label={t("office.toolbar")}
-      className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-hair bg-surface px-2 py-1.5 sm:px-3"
-      data-testid="paper-toolbar"
+  const styleSelect = (testid?: string) => (
+    <NativeSelect
+      aria-label={t("office.tool.style")}
+      className="w-36 [&_select]:h-8"
+      value={String(style)}
+      disabled={off}
+      data-testid={testid}
+      onChange={(e) => run(setStyle(Number(e.target.value)))}
     >
+      {STYLES.map(([level, key]) => (
+        <NativeSelectOption key={level} value={String(level)}>
+          {t(key)}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
+
+  const markButtons = MARKS.map((m) =>
+    icon(m.mark, t(m.label), m.icon, () => run(toggle(m.mark)), state !== null && markActive(state, m.mark), m.keys, can(toggle(m.mark))),
+  );
+  const listButtons = LISTS.map((l) => icon(l.kind, t(l.label), l.icon, () => run(toggleList(l.kind)), list === l.kind, undefined, can(toggleList(l.kind))));
+
+  const home = (
+    <>
       {icon("undo", t("office.tool.undo"), UndoIcon, undo, undefined, "Ctrl Z")}
       {icon("redo", t("office.tool.redo"), RedoIcon, redo, undefined, "Ctrl Y")}
+      <Rule />
+      {icon("find", t("paper.find.title"), Search01Icon, onFind, undefined, "Ctrl F")}
       <Rule />
       {kind === "slides" && (
         <>
@@ -213,24 +294,9 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
           <Rule />
         </>
       )}
-      <NativeSelect
-        aria-label={t("office.tool.style")}
-        className="w-36 [&_select]:h-8"
-        value={String(style)}
-        disabled={off}
-        data-testid="paper-style"
-        onChange={(e) => run(setStyle(Number(e.target.value)))}
-      >
-        {STYLES.map(([level, key]) => (
-          <NativeSelectOption key={level} value={String(level)}>
-            {t(key)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      {styleSelect("paper-style")}
       <Rule />
-      {MARKS.map((m) =>
-        icon(m.mark, t(m.label), m.icon, () => run(toggle(m.mark)), state !== null && markActive(state, m.mark), m.keys, can(toggle(m.mark))),
-      )}
+      {markButtons.slice(0, 9)}
       {icon(
         "link",
         t("office.tool.link"),
@@ -240,7 +306,7 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
         "Ctrl K",
       )}
       <Rule />
-      {LISTS.map((l) => icon(l.kind, t(l.label), l.icon, () => run(toggleList(l.kind)), list === l.kind, undefined, can(toggleList(l.kind))))}
+      {listButtons}
       {icon("outdent", t("paper.outdent"), TextIndentLessIcon, () => run(outdent), undefined, "Shift Tab", can(outdent))}
       {icon("indent", t("paper.indent"), TextIndentMoreIcon, () => run(indent), undefined, "Tab", can(indent))}
       {icon("quote", t("office.md.quote"), LeftToRightBlockQuoteIcon, () => run(toggleQuote), state !== null && quoteActive(state))}
@@ -257,8 +323,7 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
         <DropdownMenuContent
           className="max-h-[70dvh] overflow-y-auto"
           // An insert puts the cursor in the page; closing the menu must not
-          // take it back to this button, or the next keys press it. A slow
-          // computer closes the menu after the insert has focused the page.
+          // take it back to this button, or the next keys press it.
           finalFocus={(type) => {
             const a = document.activeElement;
             if (a !== null && a !== document.body && a.closest("[data-slot=dropdown-menu-content]") === null) return false;
@@ -283,6 +348,148 @@ export function Ribbon({ view, state, kind, disabled, me, undo, redo, onPicture,
           <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
         </Button>
       )}
+    </>
+  );
+
+  const insertTab = inserts
+    .filter((i) => !(i.slidesOnly && kind !== "slides") && !(i.paperOnly && kind !== "paper"))
+    .map((i) => (
+      <React.Fragment key={i.id}>
+        <Button variant="ghost" size="sm" disabled={off} data-insert={i.id} onMouseDown={(e) => e.preventDefault()} onClick={i.run}>
+          {t(i.label)}
+        </Button>
+        {i.sep && <Rule />}
+      </React.Fragment>
+    ));
+
+  const format = (
+    <>
+      {styleSelect()}
+      <Rule />
+      {markButtons}
+      {icon("clearFormatting", t("paper.format.clear"), Delete02Icon, () => run(clearFormatting), undefined, undefined, !state || !state.selection.empty)}
+      <Rule />
+      {listButtons}
+      {icon("outdent", t("paper.outdent"), TextIndentLessIcon, () => run(outdent), undefined, "Shift Tab", can(outdent))}
+      {icon("indent", t("paper.indent"), TextIndentMoreIcon, () => run(indent), undefined, "Tab", can(indent))}
+      {icon("quote", t("office.md.quote"), LeftToRightBlockQuoteIcon, () => run(toggleQuote), state !== null && quoteActive(state))}
+      {icon("codeBlock", t("office.md.codeBlock"), CodeSquareIcon, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
+      <Rule />
+      {kind === "slides" ? (
+        <NativeSelect
+          aria-label={t("paper.field.layout")}
+          className="w-36 [&_select]:h-8"
+          value={layout ?? "content"}
+          disabled={off}
+          data-testid="paper-layout"
+          onChange={(e) => run(setSlideLayout(e.target.value))}
+        >
+          {SLIDE_LAYOUTS.map((value) => (
+            <NativeSelectOption key={value} value={value}>
+              {t(`paper.layout.${value}` as MessageKey)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      ) : (
+        <Button variant="ghost" size="sm" disabled={off} onClick={onPageSetup} data-action="pageSetup">
+          <HugeiconsIcon icon={File01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
+        </Button>
+      )}
+      {kind === "slides" && (
+        <>
+          <Rule />
+          <Button variant="ghost" size="sm" disabled={off || !can(duplicateSlide(slide))} onMouseDown={(e) => e.preventDefault()} onClick={() => view !== null && run(duplicateSlide(slide))} data-action="duplicateSlide">
+            <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("paper.slide.duplicate")}
+          </Button>
+          <Button variant="ghost" size="sm" disabled={off || !can(deleteSlide(slide))} onMouseDown={(e) => e.preventDefault()} onClick={() => view !== null && run(deleteSlide(slide))} data-action="deleteSlide">
+            <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("paper.slide.delete")}
+          </Button>
+          {icon("moveSlideUp", t("paper.slide.moveUp"), ArrowUp01Icon, () => view !== null && run(moveSlide(slide, -1)), undefined, undefined, can(moveSlide(slide, -1)))}
+          {icon("moveSlideDown", t("paper.slide.moveDown"), ArrowDown01Icon, () => view !== null && run(moveSlide(slide, 1)), undefined, undefined, can(moveSlide(slide, 1)))}
+        </>
+      )}
+    </>
+  );
+
+  const viewTab = (
+    <>
+      {icon("zoomOut", t("office.zoomOut"), ZoomOutIcon, () => onZoom(Math.max(0.5, Math.round((zoom - 0.1) * 10) / 10)), undefined, undefined, zoom > 0.5)}
+      <span className="min-w-12 text-center text-[13px] tabular-nums" data-testid="paper-zoom-value">
+        {Math.round(zoom * 100)}%
+      </span>
+      {icon("zoomIn", t("office.zoomIn"), ZoomInIcon, () => onZoom(Math.min(2, Math.round((zoom + 0.1) * 10) / 10)), undefined, undefined, zoom < 2)}
+      <Button variant="ghost" size="sm" onClick={() => onZoom(1)} data-action="fit">
+        100%
+      </Button>
+      <Rule />
+      {icon("find", t("paper.find.title"), Search01Icon, onFind, undefined, "Ctrl F")}
+      {kind === "slides" && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={filmstrip}
+          onClick={() => onFilmstrip(!filmstrip)}
+          data-action="filmstrip"
+          className={cn(filmstrip && "bg-accent-wash text-accent")}
+        >
+          {t("paper.view.filmstrip")}
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-pressed={comments}
+        onClick={() => onComments(!comments)}
+        data-action="comments"
+        className={cn(comments && "bg-accent-wash text-accent")}
+      >
+        {t("paper.comments")}
+      </Button>
+      <Rule />
+      <Button variant="ghost" size="sm" onClick={onPrint} data-action="printRibbon">
+        <HugeiconsIcon icon={PrinterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        {t("paper.print")}
+      </Button>
+      {kind === "slides" && (
+        <Button variant="ghost" size="sm" onClick={onPresent} data-action="presentRibbon">
+          <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          {t("office.tool.present")}
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <div className="paper-ribbon">
+      <div className="paper-ribbon-tabs" role="tablist" aria-label={t("paper.ribbon.tabs")}>
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            data-tab={id}
+            className="paper-ribbon-tab"
+            onClick={() => onTab(id)}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      <div
+        role="toolbar"
+        aria-label={t("office.toolbar")}
+        className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-hair bg-surface px-2 py-1.5 sm:px-3"
+        data-testid="paper-toolbar"
+      >
+        {tab === "home" && home}
+        {tab === "insert" && insertTab}
+        {tab === "format" && format}
+        {tab === "view" && viewTab}
+      </div>
     </div>
   );
 }
