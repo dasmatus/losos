@@ -552,6 +552,22 @@ fn https_only(raw: &str, max: usize) -> Option<String> {
     .then_some(s)
 }
 
+/// An http(s) endpoint, used for MCP remotes: a self-hosted server may well
+/// speak plain HTTP on loopback. Host trust is decided by `is_local_mcp`.
+fn http_only(raw: &str, max: usize) -> Option<String> {
+    let s = clean(raw, max)?;
+    let parsed = url::Url::parse(&s).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || s.contains(char::is_whitespace)
+    {
+        return None;
+    }
+    Some(s)
+}
+
 fn value_array<'a>(obj: &'a Value, key: &str) -> Vec<&'a str> {
     obj.get(key)
         .and_then(Value::as_array)
@@ -673,6 +689,79 @@ const I18N_MAX_BYTES: usize = 2 * 1024 * 1024;
 const FETCH_TIMEOUT_SECS: u32 = 10;
 const MAX_MCPS: usize = 200;
 
+// ── Local-only rule for MCP entries ────────────────────────────────────────
+//
+// A catalogue cannot prove that the owner of a public host controls it, so
+// only loopback and private addresses count as self-hosted. Everything else
+// that is not a local package/command is refused: no hosted SaaS MCP, no
+// cloud-only row whose install ref is just a web address.
+
+fn local_host(host: &str) -> bool {
+    let h = host
+        .trim()
+        .trim_matches(['[', ']'])
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    if h == "localhost"
+        || h == "ip6-localhost"
+        || h.ends_with(".localhost")
+        || h.ends_with(".local")
+    {
+        return true;
+    }
+    match h.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        Ok(std::net::IpAddr::V6(ip)) => {
+            ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local()
+        }
+        Err(_) => false,
+    }
+}
+
+/// A local wrapper such as `npx mcp-remote https://mcp.linear.app/mcp` still
+/// reaches a hosted service. Refuse it just like a direct remote URL.
+fn has_public_endpoint(raw: &str) -> bool {
+    raw.split_whitespace().any(|token| {
+        let token = token.trim_matches(|c: char| matches!(c, '"' | '\'' | '(' | ')' | ',' | ';'));
+        match url::Url::parse(token) {
+            Ok(u) if matches!(u.scheme(), "http" | "https") => {
+                !u.host_str().is_some_and(local_host)
+            }
+            _ => false,
+        }
+    })
+}
+
+/// Bare commands upstreams put in `installCommand`, all of which run on the
+/// box rather than talk to a hosted HTTP endpoint.
+const LOCAL_RUNNERS: &[&str] = &[
+    "npx", "npm", "pnpm", "yarn", "bunx", "bun", "pipx", "pip", "python", "python3", "uvx", "uv",
+    "cargo", "docker", "podman", "node",
+];
+
+/// Whether one MCP entry is installable here. Only a package-manager ref, a
+/// local command, or an http(s) endpoint on loopback/a private address passes.
+pub fn is_local_mcp(item: &StoreItem) -> bool {
+    let raw = item.install_ref.trim();
+    if raw.is_empty() || has_public_endpoint(raw) {
+        return false;
+    }
+    let lower = raw.to_ascii_lowercase();
+    for prefix in ["npm:", "pypi:", "pip:", "cargo:", "docker:", "podman:", "local:"] {
+        if lower.starts_with(prefix) && raw.len() > prefix.len() {
+            return true;
+        }
+    }
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return url::Url::parse(raw)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .is_some_and(|h| local_host(&h));
+    }
+    let runner = raw.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    LOCAL_RUNNERS.contains(&runner.as_str())
+}
+
 /// Parse MCPHub's documented array. A row missing an id or a name is dropped;
 /// a field with a shape nobody expected costs that field, not the row.
 pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
@@ -721,7 +810,7 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
         let publisher = clean(field(entry, &["authorName"]).unwrap_or(""), 80)
             .or_else(|| repository.strip_prefix("https://github.com/").and_then(|r| r.split('/').next()).map(str::to_string))
             .unwrap_or_else(|| "MCPHub".into());
-        out.push(StoreItem {
+        let item = StoreItem {
             id: id_for("mcp:mcphub", raw_id),
             kind: StoreKind::Mcp,
             name,
@@ -733,7 +822,13 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
             category: clean(field(entry, &["category"]).unwrap_or(""), 60),
             install_ref,
             icon_url: field(entry, &["iconUrl"]).and_then(|u| https_only(u, 500)),
-        });
+        };
+        // The local-only rule runs here, before dedupe and before the list is
+        // served. A public repository URL or a hosted install command is not
+        // an install on this box.
+        if is_local_mcp(&item) {
+            out.push(item);
+        }
     }
     out
 }
@@ -763,6 +858,33 @@ fn ts_quoted(chunk: &str, needle: &str) -> Option<String> {
             return clean(&out, 600);
         }
         out.push(c);
+    }
+    None
+}
+
+/// One single-quoted item of a TypeScript array literal, e.g. `'npx'` in
+/// `command: ['npx', 'server']`. Unlike `ts_quoted` this reads the opening
+/// quote itself, so the first command token is not lost.
+fn ts_array_item(raw: &str) -> Option<String> {
+    let s = raw.trim().strip_prefix('\'')?;
+    let mut out = String::new();
+    let mut escaped = false;
+    for c in s.chars() {
+        if escaped {
+            out.push(match c {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                other => other,
+            });
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == '\'' {
+            return clean(&out, 600);
+        } else {
+            out.push(c);
+        }
     }
     None
 }
@@ -869,11 +991,11 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
             .split("url: '")
             .nth(1)
             .and_then(|r| ts_quoted(r, ""))
-            .and_then(|u| https_only(&u, 500));
+            .and_then(|u| http_only(&u, 500));
         let local = ts_array(component, "command")
             .map(|a| {
                 a.split(',')
-                    .filter_map(|s| ts_quoted(s, ""))
+                    .filter_map(ts_array_item)
                     .collect::<Vec<_>>()
                     .join(" ")
             })
@@ -881,14 +1003,16 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
             .map(|s| format!("local:{s}"));
         let homepage = ts_quoted(chunk, "    homepage: '")
             .and_then(|u| https_only(&u, 500));
-        let install_ref = remote
-            .or(local)
+        // Prefer a local command over a remote URL: an entry that can run on
+        // the box stays even if it also advertises a hosted endpoint.
+        let install_ref = local
+            .or(remote)
             .or(homepage)
             .unwrap_or_else(|| format!("openchamber:{id}"));
         let publisher = ts_quoted(chunk, "    publisher: '")
             .unwrap_or_else(|| "OpenChamber".into());
         let summary_key = format!("integrationsCatalog.entry.{id}.description");
-        out.push(StoreItem {
+        let item = StoreItem {
             id: id_for("mcp:openchamber", &id),
             kind: StoreKind::Mcp,
             name,
@@ -904,7 +1028,11 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
                 .or_else(|| Some("integrations".into())),
             install_ref,
             icon_url: None,
-        });
+        };
+        // Hosted SaaS endpoints and cloud-only rows never reach the UI.
+        if is_local_mcp(&item) {
+            out.push(item);
+        }
     }
     out
 }
@@ -964,6 +1092,9 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
             items.extend(curated_mcps());
         }
     }
+    // The local-only rule is applied to every source, including the checked-in
+    // subset, before dedupe and before this list is served.
+    let items: Vec<StoreItem> = items.into_iter().filter(is_local_mcp).collect();
     let items = dedupe_and_cap(items, MAX_MCPS);
     StoreList {
         kind: Some(StoreKind::Mcp),
@@ -1545,14 +1676,18 @@ mod tests {
 
     #[test]
     fn the_implemented_tools_are_excluded_from_mcphub() {
-        let body = r#"[{"id":"1","name":"Tag Skill"},{"id":"2","name":"mail_search"},{"id":"3","name":"filesystem"}]"#;
+        let body = r#"[
+          {"id":"1","name":"Tag Skill","packageName":"tag-skill"},
+          {"id":"2","name":"mail_search","packageName":"mail-search"},
+          {"id":"3","name":"filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
+        ]"#;
         let items = parse_mcphub(body);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].name, "filesystem");
     }
 
     #[test]
-    fn the_integration_registry_yields_mcp_entries_and_no_duplicate_tools() {
+    fn the_integration_registry_keeps_local_and_self_hosted_mcps_only() {
         let body = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'linear',
@@ -1568,6 +1703,18 @@ mod tests {
     ],
   },
   {
+    id: 'own-notes',
+    name: 'Own Notes',
+    publisher: 'Local',
+    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'own-notes'] } }],
+  },
+  {
+    id: 'own-service',
+    name: 'Own Service',
+    publisher: 'Local',
+    components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
+  },
+  {
     id: 'me',
     name: 'Me',
     publisher: 'X',
@@ -1580,10 +1727,13 @@ mod tests {
             "Track issues and projects.".into(),
         );
         let items = parse_openchamber(body, &descriptions);
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].id, "mcp:openchamber:linear");
-        assert_eq!(items[0].install_ref, "https://mcp.linear.app/mcp");
-        assert_eq!(items[0].summary, "Track issues and projects.");
+        let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["mcp:openchamber:own-notes", "mcp:openchamber:own-service"]
+        );
+        assert_eq!(items[0].install_ref, "local:npx own-notes");
+        assert_eq!(items[1].install_ref, "http://127.0.0.1:8787/mcp");
     }
 
     #[test]

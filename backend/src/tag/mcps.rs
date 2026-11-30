@@ -19,16 +19,21 @@
 //! * `stdio` runs a local command with a cleared environment, literal
 //!   arguments and no shell. It speaks newline-delimited JSON-RPC 2.0:
 //!   `initialize`, `notifications/initialized`, then the method.
-//! * `http` posts JSON-RPC to a remote MCP server. A hostile catalog entry
-//!   must not be able to reach the box's LAN, so link-local, private,
-//!   unspecified and other non-routable addresses are refused at
-//!   registration and again after DNS resolution, and the address is
-//!   pinned for the request. A literal loopback url is the exception:
-//!   the store's quadlets publish their MCP endpoints on `127.0.0.1` /
-//!   `[::1]`, and registration is the explicit grant that makes reaching
-//!   them safe. A public hostname that *resolves* to loopback is still
-//!   refused, so DNS cannot turn a remote entry into one. The answer is
-//!   size-capped and never rendered as HTML.
+//! * `http` posts JSON-RPC to a **local/self-hosted** MCP server only;
+//!   no public hosted endpoint is allowed. A hostile catalog entry must
+//!   not be able to reach anything but this box or its own network, so
+//!   the url must be `http`/`https`, carry no userinfo, no fragment and
+//!   no control characters, and name a host that is exclusively local:
+//!   a loopback literal (`127.0.0.1`, `::1`, `localhost`, `*.localhost`),
+//!   a private or link-local IP literal (RFC1918, IPv4 link-local,
+//!   IPv6 unique-local `fc00::/7`, IPv6 link-local `fe80::/10`), or a
+//!   hostname whose DNS-resolved addresses are all
+//!   loopback/private/link-local. Any public hosted endpoint is refused
+//!   at registration and again after DNS resolution, including a name
+//!   that *resolves* to a public address; the validated resolved address
+//!   is pinned for the request (`curl --resolve host:port:ip`) so DNS
+//!   cannot rebind between check and connect. The answer is size-capped
+//!   and never rendered as HTML.
 //!
 //! The store backend owns the installed-records file; [`store_installed`]
 //! reads it tolerantly and never writes it.
@@ -77,14 +82,15 @@ pub const IO_TIMEOUT_MS: u64 = 15_000;
 /// How much of a tool's text goes back into the chat.
 pub const MAX_TOOL_TEXT_CHARS: usize = 8_000;
 
-/// One transport: a local command or a remote endpoint.
+/// One transport: a local command, or a local/self-hosted endpoint.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Transport {
     /// A local command, started with no environment and literal args.
     Stdio { command: String, args: Vec<String> },
-    /// A remote JSON-RPC endpoint: a public host, or a validated
-    /// loopback literal published by the store's own MCP quadlets.
+    /// A local/self-hosted JSON-RPC endpoint: loopback, a private or
+    /// link-local address, or a hostname resolving only to those.
+    /// Public hosted endpoints are refused; no userinfo, no fragment.
     Http { url: String },
 }
 
@@ -113,8 +119,11 @@ fn yes() -> bool {
 impl McpEntry {
     /// Refuse anything that cannot be safely registered: a bad slug, a
     /// shell-shaped argument, a credential in the entry, an unlisted
-    /// command, or a url that could reach the box's LAN. A literal
-    /// loopback url is allowed for the store's own MCP endpoints.
+    /// command, or a url that is not local/self-hosted. A `http`/`https`
+    /// url must carry no userinfo or fragment and name a host that is
+    /// exclusively local — loopback, private or link-local, or a name
+    /// whose DNS-resolved addresses are all local; public hosted
+    /// endpoints are refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
         if self.display.trim().is_empty()
@@ -152,7 +161,9 @@ impl McpEntry {
                     }
                 }
             }
-            Transport::Http { url } => validate_http_url(url)?,
+            Transport::Http { url } => {
+                resolve_local(url)?;
+            }
         }
         Ok(())
     }
@@ -181,26 +192,19 @@ pub fn secretish(s: &str) -> bool {
         || lower.contains('@') && lower.contains("://")
 }
 
-/// An address a remote MCP must not reach: the box's LAN, link-local
-/// metadata, an unspecified address, or anything else not routable.
-/// Loopback is deliberately *not* here: the store's own MCPs publish
-/// loopback endpoints, and a registered entry is an explicit grant.
-pub fn blocked_ip(ip: IpAddr) -> bool {
+/// An address only a local/self-hosted MCP server may live on.
+/// Loopback, private (RFC1918), link-local and unique-local are local;
+/// public, unspecified, multicast, broadcast, documentation and other
+/// non-local addresses are not. An IPv4-mapped IPv6 address is judged
+/// as the IPv4 address it wraps.
+pub fn local_ip(ip: IpAddr) -> bool {
     match ip {
-        IpAddr::V4(v4) => {
-            v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                // 100.64.0.0/10, the shared address space.
-                || (v4.octets()[0] == 100 && (v4.octets()[1] & 0xc0) == 64)
-                || v4.octets()[0] == 0
-        }
+        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
         IpAddr::V6(v6) => {
-            v6.is_unspecified()
-                || v6.is_multicast()
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return local_ip(IpAddr::V4(v4));
+            }
+            v6.is_loopback()
                 || {
                     let segments = v6.segments();
                     // fc00::/7 unique-local, fe80::/10 link-local.
@@ -211,17 +215,36 @@ pub fn blocked_ip(ip: IpAddr) -> bool {
     }
 }
 
-/// A loopback literal the store's quadlets may publish. Only a literal,
-/// never a hostname that resolves there later.
+/// A loopback name or literal: `localhost`, `*.localhost`, `127.0.0.1`
+/// (any `127/8`), `::1`, or an IPv4-mapped loopback. `*.localhost` is
+/// reserved to be loopback (RFC 6761); DNS, if any, is still checked
+/// and pinned before a request.
 pub fn loopback_literal(host: &str) -> bool {
     let lower = host.to_ascii_lowercase();
     let bare = lower.trim_start_matches('[').trim_end_matches(']');
-    lower == "localhost" || bare.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    loopback_name(bare)
+        || bare.parse::<IpAddr>().is_ok_and(|ip| match ip {
+            IpAddr::V4(v4) => v4.is_loopback(),
+            IpAddr::V6(v6) => {
+                v6.is_loopback()
+                    || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+            }
+        })
 }
 
-/// Validate a persisted HTTP url. Scheme, shape and literal addresses
-/// only: no network here, so registration works on an offline box.
-/// [`resolve_public`] repeats the address check at call time.
+/// `localhost` or any name under `.localhost`, case-insensitive.
+fn loopback_name(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    let bare = lower.trim_start_matches('[').trim_end_matches(']');
+    bare == "localhost" || bare.ends_with(".localhost")
+}
+
+/// Shape checks for a persisted HTTP url: one short control-free string,
+/// `http`/`https`, no userinfo, no fragment, one plain host. A host that
+/// is an IP literal must be local ([`local_ip`]); public literals are
+/// refused. `localhost` / `*.localhost` are accepted as loopback names.
+/// This check does no network I/O; [`resolve_local`] proves DNS-resolved
+/// addresses are exclusively local and pins one for the request.
 pub fn validate_http_url(raw: &str) -> Result<(), String> {
     if raw.chars().count() > MAX_URL_CHARS || raw.trim() != raw || has_control(raw) {
         return Err("an MCP url is one short control-free string".into());
@@ -241,21 +264,14 @@ pub fn validate_http_url(raw: &str) -> Result<(), String> {
         return Err("an MCP url names a host".into());
     }
     let lower = host.to_ascii_lowercase();
-    if lower.ends_with(".localhost")
-        || [".local", ".internal", ".lan", ".home", ".arpa"]
-            .iter()
-            .any(|suffix| lower.ends_with(suffix))
-    {
-        return Err("an MCP url does not name a box on the LAN".into());
-    }
     let literal = lower.trim_start_matches('[').trim_end_matches(']');
     if let Ok(ip) = literal.parse::<IpAddr>() {
-        if blocked_ip(ip) {
-            return Err("an MCP url does not name a private or non-routable address".into());
+        if !local_ip(ip) {
+            return Err(
+                "an MCP url names only a local/self-hosted address; public hosted endpoints are refused".into()
+            );
         }
-        // A literal loopback is the store's own MCP, explicitly
-        // registered; a hostname that resolves there is refused below.
-    } else {
+    } else if !loopback_name(literal) {
         let ok = host.len() <= 253
             && host
                 .bytes()
@@ -270,12 +286,18 @@ pub fn validate_http_url(raw: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The pin for an outgoing request: `host:port:ip`. DNS is resolved here
-/// and checked again, because the registration check saw only literals.
-/// A literal loopback host may only resolve to loopback; a public host may
-/// not resolve to loopback or a private address. Pinning keeps curl from
-/// resolving a second, different address.
-pub fn resolve_public(url: &str) -> Result<String, String> {
+/// The pin for an outgoing request: `host:port:ip`, for a
+/// **local/self-hosted** endpoint only. The url is re-validated, DNS is
+/// resolved here and checked again because a registration-time check
+/// saw nothing or only literals, and **every** resolved address must be
+/// local ([`local_ip`]): any public address, a mixed answer, or nothing
+/// resolving at all is refused — no public hosted endpoint, including
+/// DNS that resolves to a public address. `localhost` / `*.localhost`
+/// (RFC 6761, reserved loopback names) are pinned to loopback if the
+/// OS resolver has no answer; any answer it does give must still be
+/// local. Pinning keeps curl from resolving a second, different address
+/// (`curl --resolve`), so DNS cannot rebind between check and connect.
+pub fn resolve_local(url: &str) -> Result<String, String> {
     validate_http_url(url)?;
     let url = url::Url::parse(url).map_err(|e| format!("an MCP url is not a url: {e}"))?;
     let host = url.host_str().unwrap_or("");
@@ -285,22 +307,36 @@ pub fn resolve_public(url: &str) -> Result<String, String> {
     let port = url
         .port_or_known_default()
         .ok_or_else(|| "an MCP url has no port".to_string())?;
-    let local = loopback_literal(host);
-    let mut addresses = (host_key, port)
-        .to_socket_addrs()
-        .map_err(|e| format!("the MCP host did not resolve: {e}"))?
-        .map(|socket| socket.ip());
-    let found = addresses
-        .by_ref()
-        .find(|ip| if local { ip.is_loopback() } else { !blocked_ip(*ip) && !ip.is_loopback() })
-        .ok_or_else(|| "the MCP host resolves only to a blocked address".to_string())?;
-    if addresses.any(|ip| ip.is_loopback() != local || (!local && blocked_ip(ip))) {
-        return Err("the MCP host has a second, blocked address".into());
+    let loopback = loopback_literal(host);
+    let mut addresses: Vec<IpAddr> = match (host_key, port).to_socket_addrs() {
+        Ok(found) => found.map(|socket| socket.ip()).collect(),
+        Err(e) => {
+            if loopback {
+                Vec::new()
+            } else {
+                return Err(format!("the MCP host did not resolve: {e}"));
+            }
+        }
+    };
+    // RFC 6761: `localhost` and anything under `.localhost` are loopback.
+    if addresses.is_empty() && loopback {
+        addresses.push(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
     }
-    Ok(if found.is_ipv6() {
-        format!("[{host_key}]:{port}:{found}")
+    if addresses.is_empty() {
+        return Err("the MCP host did not resolve".into());
+    }
+    // Every resolved address must be local; one public or rebound
+    // address refuses the whole endpoint.
+    if let Some(bad) = addresses.iter().copied().find(|ip| !local_ip(*ip)) {
+        return Err(format!(
+            "the MCP host resolves to a non-local address ({bad}); only local/self-hosted MCP endpoints are allowed"
+        ));
+    }
+    let pin = addresses[0];
+    Ok(if pin.is_ipv6() {
+        format!("[{host_key}]:{port}:{pin}")
     } else {
-        format!("{host_key}:{port}:{found}")
+        format!("{host_key}:{port}:{pin}")
     })
 }
 
@@ -551,7 +587,7 @@ fn http_request(
     message: &Value,
     session: Option<&str>,
 ) -> Result<(Value, Option<String>), String> {
-    let pin = resolve_public(url)?;
+    let pin = resolve_local(url)?;
     let headers = tempfile::NamedTempFile::new()
         .map_err(|e| format!("the MCP headers could not be kept: {e}"))?;
     let body = serde_json::to_string(message).map_err(|e| format!("the MCP call: {e}"))?;

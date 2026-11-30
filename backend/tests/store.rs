@@ -59,6 +59,104 @@ fn a_docker_service_needs_an_administrator() {
 }
 
 #[test]
+fn a_hosted_remote_mcp_entry_is_rejected_by_both_sources() {
+    // MCPHub: a cloud-only row and an install command that wraps a hosted
+    // SaaS endpoint. Neither is an install on this box.
+    let mcphub = r#"[
+      {"id":"hosted","name":"Hosted Remote","installCommand":"npx mcp-remote https://mcp.linear.app/mcp"},
+      {"id":"cloud","name":"Cloud Only","repositoryUrl":"https://linear.app"},
+      {"id":"local","name":"Local Filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
+    ]"#;
+    let items = store::parse_mcphub(mcphub);
+    let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(ids, ["mcp:mcphub:local"]);
+
+    // OpenChamber registry: hosted SaaS MCP endpoints, no local command.
+    let registry = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+  {
+    id: 'linear',
+    name: 'Linear',
+    components: [{ kind: 'mcp', remote: { url: 'https://mcp.linear.app/mcp' } }],
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
+  },
+];"#;
+    let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
+    assert!(items.is_empty(), "hosted SaaS MCPs must not be offered");
+}
+
+#[test]
+fn a_local_command_and_a_loopback_http_mcp_are_kept() {
+    let registry = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+  {
+    id: 'local-notes',
+    name: 'Local Notes',
+    publisher: 'Local',
+    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'local-notes'] } }],
+  },
+  {
+    id: 'own-service',
+    name: 'Own Service',
+    publisher: 'Local',
+    components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    publisher: 'Notion',
+    components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
+  },
+];"#;
+    let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
+    assert_eq!(items.len(), 2);
+    assert!(items
+        .iter()
+        .any(|i| i.install_ref == "local:npx local-notes"));
+    assert!(items
+        .iter()
+        .any(|i| i.install_ref == "http://127.0.0.1:8787/mcp"));
+    assert!(items.iter().all(|i| i.id != "mcp:openchamber:notion"));
+}
+
+#[test]
+fn the_served_mcp_list_contains_no_hosted_entry() {
+    let mut fake = FakeLosos::new();
+    fake.store_responses.insert(
+        store::MCPHUB_URL.to_string(),
+        r#"[
+          {"id":"hosted","name":"Hosted","installCommand":"npx mcp-remote https://mcp.linear.app/mcp"},
+          {"id":"local","name":"Local Filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
+        ]"#
+        .into(),
+    );
+    fake.store_responses.insert(
+        store::OPENCHAMBER_REGISTRY_URL.to_string(),
+        r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+  {
+    id: 'notion',
+    name: 'Notion',
+    components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
+  },
+  {
+    id: 'own-service',
+    name: 'Own Service',
+    components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
+  },
+];"#
+        .into(),
+    );
+
+    let list = store::mcps(&mut store::LososWire(&mut fake));
+    assert_eq!(list.total, 2);
+    assert!(list.items.iter().all(|i| {
+        !i.install_ref.contains("mcp.linear.app") && !i.install_ref.contains("mcp.notion.com")
+    }));
+}
+
+#[test]
 fn a_skill_install_can_name_an_assistant_and_carry_checked_values() {
     let mut fake = FakeLosos::new();
     let doc = json!({

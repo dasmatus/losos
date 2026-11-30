@@ -34,35 +34,73 @@ fn http_entry(slug: &str, url: &str) -> McpEntry {
 
 #[test]
 fn registry_validation_refuses_unsafe_entries() {
-    assert!(http_entry("remote", "https://mcp.example.org/mcp")
-        .checked()
-        .is_ok());
-    // The store's quadlets publish their MCPs on loopback: a literal
-    // loopback url is an explicitly registered local endpoint and is
-    // accepted, while a LAN or metadata address never is.
+    // An HTTP MCP must be local/self-hosted only. A public hosted
+    // endpoint is refused: public hosted https, a public IP literal,
+    // and a hostname that resolves to a public address alike.
+    for public in [
+        "https://mcp.example.org/mcp",
+        "https://example.org/mcp",
+        "https://example.com/",
+        "https://8.8.8.8/mcp",
+        "https://1.1.1.1/",
+        "https://[2606:4700:4700::1111]/mcp",
+        "http://93.184.216.34/mcp",
+        "http://[2001:4860:4860::8888]/mcp",
+    ] {
+        assert!(http_entry("remote", public).checked().is_err(), "{public}");
+    }
+    // The store's quadlets publish their MCPs on loopback: loopback
+    // literals (`127.0.0.1`, `::1`, `localhost`, `*.localhost`) are
+    // local endpoints and are accepted.
     for local in [
         "http://127.0.0.1:9999/mcp",
         "http://127.42.1.7/mcp",
         "http://[::1]:9999/mcp",
         "http://localhost/mcp",
+        "http://localhost:1234/mcp",
+        "http://app.localhost/mcp",
+        "https://mcp.localhost:8443/mcp",
     ] {
         assert!(http_entry("remote", local).checked().is_ok(), "{local}");
     }
-    for bad in [
+    // Private / link-local / unique-local IP literals are local too.
+    for local in [
         "http://10.0.0.5/mcp",
+        "http://172.16.0.9/mcp",
+        "http://172.31.255.1/mcp",
         "http://192.168.1.4/mcp",
-        "http://169.254.169.254/latest/meta-data",
-        "http://mcp.internal/mcp",
+        "http://169.254.10.20/mcp",
+        "http://[fc00::1]/mcp",
+        "http://[fd12:3456:789a::1]/mcp",
+        "http://[fe80::1]/mcp",
+    ] {
+        assert!(http_entry("remote", local).checked().is_ok(), "{local}");
+    }
+    // Other unsafe shapes stay refused: userinfo, non-http(s), and
+    // addresses that are not local/self-hosted at all.
+    for bad in [
         "http://user:pass@mcp.example.org/mcp",
+        "http://user:pass@127.0.0.1/mcp",
         "file:///etc/passwd",
+        "ftp://127.0.0.1/mcp",
+        "javascript:alert(1)",
+        "http://0.0.0.0/mcp",
+        "http://[::]/mcp",
+        "http://255.255.255.255/mcp",
+        "http://224.0.0.1/mcp",
+        "http://100.64.0.1/mcp",
+        "http://192.0.2.1/mcp",
     ] {
         assert!(http_entry("remote", bad).checked().is_err(), "{bad}");
     }
     assert!(mcps::loopback_literal("127.0.0.1"));
     assert!(mcps::loopback_literal("[::1]"));
     assert!(mcps::loopback_literal("::1"));
+    assert!(mcps::loopback_literal("localhost"));
+    assert!(mcps::loopback_literal("foo.localhost"));
     assert!(!mcps::loopback_literal("mcp.example.org"));
-    let mut bad = http_entry("Remote!", "https://mcp.example.org");
+    assert!(!mcps::loopback_literal("192.168.1.4"));
+    let mut bad = http_entry("Remote!", "http://127.0.0.1/mcp");
     assert!(bad.checked().is_err());
     bad.slug = "remote".into();
     bad.display = String::new();
@@ -114,7 +152,7 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     let dir = temp_dir("registry");
     let path = dir.join("mcps.json");
     let mut registry = Registry::default();
-    let entry = http_entry("remote", "https://mcp.example.org/mcp");
+    let entry = http_entry("remote", "http://127.0.0.1:9000/mcp");
     registry.install("eva", false, entry.clone()).unwrap();
     // A person cannot take someone else's entry; an admin can.
     assert!(registry
@@ -139,6 +177,42 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     std::fs::write(&path, "{not json").unwrap();
     assert!(mcps::load_from(&path).entries.is_empty());
     assert!(mcps::load_from(&dir.join("absent.json")).entries.is_empty());
+}
+
+/// `Transport::Http` accepts only local/self-hosted endpoints, proven at
+/// registration and again after DNS resolution; the validated resolved
+/// address is pinned for curl (`host:port:ip`) so DNS cannot rebind.
+#[test]
+fn http_transport_is_local_self_hosted_only_and_pinned() {
+    // A public hosted https endpoint is rejected.
+    assert!(mcps::resolve_local("https://mcp.example.org/mcp").is_err());
+    assert!(mcps::resolve_local("https://example.org/mcp").is_err());
+    // A hostname whose DNS-resolved address is public is rejected,
+    // even though the name itself is not an IP literal.
+    assert!(mcps::resolve_local("http://example.org/mcp").is_err());
+    assert!(mcps::resolve_local("http://example.com/").is_err());
+    // Userinfo, non-http(s) schemes and control characters stay rejected.
+    assert!(mcps::resolve_local("http://user:pass@127.0.0.1/mcp").is_err());
+    assert!(mcps::resolve_local("http://user@127.0.0.1/mcp").is_err());
+    assert!(mcps::resolve_local("file:///etc/passwd").is_err());
+    assert!(mcps::resolve_local("http://127.0.0.1/mcp\nX").is_err());
+    // Loopback and private-address endpoints are accepted and pinned.
+    assert_eq!(
+        mcps::resolve_local("http://127.0.0.1:9999/mcp").unwrap(),
+        "127.0.0.1:9999:127.0.0.1"
+    );
+    assert!(mcps::resolve_local("http://[::1]:9999/mcp").unwrap().starts_with("[::1]:9999:"));
+    assert!(mcps::resolve_local("http://localhost:9999/mcp").is_ok());
+    assert!(mcps::resolve_local("http://app.localhost:9999/mcp").is_ok());
+    assert!(mcps::resolve_local("http://10.0.0.5/mcp").unwrap().starts_with("10.0.0.5:"));
+    assert!(mcps::resolve_local("http://192.168.1.4/mcp").is_ok());
+    assert!(mcps::resolve_local("http://169.254.10.20/mcp").is_ok());
+    assert!(mcps::resolve_local("http://[fc00::1]/mcp").is_ok());
+    assert!(mcps::resolve_local("http://[fe80::1]/mcp").is_ok());
+    // Not local at all.
+    assert!(mcps::resolve_local("http://0.0.0.0/mcp").is_err());
+    assert!(mcps::resolve_local("http://8.8.8.8/mcp").is_err());
+    assert!(mcps::resolve_local("http://[2001:4860:4860::8888]/mcp").is_err());
 }
 
 /// A real MCP server on stdin/stdout, as a script the test writes. Its

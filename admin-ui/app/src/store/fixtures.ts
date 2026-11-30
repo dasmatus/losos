@@ -76,6 +76,73 @@ export function excludeImplementedMcpTools<T extends { name: string }>(items: re
   return items.filter((item) => !isExcludedMcpToolName(item.name));
 }
 
+// ── Local or self-hosted MCPs only ──────────────────────────────────────────
+//
+// Mirrors backend/src/store.rs's `is_local_mcp`. A catalogue cannot prove
+// that the owner of a public host controls it, so only loopback and private
+// addresses count as self-hosted. Hosted SaaS endpoints and cloud-only rows
+// are dropped, including a local wrapper that reaches one.
+
+const LOCAL_PACKAGE_PREFIXES = [
+  "npm:", "pypi:", "pip:", "cargo:", "docker:", "podman:", "local:",
+] as const;
+
+const LOCAL_RUNNERS = new Set([
+  "npx", "npm", "pnpm", "yarn", "bunx", "bun", "pipx", "pip", "python", "python3",
+  "uvx", "uv", "cargo", "docker", "podman", "node",
+]);
+
+function isLocalHost(rawHost: string): boolean {
+  const h = rawHost.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (h === "localhost" || h === "ip6-localhost" || h.endsWith(".localhost") || h.endsWith(".local")) {
+    return true;
+  }
+  const parts = h.split(".");
+  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
+    const [a, b] = parts.map(Number);
+    if (a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) {
+      return true;
+    }
+  }
+  if (h === "::1" || /^f[cd][0-9a-f]*:/.test(h) || /^fe[89ab][0-9a-f]*:/.test(h)) {
+    return true;
+  }
+  return false;
+}
+
+function hasPublicEndpoint(raw: string): boolean {
+  return raw.split(/\s+/).some((token) => {
+    const t = token.replace(/^["'(),;]+|["'(),;]+$/g, "");
+    try {
+      const u = new URL(t);
+      return (u.protocol === "http:" || u.protocol === "https:") && !isLocalHost(u.hostname);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Whether one MCP entry installs on this box or on a self-hosted endpoint. */
+export function isLocalMcp<T extends { installRef?: string }>(item: T): boolean {
+  const raw = (item.installRef ?? "").trim();
+  if (!raw || hasPublicEndpoint(raw)) return false;
+  const lower = raw.toLowerCase();
+  if (LOCAL_PACKAGE_PREFIXES.some((p) => lower.startsWith(p) && raw.length > p.length)) return true;
+  if (lower.startsWith("http://") || lower.startsWith("https://")) {
+    try {
+      return isLocalHost(new URL(raw).hostname);
+    } catch {
+      return false;
+    }
+  }
+  return LOCAL_RUNNERS.has(raw.split(/\s+/)[0]?.toLowerCase() ?? "");
+}
+
+/** Drop hosted/cloud-only MCP entries; other store kinds are unaffected. */
+export function onlyLocalMcps<T extends { kind: string; installRef?: string }>(items: readonly T[]): T[] {
+  return items.filter((item) => item.kind !== "mcp" || isLocalMcp(item));
+}
+
 // ── Small realistic fixtures ───────────────────────────────────────────────
 
 const FIXTURE_MCPS: readonly StoreItem[] = [
@@ -111,6 +178,18 @@ const FIXTURE_MCPS: readonly StoreItem[] = [
     verified: true,
     category: "memory",
     installRef: "npm:@modelcontextprotocol/server-memory",
+  },
+  /* Hosted stand-in: filtered out below, so it must never reach the UI. */
+  {
+    id: "mcp-hosted-linear",
+    kind: "mcp",
+    name: "linear",
+    summary: "A hosted SaaS endpoint, listed here only to prove it is dropped.",
+    source: "OpenChamber integrations",
+    publisher: "Linear",
+    verified: true,
+    category: "development",
+    installRef: "https://mcp.linear.app/mcp",
   },
 ];
 
@@ -198,8 +277,10 @@ export const FIXTURE_STORE_ITEMS: readonly StoreItem[] = [
   ...FIXTURE_CONFIGS,
 ];
 
-/** The filtered fixture catalog: implemented MCP tool names removed. */
-export const FIXTURE_CATALOGUE: readonly StoreItem[] = excludeImplementedMcpTools(FIXTURE_STORE_ITEMS);
+/** The filtered fixture catalog: hosted/cloud-only MCPs and implemented tool names removed. */
+export const FIXTURE_CATALOGUE: readonly StoreItem[] = excludeImplementedMcpTools(
+  onlyLocalMcps(FIXTURE_STORE_ITEMS),
+);
 
 const FIXTURE_INSTALLED: readonly StoreInstalled[] = [
   {

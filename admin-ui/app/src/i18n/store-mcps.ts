@@ -9,9 +9,9 @@ export default defineMessages({
   "storeMcps.title": { en: "MCP servers", sk: "Servery MCP", de: "MCP-Server" },
 
   "storeMcps.intro": {
-    en: "Install MCP servers on one assistant or on the whole box.",
-    sk: "Nainštalujte servery MCP na jedného asistenta alebo na celý box.",
-    de: "MCP-Server für einen Assistenten oder für die ganze Box installieren.",
+    en: "Install MCP servers on one assistant or on the whole box. Only local or self-hosted servers are listed.",
+    sk: "Nainštalujte servery MCP na jedného asistenta alebo na celý box. Uvádzajú sa iba lokálne servery alebo servery na vašom boxe.",
+    de: "MCP-Server für einen Assistenten oder für die ganze Box installieren. Es werden nur lokale oder selbst gehostete Server aufgeführt.",
   },
 
   /* Search */
