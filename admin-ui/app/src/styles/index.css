@@ -533,6 +533,17 @@
   --bottom-nav: 0px;
 }
 
+/* Opaline glass surfaces (components/ui/opaline/, the Apple phone bar).
+ * The vendored components read these through var(); the bundle's CSP allows
+ * neither an inline style attribute nor an injected <style>. */
+:root {
+  --glass-tint: rgba(var(--surface-rgb), 0.62);
+  --glass-tint-frosted: rgba(var(--surface-rgb), 0.84);
+  --glass-highlight: rgba(var(--accent-rgb), 0.18);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
 /* The scrollbar's room is kept whether the page scrolls or not. Without it
  * a page long enough to scroll draws the bar into the window's width and
  * the centred column under the top bar slides sideways by half of it, so

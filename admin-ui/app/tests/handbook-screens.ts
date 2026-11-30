@@ -30,16 +30,8 @@ const platform = (
 // The workflow collects from <out>/<platform> for every target, web
 // included, so the shots must land in that subdirectory here too.
 const platformOut = `${outDir}/${platform}`;
-// Platforms whose native shells cannot be rendered headlessly from this
-// Playwright/web harness. The matrix still lists them and the workflow
-// records them as skipped with a reason rather than silently omitting them.
-const UNSUPPORTED_PLATFORMS = new Set(["windows", "visionos"]);
-if (UNSUPPORTED_PLATFORMS.has(platform)) {
-  console.log(
-    `  skip platform=${platform}: native shell cannot be rendered headlessly on Linux in this harness`,
-  );
-  process.exit(0);
-}
+// Every matrix lane renders the same web desk through the platform override
+// stamped below, including windows and apple. There is no skipped platform.
 // TV is the 10-foot view (src/tv/), not the desk photographed again. Shots
 // marked onlyPlatform: "tv" force that view and a 1080p window; every other
 // shot is the desk and is skipped when the matrix asks for tv, so a set of
@@ -2470,6 +2462,11 @@ for (const shot of SHOTS) {
     const page = await open({
       ...options,
       ...perLang(lang),
+      // Each matrix lane photographs the same web desk with the platform
+      // override stamped on the page before first paint (see open() above),
+      // so windows and apple show their own look instead of being skipped.
+      // The apple lane uses the concrete iOS look the override understands.
+      forcePlatform: platform === "apple" ? "ios" : platform,
       locale: LOCALES[lang],
     });
     try {

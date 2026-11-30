@@ -3,13 +3,12 @@ name: handbook-screens
 # Regenerates the handbook's UI screenshots when the admin UI changes.
 #
 # Platform matrix: the same screenshot set is attempted per platform target
-# introduced for admin surfaces (web, tv, windows, visionos). `web` is the
+# introduced for admin surfaces (web, tv, windows, apple). `web` is the
 # existing Playwright/web-admin render path. `tv` runs the same harness for
 # the shots marked only for it (the 10-foot view at 1080p, EXPO_TV=1). The
-# desk shots are not retaken there. `windows` and `visionos` are native
-# shells that cannot be rendered headlessly on ubuntu-latest in this harness;
-# those matrix entries run but record a documented skip/reason (and do not
-# fail the job) so every platform is shown explicitly rather than dropped.
+# desk shots are not retaken there. Every lane, including `windows` and
+# `apple`, renders the same web desk with the platform override set, so a shot
+# is taken for each one instead of recording a skip.
 # Outputs are written per platform under /tmp/handbook-screens/<platform>/.
 #
 # On pull requests: builds the UI, takes shots per platform, uploads artifacts,
@@ -62,7 +61,7 @@ jobs:
           - os: ubuntu-latest
             platform: windows
           - os: ubuntu-latest
-            platform: visionos
+            platform: apple
     # Screenshot lane: advisory on every platform, never blocks.
     continue-on-error: true
     steps:
@@ -130,10 +129,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "/tmp/handbook-screens/${{ matrix.platform }}"
-          if [ "${{ matrix.platform }}" = "windows" ] || [ "${{ matrix.platform }}" = "visionos" ]; then
-            echo "skip ${{ matrix.platform }}: native shell cannot be rendered on ${{ matrix.os }}" | tee "/tmp/handbook-screens/${{ matrix.platform }}/SKIPPED.txt"
-            exit 0
-          fi
           bun tests/handbook-screens.ts /tmp/handbook-screens "" "${{ matrix.platform }}" 
 
       - name: collect changed shots
