@@ -250,6 +250,9 @@ in
     echo "── backend/mdx (wasm32)"
     cargo clippy --manifest-path backend/mdx/Cargo.toml \
       --target wasm32-unknown-unknown --features wasm -- -D warnings
+    echo "── backend/sheets-core (wasm32)"
+    cargo clippy --manifest-path backend/sheets-core/Cargo.toml \
+      --target wasm32-unknown-unknown --features wasm -- -D warnings
     for backend in webgl2 webgpu; do
       echo "── admin-ui/lab/render ($backend, wasm32)"
       cargo clippy --manifest-path admin-ui/lab/render/Cargo.toml \

@@ -51,6 +51,7 @@ import profile from "./profile";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
+import sheets from "./sheets";
 import statistics from "./statistics";
 import tag from "./tag";
 import shell from "./shell";
@@ -71,6 +72,7 @@ export const MESSAGES = {
   ...home,
   ...wizard,
   ...settings,
+  ...sheets,
   ...panes,
   ...inference,
   ...widgets,

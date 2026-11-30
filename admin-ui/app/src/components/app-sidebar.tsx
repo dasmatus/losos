@@ -29,6 +29,8 @@ import {
   WorkflowSquare01Icon,
 } from "@hugeicons/core-free-icons";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
+import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
+import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
@@ -97,6 +99,9 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  *   Pinned              ✎   (the owner's own: apps, files, repositories)
  *     Calendar
  *     plan.pdf
+ *
+ * LosOS Sheets has no entry here: a workbook is made in LosOS Cloud's files
+ * bar, beside New document and New presentation, and opens at /sheets.
  *
  * The pins are the owner's, kept on the box (lib/pins.ts); each opens in
  * its own app, and the pencil opens the dialog that adds, orders and
@@ -361,6 +366,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   useLocale(); // the tree's text is read during render
   const pathname = useSitePath();
   const { state, isMobile, setOpenMobile } = useSidebar();
+  const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
   const me = useMe();
   const folder = useOfficeFolderState();
@@ -492,7 +498,11 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   return (
     <>
-      <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      {isApplePlatform(webPlatform) ? (
+        <AppleBottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      ) : (
+        <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
+      )}
       <Sidebar
         aria-label={t("shell.nav.label")}
         mobileTitle={t("shell.nav.label")}

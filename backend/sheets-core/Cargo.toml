@@ -1,0 +1,32 @@
+# The expression half of LosOS Sheets, compiled twice: into lososd's
+# spreadsheet service, where a formula becomes a SQL expression over the
+# sheet's real table, and into WebAssembly, where the client-side page
+# evaluates a formula before it writes the result back. One parser, one
+# allowlist, so the grid and the browser cannot disagree about what a
+# formula means.
+[package]
+name = "losos-sheets-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "LosOS Sheets formula expressions: a fixed grammar compiled to SQL or evaluated in WebAssembly"
+license = "AGPL-3.0-or-later"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+serde_json = "1"
+wasm-bindgen = { version = "=0.2.127", optional = true }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = true
