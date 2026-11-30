@@ -53,6 +53,11 @@ import report from "./report";
 import settings from "./settings";
 import sheets from "./sheets";
 import statistics from "./statistics";
+import store from "./store";
+import storeMcps from "./store-mcps";
+import storeServices from "./store-services";
+import storeSkills from "./store-skills";
+import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
@@ -124,6 +129,11 @@ export const MESSAGES = {
   ...quick,
   ...wiki,
   ...statistics,
+  ...store,
+  ...storeMcps,
+  ...storeServices,
+  ...storeSkills,
+  ...storeSharing,
   ...tag,
   ...basic,
 };

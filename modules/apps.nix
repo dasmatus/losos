@@ -264,13 +264,19 @@ let
     (
       [ "[Container]"
       , "Image=\($s.image)"
-      , "ContainerName=losos-app-\($release)-\($name)"
+      , "ContainerName=\($appPrefix)-\($release)-\($name)"
       , "Network=host"
       , "UserNS=keep-id"
       ]
       + (if ($s.user // "") != "" then [ "User=\($s.user)" ] else [] end)
-      + (if $s.entrypoint then [ "Entrypoint=\($s | flat("entrypoint"))" ] else [] end)
-      + (if $s.command then [ "Exec=\($s | flat("command"))" ] else [] end)
+      # The shaped service already carries `security_opt` and `cap_drop`;
+      # state them on the unit too, so the hardening is visible to anyone
+      # reading the .container file (and to the store's own records, which
+      # never get to set those fields themselves).
+      + (if (($s.security_opt // []) | if type == "array" then index("no-new-privileges") != null else false end) then [ "NoNewPrivileges=true" ] else [] end)
+      + (if (($s.cap_drop // []) | if type == "array" then index("ALL") != null else false end) then [ "CapabilityBoundingSet=" ] else [] end)
+      + (if (if ($s.entrypoint | type) == "array" then ($s.entrypoint | length) > 0 else ($s.entrypoint != null and $s.entrypoint != "") end) then [ "Entrypoint=\($s | flat("entrypoint"))" ] else [] end)
+      + (if (if ($s.command | type) == "array" then ($s.command | length) > 0 else ($s.command != null and $s.command != "") end) then [ "Exec=\($s | flat("command"))" ] else [] end)
       + (if $s.working_dir then [ "WorkingDir=\($s.working_dir)" ] else [] end)
       + (if ($s.read_only // false) == true then [ "ReadOnly=true" ] else [] end)
       + (if ($s.init // false) == true then [ "RunInit=true" ] else [] end)
@@ -323,6 +329,7 @@ let
     ];
     text = ''
       release=''${1:?the name of the app}
+      appPrefix="''${LOSOS_APP_PREFIX:-losos-app}"
       dir="''${LOSOS_APPS_DIR:-${stateDir}}/$release"
       record="$dir/app.json"
       runAs=$(jq -r '.runAs' "$record")
@@ -365,7 +372,7 @@ let
       for svc in $(jq -r '.services | keys[]' compose.json); do
         file="$qdir/losos-app-$release-$svc.container"
         jq --arg svc "$svc" '.services[$svc]' compose.json \
-          | jq -r --arg release "$release" --arg name "$svc" -f ${quadletServiceFile} > "$file"
+          | jq -r --arg appPrefix "$appPrefix" --arg release "$release" --arg name "$svc" -f ${quadletServiceFile} > "$file"
         case "$runAs" in
           ${
             lib.concatMapStringsSep "\n" (u: ''
@@ -924,6 +931,17 @@ let
 in
 {
   config = lib.mkMerge [
+    # The generator is defined even on a box with no backend package: the
+    # store's quadlets use the same one (modules/quadlets.nix), so there is
+    # only ever one compose-to-quadlet translation in this tree.
+    {
+      lososInternal.apps = {
+        quadletGenerator = quadletServiceFile;
+        quadletService = quadletService "notshared";
+        traefikDir = traefikDir;
+      };
+    }
+
     (lib.mkIf enabled {
       systemd.services.lososd = {
         environment = {
