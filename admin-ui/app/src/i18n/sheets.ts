@@ -45,19 +45,19 @@ export default defineMessages({
     de: "Noch kein Arbeitsbuch. Erstellen Sie eines oder importieren Sie eine Excel-Datei.",
   },
 
-  // Menu bar and ribbon groups. Only actions the app really has are listed.
+  // One ribbon tab strip and its groups. Only actions the app really has are
+  // listed; the former menu entries became panels behind these tabs.
   "sheets.menu": { en: "Menu", sk: "Ponuka", de: "Menü" },
-  "sheets.menuBar": { en: "Spreadsheet menu", sk: "Ponuka tabuľky", de: "Tabellenmenü" },
-  "sheets.menu.file": { en: "File", sk: "Súbor", de: "Datei" },
-  "sheets.menu.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
-  "sheets.menu.insert": { en: "Insert", sk: "Vložiť", de: "Einfügen" },
-  "sheets.menu.format": { en: "Format", sk: "Formát", de: "Format" },
-  "sheets.menu.data": { en: "Data", sk: "Dáta", de: "Daten" },
-  "sheets.menu.help": { en: "Help", sk: "Pomoc", de: "Hilfe" },
+  "sheets.ribbon.tabs": { en: "Spreadsheet ribbon", sk: "Pás tabuľky", de: "Tabellenband" },
+  "sheets.ribbon.file": { en: "File", sk: "Súbor", de: "Datei" },
+  "sheets.ribbon.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
+  "sheets.ribbon.data": { en: "Data", sk: "Dáta", de: "Daten" },
+  "sheets.ribbon.help": { en: "Help", sk: "Pomoc", de: "Hilfe" },
   "sheets.group.workbook": { en: "Workbook", sk: "Zošit", de: "Arbeitsbuch" },
   "sheets.group.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
   "sheets.group.view": { en: "View", sk: "Zobrazenie", de: "Ansicht" },
   "sheets.group.insert": { en: "Insert", sk: "Vložiť", de: "Einfügen" },
+  "sheets.group.data": { en: "Data", sk: "Dáta", de: "Daten" },
 
   "sheets.open": { en: "Open workbook", sk: "Otvoriť zošit", de: "Arbeitsbuch öffnen" },
   "sheets.exportCsv": { en: "Export CSV", sk: "Exportovať CSV", de: "CSV exportieren" },

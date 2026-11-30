@@ -210,20 +210,53 @@ await check("unified search finds the Sheets page and a workbook by name", async
   await context.close();
 });
 
-await check("the menu bar exposes only commands the app can run", async () => {
+await check("one ribbon tab strip replaces the spreadsheet menu bar", async () => {
   const { page, context, errors } = await open();
-  const bar = page.getByTestId("sheets-menubar");
-  await bar.waitFor();
-  await bar.getByRole("menuitem", { name: "File" }).click();
-  await page.getByRole("menuitem", { name: "New workbook" }).waitFor();
-  await page.getByRole("menuitem", { name: "Export CSV" }).waitFor();
-  await page.keyboard.press("Escape");
-  await bar.getByRole("menuitem", { name: "Insert" }).click();
-  await page.getByRole("menuitem", { name: "Insert chart" }).waitFor();
-  await page.keyboard.press("Escape");
-  await bar.getByRole("menuitem", { name: "Format" }).click();
-  await page.getByRole("menuitem", { name: "Bold" }).waitFor();
-  await page.keyboard.press("Escape");
+  assert.equal(await page.getByTestId("sheets-menubar").count(), 0, "the separate menu bar must be gone");
+  const strip = page.getByRole("tablist", { name: "Spreadsheet ribbon" });
+  await strip.waitFor();
+  for (const name of ["File", "Home", "Edit", "Insert", "Format", "Data", "View", "Help"]) {
+    await strip.getByRole("tab", { name, exact: true }).waitFor();
+  }
+  const panel = page.getByRole("tabpanel");
+  await panel.waitFor();
+  // Every old menu's commands have a panel behind a tab now.
+  await strip.getByRole("tab", { name: "File" }).click();
+  await panel.getByRole("button", { name: "New workbook" }).waitFor();
+  await panel.getByRole("button", { name: "Export CSV" }).waitFor();
+  await strip.getByRole("tab", { name: "Edit" }).click();
+  await panel.getByRole("button", { name: "Undo" }).waitFor();
+  await panel.getByRole("button", { name: "Edit MDX" }).waitFor();
+  await strip.getByRole("tab", { name: "Data" }).click();
+  await panel.getByRole("button", { name: "Sort A → Z" }).waitFor();
+  await panel.getByRole("button", { name: "Filter by value" }).waitFor();
+  await panel.getByRole("button", { name: "Show all rows" }).waitFor();
+  await strip.getByRole("tab", { name: "Help" }).click();
+  await panel.getByRole("button", { name: "Sheets handbook" }).waitFor();
+  await strip.getByRole("tab", { name: "Home" }).click();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await strip.getByRole("tab", { name: "Edit" }).getAttribute("aria-selected"), "true", "ArrowRight did not switch tabs");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check("the Data ribbon sorts and filters the grid", async () => {
+  const { page, context, errors, writes } = await open();
+  await page.getByLabel("Qty 2").waitFor();
+  await page.getByLabel("Qty 2").click();
+  await page.getByLabel("Qty 3").click({ modifiers: ["Shift"] });
+  await page.getByRole("tablist", { name: "Spreadsheet ribbon" }).getByRole("tab", { name: "Data" }).click();
+  await page.getByRole("button", { name: "Sort A → Z" }).click();
+  await page.waitForTimeout(150);
+  const cells = writes.filter((w) => w.path.endsWith("/cells"));
+  assert.equal(cells.length >= 2, true, "sorting must write the reordered cells");
+  assert.deepEqual((cells[0]?.body as { value: unknown }).value, 2);
+  const dataPanel = page.getByRole("tabpanel");
+  page.once("dialog", (dialog) => void dialog.accept("Rich"));
+  await dataPanel.getByRole("button", { name: "Filter by value" }).click();
+  assert.equal(await page.getByLabel("Qty 3").count(), 0, "the filter did not hide the other row");
+  await dataPanel.getByRole("button", { name: "Show all rows" }).click();
+  await page.getByLabel("Qty 3").waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 });

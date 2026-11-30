@@ -7,9 +7,10 @@
  * MDX renderer from backend/mdx, whose sanitizer is the only thing that
  * ever turns a cell's MDX source into HTML.
  *
- * The page is a spreadsheet workspace in the look of LosOS Office: a menu
- * bar and a ribbon of ghost icon buttons sit over one framed document with
- * the name box, formula bar, grid and sheet tabs. Under CSP there is no
+ * The page is a spreadsheet workspace in the look of LosOS Office: one ribbon
+ * of tabs and ghost icon buttons sits over one framed document with the name
+ * box, formula bar, grid and sheet tabs. Every command the old menu bar held
+ * lives in a ribbon panel now. Under CSP there is no
  * style="" attribute: formatting is a fixed palette of classes generated
  * from the literal strings below, and its source lives in the workbook's
  * cell_styles table, so it travels with a .sheets file.
@@ -30,11 +31,13 @@ import {
   FileInputIcon,
   FileSpreadsheetIcon,
   FilterIcon,
+  HelpCircleIcon,
   MoreVerticalIcon,
   PresentationBarChart01Icon,
   RedoIcon,
   ScissorsIcon,
   Search01Icon,
+  SourceCodeIcon,
   Table01Icon,
   TextAlignCenterIcon,
   TextAlignLeftIcon,
@@ -155,6 +158,21 @@ const FONT_SIZE_CLASSES: Record<FontSize, string> = {
 };
 const HISTORY_LIMIT = 60;
 
+/* One strip for the whole workspace: the old File/Edit/Data/Help menus are
+ * panels here, and Insert/Format/View keep the tabs the ribbon already had.
+ * Home stays the quick-access panel for the commands people reach for most. */
+type RibbonTabId = "file" | "home" | "edit" | "insert" | "format" | "data" | "view" | "help";
+const RIBBON_TABS: ReadonlyArray<readonly [RibbonTabId, MessageKey]> = [
+  ["file", "sheets.ribbon.file"],
+  ["home", "sheets.ribbon.home"],
+  ["edit", "sheets.ribbon.edit"],
+  ["insert", "sheets.ribbon.insert"],
+  ["format", "sheets.ribbon.format"],
+  ["data", "sheets.ribbon.data"],
+  ["view", "sheets.ribbon.view"],
+  ["help", "sheets.ribbon.help"],
+];
+
 /* A cell has no vault to resolve a [[note]] or an attachment against, so
  * those resolve to nothing; ordinary links keep their path the way Notes
  * and Slides resolve one. The crate's allowlist still strips hostile URLs. */
@@ -265,15 +283,6 @@ function MdxCell({ source }: { source: string }) {
   return <div data-testid="sheets-mdx" className="mdx-document text-[13px]" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-interface MenuItem {
-  label?: string;
-  onSelect?: () => void;
-  disabled?: boolean;
-  separator?: boolean;
-  keys?: string;
-  checked?: boolean;
-}
-
 export default function Sheets() {
   const t = useT();
   const titleId = React.useId();
@@ -306,7 +315,7 @@ export default function Sheets() {
   const [message, setMessage] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const [ribbonTab, setRibbonTab] = React.useState<"home" | "insert" | "format" | "view">("home");
+  const [ribbonTab, setRibbonTab] = React.useState<RibbonTabId>("home");
   const [charts, setCharts] = React.useState<Chart[]>([]);
   const [chartOpen, setChartOpen] = React.useState(false);
   const [chartType, setChartType] = React.useState<ChartType>("bar");
@@ -818,7 +827,7 @@ export default function Sheets() {
     }
     void act(async () => {
       await putStyles(selected, activeSheet, after);
-      historyForStyles(t("sheets.menu.format"), before, after);
+      historyForStyles(t("sheets.ribbon.format"), before, after);
       // Keep the new style in local state: a second control changed in the
       // same breath must merge into the first, not into a stale fetch.
       setRows((current) =>
@@ -1201,138 +1210,6 @@ export default function Sheets() {
     };
   });
 
-  const menuItems = (items: MenuItem[]) => (
-    <>
-      {items.map((item, index) =>
-        item.separator === true ? (
-          <DropdownMenuSeparator key={index} />
-        ) : (
-          <DropdownMenuItem key={index} disabled={item.disabled} onSelect={item.onSelect} aria-keyshortcuts={item.keys}>
-            {item.checked !== undefined && <span aria-hidden="true" className="w-3 text-accent">{item.checked ? "✓" : ""}</span>}
-            {item.label}
-          </DropdownMenuItem>
-        ),
-      )}
-    </>
-  );
-
-  const menu = [
-    {
-      key: "file",
-      label: t("sheets.menu.file"),
-      items: [
-        { label: t("sheets.new"), onSelect: () => setNewBook(true) },
-        ...(workbooks ?? []).map((book) => ({ label: book.name, onSelect: () => setSelected(book.id) })),
-        { separator: true },
-        { label: t("sheets.importExcel"), onSelect: () => excelInput.current?.click() },
-        { label: t("sheets.importFile"), onSelect: () => sheetsInput.current?.click() },
-        { label: t("sheets.export"), disabled: selected === null, onSelect: () => exportLink.current?.click() },
-        { label: t("sheets.exportCsv"), disabled: selected === null || activeSheet === null, onSelect: () => csvLink.current?.click() },
-      ] as MenuItem[],
-    },
-    {
-      key: "edit",
-      label: t("sheets.menu.edit"),
-      items: [
-        { label: t("sheets.undo"), disabled: history.length === 0 || busy, onSelect: undo, keys: "Control+Z" },
-        { label: t("sheets.redo"), disabled: future.length === 0 || busy, onSelect: redo, keys: "Control+Y" },
-        { separator: true },
-        { label: t("sheets.cut"), onSelect: () => { if (copySelection()) void clearSelection(); } },
-        { label: t("sheets.copy"), onSelect: () => copySelection() },
-        { label: t("sheets.paste"), onSelect: () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined) },
-        { separator: true },
-        { label: t("sheets.findReplace"), onSelect: () => setFindOpen(true), keys: "Control+F" },
-        { separator: true },
-        { label: t("sheets.deleteRow"), disabled: sheet === null || active === null, onSelect: () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }) },
-        ...(activeField?.kind === "mdx" ? [{ label: t("sheets.editMdx"), onSelect: () => beginEdit() }] : []),
-      ] as MenuItem[],
-    },
-    {
-      key: "view",
-      label: t("sheets.view"),
-      items: [
-        { label: t("sheets.freezeRow"), checked: sheet?.frozenRow === true, disabled: sheet === null, onSelect: () => toggleFreeze("row") },
-        { label: t("sheets.freezeColumn"), checked: sheet?.frozenColumn === true, disabled: sheet === null, onSelect: () => toggleFreeze("column") },
-      ] as MenuItem[],
-    },
-    {
-      key: "insert",
-      label: t("sheets.menu.insert"),
-      items: [
-        { label: t("sheets.addSheet"), disabled: selected === null, onSelect: addSheetNow },
-        { label: t("sheets.addField"), disabled: sheet === null, onSelect: addColumnNow },
-        { label: t("sheets.chartInsert"), disabled: sheet === null || selectionLabel === "", onSelect: openChartDialog },
-        { separator: true },
-        { label: t("sheets.insertRowAbove"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow(active?.row ?? 1, "insert") },
-        { label: t("sheets.insertRowBelow"), disabled: sheet === null || active === null, onSelect: () => shiftRowNow((active?.row ?? 1) + 1, "insert") },
-      ] as MenuItem[],
-    },
-    {
-      key: "format",
-      label: t("sheets.menu.format"),
-      items: [
-        { label: t("sheets.bold"), checked: activeStyle.bold === true, onSelect: () => applyStyle({ bold: activeStyle.bold !== true }) },
-        { label: t("sheets.italic"), checked: activeStyle.italic === true, onSelect: () => applyStyle({ italic: activeStyle.italic !== true }) },
-        { label: t("sheets.underline"), checked: activeStyle.underline === true, onSelect: () => applyStyle({ underline: activeStyle.underline !== true }) },
-        { separator: true },
-        { label: t("sheets.font"), disabled: true },
-        ...FONT_FAMILIES.map((family) => ({
-          label: t(FONT_FAMILY_KEYS[family]),
-          checked: (activeStyle.fontFamily ?? "sans") === family,
-          onSelect: () => applyStyle({ fontFamily: family }),
-        })),
-        { separator: true },
-        { label: t("sheets.fontSize"), disabled: true },
-        ...FONT_SIZES.map((size) => ({
-          label: String(size),
-          checked: (activeStyle.fontSize ?? 12) === size,
-          onSelect: () => applyStyle({ fontSize: size }),
-        })),
-        { separator: true },
-        ...PALETTE.filter((p) => p.value !== "").flatMap((p) => [
-          { label: `${t("sheets.textColor")} · ${t(p.label)}`, onSelect: () => applyStyle({ color: p.value }) },
-          { label: `${t("sheets.fillColor")} · ${t(p.label)}`, onSelect: () => applyStyle({ fill: p.value }) },
-        ]),
-        { separator: true },
-        ...(["left", "center", "right"] as Alignment[]).map((align) => ({
-          label: t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
-          checked: (activeStyle.align ?? "left") === align,
-          onSelect: () => applyStyle({ align }),
-        })),
-        { separator: true },
-        { label: t("sheets.numberFormat"), disabled: true },
-        ...NUMBER_FORMATS.map((format) => ({
-          label: t(NUMBER_FORMAT_KEYS[format]),
-          checked: (activeStyle.numberFormat ?? "auto") === format,
-          onSelect: () => applyStyle({ numberFormat: format }),
-        })),
-        { separator: true },
-        { label: t("sheets.mergeCells"), disabled: sheet === null || active === null, onSelect: mergeSelection },
-        {
-          label: t("sheets.unmergeCells"),
-          disabled: activeCellData?.merge?.rowspan === undefined,
-          onSelect: () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }),
-        },
-      ] as MenuItem[],
-    },
-    {
-      key: "data",
-      label: t("sheets.menu.data"),
-      items: [
-        { label: t("sheets.sortAsc"), disabled: activeField === null || activeField.kind === "formula" || activeField.kind === "mdx", onSelect: () => sortActive("asc") },
-        { label: t("sheets.sortDesc"), disabled: activeField === null || activeField.kind === "formula" || activeField.kind === "mdx", onSelect: () => sortActive("desc") },
-        { separator: true },
-        { label: t("sheets.filter"), disabled: sheet === null, onSelect: () => columnInput.current?.blur() },
-        { label: t("sheets.showAll"), disabled: filter === "", onSelect: () => setFilter("") },
-      ] as MenuItem[],
-    },
-    {
-      key: "help",
-      label: t("sheets.menu.help"),
-      items: [{ label: t("sheets.help"), onSelect: () => window.open(`${HANDBOOK_BASE}manual/sheets/`, "_blank", "noopener") }] as MenuItem[],
-    },
-  ];
-
   const icon = (
     key: string,
     label: string,
@@ -1376,200 +1253,227 @@ export default function Sheets() {
     </div>
   );
 
+  // The panels are small functions so the quick-access Home tab can reuse the
+  // same real controls as the focused File and Edit tabs without copying JSX.
+  const workbookTools = () => group(t("sheets.group.workbook"), (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
+        >
+          <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
+          <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
+          {(workbooks ?? []).map((book) => (
+            <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>{book.name}</DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
+      {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
+      {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
+      {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
+      {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+    </>
+  ));
+
+  const editTools = () => group(t("sheets.group.edit"), (
+    <>
+      {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
+      {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
+      {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
+      {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
+      {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
+      {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
+      {icon("edit-mdx", t("sheets.editMdx"), SourceCodeIcon, () => beginEdit(), activeField?.kind !== "mdx" || busy)}
+      {icon("delete-row", t("sheets.deleteRow"), Cancel01Icon, () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }), sheet === null || active === null)}
+    </>
+  ));
+
+  const insertTools = () => group(t("sheets.group.insert"), (
+    <>
+      {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
+      {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
+      {icon("chart", t("sheets.chartInsert"), PresentationBarChart01Icon, openChartDialog, sheet === null || selectionLabel === "")}
+      {icon("insert-row-above", t("sheets.insertRowAbove"), Add01Icon, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
+      {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown01Icon, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
+    </>
+  ));
+
+  const formatTools = () => group(t("sheets.ribbon.format"), (
+    <>
+      {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
+      {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
+      {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
+      <NativeSelect
+        aria-label={t("sheets.font")}
+        className="w-24 [&_select]:h-8"
+        value={activeStyle.fontFamily ?? "sans"}
+        disabled={sheet === null}
+        data-field="fontFamily"
+        data-testid="sheets-font"
+        onChange={(e) => applyStyle({ fontFamily: e.target.value as FontFamily })}
+      >
+        {FONT_FAMILIES.map((family) => (
+          <NativeSelectOption key={family} value={family}>{t(FONT_FAMILY_KEYS[family])}</NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <NativeSelect
+        aria-label={t("sheets.fontSize")}
+        className="w-16 [&_select]:h-8"
+        value={String(activeStyle.fontSize ?? 12)}
+        disabled={sheet === null}
+        data-field="fontSize"
+        data-testid="sheets-font-size"
+        onChange={(e) => applyStyle({ fontSize: Number(e.target.value) as FontSize })}
+      >
+        {FONT_SIZES.map((size) => (
+          <NativeSelectOption key={size} value={String(size)}>{size}</NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {(["left", "center", "right"] as Alignment[]).map((align) =>
+        icon(
+          `align-${align}`,
+          t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
+          align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
+          () => applyStyle({ align }),
+          sheet === null,
+          (activeStyle.align ?? "left") === align,
+        ),
+      )}
+      <NativeSelect
+        aria-label={t("sheets.numberFormat")}
+        className="w-24 [&_select]:h-8"
+        value={activeStyle.numberFormat ?? "auto"}
+        disabled={sheet === null}
+        onChange={(e) => applyStyle({ numberFormat: e.target.value as NumberFormat })}
+      >
+        {NUMBER_FORMATS.map((format) => (
+          <NativeSelectOption key={format} value={format}>{t(NUMBER_FORMAT_KEYS[format])}</NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
+        >
+          <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          {t("sheets.textColor")}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {PALETTE.map((paint) => (
+            <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ color: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{t("sheets.fillColor")}</DropdownMenuLabel>
+          {PALETTE.map((paint) => (
+            <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ fill: paint.value })}>{t(paint.label)}</DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {icon("merge-cells", t("sheets.mergeCells"), Add01Icon, mergeSelection, sheet === null || active === null)}
+      {icon("unmerge-cells", t("sheets.unmergeCells"), Cancel01Icon, () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }), activeCellData?.merge?.rowspan === undefined)}
+    </>
+  ));
+
+  const viewTools = () => group(t("sheets.group.view"), (
+    <>
+      {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
+      {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
+    </>
+  ));
+
+  const dataTools = () => group(t("sheets.group.data"), (
+    <>
+      {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+      {icon("sort-desc", t("sheets.sortDesc"), ArrowDown01Icon, () => sortActive("desc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+      {icon("filter", t("sheets.filter"), FilterIcon, () => setFilter(window.prompt(t("sheets.filterHint")) ?? ""), sheet === null || busy)}
+      {icon("show-all", t("sheets.showAll"), Cancel01Icon, () => setFilter(""), filter === "")}
+    </>
+  ));
+
+  const helpTools = () => (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t("sheets.help")}
+      onClick={() => window.open(`${HANDBOOK_BASE}manual/sheets/`, "_blank", "noopener")}
+    >
+      <HugeiconsIcon icon={HelpCircleIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      {t("sheets.help")}
+    </Button>
+  );
+
+  const onRibbonKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? RIBBON_TABS.length - 1 : (index + (event.key === "ArrowRight" ? 1 : RIBBON_TABS.length - 1)) % RIBBON_TABS.length;
+    setRibbonTab(RIBBON_TABS[next]![0]);
+    const strip = event.currentTarget.parentElement;
+    strip?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
+
   return (
     <div aria-busy={busy}>
       <PaneHeader title={t("sheets.title")} summary={t("sheets.summary")} />
       <div className="flex h-[min(78dvh,820px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card">
-        {/* Menu bar: every entry is a command the app can actually run. */}
-        <div role="menubar" aria-label={t("sheets.menuBar")} className="flex shrink-0 items-center gap-0.5 border-b border-hair bg-surface px-2 py-1 sm:px-3" data-testid="sheets-menubar">
-          {menu.map((entry) => (
-            <DropdownMenu key={entry.key}>
-              <DropdownMenuTrigger
-                render={<Button role="menuitem" variant="ghost" size="sm" className="h-7 px-2 text-[12px]" onMouseDown={(e) => e.preventDefault()} />}
-              >
-                {entry.label}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-[70dvh] overflow-y-auto">
-                {menuItems(entry.items)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ))}
-          <span className="ml-auto truncate px-2 text-[11px] text-faint">{workbook?.name ?? ""}</span>
-        </div>
-
-        {/* Ribbon: Office-style tabs over grouped ghost controls. The tab
-         * strip keeps the same tokens as the Docs/Slides ribbon; every tab
-         * reveals a distinct set of commands, nothing is duplicated. */}
+        {/* One ribbon: every command from the old menus is a panel behind a
+         * tab here. Home keeps the quick-access groups; the focused tabs
+         * group the very same real controls by where they used to live. */}
         <div className="shrink-0 border-b border-hair bg-surface">
-          <div className="flex items-end gap-1 border-b border-hair px-2 pt-1.5 sm:px-3" role="tablist" aria-label={t("office.toolbar")}>
-            {(["home", "insert", "format", "view"] as const).map((tab) => (
+          <div
+            className="flex items-end gap-1 border-b border-hair px-2 pt-1.5 sm:px-3"
+            role="tablist"
+            aria-label={t("sheets.ribbon.tabs")}
+          >
+            {RIBBON_TABS.map(([id, label], index) => (
               <button
-                key={tab}
+                key={id}
+                id={`sheets-tab-${id}`}
                 type="button"
                 role="tab"
-                aria-selected={ribbonTab === tab}
+                aria-selected={ribbonTab === id}
+                aria-controls={`sheets-panel-${id}`}
+                tabIndex={ribbonTab === id ? 0 : -1}
+                data-tab={id}
+                onKeyDown={(event) => onRibbonKeyDown(event, index)}
                 className={cn(
-                  "h-8 rounded-t-control px-3 text-[12px] font-medium transition-colors",
-                  ribbonTab === tab ? "border-b-2 border-accent bg-accent-wash text-accent" : "text-muted hover:bg-sunk hover:text-ink",
+                  "h-8 rounded-t-control px-3 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+                  ribbonTab === id ? "border-b-2 border-accent bg-accent-wash text-accent" : "text-muted hover:bg-sunk hover:text-ink",
                 )}
-                onClick={() => setRibbonTab(tab)}
+                onClick={() => setRibbonTab(id)}
               >
-                {t(`sheets.ribbon.${tab}`)}
+                {t(label)}
               </button>
             ))}
             <span className="ml-auto truncate px-2 pb-1 text-[11px] text-faint">{workbook?.name ?? ""}</span>
           </div>
           <div
-            role="toolbar"
-            aria-label={t("office.toolbar")}
+            role="tabpanel"
+            id={`sheets-panel-${ribbonTab}`}
+            aria-labelledby={`sheets-tab-${ribbonTab}`}
             className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 bg-surface px-2 py-2 sm:px-3"
             data-testid="sheets-toolbar"
           >
+            {ribbonTab === "file" && workbookTools()}
             {ribbonTab === "home" && (
               <>
-                {group(t("sheets.group.workbook"), (
-                  <>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
-                      >
-                        <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                        <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
-                        <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
-                        {(workbooks ?? []).map((book) => (
-                          <DropdownMenuItem key={book.id} onSelect={() => setSelected(book.id)}>{book.name}</DropdownMenuItem>
-                        ))}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
-                    {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
-                    {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
-                    {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
-                    {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
-                  </>
-                ))}
+                {workbookTools()}
                 {rule}
-                {group(t("sheets.group.edit"), (
-                  <>
-                    {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
-                    {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
-                    {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
-                    {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
-                    {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
-                    {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
-                    {icon("delete-row", t("sheets.deleteRow"), Cancel01Icon, () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }), sheet === null || active === null)}
-                    {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
-                    {icon("sort-desc", t("sheets.sortDesc"), ArrowDown01Icon, () => sortActive("desc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
-                  </>
-                ))}
+                {editTools()}
               </>
             )}
-            {ribbonTab === "insert" && (
-              <>
-                {group(t("sheets.group.insert"), (
-                  <>
-                    {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
-                    {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
-                    {icon("chart", t("sheets.chartInsert"), PresentationBarChart01Icon, openChartDialog, sheet === null || selectionLabel === "")}
-                    {icon("insert-row-above", t("sheets.insertRowAbove"), Add01Icon, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
-                    {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown01Icon, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
-                  </>
-                ))}
-              </>
-            )}
-            {ribbonTab === "format" && (
-              <>
-                {group(t("sheets.menu.format"), (
-                  <>
-                    {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
-                    {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
-                    {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
-                    <NativeSelect
-                      aria-label={t("sheets.font")}
-                      className="w-24 [&_select]:h-8"
-                      value={activeStyle.fontFamily ?? "sans"}
-                      disabled={sheet === null}
-                      data-field="fontFamily"
-                      data-testid="sheets-font"
-                      onChange={(e) => applyStyle({ fontFamily: e.target.value as FontFamily })}
-                    >
-                      {FONT_FAMILIES.map((family) => (
-                        <NativeSelectOption key={family} value={family}>{t(FONT_FAMILY_KEYS[family])}</NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                    <NativeSelect
-                      aria-label={t("sheets.fontSize")}
-                      className="w-16 [&_select]:h-8"
-                      value={String(activeStyle.fontSize ?? 12)}
-                      disabled={sheet === null}
-                      data-field="fontSize"
-                      data-testid="sheets-font-size"
-                      onChange={(e) => applyStyle({ fontSize: Number(e.target.value) as FontSize })}
-                    >
-                      {FONT_SIZES.map((size) => (
-                        <NativeSelectOption key={size} value={String(size)}>{size}</NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                    {(["left", "center", "right"] as Alignment[]).map((align) =>
-                      icon(
-                        `align-${align}`,
-                        t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
-                        align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
-                        () => applyStyle({ align }),
-                        sheet === null,
-                        (activeStyle.align ?? "left") === align,
-                      ),
-                    )}
-                    <NativeSelect
-                      aria-label={t("sheets.numberFormat")}
-                      className="w-24 [&_select]:h-8"
-                      value={activeStyle.numberFormat ?? "auto"}
-                      disabled={sheet === null}
-                      onChange={(e) => applyStyle({ numberFormat: e.target.value as NumberFormat })}
-                    >
-                      {NUMBER_FORMATS.map((format) => (
-                        <NativeSelectOption key={format} value={format}>{t(NUMBER_FORMAT_KEYS[format])}</NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
-                      >
-                        <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                        {t("sheets.textColor")}
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        {PALETTE.map((paint) => (
-                          <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ color: paint.value })}>{t(paint.label)}</DropdownMenuItem>
-                        ))}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>{t("sheets.fillColor")}</DropdownMenuLabel>
-                        {PALETTE.map((paint) => (
-                          <DropdownMenuItem key={paint.value || "auto"} onSelect={() => applyStyle({ fill: paint.value })}>{t(paint.label)}</DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    {icon("merge-cells", t("sheets.mergeCells"), Add01Icon, mergeSelection, sheet === null || active === null)}
-                    {icon("unmerge-cells", t("sheets.unmergeCells"), Cancel01Icon, () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }), activeCellData?.merge?.rowspan === undefined)}
-                  </>
-                ))}
-              </>
-            )}
-            {ribbonTab === "view" && (
-              <>
-                {group(t("sheets.group.view"), (
-                  <>
-                    {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
-                    {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
-                  </>
-                ))}
-              </>
-            )}
+            {ribbonTab === "edit" && editTools()}
+            {ribbonTab === "insert" && insertTools()}
+            {ribbonTab === "format" && formatTools()}
+            {ribbonTab === "data" && dataTools()}
+            {ribbonTab === "view" && viewTools()}
+            {ribbonTab === "help" && helpTools()}
           </div>
         </div>
 
