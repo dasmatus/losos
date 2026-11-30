@@ -8104,9 +8104,7 @@ async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/services", false, || {
         run(&api, |b| {
-            store_value(Ok(crate::store::services(
-                &mut crate::store::LososWire(b),
-            )))
+            store_value(Ok(crate::store::services(&mut crate::store::LososWire(b))))
         })
     })
 }
@@ -8139,7 +8137,11 @@ async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpRespo
 
 /// `POST /api/store/install`. A Docker service is a whole-box change, so it
 /// needs an administrator even though the route is signed-in.
-async fn post_store_install(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+async fn post_store_install(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/install", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::store::InstallRequest::parse(&doc) {
@@ -8170,9 +8172,7 @@ async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Byte
     guarded(&api, &req, "/api/store/share", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::store::ShareRequest::parse(&doc) {
-            Ok(request) => run(&api, |b| {
-                store_value(crate::store::cmd_share(b, &request))
-            }),
+            Ok(request) => run(&api, |b| store_value(crate::store::cmd_share(b, &request))),
             Err(e) => error_response(e.into()),
         }
     })
@@ -8296,10 +8296,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 )
                 .route("/api/store/share", web::post().to(post_store_share))
                 .route("/api/store/shares", web::get().to(get_store_shares))
-                .route(
-                    "/api/store/share/{token}",
-                    web::get().to(get_store_share),
-                )
+                .route("/api/store/share/{token}", web::get().to(get_store_share))
                 .route(
                     "/api/store/share/{token}",
                     web::delete().to(delete_store_share),
