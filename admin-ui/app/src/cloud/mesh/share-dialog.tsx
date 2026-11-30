@@ -13,6 +13,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { CloudError, isAbort } from "../api";
 import { mesh, type Outgoing, type Perm } from "../collab/api";
+import { syncOfficeRooms } from "../office/paper/chat";
 import { PersonAvatar } from "@/components/person";
 import { accentFor, nameOf } from "../collab/people";
 
@@ -111,6 +112,8 @@ export function MeshShareDialog({
         setTo("");
         toast.done(t("mesh.share.done", { who: s.recipient }));
         void reload();
+        // The document's chat room follows this new access.
+        void syncOfficeRooms();
       },
       (err: unknown) => {
         setBusy(false);
@@ -123,7 +126,10 @@ export function MeshShareDialog({
   const change = (s: Outgoing, next: Perm) => {
     setShares((all) => all?.map((x) => (x.id === s.id ? { ...x, perm: next } : x)) ?? null);
     mesh.setPerm(s.id, next).then(
-      () => void reload(),
+      () => {
+        void reload();
+        void syncOfficeRooms();
+      },
       () => void reload(),
     );
   };
@@ -131,7 +137,10 @@ export function MeshShareDialog({
   const remove = (s: Outgoing) => {
     setShares((all) => all?.filter((x) => x.id !== s.id) ?? null);
     mesh.unshare(s.id).then(
-      () => void reload(),
+      () => {
+        void reload();
+        void syncOfficeRooms();
+      },
       () => void reload(),
     );
   };

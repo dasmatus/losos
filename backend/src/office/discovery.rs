@@ -5,8 +5,6 @@
 //! by session routes while the engine is migrated.
 
 use crate::office::capabilities::{Capabilities, OfficeMode, OfficeType};
-use std::sync::Arc;
-use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
@@ -52,30 +50,6 @@ impl Discovery {
 
     pub fn types(&self) -> impl Iterator<Item = &OfficeType> {
         self.capabilities.extensions()
-    }
-}
-
-/// Compatibility shim replacing the former coolwsd-backed discovery cache.
-#[derive(Debug, Clone)]
-pub struct Coolwsd {
-    discovery: Arc<Discovery>,
-}
-
-impl Coolwsd {
-    pub const REFRESH: Duration = Duration::from_secs(10 * 60);
-
-    pub fn new(_base: &str) -> Self {
-        Self {
-            discovery: Arc::new(Discovery::native()),
-        }
-    }
-
-    pub fn native() -> Self {
-        Self::new("")
-    }
-
-    pub fn discovery(&self) -> std::io::Result<Arc<Discovery>> {
-        Ok(self.discovery.clone())
     }
 }
 

@@ -84,6 +84,7 @@ function wrap(mark: Mark, inner: string, _ctx: InlineContext): string {
       return `<abbr${props([["title", a["title"]]])}>${inner}</abbr>`;
     case "comment":
       return `<Comment${props([
+        ["id", a["id"]],
         ["text", a["text"]],
         ["author", a["author"]],
         ["date", a["date"]],

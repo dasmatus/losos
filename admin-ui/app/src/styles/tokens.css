@@ -54,7 +54,7 @@
   --hair: #eaeef1;
 
   --accent: #0e6e7d;
-  /* The accent as "r, g, b", for Collabora's rgba() (themes/office). */
+  /* The accent as "r, g, b", for callers that build rgba() colours. */
   --accent-rgb: 14, 110, 125;
   --accent-wash: #e2eff1;
 

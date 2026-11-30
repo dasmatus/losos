@@ -2,10 +2,10 @@
  * (src/cloud/office/markdown/), inside LosOS Cloud.
  *
  * What is checked (a new document is a .paper, tests/paper.browser.ts): a
- * .md opens at /cloud/office/<id> as LosOS's own editor, never in
- * Collabora, under the Office bar with the name, Markdown and the saved
- * state; the formatting bar writes what Obsidian and GitHub read for each
- * of its buttons, takes a mark off again, shows the cursor's bold and
+ * .md opens at /cloud/office/<id> as LosOS's own editor, never in an
+ * embedded legacy editor, under the Office bar with the name, Markdown and
+ * the saved state; the formatting bar writes what Obsidian and GitHub read
+ * for each of its buttons, takes a mark off again, shows the cursor's bold and
  * heading as pressed, and the read side draws the result with the notes
  * renderer; a file with `slides: true` is a presentation, with its slides
  * in a strip, the slide the cursor is in beside the text, its text centred
@@ -106,7 +106,7 @@ async function openCloud(path: string, { files = [], taken = [], byId = {} }: Cl
         folders: [],
       });
     }
-    if (p === '/office/open') return json(route, 500, { error: 'not Collabora' });
+    if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
   // The shared editor's socket meets a plain page, so it stays offline.

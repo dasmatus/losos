@@ -1,9 +1,8 @@
-//! The two encodings the WOPI routes meet: UTF-7 in file-name headers, and
-//! percent-encoding for the WOPISrc parameter.
+//! The two encodings Office file-name headers and ids use: UTF-7 for a name
+//! in a header, and percent-encoding for a document's source address.
 //!
-//! MS-WOPI puts file names in HTTP headers (`X-WOPI-SuggestedTarget`,
-//! `X-WOPI-RequestedName`) as UTF-7, RFC 2152, because a header is ASCII.
-//! coolwsd follows it, so "Zpráva" arrives as `Zpr+AOE-va`.
+//! A file name travels in an HTTP header as UTF-7, RFC 2152, because a header
+//! is ASCII. "Zpráva" arrives as `Zpr+AOE-va`.
 
 /// Decode a UTF-7 header value. A value that is not ASCII is taken to be
 /// UTF-8 already and returned as it is; one that is not valid UTF-7 is
@@ -80,7 +79,7 @@ pub fn percent_encode(text: &str) -> String {
 }
 
 /// Undo [`percent_encode`] (and any other `%XX`), for query parameters.
-/// `+` stays a `+`: WOPI's tokens and ids never carry spaces.
+/// `+` stays a `+`: Office tokens and ids never carry spaces.
 pub fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -114,7 +113,7 @@ mod tests {
     }
 
     #[test]
-    fn names_as_coolwsd_sends_them() {
+    fn names_as_utf7_headers() {
         assert_eq!(decode("Report.docx").as_deref(), Some("Report.docx"));
         assert_eq!(decode("Zpr+AOE-va.odt").as_deref(), Some("Zpráva.odt"));
         assert_eq!(decode("+2D3eAA-.xlsx").as_deref(), Some("\u{1F600}.xlsx"));
@@ -130,9 +129,9 @@ mod tests {
 
     #[test]
     fn percent_round_trip() {
-        let src = "http://127.0.0.1:8093/wopi/files/42";
+        let src = "https://box.local/office/api/files/42";
         let enc = percent_encode(src);
-        assert_eq!(enc, "http%3A%2F%2F127.0.0.1%3A8093%2Fwopi%2Ffiles%2F42");
+        assert_eq!(enc, "https%3A%2F%2Fbox.local%2Foffice%2Fapi%2Ffiles%2F42");
         assert_eq!(percent_decode(&enc).as_deref(), Some(src));
         assert_eq!(percent_encode("Zpráva"), "Zpr%C3%A1va");
         assert_eq!(percent_decode("%zz"), None);

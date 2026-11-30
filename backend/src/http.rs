@@ -90,6 +90,9 @@ struct Api {
     /// The chat rooms lososd made for LosOS Git repositories
     /// (`crate::git_rooms`).
     git_rooms: crate::git_rooms::Rooms,
+    /// The chat rooms lososd made for LosOS Office documents
+    /// (`crate::office_rooms`).
+    office_rooms: crate::office_rooms::Rooms,
     /// LosOS Cloud runs here, and with it LosOS Contacts' address books
     /// and LosOS Calendar (`LOSOS_CLOUD_CONTACTS`, `modules/cloud.nix`).
     contacts: bool,
@@ -1296,6 +1299,16 @@ async fn post_person_remove(
                     Err(e) => {
                         tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in")
                     }
+                }
+                // Their access to shared documents is gone too, so they
+                // lose the document rooms that mirrored it (`office_rooms`).
+                if let Err((status, message)) = office_sync_all(&api) {
+                    tracing::warn!(status = %status, error = %message, person = %name, "a removed person's document rooms stayed as they were");
+                }
+                // A stale mesh share may still name them; their chat access
+                // ends with the account, whether or not that share is kept.
+                if let Err((status, message)) = office_remove_person(&api, &name) {
+                    tracing::warn!(status = %status, error = %message, person = %name, "a removed person stayed in a document room");
                 }
                 if let Err(e) = api.moderation.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's mutes stayed");
@@ -3264,6 +3277,338 @@ fn git_room(
             format!("LosOS Git would not link the room ({status})."),
         )),
     }
+}
+
+// ── Chat rooms of LosOS Office documents (`crate::office_rooms`) ───────────
+
+fn office_error(e: crate::chat::ChatError) -> (StatusCode, String) {
+    (
+        StatusCode::from_u16(e.status()).unwrap_or(StatusCode::BAD_GATEWAY),
+        e.to_string(),
+    )
+}
+
+/// The Matrix ID of the box owner, who makes a document's room and can
+/// change its membership. A box without an owner yet is `notshared`.
+fn office_owner_id(api: &Api) -> Result<String, (StatusCode, String)> {
+    use crate::losos::Losos;
+    let owner = api
+        .backend
+        .serialized(|l| l.load_state())
+        .ok()
+        .and_then(|state| state.owner)
+        .unwrap_or_else(|| crate::app_names::OWNER_ACCOUNT.to_string());
+    api.chat.user_id(&owner).map_err(office_error)
+}
+
+/// Keep a stale mesh share from bringing back someone who was removed from
+/// this box. Remote people on other boxes stay: only LosOS Login knows who
+/// still exists here. A failed people read changes nothing.
+fn office_want(
+    api: &Api,
+    owner: &str,
+    members: &std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    let server = api.chat.server_name().unwrap_or_default();
+    let bot = api
+        .chat
+        .user_id(crate::office_rooms::OFFICE_BOT)
+        .unwrap_or_default();
+    let locals = api.people.list().ok().map(|all| {
+        all.into_iter()
+            .map(|p| p.name)
+            .collect::<std::collections::BTreeSet<_>>()
+    });
+    members
+        .iter()
+        .filter(|id| {
+            if id.as_str() == owner || id.as_str() == bot.as_str() {
+                return true;
+            }
+            let Some((local, host)) = id
+                .as_str()
+                .strip_prefix('@')
+                .and_then(|id| id.split_once(':'))
+            else {
+                return true;
+            };
+            if host != server {
+                return true;
+            }
+            locals.as_ref().map_or(true, |names| names.contains(local))
+        })
+        .cloned()
+        .collect()
+}
+
+fn office_access(
+    api: &Api,
+    file_id: i64,
+) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+    let owner = office_owner_id(api)?;
+    let server = api.chat.server_name().unwrap_or_default();
+    crate::office_rooms::access(&crate::office_rooms::cloud_root(), file_id, &owner, server)
+        .map_err(|e| {
+            tracing::warn!(error = ?e, file_id, "a document's access could not be read");
+            (
+                StatusCode::NOT_FOUND,
+                "No such document is kept on this box.".to_string(),
+            )
+        })
+}
+
+/// Make the room of a document the caller may see, or give back the one
+/// lososd made before. Its members are the people with access right now.
+fn office_room_for(
+    api: &Api,
+    person: &crate::people::Person,
+    file_id: i64,
+) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let (name, _path, members) = office_access(api, file_id)?;
+    let want = office_want(api, &owner, &members);
+    let caller = api.chat.user_id(&person.name).map_err(office_error)?;
+    if !members.contains(&caller) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "You do not have access to this document.".to_string(),
+        ));
+    }
+    let room = match api.office_rooms.get(file_id) {
+        Some(room) => room,
+        None => {
+            let invite = want
+                .iter()
+                .filter(|id| *id != &owner)
+                .cloned()
+                .collect::<Vec<_>>();
+            let made = api
+                .chat
+                .office_room(&owner, &name, &format!("LosOS Office: {name}"), &invite)
+                .map_err(office_error)?;
+            api.office_rooms.set(file_id, &made).map_err(|e| {
+                tracing::warn!(error = ?e, "the chat room of a document was not kept");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "The room was made but could not be kept.".to_string(),
+                )
+            })?;
+            made
+        }
+    };
+    office_sync_room(api, &room, &owner, &want)?;
+    Ok((room, name, want))
+}
+
+/// Invite whoever has gained access and kick whoever has lost it. LosOS
+/// Office's account and the room's maker stay: they are not document access.
+fn office_sync_room(
+    api: &Api,
+    room: &str,
+    owner: &str,
+    want: &std::collections::BTreeSet<String>,
+) -> Result<(), (StatusCode, String)> {
+    let bot = api
+        .chat
+        .user_id(crate::office_rooms::OFFICE_BOT)
+        .unwrap_or_default();
+    let have = api.chat.office_members(room, owner).map_err(office_error)?;
+    for member in want.difference(&have) {
+        api.chat
+            .office_member(room, owner, member, false)
+            .map_err(office_error)?;
+    }
+    for member in have.difference(want) {
+        if member == owner || member == &bot {
+            continue;
+        }
+        api.chat
+            .office_member(room, owner, member, true)
+            .map_err(office_error)?;
+    }
+    Ok(())
+}
+
+/// Every document room follows its document's access again, after a share
+/// changes or a person is removed. A document that has gone from the store
+/// is left alone: its room stays for the messages already in it.
+fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let server = api.chat.server_name().unwrap_or_default();
+    let mut synced = 0;
+    for (file_id, room) in api.office_rooms.all() {
+        let Ok((_, _, members)) = crate::office_rooms::access(
+            &crate::office_rooms::cloud_root(),
+            file_id,
+            &owner,
+            server,
+        ) else {
+            tracing::warn!(file_id, "a document's room was left as it was");
+            continue;
+        };
+        let want = office_want(api, &owner, &members);
+        office_sync_room(api, &room, &owner, &want)?;
+        synced += 1;
+    }
+    Ok(synced)
+}
+
+/// A person is being removed from this box: take them out of every document
+/// room too, even if a stale share still names them. Their chat devices are
+/// signed out just before this runs (`post_person_remove`).
+fn office_remove_person(api: &Api, name: &str) -> Result<usize, (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let who = api.chat.user_id(name).map_err(office_error)?;
+    let mut kicked = 0;
+    for (_, room) in api.office_rooms.all() {
+        let have = api
+            .chat
+            .office_members(&room, &owner)
+            .map_err(office_error)?;
+        if have.contains(&who) {
+            api.chat
+                .office_member(&room, &owner, &who, true)
+                .map_err(office_error)?;
+            kicked += 1;
+        }
+    }
+    Ok(kicked)
+}
+
+/// `POST /api/chat/office-room` `{"fileId": 42}`: the document's room, made
+/// if this is the first comment in it. Anyone with access to the document
+/// gets the same room back.
+async fn post_chat_office_room(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/office-room", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"fileId": 42}"#,
+        );
+    };
+    let api = api.clone();
+    match web::block(move || office_room_for(&api, &person, file_id)).await {
+        Ok(Ok((room, name, _))) => {
+            HttpResponse::Ok().json(serde_json::json!({ "room": room, "name": name }))
+        }
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+/// `POST /api/chat/office-room/sync`: follow up a share being granted,
+/// revoked or changed, or a person being removed, in every document room.
+async fn post_chat_office_room_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    if let Err(refused) = chat_person(&api, &req, "/api/chat/office-room/sync", true) {
+        return *refused;
+    }
+    let api = api.clone();
+    match web::block(move || office_sync_all(&api)).await {
+        Ok(Ok(synced)) => HttpResponse::Ok().json(serde_json::json!({ "synced": synced })),
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+/// `POST /api/chat/office-comment`: post a comment on a marked sentence as
+/// LosOS Office's account. The mark's id travels with the event as its
+/// anchor, so a link opens the sentence even after other edits.
+async fn post_chat_office_comment(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/office-comment", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    let field = |k: &str| {
+        doc.get(k)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let (anchor, quote) = (field("anchor"), field("quote"));
+    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "..."}"#,
+        );
+    };
+    if !crate::office_rooms::plain_anchor(&anchor) || quote.trim().is_empty() {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "a comment needs a mark id and the text it is on",
+        );
+    }
+    let author = {
+        let shown = field("author");
+        let shown = if shown.trim().is_empty() {
+            person.display_name.trim()
+        } else {
+            shown.trim()
+        };
+        if shown.is_empty() {
+            person.name.clone()
+        } else {
+            shown.to_string()
+        }
+    };
+    let api = api.clone();
+    match web::block(move || office_comment(&api, &person, file_id, anchor, quote, author)).await {
+        Ok(Ok(posted)) => HttpResponse::Ok().json(posted),
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+fn office_comment(
+    api: &Api,
+    person: &crate::people::Person,
+    file_id: i64,
+    anchor: String,
+    quote: String,
+    author: String,
+) -> Result<serde_json::Value, (StatusCode, String)> {
+    let (room, name, _) = office_room_for(api, person, file_id)?;
+    let comment = crate::office_rooms::Comment {
+        file_id,
+        name,
+        anchor,
+        quote,
+        author,
+    };
+    let server = api.chat.server_name().unwrap_or_default();
+    let link =
+        crate::office_rooms::permalink(&format!("https://{server}"), file_id, &comment.fragment());
+    let content = crate::office_rooms::event_content(&comment, &link);
+    let event = api
+        .chat
+        .office_event(&room, crate::office_rooms::COMMENT_EVENT, &content)
+        .map_err(office_error)?;
+    Ok(serde_json::json!({
+        "room": room,
+        "eventId": event,
+        "permalink": link,
+    }))
 }
 
 /// Take LosOS Git's events and post those of a repository with a room
@@ -7750,6 +8095,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
             git_rooms: crate::git_rooms::Rooms::from_env(),
+            office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
             contacts: std::env::var("LOSOS_CLOUD_CONTACTS").is_ok_and(|v| v == "1"),
             mail: crate::mail::Mail::from_env(),
@@ -8071,6 +8417,18 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
+                .route(
+                    "/api/chat/office-room",
+                    web::post().to(post_chat_office_room),
+                )
+                .route(
+                    "/api/chat/office-room/sync",
+                    web::post().to(post_chat_office_room_sync),
+                )
+                .route(
+                    "/api/chat/office-comment",
+                    web::post().to(post_chat_office_comment),
+                )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
                 .route("/api/tag", web::get().to(get_tag))

@@ -6,22 +6,68 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
+import { htmlToMdx } from "./html-to-mdx";
+import { loadMdx, parseMdx } from "@/mdx/wasm";
 import { OfficeFailure, type OpenImport, type OpenResponse } from "./api";
 
-async function importLegacy(fileId: string, base?: string): Promise<{ id?: string; name?: string }> {
-  // Try the native import endpoint; fall back to creating an empty .paper placeholder.
+interface PreparedOffice {
+  html?: string;
+  name?: string;
+  target?: string;
+}
+
+interface CreatedOffice {
+  id?: string;
+  name?: string;
+}
+
+async function responseError(res: Response): Promise<string> {
+  let message = `${res.status} ${res.statusText}`;
   try {
-    const res = await fetch(`${base ?? "/cloud/api/office"}/import`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ fileId }),
-    });
-    if (res.ok) return (await res.json()) as { id?: string; name?: string };
+    const body = (await res.json()) as { error?: string };
+    if (body.error) message = body.error;
   } catch {
-    /* fall through */
+    /* not JSON */
   }
-  return {};
+  return message;
+}
+
+/** Prepare once, convert and validate in this page, then create. Nothing is
+ * written until the converted body has passed parseMdx, and a failure at any
+ * step is thrown so the caller never shows a fake success. */
+async function importPrepared(fileId: string, base?: string): Promise<CreatedOffice> {
+  const api = base ?? "/cloud/api/office";
+
+  const prepareRes = await fetch(`${api}/import/prepare`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ fileId }),
+  });
+  if (!prepareRes.ok) throw new Error(`prepare failed: ${await responseError(prepareRes)}`);
+  const prepared = (await prepareRes.json()) as PreparedOffice;
+  if (typeof prepared.html !== "string") throw new Error("prepare returned no document");
+
+  const converted = htmlToMdx(prepared.html);
+  if (converted.problems.length) throw new Error(converted.problems.join("; "));
+  if (!converted.body.trim()) throw new Error("the converted document is empty");
+
+  await loadMdx();
+  const parsed = parseMdx(converted.body, "mdx");
+  if (parsed.problems.length) {
+    throw new Error(parsed.problems.map((p) => p.message).join("; "));
+  }
+
+  const createRes = await fetch(`${api}/import/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ fileId, body: converted.body, media: converted.media }),
+  });
+  if (!createRes.ok) throw new Error(`create failed: ${await responseError(createRes)}`);
+  const created = (await createRes.json()) as CreatedOffice;
+  if (!created.id) throw new Error("create returned no file id");
+  return created;
 }
 
 function suggestedName(name: string, target: string | null | undefined): string {
@@ -44,7 +90,7 @@ export function LegacyImportView({
   const t = useT();
   const [state, setState] = React.useState<
     | { kind: "loading" }
-    | { kind: "failed"; error: OfficeFailure }
+    | { kind: "failed"; error: string }
     | { kind: "ready"; info: OpenImport | { kind: "view" | "native"; fileId: string; name: string; extension: string } }
     | { kind: "importing"; info: OpenImport }
     | { kind: "done"; name: string }
@@ -55,11 +101,16 @@ export function LegacyImportView({
     load().then(
       (r) => {
         if (!live) return;
-        if (r.kind === "import" || r.kind === "view" || r.kind === "native") setState({ kind: "ready", info: r as any });
-        else setState({ kind: "failed", error: new OfficeFailure("unsupported") });
+        if (r.kind === "import" || r.kind === "view" || r.kind === "native") {
+          setState({ kind: "ready", info: r as any });
+        } else {
+          setState({ kind: "failed", error: new OfficeFailure("unsupported").message });
+        }
       },
       (e) => {
-        if (live) setState({ kind: "failed", error: e instanceof OfficeFailure ? e : new OfficeFailure("other") });
+        if (live) {
+          setState({ kind: "failed", error: e instanceof OfficeFailure ? e.message : String(e) });
+        }
       },
     );
     return () => {
@@ -70,11 +121,11 @@ export function LegacyImportView({
   async function doImport(info: OpenImport) {
     setState({ kind: "importing", info });
     try {
-      const out = await importLegacy(info.fileId, apiBase);
-      if (out.id && onImported) onImported(out.id);
+      const out = await importPrepared(info.fileId, apiBase);
+      if (onImported) onImported(out.id ?? "");
       setState({ kind: "done", name: out.name ?? suggestedName(info.name, info.importTarget) });
     } catch (e) {
-      setState({ kind: "failed", error: e instanceof OfficeFailure ? e : new OfficeFailure("other") });
+      setState({ kind: "failed", error: e instanceof Error ? e.message : String(e) });
     }
   }
 
@@ -90,7 +141,7 @@ export function LegacyImportView({
         {state.kind === "loading" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "importing" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "failed" && (
-          <Alert variant="crit"><AlertDescription>{t(`office.error.${state.error.reason}`)}</AlertDescription></Alert>
+          <Alert variant="crit"><AlertDescription>{state.error}</AlertDescription></Alert>
         )}
         {state.kind === "done" && (
           <Card className="max-w-lg p-6">

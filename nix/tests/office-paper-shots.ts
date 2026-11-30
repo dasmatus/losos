@@ -408,7 +408,7 @@ const problems: string[] = [];
 let collecting = false;
 page.on("console", (m) => {
   if (m.type() !== "error") return;
-  // A box without Collabora answers Office's list of types with 404.
+  // A box without the Office host answers Office's list of types with 404.
   if (/status of 404/.test(m.text()) && /\/cloud\/api\/office\//.test(m.location().url)) return;
   // Hostile.paper names a picture "x" that is not there.
   if (/status of 404/.test(m.text()) && /\/x$/.test(m.location().url)) return;

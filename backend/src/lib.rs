@@ -77,6 +77,7 @@ pub mod model;
 pub mod moderation;
 pub mod monero_key;
 pub mod office;
+pub mod office_rooms;
 pub mod options;
 pub mod overrides;
 pub mod people;

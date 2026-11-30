@@ -949,7 +949,7 @@ async fn a_name_with_accents_reaches_the_person() {
 
 /// Office over the cloud's own files: native LosOS Office capability,
 /// open, and import routing. Legacy formats are imported into native
-/// files instead of edited through Collabora/WOPI.
+/// files instead of edited in place.
 #[actix_web::test]
 async fn office_opens_and_imports_a_cloud_document() {
     use losos_ctl::cloud::office::CloudFiles;
@@ -1023,7 +1023,7 @@ async fn office_opens_and_imports_a_cloud_document() {
     let r = call_service(&app, as_alice(open(xyz.id.to_string())).to_request()).await;
     assert_eq!(r.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
-    // A legacy document is offered for import, not in-place WOPI editing.
+    // A legacy document is offered for import, not in-place editing.
     let r = call_service(&app, as_alice(open(doc.id.to_string())).to_request()).await;
     assert_eq!(r.status(), 200);
     let session: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
