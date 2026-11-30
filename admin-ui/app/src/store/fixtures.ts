@@ -99,7 +99,8 @@ function isLocalHost(rawHost: string): boolean {
   }
   const parts = h.split(".");
   if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
-    const [a, b] = parts.map(Number);
+    const a = Number(parts[0]);
+    const b = Number(parts[1]);
     if (a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) {
       return true;
     }

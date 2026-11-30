@@ -978,6 +978,20 @@ await check('a fold opens by itself on one of its pages, and folds away from the
   await page.close();
 });
 
+await check('the sidebar search is a compact button left of the collapse button', async () => {
+  const { page } = await open({ path: '/mesh', stored: true });
+  const panel = nav(page);
+  const search = panel.getByRole('button', { name: /^Search or jump to/ });
+  const collapse = panel.getByRole('button', { name: 'Collapse the sidebar' });
+  assert.equal(await search.evaluate((el) => el.tagName), 'BUTTON', 'the sidebar search is not a button');
+  const searchBox = (await search.boundingBox())!;
+  const collapseBox = (await collapse.boundingBox())!;
+  assert.ok(searchBox.width <= 36 && searchBox.height <= 36, `the sidebar search is not a compact icon button: ${searchBox.width}x${searchBox.height}`);
+  assert.ok(searchBox.x + searchBox.width <= collapseBox.x + 1, 'the sidebar search is not left of the collapse button');
+  assert.ok(Math.abs(searchBox.y - collapseBox.y) <= 1, 'the sidebar search is not on the collapse button row');
+  await page.close();
+});
+
 await check('the panel narrows to icons with its trigger or Ctrl+B, and remembers it', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true });
   const panel = nav(page);
@@ -1005,7 +1019,7 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await page.waitForTimeout(350);
   assert.ok((await panel.boundingBox())!.width > 200, 'Ctrl+B did not widen the panel');
   const wideSearch = (await panel.getByRole('button', { name: /^Search or jump to/ }).boundingBox())!;
-  assert.ok(wideSearch.width > 150, 'the search did not grow back into a field');
+  assert.ok(wideSearch.width <= 36, 'the search did not stay a compact icon button on a wide panel');
   assert.deepEqual(errors, []);
   await page.close();
 });
