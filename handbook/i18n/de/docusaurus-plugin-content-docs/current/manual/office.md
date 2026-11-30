@@ -8,39 +8,43 @@ slug: /manual/office
 
 ![Dokumente, die Liste von LosOS Office: die Dokumente im LosOS-Office-Ordner der Box, mit letzter Änderung und Größe.](@site/docs/img/office-de.png)
 
-LosOS Office öffnet Textdokumente, Tabellen und Präsentationen im Browser und
-speichert sie zurück auf die Box. Mehrere Personen können gleichzeitig in
-einem Dokument arbeiten, und jede sieht, wo die anderen gerade schreiben.
-Der Editor ist Collabora Online und läuft auf der Box selbst. Die Dokumente
-verlassen sie nie.
+LosOS Office öffnet Dokumente im Browser und speichert sie zurück auf der
+Box. Geschrieben werden sie in den eigenen Formaten der Box: Markdown
+(`.md`), LosOS-Office-Dokumente (`.paper`) und Präsentationen (`.slides`).
+Mehrere Personen können gleichzeitig in einem Dokument arbeiten, und jede
+sieht, wo die anderen gerade schreiben. Die Editoren sind LosOS' eigene und
+laufen auf der Box selbst. Die Dokumente verlassen sie nie.
 
-Diese Typen öffnet und speichert es:
+An Ort und Stelle bearbeitet es diese Typen:
 
 | Art | Typen |
 |---|---|
-| Text | `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt` |
-| Tabellen | `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` |
-| Präsentationen | `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` |
-| Zeichnungen | `.odg` |
+| Text | `.md`, `.markdown`, `.paper` |
+| Präsentationen | `.slides` |
 
-PDF-Dateien, Visio-Zeichnungen und Apples Pages-, Numbers- und
-Keynote-Dateien zeigt es an, ohne sie zu ändern. Ältere Microsoft-Formate
-öffnet und speichert es, aber die OpenDocument- und die neueren
-Microsoft-Formate erhalten am meisten.
+Ältere Microsoft- und OpenDocument-Formate werden nicht an Ort und Stelle
+bearbeitet. Beim Öffnen bietet es an, sie in eine native Kopie zu
+importieren: `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt`,
+`.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls` und `.csv` werden ein
+`.paper`-Dokument, `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` und `.odg`
+werden eine `.slides`-Präsentation. Der Import behält Text, Überschriften,
+Listen, Tabellen und Bilder, soweit er sie lesen kann; die Originaldatei
+bleibt, wie sie ist.
 
-Word-, Excel- und PowerPoint-Dateien aus Microsoft 365 bleiben, was sie
-sind: Eine `.docx` wird als `.docx` mit ihren Formatvorlagen zurückgespeichert,
-und eine Arbeitsmappe behält ihre Formeln. Makros in `.docm`-, `.xlsm`- und
-`.pptm`-Dateien laufen auf der Box nie.
+PDF-Dateien zeigt es an, ohne sie zu ändern; Visio-Zeichnungen und Apples
+Pages-, Numbers- und Keynote-Dateien öffnet Office nicht.
+
+Makros in `.docm`-, `.xlsm`- und `.pptm`-Dateien laufen nie: Der Import
+liest nur Text und Struktur des Dokuments, und die Box hat keine alte
+Office-Engine, die sie ausführen könnte.
 
 ## Einschalten \{#turning-it-on}
 
-Auf einer neuen Box ist LosOS Office aus, weil es Speicher braucht, auch wenn
-niemand ein Dokument offen hat. Schalte es unter **Einstellungen →
-Erweitert** mit `losos.office.enable` ein und drück dann **Anwenden**.
-Rechne mit etwa 550 MB ohne offenes Dokument. Jedes offene Dokument kommt
-dazu: ein kurzes mit einigen Dutzend MB, ein großes mit mehr. Die Box lässt
-es nie mehr als 2 GB nehmen.
+Nichts muss eingeschaltet werden: Die nativen Editoren gehören zur Web-App
+der Box und laufen, sobald du dich anmeldest. Einen eigenen Dienst
+`losos-office` gibt es nur für die eigenständige Ordneransicht weiter unten:
+Setze `losos.office.folder` und schalte `losos.office.enable` unter
+**Einstellungen → Erweitert** ein, um ihn laufen zu lassen.
 
 ## Ein Dokument öffnen \{#opening-a-document}
 
@@ -56,9 +60,8 @@ Die erste hat den Weg zurück, den Namen des Dokuments und ob deine
 Dokument sind, den Zoom, **Als PDF herunterladen** und **Speichern**. Die
 zweite hat das, wonach du am häufigsten greifst: Rückgängig und
 Wiederholen, Absatzvorlage und Schriftgröße, fett, kursiv, unterstrichen,
-Listen, Ausrichtung, Links, Tabellen und Kommentare. Eine Tabelle bekommt
-stattdessen Zahlenformate, Sortieren und neue Zeilen und Spalten, eine
-Präsentation neue Folien und **Präsentieren**. Alles andere steht im
+Listen, Ausrichtung, Links, Tabellen und Kommentare. Eine Präsentation
+bekommt neue Folien und **Präsentieren**. Alles andere steht im
 Rechtsklick-Menü des Dokuments.
 
 Die Leisten folgen dem hellen oder dunklen Design der Box. Die Seiten eines
@@ -75,6 +78,16 @@ deinen Computern holen sich den neuen.
 
 ![Ein Textdokument, geöffnet in LosOS Office: darüber die Leisten der Box mit dem Weg zurück, dem Namen, dem Zoom, Als PDF herunterladen und Speichern, darunter die Formatierungsleiste.](@site/docs/img/office-document-de.png)
 
+### Eigene Dokumente und Präsentationen
+
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Seine Leiste hat Register. **Start** behält Rückgängig und Wiederholen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen und das Einfügen-Menü. **Einfügen** legt direkt eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, einen Seitenumbruch, eine Fußnote, einen Kommentar oder Sprechernotizen ein. **Format** ändert eine Vorlage oder entfernt die Formatierung einer Auswahl. **Ansicht** zoomt die Seite, blendet den Folienbereich oder die Kommentare aus, druckt und präsentiert.
+
+**Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
+
+Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, Erwähnungen, Kopieren und **KI fragen** auf der Box, deren Antwort die Auswahl ersetzen kann. Rechtsklick auf die Seite bietet dieselben Aktionen sowie Suchen, Seiteneinrichtung und Drucken. **Strg /** öffnet die Tastenkürzel. **Strg Alt 1** bis **Strg Alt 4** erzeugen Überschriften, **Strg 0** Fließtext, **Strg Shift 7** und **Strg Shift 8** Listen, **Strg H** Suchen und Ersetzen, **Strg M** eine neue Folie, **Strg Shift D** ihre Kopie und **F** im Folienbereich startet die Präsentation.
+
+In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in
@@ -89,8 +102,8 @@ Niemand wartet, bis jemand fertig ist, und ein Speichern behält die
 Cloud legen in dem Ordner, in dem du gerade bist, eine Markdown-Datei mit
 dem Namen *Unbenanntes Dokument* oder *Unbenannte Präsentation* an und
 öffnen sie in LosOS Office. Klick oben auf den Namen, um ihn zu ändern.
-Markdown-Dateien gehören LosOS selbst, sie öffnen sich also auch, wenn
-Collabora aus ist, und jede `.md`-Datei bietet im Rechtsklickmenü **In
+Markdown-Dateien gehören LosOS selbst, sie öffnen sich also wie jedes andere
+Dokument, und jede `.md`-Datei bietet im Rechtsklickmenü **In
 LosOS Office öffnen** an. **Neues Arbeitsbuch** in derselben Leiste öffnet ein
 Arbeitsbuch in LosOS Sheets.
 
@@ -127,14 +140,11 @@ Präsentation mit einer Folie pro Seite.
 ## Was privat bleibt \{#what-stays-private}
 
 Der Editor läuft auf der Box und liest das Dokument direkt von ihrer
-Platte. Nichts geht an Collabora oder an sonst jemanden: keine
-Update-Prüfungen, keine Rechtschreib- oder Übersetzungsdienste, keine
-Schriften aus dem Internet.
+Platte. Nichts geht an jemand anderen: keine Update-Prüfungen, keine
+Rechtschreib- oder Übersetzungsdienste, keine Schriften aus dem Internet.
 
-Wenn du ein Dokument öffnest, bekommt dein Browser einen Schlüssel für
-genau dieses Dokument, der nach zehn Stunden abläuft. Etwas anderes nimmt
-der Editor nicht an, also kommen nur Leute in das Dokument, die es selbst
-öffnen dürfen.
+Das Öffnen eines Dokuments läuft über LosOS Login, also kommen nur Leute in
+das Dokument, die es selbst öffnen dürfen.
 
 ## Ein Ordner mit Dokumenten \{#a-folder-of-documents}
 

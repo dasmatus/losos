@@ -1,4 +1,4 @@
-//! Where the documents live: the trait a file store implements for the WOPI
+//! Where the documents live: the trait a file store implements for the Office
 //! host, and [`DirStore`], a plain folder.
 //!
 //! LosOS Cloud implements [`OfficeStore`] over its own store: `file_id` is
@@ -12,14 +12,14 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
-/// What the WOPI host needs to know about a file.
+/// What the Office host needs to know about a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileInfo {
     /// The file's name, extension included, no folder.
     pub name: String,
     pub size: u64,
-    /// Changes on every write. coolwsd compares it to tell whether the file
-    /// changed under an open document.
+    /// Changes on every write. An open editor compares it to tell whether the
+    /// file changed underneath the document.
     pub version: String,
     pub modified: SystemTime,
     /// The owner's login.
@@ -64,7 +64,7 @@ impl From<std::io::Error> for StoreError {
     }
 }
 
-/// A file store the WOPI host reads and writes through. Every call names the
+/// A file store the Office host reads and writes through. Every call names the
 /// person it is made for, and the store decides what they may do.
 pub trait OfficeStore: Send + Sync {
     fn stat(&self, user: &str, file_id: &str) -> Result<FileInfo, StoreError>;
@@ -90,8 +90,8 @@ pub trait OfficeStore: Send + Sync {
         new_name: &str,
     ) -> Result<(String, FileInfo), StoreError>;
     /// Whether a file's id changes with its name. A rename in such a store
-    /// would leave the open document's WOPISrc pointing at nothing, so the
-    /// editor does not offer one.
+    /// would leave the open document pointing at nothing, so the editor does
+    /// not offer one.
     fn ids_follow_names(&self) -> bool {
         false
     }

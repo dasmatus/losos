@@ -564,8 +564,8 @@
             # LosOS Cloud (backend/src/cloud/): files, calendars, contacts and
             # boards at /cloud/, and to the Nextcloud desktop and phone apps.
             ./modules/cloud.nix
-            # Office documents in the browser: Collabora Online and its WOPI
-            # host (backend/src/office/).
+            # Office documents in the browser: the native LosOS Office
+            # editors and their import path (backend/src/office/).
             ./modules/office.nix
             # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
             ./modules/sheets.nix
@@ -918,6 +918,9 @@
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;
           mdxWasm = self.packages.${system}.losos-mdx-wasm;
         };
+        # Legacy Office files become native .paper/.slides through prepare and
+        # create, with no Collabora backend (nix/tests/office-import.nix).
+        losos-office-import = import ./nix/tests/office-import.nix { inherit pkgs; };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's
         # own expectations and its limits inside a wasm stack

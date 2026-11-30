@@ -25,9 +25,9 @@ export function registerOpener(opener: Opener): void {
 }
 
 /* An opener that first asks the box whether it applies (Office asks which
- * types its Collabora opens) registers late. /cloud/open waits for those
- * answers, so a link from another app does not fall back to the folder
- * while the question is still out. */
+ * types it opens) registers late. /cloud/open waits for those answers, so a
+ * link from another app does not fall back to the folder while the question
+ * is still out. */
 const pending: Promise<unknown>[] = [];
 
 export function registeringOpener(answer: Promise<unknown>): void {

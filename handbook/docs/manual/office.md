@@ -8,36 +8,41 @@ slug: /manual/office
 
 ![Documents, LosOS Office's list: the documents in the box's LosOS Office folder, with when each changed and its size.](../img/office.png)
 
-LosOS Office opens text documents, spreadsheets and presentations in the browser
-and saves them back on the box. Several people can work in one document at
-the same time, and each sees where the others are typing. The editor is
-Collabora Online, which runs on the box itself. Documents never leave it.
+LosOS Office opens documents in the browser and saves them back on the box.
+Documents are written in the box's own formats: Markdown (`.md`), LosOS
+Office documents (`.paper`) and presentations (`.slides`). Several people can
+work in one document at the same time, and each sees where the others are
+typing. The editors are LosOS's own and run on the box itself. Documents
+never leave it.
 
-It opens and saves these types:
+It edits these types in place:
 
 | Kind | Types |
 |---|---|
-| Text | `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt` |
-| Spreadsheets | `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` |
-| Presentations | `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` |
-| Drawings | `.odg` |
+| Text | `.md`, `.markdown`, `.paper` |
+| Presentations | `.slides` |
 
-It shows PDF files, Visio drawings and Apple's Pages, Numbers and Keynote
-files without changing them. Older Microsoft formats open and save, but the
-OpenDocument and the newer Microsoft formats keep the most.
+Older Microsoft and OpenDocument formats are not edited in place. Opening one
+offers to import it into a native copy: `.odt`, `.docx`, `.docm`, `.dotx`,
+`.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls` and `.csv`
+become a `.paper` document, and `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` and
+`.odg` become a `.slides` presentation. The import keeps the text, headings,
+lists, tables and pictures it can read, and the original file is left as it
+is.
 
-Word, Excel and PowerPoint files from Microsoft 365 stay what they are. A
-`.docx` goes back to disk as a `.docx` with its styles, and a workbook keeps its
-formulas. Macros in `.docm`, `.xlsm` and `.pptm` files never run on the
-box.
+It shows PDF files without changing them, and Office does not open Visio
+drawings or Apple's Pages, Numbers and Keynote files.
+
+Macros in `.docm`, `.xlsm` and `.pptm` files never run: the import reads only
+the document's text and structure, and the box has no legacy office engine to
+run them.
 
 ## Turning it on
 
-LosOS Office is off on a new box, because it needs memory even when nobody has a
-document open. Turn it on under **Settings → Advanced** with
-`losos.office.enable`, then press **Apply**. Plan for about 550 MB with no
-document open. Each open document adds to that: a few dozen MB for a short
-one, more for a large one. The box never lets it take more than 2 GB.
+Nothing needs turning on: the native editors are part of the box's web app and
+run whenever you sign in. A separate `losos-office` service exists only for
+the standalone folder view below: set `losos.office.folder` and switch on
+`losos.office.enable` under **Settings → Advanced** to run it.
 
 ## Opening a document
 
@@ -51,10 +56,9 @@ has the way back, the document's name and whether your changes are saved
 on the box yet, the people who are in the document with you, the zoom,
 **Download as PDF** and **Save**. The second has what you reach for most:
 undo and redo, the paragraph style and the font size, bold, italic,
-underline, lists, alignment, links, tables and comments. A spreadsheet
-gets number formats, sorting and new rows and columns instead, and a
-presentation gets new slides and **Present**. Everything else is in the
-document's right-click menu.
+underline, lists, alignment, links, tables and comments. A presentation gets
+new slides and **Present** instead. Everything else is in the document's
+right-click menu.
 
 The bars follow the box's light or dark theme. The pages of a document stay
 white in both, as they print. A document you may only read opens with a
@@ -68,6 +72,16 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ![A text document open in LosOS Office: the box's bars above it with the way back, the name, the zoom, Download as PDF and Save, then the formatting bar.](../img/office-document.png)
 
+### Native documents and presentations
+
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints and presents.
+
+**Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
+
+Marked text gets a small bar like the one in Notes: formatting, links, mentions, copy and **Ask AI** on the box, whose answer can replace the selection. Right-click on the page for the same actions, plus find, page setup and print. **Ctrl /** opens the shortcut sheet. **Ctrl Alt 1** to **Ctrl Alt 4** make headings, **Ctrl 0** makes body text, **Ctrl Shift 7** and **Ctrl Shift 8** make lists, **Ctrl H** opens find and replace, **Ctrl M** makes a slide, **Ctrl Shift D** duplicates it, and **F** in the slide strip presents.
+
+In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same
@@ -80,10 +94,9 @@ save keeps everyone's changes.
 **New document** and **New presentation** in LosOS Cloud's files bar make
 a Markdown file in the folder you are in, named *Untitled document* or
 *Untitled presentation*, and open it in LosOS Office. Click the name at the
-top to change it. Markdown files are LosOS's own, so they open whether
-Collabora is on or not, and any `.md` file offers **Open in LosOS Office**
-in its right-click menu. The same bar's **New workbook** opens a workbook in
-LosOS Sheets.
+top to change it. Markdown files are LosOS's own, so they open like any other
+document, and any `.md` file offers **Open in LosOS Office** in its right-click
+menu. The same bar's **New workbook** opens a workbook in LosOS Sheets.
 
 The bar above the text has a button for everything Markdown can write, in
 the form GitHub and Obsidian both read: headings, bold, italic,
@@ -116,12 +129,11 @@ button prints a document as pages, or a presentation one slide a page.
 ## What stays private
 
 The editor runs on the box and reads the document straight from the box's
-disk. Nothing is sent to Collabora or to anyone else: no update checks, no
-spelling or translation services, no fonts from the internet.
+disk. Nothing is sent to anyone else: no update checks, no spelling or
+translation services, no fonts from the internet.
 
-Opening a document gives your browser a key for that one document, which
-runs out after ten hours. The editor takes nothing else, so only people who
-may open the document themselves get into it.
+Opening a document goes through LosOS Login, so only people who may open the
+document themselves get into it.
 
 ## A folder of documents
 

@@ -8,37 +8,41 @@ slug: /manual/office
 
 ![Dokumenty, zoznam LosOS Office: dokumenty v priečinku LosOS Office na zariadení, s tým, kedy sa každý zmenil, a jeho veľkosťou.](@site/docs/img/office-sk.png)
 
-LosOS Office otvára textové dokumenty, tabuľky a prezentácie v prehliadači a
-ukladá ich späť na zariadenie. Na jednom dokumente môže naraz pracovať
-viac ľudí a každý vidí, kde práve píšu ostatní. Editor je Collabora
-Online a beží priamo na zariadení. Dokumenty ho nikdy neopustia.
+LosOS Office otvára dokumenty v prehliadači a ukladá ich späť na zariadenie.
+Dokumenty sa píšu vo vlastných formátoch zariadenia: Markdown (`.md`),
+dokumenty LosOS Office (`.paper`) a prezentácie (`.slides`). Na jednom
+dokumente môže naraz pracovať viac ľudí a každý vidí, kde práve píšu
+ostatní. Editormi sú vlastné editory LosOS a bežia priamo na zariadení.
+Dokumenty ho nikdy neopustia.
 
-Otvára a ukladá tieto typy:
+Na mieste upravuje tieto typy:
 
 | Druh | Typy |
 |---|---|
-| Text | `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt` |
-| Tabuľky | `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` |
-| Prezentácie | `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` |
-| Kresby | `.odg` |
+| Text | `.md`, `.markdown`, `.paper` |
+| Prezentácie | `.slides` |
 
-Súbory PDF, kresby z Visia a súbory Pages, Numbers a Keynote od Apple
-zobrazí bez zmeny. Staršie formáty Microsoftu otvorí aj uloží, no najviac
-zachovajú formáty OpenDocument a novšie formáty Microsoftu.
+Staršie formáty Microsoftu a OpenDocument sa na mieste neupravujú. Pri
+otvorení ponúkne ich import do natívnej kópie: `.odt`, `.docx`, `.docm`,
+`.dotx`, `.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`
+a `.csv` sa stanú dokumentom `.paper` a `.odp`, `.pptx`, `.pptm`, `.ppsx`,
+`.ppt` a `.odg` prezentáciou `.slides`. Import zachová text, nadpisy,
+zoznamy, tabuľky a obrázky, ktoré vie prečítať; pôvodný súbor zostane tak,
+ako je.
 
-Súbory Word, Excel a PowerPoint z Microsoft 365 zostanú tým, čím sú:
-`.docx` sa uloží späť ako `.docx` aj so štýlmi a zošit si ponechá vzorce.
-Makrá v súboroch `.docm`, `.xlsm` a `.pptm` sa na zariadení nikdy
-nespustia.
+Súbory PDF zobrazí bez zmeny; kresby z Visia a súbory Pages, Numbers a
+Keynote od Apple Office neotvorí.
+
+Makrá v súboroch `.docm`, `.xlsm` a `.pptm` sa nikdy nespustia: import číta
+iba text a štruktúru dokumentu a zariadenie nemá starý office engine, ktorý
+by ich spustil.
 
 ## Zapnutie \{#turning-it-on}
 
-Na novom zariadení je LosOS Office vypnutý, pretože potrebuje pamäť, aj keď nikto
-nemá otvorený žiadny dokument. Zapnete ho v **Nastavenia → Rozšírené**
-voľbou `losos.office.enable` a potom stlačte **Použiť**. Počítajte s asi
-550 MB bez otvoreného dokumentu. Každý otvorený dokument pridá ďalšiu pamäť:
-krátky niekoľko desiatok MB, veľký viac. Zariadenie mu nikdy nedovolí vziať
-viac než 2 GB.
+Netreba nič zapínať: natívne editory sú súčasťou webovej aplikácie zariadenia
+a bežia vždy, keď sa prihlásite. Samostatná služba `losos-office` existuje len
+pre samostatné zobrazenie priečinka nižšie: nastavte `losos.office.folder` a
+zapnite `losos.office.enable` v **Nastavenia → Rozšírené**, aby sa spustila.
 
 ## Otvorenie dokumentu \{#opening-a-document}
 
@@ -52,8 +56,7 @@ späť, názov dokumentu a či sú vaše zmeny už uložené v zariadení, ľudi
 ktorí sú v dokumente s vami, priblíženie, **Stiahnuť ako PDF** a
 **Uložiť**. Na druhej je to, po čom siahate najčastejšie: späť a znova,
 štýl odseku a veľkosť písma, tučné, kurzíva, podčiarknuté, zoznamy,
-zarovnanie, odkazy, tabuľky a komentáre. Tabuľka má namiesto toho formáty
-čísel, zoraďovanie a nové riadky a stĺpce, prezentácia nové snímky a
+zarovnanie, odkazy, tabuľky a komentáre. Prezentácia má nové snímky a
 **Prezentovať**. Všetko ostatné je v ponuke po kliknutí pravým tlačidlom v
 dokumente.
 
@@ -69,6 +72,16 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ![Textový dokument otvorený v LosOS Office: nad ním lišty zariadenia s cestou späť, názvom, priblížením, stiahnutím ako PDF a uložením, pod nimi lišta formátovania.](@site/docs/img/office-document-sk.png)
 
+### Vlastné dokumenty a prezentácie
+
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí a prezentuje.
+
+**Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
+
+Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, zmienky, kopírovanie a **Opýtať sa AI** v zariadení, ktorého odpoveď môže výber nahradiť. Kliknutie pravým tlačidlom na strane ponúkne tie isté akcie, plus hľadanie, nastavenie strany a tlač. **Ctrl /** otvorí prehľad skratiek. **Ctrl Alt 1** až **Ctrl Alt 4** vytvoria nadpisy, **Ctrl 0** bežný text, **Ctrl Shift 7** a **Ctrl Shift 8** zoznamy, **Ctrl H** hľadanie a nahrádzanie, **Ctrl M** novú snímku, **Ctrl Shift D** jej duplikát a **F** v páse snímok spustí prezentáciu.
+
+V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
+
 ## Spoločná práca \{#working-together}
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.
@@ -82,7 +95,7 @@ zachová zmeny všetkých.
 vytvoria v priečinku, v ktorom ste, súbor Markdown s názvom *Dokument bez
 názvu* alebo *Prezentácia bez názvu* a otvoria ho v LosOS Office. Názov
 zmeníte kliknutím naň hore. Súbory Markdown sú vlastné LosOS, takže sa
-otvoria, aj keď Collabora nie je zapnutá, a každý súbor `.md` ponúka v
+otvoria ako každý iný dokument, a každý súbor `.md` ponúka v
 ponuke pravého tlačidla **Otvoriť v LosOS Office**. **Nový zošit** v tej istej
 lište otvorí zošit v LosOS Sheets.
 
@@ -117,13 +130,11 @@ jednej snímke na stranu.
 ## Čo zostáva súkromné \{#what-stays-private}
 
 Editor beží na zariadení a dokument číta priamo z jeho disku. Nič sa
-neposiela spoločnosti Collabora ani nikomu inému: žiadne kontroly
-aktualizácií, žiadne služby na pravopis či preklad, žiadne písma z
-internetu.
+neposiela nikomu inému: žiadne kontroly aktualizácií, žiadne služby na
+pravopis či preklad, žiadne písma z internetu.
 
-Otvorenie dokumentu dá vášmu prehliadaču kľúč k tomuto jednému dokumentu,
-ktorý vyprší po desiatich hodinách. Nič iné editor neprijme, takže sa do
-dokumentu dostanú len ľudia, ktorí ho smú otvoriť sami.
+Otvorenie dokumentu ide cez LosOS Login, takže sa do dokumentu dostanú len
+ľudia, ktorí ho smú otvoriť sami.
 
 ## Priečinok dokumentov \{#a-folder-of-documents}
 
