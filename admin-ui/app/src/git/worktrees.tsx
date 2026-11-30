@@ -9,6 +9,7 @@ import { git, type Repo, type Worktree } from "./api";
 import { when, whenFull } from "./format";
 import { ErrorAlert, failed, Loading, Person, RepoHeader, Sha, WithRepo } from "./parts";
 import { useLoad, useMe } from "./store";
+import { gp } from "./paths";
 
 /* The checkouts that push to a repository. A repository on the box has no
  * worktrees of its own; each `git worktree add` on a computer can name
@@ -104,7 +105,7 @@ function Row({
           {w.branch_exists === false ? (
             <span className="font-mono text-[12.5px] text-muted line-through">{branch}</span>
           ) : (
-            <Link to={`${base}/tree/?ref=${encodeURIComponent(branch)}`} className="font-mono text-[12.5px] text-ink hover:underline">
+            <Link to={gp(`${base}/tree/?ref=${encodeURIComponent(branch)}`)} className="font-mono text-[12.5px] text-ink hover:underline">
               {branch}
             </Link>
           )}
@@ -115,7 +116,7 @@ function Row({
             <Badge variant="warn">{t("git.worktrees.behind")}</Badge>
           ) : null}
           {pull !== null && (
-            <Link to={`${base}/pulls/${pull}`} className="text-[12.5px] text-accent hover:underline">
+            <Link to={gp(`${base}/pulls/${pull}`)} className="text-[12.5px] text-accent hover:underline">
               #{pull}
             </Link>
           )}

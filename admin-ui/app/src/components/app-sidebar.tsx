@@ -29,9 +29,12 @@ import {
 } from "@hugeicons/core-free-icons";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ShellPersonMenu } from "@/components/person-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -48,6 +51,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
+import { logoFor } from "@/lib/logo";
 import { paneFromPath, paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { SHORTCUT_ARIA, openPalette, shortcutLabel } from "@/palette/store";
@@ -387,8 +391,17 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const isOpen = (key: string): boolean => openFolds[key] === true;
   const setOpen = (key: string, open: boolean): void => setOpenFolds((current) => ({ ...current, [key]: open }));
 
-  // The command palette's button: a magnifier at the end of the header,
-  // under the trigger on the rail, and on the phone sheet's title row.
+  const link = useSiteLink();
+  const logo = logoFor();
+  const host = React.useMemo(() => {
+    try {
+      return window.location.hostname;
+    } catch {
+      return "";
+    }
+  }, []);
+
+  // The command palette's button on the phone sheet's title row.
   const search = (
     <button
       type="button"
@@ -411,6 +424,38 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
     </button>
   );
 
+  // The palette, as sidebar-10 draws its search: a field across the panel's
+  // width, and a magnifier on the rail. A button, not an input: pressing it
+  // opens the palette, which owns the typing.
+  const searchField = (
+    <button
+      type="button"
+      onClick={() => {
+        setOpenMobile(false);
+        openPalette();
+      }}
+      aria-label={searchLabel}
+      aria-keyshortcuts={SHORTCUT_ARIA}
+      aria-haspopup="dialog"
+      title={searchLabel}
+      className={cn(
+        "flex h-8 w-full min-w-0 items-center gap-2 rounded-control border border-line bg-surface px-2 text-left text-[12.5px] text-muted",
+        "transition-colors duration-150 hover:border-accent/40 hover:text-ink",
+        "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
+        "group-data-[collapsible=icon]/sidebar:size-8 group-data-[collapsible=icon]/sidebar:justify-center",
+        "group-data-[collapsible=icon]/sidebar:border-transparent group-data-[collapsible=icon]/sidebar:bg-transparent group-data-[collapsible=icon]/sidebar:p-0",
+      )}
+    >
+      <HugeiconsIcon icon={Search01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]/sidebar:hidden">
+        {t("palette.placeholder")}
+      </span>
+      <span className="hidden shrink-0 text-[10.5px] text-faint group-data-[collapsible=icon]/sidebar:hidden xl:inline">
+        {shortcut}
+      </span>
+    </button>
+  );
+
   return (
     <>
       <BottomNav label={t("ui.bottomNav.label")} tabs={tabs} />
@@ -422,8 +467,37 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
       >
         {!isMobile && (
           <SidebarHeader>
-            <SidebarTrigger label={t(rail ? "shell.nav.expand" : "shell.nav.collapse")} />
-            {search}
+            <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={link("/", {
+                      "aria-label": t(logo.tip),
+                      className:
+                        "inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                    })}
+                  >
+                    <img src={logo.url} alt="LosOS" width={32} height={32} className="size-8" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right" align="center" className="max-w-[22rem]">
+                    {t(logo.tip)}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              <div className="min-w-0 flex-1 group-data-[collapsible=icon]/sidebar:hidden">
+                <p className="truncate text-[13px] leading-tight font-semibold text-ink">
+                  {host === "" ? t("shell.thisBox") : host}
+                </p>
+                {host !== "" && (
+                  <p className="truncate text-[11.5px] leading-tight text-faint">{t("shell.thisBox")}</p>
+                )}
+              </div>
+              <SidebarTrigger
+                label={t(rail ? "shell.nav.expand" : "shell.nav.collapse")}
+                className="group-data-[collapsible=icon]/sidebar:size-8"
+              />
+            </div>
+            {searchField}
           </SidebarHeader>
         )}
 
@@ -445,8 +519,12 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
           {(pins.status === "ready" || pins.pins.length > 0) && heldBy().length === 0 && (
             <PinnedSection views={views} pathname={pathname} rail={rail} onEdit={openEditor} />
           )}
-          {footer !== undefined && !rail && <div className="mt-auto px-2 pt-6 pb-1">{footer}</div>}
         </SidebarContent>
+
+        <SidebarFooter>
+          {footer !== undefined && !rail && <div>{footer}</div>}
+          <ShellPersonMenu />
+        </SidebarFooter>
       </Sidebar>
       <PinsDialog open={editing} onOpenChange={setEditing} />
     </>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { gp } from "../paths";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiMagicIcon,
@@ -403,7 +404,7 @@ function Open({
             </Prop>
             {issue.repo !== null && (
               <Prop label={t("tracker.field.repo")}>
-                <Link to={`/${issue.repo.owner}/${issue.repo.name}`} className="font-mono text-[12.5px] text-muted hover:text-ink">
+                <Link to={gp(`/${issue.repo.owner}/${issue.repo.name}`)} className="font-mono text-[12.5px] text-muted hover:text-ink">
                   {issue.repo.owner}/{issue.repo.name}#{issue.repo.number}
                 </Link>
               </Prop>
@@ -897,7 +898,7 @@ function Links({ issue }: { issue: IssueDetail }) {
           const to = l.kind === "pull" ? `/${l.owner}/${l.repo}/pulls/${l.target}` : `/${l.owner}/${l.repo}/commits?sha=${l.target}`;
           return (
             <li key={l.id}>
-              <Link to={to} className="flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk" data-link-kind={l.kind}>
+              <Link to={gp(to)} className="flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk" data-link-kind={l.kind}>
                 <HugeiconsIcon icon={l.kind === "pull" ? GitPullRequestIcon : GitCommitIcon} size={14} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" aria-hidden="true" />
                 <span className="shrink-0 font-mono text-[12px] text-muted">{l.kind === "pull" ? `#${l.target}` : l.target.slice(0, 7)}</span>
                 <span className="min-w-0 flex-1 truncate">{l.title}</span>

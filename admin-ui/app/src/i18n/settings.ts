@@ -201,14 +201,14 @@ export default defineMessages({
     de: "LosOS Tag",
   },
   "settings.panes.tag.summary": {
-    en: "The assistant people tag in chat: your assistants, the levels that say what they read, and the skills they answer by.",
-    sk: "Asistent, ktorého si v chate značíte: vaši asistenti, úrovne hovoriace, čo čítajú, a zručnosti, ktorými odpovedajú.",
-    de: "Der Assistent, den die Leute im Chat ansprechen: deine Assistenten, die Stufen, die sagen, was sie lesen, und die Fähigkeiten, nach denen sie antworten.",
+    en: "The assistants people tag in chat: your bots, the visibility that says what they may read, and the skills they answer by.",
+    sk: "Asistenti, ktorých si v chate označíte: vaši boti, viditeľnosť hovoriaca, čo môžu čítať, a zručnosti, ktorými odpovedajú.",
+    de: "Die Assistenten, die Leute im Chat ansprechen: deine Bots, die Sichtbarkeit, die sagt, was sie lesen dürfen, und die Fähigkeiten, nach denen sie antworten.",
   },
   "settings.panes.tag.keywords": {
-    en: "assistant ai levels confidentiality privacy clearance areas skills",
-    sk: "asistent asistenti úrovně oprávnění oblasti zručnosti",
-    de: "Vertraulichkeit Bereiche Fähigkeiten KI Assistent",
+    en: "assistant ai bots visibility confidentiality privacy clearance skills",
+    sk: "asistent boti viditeľnosť oprávnenie zručnosti",
+    de: "Bots Sichtbarkeit Vertraulichkeit Freigabe Fähigkeiten KI Assistent",
   },
   "settings.panes.features.label": {
     en: "Features",

@@ -9,8 +9,8 @@
  *   auto -> data-tv="on" only when userAgentLooksTv() is true (Android TV,
  *           Apple TV web views, Fire TV, Chromecast, many smart-TV browsers).
  *
- * Deliberately framework-agnostic for the same reason lib/theme.ts and
- * lib/wide.ts are — src/theme-boot.ts stamps it before the first paint too
+ * Deliberately framework-agnostic for the same reason lib/theme.ts is —
+ * src/theme-boot.ts stamps it before the first paint too
  * (see build.ts), so a TV browser does not start desktop-tight and snap
  * loose once React is up. The React binding lives in components/ui/tv-toggle.tsx.
  *

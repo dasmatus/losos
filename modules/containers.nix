@@ -866,8 +866,8 @@ in
           in
           {
             # LosOS Git: its API and git's smart HTTP on the Unix socket of
-            # modules/git.nix with the /git prefix taken off, and its pages
-            # from the admin UI's bundle (admin-ui/app/git/). Not LAN-guarded,
+            # modules/git.nix with the /git prefix taken off, and LosOS Git
+            # as a screen of the admin UI's one SPA. Not LAN-guarded,
             # like LosOS Cloud: through an edge it is how the owner clones from
             # anywhere, and every repository is checked by LosOS Git itself.
             "/git/api/" = {
@@ -883,22 +883,38 @@ in
                 ${toGit}
               '';
             };
-            # The pages: one document for every path. They hold no data, so
-            # a visitor gets them too and reads the public repositories
-            # through the API; with `git.site.requireSignIn` they are behind
-            # LosOS Login like LosOS Cloud's (modules/cloud.nix). Without the
-            # admin UI there are no pages, and the socket answers the rest as
-            # before.
+            # The pages: LosOS Git is a screen of the admin SPA at /git
+            # (admin-ui/app/src/git/, one document), so every /git/*
+            # address falls back to the SPA's own index.html; nginx matches
+            # `/git/api/` and git's smart HTTP above first. Holds no data,
+            # so a visitor gets it too and reads public repositories through
+            # the API; with `git.site.requireSignIn` it is behind LosOS
+            # Login like LosOS Cloud's (modules/cloud.nix). Not LAN-guarded
+            # like `/`: a visitor through an edge reads public repositories.
+            # Without the admin UI there are no pages, and the socket
+            # answers the rest as before.
             "/git/" =
               if gitPages then
                 {
-                  tryFiles = "$uri /git/index.html";
+                  tryFiles = "$uri /index.html";
                   extraConfig = lib.optionalString (signInGit && config.losos.git.site.requireSignIn) ''
                     auth_request /internal/losos-app-sign-in;
                     error_page 401 = @losos-app-sign-in;
                     error_page 403 @losos-app-held;
                     error_page 500 =503 @losos-app-waiting;
                   '';
+                }
+              else
+                {
+                  proxyPass = "http://unix:${gitSocket}:/";
+                  extraConfig = toGit;
+                };
+            # `/git` (no slash) to `/git/`; the SPA serves both, this keeps
+            # reloads and public access consistent. Same sign-in gate.
+            "= /git" =
+              if gitPages then
+                {
+                  return = "301 /git/";
                 }
               else
                 {

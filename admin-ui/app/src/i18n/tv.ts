@@ -80,4 +80,82 @@ export default defineMessages({
     sk: "Overuje sa, či zariadenie odpovedá.",
     de: "Es wird geprüft, ob diese Box antwortet.",
   },
+
+  // The app screens. They read the box's own APIs but offer no forms: the
+  // footer line is always there so no one reaches for a control that is not.
+  "tv.app.readOnly": {
+    en: "Read only from the television",
+    sk: "Z televízora iba na čítanie",
+    de: "Nur lesen vom Fernseher aus",
+  },
+  "tv.showing": {
+    en: "Showing {shown} of {total}",
+    sk: "Zobrazených {shown} z {total}",
+    de: "{shown} von {total} angezeigt",
+  },
+  "tv.loading": {
+    en: "Reading from this box…",
+    sk: "Čítanie z tohto zariadenia…",
+    de: "Lesen von dieser Box…",
+  },
+  "tv.empty": {
+    en: "Nothing here yet.",
+    sk: "Zatiaľ tu nič nie je.",
+    de: "Hier ist noch nichts.",
+  },
+  "tv.error": {
+    en: "This box did not answer (code {status}).",
+    sk: "Toto zariadenie neodpovedalo (kód {status}).",
+    de: "Diese Box hat nicht geantwortet (Code {status}).",
+  },
+  "tv.signedOut.title": {
+    en: "Sign in to read this app",
+    sk: "Prihláste sa, ak chcete čítať túto aplikáciu",
+    de: "Melde dich an, um diese App zu lesen",
+  },
+  "tv.signedOut.body": {
+    en: "Sign in from a computer, then come back. This screen stays where it is.",
+    sk: "Prihláste sa z počítača a potom sa vráťte. Táto obrazovka zostáva na mieste.",
+    de: "Melde dich an einem Computer an und komm dann zurück. Dieser Bildschirm bleibt stehen.",
+  },
+  "tv.files.folder": {
+    en: "Folder",
+    sk: "Priečinok",
+    de: "Ordner",
+  },
+  "tv.code.public": {
+    en: "Public repositories",
+    sk: "Verejné repozitáre",
+    de: "Öffentliche Repositorys",
+  },
+  "tv.settings.host": { en: "Host name", sk: "Názov zariadenia", de: "Hostname" },
+  "tv.settings.sharing": {
+    en: "Shares its disk",
+    sk: "Zdieľa svoj disk",
+    de: "Teilt seine Platte",
+  },
+  "tv.settings.local": {
+    en: "Shares on this network",
+    sk: "Zdieľa v tejto sieti",
+    de: "Teilt im lokalen Netz",
+  },
+  "tv.settings.proxy": { en: "Edge proxy", sk: "Okrajový proxy", de: "Edge-Proxy" },
+  "tv.settings.cluster": { en: "Cluster", sk: "Klastre", de: "Cluster" },
+  "tv.settings.compute": {
+    en: "Shares compute",
+    sk: "Zdieľa výpočtový výkon",
+    de: "Teilt Rechenleistung",
+  },
+  "tv.settings.window": {
+    en: "Compute window",
+    sk: "Okno výpočtového výkonu",
+    de: "Zeitfenster für Rechenleistung",
+  },
+  "tv.settings.apparmor": { en: "AppArmor", sk: "AppArmor", de: "AppArmor" },
+  "tv.settings.malloc": { en: "Hardened malloc", sk: "Spevnený malloc", de: "Gehärtetes malloc" },
+  "tv.settings.nosmt": { en: "No SMT", sk: "Bez SMT", de: "Kein SMT" },
+  "tv.settings.usbguard": { en: "USBGuard", sk: "USBGuard", de: "USBGuard" },
+  "tv.settings.notSet": { en: "Not set", sk: "Nenastavené", de: "Nicht gesetzt" },
+  "tv.on": { en: "On", sk: "Zapnuté", de: "Ein" },
+  "tv.off": { en: "Off", sk: "Vypnuté", de: "Aus" },
 });

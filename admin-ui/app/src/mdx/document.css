@@ -1,4 +1,4 @@
-/* The components an MDX document (.note, .paper, .slides) may use, as
+/* The components an MDX document (.note, .paper, .slides, .tmplt) may use, as
  * losos-mdx (backend/mdx) writes them: Notes and LosOS Office draw the
  * same HTML, so they share this sheet. Plain CSS on the palette in
  * tokens.css; no component needs a script to be read, so tabs and details

@@ -9,8 +9,8 @@
 #     does, and reads its size and its checksum back;
 #   * opens the box in Chromium (nix/tests/cloud-shell.ts) and, on the
 #     Overview, Storage, About, LosOS Cloud's Files, Recent, Notes and
-#     Photos, and a document open in LosOS Office, measures the top bar,
-#     the logo and the sidebar as soon as the sidebar is drawn and once the
+#     Photos, and a document open in LosOS Office, measures the logo and the
+#     sidebar as soon as the sidebar is drawn and once the
 #     page has settled: the same everywhere, and nothing moving after the
 #     first paint;
 #   * presses Ctrl+Shift+P and types a colon on each, and presses
@@ -207,17 +207,18 @@ pkgs.testers.nixosTest {
             for when in ("first", "settled"):
                 f = p[when]
                 where = f"{p['slug']} ({when})"
-                # The bar's row, the logo and the sidebar sit where the
-                # Overview has them, and hold the same entries.
-                assert near(f["bar"], ref["bar"]), (where, f["bar"], ref["bar"])
+                # The logo and the sidebar sit where the Overview has them,
+                # hold the same entries, and the sidebar is the window's
+                # left edge and its whole height.
                 assert near(f["logo"], ref["logo"]), (where, f["logo"], ref["logo"])
                 assert f["sidebar"] is not None, where
-                # Its height is its content's.
+                assert f["sidebar"]["x"] == 0, (where, f["sidebar"])
+                assert f["sidebar"]["h"] == 900, (where, f["sidebar"])
                 assert near(
                     dict(f["sidebar"], h=0), dict(ref["sidebar"], h=0)
                 ), (where, f["sidebar"], ref["sidebar"])
                 assert f["links"] == ref["links"], (where, f["links"], ref["links"])
-                assert f["barSearch"] == 0, where
+                assert f["palette"] == 1, where
         # LosOS Cloud is in the one sidebar.
         assert "Cloud" in ref["links"], ref["links"]
 

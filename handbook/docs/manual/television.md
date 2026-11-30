@@ -19,12 +19,24 @@ on tty1. The television is a browser pointed at the box, not that banner.
 The home screen names the box and shows the time. Two tiles sit under
 that. **The box** says whether it is answering. **Disk** says how full
 it is, once you are signed in. Under those are the apps that are
-actually there: Files, Photos, Code, Issues. Settings is there too. It
-does not open the settings forms. It opens **Desk**, which says those
-forms are for a computer up close.
+actually there: Files, Photos, Code, Issues and Settings. Each tile opens
+a screen inside the TV view, not a separate page. Files lists a folder,
+Photos shows pictures by month, Code lists repositories, Issues shows a
+Jira-style board of workflow-state columns, and Settings is a short
+summary of the host, sharing and hardening. All five are read only: a
+remote cannot change anything on them, and the list says how much it is
+showing so nothing is hidden off the bottom of the screen.
 
-Files, Photos, Code and Issues open their own pages. The set's Back
-control returns to the TV view.
+The disk, the desk, and the five app screens need a sign-in. Files,
+Photos, Code and Issues also read through a login session, so a visitor
+who has only a spare key sees a sign-in panel on those screens. The TV
+view stays where it is: there is no second sign-in form and no jump to
+another page. Sign in on a computer, then come back.
+
+**Back** (the set's Back control or Escape) returns from an app to the
+screen before it, and **Home** returns to the home screen straight away.
+Neither leaves the TV view. **Desk** is the one control that does: it
+opens the admin forms for a computer up close.
 
 The margins stay inside the strip a television may crop, at 1080p and
 at 4K. The type grows with the screen, so a 4K set is readable from the

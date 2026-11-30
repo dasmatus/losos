@@ -25,8 +25,10 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FIELD: usize = 500;
 /// The longest note a contact keeps, in characters.
 pub const MAX_NOTE: usize = 4000;
-/// The most emails, phones, addresses or links one contact keeps.
+/// The most emails, phones, addresses, links or tags one contact keeps.
 pub const MAX_LIST: usize = 16;
+/// The longest tag a contact keeps, in characters.
+pub const MAX_TAG: usize = 64;
 /// The largest photo, in bytes before base64, a card may carry into the
 /// importer (it is scaled down afterwards).
 pub const MAX_PHOTO_IN: usize = 4 * 1024 * 1024;
@@ -131,6 +133,10 @@ pub struct Contact {
     pub addresses: Vec<Address>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub urls: Vec<Labelled>,
+    /// The card's `CATEGORIES`: the person's own words for this contact,
+    /// such as "Family" or "Work". Stored in the card, so a phone sees them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// `YYYY-MM-DD`, or `--MM-DD` when the year is not known.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub birthday: String,
@@ -192,6 +198,7 @@ impl Contact {
                 .then(|| clip(v, MAX_FIELD))
                 .filter(|v| !v.contains(char::is_whitespace))
         });
+        clean_tags(&mut self.tags);
         for a in &mut self.addresses {
             field(&mut a.street);
             field(&mut a.locality);
@@ -527,6 +534,24 @@ fn clip(s: &str, max: usize) -> String {
         .collect()
 }
 
+/// Clean a contact's tags: trim, collapse whitespace, drop empties and
+/// duplicates (case-insensitively), and bound the list.
+pub fn clean_tags(tags: &mut Vec<String>) {
+    let mut seen = std::collections::HashSet::new();
+    tags.retain_mut(|tag| {
+        let clean = clip(
+            &tag.split_whitespace().collect::<Vec<_>>().join(" "),
+            MAX_TAG,
+        );
+        if clean.is_empty() || !seen.insert(clean.to_lowercase()) {
+            return false;
+        }
+        *tag = clean;
+        true
+    });
+    tags.truncate(MAX_LIST);
+}
+
 /// A label as one short lower-case word set: what a TYPE or an
 /// `X-ABLabel` said, in the words the page translates where it can.
 fn label_word(s: &str) -> String {
@@ -632,6 +657,14 @@ fn card(lines: &[Line]) -> Option<Card> {
                     country: at(6),
                     label: label_of(line, &labels),
                 });
+            }
+            "CATEGORIES" => {
+                for tag in split_escaped(&line.raw, ',') {
+                    let tag = unescape(&tag);
+                    if !tag.trim().is_empty() {
+                        c.tags.push(tag);
+                    }
+                }
             }
             "URL" => {
                 let v = line.text();
@@ -892,6 +925,16 @@ pub fn write(contacts: &[Out<'_>], v: Version) -> String {
         for u in &c.urls {
             lines.push(format!("URL{}:{}", type_of(&u.label, v), u.value));
         }
+        if !c.tags.is_empty() {
+            lines.push(format!(
+                "CATEGORIES:{}",
+                c.tags
+                    .iter()
+                    .map(|t| escape(t))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ));
+        }
         if !c.birthday.is_empty() {
             let b = match (v, c.birthday.strip_prefix("--")) {
                 // 3.0 has no year-less date: leave it out rather than
@@ -944,8 +987,8 @@ pub fn write(contacts: &[Out<'_>], v: Version) -> String {
 fn is_read(l: &Line) -> bool {
     match l.name.as_str() {
         "BEGIN" | "END" | "VERSION" | "PRODID" | "REV" | "KIND" | "FN" | "N" | "NICKNAME"
-        | "ORG" | "TITLE" | "EMAIL" | "TEL" | "ADR" | "LABEL" | "URL" | "X-LOSOS-MESH" | "BDAY"
-        | "NOTE" | "UID" | "PHOTO" => true,
+        | "ORG" | "TITLE" | "EMAIL" | "TEL" | "ADR" | "LABEL" | "URL" | "CATEGORIES"
+        | "X-LOSOS-MESH" | "BDAY" | "NOTE" | "UID" | "PHOTO" => true,
         "IMPP" | "X-MATRIX" => matrix_from_uri(&l.text()).is_some(),
         _ => false,
     }
@@ -954,9 +997,10 @@ fn is_read(l: &Line) -> bool {
 /// One card for `o`, written over `original` (the card as a phone or a
 /// desktop address book stored it): every line [`parse`] reads is written
 /// anew from `o`, and every other line of `original`'s first card is kept
-/// as it was, so what the Contacts page has no field for (categories,
-/// phonetic names, other messengers, an anniversary) survives an edit made
-/// there. An Apple `X-ABLabel` goes with the line its group labelled.
+/// as it was, so what the Contacts page has no field for (phonetic names,
+/// other messengers, an anniversary) survives an edit made there. A
+/// `CATEGORIES` line is read into the contact's tags and written anew. An
+/// Apple `X-ABLabel` goes with the line its group labelled.
 /// With `keep_photo` the original `PHOTO` line stays too and `o.photo` is
 /// not written; quoted-printable lines (2.1, which 3.0 and 4.0 forbid) are
 /// dropped.
@@ -1134,6 +1178,51 @@ mod tests {
     }
 
     #[test]
+    fn categories_are_tags_and_survive_a_round_trip() {
+        let card = one(concat!(
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Eva Nováková\r\n",
+            "CATEGORIES:Family,Book club\\, 2026\r\n",
+            "CATEGORIES:Work\r\nEND:VCARD\r\n"
+        ));
+        assert_eq!(card.contact.tags, ["Family", "Book club, 2026", "Work"]);
+        let text = write(
+            &[Out {
+                contact: &card.contact,
+                uid: "u",
+                updated_ms: 0,
+                photo: None,
+            }],
+            Version::V3,
+        );
+        assert!(
+            text.contains("CATEGORIES:Family,Book club\\, 2026,Work\r\n"),
+            "{text}"
+        );
+        assert_eq!(one(&text).contact.tags, card.contact.tags);
+    }
+
+    #[test]
+    fn tags_are_tidied_deduped_and_bounded() {
+        let mut c = Contact {
+            name: "Eva".into(),
+            tags: vec![
+                "  Family  ".into(),
+                "family".into(),
+                "".into(),
+                "Book\nclub".into(),
+                "x".repeat(MAX_TAG + 10),
+            ],
+            ..Contact::default()
+        };
+        assert!(c.tidy());
+        let long = "x".repeat(MAX_TAG);
+        assert_eq!(c.tags, ["Family", "Book club", long.as_str()]);
+        let mut many: Vec<String> = (0..MAX_LIST + 5).map(|i| format!("t{i}")).collect();
+        clean_tags(&mut many);
+        assert_eq!(many.len(), MAX_LIST);
+    }
+
+    #[test]
     fn hostile_values_are_bounded() {
         let long = "x".repeat(10_000);
         let mut file = format!("BEGIN:VCARD\nVERSION:4.0\nFN:{long}\nNOTE:{long}\n");
@@ -1160,6 +1249,7 @@ mod tests {
             phones: vec![Labelled { value: "+421900123456".into(), label: "mobile".into() }],
             addresses: vec![Address { street: "Hlavná 1".into(), locality: "Košice".into(), country: "Slovakia".into(), label: "home".into(), ..Address::default() }],
             urls: vec![Labelled { value: "https://eva.example.org".into(), label: String::new() }],
+            tags: vec!["Family".into(), "Book club, 2026".into()],
             birthday: "1990-04-12".into(),
             note: "A note that is long enough to be folded across more than one line of the file, with ž and č.\nSecond line.".into(),
             matrix: "@eva:kitchenbox.local".into(),

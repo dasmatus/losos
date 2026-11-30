@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
+import { gp } from "./paths";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
@@ -152,7 +153,7 @@ function PullBody({
         {tabs.map((x) => (
           <Link
             key={x.id}
-            to={x.to}
+            to={gp(x.to)}
             aria-current={tab === x.id ? "page" : undefined}
             className={cn(
               "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium",
@@ -229,7 +230,7 @@ function Conversation({
           <EventView key={i} event={ev} pr={pr} repo={repo} />
         ))}
         {open > 0 && (
-          <Link to={`/${o}/${repo.name}/pulls/${pr.number}/files`} className="text-[13px] text-accent hover:underline">
+          <Link to={gp(`/${o}/${repo.name}/pulls/${pr.number}/files`)} className="text-[13px] text-accent hover:underline">
             {t("git.pull.openThreads", { count: open })}
           </Link>
         )}
@@ -300,7 +301,7 @@ function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) 
         <Person login={review.user.login} {...(review.user.full_name !== undefined ? { name: review.user.full_name } : {})} bot={review.user.is_bot === true} />
         <span>{t(v.key)}</span>
         {event.lines > 0 && (
-          <Link to={files} className="text-accent hover:underline">
+          <Link to={gp(files)} className="text-accent hover:underline">
             {t("git.review.lineCount", { count: event.lines })}
           </Link>
         )}

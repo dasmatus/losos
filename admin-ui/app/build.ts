@@ -3,7 +3,7 @@
  *
  *   bun build.ts [--outdir DIR]
  *
- * Eight pages share one assets/ folder (their chunks are split between
+ * Six pages share one assets/ folder (their chunks are split between
  * them), the guest call page is built again on its own under calls/guest/,
  * and a handful of files are written at fixed names beside them. */
 import tailwind from "bun-plugin-tailwind";
@@ -163,20 +163,20 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
   }
 }
 
-/* Seven pages: the admin SPA at / (LosOS Diagrams is its screen at
+/* Six pages: the admin SPA at / (LosOS Diagrams is its screen at
  * /diagrams), LosOS Chat at /chat/ (the admin SPA's own document under
  * chat's CSP, which adds blob: media for decrypted voice messages and
  * videos; modules/chat.nix), a company edge's manage page, which the edge
  * serves at /manage/ from this same dist/
  * (edge/registrar/src/server/manage.rs), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
- * Git at /git/ with its spaces published as sites at /wiki/
- * (modules/containers.nix). They share chunks. The hosted copy of Diagrams
+ * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Git
+ * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. The hosted copy of Diagrams
  * (LOSOS_LAB_HOSTED=1, admin-ui/lab/engine/build.ts) adds
  * diagrams/index.html, the same screen on a page of its own; a box never
  * gets that page, so nothing shadows the SPA's /diagrams. */
 export function pages(): string[] {
-  const list = ["index.html", "chat/index.html", "manage/index.html", "cloud/index.html", "kb/index.html", "git/index.html", "wiki/index.html"];
+  const list = ["index.html", "chat/index.html", "manage/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
   if (settings().LAB_HOSTED) list.push("diagrams/index.html");
   return list.map((p) => `${root}/${p}`);
 }

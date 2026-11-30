@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { gp } from "../paths";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Add01Icon, Bookmark01Icon, Folder01Icon, InboxIcon, Search01Icon, Task01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
 import { Dialog } from "@/components/ui/dialog";
@@ -59,7 +60,7 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
 
   const go = (to: string) => () => {
     onClose();
-    navigate(to);
+    navigate(gp(to));
   };
   const words = q.trim().toLowerCase();
   const matches = (s: string) => words === "" || s.toLowerCase().includes(words);

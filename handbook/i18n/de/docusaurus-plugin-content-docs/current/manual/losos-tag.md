@@ -14,34 +14,46 @@ in LosOS Cloud, der Code in LosOS Git, deine Mail, die Räume des Chats.
 Nichts verlässt die Box; die Antwort läuft auf dem eigenen Modell der
 Box.
 
-Der Tag lebt in **Einstellungen › LosOS Tag**, wo du vier Dinge
-gestaltest.
+Der Tag lebt in **Einstellungen › LosOS Tag**, wo du deine Bots
+verwaltest, deine eigene Lesefreigabe setzt und die Fähigkeiten einer
+Anfrage schreibst.
 
-## Stufen und Bereiche
+## Sichtbarkeit
 
-Eine *Stufe* ist eines der Wörter dieser Box dafür, wie privat ein Stück
-Daten ist, am wenigsten privat zuerst (`everyday` als Standard; ein
-Administrator fügt weitere hinzu — `personal`, `secret`, welche Wörter
-der Box auch immer). Ein *Bereich* bewertet ein Stück der Box-Daten mit
-einer Stufe: ein Ordner in deinen Dateien, ein Repository, ein Raum, ein
-Postfach, eine Journaleinheit.
+Ein Bot liest mit einer der drei Einstellungen, die auch LosOS Git einem
+Repository gibt, in derselben Reihenfolge — privat, intern, öffentlich:
 
-Die Regel ist eine Zeile: **Eine Tag liest einen Bereich nur, wenn ihre
-Freigabe die Stufe des Bereichs erreicht.** Je privater ein Bereich,
-desto höher die Freigabe, die der Assistent braucht. Deine eigene
+- **Privat**: deine eigenen Daten, deine Bots und die Leute, die du
+  hinzufügst. Das ist der Standard.
+- **Diese Box** (intern): alle mit einem Konto auf der Box, sobald sie
+  angemeldet sind. Ein Bot mit dieser Sichtbarkeit darf alles auf der Box
+  lesen.
+- **Öffentlich**: alles, was die Box über den Rand hinaus zeigen darf,
+  für alle, die die Box ohne Anmeldung erreichen.
+
+Die Regel ist eine Zeile: **Ein Bot liest nur, was seine Sichtbarkeit
+erlaubt.** Privat ist am engsten, öffentlich am weitesten. Deine eigene
 Freigabe (was der Tag und der Begleiter in deinen KI-Werkzeugen in
-deinem Namen lesen) setzt du auf derselben Seite.
+deinem Namen lesen) benutzt dieselben drei Wörter und steht auf
+derselben Seite. Eine Tag ist immer lesend, nie veröffentlichend: Sie
+pusht, klont und publiziert nichts.
 
-## Assistenten
+## Bots
 
-Jeder Assistent ist ein echter Chat-Beteiligter — `@LosOS` ist der
-eingebaute — mit eigener Persona, Freigabe und Urheber. Sprich ihn in
-einer Nachricht an und er antwortet; sprich zwei an und sie antworten,
-und eine Antwort, die einen anderen Assistenten anspricht, gibt den Zug
-weiter, höchstens drei Übergaben, sodass zwei Assistenten einen Thread
-unter sich tragen können, ohne endlos zu kreisen. Ein Assistent liest
-nur bis zu seiner eigenen Freigabe, was seine Persona auch sagt: die
-Stufen sind die Regel der Box, nicht die Laune des Modells.
+Jeder Bot ist ein echter Chat-Beteiligter — `@LosOS` ist der eingebaute
+— mit Name, Farbe und Maskottchen, Sichtbarkeit und Urheber. **Neuer Bot**
+öffnet einen einzigen, kompakten Dialog zum Anlegen und Bearbeiten; das
+gewählte Maskottchen zeigt der Chat. Sprich ihn in einer Nachricht an
+und er antwortet; sprich zwei an und sie antworten, und eine Antwort,
+die einen anderen Bot anspricht, gibt den Zug weiter, höchstens drei
+Übergaben, sodass zwei Bots einen Thread unter sich tragen können, ohne
+endlos zu kreisen. Ein Bot liest nur bis zu seiner eigenen Sichtbarkeit,
+was seine Persona auch sagt: die Einstellung der Box ist die Regel,
+nicht die Laune des Modells.
+
+Du kannst einen Bot auch direkt im Chat anlegen: **Jemandem schreiben > Neuer Bot**
+öffnet denselben Dialog, und der neue Assistent steht danach in dieser Auswahl
+als Beteiligter, dem du schreiben kannst.
 
 Eine Anfrage verschwindet während ihrer Bearbeitung nicht. Der Assistent
 schreibt sofort eine Zeile (`LosOS Tag is thinking…`), schreibt dieselbe
@@ -59,19 +71,21 @@ ist englisch, in welcher Sprache die Seite auch ist.
 Eine Fähigkeit ist eine Anweisung, die eine Anfrage mitnimmt — die
 mitgelieferten kommen mit der Box (*Finde, wo ich es schrieb*, *Fasse
 diesen Thread zusammen*, *Was habe ich verpasst*, *Plane es*), und
-eigene kannst du schreiben. Eine Fähigkeit hebt nie eine Freigabe und
-vergibt nie ein Werkzeug; sie sagt nur, wie die Antwort anzugehen ist.
+eigene kannst du schreiben. Eine Fähigkeit hebt nie eine Sichtbarkeit
+und vergibt nie ein Werkzeug; sie sagt nur, wie die Antwort anzugehen
+ist.
 
 ## Was die Tag niemals tut
 
-Bei aller Freigabe ruft eine Tag niemals `sudo` oder eine Shell auf,
+Bei jeder Sichtbarkeit ruft eine Tag niemals `sudo` oder eine Shell auf,
 kauft, verkauft, vermietet oder verleiht niemals Speicher oder Rechenzeit
 und fasst niemals etwas auf der Festplatte in den Verzeichnissen des
 Eigentümers an — dessen Dateien werden über die eigene Anwendung von
-LosOS Cloud gelesen und geschrieben, nicht über einen Assistenten. Eine
-Websuche, wenn die Box eine betreibt (ihr eigenes SearXNG, niemals das
-offene Internet), nimmt nur das Thema: keine Namen, Dateien oder Mails
-aus der Box gelangen je in eine Anfrage.
+LosOS Cloud gelesen und geschrieben, nicht über einen Assistenten.
+Websuche und Browser-Aktionen laufen über natives Tool-Calling auf dem
+selbstgehosteten Unsloth-Endpunkt der Box; Anfragen bleiben auf der
+Box, keine Namen, Dateien oder Mails verlassen die Box, nichts geht an
+einen gehosteten Dienst.
 
 ## Größere Modelle, über das Mesh
 

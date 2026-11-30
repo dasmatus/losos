@@ -121,11 +121,6 @@ pub struct Job {
     /// counts a room's handoffs per minute against this.
     #[serde(default)]
     pub created_ms: u64,
-    /// The ask asked for the web, and the box runs a SearXNG: the
-    /// builtin path's one extra search, the subject alone, fenced into
-    /// the material as `source="web"`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub use_web: bool,
     /// The material the ask's search gathered, JSON, ready for the turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<Value>,
@@ -154,7 +149,6 @@ impl Job {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0),
-            use_web: false,
             material: None,
         }
     }
@@ -313,6 +307,7 @@ pub trait Post: Send + Sync {
         assistant_localpart: &str,
         text: &str,
         _message: Option<&str>,
+        _thinking: &str,
     ) -> Result<(), String> {
         self.post(room, assistant_localpart, text)
     }
@@ -355,11 +350,6 @@ pub struct Runner {
     pub mesh_url: Option<String>,
     /// `LOSOS_TAG_MESH_MODEL`: the catalogue's id the head answers.
     pub mesh_model: Option<String>,
-    /// `LOSOS_TAG_SEARXNG_URL`: the box's own web search.
-    pub searxng: Option<String>,
-    /// `losos-tag-browse`: the box's own Playwright wrapper, when
-    /// `losos.tag.browser` is on.
-    pub browse: Option<String>,
 }
 
 impl Runner {
@@ -372,8 +362,6 @@ impl Runner {
             model: read("LOSOS_TAG_MODEL"),
             mesh_url: read("LOSOS_TAG_MESH_URL"),
             mesh_model: read("LOSOS_TAG_MESH_MODEL"),
-            searxng: read("LOSOS_TAG_SEARXNG_URL"),
-            browse: read("LOSOS_TAG_BROWSE_BIN"),
         }
     }
 }
@@ -481,9 +469,9 @@ pub fn take(
     let (start, pressured) = spill_pair();
     let spill = spillover(start, pressured, constrained);
     let answer = turn(&tag.clone(), &config.clone(), job, spill, &say);
-    let (state, text, error) = match answer {
-        Ok(text) => ("done", text, None),
-        Err(why) => ("failed", String::new(), Some(why)),
+    let (state, text, thinking, error) = match answer {
+        Ok(outcome) => ("done", outcome.answer, outcome.thinking, None),
+        Err(why) => ("failed", String::new(), String::new(), Some(why)),
     };
     if stopped_before_finish(tag, &id) {
         // The page stopped this ask; say so where the line already is.
@@ -493,6 +481,7 @@ pub fn take(
                 &job.assistant,
                 "stopped before it answered.",
                 message.as_deref(),
+                "",
             );
         }
         return Ok(());
@@ -515,13 +504,14 @@ pub fn take(
                 &job.assistant,
                 &format!("could not answer: {why}"),
                 message.as_deref(),
+                "",
             );
         }
         return Err(error.unwrap_or_else(|| "the turn failed".into()));
     }
     tag.archive(id.clone(), job, &text);
     if let Some(room) = room {
-        post.finish(room, &job.assistant, &text, message.as_deref())?;
+        post.finish(room, &job.assistant, &text, message.as_deref(), &thinking)?;
     }
     handoff(tag, job, &text);
     Ok(())
@@ -612,20 +602,31 @@ pub fn reap_finished(
     });
 }
 
+/// One ask's turn output: the final answer plus any **thinking trace**
+/// the model emitted (empty when it emits none).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TurnResult {
+    pub answer: String,
+    pub thinking: String,
+}
+
 /// The reducer that one ask's turn calls for: the material it holds. For
 /// tests to build without a homeserver or a model.
 pub type Turn = fn(&Runner, &Job, u8) -> Result<String, String>;
 
-/// One ask's turn, on the ask's harness. Bonsai-27B's built-in turns call
-/// Ollama on loopback; T3 Code and OpenCode take the prompt on their own
-/// command lines, with their own provider settings.
+/// One ask's turn, on the ask's harness. The built-in turn is **thin raw
+/// HTTP to a self-hosted Unsloth endpoint on our own infrastructure**
+/// (`crate::tag::unsloth`): keyless, loopback-only, native tool calling,
+/// streaming, thinking traces; per-bot model. T3 Code and OpenCode, when
+/// configured, take the prompt on their own command lines. No custom
+/// harness, no hosted endpoint.
 pub fn turn(
     tag: &Arc<crate::tag::Tag>,
     config: &Runner,
     job: &Job,
     spill: u8,
     say: &dyn Fn(&str),
-) -> Result<String, String> {
+) -> Result<TurnResult, String> {
     let state = tag.state();
     let assistant = state
         .assistants
@@ -668,14 +669,6 @@ pub fn turn(
     let _ = clearance;
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
     let _ = spill;
-    let web = web_material(config, job);
-    // The web excerpts fence themselves in beside the box's own material,
-    // `source="web"`, so the turn reads both kinds the same way.
-    let material = if web.is_empty() {
-        material
-    } else {
-        format!("{material}\n\n<material source=\"web\">{web}</material>")
-    };
     if !material.trim().is_empty() {
         say("is reading what it found");
     }
@@ -687,26 +680,48 @@ pub fn turn(
     say("is writing");
     match crate::tag::harness(config.t3.as_deref(), config.opencode.as_deref()) {
         crate::tag::Harness::T3 => {
-            spawn_turn(config.t3.as_deref().expect("t3 configured"), &prompt, true)
+            spawn_turn(config.t3.as_deref().expect("t3 configured"), &prompt, true).map(|answer| {
+                TurnResult {
+                    answer,
+                    thinking: String::new(),
+                }
+            })
         }
         crate::tag::Harness::OpenCode => spawn_turn(
             config.opencode.as_deref().expect("opencode configured"),
             &prompt,
             false,
-        ),
+        )
+        .map(|answer| TurnResult {
+            answer,
+            thinking: String::new(),
+        }),
         crate::tag::Harness::Builtin => {
-            let model = config.model.as_deref().ok_or("the box runs no model")?;
-            match builtin_turn(model, &prompt) {
-                Ok(answer) => Ok(answer),
+            // The bot's own model, else the box-wide, else best-TPS default.
+            let model = assistant
+                .as_ref()
+                .map(|a| a.model.trim())
+                .filter(|m| !m.is_empty())
+                .map(str::to_string)
+                .or_else(|| config.model.clone());
+            let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
+            match unsloth_turn(&unsloth, &prompt, say) {
+                Ok(reply) => Ok(TurnResult {
+                    answer: reply.answer,
+                    thinking: reply.thinking,
+                }),
                 Err(local) => match config.mesh_url.as_deref() {
-                    // The box could not hold its own model: the mesh's
-                    // head answers, over the network, the model the
-                    // catalogue names.
+                    // The box could not answer itself; a mesh lender on our
+                    // own infra answers, never a hosted third party.
                     Some(url) => mesh_turn(
                         url,
                         config.mesh_model.as_deref().unwrap_or("qwen3-8max"),
                         &prompt,
                     )
+                    .map(|answer| TurnResult {
+                        answer,
+                        thinking: String::new(),
+                    })
                     .map_err(|mesh| format!("the box: {local}; the mesh: {mesh}")),
                     None => Err(local),
                 },
@@ -796,76 +811,18 @@ fn spawn_turn(bin: &str, prompt: &str, t3: bool) -> Result<String, String> {
     Ok(crate::tag::web_browse_bytes(&out.stdout, MAX_ANSWER_CHARS))
 }
 
-/// One turn on Ollama, non-streaming (one answer per call, no queue of
-/// Ollama's own to run into: MAX_JOBS serialises these).
-fn builtin_turn(model: &str, prompt: &str) -> Result<String, String> {
-    let url = "http://127.0.0.1:11434/api/chat";
-    let call = json!({
-        "model": model,
-        "stream": false,
-        "messages": [
-            { "role": "system", "content": "You are LosOS Tag. Answer from the material alone." },
-            { "role": "user", "content": prompt },
-        ],
-    });
-    let out = std::process::Command::new(CURL)
-        .arg("-fsS")
-        .arg("--max-time")
-        .arg("1700")
-        .arg("-X")
-        .arg("POST")
-        .arg("-H")
-        .arg("Content-Type: application/json")
-        .arg("-d")
-        .arg(serde_json::to_string(&call).unwrap_or_default())
-        .arg(url)
-        .output()
-        .map_err(|e| format!("the model did not answer: {e}"))?;
-    let answer: Value =
-        serde_json::from_slice(&out.stdout).map_err(|e| format!("the answer was not JSON: {e}"))?;
-    answer["message"]["content"]
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| "the model answered nothing".to_string())
+/// One streamed turn on the self-hosted Unsloth endpoint, raw HTTP,
+/// with native tool calling and a thinking trace. No key, loopback only.
+fn unsloth_turn(
+    unsloth: &crate::tag::unsloth::Unsloth,
+    prompt: &str,
+    say: &dyn Fn(&str),
+) -> Result<crate::tag::unsloth::Reply, String> {
+    let system = "You are a LosOS Tag bot on this box. Answer from the material alone. Keep everything local; nothing you read leaves this box. Use native tool calling when a tool helps; never call a hosted service.";
+    unsloth.chat(system, prompt, &crate::tag::unsloth::local_tools(), say)
 }
 
 const CURL: &str = "curl";
-
-/// The ask's one web step, for the builtin path: when the ask asked for
-/// the web (`use_web`) and the box runs its own SearXNG, the query is the
-/// ask's subject alone — no names, files or mail from the box ever go
-/// into it — and the answer's excerpts are fenced in as `source="web"`,
-/// exactly as the prompt's no-confidential rule says.
-fn web_material(config: &Runner, job: &Job) -> String {
-    let Some(source) = config.searxng.as_deref().filter(|_| job.use_web) else {
-        return String::new();
-    };
-    let subject: String = job
-        .question
-        .trim()
-        .trim_end_matches(['?', '.', '!', ' '])
-        .chars()
-        .take(crate::textsearch::MAX_QUERY_CHARS)
-        .collect();
-    let Ok(url) = crate::tag::web_search_url(source, &subject) else {
-        return String::new();
-    };
-    let out = std::process::Command::new(CURL)
-        .arg("-fsS")
-        .arg("--max-time")
-        .arg("15")
-        .arg(&url)
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    crate::tag::web_search_hits(&out, 4)
-        .into_iter()
-        .map(|hit| format!("{} — {} ({})", hit.title, hit.excerpt, hit.url))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
 
 #[cfg(test)]
 mod tests {
@@ -901,7 +858,6 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                use_web: false,
                 material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
             })
             .unwrap();
@@ -962,6 +918,7 @@ mod tests {
             assistant: &str,
             text: &str,
             message: Option<&str>,
+            _thinking: &str,
         ) -> Result<(), String> {
             match message {
                 Some(_) => {
@@ -989,7 +946,6 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                use_web: false,
                 material: None,
             })
             .unwrap();
@@ -1027,7 +983,6 @@ mod tests {
                 error: None,
                 handoffs: 0,
                 created_ms: 0,
-                use_web: false,
                 material: None,
             })
             .unwrap();
@@ -1049,7 +1004,7 @@ mod tests {
     #[test]
     fn a_post_that_cannot_edit_still_posts_the_answer() {
         let post = Record::default();
-        post.finish("!room:b", "tag-losos-tag", "done", None)
+        post.finish("!room:b", "tag-losos-tag", "done", None, "")
             .unwrap();
         assert_eq!(
             post.0
@@ -1089,10 +1044,13 @@ mod tests {
             slug: "gardener".into(),
             display: "Gardener".into(),
             prompt: String::new(),
-            clearance: crate::tag::DEFAULT_LEVEL.into(),
+            clearance: crate::tag::DEFAULT_CLEARANCE,
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            model: String::new(),
+            color: String::new(),
+            icon: String::new(),
         };
         tag.put_assistant("eva", true, gardener).unwrap();
 

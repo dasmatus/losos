@@ -1,5 +1,5 @@
-# nixos-test-vms config for LosOS Git's pages (admin-ui/app/git/,
-# admin-ui/app/src/git/) on a real box: the front vhost
+# nixos-test-vms config for LosOS Git's pages (a screen of the admin SPA,
+# admin-ui/app/src/git/, at /git on a real box): the front vhost
 # (modules/containers.nix, modules/tls.nix), LosOS Login
 # (modules/identity.nix), lososd claiming the box, and LosOS Git
 # (modules/git.nix) behind them.

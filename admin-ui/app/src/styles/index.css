@@ -524,37 +524,6 @@
   }
 }
 
-/* ── Wide mode (lib/wide.ts) ──────────────────────────────────────────────
- * `data-wide="on"` on <html> — the person menu keeps it beside the theme —
- * takes the shell's margins, column ceilings and gaps away: the bar runs to
- * the window's edges and the page under it to the edges and to the foot.
- * The room the box itself needs is not a margin and stays: the phone's
- * bottom bar and the notch's insets keep their shell padding (the rule
- * above), and the page editor's dock keeps its own (also above). The
- * attribute rules outrank the utilities on [data-shell-body], which are
- * plain classes. */
-html[data-wide] .losos-shell [data-slot="app-bar"] > div,
-html[data-wide] [data-shell-body] {
-  max-width: none;
-  padding-left: 0;
-  padding-right: 0;
-}
-html[data-wide] [data-shell-body] {
-  padding-top: 0;
-  padding-bottom: 0;
-  gap: 0;
-}
-html[data-wide] [data-shell-body] main {
-  max-width: none;
-}
-/* A document framed as a card (ShellDocument) sits flush at full bleed, so
- * it loses its corners and the borders along the window's edges. */
-html[data-wide] [data-shell-document] {
-  border-radius: 0;
-  border-left-width: 0;
-  border-right-width: 0;
-}
-
 /* The phone's bottom bar (components/ui/bottom-nav.tsx) is fixed to the
  * viewport and drawn only below md. While it is on the page its height,
  * the home indicator's safe area included, is --bottom-nav: the shell pads
@@ -850,6 +819,196 @@ html:root[data-person-accent="green"] {
   margin: 0;
   color: var(--crit);
   font-size: clamp(20px, 1.3vw, 44px);
+}
+
+/* The app screens. Every list is capped in apps-model.ts, and its container
+ * still scrolls rather than clipping on a set with an unusually short window.
+ * No inline styles: the admin CSP allows style-src 'self' only. */
+.tv-app {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(12px, 1.4vh, 28px);
+}
+.tv-app-head {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(12px, 1vw, 28px);
+}
+.tv-app-title {
+  margin: 0;
+  font-size: clamp(28px, 2vw, 76px);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.tv-app-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(10px, 1.2vh, 22px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tv-showing {
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(18px, 1.1vw, 38px);
+}
+.tv-app-note {
+  display: flex;
+  min-height: clamp(160px, 22vh, 360px);
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5em;
+  padding: clamp(20px, 1.6vw, 52px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.tv-app-note-title {
+  margin: 0;
+  font-size: clamp(28px, 1.9vw, 68px);
+  font-weight: 600;
+}
+.tv-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 0.8vh, 16px);
+}
+.tv-list-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tv-row {
+  display: flex;
+  width: 100%;
+  min-height: clamp(64px, 6vh, 112px);
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 1vw, 28px);
+  padding: clamp(10px, 0.8vw, 24px) clamp(16px, 1.2vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.tv-row-name {
+  font-size: clamp(22px, 1.5vw, 54px);
+  font-weight: 600;
+}
+.tv-row-detail {
+  color: var(--muted);
+  font-size: clamp(18px, 1.15vw, 42px);
+  text-align: end;
+}
+.tv-badge {
+  margin-inline-start: 0.4em;
+  color: var(--accent);
+}
+.tv-photo-groups {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.4vh, 28px);
+}
+.tv-photo-group {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 0.8vh, 16px);
+}
+.tv-photo-group .tv-label {
+  margin: 0;
+}
+.tv-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(200px, 15vw, 380px)), 1fr));
+  gap: clamp(10px, 0.9vw, 24px);
+}
+.tv-photo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3em;
+  padding: clamp(8px, 0.6vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.tv-photo img {
+  width: 100%;
+  height: clamp(120px, 14vh, 240px);
+  border-radius: 12px;
+  object-fit: cover;
+}
+.tv-photo-name {
+  overflow: hidden;
+  font-size: clamp(16px, 1vw, 36px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(260px, 16vw, 440px)), 1fr));
+  gap: clamp(10px, 0.9vw, 24px);
+  align-items: start;
+}
+.tv-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: clamp(8px, 0.8vh, 16px);
+  padding: clamp(10px, 0.8vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--sunk);
+}
+.tv-column-closed {
+  opacity: 0.68;
+}
+.tv-column-title {
+  margin: 0;
+  font-size: clamp(20px, 1.25vw, 44px);
+  font-weight: 600;
+}
+.tv-column-cards {
+  display: flex;
+  max-height: clamp(420px, 58vh, 1100px);
+  flex-direction: column;
+  gap: clamp(8px, 0.8vh, 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding: clamp(10px, 0.8vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.tv-card-key {
+  color: var(--muted);
+  font-size: clamp(15px, 0.95vw, 34px);
+  font-weight: 600;
+}
+.tv-card-title {
+  font-size: clamp(18px, 1.15vw, 42px);
+  font-weight: 600;
+}
+.tv-card-meta,
+.tv-card-labels {
+  color: var(--muted);
+  font-size: clamp(15px, 0.95vw, 34px);
 }
 .tv-root [data-tv-item]:focus {
   outline: 4px solid var(--accent);

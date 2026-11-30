@@ -9,7 +9,7 @@
 #
 #   * no page is wider than a phone's screen, which would make it scroll
 #     sideways;
-#   * every page has the shared top bar (components/app-bar.tsx);
+#   * every page has the shared sidebar (components/app-sidebar.tsx);
 #   * a background picture under a Dark picked on the page is veiled dark,
 #     not light.
 #
@@ -64,7 +64,7 @@ let
   shot =
     page:
     {
-      waitFor.selector = "[data-slot=app-bar]";
+      waitFor.selector = "[data-slot=sidebar]";
       settle = 800;
     }
     // page;
@@ -193,12 +193,12 @@ let
     }
   );
 
-  # The launch film's stills of the shared bar: the home under it, the
-  # person's menu with Sign out and its keys, and the palette finding Sign out
-  # as it is typed, one picture per letter. Dark, 1280x900 at two device
-  # pixels per CSS pixel, with the caret hidden; film.json lists each one
-  # with what is pressed next and where. The motion comes as frames at 60
-  # per second (`clip`), for video.
+  # The launch film's stills of the shared frame: the home under it, the
+  # person's menu at the foot of the sidebar with Sign out and its keys, and
+  # the palette finding Sign out as it is typed, one picture per letter.
+  # Dark, 1280x900 at two device pixels per CSS pixel, with the caret hidden;
+  # film.json lists each one with what is pressed next and where. The motion
+  # comes as frames at 60 per second (`clip`), for video.
   person = {
     selector = "[data-testid=signed-in-as]";
   };
@@ -251,14 +251,14 @@ let
             }
           ];
           film = {
-            title = "The box's home under the one top bar every app shares";
+            title = "The box's home under the one sidebar every app shares";
             action = {
               kind = "click";
               target = "person";
             };
             targets = {
               inherit person;
-              bar.selector = "[data-slot=app-bar]";
+              sidebar.selector = "[data-slot=sidebar]";
             };
           };
         }

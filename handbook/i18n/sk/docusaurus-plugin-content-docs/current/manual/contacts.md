@@ -39,8 +39,8 @@ a stránka ich zobrazí ako malý štvorcový obrázok.
 
 - **Vaše kontakty** zobrazí ľudí, ktorých ste pridali alebo importovali,
   podľa mena, s prvým písmenom ako nadpisom. **Hľadanie** prehľadá mená,
-  prezývky, organizácie, e-mailové adresy, telefónne čísla a adresy
-  v chate, s diakritikou aj bez nej.
+  prezývky, organizácie, e-mailové adresy, telefónne čísla, adresy
+  v chate a značky, s diakritikou aj bez nej.
 - **Na tomto boxe** zobrazí každého ďalšieho, kto má na zariadení účet,
   takže ho zastihnete bez pridávania. **Pridať do kontaktov** ho skopíruje
   do vášho adresára.
@@ -77,6 +77,21 @@ pridajú prezývku, pozíciu, poštové adresy, weby, narodeniny, adresu v sieti
 (`meno@box`, na zdieľanie súborov s niekým na inom zariadení) a poznámku.
 Každú e-mailovú adresu a telefónne číslo môžete označiť ako domov, práca,
 mobil a podobne. **Pridať fotku** vezme obrázok z vášho počítača.
+
+## Značky \{#tags}
+
+Značka je vaše vlastné slovo pre človeka, napríklad **Rodina**, **Práca**
+alebo **Sused**. V editore je pod **Ďalšie polia** pole **Značky**: napíšte
+slovo a stlačte **Pridať** alebo Enter; znova ho odoberiete krížikom na
+značke. Stránka človeka zobrazí značky pod jeho menom a hľadanie ich takisto
+nachádza.
+
+Značku môžete pridať aj bez odchodu z [Chatu](chat): v **Napísať niekomu**
+tlačidlo značky pri človeku otvorí ten istý dialóg. Ak ešte nie je vo vašom
+adresári, uložením prvej značky sa pridá s ňou.
+
+Značky sa ukladajú ako `CATEGORIES` v karte vCard, takže sa synchronizujú
+do telefónu spolu so zvyškom karty. Sú súkromné pre váš účet.
 
 ## Import a export \{#importing-and-exporting}
 

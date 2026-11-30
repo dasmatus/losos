@@ -14,6 +14,7 @@ import { git, type Visibility } from "./api";
 import { when, whenFull } from "./format";
 import { ErrorAlert, explain, Loading, PageTitle, VisibilityBadge, VisibilityField } from "./parts";
 import { useLoad, useMe, useVisitor } from "./store";
+import { gp } from "./paths";
 
 /* The person's repositories: their own, the ones shared with them and the
  * ones the box shares with everyone on it. A visitor sees the public ones. */
@@ -66,7 +67,7 @@ export function RepoList() {
               <TableRow key={r.id}>
                 <TableCell>
                   <span className="flex min-w-0 items-center gap-2">
-                    <Link to={`/${r.owner.login}/${r.name}`} className="truncate font-medium text-ink hover:underline">
+                    <Link to={gp(`/${r.owner.login}/${r.name}`)} className="truncate font-medium text-ink hover:underline">
                       {me !== null && r.owner.login === me.login ? r.name : r.full_name}
                     </Link>
                     <VisibilityBadge visibility={r.visibility} compact />
@@ -117,7 +118,7 @@ function NewRepoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           git.createRepo(trimmed, description.trim(), visibility).then(
             (repo) => {
               onOpenChange(false);
-              navigate(`/${repo.owner.login}/${repo.name}`);
+              navigate(gp(`/${repo.owner.login}/${repo.name}`));
             },
             (err: unknown) => {
               setBusy(false);

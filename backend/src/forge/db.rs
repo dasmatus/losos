@@ -1171,19 +1171,44 @@ impl Store {
     }
 }
 
-/// Who may read a repository, past the people it is shared with.
+/// Who may read, past the people it is shared with. One shared vocabulary
+/// across LosOS Git, wikis and LosOS Tag: private, then internal, then
+/// public, in that order (`Visibility::rank`). What each value grants
+/// differs by feature: a repository's readers, a wiki's readers, or a
+/// tag's reader clearance. A tag reads; it is never a publisher.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Visibility {
-    /// Its owner and the people they add.
+    /// Private: nothing but the owner and the people it is shared with;
+    /// for a tag, the person's own data, their own assistants and
+    /// collaborators.
     Private,
-    /// Everyone with an account on the box, signed in.
+    /// Internal: everyone with an account on the box, signed in; for a
+    /// tag, anything on the box.
     Internal,
-    /// Anyone, signed in or not.
+    /// Public: anything the box is allowed to show, over the edge to
+    /// people without an account. A tag never reads anonymously; it is a
+    /// reader, never a publisher.
     Public,
 }
 
 impl Visibility {
+    /// The three, in Git's order, private first.
+    pub const ALL: [Visibility; 3] = [
+        Visibility::Private,
+        Visibility::Internal,
+        Visibility::Public,
+    ];
+
+    /// The order, private = 0, internal = 1, public = 2.
+    pub fn rank(self) -> u8 {
+        match self {
+            Visibility::Private => 0,
+            Visibility::Internal => 1,
+            Visibility::Public => 2,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Visibility::Private => "private",
@@ -1192,6 +1217,8 @@ impl Visibility {
         }
     }
 
+    /// The shared parser: exactly `private`, `internal`, `public`; any
+    /// other value, including old level names, is `None`.
     pub fn parse(s: &str) -> Option<Visibility> {
         match s {
             "private" => Some(Visibility::Private),
@@ -1208,6 +1235,23 @@ impl Visibility {
         } else {
             Visibility::Public
         }
+    }
+}
+
+/// A visibility is read from the wire through the same shared parser
+/// ([`Visibility::parse`]): exactly `private`, `internal`, `public`;
+/// anything else is refused.
+impl<'de> serde::Deserialize<'de> for Visibility {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw: String = serde::Deserialize::deserialize(deserializer)?;
+        Visibility::parse(&raw).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "\"{raw}\" is not a visibility: private, internal or public"
+            ))
+        })
     }
 }
 

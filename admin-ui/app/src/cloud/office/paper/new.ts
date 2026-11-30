@@ -2,23 +2,25 @@ import { escapeText } from "@/mdx/escape";
 import { CloudError, joinPath, upload, type Entry } from "../../api";
 
 /* LosOS Office's own files: a document is `.paper`, a presentation
- * `.slides`, both MDX (src/mdx/). A new one lands in the folder as
- * "Untitled document.paper" (then "Untitled document 2.paper" and on) and
- * opens in the editor, where its name is one click from changing. A
- * presentation starts with a title slide and one more.
+ * `.slides`, a letterhead template `.tmplt`, all MDX (src/mdx/). A new one
+ * lands in the folder as "Untitled document.paper" (then "Untitled
+ * document 2.paper" and on) and opens in the editor, where its name is one
+ * click from changing. A presentation starts with a title slide and one
+ * more; a template starts with its title page.
  *
  * This file stays small on purpose: the file list and the openers import
  * it, and the editor itself is a chunk of its own. */
 
-export type Kind = "paper" | "slides";
+export type Kind = "paper" | "slides" | "tmplt";
 
 /** Whether a file is one of LosOS Office's own documents. */
 export function isPaper(name: string): boolean {
-  return /\.(paper|slides)$/i.test(name);
+  return /\.(paper|slides|tmplt)$/i.test(name);
 }
 
 export function kindOf(name: string): Kind {
-  return /\.slides$/i.test(name) ? "slides" : "paper";
+  if (/\.slides$/i.test(name)) return "slides";
+  return /\.tmplt$/i.test(name) ? "tmplt" : "paper";
 }
 
 export interface Starter {
@@ -35,6 +37,7 @@ export interface Starter {
 /** Text as the editor writes it, so the first save changes nothing. */
 export function starterText(kind: Kind, s: Starter): string {
   if (kind === "paper") return `# ${line(s.title)}\n`;
+  if (kind === "tmplt") return `# ${line(s.title)}\n\n${line(s.subtitle)}\n\n<PageBreak />\n\n## ${line(s.next)}\n\n${line(s.point)}\n`;
   return (
     `<Slide layout="title">\n# ${line(s.title)}\n\n${line(s.subtitle)}\n</Slide>\n\n` +
     `<Slide layout="content">\n## ${line(s.next)}\n\n- ${line(s.point)}\n</Slide>\n`
@@ -50,7 +53,7 @@ function line(text: string): string {
 /** Makes the file, under the first free name, and answers with it. */
 export async function createPaper(folder: string, kind: Kind, s: Starter): Promise<Entry> {
   const body = new Blob([starterText(kind, s)], { type: "text/plain" });
-  const ext = kind === "paper" ? "paper" : "slides";
+  const ext = kind === "slides" ? "slides" : kind === "tmplt" ? "tmplt" : "paper";
   for (let n = 1; n < 100; n++) {
     const name = n === 1 ? `${s.name}.${ext}` : `${s.name} ${n}.${ext}`;
     try {

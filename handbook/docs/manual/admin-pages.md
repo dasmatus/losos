@@ -13,23 +13,43 @@ anything you can change.
 
 ## The sections
 
-The sidebar on the left has six sections, and under them the things you
-pinned. Collapsed, it shrinks to a rail of icons. On a phone the sidebar
-gives way to a bar along the bottom of the screen, within reach of your
-thumb: the main sections, then **More**, which brings the whole sidebar up
-from the bottom. Flick it down to close it. If the box runs LosOS Chat and
-LosOS Mail, they take two of the places in the bar.
+The sidebar on the left holds every place on this page, with the things you
+pinned under them. Collapsed, it shrinks to a rail of icons. On a phone the
+sidebar gives way to a bar along the bottom of the screen, within reach of
+your thumb: the first four places this person may open, then **More**, which
+brings the whole sidebar up from the bottom. Flick it down to close it. Chat
+and Mail come before the box's own places in that order, so a box that runs
+them puts them in the bar ahead of Apps and Storage.
+
+Which entries you see depends on the box and on your account: an app that is
+not running has no entry, and a person who may not open a pane does not see
+it. A folded entry opens by itself when the page is on one of its entries.
 
 ![The Overview: the sidebar on the left, the box's name and whether it is answering, the app tiles, the storage card and the board.](../img/overview.png)
 
-| Section      | What is there                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| **Overview** | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.  |
-| **Apps**     | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.            |
-| **Storage**  | How full the disk is, what is holding the room, and the reserve to claim.                                   |
-| **Mesh**     | Joining other boxes, the hours this one lends its spare time, **Market** with disk sharing, and **Machines**. |
-| **Diagrams** | LosOS Diagrams: diagrams, plans and boards as cards, and this box's network drawn and simulated.          |
-| **Settings** | Network, Look, Hardware, Security, Users, Access tokens, Credentials, Advanced, History, Backup, About and Reset, each a pane.  |
+| Section       | What is there                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
+| **Apps**      | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.                               |
+| **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
+| **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
+| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
+| **Mesh**      | Joining other boxes, the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
+| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards, and this box's network drawn and simulated.                                  |
+| **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |
+| **Chat**      | LosOS Chat, while chat runs on the box.                                                                                          |
+| **Mail**      | LosOS Mail, while the box shares its storage.                                                                                    |
+| **Contacts**  | LosOS Contacts, while LosOS Cloud runs.                                                                                          |
+| **Calendar**  | LosOS Calendar, while LosOS Cloud runs.                                                                                          |
+| **Mesh CI**   | Workflows on this box, while Mesh CI runs.                                                                                       |
+| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Apps sit on their own in the sidebar, not under this one.       |
+
+**Settings** holds these panes, in this order: Network, Look, Hardware,
+Statistics, Security, Your account, Users, Moderation, Access tokens,
+Credentials, Problems, LosOS Tag, Advanced, History, Logs, Backup, About and
+Reset. Which of them you see depends on your sections; an administrator sees
+all of them, and Your account, Users and Moderation need a box that signs
+people in itself.
 
 <img src={require("../img/overview-phone.png").default} alt="The Overview on a phone: Overview, Apps, Storage and Mesh in a bar along the bottom, everything else under More." width="260" /> <img src={require("../img/overview-phone-sheet.png").default} alt="The same phone with More pressed: every section in a sheet that rises from the bottom." width="260" />
 
@@ -235,9 +255,9 @@ same. See [Sign-in and the spare key](sign-in-and-spare-key).
 
 ## What the admin pages cannot do
 
-There is no file browser, no terminal and no log viewer. Your files live in
-LosOS Cloud; the **Files** tab of the pins list shows folders only so you can
-pin from them. The box has no shell, so neither do the pages. The box reports
-on itself through the Overview, the Storage pane and the About pane. When
-those are not enough, [When something goes wrong](../troubleshooting) says
-what else there is.
+There is no file browser and no terminal. Your files live in LosOS Cloud;
+the **Files** tab of the pins list shows folders only so you can pin from
+them. The box has no shell, so neither do the pages. The box reports on
+itself through the Overview and the Storage, Logs, Problems and About panes.
+When those are not enough, [When something goes wrong](../troubleshooting)
+says what else there is.

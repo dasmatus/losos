@@ -4,8 +4,8 @@
 //! Collabora/coolwsd discovery is no longer used. This module defines the
 //! format policy for native LosOS Office:
 //!
-//! - `.md`, `.paper`, `.slides` open in native editors (handled by the web
-//!   app; listed here for completeness).
+//! - `.md`, `.paper`, `.slides`, `.tmplt` open in native editors (handled
+//!   by the web app; listed here for completeness).
 //! - Legacy Microsoft/ODF formats are *importable* into native LosOS Office
 //!   formats (import to native + export). They are not edited in place by an
 //!   embedded legacy engine.
@@ -64,6 +64,7 @@ impl Capabilities {
         add("markdown", OfficeMode::Native, true, None);
         add("paper", OfficeMode::Native, true, None);
         add("slides", OfficeMode::Native, true, None);
+        add("tmplt", OfficeMode::Native, true, None);
 
         // Legacy document formats: import to native (target chosen by client/importer).
         for ext in ["doc", "docx", "docm", "dotx", "odt", "rtf", "txt"] {
@@ -103,7 +104,7 @@ mod tests {
     #[test]
     fn native_formats_are_editable() {
         let c = Capabilities::native();
-        for ext in ["md", "paper", "slides"] {
+        for ext in ["md", "paper", "slides", "tmplt"] {
             let t = c.action(ext).unwrap();
             assert_eq!(t.mode, OfficeMode::Native);
             assert!(t.edit);

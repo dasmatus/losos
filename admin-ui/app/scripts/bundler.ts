@@ -437,7 +437,6 @@ export function pageSpecs(env: Pick<BuildEnv, "hosted">): PageSpec[] {
     { html: "manage/index.html", entry: "src/manage/main.tsx" },
     { html: "cloud/index.html", entry: "src/cloud/main.tsx" },
     { html: "kb/index.html", entry: "src/kb/main.tsx" },
-    { html: "git/index.html", entry: "src/git/main.tsx" },
     { html: "wiki/index.html", entry: "src/wiki/main.tsx" },
   ];
 }

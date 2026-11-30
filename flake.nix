@@ -22,15 +22,11 @@
     # 0.261, so an offline build cannot resolve it.
     pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e";
     pm.flake = false;
-
-    # tinycode (github.com/dasmatus/tinycode), the coding agent CLI the
     # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
     # static musl CLI that replaced the node-based agent stack on the VPS.
     # Pinned by rev like pm above: main moves on its own schedule and a
     # ref-following input would rebuild the package (and drag a fetch) on
     # every eval.
-    tinycode.url = "git+https://github.com/dasmatus/tinycode?ref=main&rev=8a8844ad7613dc584dcea205e6262a20ee964be8";
-    tinycode.flake = false;
 
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
@@ -70,7 +66,6 @@
       impermanence,
       disko,
       pm,
-      tinycode,
     }:
     let
       system = "x86_64-linux";
@@ -101,7 +96,6 @@
         import ./nix/packages.nix {
           inherit pkgs version;
           pmSrc = pm;
-          tinycodeSrc = tinycode;
         }
         # Bootable media, built off nixosConfigurations.install. Separate from
         # packages.nix because these are the only outputs that reach back into
@@ -891,6 +885,11 @@
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs impermanence; };
+        # Two appliances joined to one mesh cluster: both register with the
+        # Longhorn disk-contribution label and can reach each other on the mesh
+        # LAN. The Longhorn chart and real volume replication are out of scope
+        # (nix/tests/mesh-storage.nix).
+        losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs; };
         # The text search behind the admin palette: the cloud index pass in
         # its sandbox, PDFs, a changed file, the Git search and who may ask
@@ -900,7 +899,7 @@
         # Markdown documents and presentations in native LosOS Office
         # (nix/tests/office-markdown.nix).
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
-        # LosOS Office's own .paper/.slides documents (nix/tests/office-paper.nix).
+        # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's

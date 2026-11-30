@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { gp } from "../paths";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -150,7 +151,7 @@ function ViewRoute() {
   const { home } = useTracker();
   const view = home?.views.find((v) => String(v.id) === id);
   if (home === null) return <Loading rows={6} />;
-  if (view === undefined) return <Navigate to="/issues" replace />;
+  if (view === undefined) return <Navigate to={gp("/issues")} replace />;
   return <ScopeScreen key={view.id} scope={{ kind: "view", view }} />;
 }
 
@@ -161,8 +162,8 @@ function IssueRoute() {
   const prefix = key.split("-")[0]?.toUpperCase() ?? "";
   if (home === null) return <Loading rows={6} />;
   const project = home.projects.find((p) => p.key === prefix);
-  if (project === undefined) return <Navigate to="/issues" replace />;
-  return <Navigate to={`/issues/p/${project.key}?open=${encodeURIComponent(key.toUpperCase())}`} replace />;
+  if (project === undefined) return <Navigate to={gp("/issues")} replace />;
+  return <Navigate to={gp(`/issues/p/${project.key}?open=${encodeURIComponent(key.toUpperCase())}`)} replace />;
 }
 
 // ── The list or board of one scope ──────────────────────────────────────────
@@ -427,7 +428,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
                 try {
                   await tracker.removeView(scope.view.id);
                   reloadHome();
-                  navigate("/issues");
+                  navigate(gp("/issues"));
                 } catch (e) {
                   failed(t("tracker.error.change"), e);
                 }
@@ -535,7 +536,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         onClose={() => setPalette(false)}
         onOpenIssue={(k) => {
           setPalette(false);
-          navigate(`/issues/${k}`);
+          navigate(gp(`/issues/${k}`));
         }}
         onCreate={() => {
           setPalette(false);
@@ -552,7 +553,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
           onSaved={(v) => {
             setSaving(false);
             reloadHome();
-            navigate(`/issues/views/${v.id}`);
+            navigate(gp(`/issues/views/${v.id}`));
           }}
         />
       )}

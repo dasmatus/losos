@@ -83,7 +83,13 @@ alebo odhlásiť.
 - **Priama správa:** kliknite na **Napísať niekomu** a vyberte človeka. V
   zozname je každý, kto má na zariadení účet v LosOS Login, aj každý z vašich
   [kontaktov](contacts), ktorý má adresu v chate. Tlačidlo **Chat** na
-  stránke kontaktu otvorí tú istú konverzáciu.
+  stránke kontaktu otvorí tú istú konverzáciu. Tlačidlo značky pri človeku
+  v tomto výbere mu pridá [značku](contacts#tags) do kontaktov; ak tam ešte
+  nie je, pridá sa s ňou.
+- **Bot:** kliknite na **Nový bot** vo výbere **Napísať niekomu**. Otvorí sa
+  ten istý kompaktný dialóg ako v **Nastavenia > LosOS značka**, kde nastavíte
+  meno, farbu, maskota a viditeľnosť; po uložení sa bot objaví v tomto výbere
+  ako účastník, ktorému môžete napísať. Model botu nastavíte potom v nastaveniach.
 - **Miestnosť:** kliknite na **Nová miestnosť**, pomenujte ju a vyberte, či
   je na zariadení verejná, alebo len na pozvanie. Ľudí pozvete z hlavičky
   miestnosti.

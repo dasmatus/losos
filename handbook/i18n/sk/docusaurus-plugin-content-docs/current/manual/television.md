@@ -20,12 +20,25 @@ zariadenie, nie ten banner.
 Domovská obrazovka pomenuje zariadenie a ukáže čas. Pod tým sú dve
 dlaždice. **Zariadenie** hovorí, či odpovedá. **Disk** hovorí, ako je
 plný, keď ste prihlásený. Pod nimi sú aplikácie, ktoré na zariadení naozaj
-sú: Súbory, Fotky, Kód, Úlohy. Nastavenia tam sú tiež. Neotvoria
-formuláre nastavení. Otvorí sa **Pracovný stôl**, ktorý hovorí, že tie
-formuláre sú pre počítač zblízka.
+sú: Súbory, Fotky, Kód, Úlohy a Nastavenia. Každá dlaždica otvorí
+obrazovku v zobrazení pre TV, nie samostatnú stránku. Súbory vypíšu
+priečinok, Fotky ukážu obrázky podľa mesiacov, Kód vypíše repozitáre,
+Úlohy zobrazia dosku v štýle Jira so stĺpcami podľa stavov pracovného
+toku a Nastavenia sú krátky prehľad zariadenia, zdieľania a zabezpečenia.
+Všetkých päť obrazoviek je iba na čítanie: diaľkový ovládač na nich nič
+nezmení a riadok hovorí, koľko položiek sa zobrazuje, aby sa nič nestratilo
+pod spodným okrajom.
 
-Súbory, Fotky, Kód a Úlohy otvoria vlastné stránky. Tlačidlo Späť na
-súprave vás vráti do zobrazenia pre TV.
+Disk, pracovný stôl a päť obrazoviek aplikácií potrebujú prihlásenie.
+Súbory, Fotky, Kód a Úlohy čerpajú aj z relácie prihlásenia, preto návštevník
+s náhradným kľúčom uvidí na týchto obrazovkách panel na prihlásenie.
+Zobrazenie pre TV zostáva na mieste: nie je tam druhý prihlasovací
+formulár ani presun na inú stránku. Prihláste sa na počítači a vráťte sa.
+
+**Späť** (tlačidlo Späť na súprave alebo Escape) vráti z aplikácie na
+predchádzajúcu obrazovku a **Home** sa okamžite vráti na domovskú
+obrazovku. Ani jedno z toho neopustí zobrazenie pre TV. **Pracovný stôl**
+je jediný ovládač, ktorý tak urobí: otvorí formuláre pre počítač zblízka.
 
 Okraje ostávajú v páse, ktorý televízor môže orezať, pri 1080p aj pri
 4K. Text rastie s obrazovkou, takže súprava 4K je z pohovky čitateľná

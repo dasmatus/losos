@@ -159,6 +159,37 @@ async function on() {
   }
   await shot(owner, "contacts-eva");
 
+  // A tag is a word of the owner's own, saved on the card. This is the
+  // "before": the same person's page, with no tag under her name.
+  await shot(owner, "tags-before");
+
+  // Make one without leaving Chat: the tag button in "Message someone".
+  await owner.goto(`${ORIGIN}/chat/`);
+  await owner.getByRole("heading", { name: "Conversations" }).waitFor();
+  await owner.getByRole("button", { name: "Message someone" }).first().click();
+  const who = owner.getByRole("textbox", { name: "Name or @name:server" });
+  await who.waitFor();
+  await who.pressSequentially("eva", { delay: 80 });
+  const tagButton = owner.getByRole("button", { name: "Tags for Eva Nováková" });
+  await tagButton.waitFor();
+  await tagButton.click();
+  const tags = owner.getByRole("dialog", { name: "Tags for Eva Nováková" });
+  await tags.waitFor();
+  await tags.getByRole("textbox", { name: "Add a tag, like Family" }).fill("Neighbour");
+  await tags.getByRole("button", { name: "Add", exact: true }).click();
+  await tags.getByText("Neighbour").waitFor();
+  await shot(owner, "tags-dialog");
+  await tags.getByRole("button", { name: "Save tags" }).click();
+  await tags.waitFor({ state: "detached" });
+  await owner.keyboard.press("Escape");
+
+  // The same page as "before", now with the tag on the card.
+  await owner.goto(`${ORIGIN}/contacts`);
+  await list.getByRole("button", { name: /Eva Nováková/ }).click();
+  await page.getByRole("heading", { name: "Eva Nováková" }).waitFor();
+  await page.getByText("Neighbour").waitFor();
+  await shot(owner, "tags-after");
+
   // Right-click on a row: the ways to reach them, edit, export, delete.
   await list.getByRole("button", { name: /Tomáš Bielik/ }).click({ button: "right" });
   const menu = owner.locator('[data-slot="context-menu"]').first();

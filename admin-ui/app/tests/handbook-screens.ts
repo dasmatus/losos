@@ -27,7 +27,9 @@ const platform = (
   platformArg ||
   "web"
 ).toLowerCase();
-const platformOut = platform === "web" ? outDir : `${outDir}/${platform}`;
+// The workflow collects from <out>/<platform> for every target, web
+// included, so the shots must land in that subdirectory here too.
+const platformOut = `${outDir}/${platform}`;
 // Platforms whose native shells cannot be rendered headlessly from this
 // Playwright/web harness. The matrix still lists them and the workflow
 // records them as skipped with a reason rather than silently omitting them.
@@ -899,6 +901,20 @@ const HS = "mattbox.local";
 const MATUS = `@matus:${HS}`;
 const EVA = `@eva:${HS}`;
 const TAG_BOT = `@losos-tag:${HS}`;
+/* Settings > LosOS Tag: two of the owner's bots, one on a chosen Unsloth
+ * model and one on the box default, each with a Git visibility. */
+const TAG_VIEW = {
+  levels: ["private", "internal", "public"],
+  areas: [],
+  assistants: [
+    { slug: "losos-tag", display: "LosOS Tag", prompt: "Answers about this box", clearance: "private", owner: "matus", enabled: true, model: "unsloth/Qwen3.5-2B-GGUF", color: "teal", icon: "star" },
+    { slug: "holiday", display: "Holiday", prompt: "Plans trips", clearance: "internal", owner: "matus", enabled: true, model: "", color: "purple", icon: "sparkles" },
+  ],
+  skills: [],
+  clearance: "private",
+  jobs: [],
+  conversations: [],
+};
 const SALMON = `${import.meta.dir}/../../themes/brand/salmon.png`;
 interface FakeEvent {
   type: string;
@@ -1015,7 +1031,7 @@ function chatWithEva(typing: boolean): ChatScene {
 
 /* A room where Matus tagged @LosOS: the one status line while the ask runs
  * (`step`), or the answer that replaced it. */
-function tagAsk(step: string | null): ChatScene {
+function tagAsk(step: string | null, thinking = ""): ChatScene {
   const id = `!holiday:${HS}`;
   const t0 = CHAT_AT(-30);
   const line = "$tag-line";
@@ -1035,7 +1051,11 @@ function tagAsk(step: string | null): ChatScene {
     mxEvent("m.room.message", TAG_BOT, {
       msgtype: "m.notice",
       body: `* ${text}`,
-      "m.new_content": { msgtype: "m.notice", body: text },
+      "m.new_content": {
+        msgtype: "m.notice",
+        body: text,
+        ...(thinking !== "" ? { "org.losos.thinking": thinking } : {}),
+      },
       "m.relates_to": { rel_type: "m.replace", event_id: line },
     }, at);
   timeline.push(edit(step === null ? answer : `LosOS Tag ${step}…`, CHAT_AT(0) + 9000));
@@ -1169,6 +1189,8 @@ interface OpenOptions {
   login?: boolean;
   /** LosOS Chat's homeserver, with these rooms; null leaves /_matrix/ alone. */
   chat?: ChatScene | null;
+  /** LosOS Tag's settings view; null leaves /api/tag to the catch-all. */
+  tag?: Record<string, unknown> | null;
   /** Stamped on the page as __LOSOS_FORCE_PLATFORM__ before first paint. */
   forcePlatform?: string;
   /** deviceScaleFactor. The desk shots are 2x; the television is 1x at 1080p. */
@@ -1211,6 +1233,7 @@ async function open({
   // then on GET /api/me without the key is Matus by the session.
   login = false,
   chat = null,
+  tag = null,
   forcePlatform,
   scale = 2,
   timezoneId,
@@ -1432,6 +1455,7 @@ async function open({
   );
 
   if (chat) await chatRoutes(page, chat);
+  if (tag) await page.route("**/api/tag", (route) => json(route, 200, tag));
 
   // The homeserver's long poll never lets the network go idle.
   await page.goto(at + path, { waitUntil: chat ? "load" : "networkidle" });
@@ -1545,7 +1569,7 @@ const TV = {
 } satisfies Partial<Shot>;
 const tvReady = async (page: Page, t: Translator) => {
   await page.getByTestId("tv-view").waitFor();
-  await page.getByRole("link", { name: t("apps.files.name") }).waitFor();
+  await page.getByRole("button", { name: t("apps.files.name") }).waitFor();
   await page.locator("[data-tv-initial]").focus();
   await settle(page, 200);
 };
@@ -2143,6 +2167,96 @@ const SHOTS: Shot[] = [
     act: async (page, t) => {
       await openRoom(page, t, "Holiday");
       await page.getByText(/You booked the 9:00 ferry/).first().waitFor();
+      await settle(page, 800);
+    },
+  },
+  /* The same answer with its thinking trace opened: the trace is a
+   * collapsible detail beside the answer, not a status line in its place. */
+  {
+    name: "losos-tag-thinking",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: tagAsk(
+      null,
+      "Read the ferry booking in Cloud/Documents/Holiday, then checked Eva's message in this room for the departure time.",
+    ),
+    langs: true,
+    act: async (page, t) => {
+      await openRoom(page, t, "Holiday");
+      await page.getByText(/You booked the 9:00 ferry/).first().waitFor();
+      await page.getByText(t("chat.thinking.trace")).first().click();
+      await page.getByText(/Read the ferry booking/).first().waitFor();
+      await settle(page, 800);
+    },
+  },
+  /* Making a bot from the "Message someone" picker: the same compact dialog
+   * Settings uses, with the new entry point above the people list. */
+  {
+    name: "chat-create-bot-before",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+    },
+  },
+  {
+    name: "chat-create-bot-entry",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+    },
+  },
+  {
+    name: "chat-create-bot",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    tag: TAG_VIEW,
+    act: async (page, t) => {
+      await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
+      await page.getByText(t("chat.start.title")).first().waitFor();
+      await settle(page, 800);
+      // The stub has no cross-signing keys; hide the setup notice so the
+      // Before and After show only the picker.
+      await page.evaluate((label) => {
+        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
+          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+      }, t("chat.security.bannerNew"));
+      await page.getByRole("button", { name: t("chat.bots.new") }).click();
+      await page.locator("[data-bot-dialog]").waitFor();
+      await settle(page, 800);
+    },
+  },
+  /* Each bot's own Unsloth model, highest TPS first, in Settings. */
+  {
+    name: "settings-tag-model",
+    path: "/settings/tag",
+    tag: TAG_VIEW,
+    full: true,
+    langs: true,
+    act: async (page, t) => {
+      await page.getByText(t("tag.bots.title")).first().waitFor();
       await settle(page, 800);
     },
   },

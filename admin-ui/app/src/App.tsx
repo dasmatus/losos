@@ -3,7 +3,7 @@ import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Compass01Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { ShellBar, ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MeshNotice } from "@/components/mesh-notice";
 import { Button } from "@/components/ui/button";
@@ -108,6 +108,10 @@ const ChatVouch = React.lazy(() => import("@/chat/vouch"));
 const CallsShell = React.lazy(() => import("@/chat/calls-shell"));
 /* Mesh CI (src/ci/): on the shared side too, beside LosOS Git. */
 const Ci = React.lazy(() => import("@/ci/app"));
+/* LosOS Git (src/git/): a screen of this shell at /git, its own chunk.
+ * Public repositories read without an account; the screen keeps its own
+ * auth against /git/api/v1. */
+const Git = React.lazy(() => import("@/git/app").then((m) => ({ default: m.GitApp })));
 /* LosOS Diagrams (src/lab/): its own chunk with the Rust core's
  * WebAssembly, fetched when /diagrams is first opened. */
 const Diagrams = React.lazy(() => import("@/lab/app"));
@@ -294,21 +298,17 @@ function Shell() {
 
   const inSetup = setupStarted && !setupDone;
   const signedIn = gate === "open";
+  /* LosOS Git (/git, src/git/) is folded into this shell but keeps its own
+   * auth against /git/api/v1: a visitor reads public repositories and may
+   * sign in with a chat address. The main sign-in gate does not cover it;
+   * `/git/api/*` is nginx's, never this router. */
+  const gitScreen = location.pathname === "/git" || location.pathname.startsWith("/git/");
   /* A rule of LosOS Login holds this person to their own account
    * (backend/src/login.rs): every address shows it, and nothing else opens
    * until they comply. lososd refuses the rest anyway; this is so the page
    * says why instead of failing pane by pane. */
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
-  /* LosOS Diagrams draws on a canvas beside an inspector, LosOS Calendar
-   * a week of seven columns, and LosOS Wiki a page beside its directory
-   * and page tree, which want more room than a pane of rows: on
-   * /diagrams, /calendar and /wikis the bar and the page are wider. */
-  const path = useLocation().pathname;
-  const wide =
-    path.startsWith("/diagrams") ||
-    path.startsWith("/calendar") ||
-    path.startsWith("/wikis");
   const tourOpen = React.useSyncExternalStore(subscribeTour, isTourOpen, () => false);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
   // drawing beside the panel, so it gives the panel its room.
@@ -329,7 +329,7 @@ function Shell() {
   // navigation, no dialog over the top, until its last step shows the
   // desktop behind it. It is a sequence the owner should not be able to
   // wander out of halfway.
-  const wizard = inSetup ? (
+  const wizard = inSetup && !gitScreen ? (
     <div className={cn(leaving && "wizard-leave")} inert={leaving}>
       <React.Suspense
         fallback={
@@ -343,7 +343,7 @@ function Shell() {
     </div>
   ) : null;
 
-  if (inSetup && !preview) {
+  if (!gitScreen && inSetup && !preview) {
     // The same three places as below, so the wizard stays mounted when the
     // desktop arrives in the first.
     return (
@@ -361,7 +361,7 @@ function Shell() {
    * whether it is claimed, stay on the blank screen: painting the home
    * tiles and then tearing them down for the wizard is the flash the
    * desk's spinner exists to avoid. */
-  if (!inSetup && television) {
+  if (!gitScreen && !inSetup && television) {
     if (gate === "unknown") {
       return (
         <div className="tv-root tv-waiting" data-testid="tv-asking">
@@ -379,7 +379,7 @@ function Shell() {
     );
   }
 
-  if (gate === "unknown") {
+  if (!gitScreen && gate === "unknown") {
     return (
       <div className="grid min-h-dvh place-items-center bg-ground text-ink">
         <Spinner />
@@ -393,7 +393,7 @@ function Shell() {
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
 
-  const stage = inSetup ? (leaving ? "live" : "preview") : undefined;
+  const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
   return (
     <>
@@ -410,7 +410,6 @@ function Shell() {
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
-      <ShellBar signedIn={signedIn} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {editing ? (
@@ -422,11 +421,11 @@ function Shell() {
           </ShellDocument>
         </ShellBody>
       ) : (
-      <ShellBody sidebar={<AppSidebar />} wide={wide}>
+      <ShellBody sidebar={<AppSidebar />}>
           {signedIn && !held && <MeshNotice />}
           <React.Suspense fallback={<ScreenFallback />}>
           <CallsHolder>
-          {held ? (
+          {held && !gitScreen ? (
             <Settings pane="account" />
           ) : (
           <Routes>
@@ -467,6 +466,9 @@ function Shell() {
                 /ci/runs/<id>#job-<job>. */}
             <Route path="/ci" element={<Ci />} />
             <Route path="/ci/runs/:id" element={<Ci />} />
+            {/* LosOS Git folded into this shell at /git. Public URLs are
+                unchanged; deep links under /git/* land here. */}
+            <Route path="/git/*" element={<Git />} />
             <Route path="/diagrams/*" element={<Diagrams />} />
             <Route path="/wikis/*" element={<Wikis />} />
             <Route path="/settings" element={<SettingsRoute />} />
@@ -479,7 +481,7 @@ function Shell() {
       </ShellBody>
       )}
 
-      <SignInDialog open={!signedIn} />
+      <SignInDialog open={!signedIn && !gitScreen} />
       {/* The command palette (src/palette/), on its keys. */}
       <PaletteHost enabled={signedIn && !inSetup && !held} />
       {signedIn && !held && sharedApp("calendar") && (
