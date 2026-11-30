@@ -376,9 +376,11 @@ fn styles_and_sheet_management_round_trip() {
     let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
     let note = s.add_field(&sheet.id, "Note", FieldKind::Text).unwrap();
     s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
-    s.set_cell(&sheet.id, 2, &note.id, &json!("a,b \"quoted\"")).unwrap();
+    s.set_cell(&sheet.id, 2, &note.id, &json!("a,b \"quoted\""))
+        .unwrap();
 
-    let style = json!({ "bold": true, "color": "#b42318", "align": "right", "numberFormat": "currency" });
+    let style =
+        json!({ "bold": true, "color": "#b42318", "align": "right", "numberFormat": "currency" });
     s.set_styles(
         &sheet.id,
         &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
@@ -415,7 +417,10 @@ fn styles_and_sheet_management_round_trip() {
     s.rename_field(&sheet.id, &qty.id, "Amount").unwrap();
     let fields = s.fields(&sheet.id).unwrap();
     assert_eq!(fields[0].name, "Amount");
-    assert_eq!(cell_text(&s.rows(&sheet.id).unwrap()[0], &fields[0].column), "7");
+    assert_eq!(
+        cell_text(&s.rows(&sheet.id).unwrap()[0], &fields[0].column),
+        "7"
+    );
 
     let csv = s.csv(&sheet.id).unwrap();
     assert!(csv.starts_with("Amount,Note\n"));
@@ -442,7 +447,8 @@ fn styles_and_sheet_management_round_trip() {
     let restored_fields = restored.fields(&sheets[0].id).unwrap();
     assert_eq!(restored.frozen(&sheets[0].id).unwrap(), (true, false));
     assert_eq!(
-        restored.rows(&sheets[0].id).unwrap()[0]["cells"][&restored_fields[0].column]["style"]["bold"],
+        restored.rows(&sheets[0].id).unwrap()[0]["cells"][&restored_fields[0].column]["style"]
+            ["bold"],
         json!(true)
     );
 }

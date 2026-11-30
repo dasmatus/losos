@@ -478,14 +478,20 @@ impl Store {
             .prepare("SELECT row, field, style FROM cell_styles WHERE sheet = ?1")
             .and_then(|mut stmt| {
                 stmt.query_map(params![sheet], |r| {
-                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
                 })?
                 .collect::<Result<Vec<_>, _>>()
             })
             .map_err(|e| e.to_string())?;
         for (row_number, field_id, style) in styles {
             if let Some(field) = fields.iter().find(|f| f.id == field_id) {
-                if let Some(row) = out.iter_mut().find(|r| r.get("_row").and_then(Value::as_u64) == Some(row_number.max(0) as u64)) {
+                if let Some(row) = out.iter_mut().find(|r| {
+                    r.get("_row").and_then(Value::as_u64) == Some(row_number.max(0) as u64)
+                }) {
                     if let Some(cell) = row
                         .get_mut("cells")
                         .and_then(Value::as_object_mut)
@@ -617,6 +623,7 @@ impl Store {
         self.sheet_exists(sheet)?;
         let list = changes
             .as_array()
+            .or_else(|| changes.get("changes").and_then(Value::as_array))
             .ok_or_else(|| "changes must be an array".to_string())?;
         if list.len() > 500 {
             return Err("at most 500 styles in one batch".to_string());
@@ -777,7 +784,10 @@ impl Store {
 
     pub fn frozen(&self, sheet: &str) -> Result<(bool, bool), String> {
         let _ = table(sheet)?;
-        Ok((self.frozen_flag(sheet, "row")?, self.frozen_flag(sheet, "column")?))
+        Ok((
+            self.frozen_flag(sheet, "row")?,
+            self.frozen_flag(sheet, "column")?,
+        ))
     }
 
     pub fn set_frozen(
@@ -809,7 +819,11 @@ impl Store {
     pub fn csv(&self, sheet: &str) -> Result<String, String> {
         let fields = self.fields(sheet)?;
         let escape = |text: &str| -> String {
-            if text.contains(',') || text.contains('"') || text.contains('\n') || text.contains('\r') {
+            if text.contains(',')
+                || text.contains('"')
+                || text.contains('\n')
+                || text.contains('\r')
+            {
                 format!("\"{}\"", text.replace('"', "\"\""))
             } else {
                 text.to_string()
