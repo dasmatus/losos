@@ -243,9 +243,10 @@ fn default_branch(state: &State, repo: &Path) -> String {
     state
         .git
         .run(repo, &["symbolic-ref", "--short", "HEAD"])
+        .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|_| "main".to_string())
+        .unwrap_or_else(|| "main".to_string())
 }
 
 fn fetched_at(repo: &Path) -> Option<String> {
