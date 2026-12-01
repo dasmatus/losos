@@ -22,7 +22,8 @@
  * second, so the sidebar never shows a pin the box refused. */
 
 import type { IconSvgElement } from "@hugeicons/react";
-import { File01Icon, Folder01Icon, GitBranchIcon, PackageIcon, TaskDaily01Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
+import { GitBranchIcon, PackageIcon, TaskDaily01Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
+import { fileTypeIcon, fileTypeKind, type FileTypeKind } from "./file-icons";
 import {
   getApps,
   getPins,
@@ -71,6 +72,9 @@ export interface PinView {
    *  in, the owner of a repository. */
   detail: string | null;
   icon: IconSvgElement;
+  /** For a Cloud file: the kind of file, so the compact rail can tell a PDF
+   *  from a note from a folder. */
+  fileType?: FileTypeKind;
   href: string;
   /** A page of this app (a router link) rather than another app. */
   inApp: boolean;
@@ -149,7 +153,8 @@ export function viewPin(
         label: baseName(pin.path),
         labelKey: null,
         detail: parentOf(pin.path),
-        icon: pin.folder ? Folder01Icon : File01Icon,
+        icon: fileTypeIcon(baseName(pin.path), pin.folder),
+        fileType: fileTypeKind(baseName(pin.path), pin.folder),
         // LosOS Cloud's link by id: it opens the file's folder with the file
         // marked, or the folder, wherever it has been moved to since.
         href: `${FILES_BASE}/files?fileid=${String(pin.id)}`,

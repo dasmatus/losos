@@ -19,6 +19,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { stubStoreApi } from './store-stub.ts';
 
 declare global {
   interface Window {
@@ -161,8 +162,9 @@ async function openApps({
     if (typeof tag === 'number') return route.fulfill({ status: tag, contentType: 'application/json', body: '{}' });
     return json(route, 200, tag);
   });
+  await stubStoreApi(page);
 
-  await page.goto(origin + '/apps', { waitUntil });
+  await page.goto(origin + '/apps?view=sharing', { waitUntil });
   const section = page.getByTestId('store-sharing-section');
   await section.waitFor();
 
@@ -357,7 +359,7 @@ await check('link mode: creating a share shows the signed link and its expiry', 
   await created.waitFor();
   assert.equal(await created.getAttribute('data-mode'), 'link', 'created as a signed link');
   const value = (await page.getByTestId('store-sharing-created-value').textContent()) ?? '';
-  assert.ok(/^https:\/\/store\.local\/share\/share-\d+#sig-share-\d+$/.test(value), `a signed link: ${value}`);
+  assert.ok(/^\/api\/store\/share\/share-\d+#sig-share-\d+$/.test(value), `a signed link: ${value}`);
   const text = (await created.textContent()) ?? '';
   assert.ok(text.includes('Expires'), 'the expiry is shown');
   assert.ok(text.includes('Signature') === false, 'the signature is not printed twice');
@@ -423,8 +425,8 @@ await check('the list starts empty and says what revoking can and cannot do', as
   const page = await openApps();
   await page.getByTestId('store-sharing-list-empty').waitFor();
   const caption = (await page.getByTestId('store-sharing-section').textContent()) ?? '';
-  assert.ok(caption.includes('this list holds the ones you made or imported in this visit'), 'list is local');
-  assert.ok(caption.includes('Revoking removes the share from this screen only'), 'revoke is local only');
+  assert.ok(caption.includes('These are the shares this box currently holds.'), 'list is from the box');
+  assert.ok(caption.includes('Revoking deletes the share on this box'), 'revoke hits the box');
   await clean(page);
 });
 

@@ -1,9 +1,9 @@
-/* The app-store foundation on the Apps pane.
+/* The compact Apps store.
  *
  * The real dist/ bundle, APIs stubbed with page.route(). Checks that the
- * four store sections render alongside Your apps and BoxApps, that the
- * per-system section is administrators-only (non-admin hides it, admin
- * shows both), and that the old flows still work. Every check also fails
+ * shelf talks to /api/store/*, that categories live in the sidebar and one
+ * pill row, that system services are administrators-only, and that Your
+ * apps and BoxApps still work on the default view. Every check also fails
  * on a page error or CSP violation.
  *
  * SCREENSHOTS=<dir> also writes the Apps pane screenshot.
@@ -12,6 +12,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { stubStoreApi } from './store-stub.ts';
 
 declare global {
   interface Window {
@@ -91,7 +92,7 @@ const STORE_SECTIONS = [
   'store-mcps-section',
   'store-services-section',
   'store-skills-section',
-  'store-sharing-section',
+  'store-sharing-teaser',
 ] as const;
 
 const USER_STORE_SECTIONS = STORE_SECTIONS.filter((id) => id !== 'store-services-section');
@@ -99,8 +100,18 @@ const USER_STORE_SECTIONS = STORE_SECTIONS.filter((id) => id !== 'store-services
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+interface Opened {
+  page: Page;
+  hits: string[];
+}
+
 /* A signed-in box on the Apps pane; APIs stubbed. */
-async function openApps(me: TestMe, shotName?: string): Promise<Page> {
+async function openApps(
+  me: TestMe,
+  shotName?: string,
+  path = '/apps',
+  rail = false,
+): Promise<Opened> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -111,9 +122,13 @@ async function openApps(me: TestMe, shotName?: string): Promise<Page> {
     );
   });
   await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
+  if (rail) {
+    await page.addInitScript(() => window.localStorage.setItem('losos-sidebar', 'collapsed'));
+  }
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
+  await page.route('**/api/health', (route) => json(route, 200, { ok: true }));
   await page.route('**/api/me', (route) => json(route, 200, me));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
@@ -123,16 +138,17 @@ async function openApps(me: TestMe, shotName?: string): Promise<Page> {
   await page.route('**/api/user-apps', (route) =>
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );
+  const stub = await stubStoreApi(page);
 
-  await page.goto(origin + '/apps', { waitUntil: 'networkidle' });
+  await page.goto(origin + path, { waitUntil: 'networkidle' });
+  await page.getByTestId('store-shelf').waitFor();
 
   if (SHOTS !== null && shotName !== undefined) {
     await page.screenshot({ path: `${SHOTS}/${shotName}.png`, fullPage: true });
   }
 
-  // Page errors surface at check end.
   (page as Page & { __errors?: string[] }).__errors = errors;
-  return page;
+  return { page, hits: stub.hits };
 }
 
 async function clean(page: Page) {
@@ -143,67 +159,152 @@ async function clean(page: Page) {
   await page.close();
 }
 
-// ── The four sections, alongside Your apps and BoxApps ────────────────────
+function hit(hits: string[], method: string, path: string): boolean {
+  return hits.some((entry) => entry === `${method} ${path}`);
+}
 
-await check('admin: four store sections render alongside Your apps and BoxApps', async () => {
-  const page = await openApps(ADMIN_ME, 'apps-pane-admin');
+// ── Compact shelf, backed by /api/store/* ─────────────────────────────────
+
+await check('admin: compact shelf loads catalogues from /api/store', async () => {
+  const { page, hits } = await openApps(ADMIN_ME, 'apps-pane-admin');
+  assert.equal(await page.getByTestId('store-shelf').count(), 1, 'shelf renders');
+  assert.equal(await page.getByTestId('store-search').count(), 1, 'one search field');
+  assert.equal(await page.getByTestId('store-pills').count(), 1, 'one pill row');
+  assert.equal(await page.getByTestId('store-category-switcher').count(), 0, 'old stacked switcher gone');
   for (const id of STORE_SECTIONS) {
     assert.equal(await page.getByTestId(id).count(), 1, `${id} renders`);
   }
+  assert.ok(hit(hits, 'GET', '/api/store/mcps'), 'GET /api/store/mcps');
+  assert.ok(hit(hits, 'GET', '/api/store/services'), 'GET /api/store/services');
+  assert.ok(hit(hits, 'GET', '/api/store/skills'), 'GET /api/store/skills');
+  assert.ok(hit(hits, 'GET', '/api/store/installed'), 'GET /api/store/installed');
   assert.equal(await page.getByTestId('your-apps').count(), 1, 'Your apps renders');
   assert.ok((await page.getByRole('heading', { name: 'Find more' }).count()) >= 1, 'BoxApps renders');
   await clean(page);
 });
 
 await check('admin: system section is marked system scope, user sections user scope', async () => {
-  const page = await openApps(ADMIN_ME);
+  const { page } = await openApps(ADMIN_ME);
   assert.equal(await page.getByTestId('store-services-section').getAttribute('data-scope'), 'system');
   for (const id of USER_STORE_SECTIONS) {
+    if (id === 'store-sharing-teaser') {
+      assert.equal(await page.getByTestId(id).getAttribute('data-scope'), 'user', `${id} scope`);
+      continue;
+    }
     assert.equal(await page.getByTestId(id).getAttribute('data-scope'), 'user', `${id} scope`);
   }
   await clean(page);
 });
 
-// ── Per-system vs per-user scope ───────────────────────────────────────────
-
-await check('non-admin cannot select the system/Docker category in the scope switcher', async () => {
-  const page = await openApps(USER_ME);
-  assert.equal(await page.getByTestId('store-category-switcher').count(), 1, 'switcher renders');
-  assert.equal(await page.locator('[data-view="system"]').count(), 0, 'system scope not offered');
-  assert.equal(await page.getByRole('radio', { name: 'System' }).count(), 0, 'system scope not selectable');
-  assert.equal(await page.locator('[data-view="user"][aria-checked="true"]').count(), 1, 'user scope selected');
+await check('categories live in the sidebar under Apps', async () => {
+  const { page } = await openApps(ADMIN_ME);
+  const mcp = page.locator('a[href="/apps?view=mcp"]');
+  assert.ok((await mcp.count()) >= 1, 'MCP sidebar entry');
+  await mcp.first().click();
+  await page.waitForURL(/view=mcp/);
+  assert.equal(await page.getByTestId('store-mcps-section').count(), 1, 'MCP view');
+  assert.equal(await page.getByTestId('store-services-section').count(), 0, 'services hidden on MCP view');
+  assert.equal(await page.getByTestId('your-apps').count(), 0, 'Your apps stays on All');
   await clean(page);
 });
 
-await check('admin: scope switcher offers System and User', async () => {
-  const page = await openApps(ADMIN_ME);
-  assert.equal(await page.locator('[data-view="system"]').count(), 1);
-  assert.equal(await page.locator('[data-view="user"]').count(), 1);
+await check('one pill row filters views, with More for overflow', async () => {
+  const { page } = await openApps(ADMIN_ME);
+  const pills = page.getByTestId('store-pills');
+  assert.equal(await pills.getAttribute('role'), 'radiogroup');
+  assert.equal(await pills.locator('[data-view="all"][aria-checked="true"]').count(), 1, 'All selected');
+  assert.equal(await pills.locator('[data-view="mcp"]').count(), 1, 'MCP pill');
+  assert.equal(await page.getByTestId('store-pills-more').count(), 1, 'More overflow');
+
+  await pills.locator('[data-view="mcp"]').click();
+  await page.waitForURL(/view=mcp/);
+  assert.equal(await page.getByTestId('store-mcps-section').count(), 1);
   await clean(page);
 });
 
-await check('non-admin: Docker apps section hidden, user sections still shown', async () => {
-  const page = await openApps(USER_ME, 'apps-pane-non-admin');
+await check('non-admin cannot select system-service categories', async () => {
+  const { page, hits } = await openApps(USER_ME, 'apps-pane-non-admin');
+  assert.equal(await page.getByTestId('store-category-switcher').count(), 0, 'old switcher gone');
+  assert.equal(await page.locator('[data-view="services"]').count(), 0, 'system services not offered');
+  assert.equal(await page.locator('[data-view="automation"]').count(), 0, 'automation hidden');
   assert.equal(await page.getByTestId('store-services-section').count(), 0, 'system section hidden');
+  assert.ok(!hit(hits, 'GET', '/api/store/services'), 'non-admin does not call services');
   for (const id of USER_STORE_SECTIONS) {
     assert.equal(await page.getByTestId(id).count(), 1, `${id} renders`);
   }
-  assert.equal(await page.getByTestId('your-apps').count(), 1, 'Your apps renders');
-  assert.ok((await page.getByRole('heading', { name: 'Find more' }).count()) >= 1, 'BoxApps renders');
   await clean(page);
 });
 
 await check('admin: both system and user sections shown', async () => {
-  const page = await openApps(ADMIN_ME);
+  const { page } = await openApps(ADMIN_ME);
   assert.equal(await page.getByTestId('store-services-section').count(), 1);
   for (const id of USER_STORE_SECTIONS) assert.equal(await page.getByTestId(id).count(), 1, `${id} renders`);
   await clean(page);
 });
 
-// ── Old flows still work ───────────────────────────────────────────────────
+await check('compact rail: Apps categories open in a flyout beside the icon', async () => {
+  const { page } = await openApps(ADMIN_ME, 'apps-pane-rail', '/apps', true);
+  const trigger = page.getByTestId('sidebar-flyout-apps');
+  await trigger.waitFor();
+  assert.equal(await trigger.getAttribute('aria-label'), 'Apps', 'icon is named');
+  await trigger.hover();
+  const menu = page.getByTestId('sidebar-flyout-apps-menu');
+  await menu.waitFor();
+  assert.ok((await menu.innerText()).includes('MCP / assistants'), 'MCP in flyout');
+  await menu.locator('[data-view="mcp"]').click();
+  await page.waitForURL(/view=mcp/);
+  assert.equal(await page.getByTestId('store-mcps-section').count(), 1, 'MCP view from rail flyout');
+  await clean(page);
+});
+
+await check('compact rail: Mesh, Settings and Cloud each open a flyout of their own', async () => {
+  const { page } = await openApps({ ...ADMIN_ME, shared: ['cloud'] }, undefined, '/apps', true);
+  const mesh = page.getByTestId('sidebar-flyout-mesh');
+  await mesh.waitFor();
+  assert.equal(await mesh.getAttribute('aria-label'), 'Mesh', 'Mesh icon is named');
+  await mesh.hover();
+  const meshMenu = page.getByTestId('sidebar-flyout-mesh-menu');
+  await meshMenu.waitFor();
+  assert.ok((await meshMenu.innerText()).includes('Market'), 'Market in Mesh flyout');
+  assert.equal(await meshMenu.locator('[data-href="/machines"]').count(), 1, 'Machines in Mesh flyout');
+  assert.equal(await meshMenu.locator('[data-href="/settings/market"]').count(), 1, 'Market destination');
+  await page.keyboard.press('Escape');
+
+  const settings = page.getByTestId('sidebar-flyout-settings');
+  await settings.hover();
+  const settingsMenu = page.getByTestId('sidebar-flyout-settings-menu');
+  await settingsMenu.waitFor();
+  assert.ok((await settingsMenu.innerText()).includes('Network'), 'Network in Settings flyout');
+  assert.equal(await settingsMenu.locator('[data-href="/settings/network"]').count(), 1, 'Network destination');
+  await page.keyboard.press('Escape');
+
+  const cloud = page.getByTestId('sidebar-flyout-cloud');
+  await cloud.waitFor();
+  assert.equal(await cloud.getAttribute('aria-label'), 'Cloud', 'Cloud icon is named');
+  await cloud.hover();
+  const cloudMenu = page.getByTestId('sidebar-flyout-cloud-menu');
+  await cloudMenu.waitFor();
+  assert.ok((await cloudMenu.innerText()).includes('Photos'), 'Photos in Cloud flyout');
+  assert.equal(await cloudMenu.locator('[data-href="/cloud/photos"]').count(), 1, 'Photos is a Cloud destination');
+  await clean(page);
+});
+
+await check('compact rail: the notification bell sits directly above the account button', async () => {
+  const { page } = await openApps(ADMIN_ME, undefined, '/apps', true);
+  const bell = page.getByTestId('notification-bell');
+  const person = page.getByTestId('signed-in-as');
+  await bell.waitFor();
+  await person.waitFor();
+  const bellBox = await bell.boundingBox();
+  const personBox = await person.boundingBox();
+  assert.ok(bellBox !== null && personBox !== null, 'footer controls missing');
+  assert.ok(bellBox.y + bellBox.height <= personBox.y + 2, 'bell is not above the account button');
+  assert.ok(Math.abs(bellBox.x - personBox.x) <= 8, 'bell is not stacked on the account button');
+  await clean(page);
+});
 
 await check('old flows: Your apps renders empty, BoxApps search still finds apps', async () => {
-  const page = await openApps(ADMIN_ME);
+  const { page } = await openApps(ADMIN_ME);
   assert.equal(await page.getByTestId('your-apps').count(), 1);
   assert.equal(await page.getByTestId('your-apps-make').count(), 1, 'Make an app button');
   const search = page.getByPlaceholder('Search for an app');

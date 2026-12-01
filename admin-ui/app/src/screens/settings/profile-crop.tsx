@@ -25,6 +25,10 @@ export const IMAGE_SIZE: Record<ProfileImage, { width: number; height: number }>
  *  bytes either way. */
 export const PROFILE_IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
+/** Largest Cloud photo we will decode for a profile picture. The crop then
+ *  sends a far smaller PNG; this only bounds what we pull from Cloud. */
+export const MAX_PROFILE_SOURCE_BYTES = 32 * 1024 * 1024;
+
 const MAX_ZOOM = 4;
 
 interface View {

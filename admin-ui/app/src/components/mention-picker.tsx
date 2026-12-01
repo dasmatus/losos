@@ -1,34 +1,72 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { File02Icon, Folder01Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { File02Icon, Folder01Icon, TaskDone01Icon, GitBranchIcon, Mail01Icon, BubbleChatIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { MentionFieldHandle } from "@/components/mention-field";
 import { PersonAvatar } from "@/components/person";
+import { mentionIcon } from "@/components/mention-chip";
 import { useT } from "@/lib/i18n-react";
-import { mentionText, queryAt, searchMentions, type Mention } from "@/lib/mentions";
+import { fileTypeIcon } from "@/lib/file-icons";
+import { filterMentions, mentionText, mergeMentions, queryAt, searchMentions, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 
-/* Typing @ in a text box offers people on this box and files in LosOS
- * Cloud (lib/mentions.ts). The list is drawn on <body> under the box, so a
- * small card or a scrolled pane does not clip it, and it is placed by
- * style props, which the admin page's `style-src 'self'` allows. The text
- * box keeps focus throughout: arrows move the highlight, Enter or Tab puts
- * the mention in, Escape closes the list and nothing else. */
+/* Typing @ in a text box offers people on this box, files in LosOS Cloud,
+ * issues, and the rest of the unified search (lib/mentions.ts). A Chat
+ * composer feeds the room's members in first. The list is drawn on <body>
+ * under the box, so a small card or a scrolled pane does not clip it, and
+ * it is placed by style props, which the admin page's `style-src 'self'`
+ * allows. The text box keeps focus throughout: arrows move the highlight,
+ * Enter or Tab puts the mention in, Escape closes the list and nothing
+ * else. */
 
-type Field = HTMLTextAreaElement | HTMLInputElement;
+type NativeField = HTMLTextAreaElement | HTMLInputElement;
+export type MentionTarget = NativeField | MentionFieldHandle;
+
+function isHandle(el: MentionTarget): el is MentionFieldHandle {
+  return "node" in el;
+}
+
+function fieldValue(el: MentionTarget): string {
+  return el.value;
+}
+
+function fieldCaret(el: MentionTarget): number {
+  return el.selectionStart ?? el.value.length;
+}
+
+function fieldBox(el: MentionTarget): DOMRect {
+  return el.getBoundingClientRect();
+}
+
+function fieldAria(el: MentionTarget): NativeField | HTMLDivElement {
+  return isHandle(el) ? el.node : el;
+}
 
 export interface MentionState {
   /** Pass to the text box's onKeyDown first; true when the list used the key. */
-  onKeyDown: (event: React.KeyboardEvent<Field>) => boolean;
+  onKeyDown: (event: React.KeyboardEvent) => boolean;
   /** Call after every change and caret move. */
   sync: () => void;
   picker: React.ReactNode;
 }
 
+export interface MentionOptions {
+  /** Mentions offered first, typically the people and bots in a room. */
+  extra?: () => readonly Mention[];
+  /** How a picked mention is written. Chat people become a Matrix ID. */
+  toText?: (m: Mention) => string;
+}
+
 export function useMentions(
-  ref: React.RefObject<Field | null>,
+  ref: React.RefObject<MentionTarget | null>,
   setText: (text: string) => void,
+  options: MentionOptions = {},
 ): MentionState {
   const t = useT();
+  const extraRef = React.useRef(options.extra);
+  extraRef.current = options.extra;
+  const toTextRef = React.useRef(options.toText);
+  toTextRef.current = options.toText;
   const [query, setQuery] = React.useState<{ start: number; q: string } | null>(null);
   const [items, setItems] = React.useState<Mention[]>([]);
   const [active, setActive] = React.useState(0);
@@ -40,10 +78,12 @@ export function useMentions(
   const sync = React.useCallback(() => {
     const el = ref.current;
     if (el === null) return;
-    const caret = el.selectionStart ?? el.value.length;
-    const next = el.selectionEnd === caret ? queryAt(el.value, caret) : null;
+    const caret = fieldCaret(el);
+    const value = fieldValue(el);
+    const end = "selectionEnd" in el ? (el.selectionEnd ?? caret) : caret;
+    const next = end === caret ? queryAt(value, caret) : null;
     setQuery((prev) => (prev?.start === next?.start && prev?.q === next?.q ? prev : next));
-    if (next !== null) setBox(el.getBoundingClientRect());
+    if (next !== null) setBox(fieldBox(el));
   }, [ref]);
 
   React.useEffect(() => {
@@ -53,16 +93,23 @@ export function useMentions(
     }
     const ctl = new AbortController();
     setLooking(true);
+    const extraOf = extraRef.current;
+    const locals = extraOf === undefined ? [] : filterMentions(extraOf(), query.q).slice(0, 12);
     const timer = window.setTimeout(() => {
       searchMentions(query.q, ctl.signal).then(
         (found) => {
-          setItems(found);
+          setItems(mergeMentions(locals, found));
           setActive(0);
           setLooking(false);
         },
-        () => setLooking(false),
+        () => {
+          setItems(locals);
+          setLooking(false);
+        },
       );
     }, 120);
+    setItems(locals);
+    setActive(0);
     return () => {
       window.clearTimeout(timer);
       ctl.abort();
@@ -73,9 +120,9 @@ export function useMentions(
     (m: Mention) => {
       const el = ref.current;
       if (el === null || query === null) return;
-      const caret = el.selectionStart ?? el.value.length;
-      const insert = `${mentionText(m)} `;
-      const text = el.value.slice(0, query.start) + insert + el.value.slice(caret);
+      const caret = fieldCaret(el);
+      const insert = `${(toTextRef.current ?? mentionText)(m)} `;
+      const text = fieldValue(el).slice(0, query.start) + insert + fieldValue(el).slice(caret);
       pending.current = { text, at: query.start + insert.length };
       setText(text);
       setQuery(null);
@@ -88,7 +135,7 @@ export function useMentions(
   React.useLayoutEffect(() => {
     const el = ref.current;
     const want = pending.current;
-    if (el === null || want === null || el.value !== want.text) return;
+    if (el === null || want === null || fieldValue(el) !== want.text) return;
     pending.current = null;
     el.focus();
     el.setSelectionRange(want.at, want.at);
@@ -97,7 +144,7 @@ export function useMentions(
   const open = query !== null && (items.length > 0 || !looking);
 
   const onKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<Field>): boolean => {
+    (event: React.KeyboardEvent): boolean => {
       if (!open) return false;
       if (event.key === "Escape") {
         setQuery(null);
@@ -122,15 +169,16 @@ export function useMentions(
   React.useEffect(() => {
     const el = ref.current;
     if (el === null || !open) return;
-    el.setAttribute("aria-controls", listId);
-    el.setAttribute("aria-expanded", "true");
+    const node = fieldAria(el);
+    node.setAttribute("aria-controls", listId);
+    node.setAttribute("aria-expanded", "true");
     const item = items[active];
-    if (item !== undefined) el.setAttribute("aria-activedescendant", `${listId}-${active}`);
-    else el.removeAttribute("aria-activedescendant");
+    if (item !== undefined) node.setAttribute("aria-activedescendant", `${listId}-${active}`);
+    else node.removeAttribute("aria-activedescendant");
     return () => {
-      el.removeAttribute("aria-controls");
-      el.removeAttribute("aria-activedescendant");
-      el.setAttribute("aria-expanded", "false");
+      node.removeAttribute("aria-controls");
+      node.removeAttribute("aria-activedescendant");
+      node.setAttribute("aria-expanded", "false");
     };
   }, [ref, open, items, active, listId]);
 
@@ -141,8 +189,24 @@ export function useMentions(
     const people = items.filter((m) => m.kind === "person");
     const files = items.filter((m) => m.kind === "file");
     const issues = items.filter((m) => m.kind === "issue");
+    const git = items.filter((m) => m.kind === "git");
+    const mail = items.filter((m) => m.kind === "mail");
+    const chat = items.filter((m) => m.kind === "chat");
+    const iconOf = (m: Mention): IconSvgElement => {
+      if (m.kind === "issue") return TaskDone01Icon;
+      if (m.kind === "git") return GitBranchIcon;
+      if (m.kind === "mail") return Mail01Icon;
+      if (m.kind === "chat") return BubbleChatIcon;
+      if (m.kind === "file") return m.dir ? Folder01Icon : fileTypeIcon(m.label, false);
+      return File02Icon;
+    };
     const row = (m: Mention) => {
       const index = items.indexOf(m);
+      const source = m.kind === "file" || m.kind === "git" || m.kind === "mail" || m.kind === "chat" ? m.source : undefined;
+      const detail =
+        source !== undefined && source !== ""
+          ? t(`mention.source.${source}` as "mention.source.chat" | "mention.source.cloud" | "mention.source.git" | "mention.source.mail")
+          : m.detail;
       return (
         <div
           key={m.id}
@@ -151,6 +215,7 @@ export function useMentions(
           aria-selected={index === active}
           data-testid="mention-option"
           data-kind={m.kind}
+          data-source={source}
           onMouseMove={index === active ? undefined : () => setActive(index)}
           onClick={() => choose(m)}
           className={cn(
@@ -162,12 +227,12 @@ export function useMentions(
             <PersonAvatar person={m.person} size="xs" />
           ) : (
             <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-sunk text-muted">
-              <HugeiconsIcon icon={m.kind === "issue" ? TaskDone01Icon : m.dir ? Folder01Icon : File02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <HugeiconsIcon icon={m.kind === "file" ? mentionIcon(m) : iconOf(m)} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </span>
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] leading-tight font-medium">{m.label}</span>
-            {m.detail !== "" && <span className="block truncate text-[11.5px] leading-tight text-muted">{m.detail}</span>}
+            {detail !== "" && <span className="block truncate text-[11.5px] leading-tight text-muted">{detail}</span>}
           </span>
         </div>
       );
@@ -210,6 +275,9 @@ export function useMentions(
             {group(t("mention.people"), people)}
             {group(t("mention.files"), files)}
             {group(t("mention.issues"), issues)}
+            {group(t("mention.git"), git)}
+            {group(t("mention.mail"), mail)}
+            {group(t("mention.chat"), chat)}
           </>
         )}
       </div>,

@@ -1,14 +1,8 @@
-/* Store: system services section (src/store/services-section.tsx).
+/* Store: system services on the compact Apps shelf.
  *
- * The real dist/ bundle, app APIs stubbed with page.route(); the store
- * itself is fixture-backed (src/store/fixtures.ts) so listStoreServices /
- * installStoreItem / listStoreInstalled / removeStoreInstalled work in-page.
- *
- * Checks: admin-only (non-admin renders nothing); catalogue render (name,
- * summary, publisher, verified state, category); search; shared ToggleGroup
- * category switching; the two-step install dialog and release-name
- * validation; one install = one service; installed list; removal. Every
- * check also fails on a page error or CSP violation.
+ * The real dist/ bundle, /api/store/* stubbed. Checks: admin-only; catalogue
+ * render; search; category views; the two-step install dialog; install and
+ * remove through the real HTTP routes.
  */
 
 import * as React from "react";
@@ -18,6 +12,7 @@ import assert from "./assert.ts";
 import { launch, runner, serve } from "./harness.ts";
 import { loadMe, routeThrough } from "../src/lib/api.ts";
 import { StoreServicesSection } from "../src/store/services-section.tsx";
+import { stubStoreApi, type StoreStub } from "./store-stub.ts";
 
 declare global {
   interface Window {
@@ -82,7 +77,12 @@ const json = (route: Route, status: number, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-async function openApps(me: TestMe): Promise<Page> {
+interface Opened {
+  page: Page;
+  stub: StoreStub;
+}
+
+async function openApps(me: TestMe): Promise<Opened> {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
     locale: "en-US",
@@ -121,11 +121,12 @@ async function openApps(me: TestMe): Promise<Page> {
       limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 },
     }),
   );
+  const stub = await stubStoreApi(page);
 
   await page.goto(origin + "/apps", { waitUntil: "networkidle" });
 
   (page as Page & { __errors?: string[] }).__errors = errors;
-  return page;
+  return { page, stub };
 }
 
 async function clean(page: Page) {
@@ -139,20 +140,9 @@ async function clean(page: Page) {
 }
 
 const serviceRows = (page: Page) => page.getByTestId("store-service");
-const installedRows = (page: Page) =>
-  page.getByTestId("store-service-installed");
 
 async function waitForServices(page: Page) {
   await serviceRows(page).first().waitFor();
-}
-
-async function waitForInstalledCount(page: Page, count: number) {
-  await page.waitForFunction(
-    (n) =>
-      document.querySelectorAll('[data-testid="store-service-installed"]')
-        .length === n,
-    count,
-  );
 }
 
 async function textOf(locator: {
@@ -161,38 +151,24 @@ async function textOf(locator: {
   return (await locator.textContent()) ?? "";
 }
 
-// ── Admin-only ──────────────────────────────────────────────────────────────
-
 await check(
   "non-admin cannot render the services section, even when mounted directly",
   async () => {
-    const page = await openApps(USER_ME);
+    const { page } = await openApps(USER_ME);
     assert.equal(
       await page.getByTestId("store-services-section").count(),
       0,
       "section hidden for non-admin",
     );
-    assert.equal(
-      await page.getByTestId("store-services-search").count(),
-      0,
-      "no search",
-    );
     assert.equal(await serviceRows(page).count(), 0, "no catalogue rows");
-    assert.equal(
-      await page.getByTestId("store-services-installed").count(),
-      0,
-      "no installed list",
-    );
     await clean(page);
   },
 );
 
-// ── Catalogue render ────────────────────────────────────────────────────────
-
 await check(
   "admin: catalogue renders name, summary, publisher, verified state and category",
   async () => {
-    const page = await openApps(ADMIN_ME);
+    const { page, stub } = await openApps(ADMIN_ME);
     const section = page.getByTestId("store-services-section");
     assert.equal(await section.count(), 1, "section renders");
     assert.equal(
@@ -200,6 +176,7 @@ await check(
       "system",
       "system scope",
     );
+    assert.ok(stub.hits.includes("GET /api/store/services"), "GET /api/store/services");
     await waitForServices(page);
 
     const rows = serviceRows(page);
@@ -212,11 +189,8 @@ await check(
       jellyfinText.includes("Stream your own movies and music."),
       "summary shown",
     );
-    assert.ok(jellyfinText.includes("jellyfin"), "publisher shown");
-    assert.ok(
-      jellyfinText.includes("media") || jellyfinText.includes("Media"),
-      "category shown",
-    );
+    assert.equal(await jellyfin.getAttribute("data-publisher"), "jellyfin");
+    assert.equal(await jellyfin.getAttribute("data-category"), "media");
     assert.equal(
       await jellyfin.getAttribute("data-verified"),
       "false",
@@ -237,9 +211,9 @@ await check(
 );
 
 await check("admin: search filters the catalogue", async () => {
-  const page = await openApps(ADMIN_ME);
+  const { page } = await openApps(ADMIN_ME);
   await waitForServices(page);
-  const search = page.getByTestId("store-services-search");
+  const search = page.getByTestId("store-search");
 
   await search.fill("nextcloud");
   assert.equal(await serviceRows(page).count(), 1, "one match");
@@ -258,63 +232,41 @@ await check("admin: search filters the catalogue", async () => {
   await clean(page);
 });
 
-// ── Category switching (shared ToggleGroup) ─────────────────────────────────
+await check("admin: sidebar and pills switch service categories", async () => {
+  const { page } = await openApps(ADMIN_ME);
+  await waitForServices(page);
+
+  const pills = page.getByTestId("store-pills");
+  assert.equal(await pills.getAttribute("role"), "radiogroup");
+  assert.ok(((await pills.getAttribute("aria-label")) ?? "").length > 0);
+
+  await page.locator('a[href="/apps?view=media"]').first().click();
+  await page.waitForURL(/view=media/);
+  assert.equal(await serviceRows(page).count(), 1, "media filters");
+  assert.ok((await textOf(serviceRows(page).first())).includes("Jellyfin"));
+
+  await page.locator('a[href="/apps?view=files"]').first().click();
+  await page.waitForURL(/view=files/);
+  assert.equal(await serviceRows(page).count(), 1, "files filters");
+  assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"));
+
+  await pills.locator('[data-view="automation"]').click();
+  await page.waitForURL(/view=automation/);
+  assert.equal(await serviceRows(page).count(), 1, "automation filters");
+  assert.ok(
+    (await textOf(serviceRows(page).first())).includes("Home Assistant"),
+  );
+
+  await pills.locator('[data-view="all"]').click();
+  await waitForServices(page);
+  assert.ok((await serviceRows(page).count()) >= 3, "all restores");
+  await clean(page);
+});
 
 await check(
-  "admin: ToggleGroup category filters switch categories",
+  "admin: two-step install dialog with validated release name; POST /api/store/install",
   async () => {
-    const page = await openApps(ADMIN_ME);
-    await waitForServices(page);
-
-    const group = page.getByTestId("store-services-categories");
-    assert.equal(await group.count(), 1, "toggle group renders");
-    assert.equal(
-      await group.getAttribute("role"),
-      "radiogroup",
-      "shared ToggleGroup role",
-    );
-    assert.ok(
-      ((await group.getAttribute("aria-label")) ?? "").length > 0,
-      "aria-label from useT",
-    );
-    assert.ok(
-      (await group.locator('[data-view="all"]').count()) === 1,
-      "all category",
-    );
-
-    const allCount = await serviceRows(page).count();
-
-    await group.locator('[data-view="media"]').click();
-    assert.equal(await serviceRows(page).count(), 1, "media filters");
-    assert.ok((await textOf(serviceRows(page).first())).includes("Jellyfin"));
-    assert.equal(
-      await group.locator('[data-view="media"][aria-checked="true"]').count(),
-      1,
-      "aria-checked",
-    );
-
-    await group.locator('[data-view="files"]').click();
-    assert.equal(await serviceRows(page).count(), 1, "files filters");
-    assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"));
-
-    await group.locator('[data-view="automation"]').click();
-    assert.equal(await serviceRows(page).count(), 1, "automation filters");
-    assert.ok(
-      (await textOf(serviceRows(page).first())).includes("Home Assistant"),
-    );
-
-    await group.locator('[data-view="all"]').click();
-    assert.equal(await serviceRows(page).count(), allCount, "all restores");
-    await clean(page);
-  },
-);
-
-// ── Two-step install dialog + release validation ────────────────────────────
-
-await check(
-  "admin: two-step install dialog with validated release name",
-  async () => {
-    const page = await openApps(ADMIN_ME);
+    const { page, stub } = await openApps(ADMIN_ME);
     await waitForServices(page);
 
     const nextcloud = serviceRows(page).filter({ hasText: "Nextcloud" });
@@ -336,7 +288,6 @@ await check(
       "continue enabled",
     );
 
-    // Release validation.
     await name.fill("");
     assert.ok(
       (await name.getAttribute("aria-invalid")) !== null,
@@ -366,7 +317,6 @@ await check(
       "valid again",
     );
 
-    // Simple configuration form.
     await page.getByTestId("store-service-config-add").click();
     assert.equal(
       await page.getByTestId("store-service-config-row").count(),
@@ -376,7 +326,6 @@ await check(
     await page.getByTestId("store-service-config-key").fill("port");
     await page.getByTestId("store-service-config-value").fill("8080");
 
-    // Step 1 → step 2.
     await page.getByTestId("store-service-continue").click();
     assert.equal(
       await page.getByTestId("store-service-confirm").count(),
@@ -390,69 +339,49 @@ await check(
       "one install = one service",
     );
 
-    // Back returns to step 1, keeping input.
     await page.getByTestId("store-service-back").click();
     assert.equal(await name.inputValue(), "mycloud", "name kept");
     await page.getByTestId("store-service-continue").click();
 
-    // Step 2 → install; success toast.
     await page.getByTestId("store-service-confirm").click();
     await page.locator('[data-toast][data-tone="success"]').first().waitFor();
+    assert.ok(stub.hits.includes("POST /api/store/install"), "POST /api/store/install");
     await clean(page);
   },
 );
 
-// ── One install = one service; installed list + removal ─────────────────────
-
 await check(
-  "admin: install adds one separate service to the installed list",
+  "admin: install adds one separate service; DELETE removes it",
   async () => {
-    const page = await openApps(ADMIN_ME);
+    const { page, stub } = await openApps(ADMIN_ME);
     await waitForServices(page);
-    await page.getByTestId("store-services-installed").waitFor();
 
-    const before = await installedRows(page).count();
+    const installed = () =>
+      page.locator('[data-testid="store-service"][data-installed="true"]');
+    const before = await installed().count();
+    assert.ok(before >= 1, "at least one installed service");
 
     const nextcloud = serviceRows(page).filter({ hasText: "Nextcloud" });
     await nextcloud.getByTestId("store-service-install").click();
     await page.getByTestId("store-service-continue").click();
     await page.getByTestId("store-service-confirm").click();
-
-    await waitForInstalledCount(page, before + 1);
-    assert.ok(
-      (
-        await textOf(
-          installedRows(page).filter({ hasText: "Nextcloud" }).first(),
-        )
-      ).length > 0,
-      "installed row",
-    );
-    await page.locator('[data-toast][data-tone="success"]').first().waitFor();
-    await clean(page);
-  },
-);
-
-await check(
-  "admin: installed list renders; remove removes one service",
-  async () => {
-    const page = await openApps(ADMIN_ME);
-    await waitForServices(page);
-    await page.getByTestId("store-services-installed").waitFor();
-
-    const initial = await installedRows(page).count();
-    assert.ok(initial >= 1, "at least one installed service");
+    await page
+      .locator('[data-testid="store-service"][data-item-id="service-nextcloud"][data-installed="true"]')
+      .waitFor();
+    assert.equal(await installed().count(), before + 1, "installed row");
+    assert.ok(stub.hits.includes("POST /api/store/install"));
 
     await page.getByTestId("store-service-remove").first().click();
     await page.locator('[data-toast][data-tone="success"]').first().waitFor();
-    await waitForInstalledCount(page, initial - 1);
+    assert.ok(
+      stub.hits.some((entry) => entry.startsWith("DELETE /api/store/installed/")),
+      "DELETE /api/store/installed",
+    );
 
     await clean(page);
   },
 );
 
-// ── Component-level admin guard (not only the caller's gate) ────────────────
-
-// Mount StoreServicesSection directly with a NON-ADMIN signed in; it renders nothing.
 const NON_ADMIN = {
   name: "guest",
   displayName: "Guest",

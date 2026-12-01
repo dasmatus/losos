@@ -5,8 +5,6 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   ArrowUp01Icon,
-  Folder01Icon,
-  File01Icon,
   GitBranchIcon,
   PackageIcon,
   PinIcon,
@@ -44,6 +42,7 @@ import {
   type Pin,
   type PinView,
 } from "@/lib/pins";
+import { fileTypeIcon } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
 
 /* Where the owner edits the sidebar's pins: the list in order, with up,
@@ -459,7 +458,7 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
           <Rows label={parts.at(-1) ?? t("pins.files.top")}>
             {load.reply.entries.map((entry) => (
               <Row key={entry.id}>
-                <Glyph icon={entry.folder ? Folder01Icon : File01Icon} />
+                <Glyph icon={fileTypeIcon(entry.name, entry.folder)} />
                 {entry.folder ? (
                   <button
                     type="button"

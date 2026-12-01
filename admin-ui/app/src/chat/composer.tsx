@@ -4,18 +4,20 @@ import { Attachment01Icon, Cancel01Icon, CloudIcon, Mic01Icon, SentIcon } from "
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CloudPicker } from "@/components/cloud-picker";
 import { Masked, useDetailsCheck } from "@/components/details";
+import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
+import { useMentions } from "@/components/mention-picker";
 import { useSendCheck } from "@/components/send-check";
 import { toast } from "@/components/ui/toast";
 import { readCloudFile } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
+import { chatMessagePayload, mentionText } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { takeDraft, useCloud } from "./cloud";
+import { memberNames, roomMemberMentions } from "./mentions";
 import { sendFile } from "./media";
 import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
-
-const MENTION = /@[a-z0-9._=/+-]+:[a-z0-9.-]+(?::\d+)?/gi;
 
 export interface ComposerProps {
   client: MatrixClient;
@@ -56,7 +58,12 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
   const [text, setText] = React.useState(() => (threadRoot === null ? takeDraft(room.roomId) : ""));
   const cloud = useCloud();
   const [picking, setPicking] = React.useState(false);
-  const area = React.useRef<HTMLTextAreaElement>(null);
+  const area = React.useRef<MentionFieldHandle>(null);
+  const names = React.useMemo(() => memberNames(room), [room]);
+  const mentions = useMentions(area, setText, {
+    extra: () => roomMemberMentions(room, client),
+    toText: (m) => (m.kind === "person" && m.matrixId !== undefined ? m.matrixId : mentionText(m)),
+  });
   const files = React.useRef<HTMLInputElement>(null);
   const typist = React.useRef<TypingNotifier | null>(null);
   if (typist.current === null) typist.current = new TypingNotifier(client, room.roomId);
@@ -103,8 +110,8 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
 
   // The box grows with what is typed, up to a third of the window.
   React.useLayoutEffect(() => {
-    const el = area.current;
-    if (el === null) return;
+    const el = area.current?.node;
+    if (el === undefined) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, Math.round(window.innerHeight / 3))}px`;
   }, [text]);
@@ -120,21 +127,21 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
     if (!(await detailsCheck.check(body))) return;
     setText("");
     typing(false);
-    const mentions = [...new Set(body.match(MENTION) ?? [])];
+    const replyId = replyTo?.getSender() !== undefined && replyTo.getSender() !== client.getUserId() ? [replyTo.getSender() as string] : [];
+    const payload = chatMessagePayload(body.startsWith("/me ") ? body.slice(4) : body, names, replyId);
     try {
       if (editing !== null) {
         await sendContent(client, room.roomId, {
           msgtype: "m.text",
           body: `* ${body}`,
-          "m.new_content": { msgtype: "m.text", body, "m.mentions": { user_ids: mentions } },
+          "m.new_content": { msgtype: "m.text", ...payload },
           "m.relates_to": { rel_type: "m.replace", event_id: editing.getId() },
           "m.mentions": {},
         });
       } else {
         const content: Record<string, unknown> = {
           msgtype: body.startsWith("/me ") ? "m.emote" : "m.text",
-          body: body.startsWith("/me ") ? body.slice(4) : body,
-          "m.mentions": { user_ids: [...mentions, ...(replyTo?.getSender() !== undefined && replyTo.getSender() !== client.getUserId() ? [replyTo.getSender() as string] : [])] },
+          ...payload,
         };
         const relation = relationFor(threadRoot, threadLatest, replyTo);
         if (relation !== null) content["m.relates_to"] = relation;
@@ -253,19 +260,21 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
               .catch((error: unknown) => toast.error(t("chat.share.failed"), error instanceof Error ? error.message : String(error), { help: "chat" }));
           }}
         />
-        <textarea
+        <MentionField
           ref={area}
           rows={1}
           value={text}
+          names={names}
           placeholder={recording !== null ? t("chat.composer.recording") : placeholder}
           aria-label={placeholder}
           disabled={recording !== null}
-          className="max-h-[33vh] min-h-9 flex-1 resize-none rounded-control border border-line bg-ground px-3 py-2 text-[14.5px] leading-snug outline-none placeholder:text-faint focus:border-accent"
-          onChange={(event) => {
-            setText(event.target.value);
-            typing(event.target.value !== "");
+          className="max-h-[33vh] min-h-9 flex-1 resize-none bg-ground text-[14.5px] leading-snug"
+          onChange={(next) => {
+            setText(next);
+            mentions.sync();
+            typing(next !== "");
           }}
-          onBlur={() => typing(false)}
+          onSelect={mentions.sync}
           onPaste={(event) => {
             const pasted = [...event.clipboardData.files];
             if (pasted.length > 0) {
@@ -273,7 +282,12 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
               void attach(pasted);
             }
           }}
+          onBlur={() => typing(false)}
           onKeyDown={(event) => {
+            if (mentions.onKeyDown(event)) {
+              event.preventDefault();
+              return;
+            }
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               void send();
@@ -283,6 +297,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             }
           }}
         />
+        {mentions.picker}
         {text.trim() === "" && editing === null ? (
           <Button variant="ghost" size="icon-sm"
            

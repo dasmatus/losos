@@ -118,6 +118,9 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
   });
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
+  // /cloud/api/ sits under the same **/api/** glob; LosOS Cloud is off in
+  // these checks unless a later route says otherwise.
+  await page.route('**/cloud/api/**', (route) => route.fulfill({ status: 404, body: 'no cloud' }));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/me', (route) => json(route, 200, me()));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
@@ -297,6 +300,134 @@ await check('a picture and a banner go through the crop dialog at their stored s
   await page.getByTestId('profile-picture-remove').click();
   await page.getByTestId('profile-card').locator('[data-slot=avatar] img').waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
+  await context.close();
+});
+
+function cloudEntry(name: string, extra: Partial<{ id: number; path: string; dir: boolean; size: number; mime: string }> = {}) {
+  return {
+    id: extra.id ?? 1,
+    path: extra.path ?? name,
+    name,
+    dir: extra.dir ?? false,
+    size: extra.size ?? 1200,
+    mtime: 1_700_000_000,
+    etag: 'v1',
+    mime: extra.mime ?? 'image/png',
+    favorite: false,
+  };
+}
+
+async function withCloud(
+  page: Page,
+  opts: { files?: ReturnType<typeof cloudEntry>[]; content?: Record<string, string | Buffer>; forbidden?: string[] } = {},
+) {
+  const files = opts.files ?? [cloudEntry('holiday.png')];
+  const forbidden = new Set(opts.forbidden ?? []);
+  await page.route('**/cloud/api/me', (route) =>
+    json(route, 200, { login: 'eva', name: 'Eva', email: '', used: 0, free: 1, product: 'losos' }),
+  );
+  await page.route('**/cloud/api/files**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.includes('/content')) {
+      const path = url.searchParams.get('path') ?? '';
+      if (forbidden.has(path)) return json(route, 403, { code: 'forbidden', error: 'no' });
+      const bytes = opts.content?.[path];
+      if (bytes === undefined) return route.fulfill({ status: 404, body: 'missing' });
+      const answer = typeof bytes === 'string' ? { path: bytes } : { body: bytes };
+      return route.fulfill({ status: 200, contentType: 'image/png', ...answer });
+    }
+    if (url.pathname.endsWith('/search')) {
+      const q = (url.searchParams.get('q') ?? '').toLowerCase();
+      return json(route, 200, { entries: files.filter((f) => !f.dir && f.name.toLowerCase().includes(q)) });
+    }
+    if (url.pathname.endsWith('/recent')) return json(route, 200, { entries: files.filter((f) => !f.dir) });
+    const path = url.searchParams.get('path') ?? '';
+    const entries = path === '' ? files : files.filter((f) => f.path.startsWith(`${path}/`) || f.path === path);
+    return json(route, 200, { folder: cloudEntry(path || 'Files', { dir: true, path, mime: '' }), entries });
+  });
+  await page.route('**/cloud/api/preview/**', async (route) => {
+    const png = opts.content?.[Object.keys(opts.content)[0] ?? ''];
+    if (png === undefined) return route.fulfill({ status: 404, body: 'no preview' });
+    const answer = typeof png === 'string' ? { path: png } : { body: png };
+    return route.fulfill({ status: 200, contentType: 'image/png', ...answer });
+  });
+}
+
+await check('LosOS Cloud is offered for a picture when the box runs it, and stays away otherwise', async () => {
+  const { page, context } = await open();
+  await page.getByTestId('profile-card').waitFor();
+  assert.equal(await page.getByTestId('profile-picture-cloud').count(), 0);
+  await context.close();
+});
+
+await check('a picture chosen from LosOS Cloud goes through the crop dialog and is saved', async () => {
+  const { page, context, sent, errors } = await open();
+  const file = await photo(page, 1600, 900);
+  await withCloud(page, {
+    files: [cloudEntry('holiday.png', { size: 2400 }), cloudEntry('Notes', { dir: true, path: 'Notes', mime: '' })],
+    content: { 'holiday.png': file },
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('profile-card').waitFor();
+  await page.getByTestId('profile-picture-cloud').click();
+  const picker = page.locator('[data-slot=cloud-picker]');
+  await picker.waitFor();
+  assert.match(await picker.locator('[id$=-title]').innerText(), /LosOS Cloud|Aus LosOS Cloud/);
+  await page.getByTestId('cloud-picker-tab-recent').click();
+  await picker.getByText('holiday.png').waitFor();
+  await page.getByTestId('cloud-picker-tab-browse').click();
+  await picker.locator('[data-entry="Notes"]').waitFor();
+  await picker.locator('[data-entry="holiday.png"]').click();
+  await picker.locator('[data-action=pick]').click();
+  await page.getByTestId('profile-crop-canvas').waitFor();
+  await page.locator('[data-testid="profile-crop-save"]:not([disabled])').waitFor();
+  await page.getByTestId('profile-crop-save').click();
+  await page.getByTestId('profile-crop-canvas').waitFor({ state: 'hidden' });
+  const picture = sent.find((s) => s.kind === 'picture');
+  assert.ok(picture !== undefined, 'the cropped PNG never left');
+  assert.equal(picture.type, 'image/png');
+  await page.getByTestId('profile-card').locator('[data-slot=avatar] img').waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('a Cloud photo that is too large or forbidden is refused in words, without the crop', async () => {
+  const { page, context, sent } = await open();
+  const file = await photo(page, 64, 64);
+  await withCloud(page, {
+    files: [
+      cloudEntry('huge.png', { size: 40 * 1024 * 1024, path: 'huge.png' }),
+      cloudEntry('secret.png', { id: 2, path: 'secret.png' }),
+    ],
+    content: { 'secret.png': file },
+    forbidden: ['secret.png'],
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('profile-banner-cloud').click();
+  const picker = page.locator('[data-slot=cloud-picker]');
+  await picker.locator('[data-entry="huge.png"]').click();
+  await picker.locator('[data-action=pick]').click();
+  await page.getByTestId('profile-error').waitFor();
+  assert.match(await page.getByTestId('profile-error').innerText(), /32 MB|32 MB|32 MiB|zu groß|príliš veľká/i);
+  assert.equal(await page.getByTestId('profile-crop-canvas').count(), 0);
+
+  await page.getByTestId('profile-banner-cloud').click();
+  await picker.locator('[data-entry="secret.png"]').click();
+  await picker.locator('[data-action=pick]').click();
+  await page.getByTestId('profile-error').waitFor();
+  assert.match(await page.getByTestId('profile-error').innerText(), /may not read|nemôžete čítať|nicht lesen/i);
+  assert.equal(sent.length, 0);
+  await context.close();
+});
+
+await check('the Cloud choice speaks German', async () => {
+  const { page, context } = await open();
+  const file = await photo(page, 64, 64);
+  await withCloud(page, { files: [cloudEntry('holiday.png')], content: { 'holiday.png': file } });
+  await page.evaluate(() => window.localStorage.setItem('losos-lang', 'de'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('profile-card').waitFor();
+  assert.equal(await page.getByTestId('profile-picture-cloud').innerText(), 'Aus LosOS Cloud wählen');
   await context.close();
 });
 
