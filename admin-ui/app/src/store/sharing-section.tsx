@@ -3,9 +3,10 @@
  * Tag/Assistant config sharing: pick an assistant, a skill or an area from
  * this box (GET /api/tag), then share it either through a private Git
  * repository of the owner's or as a signed link with an expiry
- * (POST /api/store/share, store/api.ts). A share someone handed over is read
- * back (GET /api/store/share/{token}), shown as a readable preview and only
- * then applied.
+ * (POST /api/store/share, store/api.ts). Creating and revoking a share is
+ * administrators-only, matching the backend. A share someone handed over is
+ * read back (GET /api/store/share/{token}), shown as a readable preview and
+ * only then applied; anyone signed in may do that.
  *
  * Shares are listed from GET /api/store/shares and revoked with
  * DELETE /api/store/share/{token}. When this box's configs cannot be read,
@@ -37,6 +38,7 @@ import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   getTag,
+  useMe,
   type TagView,
   type Visibility,
 } from "@/lib/api";
@@ -225,10 +227,12 @@ function isStoreShare(value: unknown): value is StoreShare {
 
 // ── Reading what was pasted ────────────────────────────────────────────────
 
-/** A token out of a share link: /share/<token>, or ?token=<token>. */
+/** A token out of a share link: /share/<token>, /api/store/share/<token>,
+ *  or ?token=<token>. Relative paths are read against a dummy origin so a
+ *  signed link the box hands back still names its token. */
 function tokenFromUrl(raw: string): string | null {
   try {
-    const url = new URL(raw);
+    const url = new URL(raw, "https://store.local");
     const segments = url.pathname.split("/").filter((segment) => segment !== "");
     const at = segments.lastIndexOf("share");
     const fromPath = at >= 0 ? segments[at + 1] : undefined;
@@ -265,7 +269,7 @@ function tokenFromInput(raw: string): { token: string } | { error: "empty" | "in
       return { error: "invalid" };
     }
   }
-  if (/^https?:\/\//i.test(text)) {
+  if (/^https?:\/\//i.test(text) || text.startsWith("/") || text.includes("/share/")) {
     const candidate = tokenFromUrl(text);
     return usableToken(candidate) ? { token: candidate } : { error: "invalid" };
   }
@@ -281,6 +285,8 @@ type ConfigState =
 
 export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
   const t = useT();
+  const me = useMe();
+  const admin = me?.admin === true;
   const configId = React.useId();
   const repoId = React.useId();
   const expiryId = React.useId();
@@ -434,7 +440,9 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
       </div>
       <p className="sr-only">{t("storeSharing.intro")}</p>
 
-      {/* ── Share a config ─────────────────────────────────────────────── */}
+      {/* ── Share a config: administrators only; anyone may still import. */}
+      {admin ? (
+        <>
       <GroupTitle hint={t("storeSharing.shareCaption")}>{t("storeSharing.shareTitle")}</GroupTitle>
       <Group data-testid="store-sharing-compose">
         {/* Kind, on the shared ToggleGroup primitive. */}
@@ -627,6 +635,12 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
         </StackRow>
       </Group>
       <GroupCaption>{t("storeSharing.shareCaption")}</GroupCaption>
+        </>
+      ) : (
+        <p className="mt-2 text-[12.5px] leading-snug text-muted" data-testid="store-sharing-admin-only">
+          {t("storeSharing.adminOnly")}
+        </p>
+      )}
 
       {/* ── What came back ─────────────────────────────────────────────── */}
       {created !== null && (
@@ -826,15 +840,17 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                         what={share.mode === "git" ? t("storeSharing.row.repo", { name: repoName(share.repoUrl ?? "") }) : t("storeSharing.created.link")}
                         disabled={disabled}
                       />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={disabled}
-                        onClick={() => void revoke(share)}
-                        data-testid="store-sharing-revoke"
-                      >
-                        {t("storeSharing.revoke")}
-                      </Button>
+                      {admin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => void revoke(share)}
+                          data-testid="store-sharing-revoke"
+                        >
+                          {t("storeSharing.revoke")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </StackRow>

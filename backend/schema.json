@@ -2129,18 +2129,18 @@
         "auth": true,
         "in": "storeInstallRequest",
         "out": "storeInstalled",
-        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in; an assistant target cannot take a service. Audited."
+        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in (403 otherwise); an assistant target cannot take a service. Audited."
       },
       "DELETE /api/store/installed/{id}": {
         "auth": true,
         "out": "storeRemoval",
-        "note": "Removes one installation record from the aggregate and deletes its per-item file. 404 for an id that is not installed. Audited."
+        "note": "Removes one installation record from the aggregate and deletes its per-item file. Removing a service needs an administrator even though the route is signed-in, matching install (403 otherwise). 404 for an id that is not installed. Audited."
       },
       "POST /api/store/share": {
         "auth": true,
         "in": "storeShareRequest",
         "out": "storeShare",
-        "note": "Shares a catalog entry or a config from this box. git mode stores a private repository address (never fetched); link mode makes a signed link and refuses values, which would travel with it. expiresAt is RFC 3339 or null. Audited."
+        "note": "Shares a catalog entry or a config from this box. Administrator only: a share is recorded on the box. git mode stores a private repository address (never fetched); link mode makes a signed link and refuses values, which would travel with it. expiresAt is RFC 3339 or null. 403 for anyone else. Audited."
       },
       "GET /api/store/share/{token}": {
         "auth": true,
@@ -2155,7 +2155,7 @@
       "DELETE /api/store/share/{token}": {
         "auth": true,
         "out": "storeRemoval",
-        "note": "Removes one share from the aggregate. 404 for an unknown token. Audited."
+        "note": "Removes one share from the aggregate. Administrator only, matching POST /api/store/share. 403 for anyone else; 404 for an unknown token. Audited."
       },
       "GET /api/apps/search": {
         "auth": true,

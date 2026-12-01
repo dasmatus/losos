@@ -2,7 +2,7 @@
  *
  * Data comes from the real /api/store/* routes (store/api.ts). Install and
  * remove update the installed list without a reload. System-service
- * installs stay administrators-only, matching the backend.
+ * installs and removals stay administrators-only, matching the backend.
  */
 
 import * as React from "react";
@@ -347,6 +347,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
           records={installedItems.filter((record) => matchesInstalled(record, needle))}
           busyId={busyId}
           disabled={disabled}
+          admin={admin}
           onRemove={(record) => void remove(record)}
         />
       )}
@@ -581,11 +582,13 @@ function InstalledList({
   records,
   busyId,
   disabled,
+  admin,
   onRemove,
 }: {
   records: readonly StoreInstalled[];
   busyId: string | null;
   disabled: boolean;
+  admin: boolean;
   onRemove: (record: StoreInstalled) => void;
 }) {
   const t = useT();
@@ -594,31 +597,36 @@ function InstalledList({
   }
   return (
     <ul className="mt-4 flex flex-col gap-1" data-testid="store-installed-list">
-      {records.map((record) => (
-        <li
-          key={record.id}
-          data-testid={record.kind === "service" ? "store-service-installed" : "store-mcp-installed"}
-          data-item-id={record.itemId}
-          data-install-id={record.id}
-          data-kind={record.kind}
-          className="flex min-h-12 items-center justify-between gap-3 rounded-control px-2 py-1.5"
-        >
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-ink">{record.name}</p>
-            <p className="truncate text-[12.5px] text-muted">{record.publisher}</p>
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled || busyId === record.id}
-            onClick={() => onRemove(record)}
-            data-testid="store-mcps-remove"
+      {records.map((record) => {
+        const canRemove = admin || record.kind !== "service";
+        return (
+          <li
+            key={record.id}
+            data-testid={record.kind === "service" ? "store-service-installed" : "store-mcp-installed"}
+            data-item-id={record.itemId}
+            data-install-id={record.id}
+            data-kind={record.kind}
+            className="flex min-h-12 items-center justify-between gap-3 rounded-control px-2 py-1.5"
           >
-            {busyId === record.id && <Spinner size={12} label={t("store.removing")} />}
-            {t("store.remove")}
-          </Button>
-        </li>
-      ))}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-ink">{record.name}</p>
+              <p className="truncate text-[12.5px] text-muted">{record.publisher}</p>
+            </div>
+            {canRemove && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={disabled || busyId === record.id}
+                onClick={() => onRemove(record)}
+                data-testid={record.kind === "service" ? "store-service-remove" : "store-mcps-remove"}
+              >
+                {busyId === record.id && <Spinner size={12} label={t("store.removing")} />}
+                {t("store.remove")}
+              </Button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
