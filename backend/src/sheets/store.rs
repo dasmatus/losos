@@ -542,11 +542,18 @@ impl Store {
                         continue;
                     };
                     if !cells.contains_key(&field.column) {
-                        cells.insert(field.column.clone(), json!({ "raw": Value::Null, "value": Value::Null }));
+                        cells.insert(
+                            field.column.clone(),
+                            json!({ "raw": Value::Null, "value": Value::Null }),
+                        );
                     }
-                    if let Some(cell) = cells.get_mut(&field.column).and_then(Value::as_object_mut) {
+                    if let Some(cell) = cells.get_mut(&field.column).and_then(Value::as_object_mut)
+                    {
                         if r == at_row && c == at_col {
-                            cell.insert("merge".to_string(), json!({ "rowspan": height, "colspan": width }));
+                            cell.insert(
+                                "merge".to_string(),
+                                json!({ "rowspan": height, "colspan": width }),
+                            );
                         } else {
                             cell.insert("merge".to_string(), json!({ "hidden": true }));
                         }
@@ -663,7 +670,9 @@ impl Store {
                     }
                 }
                 "fontSize" => {
-                    let size = entry.as_u64().ok_or_else(|| "font size must be a number".to_string())?;
+                    let size = entry
+                        .as_u64()
+                        .ok_or_else(|| "font size must be a number".to_string())?;
                     if !(8..=24).contains(&size) {
                         return Err("font size must be between 8 and 24".to_string());
                     }
@@ -759,7 +768,13 @@ impl Store {
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(&format!("DROP TABLE \"{t}\""), [])
             .map_err(|e| e.to_string())?;
-        for table_name in ["fields", "mdx_docs", "cell_styles", "cell_merges", "cell_charts"] {
+        for table_name in [
+            "fields",
+            "mdx_docs",
+            "cell_styles",
+            "cell_merges",
+            "cell_charts",
+        ] {
             tx.execute(
                 &format!("DELETE FROM {table_name} WHERE sheet = ?1"),
                 params![sheet],
@@ -913,17 +928,29 @@ impl Store {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
             })
             .map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     /// Merges a rectangle into its anchor cell. A merge is refused, rather
     /// than applied, if any covered cell holds a value or a style: a
     /// spreadsheet may never silently drop someone's data to look tidy.
-    pub fn set_merge(&mut self, sheet: &str, row: u64, field_id: &str, rowspan: u64, colspan: u64) -> Result<Value, String> {
+    pub fn set_merge(
+        &mut self,
+        sheet: &str,
+        row: u64,
+        field_id: &str,
+        rowspan: u64,
+        colspan: u64,
+    ) -> Result<Value, String> {
         let t = table(sheet)?;
         self.sheet_exists(sheet)?;
         id_ok(field_id)?;
-        if row == 0 || row > 1_000_000 || !(1..=20).contains(&rowspan) || !(1..=20).contains(&colspan) {
+        if row == 0
+            || row > 1_000_000
+            || !(1..=20).contains(&rowspan)
+            || !(1..=20).contains(&colspan)
+        {
             return Err("the merge is out of range".to_string());
         }
         if rowspan == 1 && colspan == 1 {
@@ -957,7 +984,14 @@ impl Store {
                 let field = &fields[c];
                 let stored: Option<Sql> = self
                     .conn
-                    .query_row(&format!("SELECT \"{}\" FROM \"{t}\" WHERE \"_row\" = ?1", field.column), params![r as i64], |x| x.get(0))
+                    .query_row(
+                        &format!(
+                            "SELECT \"{}\" FROM \"{t}\" WHERE \"_row\" = ?1",
+                            field.column
+                        ),
+                        params![r as i64],
+                        |x| x.get(0),
+                    )
                     .optional()
                     .map_err(|e| e.to_string())?;
                 if stored.is_some_and(|v| !matches!(v, Sql::Null)) {
@@ -983,7 +1017,9 @@ impl Store {
                 params![sheet, row as i64, field_id, rowspan as i64, colspan as i64],
             )
             .map_err(|e| e.to_string())?;
-        Ok(json!({ "ok": true, "row": row, "field": field_id, "rowspan": rowspan, "colspan": colspan }))
+        Ok(
+            json!({ "ok": true, "row": row, "field": field_id, "rowspan": rowspan, "colspan": colspan }),
+        )
     }
 
     pub fn clear_merge(&mut self, sheet: &str, row: u64, field_id: &str) -> Result<Value, String> {
@@ -1017,8 +1053,7 @@ impl Store {
         let mut out = Vec::new();
         for entry in entries {
             let (id, stored) = entry.map_err(|e| e.to_string())?;
-            let mut definition: Value =
-                serde_json::from_str(&stored).map_err(|e| e.to_string())?;
+            let mut definition: Value = serde_json::from_str(&stored).map_err(|e| e.to_string())?;
             let object = definition
                 .as_object_mut()
                 .ok_or_else(|| "bad chart definition".to_string())?;
@@ -1148,7 +1183,9 @@ impl Store {
         }
         let highest: Option<i64> = self
             .conn
-            .query_row(&format!("SELECT MAX(\"_row\") FROM \"{t}\""), [], |r| r.get(0))
+            .query_row(&format!("SELECT MAX(\"_row\") FROM \"{t}\""), [], |r| {
+                r.get(0)
+            })
             .map_err(|e| e.to_string())?;
         if insert && highest.unwrap_or(0) >= 1_000_000 {
             return Err("too many rows".to_string());
@@ -1254,14 +1291,22 @@ impl Store {
                 continue;
             };
             let next_start = if insert {
-                if start >= row { start + 1 } else { start }
+                if start >= row {
+                    start + 1
+                } else {
+                    start
+                }
             } else if start > row {
                 start - 1
             } else {
                 start
             };
             let next_end = if insert {
-                if end >= row { end + 1 } else { end }
+                if end >= row {
+                    end + 1
+                } else {
+                    end
+                }
             } else if end > row {
                 end - 1
             } else {
