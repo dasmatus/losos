@@ -904,9 +904,15 @@ fn unsloth_turn(
         json!({ "role": "system", "content": system }),
         json!({ "role": "user", "content": prompt }),
     ];
-    tool_loop(say, MAX_TOOL_ROUNDS, &tools, messages, ctx, &registry, |messages, tools, say| {
-        unsloth.chat_messages(messages.to_vec(), tools, say)
-    })
+    tool_loop(
+        say,
+        MAX_TOOL_ROUNDS,
+        &tools,
+        messages,
+        ctx,
+        &registry,
+        |messages, tools, say| unsloth.chat_messages(messages.to_vec(), tools, say),
+    )
 }
 
 /// Whether this function may be advertised to this assistant. The box's
@@ -924,9 +930,9 @@ fn offered_allowed(tool: &Value, ctx: &Dispatch<'_>) -> bool {
         return true;
     };
     ctx.clearance != Visibility::Public
-        && ctx.assistant.is_some_and(|a| {
-            a.enabled && a.mcps.iter().any(|named| named == &slug)
-        })
+        && ctx
+            .assistant
+            .is_some_and(|a| a.enabled && a.mcps.iter().any(|named| named == &slug))
 }
 
 /// The bounded tool round-trip, with a pluggable chat so a test can be a

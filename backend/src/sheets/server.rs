@@ -479,7 +479,12 @@ async fn set_merge(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let MergeInput { row, field, rowspan, colspan } = body.into_inner();
+    let MergeInput {
+        row,
+        field,
+        rowspan,
+        colspan,
+    } = body.into_inner();
     answer(move || {
         let mut store = Store::open(&dir, &id)?;
         store.set_merge(&sheet, row, &field, rowspan, colspan)

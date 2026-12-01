@@ -461,7 +461,9 @@ pub fn openai_function(slug: &str, tool: &Value) -> Option<Value> {
         return None;
     }
     let description = crate::tag::mcps::clean_string(
-        tool.get("description").and_then(Value::as_str).unwrap_or(""),
+        tool.get("description")
+            .and_then(Value::as_str)
+            .unwrap_or(""),
         1_000,
     );
     let description = if description.trim().is_empty() {
