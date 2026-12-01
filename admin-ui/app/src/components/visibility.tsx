@@ -60,18 +60,21 @@ export function VisibilityField({
   onChange,
   disabled = false,
   hints,
+  label,
 }: {
   value: Visibility;
   onChange: (v: Visibility) => void;
   disabled?: boolean;
   /** Per-feature explanation; missing values fall back to Git's wording. */
   hints?: Partial<Record<Visibility, MessageKey>>;
+  /** Defaults to Git's "Who can see it"; Tag asks what the bot may read. */
+  label?: MessageKey;
 }) {
   const t = useT();
   const id = React.useId();
   return (
     <Field>
-      <FieldLabel id={`${id}-label`}>{t("git.visibility.label")}</FieldLabel>
+      <FieldLabel id={`${id}-label`}>{t(label ?? "git.visibility.label")}</FieldLabel>
       <ToggleGroup variant="outline" value={value} onValueChange={(v) => onChange(v as Visibility)} aria-labelledby={`${id}-label`} data-visibility-field>
         {VISIBILITIES.map((v) => (
           <ToggleGroupItem key={v} value={v} disabled={disabled}>

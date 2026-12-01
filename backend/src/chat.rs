@@ -452,6 +452,14 @@ impl Chat {
         Ok(user_id)
     }
 
+    /// Mint (or refresh the display name of) a LosOS Tag assistant's
+    /// Matrix user. Create/edit of a bot calls this so the room list
+    /// shows the friendly name before the first reply.
+    pub fn ensure_agent(&self, localpart: &str, display: &str) -> Result<String, ChatError> {
+        let token = self.inner()?.as_token()?;
+        self.account(&token, localpart, display)
+    }
+
     /// `GET /api/chat/people`: everyone on the box who can use chat, each
     /// with an account made, so a person can be found and invited before
     /// they ever opened chat. The homeserver's own directory lists only

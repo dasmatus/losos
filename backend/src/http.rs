@@ -3692,7 +3692,7 @@ impl TagPost {
             .find(|a| a.slug == slug)
             .map(|a| a.display.clone())
             .unwrap_or_else(|| slug.to_string());
-        (slug.to_string(), display)
+        (crate::tag::matrix_localpart(slug), display)
     }
 
     fn line(&self, assistant: &str, step: &str) -> String {
@@ -5454,8 +5454,18 @@ async fn post_tag_assistant(
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an assistant: {e}")),
         };
-        match api.tag.put_assistant(&person, admin, next) {
-            Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
+        match api.tag.put_assistant(&person, admin, next.clone()) {
+            Ok(()) => {
+                let localpart = crate::tag::matrix_localpart(&next.slug);
+                if let Err(e) = api.chat.ensure_agent(&localpart, &next.display) {
+                    tracing::warn!(
+                        error = %e,
+                        slug = %next.slug,
+                        "could not mint the assistant's Matrix user"
+                    );
+                }
+                HttpResponse::Ok().json(serde_json::json!({ "ok": true }))
+            }
             Err(e) => err(StatusCode::BAD_REQUEST, &e),
         }
     })

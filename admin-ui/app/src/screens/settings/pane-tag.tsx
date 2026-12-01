@@ -231,6 +231,7 @@ function ClearanceSection({ view, locked, save }: { view: TagView; locked: boole
           value={view.clearance}
           disabled={locked}
           hints={TAG_VISIBILITY_HINTS}
+          label="tag.visibility.label"
           onChange={(next) => void save(() => putTagClearance(next))}
         />
       </StackRow>

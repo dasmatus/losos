@@ -25,7 +25,7 @@ export function OfficePage() {
     if (window.history.state?.idx > 0) navigate(-1);
     else navigate("/files");
   }, [navigate]);
-  const onImported = React.useCallback((id: string) => navigate(`/cloud/office/${id}`), [navigate]);
+  const onImported = React.useCallback((id: string) => navigate(`/office/${id}`), [navigate]);
 
   const [entry, setEntry] = React.useState<{ id: string; entry: Entry | null } | null>(null);
   React.useEffect(() => {
