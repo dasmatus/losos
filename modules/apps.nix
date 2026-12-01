@@ -938,7 +938,7 @@ in
       lososInternal.apps = {
         quadletGenerator = quadletServiceFile;
         quadletService = quadletService "notshared";
-        traefikDir = traefikDir;
+        inherit traefikDir;
       };
     }
 

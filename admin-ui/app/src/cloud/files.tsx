@@ -258,7 +258,6 @@ export function FilesView() {
           type="file"
           multiple
           hidden
-          // @ts-expect-error: not in React's types, in every browser.
           webkitdirectory=""
           onChange={(event) => {
             const files = [...(event.target.files ?? [])].map((file) => ({ file, relative: file.webkitRelativePath || file.name }));
