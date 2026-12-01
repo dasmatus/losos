@@ -136,7 +136,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const skillItems = skills.state === "ready" ? skills.items.filter((item) => matchesQuery(item, needle)) : [];
 
   const setView = (next: string): void => {
-    const parsed = parseStoreView(next);
+    const parsed = parseStoreView(next === "" ? "all" : next);
     if (parsed === "all") setParams({}, { replace: true });
     else setParams({ view: parsed }, { replace: true });
   };
@@ -162,7 +162,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const recommended = recommend(mcpItems, serviceItems, installedItems);
 
   return (
-    <PaneSection data-testid="store-shelf">
+    <PaneSection data-testid="store-shelf" data-store-view={view}>
       <header className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("shell.nav.apps")}</h1>
         <p className="text-[12.5px] text-muted" data-testid="store-connected-count">

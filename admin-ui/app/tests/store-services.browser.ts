@@ -238,26 +238,34 @@ await check("admin: sidebar and pills switch service categories", async () => {
 
   const pills = page.getByTestId("store-pills");
   assert.equal(await pills.getAttribute("role"), "radiogroup");
-  assert.ok(((await pills.getAttribute("aria-label")) ?? "").length > 0);
+  assert.ok(((await pills.getAttribute("aria-label")) ?? "").length > 0, "pills are named");
 
   await page.locator('a[href="/apps?view=media"]').first().click();
   await page.waitForURL(/view=media/);
+  await page.locator('[data-store-view="media"]').waitFor();
+  await serviceRows(page).filter({ hasText: "Jellyfin" }).waitFor();
   assert.equal(await serviceRows(page).count(), 1, "media filters");
-  assert.ok((await textOf(serviceRows(page).first())).includes("Jellyfin"));
+  assert.ok((await textOf(serviceRows(page).first())).includes("Jellyfin"), "media row is Jellyfin");
 
   await page.locator('a[href="/apps?view=files"]').first().click();
   await page.waitForURL(/view=files/);
+  await page.locator('[data-store-view="files"]').waitFor();
+  await serviceRows(page).filter({ hasText: "Nextcloud" }).waitFor();
   assert.equal(await serviceRows(page).count(), 1, "files filters");
-  assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"));
+  assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"), "files row is Nextcloud");
 
   await pills.locator('[data-view="automation"]').click();
   await page.waitForURL(/view=automation/);
+  await page.locator('[data-store-view="automation"]').waitFor();
+  await serviceRows(page).filter({ hasText: "Home Assistant" }).waitFor();
   assert.equal(await serviceRows(page).count(), 1, "automation filters");
   assert.ok(
     (await textOf(serviceRows(page).first())).includes("Home Assistant"),
+    "automation row is Home Assistant",
   );
 
   await pills.locator('[data-view="all"]').click();
+  await page.locator('[data-store-view="all"]').waitFor();
   await waitForServices(page);
   assert.ok((await serviceRows(page).count()) >= 3, "all restores");
   await clean(page);

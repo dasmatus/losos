@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
@@ -36,13 +37,6 @@ import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
 import { BoxStatus, boxStatusTip, useBoxStatusLine } from "@/components/box-status";
@@ -418,6 +412,10 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
+  const [railFlyout, setRailFlyout] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!rail) setRailFlyout(null);
+  }, [rail]);
   const me = useMe();
   const folder = useOfficeFolderState();
   /* Until GET /api/me and the Office folder have answered, the entries
@@ -556,6 +554,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         )}
 
         <SidebarContent>
+          <RailFlyoutOpen.Provider value={{ id: railFlyout, setId: setRailFlyout }}>
           <SidebarMenu>
             {tree.map((entry) => (
               <TopEntry
@@ -569,6 +568,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
               />
             ))}
           </SidebarMenu>
+          </RailFlyoutOpen.Provider>
           {/* Signed out there is nothing to show; the box keeps the list,
               and a box that did not send one (an older build) gets none. */}
           {(pins.status === "ready" || pins.pins.length > 0) && heldBy().length === 0 && (
@@ -747,6 +747,11 @@ function railDestinations(
   ];
 }
 
+const RailFlyoutOpen = React.createContext<{
+  id: string | null;
+  setId: (id: string | null) => void;
+}>({ id: null, setId: () => {} });
+
 function RailFlyout({
   label,
   icon,
@@ -762,45 +767,82 @@ function RailFlyout({
 }) {
   const t = useT();
   const go = useSiteGo();
+  const flyout = React.useContext(RailFlyoutOpen);
+  const flyoutRef = React.useRef(flyout);
+  flyoutRef.current = flyout;
+  const trigger = React.useRef<HTMLDivElement>(null);
+  const hideTimer = React.useRef<number>(0);
+  const open = flyout.id === testId;
+  const [box, setBox] = React.useState<DOMRect | null>(null);
+
+  const show = (): void => {
+    window.clearTimeout(hideTimer.current);
+    flyout.setId(testId);
+  };
+  const hideSoon = (): void => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      if (flyoutRef.current.id === testId) flyoutRef.current.setId(null);
+    }, 120);
+  };
+
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    setBox(trigger.current?.getBoundingClientRect() ?? null);
+  }, [open]);
+  React.useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") flyout.setId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, flyout]);
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        openOnHover
-        delay={80}
-        closeDelay={150}
-        render={
-          <SidebarMenuButton
-            isActive={active}
-            aria-haspopup="menu"
-            aria-label={label}
-            data-testid={testId}
-          />
-        }
-      >
+    <div ref={trigger} onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show}>
+      <SidebarMenuButton isActive={active} aria-haspopup="menu" aria-expanded={open} aria-label={label} data-testid={testId}>
         <Glyph icon={icon} active={active} />
         <span className="sr-only">{label}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="right"
-        align="start"
-        sideOffset={8}
-        className="max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto"
-        data-testid={`${testId}-menu`}
-      >
-        <DropdownMenuLabel>{t("shell.nav.subEntries", { name: label })}</DropdownMenuLabel>
-        {destinations.map((destination) => (
-          <DropdownMenuItem
-            key={destination.key}
-            onClick={() => go(destination.to)}
-            data-view={destination.view}
-            data-href={destination.to}
+      </SidebarMenuButton>
+      {open &&
+        box !== null &&
+        createPortal(
+          <div
+            role="menu"
+            aria-label={t("shell.nav.subEntries", { name: label })}
+            data-testid={`${testId}-menu`}
+            data-slot="dropdown-menu-content"
+            className="fixed z-50 max-h-[min(28rem,calc(100vh-2rem))] min-w-[12rem] overflow-y-auto rounded-card border border-line bg-surface p-1 text-[13px] text-ink shadow-pop outline-none"
+            style={{ left: box.right + 8, top: Math.max(8, Math.min(box.top, window.innerHeight - 16)) }}
+            onMouseEnter={show}
+            onMouseLeave={hideSoon}
           >
-            <Glyph icon={destination.icon} />
-            {destination.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-muted uppercase">
+              {t("shell.nav.subEntries", { name: label })}
+            </div>
+            {destinations.map((destination) => (
+              <button
+                key={destination.key}
+                type="button"
+                role="menuitem"
+                className="flex w-full cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-left outline-none select-none hover:bg-sunk"
+                data-view={destination.view}
+                data-href={destination.to}
+                onClick={() => {
+                  flyout.setId(null);
+                  go(destination.to);
+                }}
+              >
+                <Glyph icon={destination.icon} />
+                {destination.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }
 

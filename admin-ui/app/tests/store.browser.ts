@@ -202,6 +202,8 @@ await check('categories live in the sidebar under Apps', async () => {
   assert.ok((await mcp.count()) >= 1, 'MCP sidebar entry');
   await mcp.first().click();
   await page.waitForURL(/view=mcp/);
+  await page.locator('[data-store-view="mcp"]').waitFor();
+  assert.equal(await page.getByTestId('store-shelf').getAttribute('data-store-view'), 'mcp', 'shelf is the MCP view');
   assert.equal(await page.getByTestId('store-mcps-section').count(), 1, 'MCP view');
   assert.equal(await page.getByTestId('store-services-section').count(), 0, 'services hidden on MCP view');
   assert.equal(await page.getByTestId('your-apps').count(), 0, 'Your apps stays on All');
@@ -268,15 +270,14 @@ await check('compact rail: Mesh, Settings and Cloud each open a flyout of their 
   assert.ok((await meshMenu.innerText()).includes('Market'), 'Market in Mesh flyout');
   assert.equal(await meshMenu.locator('[data-href="/machines"]').count(), 1, 'Machines in Mesh flyout');
   assert.equal(await meshMenu.locator('[data-href="/settings/market"]').count(), 1, 'Market destination');
-  await page.keyboard.press('Escape');
 
   const settings = page.getByTestId('sidebar-flyout-settings');
   await settings.hover();
   const settingsMenu = page.getByTestId('sidebar-flyout-settings-menu');
   await settingsMenu.waitFor();
+  assert.equal(await meshMenu.count(), 0, 'Mesh flyout closed when Settings opened');
   assert.ok((await settingsMenu.innerText()).includes('Network'), 'Network in Settings flyout');
   assert.equal(await settingsMenu.locator('[data-href="/settings/network"]').count(), 1, 'Network destination');
-  await page.keyboard.press('Escape');
 
   const cloud = page.getByTestId('sidebar-flyout-cloud');
   await cloud.waitFor();
