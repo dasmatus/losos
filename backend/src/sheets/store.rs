@@ -977,11 +977,15 @@ impl Store {
             }
         }
         for r in row..row + rowspan {
-            for c in column..column + colspan as usize {
+            for (c, field) in fields
+                .iter()
+                .enumerate()
+                .skip(column)
+                .take(colspan as usize)
+            {
                 if r == row && c == column {
                     continue;
                 }
-                let field = &fields[c];
                 let stored: Option<Sql> = self
                     .conn
                     .query_row(

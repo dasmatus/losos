@@ -375,10 +375,8 @@ pub fn validate_values(v: &Value) -> Result<Value, Invalid> {
                     walk(item, depth + 1)?;
                 }
             }
-            Value::String(s) => {
-                if s.chars().count() > 4096 || s.chars().any(char::is_control) {
-                    return Err(Invalid("a setting holds a string that is too long".into()));
-                }
+            Value::String(s) if s.chars().count() > 4096 || s.chars().any(char::is_control) => {
+                return Err(Invalid("a setting holds a string that is too long".into()));
             }
             _ => {}
         }
@@ -573,13 +571,6 @@ fn http_only(raw: &str, max: usize) -> Option<String> {
         return None;
     }
     Some(s)
-}
-
-fn value_array<'a>(obj: &'a Value, key: &str) -> Vec<&'a str> {
-    obj.get(key)
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default()
 }
 
 fn id_for(prefix: &str, raw: &str) -> String {
@@ -1644,7 +1635,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
             Forbidden("only an administrator can install a service on this box".into()).into(),
         );
     }
-    let item = find_item(l, &request.item_id).map_err(|e| anyhow::Error::new(e))?;
+    let item = find_item(l, &request.item_id).map_err(anyhow::Error::new)?;
     if request.target == InstallTarget::Assistant && item.kind == StoreKind::Service {
         return Err(
             Invalid("a service is installed on the box, not in one assistant".into()).into(),
@@ -1683,7 +1674,7 @@ pub fn cmd_remove<L: Losos + ?Sized>(
     id: &str,
     admin: bool,
 ) -> anyhow::Result<StoreRemoval> {
-    let id = validate_id(id).map_err(|e| anyhow::Error::new(e))?;
+    let id = validate_id(id).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.installed.iter().position(|r| r.id == id) else {
         return Err(Missing("no installed item has that id".into()).into());
@@ -1788,7 +1779,7 @@ pub fn shares<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<StoreShareList> {
 /// `GET /api/store/share/{token}`. The token is the whole check; it is 192
 /// bits from the system random source and never a name someone can guess.
 pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<StoreShare> {
-    let token = validate_id(token).map_err(|e| anyhow::Error::new(e))?;
+    let token = validate_id(token).map_err(anyhow::Error::new)?;
     let now = l.now();
     l.load_store()?
         .shares
@@ -1820,7 +1811,7 @@ pub fn remove_share<L: Losos + ?Sized>(
             Forbidden("only an administrator can revoke a store share on this box".into()).into(),
         );
     }
-    let token = validate_id(token).map_err(|e| anyhow::Error::new(e))?;
+    let token = validate_id(token).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.shares.iter().position(|s| s.token == token) else {
         return Err(Missing("no share has that token".into()).into());
