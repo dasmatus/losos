@@ -9,7 +9,7 @@ import {
 import { PersonAvatar } from "@/components/person";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { usePeople, type Mention, type MentionKind } from "@/lib/mentions";
-import { routeIn, useSiteBase } from "@/lib/site";
+import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /* One @ tag as a chip: a face for a person, a file-type glyph for a
@@ -76,10 +76,11 @@ export function MentionChip({
   if (!interactive || to === undefined || to === "") {
     return <span {...props}>{inner}</span>;
   }
-  const route = routeIn(base, to);
+  const { path, search, hash } = hrefParts(to);
+  const route = routeIn(base, path);
   if (route !== null) {
     return (
-      <Link {...props} to={route} onMouseDown={(event) => event.preventDefault()}>
+      <Link {...props} to={{ pathname: route, search, hash }} onMouseDown={(event) => event.preventDefault()}>
         {inner}
       </Link>
     );

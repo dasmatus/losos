@@ -39,7 +39,7 @@ import {
   useRemote,
   type Remote,
 } from "./sources";
-import { routeIn, useSiteBase } from "@/lib/site";
+import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
@@ -570,10 +570,11 @@ function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavi
       }
       // `/git` is folded into this document (lib/site.tsx routeIn): a
       // LosOS Git address navigates in-app; anything else still loads.
-      const route = routeIn(base, target.href);
+      const { path, search, hash } = hrefParts(target.href);
+      const route = routeIn(base, path);
       if (route === null) window.location.assign(target.href);
-      else if (base === "" && route === target.href && !isGitAddress(route)) window.location.assign(target.href);
-      else navigate(route);
+      else if (base === "" && route === path && !isGitAddress(path)) window.location.assign(target.href);
+      else navigate({ pathname: route, search, hash });
       return;
     }
     case "run":
