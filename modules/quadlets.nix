@@ -70,6 +70,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -924,8 +925,10 @@ in
 
     # The store reuses apps.nix's generator. A configuration that imports
     # this module on its own (nix/tests/quadlets.nix) has no generator and
-    # simply runs no store quadlets.
-    (lib.mkIf (storeCfg.enable && config.lososInternal.apps ? quadletGenerator) {
+    # simply runs no store quadlets. `? quadletGenerator` is not enough:
+    # config carries every declared sub-option whether or not it has a
+    # value, and reading one that was never defined throws.
+    (lib.mkIf (storeCfg.enable && (options.lososInternal.apps.quadletGenerator.isDefined or false)) {
       virtualisation.podman.enable = true;
 
       lososInternal.store.syncScript = storeSync;

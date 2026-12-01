@@ -1147,6 +1147,35 @@ await check('a wide screen has no bottom bar', async () => {
   await page.close();
 });
 
+/* The Apple bar is chosen by platform, not by size. On a large iPad or a
+ * wide Safari window the sidebar is already there, so the bar must not sit
+ * on top of it; on a phone the same platform still gets its bar. */
+const forceApple = () => {
+  (globalThis as { __LOSOS_FORCE_PLATFORM__?: string }).__LOSOS_FORCE_PLATFORM__ = 'ios';
+};
+
+await check('a large Apple screen has the sidebar and no bottom bar', async () => {
+  // iPad Pro 12.9", landscape: the platform is iOS, the viewport is desktop.
+  const { page } = await open({ path: '/storage', stored: true, viewport: { width: 1366, height: 1024 }, init: [forceApple] });
+  await nav(page).waitFor();
+  assert.equal(await bottomBar(page).count(), 0, 'the Apple bottom bar covers the sidebar page');
+  assert.equal(await page.locator('.apple-bottom-nav').count(), 0);
+  assert.equal(await page.locator('.losos-shell').evaluate((el) => getComputedStyle(el).paddingBottom), '0px');
+  await page.close();
+});
+
+await check('a narrow Apple screen keeps its bottom bar', async () => {
+  const { page } = await open({ path: '/', stored: true, viewport: { width: 390, height: 844 }, init: [forceApple] });
+  const bar = bottomBar(page);
+  await bar.waitFor();
+  assert.equal(await page.locator('.apple-bottom-nav [data-slot="bottom-nav"]').count(), 1, 'the phone did not get the Apple bar');
+  assert.equal(await nav(page).count(), 0, 'the sidebar is still on the phone');
+  // More still raises the whole sidebar as a sheet.
+  await bar.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog', { name: 'Sections' }).waitFor();
+  await page.close();
+});
+
 for (const { name, now, file, tip } of [
   { name: 'a live salmon', now: new Date(2026, 9, 8, 12), file: 'losos', tip: 'The logo is a live coho salmon' },
   { name: 'on Halloween, the plate of salmon', now: new Date(2026, 9, 31, 12), file: 'losos-halloween', tip: 'For Halloween, the logo is a plate of it' },

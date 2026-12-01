@@ -9,8 +9,10 @@
  * Everything the existing bar does is preserved: the same tabs and icons,
  * the More button that raises the sidebar sheet, the wizard-preview portal
  * through `BottomNavHost`, `data-slot="bottom-nav"`, safe-area padding and
- * the `--bottom-nav` shell pad. Drawn only on phone-sized viewports by the
- * caller. No inline `style`: the vendored glass uses CSSOM (`setCssVar`).
+ * the `--bottom-nav` shell pad. The platform picks this bar; the viewport
+ * decides whether there is one at all, so it draws only on phone-sized
+ * viewports, just like `bottom-nav.tsx`. No inline `style`: the vendored glass
+ * uses CSSOM (`setCssVar`).
  */
 
 import * as React from "react";
@@ -93,7 +95,7 @@ function AppleTab({
 export function AppleBottomNav({ label, tabs }: { label: string; tabs: readonly BottomNavTab[] }) {
   const t = useT();
   const host = React.useContext(BottomNavHost);
-  const { openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
 
   const activeKey = tabs.find((tab) => tab.active)?.key;
   const [selected, setSelected] = React.useState<string | undefined>(activeKey);
@@ -104,6 +106,12 @@ export function AppleBottomNav({ label, tabs }: { label: string; tabs: readonly 
   // More is lit while its sheet is up, and while the page is one the tabs do
   // not name. (Same rule as the existing bar.)
   const moreActive = openMobile || !tabs.some((tab) => tab.active);
+
+  // A large iPad or Safari window is an Apple platform, but it has the
+  // sidebar already: the bar belongs only where the sidebar is a sheet. This
+  // is the same gate bottom-nav.tsx applies, so neither bar can cover a
+  // desktop page just because of the platform.
+  if (!isMobile) return null;
 
   return createPortal(
     <LiquidGlassProvider
