@@ -512,6 +512,34 @@ await check('Git lives in the main sidebar; the repository keeps in-page tabs, n
   await page.close();
 });
 
+await check('on a repository only Repositories is the filled current item, not Git as well', async () => {
+  const { page, settle } = await open('/notshared/notes');
+  const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
+  const git = sections.getByRole('link', { name: 'Git', exact: true });
+  const repos = sections.getByRole('link', { name: 'Repositories' });
+  await repos.waitFor();
+  assert.equal(await git.getAttribute('aria-current'), null, 'Git parent is not the current page');
+  assert.equal(await repos.getAttribute('aria-current'), 'page', 'Repositories marks the repository');
+  assert.notEqual(await git.getAttribute('data-active'), 'true', 'Git parent is not a filled pill');
+  assert.equal(await repos.getAttribute('data-active'), 'true', 'Repositories is the filled pill');
+  await settle();
+  await page.close();
+});
+
+await check('compact rail: Git opens a flyout of Repositories and Issues', async () => {
+  const { page, settle } = await open('/notshared/notes');
+  await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+  const git = page.getByTestId('sidebar-flyout-git');
+  await git.waitFor();
+  await git.hover();
+  const menu = page.getByTestId('sidebar-flyout-git-menu');
+  await menu.waitFor();
+  assert.ok((await menu.innerText()).includes('Repositories'), 'Repositories in Git flyout');
+  assert.ok((await menu.innerText()).includes('Issues'), 'Issues in Git flyout');
+  await settle();
+  await page.close();
+});
+
 await check('German Git chrome uses the main sidebar, without a second LosOS Git bar', async () => {
   const { page, settle } = await open('/notshared/notes', { locale: 'de-DE' });
   const sections = page.getByRole('navigation', { name: 'Bereiche', exact: true });

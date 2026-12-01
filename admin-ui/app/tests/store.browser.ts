@@ -304,6 +304,21 @@ await check('compact rail: the notification bell sits directly above the account
   await clean(page);
 });
 
+await check('compact rail: section icons share one vertical column', async () => {
+  const { page } = await openApps({ ...ADMIN_ME, shared: ['cloud'] }, undefined, '/apps', true);
+  const buttons = page.locator('[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"]');
+  const n = await buttons.count();
+  assert.ok(n >= 4, `too few rail buttons: ${n}`);
+  const xs: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const box = await buttons.nth(i).boundingBox();
+    if (box !== null) xs.push(Math.round(box.x));
+  }
+  const spread = Math.max(...xs) - Math.min(...xs);
+  assert.ok(spread <= 2, `rail icons zigzag by ${spread}px: ${xs.join(',')}`);
+  await clean(page);
+});
+
 await check('non-admin cannot remove an installed service', async () => {
   const { page } = await openApps(USER_ME, 'apps-store-installed-user', '/apps?view=installed');
   await page.getByTestId('store-installed-list').waitFor();
