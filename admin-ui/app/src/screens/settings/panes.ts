@@ -242,29 +242,6 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "personalise",
     "personalize",
   ]),
-  /* LosOS Tag right after Look: the two panes everyone who is signed in
-   * sees (`paneOpen`'s `signed-in` section), the bots people tag in chat,
-   * their Git visibility, and the skills an ask can use. It must not sit
-   * between Access tokens and Credentials: those two are pinned together
-   * by CI (credentials.browser.ts) as the ways into the box. */
-  pane("tag", ArtificialIntelligence02Icon, [
-    "tag",
-    "assistant",
-    "ai",
-    "ask",
-    "chat ai",
-    "agent",
-    "bots",
-    "visibility",
-    "confidentiality",
-    "privacy",
-    "clearance",
-    "areas",
-    "skills",
-    "custom",
-    "mention",
-    "search",
-  ]),
   pane("hardware", CpuIcon, ["gpu", "graphics", "card", "video", "processor", "acceleration"]),
   pane("security", Shield01Icon, [
     "hardening",

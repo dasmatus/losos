@@ -221,7 +221,7 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
               aria-label={t("tag.bots.color")}
             >
               {TAG_BOT_COLORS.map((one) => (
-                <ToggleGroupItem key={one} value={one} className="size-8 rounded-full p-0 data-[state=on]:ring-2 data-[state=on]:ring-accent" data-bot-color={one} aria-label={one}>
+                <ToggleGroupItem key={one} value={one} className="size-8 rounded-full p-0 data-[state=on]:ring-2 data-[state=on]:ring-accent" data-bot-color={one} aria-label={t(`tag.bots.color.${one}` as MessageKey)}>
                   <span className={cn("size-5 rounded-full border border-line", COLOR_BG[one])} />
                 </ToggleGroupItem>
               ))}
@@ -237,13 +237,13 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
               aria-label={t("tag.bots.icon")}
             >
               {TAG_BOT_ICONS.map((one) => (
-                <ToggleGroupItem key={one} value={one} className="size-9 data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent" data-bot-icon={one} aria-label={one}>
+                <ToggleGroupItem key={one} value={one} className="size-9 data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent" data-bot-icon={one} aria-label={t(`tag.bots.icon.${one}` as MessageKey)}>
                   <HugeiconsIcon icon={ICONS[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </Field>
-          <VisibilityField value={clearance} onChange={setClearance} disabled={locked} hints={TAG_VISIBILITY_HINTS} />
+          <VisibilityField value={clearance} onChange={setClearance} disabled={locked} hints={TAG_VISIBILITY_HINTS} label="tag.visibility.label" />
         </DialogBody>
         <DialogFooter className="border-t-0 pt-0">
           <Button type="submit" className="w-full" disabled={!canSave}>

@@ -38,6 +38,17 @@ export function entryHref(entry: Entry): string {
   return opener !== undefined ? opener.href(entry) : contentUrl(entry.path);
 }
 
+/** Path under the Cloud SPA (basename `/cloud`). Absolute `/cloud/…` hrefs
+ *  become in-app routes so a click does not reload the document. */
+export function cloudTo(href: string): string {
+  return href.startsWith("/cloud/") ? href.slice("/cloud".length) || "/" : href;
+}
+
+/** Folders and files that have a Cloud opener stay in this document. */
+export function opensInApp(entry: Entry): boolean {
+  return entry.dir || openersFor(entry)[0] !== undefined;
+}
+
 export type SortKey = "name" | "size" | "mtime";
 
 export function sortEntries(entries: readonly Entry[], key: SortKey, up: boolean): Entry[] {
@@ -185,7 +196,8 @@ export function EntryTable({
           {entries.map((entry, index) => {
             const isSel = selected.has(entry.path);
             const href = entryHref(entry);
-            const inApp = entry.dir;
+            const inApp = opensInApp(entry);
+            const to = inApp ? cloudTo(href) : href;
             return (
               <TableRow
                 key={entry.id}
@@ -200,7 +212,7 @@ export function EntryTable({
                 }}
                 onDoubleClick={(event) => {
                   if ((event.target as HTMLElement).closest("a,button,input") !== null) return;
-                  if (inApp) navigate(href);
+                  if (inApp) navigate(to);
                   else window.open(href, "_blank", "noopener");
                 }}
               >
@@ -218,7 +230,7 @@ export function EntryTable({
                   <div className="flex min-w-0 items-center gap-3">
                     <Thumb entry={entry} />
                     {inApp ? (
-                      <Link to={href} className="min-w-0 truncate font-medium hover:underline">
+                      <Link to={to} className="min-w-0 truncate font-medium hover:underline">
                         {entry.name}
                       </Link>
                     ) : (
@@ -311,7 +323,17 @@ export function SelectionBar({
       <span className="mr-2 text-[13px] font-medium">{t("cloud.selection.count", { count: entries.length })}</span>
       {oneFile !== undefined &&
         openersFor(oneFile).map((o) => (
-          <Button key={o.id} size="sm" variant="ghost" className="text-ink" onClick={() => window.open(o.href(oneFile), "_blank", "noopener")}>
+          <Button
+            key={o.id}
+            size="sm"
+            variant="ghost"
+            className="text-ink"
+            onClick={() => {
+              const href = o.href(oneFile);
+              if (href.startsWith("/cloud/")) navigate(cloudTo(href));
+              else window.open(href, "_blank", "noopener");
+            }}
+          >
             <HugeiconsIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(o.label)}</span>
           </Button>

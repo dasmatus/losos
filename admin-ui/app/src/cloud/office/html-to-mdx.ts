@@ -95,12 +95,15 @@ function collectParts(section: Element): { parts: Parts; media: Record<string, s
   const parts: Parts = new Map();
   const media: Record<string, string> = {};
   for (const node of Array.from(section.children)) {
-    if (node.localName !== "template") continue;
     const part = attr(node, "data-losos-part");
-    if (part) {
-      parts.set(part, documentOf((node as HTMLTemplateElement).innerHTML));
+    /* The backend puts the body in <main data-losos-part> and the rest in
+     * <template>. PPTX/XLSX already walk <main> on their own; DOCX/ODF
+     * only read this map, so both tags have to land here. */
+    if (part && (node.localName === "template" || node.localName === "main")) {
+      parts.set(part, documentOf((node as HTMLElement).innerHTML));
       continue;
     }
+    if (node.localName !== "template") continue;
     const source = attr(node, "data-losos-media");
     if (source) {
       const name = attr(node, "data-losos-name") || basename(source);

@@ -26,7 +26,7 @@ import {
 import { useT } from "@/lib/i18n-react";
 import { cloud, contentUrl, joinPath, parentOf, type Entry } from "./api";
 import { MoveDialog, NameDialog, VersionsDialog, failed } from "./dialogs";
-import { entryHref } from "./entries";
+import { cloudTo, entryHref, opensInApp } from "./entries";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
@@ -125,13 +125,17 @@ export function useEntryMenu({
               id: "open",
               label: t("menu.open"),
               icon: one.dir ? FolderOpenIcon : LinkSquare02Icon,
-              onSelect: () => (one.dir ? navigate(href) : window.open(href, "_blank", "noopener")),
+              onSelect: () => (opensInApp(one) ? navigate(cloudTo(href)) : window.open(href, "_blank", "noopener")),
             },
             ...(file === undefined ? [] : openersFor(file).slice(1)).map((o) => ({
               id: `opener-${o.id}`,
               label: t(o.label),
               icon: o.icon,
-              onSelect: () => window.open(o.href(file as Entry), "_blank", "noopener"),
+              onSelect: () => {
+                const next = o.href(file as Entry);
+                if (next.startsWith("/cloud/")) navigate(cloudTo(next));
+                else window.open(next, "_blank", "noopener");
+              },
             })),
             {
               id: "new-tab",
