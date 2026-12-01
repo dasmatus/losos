@@ -2,21 +2,18 @@
 //! generation, a real stdio round trip with a fake MCP, and the bounded
 //! tool-call dispatch that feeds `role: "tool"` answers back into chat.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use losos_ctl::tag::mcps::{self, McpEntry, Registry, Transport};
-use losos_ctl::tag::unsloth::{self, Reply, ToolCall};
 use losos_ctl::tag::queue::{self, Dispatch};
+use losos_ctl::tag::unsloth::{self, Reply, ToolCall};
 use losos_ctl::tag::{Assistant, Tag, Visibility};
 use serde_json::{json, Value};
 
 /// A temporary directory unique to this process and test.
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "losos-unsloth-mcp-{}-{name}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("losos-unsloth-mcp-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -156,7 +153,14 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     registry.install("eva", false, entry.clone()).unwrap();
     // A person cannot take someone else's entry; an admin can.
     assert!(registry
-        .install("bob", false, McpEntry { owner: "bob".into(), ..entry.clone() })
+        .install(
+            "bob",
+            false,
+            McpEntry {
+                owner: "bob".into(),
+                ..entry.clone()
+            }
+        )
         .is_err());
     assert!(registry.find("remote").is_some());
     assert_eq!(registry.list("eva", false).len(), 1);
@@ -201,10 +205,14 @@ fn http_transport_is_local_self_hosted_only_and_pinned() {
         mcps::resolve_local("http://127.0.0.1:9999/mcp").unwrap(),
         "127.0.0.1:9999:127.0.0.1"
     );
-    assert!(mcps::resolve_local("http://[::1]:9999/mcp").unwrap().starts_with("[::1]:9999:"));
+    assert!(mcps::resolve_local("http://[::1]:9999/mcp")
+        .unwrap()
+        .starts_with("[::1]:9999:"));
     assert!(mcps::resolve_local("http://localhost:9999/mcp").is_ok());
     assert!(mcps::resolve_local("http://app.localhost:9999/mcp").is_ok());
-    assert!(mcps::resolve_local("http://10.0.0.5/mcp").unwrap().starts_with("10.0.0.5:"));
+    assert!(mcps::resolve_local("http://10.0.0.5/mcp")
+        .unwrap()
+        .starts_with("10.0.0.5:"));
     assert!(mcps::resolve_local("http://192.168.1.4/mcp").is_ok());
     assert!(mcps::resolve_local("http://169.254.10.20/mcp").is_ok());
     assert!(mcps::resolve_local("http://[fc00::1]/mcp").is_ok());
@@ -217,7 +225,7 @@ fn http_transport_is_local_self_hosted_only_and_pinned() {
 
 /// A real MCP server on stdin/stdout, as a script the test writes. Its
 /// arguments are empty: the persisted entry holds only a command path.
-fn fake_mcp(dir: &PathBuf) -> McpEntry {
+fn fake_mcp(dir: &Path) -> McpEntry {
     let script = dir.join("fake-mcp");
     std::fs::write(
         &script,
@@ -275,11 +283,7 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
         .collect();
     assert_eq!(names[0], "losos_search");
     assert!(names.contains(&"mcp__fake__echo"), "{names:?}");
-    for read_only in [
-        "store_installed_services",
-        "tag_config",
-        "skill_list",
-    ] {
+    for read_only in ["store_installed_services", "tag_config", "skill_list"] {
         assert!(names.contains(&read_only), "{names:?}");
     }
     assert_eq!(
@@ -392,8 +396,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
     // The search honoured the assistant's clearance and the skills came
     // back as prose data, not callable functions.
     assert!(messages[4]["content"].as_str().unwrap().contains("hits"));
-    let skills: Value =
-        serde_json::from_str(messages[5]["content"].as_str().unwrap()).unwrap();
+    let skills: Value = serde_json::from_str(messages[5]["content"].as_str().unwrap()).unwrap();
     assert!(skills["skills"].as_array().unwrap().len() >= 4);
 }
 
@@ -532,7 +535,10 @@ fn installed_store_services_are_tolerant_and_validate_every_string() {
     let answer = mcps::store_installed();
     assert_eq!(answer["total"], 1);
     let text = answer.to_string();
-    assert!(!text.contains("secret-value"), "no install settings leave the adapter");
+    assert!(
+        !text.contains("secret-value"),
+        "no install settings leave the adapter"
+    );
     assert!(!text.contains('\u{7}'));
     assert_eq!(answer["items"][0]["name"], "Notes here");
     std::env::remove_var("LOSOS_STORE_INSTALLED_FILE");

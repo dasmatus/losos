@@ -49,7 +49,10 @@ fn a_docker_service_needs_an_administrator() {
     let request = InstallRequest::parse(&install_doc("service:dockerhub:postgres", "box")).unwrap();
 
     let refused = store::cmd_install(&mut fake, &request, false);
-    assert!(refused.is_err(), "an ordinary user must not install a service");
+    assert!(
+        refused.is_err(),
+        "an ordinary user must not install a service"
+    );
     assert!(fake.store.installed.is_empty());
 
     let one = store::cmd_install(&mut fake, &request, true).unwrap();
@@ -187,12 +190,26 @@ fn sharing_creates_reads_lists_and_removes_one_token() {
     let git_share = store::cmd_share(&mut fake, &git).unwrap();
     let link_share = store::cmd_share(&mut fake, &link).unwrap();
     assert_ne!(git_share.token, link_share.token);
-    assert_eq!(git_share.repo_url.as_deref(), Some("git@github.com:me/private.git"));
+    assert_eq!(
+        git_share.repo_url.as_deref(),
+        Some("git@github.com:me/private.git")
+    );
     assert!(git_share.url.is_none() && git_share.signature.is_none());
-    assert!(link_share.url.as_deref().unwrap().contains(&link_share.token));
-    assert!(link_share.signature.as_deref().unwrap().starts_with("sha256:"));
+    assert!(link_share
+        .url
+        .as_deref()
+        .unwrap()
+        .contains(&link_share.token));
+    assert!(link_share
+        .signature
+        .as_deref()
+        .unwrap()
+        .starts_with("sha256:"));
 
-    assert_eq!(store::get_share(&mut fake, &link_share.token).unwrap(), link_share);
+    assert_eq!(
+        store::get_share(&mut fake, &link_share.token).unwrap(),
+        link_share
+    );
     let list = store::shares(&mut fake).unwrap();
     assert_eq!(list.total, 2);
     assert_eq!(list.shares.len(), 2);
@@ -229,16 +246,19 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
         .serialized(|b| store::cmd_install(b, &request, false))
         .unwrap();
 
-    let aggregate: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
-        .unwrap();
+    let aggregate: Value =
+        serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
     assert_eq!(aggregate["installed"].as_array().unwrap().len(), 1);
     assert_eq!(aggregate["shares"].as_array().unwrap().len(), 0);
-    assert_eq!(aggregate.as_object().unwrap().len(), 2, "exact aggregate shape");
+    assert_eq!(
+        aggregate.as_object().unwrap().len(),
+        2,
+        "exact aggregate shape"
+    );
 
-    let one: Value = serde_json::from_slice(
-        &std::fs::read(paths.store_installed_file(&record.id)).unwrap(),
-    )
-    .unwrap();
+    let one: Value =
+        serde_json::from_slice(&std::fs::read(paths.store_installed_file(&record.id)).unwrap())
+            .unwrap();
     assert_eq!(one["id"], record.id);
     assert_eq!(one["kind"], "mcp");
     assert_eq!(one["source"], "MCPHub");
@@ -253,8 +273,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
         .serialized(|b| store::cmd_remove(b, &record.id))
         .unwrap();
     assert!(!paths.store_installed_file(&record.id).exists());
-    let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
-        .unwrap();
+    let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
     assert!(after["installed"].as_array().unwrap().is_empty());
 }
 
@@ -275,8 +294,8 @@ fn concurrent_installs_each_keep_their_own_record() {
     let ids: std::collections::BTreeSet<_> = records.iter().map(|r| r.id.as_str()).collect();
     assert_eq!(ids.len(), 8, "a lost update would reuse an id");
 
-    let aggregate: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap())
-        .unwrap();
+    let aggregate: Value =
+        serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
     assert_eq!(aggregate["installed"].as_array().unwrap().len(), 8);
     assert_eq!(
         std::fs::read_dir(paths.store_dir().join("installed"))
@@ -320,7 +339,10 @@ fn the_wire_spec_and_access_map_name_every_store_route() {
         "GET /api/store/shares",
         "DELETE /api/store/share/{token}",
     ] {
-        assert!(routes.contains_key(route), "{route} is missing from schema.json");
+        assert!(
+            routes.contains_key(route),
+            "{route} is missing from schema.json"
+        );
     }
     for def in [
         "storeItem",

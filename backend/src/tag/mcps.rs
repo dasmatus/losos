@@ -126,9 +126,7 @@ impl McpEntry {
     /// endpoints are refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
-        if self.display.trim().is_empty()
-            || self.display.chars().count() > MAX_LABEL_CHARS
-        {
+        if self.display.trim().is_empty() || self.display.chars().count() > MAX_LABEL_CHARS {
             return Err(format!(
                 "an MCP shows one name, at most {MAX_LABEL_CHARS} characters"
             ));
@@ -184,8 +182,17 @@ pub fn has_control(s: &str) -> bool {
 pub fn secretish(s: &str) -> bool {
     let lower = s.to_ascii_lowercase();
     [
-        "token=", "password=", "passwd=", "secret=", "api_key=", "apikey=", "--token",
-        "--password", "--api-key", "bearer ", "private_key=",
+        "token=",
+        "password=",
+        "passwd=",
+        "secret=",
+        "api_key=",
+        "apikey=",
+        "--token",
+        "--password",
+        "--api-key",
+        "bearer ",
+        "private_key=",
     ]
     .iter()
     .any(|needle| lower.contains(needle))
@@ -204,13 +211,11 @@ pub fn local_ip(ip: IpAddr) -> bool {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return local_ip(IpAddr::V4(v4));
             }
-            v6.is_loopback()
-                || {
-                    let segments = v6.segments();
-                    // fc00::/7 unique-local, fe80::/10 link-local.
-                    (segments[0] & 0xfe00) == 0xfc00
-                        || (segments[0] & 0xffc0) == 0xfe80
-                }
+            v6.is_loopback() || {
+                let segments = v6.segments();
+                // fc00::/7 unique-local, fe80::/10 link-local.
+                (segments[0] & 0xfe00) == 0xfc00 || (segments[0] & 0xffc0) == 0xfe80
+            }
         }
     }
 }
@@ -226,8 +231,7 @@ pub fn loopback_literal(host: &str) -> bool {
         || bare.parse::<IpAddr>().is_ok_and(|ip| match ip {
             IpAddr::V4(v4) => v4.is_loopback(),
             IpAddr::V6(v6) => {
-                v6.is_loopback()
-                    || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+                v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
             }
         })
 }
@@ -376,7 +380,11 @@ impl Registry {
         } else if self.entries.len() >= MAX_ENTRIES {
             return Err(format!("a box registers at most {MAX_ENTRIES} MCPs"));
         }
-        let owner = if admin { entry.owner.clone() } else { who.to_string() };
+        let owner = if admin {
+            entry.owner.clone()
+        } else {
+            who.to_string()
+        };
         let at = self.entries.iter().position(|e| e.slug == entry.slug);
         let stored = McpEntry { owner, ..entry };
         stored.checked()?;
@@ -462,7 +470,8 @@ pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
     }
     let raw = serde_json::to_string(registry).map_err(|e| format!("the registry: {e}"))?;
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, raw).and_then(|()| std::fs::rename(&tmp, path))
+    std::fs::write(&tmp, raw)
+        .and_then(|()| std::fs::rename(&tmp, path))
         .map_err(|e| format!("the registry could not be written: {e}"))
 }
 
@@ -515,8 +524,14 @@ impl StdioSession {
         let mut child = call
             .spawn()
             .map_err(|e| format!("the MCP {} did not start: {e}", entry.slug))?;
-        let input = child.stdin.take().ok_or_else(|| "no MCP stdin".to_string())?;
-        let stdout = child.stdout.take().ok_or_else(|| "no MCP stdout".to_string())?;
+        let input = child
+            .stdin
+            .take()
+            .ok_or_else(|| "no MCP stdin".to_string())?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "no MCP stdout".to_string())?;
         let (send, answers) = mpsc::channel();
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
@@ -560,15 +575,12 @@ impl StdioSession {
                 .map_err(|_| "the MCP did not answer".to_string())?;
             // Notifications and another request's answer are not ours.
             if answer.get("id").is_some() && answer.get("id") == wanted.as_ref() {
-                return answer
-                    .get("result")
-                    .cloned()
-                    .ok_or_else(|| {
-                        answer
-                            .get("error")
-                            .map(|e| format!("the MCP refused the call: {e}"))
-                            .unwrap_or_else(|| "the MCP answered nothing".into())
-                    });
+                return answer.get("result").cloned().ok_or_else(|| {
+                    answer
+                        .get("error")
+                        .map(|e| format!("the MCP refused the call: {e}"))
+                        .unwrap_or_else(|| "the MCP answered nothing".into())
+                });
             }
         }
     }
@@ -612,10 +624,7 @@ fn http_request(
         .arg("-d")
         .arg(&body);
     if let Some(session) = session {
-        if !session.is_empty()
-            && session.len() <= 256
-            && !session.chars().any(char::is_control)
-        {
+        if !session.is_empty() && session.len() <= 256 && !session.chars().any(char::is_control) {
             call.arg("-H").arg(format!("Mcp-Session-Id: {session}"));
         }
     }
@@ -625,7 +634,11 @@ fn http_request(
         .map_err(|e| format!("the MCP did not answer: {e}"))?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("the MCP answered {}: {}", out.status, why.chars().take(160).collect::<String>()));
+        return Err(format!(
+            "the MCP answered {}: {}",
+            out.status,
+            why.chars().take(160).collect::<String>()
+        ));
     }
     if out.stdout.len() > MAX_RESPONSE_BYTES {
         return Err("the MCP answered too much".into());
@@ -649,10 +662,12 @@ fn http_request(
         }
     }
     let value = found.ok_or_else(|| "the MCP answer had no matching call".to_string())?;
-    let answer = value
-        .get("result")
-        .cloned()
-        .ok_or_else(|| format!("the MCP refused the call: {}", value.get("error").unwrap_or(&Value::Null)))?;
+    let answer = value.get("result").cloned().ok_or_else(|| {
+        format!(
+            "the MCP refused the call: {}",
+            value.get("error").unwrap_or(&Value::Null)
+        )
+    })?;
     // The session id travels in the headers, never in a tool's text.
     let header_text = std::fs::read_to_string(headers.path()).unwrap_or_default();
     let session_id = header_text.lines().find_map(|line| {
@@ -668,11 +683,15 @@ fn http_request(
 /// same shape; a failure is one call's error, not a turn's.
 fn exchange(entry: &McpEntry, method: &str, params: Value) -> Result<Value, String> {
     entry.checked()?;
-    let init = rpc(1, "initialize", json!({
-        "protocolVersion": PROTOCOL_VERSION,
-        "capabilities": {},
-        "clientInfo": { "name": "losos-tag", "version": crate::version::VERSION },
-    }));
+    let init = rpc(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {},
+            "clientInfo": { "name": "losos-tag", "version": crate::version::VERSION },
+        }),
+    );
     match &entry.transport {
         Transport::Stdio { .. } => {
             let mut session = StdioSession::open(entry)?;
@@ -723,7 +742,10 @@ pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
                 .get("description")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let schema = tool.get("inputSchema").cloned().unwrap_or_else(|| json!({}));
+            let schema = tool
+                .get("inputSchema")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             Some(json!({
                 "name": clean_string(name, 128),
                 "description": clean_string(description, 1_000),
@@ -744,7 +766,11 @@ pub fn call_tool(entry: &McpEntry, name: &str, arguments: &Value) -> Result<Stri
         Value::Null => json!({}),
         _ => return Err("the tool arguments are not an object".into()),
     };
-    let answer = exchange(entry, "tools/call", json!({ "name": name, "arguments": args }))?;
+    let answer = exchange(
+        entry,
+        "tools/call",
+        json!({ "name": name, "arguments": args }),
+    )?;
     if answer.get("isError") == Some(&Value::Bool(true)) {
         return Err("the MCP tool failed".into());
     }

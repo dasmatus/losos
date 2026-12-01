@@ -156,7 +156,11 @@ pub struct StoreInstalled {
     #[serde(rename = "installRef")]
     pub install_ref: String,
     pub target: InstallTarget,
-    #[serde(default, rename = "assistantSlug", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "assistantSlug",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub assistant_slug: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values: Option<Value>,
@@ -366,10 +370,8 @@ pub fn validate_values(v: &Value) -> Result<Value, Invalid> {
                     walk(item, depth + 1)?;
                 }
             }
-            Value::String(s) => {
-                if s.chars().count() > 4096 || s.chars().any(char::is_control) {
-                    return Err(Invalid("a setting holds a string that is too long".into()));
-                }
+            Value::String(s) if s.chars().count() > 4096 || s.chars().any(char::is_control) => {
+                return Err(Invalid("a setting holds a string that is too long".into()));
             }
             _ => {}
         }
@@ -546,10 +548,8 @@ fn https_only(raw: &str, max: usize) -> Option<String> {
     let s = clean(raw, max)?;
     let rest = s.strip_prefix("https://")?;
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    (!authority.is_empty()
-        && !authority.contains('@')
-        && !s.contains(char::is_whitespace))
-    .then_some(s)
+    (!authority.is_empty() && !authority.contains('@') && !s.contains(char::is_whitespace))
+        .then_some(s)
 }
 
 /// An http(s) endpoint, used for MCP remotes: a self-hosted server may well
@@ -566,13 +566,6 @@ fn http_only(raw: &str, max: usize) -> Option<String> {
         return None;
     }
     Some(s)
-}
-
-fn value_array<'a>(obj: &'a Value, key: &str) -> Vec<&'a str> {
-    obj.get(key)
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default()
 }
 
 fn id_for(prefix: &str, raw: &str) -> String {
@@ -596,12 +589,48 @@ fn id_for(prefix: &str, raw: &str) -> String {
 /// upstream was down keeps working from the fallback.
 fn curated_mcps() -> Vec<StoreItem> {
     let rows = [
-        ("filesystem", "Read and write files under a folder you choose.", "npm:@modelcontextprotocol/server-filesystem", "Model Context Protocol", "files"),
-        ("github", "Search repositories, read issues and open pull requests.", "npm:@modelcontextprotocol/server-github", "Model Context Protocol", "development"),
-        ("memory", "A knowledge graph the assistant keeps between sessions.", "npm:@modelcontextprotocol/server-memory", "Model Context Protocol", "memory"),
-        ("playwright", "Drive a browser and take snapshots of pages.", "npm:@modelcontextprotocol/server-playwright", "Model Context Protocol", "browser"),
-        ("fetch", "Turn a web page into text an assistant can read.", "npm:mcp-server-fetch", "Model Context Protocol", "web"),
-        ("sqlite", "Query and change a local SQLite database.", "npm:mcp-server-sqlite", "Model Context Protocol", "data"),
+        (
+            "filesystem",
+            "Read and write files under a folder you choose.",
+            "npm:@modelcontextprotocol/server-filesystem",
+            "Model Context Protocol",
+            "files",
+        ),
+        (
+            "github",
+            "Search repositories, read issues and open pull requests.",
+            "npm:@modelcontextprotocol/server-github",
+            "Model Context Protocol",
+            "development",
+        ),
+        (
+            "memory",
+            "A knowledge graph the assistant keeps between sessions.",
+            "npm:@modelcontextprotocol/server-memory",
+            "Model Context Protocol",
+            "memory",
+        ),
+        (
+            "playwright",
+            "Drive a browser and take snapshots of pages.",
+            "npm:@modelcontextprotocol/server-playwright",
+            "Model Context Protocol",
+            "browser",
+        ),
+        (
+            "fetch",
+            "Turn a web page into text an assistant can read.",
+            "npm:mcp-server-fetch",
+            "Model Context Protocol",
+            "web",
+        ),
+        (
+            "sqlite",
+            "Query and change a local SQLite database.",
+            "npm:mcp-server-sqlite",
+            "Model Context Protocol",
+            "data",
+        ),
     ];
     rows.into_iter()
         .map(|(name, summary, install, publisher, category)| StoreItem {
@@ -621,12 +650,48 @@ fn curated_mcps() -> Vec<StoreItem> {
 
 fn curated_services() -> Vec<StoreItem> {
     let rows = [
-        ("postgres", "PostgreSQL, the object-relational database.", "postgres", "Docker Official Images", "databases"),
-        ("redis", "An in-memory store for caching and queues.", "redis", "Docker Official Images", "databases"),
-        ("nginx", "A web server and reverse proxy.", "nginx", "Docker Official Images", "web"),
-        ("mariadb", "The community-developed MySQL-compatible database.", "mariadb", "Docker Official Images", "databases"),
-        ("nextcloud", "A home for your files, calendar and contacts.", "nextcloud", "Docker Official Images", "productivity"),
-        ("jellyfin/jellyfin", "Stream your own movies and music.", "jellyfin/jellyfin", "jellyfin", "media"),
+        (
+            "postgres",
+            "PostgreSQL, the object-relational database.",
+            "postgres",
+            "Docker Official Images",
+            "databases",
+        ),
+        (
+            "redis",
+            "An in-memory store for caching and queues.",
+            "redis",
+            "Docker Official Images",
+            "databases",
+        ),
+        (
+            "nginx",
+            "A web server and reverse proxy.",
+            "nginx",
+            "Docker Official Images",
+            "web",
+        ),
+        (
+            "mariadb",
+            "The community-developed MySQL-compatible database.",
+            "mariadb",
+            "Docker Official Images",
+            "databases",
+        ),
+        (
+            "nextcloud",
+            "A home for your files, calendar and contacts.",
+            "nextcloud",
+            "Docker Official Images",
+            "productivity",
+        ),
+        (
+            "jellyfin/jellyfin",
+            "Stream your own movies and music.",
+            "jellyfin/jellyfin",
+            "jellyfin",
+            "media",
+        ),
     ];
     rows.into_iter()
         .map(|(name, summary, image, publisher, category)| StoreItem {
@@ -646,11 +711,36 @@ fn curated_services() -> Vec<StoreItem> {
 
 fn curated_skills() -> Vec<StoreItem> {
     let rows = [
-        ("architect", "Sketch types, signatures and module structure before code.", "backnotprop/pstack", "skills/architect/SKILL.md"),
-        ("brainstorming", "Explore the design space before committing to a shape.", "mattpocock/skills", "skills/brainstorming/SKILL.md"),
-        ("algorithmic-art", "Create generative art with seeded randomness.", "anthropics/skills", "skills/algorithmic-art/SKILL.md"),
-        ("aspnet-core", "Build and review ASP.NET Core applications.", "openai/skills", "skills/.curated/aspnet-core/SKILL.md"),
-        ("brainstorming-addon", "Stress-test a plan before showing it.", "dasmatus/dots", "skills/brainstorming-addon/SKILL.md"),
+        (
+            "architect",
+            "Sketch types, signatures and module structure before code.",
+            "backnotprop/pstack",
+            "skills/architect/SKILL.md",
+        ),
+        (
+            "brainstorming",
+            "Explore the design space before committing to a shape.",
+            "mattpocock/skills",
+            "skills/brainstorming/SKILL.md",
+        ),
+        (
+            "algorithmic-art",
+            "Create generative art with seeded randomness.",
+            "anthropics/skills",
+            "skills/algorithmic-art/SKILL.md",
+        ),
+        (
+            "aspnet-core",
+            "Build and review ASP.NET Core applications.",
+            "openai/skills",
+            "skills/.curated/aspnet-core/SKILL.md",
+        ),
+        (
+            "brainstorming-addon",
+            "Stress-test a plan before showing it.",
+            "dasmatus/dots",
+            "skills/brainstorming-addon/SKILL.md",
+        ),
     ];
     rows.into_iter()
         .filter_map(|(name, summary, source, path)| {
@@ -660,7 +750,7 @@ fn curated_skills() -> Vec<StoreItem> {
                 return None;
             }
             Some(StoreItem {
-                id: id_for("skill", &format!("{source}:{path}")),
+                id: id_for("skill:curated", name),
                 kind: StoreKind::Skill,
                 name: name.into(),
                 summary: summary.into(),
@@ -747,7 +837,9 @@ pub fn is_local_mcp(item: &StoreItem) -> bool {
         return false;
     }
     let lower = raw.to_ascii_lowercase();
-    for prefix in ["npm:", "pypi:", "pip:", "cargo:", "docker:", "podman:", "local:"] {
+    for prefix in [
+        "npm:", "pypi:", "pip:", "cargo:", "docker:", "podman:", "local:",
+    ] {
         if lower.starts_with(prefix) && raw.len() > prefix.len() {
             return true;
         }
@@ -758,7 +850,11 @@ pub fn is_local_mcp(item: &StoreItem) -> bool {
             .and_then(|u| u.host_str().map(str::to_string))
             .is_some_and(|h| local_host(&h));
     }
-    let runner = raw.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+    let runner = raw
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
     LOCAL_RUNNERS.contains(&runner.as_str())
 }
 
@@ -773,7 +869,9 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
         .as_array()
         .or_else(|| doc.get("servers").and_then(Value::as_array))
         .or_else(|| doc.get("data").and_then(Value::as_array));
-    let Some(entries) = entries else { return Vec::new() };
+    let Some(entries) = entries else {
+        return Vec::new();
+    };
     let excluded = implemented_tool_names();
     let mut out = Vec::new();
     for entry in entries {
@@ -808,7 +906,12 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
         };
         let repository = field(entry, &["repositoryUrl"]).unwrap_or("");
         let publisher = clean(field(entry, &["authorName"]).unwrap_or(""), 80)
-            .or_else(|| repository.strip_prefix("https://github.com/").and_then(|r| r.split('/').next()).map(str::to_string))
+            .or_else(|| {
+                repository
+                    .strip_prefix("https://github.com/")
+                    .and_then(|r| r.split('/').next())
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "MCPHub".into());
         let item = StoreItem {
             id: id_for("mcp:mcphub", raw_id),
@@ -818,7 +921,12 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
                 .unwrap_or_else(|| "An MCP server published on MCPHub.".into()),
             source: "MCPHub".into(),
             publisher,
-            verified: Some(entry.get("verified").and_then(Value::as_bool).unwrap_or(false)),
+            verified: Some(
+                entry
+                    .get("verified")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            ),
             category: clean(field(entry, &["category"]).unwrap_or(""), 60),
             install_ref,
             icon_url: field(entry, &["iconUrl"]).and_then(|u| https_only(u, 500)),
@@ -939,7 +1047,9 @@ pub fn parse_descriptions(body: &str) -> BTreeMap<String, String> {
     let mut rest = section;
     while let Some(at) = rest.find(needle) {
         rest = &rest[at + 1..];
-        let Some(quote_end) = rest.find("':") else { break };
+        let Some(quote_end) = rest.find("':") else {
+            break;
+        };
         let key = &rest[..quote_end];
         if !key.ends_with(".description") {
             continue;
@@ -983,10 +1093,7 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
         if mcp.is_none() {
             continue;
         }
-        let component = components
-            .split("kind: 'mcp'")
-            .nth(1)
-            .unwrap_or("");
+        let component = components.split("kind: 'mcp'").nth(1).unwrap_or("");
         let remote = component
             .split("url: '")
             .nth(1)
@@ -1001,16 +1108,15 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
             })
             .filter(|s| !s.is_empty())
             .map(|s| format!("local:{s}"));
-        let homepage = ts_quoted(chunk, "    homepage: '")
-            .and_then(|u| https_only(&u, 500));
+        let homepage = ts_quoted(chunk, "    homepage: '").and_then(|u| https_only(&u, 500));
         // Prefer a local command over a remote URL: an entry that can run on
         // the box stays even if it also advertises a hosted endpoint.
         let install_ref = local
             .or(remote)
             .or(homepage)
             .unwrap_or_else(|| format!("openchamber:{id}"));
-        let publisher = ts_quoted(chunk, "    publisher: '")
-            .unwrap_or_else(|| "OpenChamber".into());
+        let publisher =
+            ts_quoted(chunk, "    publisher: '").unwrap_or_else(|| "OpenChamber".into());
         let summary_key = format!("integrationsCatalog.entry.{id}.description");
         let item = StoreItem {
             id: id_for("mcp:openchamber", &id),
@@ -1052,7 +1158,7 @@ fn dedupe_and_cap(items: Vec<StoreItem>, cap: usize) -> Vec<StoreItem> {
             break;
         }
     }
-    out.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+    out.sort_by_key(|a| a.name.to_ascii_lowercase());
     out
 }
 
@@ -1074,7 +1180,11 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
             items.extend(curated_mcps());
         }
     }
-    match wire.get(OPENCHAMBER_REGISTRY_URL, REGISTRY_MAX_BYTES, FETCH_TIMEOUT_SECS) {
+    match wire.get(
+        OPENCHAMBER_REGISTRY_URL,
+        REGISTRY_MAX_BYTES,
+        FETCH_TIMEOUT_SECS,
+    ) {
         Ok(body) => {
             let descriptions = wire
                 .get(OPENCHAMBER_I18N_URL, I18N_MAX_BYTES, FETCH_TIMEOUT_SECS)
@@ -1142,13 +1252,23 @@ pub fn parse_docker_results(body: &str) -> Vec<StoreItem> {
     let mut out = Vec::new();
     for entry in results {
         let name = match field(entry, &["repo_name"]).and_then(|n| clean(n, 140)) {
-            Some(v) if v.chars().all(|c| c.is_ascii_lowercase()
-                || c.is_ascii_digit()
-                || matches!(c, '/' | '-' | '_' | '.')) && !v.starts_with('/') && !v.ends_with('/') => v,
+            Some(v)
+                if v.chars().all(|c| {
+                    c.is_ascii_lowercase()
+                        || c.is_ascii_digit()
+                        || matches!(c, '/' | '-' | '_' | '.')
+                }) && !v.starts_with('/')
+                    && !v.ends_with('/') =>
+            {
+                v
+            }
             _ => continue,
         };
         let owner = name.split('/').next().unwrap_or("");
-        let official = entry.get("is_official").and_then(Value::as_bool).unwrap_or(false);
+        let official = entry
+            .get("is_official")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         out.push(StoreItem {
             id: id_for("service:dockerhub", &name),
             kind: StoreKind::Service,
@@ -1177,7 +1297,11 @@ pub fn services(wire: &mut dyn Wire) -> StoreList {
     let mut items = Vec::new();
     let mut answered = false;
     for query in SERVICE_QUERIES {
-        match wire.get(&docker_search_url(query), DOCKER_MAX_BYTES, FETCH_TIMEOUT_SECS) {
+        match wire.get(
+            &docker_search_url(query),
+            DOCKER_MAX_BYTES,
+            FETCH_TIMEOUT_SECS,
+        ) {
             Ok(body) => {
                 let rows = parse_docker_results(&body);
                 if !rows.is_empty() {
@@ -1243,7 +1367,9 @@ pub fn parse_source_spec(raw: &str) -> Result<(String, String, String, String), 
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     if !parts.iter().all(|p| segment_ok(p)) {
-        return Err(Invalid("a skill source has a part that is not usable".into()));
+        return Err(Invalid(
+            "a skill source has a part that is not usable".into(),
+        ));
     }
     Ok((
         parts[0].to_string(),
@@ -1458,8 +1584,7 @@ fn config_item(id: &str) -> StoreItem {
         id: id.to_string(),
         kind: StoreKind::Config,
         name: name.into(),
-        summary: "A configuration from this box, shared with an assistant or a signed link."
-            .into(),
+        summary: "A configuration from this box, shared with an assistant or a signed link.".into(),
         source: "This box".into(),
         publisher: "LosOS".into(),
         verified: None,
@@ -1470,18 +1595,27 @@ fn config_item(id: &str) -> StoreItem {
 }
 
 fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invalid> {
-    let list = if id.starts_with("mcp:") {
-        mcps(&mut LososWire(l))
+    // The checked-in rows are always installable, even when the live
+    // catalogue answered with a different set: their ids name them
+    // explicitly, and they are the offline subset the box ships.
+    let items = if id.starts_with("mcp:curated:") {
+        curated_mcps()
+    } else if id.starts_with("service:dockerhub:") {
+        curated_services()
+    } else if id.starts_with("skill:curated:") {
+        curated_skills()
+    } else if id.starts_with("mcp:") {
+        mcps(&mut LososWire(l)).items
     } else if id.starts_with("service:") {
-        services(&mut LososWire(l))
+        services(&mut LososWire(l)).items
     } else if id.starts_with("skill:") {
-        skills(&mut LososWire(l), "")
+        skills(&mut LososWire(l), "").items
     } else if id.starts_with("config:") || id.starts_with("tag-") || id.contains(":") {
         return Ok(config_item(id));
     } else {
         return Err(Invalid("unknown catalog item".into()));
     };
-    list.items
+    items
         .into_iter()
         .find(|item| item.id == id)
         .ok_or_else(|| Invalid("the catalog no longer offers that item".into()))
@@ -1497,16 +1631,23 @@ pub fn cmd_install<L: Losos + ?Sized>(
     admin: bool,
 ) -> anyhow::Result<StoreInstalled> {
     if request.item_id.starts_with("service:") && !admin {
-        return Err(Invalid("only an administrator can install a service on this box".into()).into());
+        return Err(
+            Invalid("only an administrator can install a service on this box".into()).into(),
+        );
     }
-    let item = find_item(l, &request.item_id)
-        .map_err(|e| anyhow::Error::new(e))?;
+    let item = find_item(l, &request.item_id).map_err(anyhow::Error::new)?;
     if request.target == InstallTarget::Assistant && item.kind == StoreKind::Service {
-        return Err(Invalid("a service is installed on the box, not in one assistant".into()).into());
+        return Err(
+            Invalid("a service is installed on the box, not in one assistant".into()).into(),
+        );
     }
     let mut state = l.load_store()?;
     let id = loop {
-        let candidate = format!("ins-{}", &l.store_token()?[..16]);
+        // A token's varying part is its tail, not its head: the fake mints
+        // sequential tokens and would otherwise hand back the same prefix
+        // forever. The tail is random on the box.
+        let token = l.store_token()?;
+        let candidate = format!("ins-{}", &token[token.len().saturating_sub(16)..]);
         if !state.installed.iter().any(|r| r.id == candidate) {
             break candidate;
         }
@@ -1532,7 +1673,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
 
 /// `DELETE /api/store/installed/{id}`.
 pub fn cmd_remove<L: Losos + ?Sized>(l: &mut L, id: &str) -> anyhow::Result<StoreRemoval> {
-    let id = validate_id(id).map_err(|e| anyhow::Error::new(e))?;
+    let id = validate_id(id).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.installed.iter().position(|r| r.id == id) else {
         return Err(Missing("no installed item has that id".into()).into());
@@ -1583,14 +1724,21 @@ pub fn cmd_share<L: Losos + ?Sized>(
     let item = find_item(l, &request.item_id).map_err(anyhow::Error::new)?;
     let token = l.store_token()?;
     let signature = match request.mode {
-        ShareMode::Link => Some(signature(&token, &item, request.expires_at.as_deref().unwrap_or(""))),
+        ShareMode::Link => Some(signature(
+            &token,
+            &item,
+            request.expires_at.as_deref().unwrap_or(""),
+        )),
         ShareMode::Git => None,
     };
     let share = StoreShare {
         mode: request.mode,
         item,
         url: match request.mode {
-            ShareMode::Link => Some(format!("/api/store/share/{token}#{}", signature.as_deref().unwrap_or(""))),
+            ShareMode::Link => Some(format!(
+                "/api/store/share/{token}#{}",
+                signature.as_deref().unwrap_or("")
+            )),
             ShareMode::Git => None,
         },
         repo_url: request.repo_url.clone(),
@@ -1618,7 +1766,7 @@ pub fn shares<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<StoreShareList> {
 /// `GET /api/store/share/{token}`. The token is the whole check; it is 192
 /// bits from the system random source and never a name someone can guess.
 pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<StoreShare> {
-    let token = validate_id(token).map_err(|e| anyhow::Error::new(e))?;
+    let token = validate_id(token).map_err(anyhow::Error::new)?;
     let now = l.now();
     l.load_store()?
         .shares
@@ -1640,7 +1788,7 @@ pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<St
 
 /// `DELETE /api/store/share/{token}`.
 pub fn remove_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<StoreRemoval> {
-    let token = validate_id(token).map_err(|e| anyhow::Error::new(e))?;
+    let token = validate_id(token).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.shares.iter().position(|s| s.token == token) else {
         return Err(Missing("no share has that token".into()).into());
@@ -1741,7 +1889,10 @@ mod tests {
         let body = "  en: {\n    'integrationsCatalog.entry.linear.description': 'Track issues.',\n  },\n  sk: {\n    'integrationsCatalog.entry.linear.description': 'Nezavisle.',\n  },";
         let got = parse_descriptions(body);
         assert_eq!(got.len(), 1);
-        assert_eq!(got["integrationsCatalog.entry.linear.description"], "Track issues.");
+        assert_eq!(
+            got["integrationsCatalog.entry.linear.description"],
+            "Track issues."
+        );
     }
 
     #[test]
@@ -1759,7 +1910,8 @@ mod tests {
 
     #[test]
     fn frontmatter_names_a_skill_and_a_changed_upstream_costs_no_panic() {
-        let good = "---\nname: architect\ndescription: \"Sketch the shape first.\"\n---\n\n# Architect\n";
+        let good =
+            "---\nname: architect\ndescription: \"Sketch the shape first.\"\n---\n\n# Architect\n";
         assert_eq!(
             parse_frontmatter(good),
             Some(("architect".into(), "Sketch the shape first.".into()))
@@ -1795,11 +1947,7 @@ mod tests {
 
     #[test]
     fn only_allowlisted_https_hosts_may_be_fetched() {
-        for good in [
-            MCPHUB_URL,
-            OPENCHAMBER_REGISTRY_URL,
-            DOCKERHUB_SEARCH_URL,
-        ] {
+        for good in [MCPHUB_URL, OPENCHAMBER_REGISTRY_URL, DOCKERHUB_SEARCH_URL] {
             assert!(validate_fetch_url(good).is_ok(), "{good}");
         }
         for bad in [
@@ -1833,7 +1981,8 @@ mod tests {
             "itemId": "x", "target": "box", "values": {}
         }))
         .is_ok());
-        let link = serde_json::json!({"itemId":"tag-skill:find","mode":"link","values":{"secret":"x"}});
+        let link =
+            serde_json::json!({"itemId":"tag-skill:find","mode":"link","values":{"secret":"x"}});
         assert!(ShareRequest::parse(&link).is_err());
         let git = serde_json::json!({"itemId":"tag-skill:find","mode":"git","repoUrl":"git@github.com:me/private.git"});
         assert!(ShareRequest::parse(&git).is_ok());
