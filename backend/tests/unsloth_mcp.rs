@@ -2,7 +2,7 @@
 //! generation, a real stdio round trip with a fake MCP, and the bounded
 //! tool-call dispatch that feeds `role: "tool"` answers back into chat.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use losos_ctl::tag::mcps::{self, McpEntry, Registry, Transport};
@@ -225,7 +225,7 @@ fn http_transport_is_local_self_hosted_only_and_pinned() {
 
 /// A real MCP server on stdin/stdout, as a script the test writes. Its
 /// arguments are empty: the persisted entry holds only a command path.
-fn fake_mcp(dir: &PathBuf) -> McpEntry {
+fn fake_mcp(dir: &Path) -> McpEntry {
     let script = dir.join("fake-mcp");
     std::fs::write(
         &script,
