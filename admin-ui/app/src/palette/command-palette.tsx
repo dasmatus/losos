@@ -4,10 +4,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   BubbleChatIcon,
   CodeIcon,
-  File01Icon,
   FileSearchIcon,
   FileSpreadsheetIcon,
-  Folder01Icon,
   PackageIcon,
   Search01Icon,
   SourceCodeIcon,
@@ -20,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { getPinsState, getServerPinsState, subscribePins, viewPin } from "@/lib/pins";
+import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
@@ -234,7 +233,7 @@ function PaletteBody({ initial }: { initial: string }) {
       group: "files",
       title: file.name,
       detail: parentOf(file.path),
-      icon: file.folder ? Folder01Icon : File01Icon,
+      icon: fileTypeIcon(file.name, file.folder),
       target: { kind: "href", href: fileHref(file) },
       pin: { kind: "file", id: file.id, path: file.path, folder: file.folder },
     })),

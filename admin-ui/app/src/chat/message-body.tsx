@@ -32,39 +32,50 @@ import { cn } from "@/lib/utils";
 import { saveAttachment, useCloud, useSaved } from "./cloud";
 import { download, mediaUrl, type MediaSource } from "./media";
 import { OFFICE_COMMENT_EVENT } from "./model";
+import { MentionChip } from "@/components/mention-chip";
+import { mentionSegments } from "@/lib/mentions";
 
 /* A message's body. Only the plain `body` is drawn, never `formatted_body`:
  * HTML from other servers would need a sanitiser, and the plain text is
- * always there. Links and Matrix IDs are picked out of it, and card and ID
- * numbers are drawn black (components/details.tsx). */
+ * always there. Links, Matrix IDs and in-app @ mentions are picked out of
+ * it, and card and ID numbers are drawn black (components/details.tsx). */
 
-const LINK = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(@[a-z0-9._=/+-]+:[a-z0-9.-]+(?::\d+)?)/gi;
+const URL = /https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
 
-export function RichText({ text, me }: { text: string; me: string }) {
+export function RichText({ text, me, names }: { text: string; me: string; names?: ReadonlyMap<string, string> }) {
   const parts: React.ReactNode[] = [];
-  let last = 0;
-  for (const match of text.matchAll(LINK)) {
-    const at = match.index;
-    if (at > last) parts.push(<Masked key={`t${last}`} text={text.slice(last, at)} />);
-    const [whole, url, user] = match;
-    if (url !== undefined) {
+  const segments = mentionSegments(text);
+  let n = 0;
+  for (const seg of segments) {
+    if (seg.kind === "chip") {
+      const mention =
+        seg.mention.kind === "person" && seg.mention.matrixId !== undefined && names !== undefined
+          ? { ...seg.mention, label: names.get(seg.mention.matrixId) ?? seg.mention.label, person: { ...seg.mention.person, displayName: names.get(seg.mention.matrixId) ?? seg.mention.label } }
+          : seg.mention;
+      const mine = mention.kind === "person" && mention.matrixId === me;
       parts.push(
-        <a key={at} href={url} target="_blank" rel="noreferrer noopener" className="text-accent underline underline-offset-2 break-all">
-          {url}
+        <MentionChip
+          key={`m${n++}`}
+          mention={mention}
+          className={mine ? "bg-accent text-surface" : undefined}
+        />,
+      );
+      continue;
+    }
+    let last = 0;
+    for (const match of seg.text.matchAll(URL)) {
+      const at = match.index;
+      if (at > last) parts.push(<Masked key={`t${n}-${last}`} text={seg.text.slice(last, at)} />);
+      parts.push(
+        <a key={`u${n}-${at}`} href={match[0]} target="_blank" rel="noreferrer noopener" className="text-accent underline underline-offset-2 break-all">
+          {match[0]}
         </a>,
       );
-    } else if (user !== undefined) {
-      parts.push(
-        <span key={at} className={cn("rounded px-1 font-medium", user === me ? "bg-accent text-surface" : "bg-accent-wash text-accent")}>
-          {user}
-        </span>,
-      );
-    } else {
-      parts.push(whole);
+      last = at + match[0].length;
     }
-    last = at + whole.length;
+    if (last < seg.text.length) parts.push(<Masked key={`t${n}-${last}`} text={seg.text.slice(last)} />);
+    n += 1;
   }
-  if (last < text.length) parts.push(<Masked key={`t${last}`} text={text.slice(last)} />);
   return <>{parts}</>;
 }
 
@@ -354,7 +365,7 @@ export interface BodyProps {
 function officeHref(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   try {
-    const url = new URL(raw, "http://losos.local");
+    const url = new globalThis.URL(raw, "http://losos.local");
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
     if (!url.pathname.startsWith("/cloud/office/")) return null;
     return `${url.pathname}${url.search}${url.hash}`;

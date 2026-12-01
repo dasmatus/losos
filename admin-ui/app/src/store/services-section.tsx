@@ -217,12 +217,12 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
       data-scope={STORE_SERVICES_SECTION.scope}
     >
       <div className="flex flex-wrap items-center gap-2 pb-1.5">
-        <GroupTitle className="pb-0">{t("storeServices.title")}</GroupTitle>
+        <GroupTitle className="pb-0" hint={t("storeServices.scopeHint")}>
+          {t("storeServices.title")}
+        </GroupTitle>
         <Badge variant="neutral">{t("store.scope.system")}</Badge>
       </div>
-      <p className="px-1.5 pb-2 text-[12.5px] leading-snug text-muted">
-        {t("storeServices.scopeHint")}
-      </p>
+      <p className="sr-only">{t("storeServices.scopeHint")}</p>
 
       {/* Search */}
       <div className="flex flex-wrap items-center gap-2 pb-2">
@@ -292,9 +292,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
       )}
 
       {/* One install = one service. */}
-      <GroupCaption data-testid="store-services-one-per-service">
-        {t("storeServices.onePerService")}
-      </GroupCaption>
+      <GroupCaption data-testid="store-services-one-per-service">{t("storeServices.onePerService")}</GroupCaption>
 
       <Group>
         {listed.state === "loading" && (
@@ -456,7 +454,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
           ))}
       </Group>
 
-      <ServiceInstallDialog
+      <StoreServiceInstallDialog
         item={installing}
         disabled={disabled}
         onOpenChange={(open) => {
@@ -538,19 +536,19 @@ function ServiceRow({
 
 // ── Two-step install dialog (screens/settings/install-dialog.tsx style) ─────
 
-interface ServiceInstallDialogProps {
+export interface StoreServiceInstallDialogProps {
   item: StoreItem | null;
   disabled: boolean;
   onOpenChange: (open: boolean) => void;
   onInstalled: () => void;
 }
 
-function ServiceInstallDialog({
+export function StoreServiceInstallDialog({
   item,
   disabled,
   onOpenChange,
   onInstalled,
-}: ServiceInstallDialogProps) {
+}: StoreServiceInstallDialogProps) {
   const t = useT();
   const titleId = React.useId();
   const bodyId = React.useId();

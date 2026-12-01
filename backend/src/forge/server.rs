@@ -334,6 +334,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     if adopted > 0 {
         tracing::info!(adopted, "repositories taken in from disk");
     }
+    super::seed::ensure(&state);
     // Repository issues from before the tracker, or from a Forgejo import.
     super::tracker::adopt::adopt_repo_issues(&state.store)?;
     super::tracker::hooks::start(state.clone())?;

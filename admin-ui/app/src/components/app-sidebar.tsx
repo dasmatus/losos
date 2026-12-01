@@ -3,12 +3,16 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
   BubbleChatIcon,
+  CheckmarkCircle02Icon,
   Clock01Icon,
   CloudIcon,
   Delete02Icon,
+  Folder01Icon,
   Image01Icon,
   LaptopPhoneSyncIcon,
   NoteIcon,
+  PuzzleIcon,
+  ServerStack01Icon,
   StarIcon,
   UserSharingIcon,
   Doc01Icon,
@@ -32,8 +36,16 @@ import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
+import { BoxStatus, boxStatusTip, useBoxStatusLine } from "@/components/box-status";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Sidebar,
@@ -57,6 +69,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { paneFromPath, paneHref } from "@/lib/routes";
+import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { SHORTCUT_ARIA, openPalette, shortcutLabel } from "@/palette/store";
 import { paneById, paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
@@ -66,8 +79,9 @@ import { PinsDialog, usePins, useSavePins } from "@/components/pins-dialog";
 import { pinKey, viewPin, type PinView } from "@/lib/pins";
 import { contextMenu } from "@/lib/context-menu";
 import { useOfficeFolderState } from "@/lib/office-folder";
-import { useSiteLink, useSitePath } from "@/lib/site";
+import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -113,7 +127,12 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
  * also the pins, apps, files in LosOS Cloud and repositories in LosOS Git.
  *
  * On a wide screen the trigger (or Ctrl/Cmd+B) narrows the panel to a rail of
- * icons, each naming itself in a tooltip. On a phone the panel gives way to
+ * icons — the compact rail is the intended collapsed shape. Each icon names
+ * itself in a tooltip and an accessible label; an entry with sub-entries
+ * (Apps categories, Cloud, Mesh, Settings) opens those as a flyout beside
+ * the icon. Pinned files use a glyph for their kind (PDF, sheet, note, …).
+ * On the rail the notification bell sits directly above the account button.
+ * On a phone the panel gives way to
  * a bar along the bottom edge (components/ui/bottom-nav.tsx): the first few
  * entries of TABS this person may open, then More, which raises the whole
  * panel as a sheet from the bottom. The primitives are shadcn's base
@@ -138,6 +157,8 @@ interface LinkEntry {
   shortcut?: boolean;
   /** Only an administrator sees it, whatever their sections say. */
   adminOnly?: boolean;
+  /** Apps-store category: current when `/apps?view=` matches. */
+  view?: StoreView;
   children?: readonly Entry[];
 }
 
@@ -179,7 +200,24 @@ const TREE: readonly Entry[] = [
     label: "shell.nav.overview",
     icon: Home01Icon,
   },
-  { kind: "link", key: "apps", to: "/apps", label: "shell.nav.apps", icon: LayoutGridIcon, pane: "apps" },
+  {
+    kind: "link",
+    key: "apps",
+    to: "/apps",
+    label: "shell.nav.apps",
+    icon: LayoutGridIcon,
+    pane: "apps",
+    children: [
+      { kind: "link", key: "apps-installed", to: storeHref("installed"), view: "installed", label: "store.view.installed", icon: CheckmarkCircle02Icon },
+      { kind: "link", key: "apps-mcp", to: storeHref("mcp"), view: "mcp", label: "store.view.mcp", icon: PuzzleIcon },
+      { kind: "link", key: "apps-services", to: storeHref("services"), view: "services", label: "store.view.services", icon: ServerStack01Icon, adminOnly: true },
+      { kind: "link", key: "apps-automation", to: storeHref("automation"), view: "automation", label: "store.view.automation", icon: WorkflowSquare01Icon, adminOnly: true },
+      { kind: "link", key: "apps-files", to: storeHref("files"), view: "files", label: "store.view.files", icon: Folder01Icon, adminOnly: true },
+      { kind: "link", key: "apps-media", to: storeHref("media"), view: "media", label: "store.view.media", icon: Image01Icon, adminOnly: true },
+      { kind: "link", key: "apps-skills", to: storeHref("skills"), view: "skills", label: "store.view.skills", icon: NoteIcon },
+      { kind: "link", key: "apps-sharing", to: storeHref("sharing"), view: "sharing", label: "store.view.sharing", icon: Share08Icon },
+    ],
+  },
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: Doc01Icon },
   {
     kind: "link",
@@ -321,7 +359,12 @@ function visible(
 const TABS = ["overview", "cloud", "chat", "mail", "apps", "storage", "mesh", "lab"] as const;
 const TAB_COUNT = 4;
 
-function bottomTabs(tree: readonly Entry[], pathname: string, t: ReturnType<typeof useT>): BottomNavTab[] {
+function storeViewFromSearch(search: string): StoreView {
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  return parseStoreView(new URLSearchParams(query).get("view"));
+}
+
+function bottomTabs(tree: readonly Entry[], pathname: string, search: string, t: ReturnType<typeof useT>): BottomNavTab[] {
   const links = tree.filter((entry): entry is LinkEntry => entry.kind === "link");
   return TABS.flatMap((key) => links.filter((entry) => entry.key === key))
     .slice(0, TAB_COUNT)
@@ -331,15 +374,21 @@ function bottomTabs(tree: readonly Entry[], pathname: string, t: ReturnType<type
       label: t(entry.label),
       icon: entry.icon,
       // Mesh lights up for Market and Machines as well, as its fold does.
-      active: isCurrent(entry, pathname) || containsCurrent(entry, pathname),
+      active: isCurrent(entry, pathname, search) || containsCurrent(entry, pathname, search),
     }));
 }
 
-function isCurrent(entry: LinkEntry, pathname: string): boolean {
+function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   // A shortcut stays unmarked: the pane's own entry is the current one.
   if (entry.shortcut === true) return false;
   // An app of the owner's own (/apps/<id>, src/apps/) is under Apps.
   if (entry.pane === "apps" && pathname.startsWith("/apps/")) return true;
+  if (entry.view !== undefined) {
+    return pathname === "/apps" && storeViewFromSearch(search) === entry.view;
+  }
+  if (entry.pane === "apps") {
+    return pathname === "/apps" && storeViewFromSearch(search) === "all";
+  }
   if (entry.pane !== undefined) return paneFromPath(pathname) === entry.pane;
   // A run of Mesh CI is still Mesh CI.
   const path = pathname.replace(/(.)\/$/, "$1");
@@ -353,9 +402,9 @@ function isCurrent(entry: LinkEntry, pathname: string): boolean {
   return path === entry.to;
 }
 
-function containsCurrent(entry: Entry, pathname: string): boolean {
+function containsCurrent(entry: Entry, pathname: string, search = ""): boolean {
   return (entry.children ?? []).some(
-    (child) => (child.kind === "link" && isCurrent(child, pathname)) || containsCurrent(child, pathname),
+    (child) => (child.kind === "link" && isCurrent(child, pathname, search)) || containsCurrent(child, pathname, search),
   );
 }
 
@@ -365,6 +414,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const t = useT();
   useLocale(); // the tree's text is read during render
   const pathname = useSitePath();
+  const { search: searchParams } = useLocation();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const webPlatform = useWebPlatform();
   const rail = !isMobile && state === "collapsed";
@@ -403,16 +453,16 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
       for (const entry of tree) {
         // A fold that holds the page opens, and so does a link that has
         // entries of its own when it is the page (Mesh shows Market).
-        const here = entry.kind === "link" && isCurrent(entry, pathname);
-        if (here || containsCurrent(entry, pathname)) next[entry.key] = true;
+        const here = entry.kind === "link" && isCurrent(entry, pathname, searchParams);
+        if (here || containsCurrent(entry, pathname, searchParams)) next[entry.key] = true;
       }
       return next;
     });
     // A phone's panel closes once a destination is chosen.
     setOpenMobile(false);
-  }, [pathname, setOpenMobile, tree]);
+  }, [pathname, searchParams, setOpenMobile, tree]);
 
-  const tabs = bottomTabs(tree, pathname, t);
+  const tabs = bottomTabs(tree, pathname, searchParams, t);
   const shortcut = shortcutLabel();
   const searchLabel = t("palette.open", { shortcut });
 
@@ -433,13 +483,9 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
   const link = useSiteLink();
   const logo = logoFor();
-  const host = React.useMemo(() => {
-    try {
-      return window.location.hostname;
-    } catch {
-      return "";
-    }
-  }, []);
+  const { name: boxName, word: boxWord } = useBoxStatusLine();
+  const compactTip = boxStatusTip(boxName, boxWord);
+  const logoTip = rail ? compactTip : t(logo.tip);
 
   // The command palette's compact button: on a phone sheet's title row and,
   // on desktop, immediately left of the sidebar collapse button.
@@ -485,25 +531,20 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
                 <Tooltip>
                   <TooltipTrigger
                     render={link("/", {
-                      "aria-label": t(logo.tip),
+                      "aria-label": logoTip,
                       className:
                         "inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                     })}
                   >
                     <img src={logo.url} alt="LosOS" width={32} height={32} className="size-8" />
                   </TooltipTrigger>
-                  <TooltipContent side="right" align="center" className="max-w-[22rem]">
-                    {t(logo.tip)}
+                  <TooltipContent side="right" align="center" className="max-w-[22rem]" data-testid="sidebar-logo-tip">
+                    {logoTip}
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
               <div className="min-w-0 flex-1 group-data-[collapsible=icon]/sidebar:hidden">
-                <p className="truncate text-[13px] leading-tight font-semibold text-ink">
-                  {host === "" ? t("shell.thisBox") : host}
-                </p>
-                {host !== "" && (
-                  <p className="truncate text-[11.5px] leading-tight text-faint">{t("shell.thisBox")}</p>
-                )}
+                <BoxStatus />
               </div>
               {search}
               <SidebarTrigger
@@ -521,6 +562,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
                 key={entry.key}
                 entry={entry}
                 pathname={pathname}
+                search={searchParams}
                 rail={rail}
                 open={isOpen(entry.key)}
                 onOpenChange={(open) => setOpen(entry.key, open)}
@@ -536,7 +578,12 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
-          <div className="flex items-center gap-1">
+          {/* On the rail the bell sits directly above the account button;
+              expanded, they stay a row: the person, then the bell. */}
+          <div
+            data-testid="sidebar-account-footer"
+            className={cn("flex gap-1", rail ? "flex-col-reverse items-center" : "flex-row items-center")}
+          >
             <ShellPersonMenu />
             <NotificationBell />
           </div>
@@ -611,14 +658,18 @@ function PinnedSection({
               >
                   <SidebarMenuButton
                     isActive={active}
-                    tooltip={name}
+                    tooltip={view.detail !== null ? `${name} · ${view.detail}` : name}
                     render={
                       view.inApp ? (
-                        link(view.href, { "aria-current": active ? "page" : undefined })
+                        link(view.href, {
+                          "aria-current": active ? "page" : undefined,
+                          ...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {}),
+                        })
                       ) : (
                         <a
                           href={view.href}
-                          title={view.detail === null ? undefined : `${name} · ${view.detail}`}
+                          title={view.detail === null ? name : `${name} · ${view.detail}`}
+                          {...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {})}
                           {...(view.newTab ? { target: "_blank", rel: "noreferrer noopener" } : {})}
                         />
                       )
@@ -647,6 +698,7 @@ function PinnedSection({
 interface TopEntryProps {
   entry: Entry;
   pathname: string;
+  search: string;
   rail: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -673,26 +725,114 @@ function Chevron() {
   );
 }
 
-function TopEntry({ entry, pathname, rail, open, onOpenChange }: TopEntryProps) {
+function railDestinations(
+  entry: Entry,
+  t: ReturnType<typeof useT>,
+): { key: string; to: string; label: string; icon: IconSvgElement; view?: StoreView }[] {
+  const children = (entry.children ?? []).filter((child): child is LinkEntry => child.kind === "link");
+  const parentTo = entry.kind === "fold" ? entry.railTo : entry.to;
+  const parentAlreadyListed = children.some((child) => child.to === parentTo);
+  const parent = parentAlreadyListed
+    ? []
+    : [{ key: `${entry.key}-self`, to: parentTo, label: t(entry.label), icon: entry.icon }];
+  return [
+    ...parent,
+    ...children.map((child) => ({
+      key: child.key,
+      to: child.to,
+      label: t(child.label),
+      icon: child.icon,
+      view: child.view,
+    })),
+  ];
+}
+
+function RailFlyout({
+  label,
+  icon,
+  active,
+  destinations,
+  testId,
+}: {
+  label: string;
+  icon: IconSvgElement;
+  active: boolean;
+  destinations: readonly { key: string; to: string; label: string; icon: IconSvgElement; view?: StoreView }[];
+  testId: string;
+}) {
+  const t = useT();
+  const go = useSiteGo();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        openOnHover
+        delay={80}
+        closeDelay={150}
+        render={
+          <SidebarMenuButton
+            isActive={active}
+            aria-haspopup="menu"
+            aria-label={label}
+            data-testid={testId}
+          />
+        }
+      >
+        <Glyph icon={icon} active={active} />
+        <span className="sr-only">{label}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="max-h-[min(28rem,calc(100vh-2rem))] overflow-y-auto"
+        data-testid={`${testId}-menu`}
+      >
+        <DropdownMenuLabel>{t("shell.nav.subEntries", { name: label })}</DropdownMenuLabel>
+        {destinations.map((destination) => (
+          <DropdownMenuItem
+            key={destination.key}
+            onClick={() => go(destination.to)}
+            data-view={destination.view}
+            data-href={destination.to}
+          >
+            <Glyph icon={destination.icon} />
+            {destination.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntryProps) {
   const t = useT();
   const siteLink = useSiteLink();
   const label = t(entry.label);
 
   if (entry.kind === "fold") {
-    const holdsCurrent = containsCurrent(entry, pathname);
+    const holdsCurrent = containsCurrent(entry, pathname, search);
     if (rail) {
-      // On the rail there is nothing to unfold: the icon goes to the fold's
-      // first page, says where it is with the accent wash, and names itself
-      // in a tooltip.
+      const destinations = railDestinations(entry, t);
       return (
         <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip={label}
-            render={siteLink(entry.railTo, { "aria-current": holdsCurrent ? "page" : undefined })}
-          >
-            <Glyph icon={entry.icon} active={holdsCurrent} />
-            <span className="sr-only">{label}</span>
-          </SidebarMenuButton>
+          {destinations.length > 1 ? (
+            <RailFlyout
+              label={label}
+              icon={entry.icon}
+              active={holdsCurrent}
+              destinations={destinations}
+              testId={`sidebar-flyout-${entry.key}`}
+            />
+          ) : (
+            <SidebarMenuButton
+              tooltip={label}
+              aria-label={label}
+              render={siteLink(entry.railTo, { "aria-current": holdsCurrent ? "page" : undefined })}
+            >
+              <Glyph icon={entry.icon} active={holdsCurrent} />
+              <span className="sr-only">{label}</span>
+            </SidebarMenuButton>
+          )}
         </SidebarMenuItem>
       );
     }
@@ -707,18 +847,19 @@ function TopEntry({ entry, pathname, rail, open, onOpenChange }: TopEntryProps) 
             </span>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <SubEntries entries={entry.children} pathname={pathname} />
+            <SubEntries entries={entry.children} pathname={pathname} search={search} />
           </CollapsibleContent>
         </Collapsible>
       </SidebarMenuItem>
     );
   }
 
-  const active = isCurrent(entry, pathname);
+  const active = isCurrent(entry, pathname, search);
   const link = (
     <SidebarMenuButton
       isActive={active}
       tooltip={label}
+      aria-label={label}
       render={siteLink(entry.to, { "aria-current": active ? "page" : undefined })}
     >
       <Glyph icon={entry.icon} active={active} />
@@ -727,6 +868,19 @@ function TopEntry({ entry, pathname, rail, open, onOpenChange }: TopEntryProps) 
   );
 
   const children = entry.children ?? [];
+  if (rail && children.length > 0) {
+    return (
+      <SidebarMenuItem>
+        <RailFlyout
+          label={label}
+          icon={entry.icon}
+          active={active || containsCurrent(entry, pathname, search)}
+          destinations={railDestinations(entry, t)}
+          testId={`sidebar-flyout-${entry.key}`}
+        />
+      </SidebarMenuItem>
+    );
+  }
   if (children.length === 0 || rail) return <SidebarMenuItem>{link}</SidebarMenuItem>;
 
   return (
@@ -737,14 +891,14 @@ function TopEntry({ entry, pathname, rail, open, onOpenChange }: TopEntryProps) 
           <Chevron />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <SubEntries entries={children} pathname={pathname} />
+            <SubEntries entries={children} pathname={pathname} search={search} />
         </CollapsibleContent>
       </Collapsible>
     </SidebarMenuItem>
   );
 }
 
-function SubEntries({ entries, pathname }: { entries: readonly Entry[]; pathname: string }) {
+function SubEntries({ entries, pathname, search }: { entries: readonly Entry[]; pathname: string; search: string }) {
   const t = useT();
   const link = useSiteLink();
   return (
@@ -752,7 +906,7 @@ function SubEntries({ entries, pathname }: { entries: readonly Entry[]; pathname
       {entries.map((entry) => {
         const label = t(entry.label);
         if (entry.kind === "link") {
-          const active = isCurrent(entry, pathname);
+          const active = isCurrent(entry, pathname, search);
           return (
             <SidebarMenuSubItem key={entry.key}>
               <SidebarMenuSubButton

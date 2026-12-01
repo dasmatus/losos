@@ -9,11 +9,10 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, PlusSignIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Alert01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { deleteUserApp, getUserApps, type UserAppSummary, type UserAppsResponse } from "@/lib/api";
@@ -62,15 +61,9 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
         </Button>
       </div>
       {listed.state === "ready" && apps.length === 0 && (
-        <Empty className="bg-surface" data-testid="your-apps-empty">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>{t("userApps.emptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t("userApps.empty")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <p className="px-1.5 text-[12.5px] leading-snug text-muted" data-testid="your-apps-empty">
+          {t("userApps.empty")}
+        </p>
       )}
       {!(listed.state === "ready" && apps.length === 0) && (
         <Group>

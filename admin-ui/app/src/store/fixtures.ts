@@ -1,9 +1,6 @@
-/* Fixture data for the app-store foundation (api.ts), and the filter that
- * keeps LosOS's own already-implemented MCP tools out of external catalogs.
- *
- * Everything here is small and realistic but invented; nothing is fetched.
- * api.ts's one transport boundary answers from this module; a later phase
- * swaps that boundary for real HTTP against the same shapes (types.ts).
+/* Fixture catalogue used by browser checks that stub /api/store/*, and
+ * the filter that keeps LosOS's own already-implemented MCP tools out of
+ * external catalogs. The live UI talks to the box over HTTP (store/api.ts).
  */
 
 import type {
