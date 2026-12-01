@@ -145,7 +145,9 @@ impl Paths {
     /// The id comes from `store::validate_id` before it gets here, so it is
     /// one safe file name and cannot step out of `store/installed/`.
     pub fn store_installed_file(&self, id: &str) -> PathBuf {
-        self.store_dir().join("installed").join(format!("{id}.json"))
+        self.store_dir()
+            .join("installed")
+            .join(format!("{id}.json"))
     }
 }
 
@@ -2335,8 +2337,7 @@ impl Losos for IoLosos {
     }
 
     fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()> {
-        crate::store::validate_id(&record.id)
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        crate::store::validate_id(&record.id).map_err(|e| anyhow::anyhow!("{e}"))?;
         let bytes = serde_json::to_vec(record).context("encoding an installed item")?;
         atomic_write_secret(&self.paths.store_installed_file(&record.id), &bytes)
     }

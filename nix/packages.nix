@@ -587,7 +587,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-mipAOFvvkiPIlQH3e4Um2QrH3KgFGeHt1Hfp0lc8844=";
+        hash = "sha256-ftwCVZT7it9XESiqtVU+m3VvjgZuu5Ljl9crXAc5FFU=";
       };
     };
   });
@@ -684,7 +684,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-3E9cMR3gg/wU+rA9wHr6euzOMdZFXy0CZbBG7NJOIGs=";
+    cargoHash = "sha256-su7rGs7Y+A961DldQ19iObXhfnjEe98qTF5Yb411w+g=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
