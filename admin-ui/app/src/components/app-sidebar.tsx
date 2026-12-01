@@ -16,7 +16,11 @@ import {
   ServerStack01Icon,
   StarIcon,
   UserSharingIcon,
+  Book02Icon,
   Doc01Icon,
+  GitBranchIcon,
+  InboxIcon,
+  Task01Icon,
   HardDriveIcon,
   Home01Icon,
   LayoutGridIcon,
@@ -215,6 +219,19 @@ const TREE: readonly Entry[] = [
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: Doc01Icon },
   {
     kind: "link",
+    key: "git",
+    to: "/git",
+    label: "shell.nav.git",
+    icon: GitBranchIcon,
+    children: [
+      { kind: "link", key: "git-repos", to: "/git", label: "git.nav.repos", icon: Book02Icon },
+      { kind: "link", key: "git-issues", to: "/git/issues", label: "git.nav.issues", icon: Task01Icon },
+      { kind: "link", key: "git-inbox", to: "/git/issues/inbox", label: "tracker.nav.inbox", icon: InboxIcon },
+      { kind: "link", key: "git-all", to: "/git/issues/all", label: "tracker.nav.all", icon: Task01Icon },
+    ],
+  },
+  {
+    kind: "link",
     key: "cloud",
     to: "/cloud/files",
     label: "shell.nav.cloud",
@@ -387,6 +404,12 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   // A run of Mesh CI is still Mesh CI.
   const path = pathname.replace(/(.)\/$/, "$1");
   if (entry.key === "ci") return path === "/ci" || path.startsWith("/ci/");
+  if (entry.key === "git" || entry.key === "git-repos") {
+    return path === "/git" || (path.startsWith("/git/") && !path.startsWith("/git/issues"));
+  }
+  if (entry.key === "git-issues") {
+    return path === "/git/issues" || path.startsWith("/git/issues/p/") || path.startsWith("/git/issues/views/");
+  }
   if (entry.key === "documents") return path === "/office";
   if (entry.key === "chat") return path === "/chat" || path.startsWith("/chat/");
   if (entry.key === "wiki") return path === "/wikis" || path.startsWith("/wikis/");
