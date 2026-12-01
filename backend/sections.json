@@ -84,10 +84,10 @@
     "GET /api/store/installed": "signed-in",
     "POST /api/store/install": "signed-in",
     "DELETE /api/store/installed/{id}": "signed-in",
-    "POST /api/store/share": "signed-in",
+    "POST /api/store/share": "admin",
     "GET /api/store/share/{token}": "signed-in",
     "GET /api/store/shares": "signed-in",
-    "DELETE /api/store/share/{token}": "signed-in",
+    "DELETE /api/store/share/{token}": "admin",
 
     "GET /api/tag": "signed-in",
     "POST /api/tag/areas": "signed-in",

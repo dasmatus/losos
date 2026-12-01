@@ -1,5 +1,6 @@
-/* The app store's Tag/Assistant config sharing section (user scope), on the
- * Apps pane.
+/* The app store's Tag/Assistant config sharing section, on the Apps pane.
+ * Creating and revoking a share is administrators-only; anyone signed in
+ * may still read a share someone handed them.
  *
  * The real dist/ bundle, with the box's APIs stubbed by page.route(). The
  * store's own transport is the shared fixture one (store/api.ts → fixtures),
@@ -58,8 +59,6 @@ interface TestMe {
   shared: string[];
 }
 
-/* User scope is for everyone who can open the pane, so the checks run as
- * someone who is not an administrator. */
 const USER_ME: TestMe = {
   name: 'matus',
   displayName: 'Matus',
@@ -67,6 +66,16 @@ const USER_ME: TestMe = {
   admin: false,
   spareKey: false,
   sections: ['apps'],
+  shared: [],
+};
+
+const ADMIN_ME: TestMe = {
+  name: 'matus',
+  displayName: 'Matus',
+  groups: ['losos-admins'],
+  admin: true,
+  spareKey: false,
+  sections: ['storage', 'apps'],
   shared: [],
 };
 
@@ -115,6 +124,8 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 interface OpenOptions {
+  /** Who /api/me answers as. Creating a share needs an administrator. */
+  me?: TestMe;
   /** What GET /api/tag answers. A number answers with that status. */
   tag?: unknown;
   /** Hold /api/tag back this long, so the loading state is observable. */
@@ -127,6 +138,7 @@ interface OpenOptions {
 
 /* A signed-in box on the Apps pane, with the box's APIs stubbed. */
 async function openApps({
+  me = ADMIN_ME,
   tag = TAG_VIEW,
   tagDelayMs = 0,
   waitUntil = 'networkidle',
@@ -149,7 +161,7 @@ async function openApps({
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
-  await page.route('**/api/me', (route) => json(route, 200, USER_ME));
+  await page.route('**/api/me', (route) => json(route, 200, me));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
@@ -194,11 +206,15 @@ async function createdToken(page: Page): Promise<string> {
 
 // ── The section, its scope and its picker ──────────────────────────────────
 
-await check('section renders for a non-administrator, marked user scope', async () => {
-  const page = await openApps();
+await check('non-admin can import a share but cannot compose or revoke', async () => {
+  const page = await openApps({ me: USER_ME, shotName: 'apps-store-sharing-user' });
   const section = page.getByTestId('store-sharing-section');
   assert.equal(await section.count(), 1, 'section renders');
   assert.equal(await section.getAttribute('data-scope'), 'user', 'user scope');
+  assert.equal(await page.getByTestId('store-sharing-compose').count(), 0, 'no compose form');
+  assert.equal(await page.getByTestId('store-sharing-admin-only').count(), 1, 'administrator-only notice');
+  assert.equal(await page.getByTestId('store-sharing-import').count(), 1, 'import stays');
+  assert.equal(await page.getByTestId('store-sharing-revoke').count(), 0, 'no revoke');
   await clean(page);
 });
 
@@ -450,6 +466,7 @@ await check('shares are listed, and revoking takes a row off the screen', async 
   assert.equal(await rows.nth(1).getAttribute('data-token'), first, 'the older one follows');
 
   await rows.first().getByTestId('store-sharing-revoke').click();
+  await page.locator(`[data-testid="store-sharing-share"][data-token="${second}"]`).waitFor({ state: 'detached' });
   assert.equal(await rows.count(), 1, 'one row left');
   assert.equal(await page.locator(`[data-token="${second}"]`).count(), 0, 'the revoked share is gone');
   assert.equal(await page.locator(`[data-token="${first}"]`).count(), 1, 'the other stays');
