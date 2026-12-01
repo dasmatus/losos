@@ -125,11 +125,13 @@ import { parseStoreView, storeHref, type StoreView } from "@/store/views";
  * also the pins, apps, files in LosOS Cloud and repositories in LosOS Git.
  *
  * On a wide screen the trigger (or Ctrl/Cmd+B) narrows the panel to a rail of
- * icons — the compact rail is the intended collapsed shape. Each icon names
- * itself in a tooltip and an accessible label; an entry with sub-entries
- * (Apps categories, Cloud, Mesh, Settings) opens those as a flyout beside
- * the icon. Pinned files use a glyph for their kind (PDF, sheet, note, …).
- * On the rail the notification bell sits directly above the account button.
+ * icons — the compact rail is the intended collapsed shape. Icons share one
+ * vertical column. Each names itself in a tooltip and an accessible label;
+ * every collapsible section (Apps, Git, Cloud, Mesh, Settings) opens its
+ * children as a flyout beside the icon. One filled current highlight: the
+ * leaf, not the parent as well. Pinned files use a glyph for their kind
+ * (PDF, sheet, note, …). On the rail the notification bell sits directly
+ * above the account button.
  * On a phone the panel gives way to
  * a bar along the bottom edge (components/ui/bottom-nav.tsx): the first few
  * entries of TABS this person may open, then More, which raises the whole
@@ -404,7 +406,10 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   // A run of Mesh CI is still Mesh CI.
   const path = pathname.replace(/(.)\/$/, "$1");
   if (entry.key === "ci") return path === "/ci" || path.startsWith("/ci/");
-  if (entry.key === "git" || entry.key === "git-repos") {
+  // The Git fold itself is not a current page; Repositories marks `/git`
+  // and a repository, so the parent and the child are never both filled.
+  if (entry.key === "git") return false;
+  if (entry.key === "git-repos") {
     return path === "/git" || (path.startsWith("/git/") && !path.startsWith("/git/issues"));
   }
   if (entry.key === "git-issues") {
@@ -824,7 +829,13 @@ function RailFlyout({
   }, [open, flyout]);
 
   return (
-    <div ref={trigger} onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show}>
+    <div
+      ref={trigger}
+      className="flex w-full justify-center"
+      onMouseEnter={show}
+      onMouseLeave={hideSoon}
+      onFocus={show}
+    >
       <SidebarMenuButton isActive={active} aria-haspopup="menu" aria-expanded={open} aria-label={label} data-testid={testId}>
         <Glyph icon={icon} active={active} />
         <span className="sr-only">{label}</span>
@@ -880,24 +891,13 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
       const destinations = railDestinations(entry, t);
       return (
         <SidebarMenuItem>
-          {destinations.length > 1 ? (
-            <RailFlyout
-              label={label}
-              icon={entry.icon}
-              active={holdsCurrent}
-              destinations={destinations}
-              testId={`sidebar-flyout-${entry.key}`}
-            />
-          ) : (
-            <SidebarMenuButton
-              tooltip={label}
-              aria-label={label}
-              render={siteLink(entry.railTo, { "aria-current": holdsCurrent ? "page" : undefined })}
-            >
-              <Glyph icon={entry.icon} active={holdsCurrent} />
-              <span className="sr-only">{label}</span>
-            </SidebarMenuButton>
-          )}
+          <RailFlyout
+            label={label}
+            icon={entry.icon}
+            active={holdsCurrent}
+            destinations={destinations}
+            testId={`sidebar-flyout-${entry.key}`}
+          />
         </SidebarMenuItem>
       );
     }
@@ -905,7 +905,7 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
       <SidebarMenuItem>
         <Collapsible open={open} onOpenChange={(next) => onOpenChange(next)}>
           <CollapsibleTrigger render={<SidebarMenuButton className={cn(holdsCurrent && "font-medium")} />}>
-            <Glyph icon={entry.icon} active={holdsCurrent} />
+            <Glyph icon={entry.icon} />
             <span>{label}</span>
             <span className="ml-auto flex text-muted">
               <Chevron />
@@ -919,7 +919,8 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
     );
   }
 
-  const active = isCurrent(entry, pathname, search);
+  const childCurrent = containsCurrent(entry, pathname, search);
+  const active = isCurrent(entry, pathname, search) && !childCurrent;
   const link = (
     <SidebarMenuButton
       isActive={active}
@@ -939,7 +940,7 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
         <RailFlyout
           label={label}
           icon={entry.icon}
-          active={active || containsCurrent(entry, pathname, search)}
+          active={active || childCurrent}
           destinations={railDestinations(entry, t)}
           testId={`sidebar-flyout-${entry.key}`}
         />
