@@ -1,19 +1,8 @@
 import * as React from "react";
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { gp } from "../paths";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Add01Icon,
-  BookmarkAdd01Icon,
-  Cancel01Icon,
-  Delete02Icon,
-  FilterIcon,
-  KeyboardIcon,
-  LayoutGridIcon,
-  Menu01Icon,
-  Search01Icon,
-  Task01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,13 +21,11 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { SwitchRow } from "@/screens/settings/rows";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { loadMe } from "@/lib/api";
-import { followPins } from "@/lib/pins";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { ErrorAlert, failed, Loading, PageTitle } from "../parts";
-import { useLoad, useMe, useVisitor } from "../store";
+import { useLoad, useVisitor } from "../store";
 import { tracker, type Category, type Filter, type GroupBy, type Issue, type Layout, type Priority, type Project, type View } from "./api";
 import { Board } from "./board";
 import { CreateIssue, type Draft } from "./create";
@@ -50,7 +37,9 @@ import { PinButton } from "./pin";
 import { CyclesView, NewProject, ProjectTabs } from "./projects";
 import { Reader } from "./reader";
 import { Shortcuts } from "./shortcuts";
-import { TrackerContext, typingIn, useTracker } from "./store";
+import { typingIn, useTracker } from "./store";
+export { TrackerProvider } from "./provider";
+import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, ListTodo, Menu, Plus, Search, X } from "@keyline-icons/react";
 
 /* LosOS Git's issues at /git/issues: one tracker for every repository and
  * project on the box. A list (or a board) of issues and the open issue
@@ -62,22 +51,6 @@ import { TrackerContext, typingIn, useTracker } from "./store";
  *
  * What a page shows lives in its address (?layout=board&assignee=me&open=
  * LOS-12), so a reload, Back and a shared link land on the same thing. */
-
-export function TrackerProvider({ children }: { children: React.ReactNode }) {
-  const me = useMe();
-  const visitor = useVisitor();
-  const home = useLoad((signal) => (me === null ? Promise.resolve(null) : tracker.home(signal)), [me?.login]);
-  // Which of Mail, Chat and Contacts this person has, for the hand-overs,
-  // and the sidebar's pins, which an administrator may add issues to.
-  React.useEffect(() => {
-    if (me !== null && !visitor)
-      void loadMe()
-        .then(() => followPins())
-        .catch(() => null);
-  }, [me, visitor]);
-  const value = React.useMemo(() => ({ home: home.data, reloadHome: home.reload }), [home.data, home.reload]);
-  return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>;
-}
 
 export function IssuesRoot() {
   const t = useT();
@@ -393,14 +366,14 @@ function ScopeScreen({ scope }: { scope: Scope }) {
         </div>
         {project !== undefined && <PinButton pin={{ kind: "project", key: project.key }} name={project.name} />}
         <Button variant="ghost" size="icon-sm" onClick={() => setHelp(true)} aria-label={t("tracker.shortcuts.title")} title={t("tracker.shortcuts.title")}>
-          <HugeiconsIcon icon={KeyboardIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Keyboard} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <Button
           onClick={() => setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" })}
           disabled={home !== null && home.projects.length === 0}
           data-new-issue
         >
-          <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("tracker.new")}
           <kbd className="rounded-sm bg-surface/20 px-1 text-[11px]">C</kbd>
         </Button>
@@ -592,7 +565,7 @@ function Nothing({ scope, filtered, onCreate }: { scope: Scope; filtered: boolea
     <Empty className="m-4 border-0">
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={Task01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ListTodo} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>
           {noProjects
@@ -671,7 +644,7 @@ function Toolbar({
           <DropdownMenuTrigger
             render={
               <Button variant="secondary" size="sm" data-filter-menu>
-                <HugeiconsIcon icon={FilterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={FilterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("tracker.filter.label")}
               </Button>
             }
@@ -745,11 +718,11 @@ function Toolbar({
           aria-label={t("tracker.layout.label")}
         >
           <ToggleGroupItem value="list" aria-label={t("tracker.layout.list")} title={t("tracker.layout.list")}>
-            <HugeiconsIcon icon={Menu01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Menu} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("tracker.layout.list")}</span>
           </ToggleGroupItem>
           <ToggleGroupItem value="board" aria-label={t("tracker.layout.board")} title={t("tracker.layout.board")} data-layout-board>
-            <HugeiconsIcon icon={LayoutGridIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Grid2x2} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("tracker.layout.board")}</span>
           </ToggleGroupItem>
         </ToggleGroup>
@@ -780,13 +753,13 @@ function Toolbar({
         <div className="flex-1" />
         {canSave && (
           <Button variant="ghost" size="sm" onClick={onSave} data-save-view>
-            <HugeiconsIcon icon={BookmarkAdd01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={BookmarkPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("tracker.view.save")}
           </Button>
         )}
         {onForget !== undefined && (
           <Button variant="ghost" size="sm" onClick={onForget}>
-            <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("tracker.view.forget")}
           </Button>
         )}
@@ -800,7 +773,7 @@ function Toolbar({
         >
           <InputGroup>
             <InputGroupAddon>
-              <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
               ref={searchRef}
@@ -827,7 +800,7 @@ function Toolbar({
                 className="grid size-4 place-items-center rounded-full hover:bg-accent/15 active:scale-[0.97]"
                 aria-label={t("tracker.filter.remove", { what: c.label })}
               >
-                <HugeiconsIcon icon={Cancel01Icon} size={11} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={X} size={11} strokeWidth={2} color="currentColor" aria-hidden="true" />
               </button>
             </span>
           ))}
@@ -934,7 +907,7 @@ function SelectionBar({
         />
       )}
       <Button variant="ghost" size="icon-sm" onClick={onClear} aria-label={t("tracker.selection.clear")} title={t("tracker.selection.clear")}>
-        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
     </div>
   );

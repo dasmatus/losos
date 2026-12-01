@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { ArrowRight, Search } from "@keyline-icons/react";
 
 /* An app's properties, as a form.
  *
@@ -136,8 +137,8 @@ export function ValuesForm({ defaults, schema, changes, onChange, onReset, disab
       </label>
       <InputGroup>
         <InputGroupAddon>
-          <HugeiconsIcon
-            icon={Search01Icon}
+          <KeylineIcon
+            icon={Search}
             size={15}
             strokeWidth={1.5}
             color="currentColor"
@@ -202,8 +203,8 @@ function Branch({ value, path, ...common }: CommonProps & { value: unknown; path
                 "[&::-webkit-details-marker]:hidden",
               )}
             >
-              <HugeiconsIcon
-                icon={ArrowRight01Icon}
+              <KeylineIcon
+                icon={ArrowRight}
                 size={14}
                 strokeWidth={1.5}
                 color="currentColor"

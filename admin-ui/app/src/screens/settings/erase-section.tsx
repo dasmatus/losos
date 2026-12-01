@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,6 +27,7 @@ import {
   SwitchRow,
 } from "./rows";
 import { useSecondsLeft, type BackupData } from "./use-backup";
+import { Alert } from "@keyline-icons/react";
 
 /* Erasing the box: the data, not just the settings.
  *
@@ -285,8 +286,8 @@ function EraseDialog({
     <Dialog open={open} onOpenChange={onOpenChange} labelledBy={titleId} describedBy={bodyId}>
       <DialogHeader>
         <DialogTitle id={titleId} className="flex items-center gap-2">
-          <HugeiconsIcon
-            icon={Alert02Icon}
+          <KeylineIcon
+            icon={Alert}
             size={19}
             strokeWidth={1.5}
             color="currentColor"

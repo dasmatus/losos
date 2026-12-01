@@ -20,8 +20,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { EditorSelection } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ArrowLeft01Icon, Pdf01Icon, PlayIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -48,6 +48,7 @@ import { isDeck, slideAt, splitSlides } from "./slides";
 import { MarkdownToolbar } from "./toolbar";
 import "@/notes/note.css";
 import "./markdown.css";
+import { ArrowLeft, FileText, Play } from "@keyline-icons/react";
 
 type Layout = "write" | "split" | "read";
 
@@ -265,7 +266,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-markdown-office data-deck={deck ? "" : undefined}>
       <header data-testid="office-bar" className="flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-sm:sr-only">{t("office.back")}</span>
         </Button>
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
@@ -311,10 +312,10 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             </ToggleGroupItem>
           </ToggleGroup>
         )}
-        <Tool icon={Pdf01Icon} label={t("office.pdf")} onClick={() => setPrinting(true)} />
+        <Tool icon={FileText} label={t("office.pdf")} onClick={() => setPrinting(true)} />
         {deck && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="md-present">
-            <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.tool.present")}</span>
           </Button>
         )}
@@ -432,11 +433,11 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   );
 }
 
-function Tool({ icon, label, onClick }: { icon: IconSvgElement; label: string; onClick: () => void }) {
+function Tool({ icon, label, onClick }: { icon: IconComponent; label: string; onClick: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>

@@ -13,8 +13,8 @@
 
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, ArrowLeft01Icon, GitBranchIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +38,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { BuilderPanel, builtApp } from "@/widgets/builder-panel";
 import { AppFrame, type TryResult } from "./app-frame";
+import { Alert as AlertIcon, ArrowLeft, GitBranch, Sparkles } from "@keyline-icons/react";
 
 /** How long the source rests before the box checks it. */
 const CHECK_MS = 500;
@@ -69,7 +70,7 @@ function BackLink() {
       to="/apps"
       className="inline-flex items-center gap-1 text-[13px] text-muted transition-colors hover:text-ink"
     >
-      <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("userApps.back")}
     </Link>
   );
@@ -153,7 +154,7 @@ function RepoLink({ repo }: { repo: UserAppRepo | undefined }) {
       title={t("userApps.repo.title", { name: repo.name })}
       data-testid="user-app-repo"
     >
-      <HugeiconsIcon icon={GitBranchIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={GitBranch} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("userApps.repo.link")}
     </Link>
   );
@@ -166,7 +167,7 @@ function RepoNote({ repo }: { repo: UserAppRepo | undefined }) {
   if (repo === undefined || (repo.state !== "refused" && repo.state !== "diverged")) return null;
   return (
     <Alert variant="warn" role="status" data-testid="user-app-repo-note">
-      <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t(repo.state === "refused" ? "userApps.repo.refused" : "userApps.repo.diverged")}</AlertTitle>
       {repo.detail !== undefined && repo.detail !== "" && <AlertDescription>{repo.detail}</AlertDescription>}
     </Alert>
@@ -177,12 +178,12 @@ function CrashNote({ message, onFix }: { message: string; onFix?: () => void }) 
   const t = useT();
   return (
     <Alert variant="warn" role="status" data-testid="user-app-crash">
-      <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>
         <p>{t("userApps.crashed", { message })}</p>
         {onFix !== undefined && (
           <Button size="xs" variant="secondary" className="mt-2" onClick={onFix}>
-            <HugeiconsIcon icon={SparklesIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Sparkles} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("userApps.editor.askFix")}
           </Button>
         )}
@@ -422,7 +423,7 @@ function AppEditor({ app }: { app?: UserApp }) {
         <div className="flex flex-col gap-3">
           {problems.length > 0 && (
             <Alert variant="warn" role="status" data-testid="app-problems">
-              <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertTitle>{t("userApps.editor.problems")}</AlertTitle>
               <AlertDescription>
                 <ul className="list-disc pl-4">
@@ -431,7 +432,7 @@ function AppEditor({ app }: { app?: UserApp }) {
                   ))}
                 </ul>
                 <Button size="xs" variant="secondary" className="mt-2" disabled={running} onClick={() => askFix(problems[0] ?? "")}>
-                  <HugeiconsIcon icon={SparklesIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Sparkles} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   {t("userApps.editor.askFix")}
                 </Button>
               </AlertDescription>

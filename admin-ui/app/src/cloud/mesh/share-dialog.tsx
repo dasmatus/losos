@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { mesh, type Outgoing, type Perm } from "../collab/api";
 import { syncOfficeRooms } from "../office/paper/chat";
 import { PersonAvatar } from "@/components/person";
 import { accentFor, nameOf } from "../collab/people";
+import { X } from "@keyline-icons/react";
 
 /* Share a file or folder with someone on another box: their address
  * (name@box), what they may do, and the people it is shared with so far,
@@ -241,7 +242,7 @@ export function MeshShareDialog({
                         title={t("mesh.share.remove", { who: s.recipient })}
                         onClick={() => remove(s)}
                       >
-                        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       </Button>
                     </li>
                   );

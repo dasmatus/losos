@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ComputerCloudIcon, MinusSignIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -20,6 +20,7 @@ import { formatBytes, useMachines, type MachinesData } from "./machines";
 import { formatDay, formatMoney, isStripePage, minorDigits, toMinorUnits, ORDER_STATUS } from "./market";
 import { rememberInvoice } from "./usdc-wallet";
 import { HoldNote, lockedSuffix, StopSelling } from "./holds";
+import { CloudCog, Minus, Plus } from "@keyline-icons/react";
 
 /* Virtual machines on the mesh, sold by the replica.
  *
@@ -122,7 +123,7 @@ function Unavailable({ reason }: { reason: "notSharing" | "noOfficialEdge" | "no
         <Empty className="border-0 p-5 opacity-70 md:p-8">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={ComputerCloudIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={CloudCog} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t(`machines.unavailable.${reason}.title`)}</EmptyTitle>
             <EmptyDescription>
@@ -356,7 +357,7 @@ function StartSection({
               disabled={disabled || count <= 1}
               onClick={() => setReplicas(Math.max(1, count - 1))}
             >
-              <HugeiconsIcon icon={MinusSignIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Minus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
             <label htmlFor={replicasId} className="sr-only">
               {t("machines.start.replicas")}
@@ -379,7 +380,7 @@ function StartSection({
               disabled={disabled || count >= most}
               onClick={() => setReplicas(Math.min(most, count + 1))}
             >
-              <HugeiconsIcon icon={PlusSignIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
           </ButtonGroup>
         </Row>

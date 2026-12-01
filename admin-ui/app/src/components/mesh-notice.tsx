@@ -1,13 +1,14 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Share08Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getSettings, hasToken, subscribeAuth, type SettingsResponse } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import { useT } from "@/lib/i18n-react";
+import { Share, X } from "@keyline-icons/react";
 
 /* The banner over every page while this box is not on a mesh.
  *
@@ -125,7 +126,7 @@ export function MeshNotice() {
       data-mesh={reading}
       className="mb-4 pr-11"
     >
-      <HugeiconsIcon icon={Share08Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Share} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t("ui.mesh.title")}</AlertTitle>
       <AlertDescription>
         <p>
@@ -153,7 +154,7 @@ export function MeshNotice() {
           setDismissed(true);
         }}
       >
-        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
     </Alert>
   );

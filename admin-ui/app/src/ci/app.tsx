@@ -16,21 +16,8 @@
 
 import * as React from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowLeft01Icon,
-  CancelCircleIcon,
-  CheckmarkCircle02Icon,
-  Clock01Icon,
-  GitBranchIcon,
-  GitCommitIcon,
-  Loading03Icon,
-  MinusSignCircleIcon,
-  PlayIcon,
-  RepeatIcon,
-  StopCircleIcon,
-  WorkflowSquare01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,6 +55,7 @@ import {
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -85,14 +73,14 @@ function message(error: unknown): string {
 
 // ── states ─────────────────────────────────────────────────────────────
 
-const STATE_ICON: Record<CiState, IconSvgElement> = {
-  queued: Clock01Icon,
-  running: Loading03Icon,
-  success: CheckmarkCircle02Icon,
-  failure: CancelCircleIcon,
-  error: CancelCircleIcon,
-  cancelled: StopCircleIcon,
-  skipped: MinusSignCircleIcon,
+const STATE_ICON: Record<CiState, IconComponent> = {
+  queued: Clock,
+  running: LoaderCircle,
+  success: CircleCheck,
+  failure: CircleX,
+  error: CircleX,
+  cancelled: CircleStop,
+  skipped: CircleMinus,
 };
 
 const STATE_TONE: Record<CiState, string> = {
@@ -117,7 +105,7 @@ const STATE_BADGE: Record<CiState, BadgeProps["variant"]> = {
 
 function StateIcon({ state, size = 18, className }: { state: CiState; size?: number; className?: string }) {
   return (
-    <HugeiconsIcon
+    <KeylineIcon
       icon={STATE_ICON[state]}
       size={size}
       strokeWidth={1.5}
@@ -202,7 +190,7 @@ export default function CiScreen() {
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <HugeiconsIcon icon={WorkflowSquare01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Workflow} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </EmptyMedia>
           <EmptyTitle>{t("ci.title")}</EmptyTitle>
           <EmptyDescription>
@@ -278,7 +266,7 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
           <PaneHeader title={t("ci.title")} summary={t("ci.summary")} />
         </div>
         <Button onClick={() => setDispatching(true)} className="shrink-0">
-          <HugeiconsIcon icon={PlayIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Play} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("ci.dispatch.open")}
         </Button>
       </div>
@@ -349,7 +337,7 @@ function RunRow({ run }: { run: ListedRun }) {
               {run.owner}/{run.repo}
             </span>
             <span className="inline-flex items-center gap-1">
-              <HugeiconsIcon icon={GitBranchIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={GitBranch} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {refName(run.gitRef)}
             </span>
             <span className="font-mono">{run.sha.slice(0, 7)}</span>
@@ -553,7 +541,7 @@ function RunPage({ id }: { id: number }) {
   return (
     <div className="flex flex-col gap-4">
       <Link to="/ci" className="inline-flex w-fit items-center gap-1 text-[13px] text-muted hover:text-ink">
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("ci.run.back")}
       </Link>
 
@@ -569,13 +557,13 @@ function RunPage({ id }: { id: number }) {
           <StateBadge state={run.state} />
           {run.canChange && !over(run.state) && (
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act("cancel")}>
-              <HugeiconsIcon icon={StopCircleIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={CircleStop} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("ci.run.cancel")}
             </Button>
           )}
           {run.canChange && over(run.state) && (
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act("rerun")}>
-              <HugeiconsIcon icon={RepeatIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Repeat} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("ci.run.rerun")}
             </Button>
           )}
@@ -592,12 +580,12 @@ function RunPage({ id }: { id: number }) {
           </dd>
         </div>
         <div className="flex items-center gap-1">
-          <HugeiconsIcon icon={GitBranchIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={GitBranch} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <dd>{refName(run.gitRef)}</dd>
         </div>
         <div className="flex items-center gap-1">
           <dt className="sr-only">{t("ci.run.commit")}</dt>
-          <HugeiconsIcon icon={GitCommitIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={GitCommitHorizontal} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <dd className="font-mono">{run.sha.slice(0, 7)}</dd>
         </div>
         <dd>{t("ci.run.by", { event: eventName(run.event, t), actor: run.actor })}</dd>
@@ -799,7 +787,7 @@ function JobLog({ job, onBack }: { job: CiJob; onBack: () => void }) {
     <div className="flex h-full min-w-0 flex-col">
       <div className="flex items-center gap-2 border-b border-hair px-4 py-3">
         <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onBack} aria-label={t("ci.run.jobs")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <StateIcon state={state} size={16} />
         <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium">{job.name}</h2>
@@ -1033,7 +1021,7 @@ function DispatchDialog({
           ) : (
             <Button type="submit" disabled={busy || workflow === "" || !found.canRun}>
               {busy && <Spinner />}
-              <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("ci.dispatch.run")}
             </Button>
           )}

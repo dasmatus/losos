@@ -18,8 +18,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,6 +48,7 @@ import {
   type WidgetKind,
   type WidgetResult,
 } from "./types";
+import { Alert } from "@keyline-icons/react";
 
 // ── Vocabulary ────────────────────────────────────────────────────────────
 
@@ -407,8 +408,8 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
                     role="alert"
                     className="flex items-start gap-2 text-[12.5px] leading-snug text-warn"
                   >
-                    <HugeiconsIcon
-                      icon={Alert02Icon}
+                    <KeylineIcon
+                      icon={Alert}
                       size={16}
                       strokeWidth={1.5}
                       color="currentColor"
