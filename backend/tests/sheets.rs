@@ -567,8 +567,11 @@ fn charts_follow_rows_and_survive_an_archive_round_trip() {
     let sheet = s.create_sheet("Data").unwrap();
     let label = s.add_field(&sheet.id, "Item", FieldKind::Text).unwrap();
     let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
-    let double = s.add_field(&sheet.id, "Double", FieldKind::Formula).unwrap();
-    s.set_cell(&sheet.id, 2, &label.id, &json!("apple")).unwrap();
+    let double = s
+        .add_field(&sheet.id, "Double", FieldKind::Formula)
+        .unwrap();
+    s.set_cell(&sheet.id, 2, &label.id, &json!("apple"))
+        .unwrap();
     s.set_cell(&sheet.id, 2, &qty.id, &json!(4)).unwrap();
     s.set_cell(&sheet.id, 3, &label.id, &json!("pear")).unwrap();
     s.set_cell(&sheet.id, 3, &qty.id, &json!(2)).unwrap();
@@ -618,7 +621,10 @@ fn charts_follow_rows_and_survive_an_archive_round_trip() {
 
     // A row insert moves the window; deleting its last row shrinks it.
     s.shift_row(&sheet.id, 2, true).unwrap();
-    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["startRow"], json!(3));
+    assert_eq!(
+        s.charts(&sheet.id).unwrap()[0]["range"]["startRow"],
+        json!(3)
+    );
     assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(4));
     s.shift_row(&sheet.id, 4, false).unwrap();
     assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(3));
