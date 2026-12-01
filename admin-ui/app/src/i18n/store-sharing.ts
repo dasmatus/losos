@@ -19,6 +19,11 @@ export default defineMessages({
 
   /* ── Sharing a config ─────────────────────────────────────────────────── */
   "storeSharing.shareTitle": { en: "Share a config", sk: "Zdieľať konfiguráciu", de: "Konfiguration teilen" },
+  "storeSharing.adminOnly": {
+    en: "Sharing a config from this box is something only an administrator can do. You can still read a share someone handed you.",
+    sk: "Zdieľať konfiguráciu z tohto boxu môže len správca. Stále si môžete prečítať zdieľanie, ktoré vám niekto poslal.",
+    de: "Eine Konfiguration von diesem Gerät zu teilen ist nur Administratoren erlaubt. Du kannst weiterhin eine Freigabe lesen, die dir jemand gegeben hat.",
+  },
   "storeSharing.shareCaption": {
     en: "A shared config carries the instructions but never raises anyone's clearance: whoever applies it still reads only what their own clearance allows.",
     sk: "Zdieľaná konfigurácia nesie pokyny, ale nikomu nezvýši oprávnenie: kto ju použije, stále číta len to, čo dovoľuje jeho vlastné oprávnenie.",

@@ -304,6 +304,19 @@ await check('compact rail: the notification bell sits directly above the account
   await clean(page);
 });
 
+await check('non-admin cannot remove an installed service', async () => {
+  const { page } = await openApps(USER_ME, 'apps-store-installed-user', '/apps?view=installed');
+  await page.getByTestId('store-installed-list').waitFor();
+  const service = page.locator('[data-kind="service"]');
+  assert.ok((await service.count()) >= 1, 'a service is listed');
+  assert.equal(await service.getByTestId('store-service-remove').count(), 0, 'no service remove');
+  assert.equal(await service.getByTestId('store-mcps-remove').count(), 0, 'no mcp remove on a service');
+  const mcp = page.locator('[data-kind="mcp"]');
+  assert.ok((await mcp.count()) >= 1, 'an MCP is listed');
+  assert.equal(await mcp.getByTestId('store-mcps-remove').count(), 1, 'MCP remove stays');
+  await clean(page);
+});
+
 await check('old flows: Your apps renders empty, BoxApps search still finds apps', async () => {
   const { page } = await openApps(ADMIN_ME);
   assert.equal(await page.getByTestId('your-apps').count(), 1);
