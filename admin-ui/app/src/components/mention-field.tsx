@@ -1,5 +1,6 @@
 import * as React from "react";
 import { MentionChip } from "@/components/mention-chip";
+import { loadRichComposer, RichComposer } from "@/components/rich-composer";
 import { mentionSegments, mentionText, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 
@@ -163,7 +164,22 @@ function namedPerson(mention: Mention, names: ReadonlyMap<string, string> | unde
   return { ...mention, label, person: { ...mention.person, displayName: label } };
 }
 
-export const MentionField = React.forwardRef<MentionFieldHandle, MentionFieldProps>(function MentionField(
+export const MentionField = React.forwardRef<MentionFieldHandle, MentionFieldProps>(function MentionField(props, ref) {
+  const [rich, setRich] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    void loadRichComposer().then((ok) => {
+      if (live) setRich(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (rich) return <RichComposer ref={ref} {...props} />;
+  return <ChipField ref={ref} {...props} />;
+});
+
+const ChipField = React.forwardRef<MentionFieldHandle, MentionFieldProps>(function ChipField(
   { value, onChange, onKeyDown, onSelect, onBlur, onPaste, names, placeholder, rows = 3, autoFocus, disabled, className, ...rest },
   ref,
 ) {
@@ -230,6 +246,7 @@ export const MentionField = React.forwardRef<MentionFieldHandle, MentionFieldPro
       aria-autocomplete="list"
       data-placeholder={placeholder}
       data-slot="mention-field"
+      data-value={value}
       contentEditable={disabled === true ? false : "true"}
       suppressContentEditableWarning
       autoFocus={autoFocus}
