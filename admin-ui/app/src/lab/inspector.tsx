@@ -3,8 +3,8 @@
  * it explains the setup. Ported from side.js. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { StatusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { useEngine } from "./engine-hook";
 import { DeviceIcon, hwDrawing } from "./icons";
 import { type LabStore, type Tab, useLab } from "./store";
 import { SimTerminal } from "./terminal";
+import { Alert, CircleCheck } from "@keyline-icons/react";
 
 /* `code` spans in a sentence. */
 function Codey({ text }: { text: string }) {
@@ -378,8 +379,8 @@ function BoxStatus({ s, d, st }: { s: LabStore; d: Device; st: BoxState }) {
       {st.edges.map((e) => (
         <StatusCard key={e.id + e.source}>
           <div className="flex flex-wrap items-center gap-2 font-semibold">
-            <HugeiconsIcon
-              icon={e.official ? CheckmarkCircle02Icon : Alert02Icon}
+            <KeylineIcon
+              icon={e.official ? CircleCheck : Alert}
               size={15}
               strokeWidth={1.8}
               color="currentColor"

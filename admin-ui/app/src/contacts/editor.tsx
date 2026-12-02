@@ -5,8 +5,8 @@
  * form only has to be pleasant, not strict. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Camera01Icon, Cancel01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ import {
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { PeopleField } from "./suggest";
+import { Camera, Delete, Plus, X } from "@keyline-icons/react";
 
 const LABELS = ["", "home", "work", "mobile", "main", "fax", "pager", "other"] as const;
 
@@ -99,7 +100,7 @@ function Rows({
             onClick={() => onChange(shown.filter((_, j) => j !== i))}
             disabled={shown.length === 1 && row.value === ""}
           >
-            <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+            <KeylineIcon icon={X} size={16} strokeWidth={1.5} aria-hidden="true" />
           </Button>
         </div>
       ))}
@@ -110,7 +111,7 @@ function Rows({
         className="self-start px-0"
         onClick={() => onChange([...shown, { value: "", label: "" }])}
       >
-        <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+        <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} aria-hidden="true" />
         {t("contacts.addRow", { what: label.toLowerCase() })}
       </Button>
     </fieldset>
@@ -162,7 +163,7 @@ function TagsField({ tags, onChange }: { tags: string[]; onChange: (tags: string
                 className="rounded-full p-0.5 text-muted hover:bg-sunk hover:text-ink"
                 onClick={() => onChange(tags.filter((existing) => existing !== tag))}
               >
-                <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} aria-hidden="true" />
+                <KeylineIcon icon={X} size={12} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </Badge>
           ))}
@@ -276,12 +277,12 @@ export function ContactEditor({
                 }}
               />
               <Button type="button" variant="secondary" size="sm" onClick={() => fileInput.current?.click()}>
-                <HugeiconsIcon icon={Camera01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+                <KeylineIcon icon={Camera} size={16} strokeWidth={1.5} aria-hidden="true" />
                 {shownPicture === null ? t("contacts.edit.photoAdd") : t("contacts.edit.photoChange")}
               </Button>
               {shownPicture !== null && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => setPhoto("remove")}>
-                  <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} aria-hidden="true" />
                   {t("contacts.edit.photoRemove")}
                 </Button>
               )}
@@ -332,7 +333,7 @@ export function ContactEditor({
 
           {!more ? (
             <Button type="button" variant="link" size="xs" className="self-start px-0" onClick={() => setMore(true)}>
-              <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+              <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} aria-hidden="true" />
               {t("contacts.edit.more")}
             </Button>
           ) : (
@@ -416,7 +417,7 @@ export function ContactEditor({
                   className="self-start px-0"
                   onClick={() => set({ addresses: [...(addresses.length > 0 ? addresses : [EMPTY_ADDRESS]), EMPTY_ADDRESS] })}
                 >
-                  <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} aria-hidden="true" />
                   {t("contacts.addRow", { what: t("contacts.field.addresses").toLowerCase() })}
                 </Button>
               </fieldset>

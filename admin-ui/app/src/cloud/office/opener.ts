@@ -1,8 +1,9 @@
-import { FileImportIcon, PresentationBarChart01Icon } from "@hugeicons/core-free-icons";
+
 import { registerOpener, registeringOpener } from "../openers";
 import { officeTypes, opensInOffice } from "./api";
 import { isMarkdown } from "./markdown/new";
 import { isPaper } from "./paper/new";
+import { ChartColumn, FileArrowDown } from "@keyline-icons/react";
 
 /* Native LosOS Office capabilities: legacy formats are imported; native
  * .paper/.slides/.tmplt/.md are handled by their own routes/openers. */
@@ -11,7 +12,7 @@ registeringOpener(
     registerOpener({
       id: "office",
       label: "office.open",
-      icon: FileImportIcon,
+      icon: FileArrowDown,
       accepts: (entry) => {
         if (isMarkdown(entry.name) || isPaper(entry.name)) return false;
         return opensInOffice(entry.name, types);
@@ -25,7 +26,7 @@ registeringOpener(
 registerOpener({
   id: "office-markdown",
   label: "office.md.open",
-  icon: PresentationBarChart01Icon,
+  icon: ChartColumn,
   accepts: (entry) => isMarkdown(entry.name),
   href: (entry) => `/cloud/office/${entry.id}`,
 });

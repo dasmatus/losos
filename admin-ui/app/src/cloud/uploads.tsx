@@ -1,11 +1,12 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./format";
 import { cancel, clearFinished, keepBoth, replace, retry, useUploads, type Upload } from "./store";
+import { CircleCheck, X } from "@keyline-icons/react";
 
 /** The uploads in the corner: each one's progress, and the question when a
  * file of that name is already there. */
@@ -29,7 +30,7 @@ export function UploadsPanel() {
           {active > 0 ? t("cloud.upload.sending", { count: active }) : t("cloud.upload.finished")}
         </p>
         <Button size="icon-xs" variant="ghost" aria-label={t("cloud.close")} title={t("cloud.close")} onClick={clearFinished} disabled={active > 0}>
-          <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={X} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </header>
       {active > 0 && total > 0 && <Progress value={(sent / total) * 100} label={t("cloud.upload.panel")} className="mx-4 mt-2" />}
@@ -49,12 +50,12 @@ function Row({ u }: { u: Upload }) {
       <div className="flex items-center gap-2">
         <span className={cn("min-w-0 flex-1 truncate text-[13px]", u.state === "cancelled" && "text-faint line-through")}>{u.name}</span>
         {u.state === "done" ? (
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} strokeWidth={1.5} color="currentColor" className="text-ok" aria-label={t("cloud.upload.done")} />
+          <KeylineIcon icon={CircleCheck} size={16} strokeWidth={1.5} color="currentColor" className="text-ok" aria-label={t("cloud.upload.done")} />
         ) : u.state === "sending" || u.state === "waiting" ? (
           <>
             <span className="numeric text-[12px] text-faint">{u.state === "waiting" ? t("cloud.upload.waiting") : `${formatBytes(u.sent)} / ${formatBytes(u.total)}`}</span>
             <Button size="icon-xs" variant="ghost" aria-label={t("cloud.upload.cancel", { name: u.name })} onClick={() => cancel(u.id)}>
-              <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
           </>
         ) : u.state === "failed" ? (

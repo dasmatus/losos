@@ -7,14 +7,15 @@
  * live for the person; a box that does not share has no Chat to send them
  * to, and a button there could only fail. */
 
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { BubbleChatIcon, Call02Icon, TaskAdd01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AskAiButton } from "@/components/ask-ai";
 import type { MailHome, MailMessage } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo, canMakeIssue, chatWithHref, newIssueHref, quotedFrom } from "@/lib/intents";
+import { CirclePlus, Message, Phone } from "@keyline-icons/react";
 
 /** The sign-in name behind an address on this box, or null for anyone else. */
 export function localName(address: string, home: Pick<MailHome, "address">): string | null {
@@ -40,7 +41,7 @@ export function PersonLinks({ message: m, home }: { message: MailMessage; home: 
   const me = localName(home.address, home);
   const chat = canHandTo("chat") && sender !== null && sender !== me;
 
-  const link = (icon: IconSvgElement, label: string, href: string, action: string) => (
+  const link = (icon: IconComponent, label: string, href: string, action: string) => (
     <Tooltip>
       <TooltipTrigger
         render={
@@ -53,7 +54,7 @@ export function PersonLinks({ message: m, home }: { message: MailMessage; home: 
           />
         }
       >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -71,13 +72,13 @@ export function PersonLinks({ message: m, home }: { message: MailMessage; home: 
       />
       {chat && sender !== null && (
         <>
-          {link(BubbleChatIcon, t("together.mail.chat"), chatWithHref(sender), "chat-sender")}
-          {link(Call02Icon, t("together.mail.call"), chatWithHref(sender, { call: "voice" }), "call-sender")}
+          {link(Message, t("together.mail.chat"), chatWithHref(sender), "chat-sender")}
+          {link(Phone, t("together.mail.call"), chatWithHref(sender, { call: "voice" }), "call-sender")}
         </>
       )}
       {canMakeIssue() &&
         link(
-          TaskAdd01Icon,
+          CirclePlus,
           t("together.issue.make"),
           newIssueHref({
             title: m.subject,

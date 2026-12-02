@@ -2,11 +2,12 @@ import * as React from "react";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { PanelLeftIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { PanelLeft } from "@keyline-icons/react";
 
 /* shadcn/ui's Sidebar from its base registry (Base UI), on the LosOS tokens
  * and the appliance CSP.
@@ -253,7 +254,7 @@ function SidebarTrigger({ className, label, onClick, ...props }: React.Component
       )}
       {...props}
     >
-      <HugeiconsIcon icon={PanelLeftIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={PanelLeft} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </button>
   );
 }

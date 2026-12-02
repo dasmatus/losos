@@ -16,8 +16,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
@@ -43,6 +43,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { builtFiles } from "./files";
+import { Alert as AlertIcon, Sparkles } from "@keyline-icons/react";
 
 /** The box's own limit on a description. */
 export const MAX_PROMPT_CHARS = 2000;
@@ -386,7 +387,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button disabled={busy || running} onClick={() => void start()}>
-          <HugeiconsIcon icon={SparklesIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Sparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("look.builder.build")}
         </Button>
         {running && (
@@ -414,7 +415,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
       {build !== null && build.steps.length > 0 && <BuildSteps steps={build.steps} lines={build.lines} />}
       {build !== null && !running && outcome(build) !== null && (
         <Alert variant={build.status === "done" ? "ok" : "warn"} role="status" data-testid="builder-outcome">
-          <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>
             <p>{outcome(build)}</p>
             {build.at_limit && <p>{t(text.atLimit)}</p>}

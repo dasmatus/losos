@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, Logout01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar } from "@/components/person";
 import { DisplayMenu, menuItemClass, PreferenceItems } from "@/components/preferences-menu";
 import { KbdGroup } from "@/components/ui/kbd";
@@ -12,6 +12,7 @@ import { isSignOutShortcut, signOutKeys } from "@/lib/shortcuts";
 import { applyPersonAccent } from "@/lib/person-accent";
 import { useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
 
 /* Who this tab is signed in as, and the menu under them: who they are in
  * full, the appearance and the language, Your account, Sign out with its
@@ -19,8 +20,8 @@ import { cn } from "@/lib/utils";
  * and scroll lock write CSSOM, which the admin CSP allows.
  *
  * It lives at the foot of the sidebar (components/app-sidebar.tsx), where
- * sidebar-10 puts the person, and in LosOS Git's own top bar, which keeps
- * its bar. `full` draws the footer's full-width row with the name and the
+ * sidebar-10 puts the person. Someone of another box signed in to LosOS Git
+ * uses the same menu there. `full` draws the footer's full-width row with the name and the
  * second line; the bar's version is the compact one, and hides the name on
  * a phone where the picture is enough. `side` is which way the menu opens:
  * up from the foot of the sidebar, down from a bar.
@@ -105,7 +106,7 @@ export function PersonMenu({
         )}
       >
         {person.avatar ?? (
-          <HugeiconsIcon icon={UserCircleIcon} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={CircleUser} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         )}
         {full ? (
           <span className="flex min-w-0 flex-1 flex-col text-left group-data-[collapsible=icon]/sidebar:hidden">
@@ -121,8 +122,8 @@ export function PersonMenu({
             {person.label}
           </span>
         )}
-        <HugeiconsIcon
-          icon={ArrowDown01Icon}
+        <KeylineIcon
+          icon={ArrowDown}
           size={14}
           strokeWidth={1.5}
           color="currentColor"
@@ -159,13 +160,13 @@ export function PersonMenu({
             <Menu.Separator className="my-1 h-px bg-hair" />
             {person.accountLink !== undefined && (
               <Menu.LinkItem render={person.accountLink} className={menuItemClass}>
-                <ItemIcon icon={UserCircleIcon} />
+                <ItemIcon icon={CircleUser} />
                 <span className="flex-1">{t("settings.panes.account.label")}</span>
               </Menu.LinkItem>
             )}
             {signOut !== undefined && (
               <Menu.Item onClick={signOut} className={menuItemClass} data-testid="sign-out">
-                <ItemIcon icon={Logout01Icon} />
+                <ItemIcon icon={LogOut} />
                 <span className="flex-1">{t("shell.signOut")}</span>
                 <KbdGroup keys={signOutKeys()} />
               </Menu.Item>
@@ -221,6 +222,6 @@ export function ShellPersonMenu({ className }: { className?: string }) {
   );
 }
 
-function ItemIcon({ icon }: { icon: typeof UserCircleIcon }) {
-  return <HugeiconsIcon icon={icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
+function ItemIcon({ icon }: { icon: typeof CircleUser }) {
+  return <KeylineIcon icon={icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 }

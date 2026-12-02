@@ -3,14 +3,15 @@
  * the address and shows what the stream is before anyone goes live. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Cancel01Icon, LiveStreaming02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { validRtmp, type Podcast } from "./podcast";
+import { Alert as AlertIcon, Radio, X } from "@keyline-icons/react";
 
 export interface PodcastFields {
   rtmp: string;
@@ -70,14 +71,14 @@ export function PodcastPanel(p: PodcastPanelProps) {
           <p className="text-[13px] text-muted">{t("calls.podcastIntro")}</p>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} size={16} />
+          <KeylineIcon icon={X} size={16} />
         </Button>
       </header>
 
       <Preview canvas={p.podcast.preview} />
 
       <Alert variant="warn" data-podcast-public="">
-        <HugeiconsIcon icon={Alert02Icon} />
+        <KeylineIcon icon={AlertIcon} />
         <AlertDescription>{t("calls.podcastPublic")}</AlertDescription>
       </Alert>
 
@@ -149,7 +150,7 @@ export function PodcastPanel(p: PodcastPanelProps) {
             }}
             data-podcast-go=""
           >
-            <HugeiconsIcon icon={LiveStreaming02Icon} size={16} />
+            <KeylineIcon icon={Radio} size={16} />
             {t("calls.goLive")}
           </Button>
         )}

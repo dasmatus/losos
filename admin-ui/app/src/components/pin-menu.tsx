@@ -1,8 +1,9 @@
-import { LinkSquare02Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
+
 import type { MenuCommand } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { isPinned, pinKey, toggled, type Pin } from "@/lib/pins";
 import { usePins, useSavePins } from "./pins-dialog";
+import { Pin as PinIcon, PinOff, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* The items a right-click menu (components/context-menu.tsx) offers on
  * anything that can be pinned: a file, folder or repository in the command
@@ -28,7 +29,7 @@ export function usePinItems(): {
       return {
         id: "pin",
         label: t(pinned ? "pins.menu.unpin" : "pins.menu.pin"),
-        icon: pinned ? PinOffIcon : PinIcon,
+        icon: pinned ? PinOff : PinIcon,
         hidden: !ready,
         disabled: busy || full,
         title: full ? t("pins.full", { limit: state.limit }) : undefined,
@@ -37,7 +38,7 @@ export function usePinItems(): {
         },
       };
     },
-    newTab: (open) => ({ id: "new-tab", label: t("pins.menu.newTab"), icon: LinkSquare02Icon, onSelect: open }),
+    newTab: (open) => ({ id: "new-tab", label: t("pins.menu.newTab"), icon: SquareArrowOutUpRight, onSelect: open }),
   };
 }
 
