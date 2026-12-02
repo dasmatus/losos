@@ -13,12 +13,13 @@ export interface Workbook {
   name: string;
 }
 
-/** The workbooks on this box, or null when the service is not there (404). */
+/** The workbooks on this box, `[]` when the answer is not a list, or null when the service is not there (404). */
 export async function listWorkbooks(signal?: AbortSignal): Promise<Workbook[] | null> {
   const response = await fetch(`${API}/workbooks`, { credentials: "same-origin", signal });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error((await response.text()).slice(0, 400));
-  return (await response.json()) as Workbook[];
+  const body: unknown = await response.json();
+  return Array.isArray(body) ? (body as Workbook[]) : [];
 }
 
 /** Makes a workbook named `name` and answers with it. */
