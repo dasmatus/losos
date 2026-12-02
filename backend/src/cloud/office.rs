@@ -233,6 +233,137 @@ async fn extensions(_who: Who, sessions: web::Data<Sessions>) -> HttpResponse {
     extensions_answer(sessions.into_inner()).await
 }
 
+/// The single-call import older clients still send: `{fileId}` alone. The
+/// web app uses the two-step prepare/create flow, but a bookmarked or cached
+/// page keeps working and gets a best-effort native copy.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportBody {
+    file_id: String,
+}
+
+fn escape_mdx(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('{', "\\{")
+        .replace('}', "\\}")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn extract_text(name: &str, bytes: &[u8]) -> String {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    if matches!(ext.as_str(), "txt" | "csv" | "md" | "markdown") {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    if let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
+        let mut out = String::new();
+        let targets: &[&str] = match ext.as_str() {
+            "odt" | "odp" | "ods" => &["content.xml"],
+            "docx" => &["word/document.xml"],
+            "pptx" => &[
+                "ppt/slides/slide1.xml",
+                "ppt/slides/slide2.xml",
+                "ppt/slides/slide3.xml",
+            ],
+            "xlsx" => &["xl/sharedStrings.xml"],
+            _ => &[],
+        };
+        for target in targets {
+            if let Ok(mut f) = zip.by_name(target) {
+                let mut xml = String::new();
+                if std::io::Read::read_to_string(&mut f, &mut xml).is_ok() {
+                    // Very rough text extraction: strip tags, collapse whitespace.
+                    let mut text = String::with_capacity(xml.len() / 2);
+                    let mut in_tag = false;
+                    for c in xml.chars() {
+                        match c {
+                            '<' => in_tag = true,
+                            '>' => {
+                                in_tag = false;
+                                text.push(' ');
+                            }
+                            _ if !in_tag => text.push(c),
+                            _ => {}
+                        }
+                    }
+                    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !collapsed.is_empty() {
+                        if !out.is_empty() {
+                            out.push_str("\n\n");
+                        }
+                        out.push_str(&collapsed);
+                    }
+                }
+            }
+        }
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    format!("Imported from {name}. Formatting was not preserved.")
+}
+
+fn native_body(name: &str, text: &str, target: &str) -> (String, String) {
+    let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
+    let safe = escape_mdx(text);
+    let title = escape_mdx(stem);
+    if target == "slides" {
+        (format!("{stem}.slides"), format!("# {title}\n\n{safe}\n"))
+    } else {
+        (format!("{stem}.paper"), format!("# {title}\n\n{safe}\n"))
+    }
+}
+
+async fn import_legacy(
+    req: HttpRequest,
+    who: Who,
+    body: web::Json<ImportBody>,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    if crate::cloud::server::cross_site(&req) {
+        return crate::cloud::api::error(
+            actix_web::http::StatusCode::FORBIDDEN,
+            "crossSite",
+            "a request from another site",
+        );
+    }
+    let sessions = sessions.into_inner();
+    let login = who.login.clone();
+    let file_id = body.into_inner().file_id;
+    let result = web::block(move || -> Result<serde_json::Value, StoreError> {
+        let info = sessions.store.stat(&login, &file_id)?;
+        let bytes = sessions.store.read(&login, &file_id)?;
+        let text = extract_text(&info.name, &bytes);
+        let ext = crate::office::extension(&info.name).unwrap_or_default();
+        let target = sessions
+            .capabilities
+            .action(&ext)
+            .and_then(|a| a.import_target)
+            .unwrap_or("paper");
+        let (new_name, body) = native_body(&info.name, &text, target);
+        let (id, info) = sessions.store.create(
+            &login,
+            &file_id,
+            &new_name,
+            body.as_bytes(),
+            CreateMode::Unique,
+        )?;
+        Ok(serde_json::json!({ "id": id.parse::<i64>().unwrap_or(0), "name": info.name, "kind": target }))
+    })
+    .await;
+    match result {
+        Ok(Ok(v)) => HttpResponse::Ok().json(v),
+        Ok(Err(StoreError::NotFound | StoreError::Forbidden)) => {
+            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
+        }
+        Ok(Err(e)) => {
+            tracing::warn!(error=%e, "office import failed");
+            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+        }
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateBody {
@@ -335,6 +466,7 @@ pub fn scope() -> Scope {
     web::scope("/cloud/api/office")
         .route("/open", web::post().to(open))
         .route("/extensions", web::get().to(extensions))
+        .route("/import", web::post().to(import_legacy))
         .route("/import/prepare", web::post().to(prepare))
         .route("/import/create", web::post().to(create))
 }
