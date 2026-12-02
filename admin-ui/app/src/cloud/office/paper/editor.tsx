@@ -45,6 +45,7 @@ import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
+import { contextSections } from "./context";
 import {
   applyMark,
   clearFormatting,
@@ -324,6 +325,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       return {
         label: t(kind === "slides" ? "paper.kind.slides" : "paper.kind.paper"),
         sections: [
+          ...contextSections(state, view, t, run),
           [
             { id: "undo", label: t("office.tool.undo"), keys: ["Ctrl Z"], onSelect: () => history.current?.undo() },
             { id: "redo", label: t("office.tool.redo"), keys: ["Ctrl Y"], onSelect: () => history.current?.redo() },
@@ -478,6 +480,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       handleDOMEvents: {
         contextmenu: (_v, event) => {
           if (readOnlyRef.current) return false;
+          const at = _v.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at !== null && (at.pos < _v.state.selection.from || at.pos > _v.state.selection.to))
+            _v.dispatch(_v.state.tr.setSelection(TextSelection.near(_v.state.doc.resolve(at.pos))));
           setPageMenu({ x: event.clientX, y: event.clientY });
           event.preventDefault();
           return true;
