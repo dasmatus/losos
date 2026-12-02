@@ -2068,9 +2068,10 @@ pub fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let (mut report, took) = follow_once(l);
     let job = if took {
         let job = queue_rebuild(l, MSG_STARTED)?;
-        report.detail = report
-            .detail
-            .replace("the box builds it at the next update", "the box is building it now");
+        report.detail = report.detail.replace(
+            "the box builds it at the next update",
+            "the box is building it now",
+        );
         Some(job)
     } else {
         None

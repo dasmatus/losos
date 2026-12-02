@@ -570,11 +570,7 @@ fn update_now_on_the_history_pane_posts_the_update() {
     let mut o = open(HostKind::Box, Some(PaneId::History));
     assert!(frame(&mut o.app).contains("Update now"));
     let model = o.app.model(80);
-    let at = model
-        .rows()
-        .iter()
-        .position(|r| r.key == "report")
-        .unwrap();
+    let at = model.rows().iter().position(|r| r.key == "report").unwrap();
     for _ in 0..at {
         press(&mut o.app, &[Key::Char('j')]);
     }
