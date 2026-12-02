@@ -1,5 +1,5 @@
-# LosOS Tag: the assistant people tag in LosOS Chat, and the model it and
-# the rest of the box's AI share.
+# LosOS Tag: the assistant people tag in LosOS Chat, and the model it
+# asks. The assistant and the builder have defaults of their own.
 #
 # `tag.enable` turns the tag on: the ask queue and the rooms' listener in
 # lososd (`backend/src/tag.rs`), fed by Ollama on loopback through the
@@ -10,17 +10,14 @@
 # provider settings — T3 Code has no Ollama provider — and the built-in
 # path is the one that answers when neither harness is configured.
 #
-# `tag.model` is the box's built-in model, and everything on the box's AI
-# shares one: the assistant's Ask AI, the builder and the tag ask the
-# same `modules/builder.nix` service (`LOSOS_ASSISTANT_MODEL`,
-# `LOSOS_BUILDER_MODEL` and `LOSOS_TAG_MODEL` name the same tag by
-# default). The Bonsai 27B default — a 1-bit Q1_0 recording of
-# Qwen3.6-27B, 4.4 GB, 262,144 tokens of context, Apache License 2.0,
-# Ollama 0.32.5 or newer (https://ollama.com/MichelRosselli/bonsai-27b) —
-# is bigger than the smallest box's memory; the queue asks for a spillover
-# between 50 and 75 percent of the layers onto the slower side when the
-# box is tight, and keeps every ask on the mesh's own lenders
-# (modules/inference-lend.nix) unless a turn actually runs.
+# `tag.model` is the tag's built-in model, Bonsai 27B by default
+# (`MichelRosselli/bonsai-27b`, a 1-bit recording of Qwen3.6-27B, 4.4 GB,
+# tools, thinking and vision). The assistant and the builder ask the same
+# Ollama service (`modules/builder.nix`) but have their own defaults.
+# The queue asks for a spillover between 50 and 75 percent of the layers
+# onto the slower side when the box is tight, and keeps every ask on the
+# mesh's own lenders (modules/inference-lend.nix) unless a turn actually
+# runs.
 {
   config,
   lib,
