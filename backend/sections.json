@@ -265,6 +265,7 @@
     "GET /api/options": "admin",
     "GET /api/config": "admin",
     "POST /api/config/sync": "admin",
+    "POST /api/config/update": "admin",
     "POST /api/lab/virt-ticket": "admin",
     "GET /api/pages": "signed-in",
     "GET /api/pages/style.css": "signed-in",

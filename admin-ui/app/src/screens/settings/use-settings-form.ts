@@ -12,9 +12,11 @@ import {
   isValidHostName,
   isValidTime,
   postApply,
+  postConfigUpdate,
   postFactoryReset,
   subscribeAuth,
   STATUS_PERIOD_MS,
+  type ConfigUpdateResponse,
   type OptionsResponse,
   type SettingsResponse,
   type StatusResponse,
@@ -116,6 +118,10 @@ export interface SettingsForm {
   discard: () => void;
   apply: () => void;
   factoryReset: () => void;
+  /** Update now (History pane): take the channel's newest version and, when
+   *  that took something, follow the rebuild that installs it like an Apply.
+   *  Resolves to the History document; rejects with the box's refusal. */
+  updateNow: () => Promise<ConfigUpdateResponse>;
 }
 
 const KEYS = [
@@ -588,6 +594,15 @@ export function useSettingsForm(): SettingsForm {
     void runRebuild(() => postFactoryReset(), "settings.form.resetTitle");
   }, [runRebuild]);
 
+  const updateNow = React.useCallback(async () => {
+    const answer = await postConfigUpdate();
+    const job = typeof answer.job === "string" ? answer.job : "";
+    if (job.length > 0) {
+      void runRebuild(() => Promise.resolve({ job }), "history.update.building");
+    }
+    return answer;
+  }, [runRebuild]);
+
   const changedKeys = React.useMemo(() => changedKeysOf(saved, draft), [saved, draft]);
   const changedExtra = React.useMemo(() => changedExtraOf(savedExtra, extra), [savedExtra, extra]);
   const problemKeys = React.useMemo(() => problemsOf(draft), [draft]);
@@ -656,5 +671,6 @@ export function useSettingsForm(): SettingsForm {
     discard,
     apply,
     factoryReset,
+    updateNow,
   };
 }

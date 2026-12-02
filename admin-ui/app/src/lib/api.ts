@@ -3811,6 +3811,17 @@ export function postConfigSync(options: RequestOptions = {}): Promise<ConfigResp
   return call<ConfigResponse>("/api/config/sync", { ...options, method: "POST" });
 }
 
+/** The answer to POST /api/config/update: the document, and the rebuild it queued. */
+export interface ConfigUpdateResponse extends ConfigResponse {
+  /** The rebuild's id, or null when the box was up to date or could not take the update. */
+  job?: string | null;
+}
+
+/** POST /api/config/update — Update now: take the channel's newest version and build it. */
+export function postConfigUpdate(options: RequestOptions = {}): Promise<ConfigUpdateResponse> {
+  return call<ConfigUpdateResponse>("/api/config/update", { ...options, method: "POST" });
+}
+
 // ── Pins on the sidebar ───────────────────────────────────────────────────
 
 /* What the owner pinned to the sidebar, kept on the box (backend/src/pins.rs)

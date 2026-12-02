@@ -103,6 +103,8 @@ pub enum Job {
     RemoveApp(String),
     InstallApp(InstallPlan),
     SyncConfig,
+    /// Update now: take the channel's newest version and build it.
+    UpdateConfig,
     RunBackup,
     Reconcile,
     SetSecret { name: String, value: String },

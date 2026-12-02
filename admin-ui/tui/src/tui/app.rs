@@ -1038,6 +1038,18 @@ pub fn run_job(
                 vec!["/api/config"],
             )
         }
+        Job::UpdateConfig => {
+            let answer = post("/api/config/update", Value::Null)?;
+            let took = answer["job"].as_str().is_some_and(|j| !j.is_empty());
+            (
+                Some(crate::i18n::t(if took {
+                    "history.update.building"
+                } else {
+                    "history.update.nothing"
+                })),
+                vec!["/api/config", "/api/status"],
+            )
+        }
         Job::RunBackup => {
             post("/api/backup/run", Value::Null)?;
             (
