@@ -1,17 +1,5 @@
-import type { IconSvgElement } from "@hugeicons/react";
-import {
-  BubbleChatIcon,
-  BookOpen01Icon,
-  ComputerIcon,
-  FileSpreadsheetIcon,
-  Home01Icon,
-  LanguageSquareIcon,
-  Logout01Icon,
-  Moon02Icon,
-  FlowchartIcon,
-  RoadLocation01Icon,
-  Sun03Icon,
-} from "@hugeicons/core-free-icons";
+import type { IconComponent } from "@/lib/icon";
+
 import { canUse, sharedApp, signOut } from "@/lib/api";
 import { signOutKeys } from "@/lib/shortcuts";
 import { CATALOGUE, recallAvailability, type AppDefinition } from "@/lib/apps";
@@ -22,6 +10,7 @@ import { paneHref } from "@/lib/routes";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import { SETTINGS_PANES, paneOpen } from "@/screens/settings/panes";
 import { openTour } from "@/tour/store";
+import { BookOpen, FileSpreadsheet, Home, Language, LogOut, MapPin, Message, Monitor, Moon, Sun, Workflow } from "@keyline-icons/react";
 
 /* The palette's own entries: everything it can list without asking the box.
  *
@@ -52,7 +41,7 @@ export interface Item {
   /** In place of the detail: text with what matched marked, as alternating
    *  plain and matched runs. */
   snippet?: readonly string[];
-  icon: IconSvgElement;
+  icon: IconComponent;
   words?: string;
   target: Target;
   /** What its right-click menu pins to the sidebar (components/pin-menu.tsx). */
@@ -105,7 +94,7 @@ export function pageItems(): Item[] {
       id: "page-overview",
       group: "pages",
       title: t("shell.nav.overview"),
-      icon: Home01Icon,
+      icon: Home,
       words: `${template("shell.nav.overview", undefined, "en")} home start widgets board dashboard`,
       target: { kind: "route", to: "/" },
     },
@@ -133,7 +122,7 @@ export function pageItems(): Item[] {
     group: "pages",
     title: t("sheets.title"),
     detail: t("sheets.summary"),
-    icon: FileSpreadsheetIcon,
+    icon: FileSpreadsheet,
     words: `${template("sheets.title", undefined, "en")} spreadsheet workbook grid sql table`,
     target: { kind: "route", to: "/sheets" },
   });
@@ -141,7 +130,7 @@ export function pageItems(): Item[] {
     id: "page-lab",
     group: "pages",
     title: t("shell.nav.lab"),
-    icon: FlowchartIcon,
+    icon: Workflow,
     words: `${template("shell.nav.lab", undefined, "en")} lab canvas obsidian flowchart whiteboard mind map simulator topology network map machines`,
     target: { kind: "route", to: "/diagrams" },
   });
@@ -149,7 +138,7 @@ export function pageItems(): Item[] {
     id: "page-chat",
     group: "pages",
     title: t("shell.nav.chat"),
-    icon: BubbleChatIcon,
+    icon: Message,
     words: `${template("shell.nav.chat", undefined, "en")} matrix messages talk call room`,
     target: { kind: "href", href: "/chat/" },
   });
@@ -196,10 +185,10 @@ export function pinItems(pinned: readonly { pin: Pin; view: PinView }[]): Item[]
   }));
 }
 
-const THEME_ITEMS: Record<Theme, { key: MessageKey; icon: IconSvgElement }> = {
-  light: { key: "palette.action.light", icon: Sun03Icon },
-  dark: { key: "palette.action.dark", icon: Moon02Icon },
-  auto: { key: "palette.action.auto", icon: ComputerIcon },
+const THEME_ITEMS: Record<Theme, { key: MessageKey; icon: IconComponent }> = {
+  light: { key: "palette.action.light", icon: Sun },
+  dark: { key: "palette.action.dark", icon: Moon },
+  auto: { key: "palette.action.auto", icon: Monitor },
 };
 
 export function actionItems(): Item[] {
@@ -224,7 +213,7 @@ export function actionItems(): Item[] {
       group: "actions",
       // The language's own name, so it reads right whatever is on screen.
       title: t("palette.action.language", { language: LOCALE_NAMES[next] }),
-      icon: LanguageSquareIcon,
+      icon: Language,
       words: `${template("palette.action.language", { language: LOCALE_NAMES[next] }, "en")} language jazyk sprache`,
       target: { kind: "run", run: () => setLocale(next) },
     });
@@ -234,7 +223,7 @@ export function actionItems(): Item[] {
       id: "action-tour",
       group: "actions",
       title: t("palette.action.tour"),
-      icon: RoadLocation01Icon,
+      icon: MapPin,
       words: `${template("palette.action.tour", undefined, "en")} tour welcome guide help`,
       target: { kind: "run", run: openTour },
     },
@@ -242,7 +231,7 @@ export function actionItems(): Item[] {
       id: "action-handbook",
       group: "actions",
       title: t("palette.action.handbook"),
-      icon: BookOpen01Icon,
+      icon: BookOpen,
       words: `${template("palette.action.handbook", undefined, "en")} handbook help docs manual`,
       target: { kind: "href", href: HANDBOOK_BASE },
     },
@@ -250,7 +239,7 @@ export function actionItems(): Item[] {
       id: "action-sign-out",
       group: "actions",
       title: t("shell.signOut"),
-      icon: Logout01Icon,
+      icon: LogOut,
       words: `${template("shell.signOut", undefined, "en")} log out lock leave`,
       target: { kind: "run", run: signOut },
       keys: signOutKeys(),

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import { NoteView, useNotesReady } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
 import { VaultTree } from "@/notes/tree";
 import { DEFAULT_GRAPH, displayName, Vault, type Hit, type Source, type VaultIndex } from "@/notes/vault";
+import { PanelLeft, Search } from "@keyline-icons/react";
 
 /* A knowledge base at /kb/<name>/<note>: the published folder's notes to
  * read, with the same links, embeds, tags, graph and mind map as Notes in
@@ -299,7 +300,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 px-4 pt-5 pb-12 sm:px-6 lg:flex-row lg:gap-6" data-kb-reader>
       <div className="flex items-center gap-2 lg:hidden">
         <Button variant="outline" size="sm" onClick={() => setTree((v) => !v)} aria-expanded={tree}>
-          <HugeiconsIcon icon={SidebarLeftIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={PanelLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("kb.contents")}
         </Button>
       </div>
@@ -363,8 +364,8 @@ function Contents({ vault, current, onOpen }: { vault: Vault; current: string | 
   return (
     <div className="flex flex-col gap-4 rounded-card border border-hair bg-surface p-3" data-kb-contents>
       <div className="relative">
-        <HugeiconsIcon
-          icon={Search01Icon}
+        <KeylineIcon
+          icon={Search}
           size={14}
           strokeWidth={1.5}
           color="currentColor"

@@ -14,15 +14,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  CheckmarkCircle02Icon,
-  Delete02Icon,
-  PencilEdit02Icon,
-  PlusSignIcon,
-  PuzzleIcon,
-  SourceCodeIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,6 +54,7 @@ import {
 } from "@/lib/widgets";
 import { CATALOGUE } from "./catalogue";
 import type { WidgetSpec } from "./spec";
+import { CircleCheck, Code, Delete, Pen, Plus, Puzzle } from "@keyline-icons/react";
 
 const CustomEditor = React.lazy(() =>
   import("./custom-editor").then((m) => ({ default: m.CustomEditor })),
@@ -165,7 +159,7 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                   {/* A shadcn Item: media, title, a sentence, one action. */}
                   <Item variant="outline" className="h-full content-start">
                     <ItemMedia variant="icon">
-                      <HugeiconsIcon
+                      <KeylineIcon
                         icon={entry.icon}
                         strokeWidth={1.5}
                         color="currentColor"
@@ -183,8 +177,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                         disabled={full}
                         onClick={() => add(entry.id, name)}
                       >
-                        <HugeiconsIcon
-                          icon={already ? CheckmarkCircle02Icon : PlusSignIcon}
+                        <KeylineIcon
+                          icon={already ? CircleCheck : Plus}
                           size={15}
                           strokeWidth={1.5}
                           color="currentColor"
@@ -201,8 +195,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
             <li className="flex">
               <Item variant="dashed" className="h-full content-start">
                 <ItemMedia variant="hatched">
-                  <HugeiconsIcon
-                    icon={PuzzleIcon}
+                  <KeylineIcon
+                    icon={Puzzle}
                     strokeWidth={1.5}
                     color="currentColor"
                     aria-hidden="true"
@@ -228,8 +222,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
             <li className="flex">
               <Item variant="dashed" className="h-full content-start">
                 <ItemMedia variant="hatched">
-                  <HugeiconsIcon
-                    icon={SourceCodeIcon}
+                  <KeylineIcon
+                    icon={Code}
                     strokeWidth={1.5}
                     color="currentColor"
                     aria-hidden="true"
@@ -267,8 +261,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                     <li key={widget.id} className="flex">
                       <Item variant="outline" className="h-full content-start">
                         <ItemMedia variant="icon">
-                          <HugeiconsIcon
-                            icon={SourceCodeIcon}
+                          <KeylineIcon
+                            icon={Code}
                             strokeWidth={1.5}
                             color="currentColor"
                             aria-hidden="true"
@@ -287,8 +281,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                             disabled={full}
                             onClick={() => addHandWidget(widget)}
                           >
-                            <HugeiconsIcon
-                              icon={already ? CheckmarkCircle02Icon : PlusSignIcon}
+                            <KeylineIcon
+                              icon={already ? CircleCheck : Plus}
                               size={15}
                               strokeWidth={1.5}
                               color="currentColor"
@@ -304,8 +298,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                             title={t("look.widgets.edit", { name: widget.name })}
                             onClick={() => setWriting({ widget })}
                           >
-                            <HugeiconsIcon
-                              icon={PencilEdit02Icon}
+                            <KeylineIcon
+                              icon={Pen}
                               size={16}
                               strokeWidth={1.5}
                               color="currentColor"
@@ -320,8 +314,8 @@ export function WidgetGallery({ open, onOpenChange, count }: GalleryProps) {
                             title={t("look.widgets.delete", { name: widget.name })}
                             onClick={() => void deleteHandWidget(widget)}
                           >
-                            <HugeiconsIcon
-                              icon={Delete02Icon}
+                            <KeylineIcon
+                              icon={Delete}
                               size={16}
                               strokeWidth={1.5}
                               color="currentColor"

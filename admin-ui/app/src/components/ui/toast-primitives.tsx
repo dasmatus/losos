@@ -1,9 +1,10 @@
 import type * as React from "react";
 import * as ToastPrimitives from "@radix-ui/react-toast";
 import { cva, type VariantProps } from "class-variance-authority";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
+import { X } from "@keyline-icons/react";
 
 /* shadcn/ui's Toast, on LosOS tokens: the Radix Toast primitives wrapped
  * with the house classes, the file shadcn ships as components/ui/toast.tsx.
@@ -96,7 +97,7 @@ function ToastClose({ className, ...props }: React.ComponentProps<typeof ToastPr
       )}
       {...props}
     >
-      <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} color="currentColor" />
+      <KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" />
     </ToastPrimitives.Close>
   );
 }

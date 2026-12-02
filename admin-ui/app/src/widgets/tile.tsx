@@ -18,16 +18,9 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Link } from "react-router-dom";
-import {
-  Alert02Icon,
-  ArrowDown01Icon,
-  ArrowRight01Icon,
-  ArrowUp01Icon,
-  Delete02Icon,
-  RefreshIcon,
-} from "@hugeicons/core-free-icons";
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton, SkeletonLine } from "@/components/ui/skeleton";
@@ -52,6 +45,7 @@ import { createSandbox } from "./sandbox";
 import { compileSpec } from "./spec";
 import { WidgetError, type WidgetFn, type WidgetResult } from "./types";
 import "./widgets.css";
+import { Alert, ArrowDown, ArrowRight, ArrowUp, Delete, RefreshCw } from "@keyline-icons/react";
 
 // ── Resolving an instance to something runnable ───────────────────────────
 
@@ -178,7 +172,7 @@ function ViewTile({
           </TileBoundary>
           <span className="flex items-center gap-1 text-[11.5px] leading-snug text-faint group-hover:text-ink">
             {t(view.openLabel)}
-            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={1.8} aria-hidden="true" />
+            <KeylineIcon icon={ArrowRight} size={13} strokeWidth={1.8} aria-hidden="true" />
           </span>
         </Link>
       </Card>
@@ -325,19 +319,19 @@ function TileHeader({
       <div className="flex shrink-0 items-center gap-0.5">
         <IconButton
           label={t("widgets.tile.moveEarlier", { title })}
-          icon={ArrowUp01Icon}
+          icon={ArrowUp}
           disabled={index === 0}
           onClick={() => onMove(instance.id, "up")}
         />
         <IconButton
           label={t("widgets.tile.moveLater", { title })}
-          icon={ArrowDown01Icon}
+          icon={ArrowDown}
           disabled={index >= total - 1}
           onClick={() => onMove(instance.id, "down")}
         />
         <IconButton
           label={t("widgets.tile.remove", { title })}
-          icon={Delete02Icon}
+          icon={Delete}
           onClick={() => onRemove(instance.id)}
         />
       </div>
@@ -449,8 +443,8 @@ function FailedBody({ message, onRetry }: { message: string; onRetry: () => void
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2.5">
-        <HugeiconsIcon
-          icon={Alert02Icon}
+        <KeylineIcon
+          icon={Alert}
           size={20}
           strokeWidth={1.5}
           color="currentColor"
@@ -460,8 +454,8 @@ function FailedBody({ message, onRetry }: { message: string; onRetry: () => void
         <p className="text-[12.5px] leading-snug break-words text-muted">{message}</p>
       </div>
       <Button variant="secondary" size="sm" className="self-start" onClick={onRetry}>
-        <HugeiconsIcon
-          icon={RefreshIcon}
+        <KeylineIcon
+          icon={RefreshCw}
           size={15}
           strokeWidth={1.5}
           color="currentColor"
@@ -480,7 +474,7 @@ function IconButton({
   onClick,
 }: {
   label: string;
-  icon: IconSvgElement;
+  icon: IconComponent;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -494,7 +488,7 @@ function IconButton({
       disabled={disabled === true}
       onClick={onClick}
     >
-      <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </Button>
   );
 }

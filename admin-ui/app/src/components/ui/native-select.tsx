@@ -1,7 +1,8 @@
 import type * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
+import { ArrowDown } from "@keyline-icons/react";
 
 /* shadcn/ui Native Select, on the palette.
  *
@@ -39,8 +40,8 @@ export function NativeSelect({
       >
         {children}
       </select>
-      <HugeiconsIcon
-        icon={ArrowDown01Icon}
+      <KeylineIcon
+        icon={ArrowDown}
         size={16}
         strokeWidth={1.5}
         color="currentColor"

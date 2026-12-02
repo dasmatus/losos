@@ -10,8 +10,8 @@ import type { ReceivedToDeviceMessage } from "matrix-js-sdk/lib/sync-accumulator
 import type { ToDevicePayload } from "matrix-js-sdk/lib/models/ToDeviceMessage";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { AiVoiceIcon, AudioWave01Icon, LiveStreaming02Icon, PodcastIcon, Robot02Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { CallSession, canEncrypt, type KeyChannel, type KeyMessage, type Member } from "@/calls/session";
 import type { WorkerStats } from "@/calls/e2ee-protocol";
@@ -45,6 +45,7 @@ import {
   slotOpen,
   type SfuTransport,
 } from "./rtc";
+import { AudioLines, Bot, Mic, Podcast as PodcastIcon, Radio, UserPlus } from "@keyline-icons/react";
 
 /* Voice and video calls, started from a room or a DM.
  *
@@ -1021,7 +1022,7 @@ function CallScreen({
       avatar:
         m.agent === true ? (
           <span className="grid size-16 place-items-center rounded-full bg-accent text-surface" data-agent-avatar="">
-            <HugeiconsIcon icon={Robot02Icon} size={32} />
+            <KeylineIcon icon={Bot} size={32} />
           </span>
         ) : (
           <Avatar client={client} id={m.user} name={name} mxc={person?.getMxcAvatarUrl()} size={64} />
@@ -1067,7 +1068,7 @@ function CallScreen({
       badges={
         liveBy !== undefined ? (
           <Badge variant="crit" data-live={liveBy.pid} title={t("calls.liveBy", { name: nameOf(liveBy.user) })}>
-            <HugeiconsIcon icon={LiveStreaming02Icon} size={14} />
+            <KeylineIcon icon={Radio} size={14} />
             {t("calls.live")}
           </Badge>
         ) : null
@@ -1077,13 +1078,13 @@ function CallScreen({
           <CallControl
             label={t("calls.invite")}
             pressed={invite !== null}
-            icon={UserAdd01Icon}
+            icon={UserPlus}
             onClick={() => (invite !== null ? setInvite(null) : makeInvite())}
           />
           <CallControl
             label={t("calls.voice.control")}
             pressed={voiceOpen || voice !== "off"}
-            icon={AudioWave01Icon}
+            icon={AudioLines}
             onClick={() => {
               setInvite(null);
               setPodcastOpen(false);
@@ -1094,7 +1095,7 @@ function CallScreen({
           <CallControl
             label={t("calls.agentAdd")}
             pressed={agentOpen}
-            icon={AiVoiceIcon}
+            icon={Mic}
             onClick={() => {
               setInvite(null);
               setPodcastOpen(false);

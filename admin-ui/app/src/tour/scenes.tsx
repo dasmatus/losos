@@ -17,14 +17,7 @@
  * for why there is no style attribute anywhere. */
 
 import * as React from "react";
-import {
-  CloudIcon,
-  File01Icon,
-  Folder01Icon,
-  GitBranchIcon,
-  MusicNote01Icon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons";
+
 import { INTL_TAG, type MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { CATALOGUE, type AppId } from "@/lib/apps";
@@ -35,6 +28,7 @@ import { Glyph, Hatch, useSvgId, type MiniEntry } from "./mini-page";
 import type { BoxFeatures, Feature } from "./features";
 import { BuilderScene, ChatScene, LendScene, NameScene, ProfileScene, TogetherScene } from "./more-scenes";
 import { Caption, Heading, W, wrap, type SceneProps } from "./parts";
+import { Cloud, File, Folder, GitBranch, MusicNote, Search } from "@keyline-icons/react";
 
 export type SceneId =
   | "overview"
@@ -106,10 +100,10 @@ function OverviewScene({ frame: f }: SceneProps) {
   // Where "Room left" starts: after "On this box 141 GB", by an estimate of its width.
   const roomX = 35 + t("home.storage.onThisBox").length * 5 + 5 + 6 * 5.4 + 20;
 
-  const files: { icon: typeof Folder01Icon; name: string; size: string }[] = [
-    { icon: Folder01Icon, name: t("tour.scene.documents"), size: "38 MB" },
-    { icon: Folder01Icon, name: t("apps.photos.name"), size: "2.1 GB" },
-    { icon: File01Icon, name: "README.md", size: "64 KB" },
+  const files: { icon: typeof Folder; name: string; size: string }[] = [
+    { icon: Folder, name: t("tour.scene.documents"), size: "38 MB" },
+    { icon: Folder, name: t("apps.photos.name"), size: "2.1 GB" },
+    { icon: File, name: "README.md", size: "64 KB" },
   ];
 
   return (
@@ -203,7 +197,7 @@ function OverviewScene({ frame: f }: SceneProps) {
           />
           <g opacity={inside} clipPath={`url(#${clip})`}>
             <g className="text-accent">
-              <Glyph icon={Folder01Icon} x={to.x + 16} y={to.y + 12} size={14} />
+              <Glyph icon={Folder} x={to.x + 16} y={to.y + 12} size={14} />
             </g>
             <text x={to.x + 36} y={to.y + 23} fontSize="11" fontWeight="600" className="fill-ink">
               {t("apps.files.name")}
@@ -267,8 +261,8 @@ function AppsScene({ frame: f }: SceneProps) {
   };
 
   const mine = [
-    { icon: CloudIcon, name: "LosOS Cloud" },
-    { icon: GitBranchIcon, name: "LosOS Git" },
+    { icon: Cloud, name: "LosOS Cloud" },
+    { icon: GitBranch, name: "LosOS Git" },
   ];
 
   return (
@@ -308,7 +302,7 @@ function AppsScene({ frame: f }: SceneProps) {
       <Caption y={148}>{t("panes.apps.findMore")}</Caption>
       <rect x="0.5" y="154.5" width={W - 1} height="26" rx="6" className="fill-surface stroke-line" />
       <g className="text-faint">
-        <Glyph icon={Search01Icon} x={9} y={162} size={11} />
+        <Glyph icon={Search} x={9} y={162} size={11} />
       </g>
       {typed === 0 ? (
         <text x="26" y="170.5" fontSize="9.5" className="fill-faint">
@@ -328,7 +322,7 @@ function AppsScene({ frame: f }: SceneProps) {
           <>
             <rect x={rowIcon.x + 0.5} y={rowIcon.y + 0.5} width={rowIcon.size - 1} height={rowIcon.size - 1} rx="6" className="fill-surface stroke-line" />
             <g className="text-ink">
-              <Glyph icon={MusicNote01Icon} x={rowIcon.x + 6} y={rowIcon.y + 6} size={14} />
+              <Glyph icon={MusicNote} x={rowIcon.x + 6} y={rowIcon.y + 6} size={14} />
             </g>
           </>
         )}
@@ -359,7 +353,7 @@ function AppsScene({ frame: f }: SceneProps) {
             className="fill-surface stroke-line"
           />
           <g className="text-ink">
-            <Glyph icon={MusicNote01Icon} x={flyer.x + flyer.size * 0.25} y={flyer.y + flyer.size * 0.25} size={flyer.size * 0.5} />
+            <Glyph icon={MusicNote} x={flyer.x + flyer.size * 0.25} y={flyer.y + flyer.size * 0.25} size={flyer.size * 0.5} />
           </g>
         </g>
       )}

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar, RoleBadge } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import { useT } from "@/lib/i18n-react";
 import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
+import { Users } from "@keyline-icons/react";
 
 /* Users: the people who may sign in to this box's own LosOS Login.
  *
@@ -187,7 +188,7 @@ export function UsersPane({ locked }: { locked: boolean }) {
         <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={UserMultipleIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Users} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("users.elsewhere.title")}</EmptyTitle>
             <EmptyDescription>{t("users.elsewhere.body")}</EmptyDescription>
@@ -610,7 +611,7 @@ function CustomRolesSection({
         <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={UserMultipleIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Users} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("roles.custom.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("roles.custom.emptyBody")}</EmptyDescription>

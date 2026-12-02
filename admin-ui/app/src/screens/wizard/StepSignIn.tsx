@@ -26,22 +26,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  CheckmarkCircle02Icon,
-  CircleIcon,
-  Copy01Icon,
-  FingerPrintIcon,
-  Key01Icon,
-  InformationCircleIcon,
-  Loading03Icon,
-  LockPasswordIcon,
-  PrinterIcon,
-  SecurityLockIcon,
-  UserCircleIcon,
-  ViewIcon,
-  ViewOffSlashIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,6 +83,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { ReadoutRow, StepText } from "./parts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Circle, CircleCheck, CircleUser, Copy, Eye, EyeOff, FingerprintPattern, Info, Key, LoaderCircle, Lock, Printer, ShieldLock } from "@keyline-icons/react";
 
 /* The readiness status ("not ready yet", then "ready"): one id, so the
  * later replaces the earlier and "Password set" settles whichever is up. */
@@ -305,8 +292,8 @@ function PasswordForm({
                 }
                 onClick={() => setVisible((shown) => !shown)}
               >
-                <HugeiconsIcon
-                  icon={visible ? ViewOffSlashIcon : ViewIcon}
+                <KeylineIcon
+                  icon={visible ? EyeOff : Eye}
                   size={16}
                   strokeWidth={1.5}
                   color="currentColor"
@@ -351,8 +338,8 @@ function PasswordForm({
             (askName && name.trim().length === 0)
           }
         >
-          <HugeiconsIcon
-            icon={LockPasswordIcon}
+          <KeylineIcon
+            icon={Lock}
             size={18}
             strokeWidth={1.5}
             color="currentColor"
@@ -369,7 +356,7 @@ function PasswordForm({
 
       {account !== null && (
         <Alert variant="ok">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={CircleCheck} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.signin.done.title")}</AlertTitle>
           <AlertDescription>
             {login !== null && (
@@ -383,8 +370,8 @@ function PasswordForm({
               </code>
             </ReadoutRow>
             <p className="mt-2 flex items-start gap-1.5">
-              <HugeiconsIcon
-                icon={UserCircleIcon}
+              <KeylineIcon
+                icon={CircleUser}
                 size={16}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -432,8 +419,8 @@ function PasswordRules({ password }: { password: string }) {
           data-met={rule.met ? "true" : "false"}
           className={cn("flex items-center gap-1.5", rule.met ? "text-ok" : "text-muted")}
         >
-          <HugeiconsIcon
-            icon={rule.met ? CheckmarkCircle02Icon : CircleIcon}
+          <KeylineIcon
+            icon={rule.met ? CircleCheck : Circle}
             size={16}
             strokeWidth={1.5}
             color="currentColor"
@@ -637,7 +624,7 @@ function WaitingPanel({ state, offer }: { state: ReadinessState; offer: React.Re
   const seconds = Math.max(0, Math.floor((now - state.since) / 1000));
   return (
     <Alert variant="default">
-      <HugeiconsIcon icon={Loading03Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={LoaderCircle} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle className="flex items-center gap-2">
         <span className="flex-1">{t("wizard.signin.waiting.title")}</span>
         {offer}
@@ -692,7 +679,7 @@ function AdminKey({ value, boxName }: { value: string; boxName: string }) {
 
   return (
     <Alert variant="default">
-      <HugeiconsIcon icon={Key01Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Key} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t("wizard.signin.key.title")}</AlertTitle>
       <AlertDescription>
         <p>{t("wizard.signin.key.body")}</p>
@@ -706,8 +693,8 @@ function AdminKey({ value, boxName }: { value: string; boxName: string }) {
         </CodeBlock>
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <Button variant="secondary" size="sm" onClick={() => void copy()}>
-            <HugeiconsIcon
-              icon={Copy01Icon}
+            <KeylineIcon
+              icon={Copy}
               size={16}
               strokeWidth={1.5}
               color="currentColor"
@@ -716,8 +703,8 @@ function AdminKey({ value, boxName }: { value: string; boxName: string }) {
             {t("wizard.signin.key.copy")}
           </Button>
           <Button variant="secondary" size="sm" onClick={print}>
-            <HugeiconsIcon
-              icon={PrinterIcon}
+            <KeylineIcon
+              icon={Printer}
               size={16}
               strokeWidth={1.5}
               color="currentColor"
@@ -755,8 +742,8 @@ function KeySheet({ boxName, value }: { boxName: string; value: string }) {
         {t("wizard.signin.key.sheetBody")}
       </p>
       <p className="mt-4 flex items-center gap-2 text-sm">
-        <HugeiconsIcon
-          icon={Key01Icon}
+        <KeylineIcon
+          icon={Key}
           size={16}
           strokeWidth={1.5}
           color="currentColor"
@@ -842,8 +829,8 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
-        <HugeiconsIcon
-          icon={FingerPrintIcon}
+        <KeylineIcon
+          icon={FingerprintPattern}
           size={21}
           strokeWidth={1.5}
           color="currentColor"
@@ -867,7 +854,7 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
       {/* Visibly unavailable with a reason, never a button that fails. */}
       {support?.kind === "unavailable" && (
         <Alert variant="default">
-          <HugeiconsIcon icon={SecurityLockIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ShieldLock} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.passkey.unavailable.title")}</AlertTitle>
           <AlertDescription>
             <p>{support.reason}</p>
@@ -883,8 +870,8 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
               disabled={attempt.kind === "working"}
               onClick={() => void register()}
             >
-              <HugeiconsIcon
-                icon={FingerPrintIcon}
+              <KeylineIcon
+                icon={FingerprintPattern}
                 size={18}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -909,7 +896,7 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
 
       {attempt.kind === "registered" && (
         <Alert variant="ok">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={CircleCheck} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.passkey.created.title")}</AlertTitle>
           <AlertDescription>
             <p>
@@ -931,7 +918,7 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
           owner has done nothing wrong and there is nothing for them to fix. */}
       {attempt.kind === "not-implemented" && (
         <Alert variant="default">
-          <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.passkey.notYet.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("wizard.passkey.notYet.body")}</p>

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Flag02Icon, Task01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar, RoleBadge, type PersonLike } from "@/components/person";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ import { intlTag, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
 import { useModeration, type HoldKind, type ModerationData } from "./use-moderation";
+import { Alert as AlertIcon, Flag, ListTodo } from "@keyline-icons/react";
 
 /* Moderation: what people on this box reported, who is muted or suspended,
  * and the log of what moderators did (backend/src/moderation.rs).
@@ -67,7 +68,7 @@ export function ModerationPane({ locked }: { locked: boolean }) {
     return (
       <PaneSection>
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert02Icon} strokeWidth={1.5} aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
           <AlertTitle>{t("moderation.failed")}</AlertTitle>
           <AlertDescription>
             <p>{state.message}</p>
@@ -129,7 +130,7 @@ function ReportsSection({ view, data, disabled }: { view: ModerationView; data: 
         <Empty className="bg-surface" data-testid="moderation-reports-empty">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Flag02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Flag} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("moderation.reports.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("moderation.reports.emptyBody")}</EmptyDescription>
@@ -224,7 +225,7 @@ function ReportRow({
       )}
       {child && open && (
         <Alert variant="crit" data-testid="moderation-child">
-          <HugeiconsIcon icon={Alert02Icon} strokeWidth={1.5} aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
           <AlertTitle>{t("moderation.child.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("moderation.child.body")}</p>
@@ -519,7 +520,7 @@ function LogSection({ view }: { view: ModerationView }) {
         <Empty className="bg-surface">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Task01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ListTodo} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("moderation.log.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("moderation.log.emptyBody")}</EmptyDescription>

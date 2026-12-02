@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertSquareIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar } from "@/components/person";
 import {
   DropdownMenu,
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useFaces } from "../store";
 import { CATEGORY_ORDER, type Category, type Cycle, type Label, type Priority, type Project, type WorkflowState } from "./api";
 import { useTracker } from "./store";
+import { Check as CheckIcon, SquareAlert } from "@keyline-icons/react";
 
 /* The small pieces every tracker page draws alike: a state's ring, a
  * priority's bars, a label's dot, and the menus that change each. */
@@ -88,8 +89,8 @@ export function StateIcon({ category, className, label }: { category: Category; 
 export function PriorityIcon({ priority, className, label }: { priority: Priority; className?: string; label?: string }) {
   if (priority === 1) {
     return (
-      <HugeiconsIcon
-        icon={AlertSquareIcon}
+      <KeylineIcon
+        icon={SquareAlert}
         size={14}
         strokeWidth={1.8}
         color="currentColor"
@@ -222,8 +223,8 @@ interface MenuProps {
 
 function Check({ on }: { on: boolean }) {
   return (
-    <HugeiconsIcon
-      icon={Tick02Icon}
+    <KeylineIcon
+      icon={CheckIcon}
       size={14}
       strokeWidth={1.8}
       color="currentColor"

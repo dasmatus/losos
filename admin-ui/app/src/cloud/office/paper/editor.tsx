@@ -26,8 +26,8 @@ import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, PlayIcon, PrinterIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -45,6 +45,7 @@ import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
+import { contextSections } from "./context";
 import {
   applyMark,
   clearFormatting,
@@ -84,6 +85,7 @@ import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "../template.css";
+import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
@@ -324,6 +326,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       return {
         label: t(kind === "slides" ? "paper.kind.slides" : "paper.kind.paper"),
         sections: [
+          ...contextSections(state, view, t, run),
           [
             { id: "undo", label: t("office.tool.undo"), keys: ["Ctrl Z"], onSelect: () => history.current?.undo() },
             { id: "redo", label: t("office.tool.redo"), keys: ["Ctrl Y"], onSelect: () => history.current?.redo() },
@@ -478,6 +481,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       handleDOMEvents: {
         contextmenu: (_v, event) => {
           if (readOnlyRef.current) return false;
+          const at = _v.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at !== null && (at.pos < _v.state.selection.from || at.pos > _v.state.selection.to))
+            _v.dispatch(_v.state.tr.setSelection(TextSelection.near(_v.state.doc.resolve(at.pos))));
           setPageMenu({ x: event.clientX, y: event.clientY });
           event.preventDefault();
           return true;
@@ -708,7 +714,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-paper-office={kind}>
       <header data-testid="office-bar" className="paper-chrome-bar flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-sm:sr-only">{t("office.back")}</span>
         </Button>
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
@@ -737,13 +743,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         {meta !== null && <Faces people={people} me={meta.me.address} />}
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("paper.print")} onClick={printPage} data-action="print" />}>
-            <HugeiconsIcon icon={PrinterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
         </Tooltip>
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">
-            <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.tool.present")}</span>
           </Button>
         )}

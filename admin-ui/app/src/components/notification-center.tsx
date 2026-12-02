@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { BellIcon, Cancel01Icon, CheckmarkCircle01Icon, RotateCcwIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Switch } from "@/components/ui/switch";
 import { popupMotion } from "@/components/ui/motion";
 import { intlTag } from "@/lib/i18n";
@@ -20,6 +20,7 @@ import {
   type NotificationEntry,
 } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
+import { Bell, CircleCheck, RotateCcw, X } from "@keyline-icons/react";
 
 /* The bell at the foot of the sidebar and the history under it.
  *
@@ -89,8 +90,8 @@ function Row({
         data-row-action={entry.dismissed ? "restore" : "dismiss"}
         className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-control text-faint outline-none select-none hover:bg-sunk hover:text-ink data-highlighted:bg-sunk data-highlighted:text-ink"
       >
-        <HugeiconsIcon
-          icon={entry.dismissed ? RotateCcwIcon : Cancel01Icon}
+        <KeylineIcon
+          icon={entry.dismissed ? RotateCcw : X}
           size={14}
           strokeWidth={1.5}
           color="currentColor"
@@ -145,7 +146,7 @@ export function NotificationBell() {
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         )}
       >
-        <HugeiconsIcon icon={dnd ? Cancel01Icon : BellIcon} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={dnd ? X : Bell} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {unread > 0 && (
           <span
             data-testid="notification-unread-count"
@@ -220,7 +221,7 @@ export function NotificationBell() {
               data-action="mark-all-read"
               className="mx-1 flex items-center gap-2 rounded-control px-2 py-1.5 text-[12px] text-muted outline-none select-none hover:bg-surface hover:text-ink data-highlighted:bg-surface data-highlighted:text-ink data-disabled:pointer-events-none data-disabled:opacity-45"
             >
-              <HugeiconsIcon icon={CheckmarkCircle01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={CircleCheck} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("notifications.markAllRead")}
             </Menu.Item>
             <div className="mx-2 mb-2 mt-1 flex items-start gap-3 rounded-control bg-surface px-2.5 py-2">
