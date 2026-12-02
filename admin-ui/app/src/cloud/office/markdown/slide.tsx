@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { EditorView } from "@codemirror/view";
 import { contextMenu } from "@/lib/context-menu";
-import { splitFrontMatter } from "@/notes/markdown";
 import { cn } from "@/lib/utils";
 import { renderNote, type Resolver } from "@/notes/markdown";
 import { useNotesReady } from "@/notes/note-view";
-import { layOut, type Slide } from "./slides";
+import { layOut, replaceSlides, type Slide } from "./slides";
 import "@/notes/note.css";
 import "./markdown.css";
 import { ArrowLeft, ArrowRight, X } from "@keyline-icons/react";
@@ -53,12 +52,15 @@ export function Filmstrip({
   current,
   resolver,
   onPick,
+  onPresent,
   view,
 }: {
   slides: readonly Slide[];
   current: number;
   resolver: Resolver;
   onPick: (index: number) => void;
+  /** `F` in the strip starts presenting, as in the paper editor. */
+  onPresent?: () => void;
   view?: EditorView | null;
 }) {
   const t = useT();
@@ -70,12 +72,7 @@ export function Filmstrip({
   const applySlides = React.useCallback(
     (next: Slide[]) => {
       if (view === null || view === undefined) return;
-      const text = view.state.doc.toString();
-      const { body } = splitFrontMatter(text);
-      const prefix = text.slice(0, text.length - body.length);
-      const newBody = next.map((s) => s.source).join("\n---\n");
-      view.dispatch({ changes: { from: 0, to: text.length, insert: prefix + newBody }, userEvent: "input.slide" });
-      view.focus();
+      replaceSlides(view, next);
     },
     [view],
   );
@@ -85,56 +82,61 @@ export function Filmstrip({
     const i = el === null ? current : Number(el.getAttribute("data-slide-index"));
     const n = slides.length;
     return {
-      label: "Slides",
+      label: t("paper.slides"),
       sections: [
-         [
-        {
-          id: "slide-new",
-          label: t("office.tool.newSlide"),
-          onSelect: () => {
-            const next = [...slides];
-            next.splice(i + 1, 0, { source: "\n## New slide\n", line: 0 });
-            applySlides(next);
+        [
+          {
+            id: "slide-new",
+            label: t("office.tool.newSlide"),
+            keys: ["Ctrl M"],
+            onSelect: () => {
+              const next = [...slides];
+              next.splice(i + 1, 0, { source: "\n## New slide\n", line: 0 });
+              applySlides(next);
+            },
           },
-        },
-        {
-          id: "slide-delete",
-          label: "Delete slide",
-          hidden: n <= 1,
-          onSelect: () => {
-            if (n <= 1) return;
-            const next = [...slides];
-            next.splice(i, 1);
-            applySlides(next);
+          {
+            id: "slide-delete",
+            label: t("paper.slide.delete"),
+            keys: ["Ctrl Shift Backspace"],
+            danger: true,
+            hidden: n <= 1,
+            onSelect: () => {
+              if (n <= 1) return;
+              const next = [...slides];
+              next.splice(i, 1);
+              applySlides(next);
+            },
           },
-        },
+        ],
+        [
+          {
+            id: "slide-up",
+            label: t("paper.slide.moveUp"),
+            keys: ["Ctrl Shift Up"],
+            hidden: i === 0,
+            onSelect: () => {
+              if (i === 0) return;
+              const next = [...slides];
+              [next[i - 1]!, next[i]!] = [next[i]!, next[i - 1]!];
+              applySlides(next);
+            },
+          },
+          {
+            id: "slide-down",
+            label: t("paper.slide.moveDown"),
+            keys: ["Ctrl Shift Down"],
+            hidden: i === n - 1,
+            onSelect: () => {
+              if (i === n - 1) return;
+              const next = [...slides];
+              [next[i]!, next[i + 1]!] = [next[i + 1]!, next[i]!];
+              applySlides(next);
+            },
+          },
+        ],
       ],
-      [
-        {
-          id: "slide-up",
-          label: "Move up",
-          hidden: i === 0,
-          onSelect: () => {
-            if (i === 0) return;
-            const next = [...slides];
-            [next[i - 1]!, next[i]!] = [next[i]!, next[i - 1]!];
-            applySlides(next);
-          },
-        },
-        {
-          id: "slide-down",
-          label: "Move down",
-          hidden: i === n - 1,
-          onSelect: () => {
-            if (i === n - 1) return;
-            const next = [...slides];
-            [next[i]!, next[i + 1]!] = [next[i + 1]!, next[i]!];
-            applySlides(next);
-          },
-        },
-      ],
-    ],
-  };
+    };
   });
 
   React.useEffect(() => {
@@ -144,7 +146,18 @@ export function Filmstrip({
   }, [menu]);
 
   return (
-    <ol ref={ref} className="md-strip flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" aria-label={t("office.md.slides")} data-testid="md-strip">
+    <ol
+      ref={ref}
+      className="md-strip flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+      aria-label={t("office.md.slides")}
+      data-testid="md-strip"
+      onKeyDown={(e) => {
+        if ((e.key === "f" || e.key === "F") && onPresent !== undefined) {
+          e.preventDefault();
+          onPresent();
+        }
+      }}
+    >
       {slides.map((slide, i) => (
         <li key={i} data-slide-index={i} data-index={i} className="flex items-start gap-2">
           <span className="w-4 pt-1 text-right text-[11px] text-muted tabular-nums">{i + 1}</span>

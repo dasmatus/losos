@@ -514,6 +514,10 @@ export function formatKeys(words: () => Words): Extension {
     run(view, action, words());
     return true;
   };
+  const heading = (level: number) => (view: EditorView) => {
+    setHeading(view, level);
+    return true;
+  };
   // Above the editor's own keymap, which takes Mod-i for something else.
   return Prec.high(keymap.of([
     { key: "Mod-b", run: k("bold") },
@@ -522,5 +526,15 @@ export function formatKeys(words: () => Words): Extension {
     { key: "Mod-e", run: k("code") },
     { key: "Mod-Shift-x", run: k("strike") },
     { key: "Mod-Shift-h", run: k("highlight") },
+    { key: "Mod-Shift-7", run: k("numbers") },
+    { key: "Mod-Shift-8", run: k("bullets") },
+    { key: "Mod-Shift-9", run: k("tasks") },
+    { key: "Mod-0", run: heading(0) },
+    { key: "Mod-Alt-1", run: heading(1) },
+    { key: "Mod-Alt-2", run: heading(2) },
+    { key: "Mod-Alt-3", run: heading(3) },
+    { key: "Mod-Alt-4", run: heading(4) },
+    { key: "Mod-Alt-5", run: heading(5) },
+    { key: "Mod-Alt-6", run: heading(6) },
   ]));
 }

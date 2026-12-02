@@ -174,7 +174,7 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
       data-notes={notes ? "" : undefined}
       className="paper-presenter fixed inset-0 z-50 flex items-center justify-center bg-black outline-none"
       onKeyDown={(e) => {
-        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") go(1);
+        if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") go(1);
         else if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
         else if (e.key === "Home") setAt(0);
         else if (e.key === "End") setAt(slides.length - 1);
