@@ -2044,28 +2044,66 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
 /// Like a sync, every way this can fail is a report: a box with no internet
 /// keeps building its current tree, which is what it did before this existed.
 pub fn cmd_config_update<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let report = follow_once(l);
+    let (report, _took) = follow_once(l);
     l.save_upstream_report(&report)?;
     cmd_config(l)
 }
 
-fn follow_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
+/// **Update now** on the History pane (`POST /api/config/update`): the same
+/// follow as [`cmd_config_update`], and then, when it took a newer tree, the
+/// rebuild that installs it, as the 03:00 run would. The owner does not wait
+/// for the night, and needs no command line for it: `losos-ctl` is not
+/// reachable from outside the box.
+///
+/// A box that is already up to date, holding, keeping its own files or not
+/// following at all queues nothing; the report says why. A follow never runs
+/// under a rebuild ([`try_follow`] answers `waiting`), so neither does this.
+/// The answer is the History document with `job` set to the rebuild's id, or
+/// `null` when none was queued.
+pub fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+    let s = l.load_state()?;
+    if s.erase.is_some() {
+        return Err(crate::backup::Busy("the box is being erased").into());
+    }
+    let (mut report, took) = follow_once(l);
+    let job = if took {
+        let job = queue_rebuild(l, MSG_STARTED)?;
+        report.detail = report
+            .detail
+            .replace("the box builds it at the next update", "the box is building it now");
+        Some(job)
+    } else {
+        None
+    };
+    l.save_upstream_report(&report)?;
+    let mut doc = cmd_config(l)?;
+    if let Some(obj) = doc.as_object_mut() {
+        obj.insert("job".to_string(), json!(job));
+    }
+    Ok(doc)
+}
+
+/// One follow and its report, with whether it took a newer tree.
+fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
     use crate::config_repo::{NotUp, SyncReport};
     let Some(up) = l.upstream() else {
-        return SyncReport::new(
-            "off",
-            "This box does not follow a published branch; it rebuilds only from its own configuration.",
+        return (
+            SyncReport::new(
+                "off",
+                "This box does not follow a published branch; it rebuilds only from its own configuration.",
+            ),
+            false,
         );
     };
     match try_follow(l, &up) {
-        Ok(report) => report,
+        Ok(followed) => followed,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "update check: the published branch is not reachable");
-            SyncReport::new("unavailable", e.to_string())
+            (SyncReport::new("unavailable", e.to_string()), false)
         }
         Err(e) => {
             tracing::warn!(error = ?e, "update check failed");
-            SyncReport::new("error", format!("{e:#}"))
+            (SyncReport::new("error", format!("{e:#}")), false)
         }
     }
 }
@@ -2076,7 +2114,7 @@ fn follow_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
 fn try_follow<L: Losos>(
     l: &mut L,
     up: &crate::config_repo::Upstream,
-) -> anyhow::Result<crate::config_repo::SyncReport> {
+) -> anyhow::Result<(crate::config_repo::SyncReport, bool)> {
     use crate::config_repo::{plan_follow, FollowPlan, SyncReport};
 
     let building = l
@@ -2084,9 +2122,12 @@ fn try_follow<L: Losos>(
         .rebuild
         .is_some_and(|rb| rb.state == RebuildState::Building);
     if building {
-        return Ok(SyncReport::new(
-            "waiting",
-            "A rebuild is running; the published branch is checked again at the next update.",
+        return Ok((
+            SyncReport::new(
+                "waiting",
+                "A rebuild is running; the published branch is checked again at the next update.",
+            ),
+            false,
         ));
     }
     if l.config_head()?.is_none() {
@@ -2095,9 +2136,12 @@ fn try_follow<L: Losos>(
         l.config_commit("Uncommitted changes", "")?;
     }
     if l.config_head()?.is_none() {
-        return Ok(SyncReport::new(
-            "error",
-            "the configuration directory is not a git repository",
+        return Ok((
+            SyncReport::new(
+                "error",
+                "the configuration directory is not a git repository",
+            ),
+            false,
         ));
     }
 
@@ -2115,6 +2159,7 @@ fn try_follow<L: Losos>(
     let older = bases.is_some_and(|(new, taken)| new < taken);
     let short: String = fetched.chars().take(10).collect();
     let label = up.label();
+    let mut took = false;
     let mut report = match plan_follow(&fetched, mark.as_ref(), edited, older) {
         FollowPlan::UpToDate => SyncReport::new("ok", format!("This box has {label} at {short}.")),
         FollowPlan::Holding => {
@@ -2146,16 +2191,19 @@ fn try_follow<L: Losos>(
             let subject = format!("Update to {label} {short}");
             let body = format!("Upstream: {} {fetched}", up.url);
             match l.config_follow(&fetched, &subject, &body)? {
-                Some(_) => SyncReport::new(
-                    "ok",
-                    format!("Took {label} at {short}; the box builds it at the next update."),
-                ),
+                Some(_) => {
+                    took = true;
+                    SyncReport::new(
+                        "ok",
+                        format!("Took {label} at {short}; the box builds it at the next update."),
+                    )
+                }
                 None => SyncReport::new("ok", format!("This box has {label} at {short}.")),
             }
         }
     };
     report.remote_head = Some(fetched);
-    Ok(report)
+    Ok((report, took))
 }
 
 /// Keep `/etc/nixos` in step with the mesh's configuration mirror, once, and
@@ -4822,6 +4870,65 @@ mod tests {
         let out = cmd_config(&mut following()).unwrap();
         assert_eq!(out["upstream"]["report"]["state"], "pending");
         assert_eq!(out["upstream"]["branch"], "main");
+    }
+
+    #[test]
+    fn update_now_takes_a_new_published_commit_and_builds_it() {
+        let mut f = following();
+        f.upstream_head = Some("a".repeat(40));
+        let out = cmd_config_update_now(&mut f).unwrap();
+        assert_eq!(out["upstream"]["report"]["state"], "ok");
+        let detail = out["upstream"]["report"]["detail"].as_str().unwrap();
+        assert!(detail.contains("building it now"), "{detail}");
+        assert!(out["job"].is_string(), "{out}");
+        assert!(f.spawned);
+        assert_eq!(
+            f.state.rebuild.as_ref().map(|rb| rb.state),
+            Some(RebuildState::Building)
+        );
+    }
+
+    #[test]
+    fn update_now_queues_nothing_when_up_to_date_or_not_following() {
+        let mut f = following();
+        f.upstream_head = Some("a".repeat(40));
+        cmd_config_update(&mut f).unwrap();
+        f.spawned = false;
+        let out = cmd_config_update_now(&mut f).unwrap();
+        assert_eq!(out["upstream"]["report"]["state"], "ok");
+        assert!(out["job"].is_null(), "{out}");
+        assert!(!f.spawned);
+
+        let mut f = FakeLosos::new();
+        let out = cmd_config_update_now(&mut f).unwrap();
+        assert_eq!(out["upstream"]["report"]["state"], "off");
+        assert!(out["job"].is_null());
+        assert!(!f.spawned);
+    }
+
+    #[test]
+    fn update_now_waits_for_a_running_rebuild_and_refuses_during_an_erase() {
+        let mut f = following();
+        f.upstream_head = Some("a".repeat(40));
+        f.state.rebuild = Some(building("job-9", MSG_STARTED));
+        let out = cmd_config_update_now(&mut f).unwrap();
+        assert_eq!(out["upstream"]["report"]["state"], "waiting");
+        assert!(out["job"].is_null());
+        assert!(!f.spawned);
+
+        let mut f = following();
+        f.upstream_head = Some("a".repeat(40));
+        f.state.erase = Some(crate::erase::Erase {
+            phase: crate::erase::Phase::Waiting,
+            backup: false,
+            started_at: 0,
+            deadline: None,
+            job: None,
+            message: String::new(),
+            outside: Default::default(),
+        });
+        assert!(cmd_config_update_now(&mut f).is_err());
+        assert!(!f.spawned);
     }
 
     #[test]
