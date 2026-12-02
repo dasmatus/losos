@@ -1469,7 +1469,7 @@ fn history(ctx: &Ctx<'_>) -> PaneModel {
                 .tone(Tone::Ink),
         );
     }
-    upstream_rows.push(
+    let mut report_row =
         Row::new("report", state_line("history.update.state", report)).detail(join_nonempty(
             &[
                 report["detail"].as_str().unwrap_or_default().to_string(),
@@ -1479,8 +1479,18 @@ fn history(ctx: &Ctx<'_>) -> PaneModel {
                     .unwrap_or_default(),
             ],
             "\n",
-        )),
-    );
+        ));
+    // Update now, only on a box that follows a channel: the same follow the
+    // nightly update makes, then the rebuild that installs what it took.
+    if upstream["url"].is_string() {
+        report_row = report_row.control(Control::Run {
+            label: t("history.update.now"),
+            disabled: false,
+            confirm: None,
+            job: Some(Job::UpdateConfig),
+        });
+    }
+    upstream_rows.push(report_row);
     sections.push(
         Section::new("update")
             .title(t("history.update.title"))

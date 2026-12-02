@@ -7701,6 +7701,16 @@ async fn post_config_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
     })
 }
 
+/// `POST /api/config/update` — **Update now** on the History pane: take the
+/// published branch's newest tree, as the nightly update does, and rebuild
+/// when that took something new (`crate::losos::cmd_config_update_now`).
+/// Mutating (it commits to /etc/nixos and can queue a rebuild), so audited.
+async fn post_config_update(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/config/update", true, || {
+        run(&api, crate::losos::cmd_config_update_now)
+    })
+}
+
 // ── Terminal access (crate::access, docs/terminal-access.md) ─────────────────
 
 /// The access state, or the sentence that says why there is none.
@@ -8554,6 +8564,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/site", web::post().to(post_site))
                 .route("/api/config", web::get().to(get_config))
                 .route("/api/config/sync", web::post().to(post_config_sync))
+                .route("/api/config/update", web::post().to(post_config_update))
                 .route("/api/cloud/files", web::get().to(get_cloud_files))
                 .route("/api/git/repos", web::get().to(get_git_repos))
                 // The web UI's side of terminal access (crate::access):
