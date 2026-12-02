@@ -6,8 +6,8 @@
  * calendar app. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, Copy01Icon, Delete02Icon, Refresh01Icon, Tick02Icon, Upload04Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,6 +32,7 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { CALENDAR_COLORS, accentOf, nextColor } from "./colors";
+import { Alert as AlertIcon, Check, Copy, Delete, RefreshCw, Upload } from "@keyline-icons/react";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -40,7 +41,7 @@ function message(error: unknown): string {
 function Failed({ text }: { text: string }) {
   return (
     <Alert variant="crit" role="alert">
-      <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>{text}</AlertDescription>
     </Alert>
   );
@@ -67,7 +68,7 @@ function Colors({ value, onChange, label }: { value: string; onChange: (c: strin
             picked === a && "ring-2 ring-person ring-offset-2 ring-offset-surface",
           )}
         >
-          {picked === a && <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={2} color="currentColor" aria-hidden="true" />}
+          {picked === a && <KeylineIcon icon={Check} size={16} strokeWidth={2} color="currentColor" aria-hidden="true" />}
         </button>
       ))}
     </fieldset>
@@ -288,7 +289,7 @@ export function ImportDialog({ calendars, onClose, onImported }: { calendars: Ca
             </p>
           ) : (
             <>
-              <HugeiconsIcon icon={Upload04Icon} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
+              <KeylineIcon icon={Upload} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
               <p className="text-sm text-muted">{t("calendar.importDrop")}</p>
               <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
                 {t("calendar.importChoose")}
@@ -340,7 +341,7 @@ function Copyable({ value, label, id }: { value: string; label: string; id?: str
             .catch(() => undefined)
         }
       >
-        <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
     </div>
   );
@@ -423,7 +424,7 @@ export function CalendarSettings({
                   })
                 }
               >
-                {busy === "refresh" ? <Spinner className="size-4" /> : <HugeiconsIcon icon={Refresh01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
+                {busy === "refresh" ? <Spinner className="size-4" /> : <KeylineIcon icon={RefreshCw} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
                 {t("calendar.act.refresh")}
               </Button>
             </div>
@@ -487,7 +488,7 @@ export function CalendarSettings({
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" className="mr-auto text-crit" disabled={busy !== null || last} title={last ? t("calendar.settings.lastOne") : undefined} onClick={() => setConfirming(true)}>
-          <HugeiconsIcon icon={Delete02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Delete} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {calendar.readOnly ? t("calendar.act.unsubscribe") : t("calendar.act.deleteCalendar")}
         </Button>
         <Button variant="ghost" onClick={onClose} disabled={busy !== null}>

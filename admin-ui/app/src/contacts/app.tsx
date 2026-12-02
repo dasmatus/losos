@@ -13,31 +13,8 @@
 
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  ArrowLeft01Icon,
-  BubbleChatIcon,
-  Building03Icon,
-  Calendar03Icon,
-  Call02Icon,
-  ContactBookIcon,
-  Copy01Icon,
-  Delete02Icon,
-  Download04Icon,
-  Globe02Icon,
-  Location01Icon,
-  Mail01Icon,
-  Note01Icon,
-  PencilEdit02Icon,
-  Search01Icon,
-  Share08Icon,
-  SmartPhone01Icon,
-  Upload04Icon,
-  UserAdd01Icon,
-  UserGroupIcon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +47,7 @@ import { chatWithHref, composeMailHref } from "@/lib/intents";
 import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { ContactEditor, labelText } from "./editor";
+import { Alert as AlertIcon, ArrowLeft, Building, Calendar, Contacts, Copy, Delete, Download, Globe, Mail, MapPin, Message, Pen, Phone, Search, Share, Smartphone, StickyNote, Upload, UserPlus, Users, Video } from "@keyline-icons/react";
 
 type Loading =
   | { kind: "loading" }
@@ -156,7 +134,7 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
   const t = useT();
   return (
     <Alert variant="crit" role="alert" className={className}>
-      <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>
         <p>{text}</p>
         {onRetry !== undefined && (
@@ -206,7 +184,7 @@ export default function ContactsScreen() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={ContactBookIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Contacts} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>{t("contacts.title")}</EmptyTitle>
         <EmptyDescription>
@@ -324,21 +302,21 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
       const r = reach(s);
       const items: MenuItem[][] = [
         [
-          { id: "mail", label: t("contacts.act.mail"), icon: Mail01Icon, hidden: r.mail === undefined, onSelect: () => r.mail?.() },
-          { id: "chat", label: t("contacts.act.chat"), icon: BubbleChatIcon, hidden: r.chat === undefined, onSelect: () => r.chat?.() },
-          { id: "call", label: t("contacts.act.call"), icon: Call02Icon, hidden: r.call === undefined, onSelect: () => r.call?.() },
-          { id: "video", label: t("contacts.act.video"), icon: Video01Icon, hidden: r.video === undefined, onSelect: () => r.video?.() },
+          { id: "mail", label: t("contacts.act.mail"), icon: Mail, hidden: r.mail === undefined, onSelect: () => r.mail?.() },
+          { id: "chat", label: t("contacts.act.chat"), icon: Message, hidden: r.chat === undefined, onSelect: () => r.chat?.() },
+          { id: "call", label: t("contacts.act.call"), icon: Phone, hidden: r.call === undefined, onSelect: () => r.call?.() },
+          { id: "video", label: t("contacts.act.video"), icon: Video, hidden: r.video === undefined, onSelect: () => r.video?.() },
         ],
       ];
       if (s.kind === "contact") {
         const c = s.contact;
         items.push([
-          { id: "edit", label: t("contacts.act.edit"), icon: PencilEdit02Icon, onSelect: () => setEditing({ contact: c }) },
-          { id: "export", label: t("contacts.act.exportOne"), icon: Download04Icon, onSelect: () => download(contactsExportUrl("3.0", [c.id])) },
+          { id: "edit", label: t("contacts.act.edit"), icon: Pen, onSelect: () => setEditing({ contact: c }) },
+          { id: "export", label: t("contacts.act.exportOne"), icon: Download, onSelect: () => download(contactsExportUrl("3.0", [c.id])) },
         ]);
-        items.push([{ id: "delete", label: t("contacts.act.delete"), icon: Delete02Icon, danger: true, onSelect: () => setDeleting(c) }]);
+        items.push([{ id: "delete", label: t("contacts.act.delete"), icon: Delete, danger: true, onSelect: () => setDeleting(c) }]);
       } else {
-        items.push([{ id: "add", label: t("contacts.act.addToBook"), icon: UserAdd01Icon, onSelect: () => addFrom(s.person) }]);
+        items.push([{ id: "add", label: t("contacts.act.addToBook"), icon: UserPlus, onSelect: () => addFrom(s.person) }]);
       }
       return { label: nameOf(s), sections: items };
     };
@@ -352,9 +330,9 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
     else groups.push({ letter, people: [s] });
   }
 
-  const views: { id: View; label: string; icon: IconSvgElement; count: number | null }[] = [
-    { id: "all", label: t("contacts.view.all"), icon: ContactBookIcon, count: contacts.length },
-    { id: "box", label: t("contacts.view.box"), icon: UserGroupIcon, count: box?.length ?? null },
+  const views: { id: View; label: string; icon: IconComponent; count: number | null }[] = [
+    { id: "all", label: t("contacts.view.all"), icon: Contacts, count: contacts.length },
+    { id: "box", label: t("contacts.view.box"), icon: Users, count: box?.length ?? null },
   ];
 
   return (
@@ -366,15 +344,15 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
           </div>
           <div className="flex shrink-0 gap-2">
             <Button variant="secondary" onClick={() => setImporting(true)}>
-              <HugeiconsIcon icon={Upload04Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Upload} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("contacts.import")}
             </Button>
             <Button variant="secondary" onClick={() => setExporting(true)} disabled={contacts.length === 0}>
-              <HugeiconsIcon icon={Download04Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Download} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("contacts.export")}
             </Button>
             <Button onClick={() => setEditing({})}>
-              <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("contacts.new")}
             </Button>
           </div>
@@ -397,7 +375,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
                       }}
                       className={cn("gap-1.5", current && "text-ink")}
                     >
-                      <HugeiconsIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      <KeylineIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       {v.label}
                       {v.count !== null && (
                         <Badge variant="secondary" className="tabular-nums">
@@ -413,7 +391,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
           <form className="w-full sm:ml-auto sm:w-64" role="search" onSubmit={(event) => event.preventDefault()}>
             <InputGroup>
               <InputGroupAddon>
-                <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
                 type="search"
@@ -445,8 +423,8 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
                 <Empty className="m-3 border-0">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      <HugeiconsIcon
-                        icon={view === "all" ? ContactBookIcon : UserGroupIcon}
+                      <KeylineIcon
+                        icon={view === "all" ? Contacts : Users}
                         strokeWidth={1.5}
                         color="currentColor"
                         aria-hidden="true"
@@ -497,7 +475,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
               <Empty className="m-4 border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <HugeiconsIcon icon={ContactBookIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Contacts} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyDescription>{t("contacts.pick")}</EmptyDescription>
                 </EmptyHeader>
@@ -569,7 +547,7 @@ function Line({
   href,
   onOpen,
 }: {
-  icon: IconSvgElement;
+  icon: IconComponent;
   label: string;
   value: string;
   href?: string;
@@ -578,7 +556,7 @@ function Line({
   const t = useT();
   return (
     <li className="group flex items-start gap-3 py-2">
-      <HugeiconsIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+      <KeylineIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-[12px] text-muted">{label}</p>
         {href !== undefined ? (
@@ -610,7 +588,7 @@ function Line({
             />
           }
         >
-          <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </TooltipTrigger>
         <TooltipContent side="left">{t("contacts.act.copy")}</TooltipContent>
       </Tooltip>
@@ -650,7 +628,7 @@ function Person({
   const c = someone.kind === "contact" ? someone.contact : null;
   const subtitle = c !== null ? [c.title, c.org].filter((x) => x !== undefined && x !== "").join(" · ") : t("contacts.onBox");
 
-  const action = (icon: IconSvgElement, label: string, run: (() => void) | undefined) =>
+  const action = (icon: IconComponent, label: string, run: (() => void) | undefined) =>
     run !== undefined && (
       <Button
         variant="secondary"
@@ -658,15 +636,15 @@ function Person({
         className="h-auto min-h-16 flex-1 flex-col gap-1.5 py-3 sm:min-w-24 sm:flex-none sm:px-6"
         key={label}
       >
-        <HugeiconsIcon icon={icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <span className="text-[13px]">{label}</span>
       </Button>
     );
 
-  const tool = (icon: IconSvgElement, label: string, run: () => void) => (
+  const tool = (icon: IconComponent, label: string, run: () => void) => (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" onClick={run} aria-label={label} />}>
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -676,13 +654,13 @@ function Person({
     <>
       <div className="flex items-center gap-1 border-b border-hair px-3 py-2">
         <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onBack} aria-label={t("contacts.back")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <span className="ml-auto" />
-        {onAdd !== undefined && tool(UserAdd01Icon, t("contacts.act.addToBook"), onAdd)}
-        {onEdit !== undefined && tool(PencilEdit02Icon, t("contacts.act.edit"), onEdit)}
-        {c !== null && tool(Download04Icon, t("contacts.act.exportOne"), () => download(contactsExportUrl("3.0", [c.id])))}
-        {onDelete !== undefined && tool(Delete02Icon, t("contacts.act.delete"), onDelete)}
+        {onAdd !== undefined && tool(UserPlus, t("contacts.act.addToBook"), onAdd)}
+        {onEdit !== undefined && tool(Pen, t("contacts.act.edit"), onEdit)}
+        {c !== null && tool(Download, t("contacts.act.exportOne"), () => download(contactsExportUrl("3.0", [c.id])))}
+        {onDelete !== undefined && tool(Delete, t("contacts.act.delete"), onDelete)}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col items-center gap-2 px-5 pt-6 pb-4 text-center">
@@ -703,21 +681,21 @@ function Person({
             </div>
           )}
           <div className="mt-4 flex w-full max-w-lg gap-2.5 sm:w-auto">
-            {action(Mail01Icon, t("contacts.act.mail"), reach.mail)}
-            {action(BubbleChatIcon, t("contacts.act.chat"), reach.chat)}
-            {action(Call02Icon, t("contacts.act.call"), reach.call)}
-            {action(Video01Icon, t("contacts.act.video"), reach.video)}
+            {action(Mail, t("contacts.act.mail"), reach.mail)}
+            {action(Message, t("contacts.act.chat"), reach.chat)}
+            {action(Phone, t("contacts.act.call"), reach.call)}
+            {action(Video, t("contacts.act.video"), reach.video)}
           </div>
         </div>
         <ul className="mx-5 mb-5 divide-y divide-hair border-t border-hair">
           {someone.kind === "box" &&
             someone.person.emails.map((e) => (
-              <Line key={e} icon={Mail01Icon} label={t("contacts.field.emails")} value={e} {...(reach.mail !== undefined ? { onOpen: reach.mail } : {})} />
+              <Line key={e} icon={Mail} label={t("contacts.field.emails")} value={e} {...(reach.mail !== undefined ? { onOpen: reach.mail } : {})} />
             ))}
           {c?.emails?.map((e, i) => (
             <Line
               key={`e${i}`}
-              icon={Mail01Icon}
+              icon={Mail}
               label={e.label !== "" ? `${t("contacts.field.emails")} · ${labelText(e.label, t)}` : t("contacts.field.emails")}
               value={e.value}
               href={`mailto:${e.value}`}
@@ -726,7 +704,7 @@ function Person({
           {c?.phones?.map((p, i) => (
             <Line
               key={`p${i}`}
-              icon={SmartPhone01Icon}
+              icon={Smartphone}
               label={p.label !== "" ? `${t("contacts.field.phones")} · ${labelText(p.label, t)}` : t("contacts.field.phones")}
               value={p.value}
               href={`tel:${p.value.replace(/[^\d+]/g, "")}`}
@@ -734,17 +712,17 @@ function Person({
           ))}
           {matrixOf(someone) !== null && (
             <Line
-              icon={BubbleChatIcon}
+              icon={Message}
               label={t("contacts.field.matrix")}
               value={matrixOf(someone) ?? ""}
               {...(reach.chat !== undefined ? { onOpen: reach.chat } : {})}
             />
           )}
-          {c?.mesh !== undefined && c.mesh !== "" && <Line icon={Share08Icon} label={t("contacts.field.mesh")} value={c.mesh} />}
+          {c?.mesh !== undefined && c.mesh !== "" && <Line icon={Share} label={t("contacts.field.mesh")} value={c.mesh} />}
           {c?.addresses?.map((a, i) => (
             <Line
               key={`a${i}`}
-              icon={Location01Icon}
+              icon={MapPin}
               label={a.label !== "" ? `${t("contacts.field.addresses")} · ${labelText(a.label, t)}` : t("contacts.field.addresses")}
               value={[a.street, [a.code, a.locality].filter((x) => x !== "").join(" "), a.region, a.country]
                 .filter((x) => x !== "")
@@ -752,15 +730,15 @@ function Person({
             />
           ))}
           {c?.org !== undefined && c.org !== "" && c.title !== undefined && c.title !== "" && (
-            <Line icon={Building03Icon} label={t("contacts.field.org")} value={c.org} />
+            <Line icon={Building} label={t("contacts.field.org")} value={c.org} />
           )}
           {c?.birthday !== undefined && c.birthday !== "" && (
-            <Line icon={Calendar03Icon} label={t("contacts.field.birthday")} value={birthdayText(c.birthday, locale)} />
+            <Line icon={Calendar} label={t("contacts.field.birthday")} value={birthdayText(c.birthday, locale)} />
           )}
           {c?.urls?.map((u, i) => (
-            <Line key={`u${i}`} icon={Globe02Icon} label={t("contacts.field.urls")} value={u.value} href={u.value} />
+            <Line key={`u${i}`} icon={Globe} label={t("contacts.field.urls")} value={u.value} href={u.value} />
           ))}
-          {c?.note !== undefined && c.note !== "" && <Line icon={Note01Icon} label={t("contacts.field.note")} value={c.note} />}
+          {c?.note !== undefined && c.note !== "" && <Line icon={StickyNote} label={t("contacts.field.note")} value={c.note} />}
         </ul>
       </div>
     </>
@@ -870,7 +848,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             </p>
           ) : (
             <>
-              <HugeiconsIcon icon={Upload04Icon} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
+              <KeylineIcon icon={Upload} size={24} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
               <p className="text-sm text-muted">{t("contacts.importDrop")}</p>
               <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
                 {t("contacts.importChoose")}
@@ -917,7 +895,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             onClose();
           }}
         >
-          <HugeiconsIcon icon={Download04Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Download} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("contacts.export3")}
         </Button>
       </DialogFooter>

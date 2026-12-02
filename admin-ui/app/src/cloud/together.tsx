@@ -15,7 +15,7 @@
  * menu item asks it to open. */
 
 import * as React from "react";
-import { AiMagicIcon, BubbleChatIcon, Mail01Icon, TaskAdd01Icon } from "@hugeicons/core-free-icons";
+
 import { AskAiDialog, assistantReady } from "@/components/ask-ai";
 import { loadMe, type AssistantSource } from "@/lib/api";
 import { readCloudText, textual } from "@/lib/cloud-files";
@@ -24,6 +24,7 @@ import { addQuickActions } from "@/lib/quick-actions";
 import { t } from "@/lib/i18n";
 import { canHandTo, canMakeIssue, chatShareHref, composeMailHref, issueTitleFrom, newIssueHref, openFileHref, quotedFrom } from "@/lib/intents";
 import type { Entry } from "./api";
+import { CirclePlus, Mail, Message, WandSparkles } from "@keyline-icons/react";
 
 /** What the AI reads of one file, in characters. One more is sent, so the
  *  plugin, which keeps 9000, can say the rest was cut. */
@@ -44,28 +45,28 @@ addMenuItems("cloud.entry", (entries) => {
     {
       id: "send-mail",
       label: t("together.send.mail"),
-      icon: Mail01Icon,
+      icon: Mail,
       hidden: !sendable || !canHandTo("mail"),
       onSelect: () => window.location.assign(composeMailHref({ attach: paths })),
     },
     {
       id: "send-chat",
       label: t("together.send.chat"),
-      icon: BubbleChatIcon,
+      icon: Message,
       hidden: !sendable || !canHandTo("chat"),
       onSelect: () => window.location.assign(chatShareHref({ attach: paths })),
     },
     {
       id: "ask-ai",
       label: t("together.ai.askAbout"),
-      icon: AiMagicIcon,
+      icon: WandSparkles,
       hidden: one === undefined || !aiReady || askAbout === null || one.size > READ_BYTES || !textual(one.name, one.mime),
       onSelect: () => one !== undefined && askAbout?.(one),
     },
     {
       id: "make-issue",
       label: t("together.issue.make"),
-      icon: TaskAdd01Icon,
+      icon: CirclePlus,
       hidden: one === undefined || !canMakeIssue(),
       onSelect: () => {
         if (one === undefined) return;
@@ -85,21 +86,21 @@ addQuickActions("text.selection", ({ text, path }) => [
   {
     id: "send-mail",
     label: t("together.send.mail"),
-    icon: Mail01Icon,
+    icon: Mail,
     hidden: !canHandTo("mail"),
     onSelect: () => window.open(composeMailHref({ body: text }), "_blank", "noopener"),
   },
   {
     id: "send-chat",
     label: t("together.send.chat"),
-    icon: BubbleChatIcon,
+    icon: Message,
     hidden: !canHandTo("chat"),
     onSelect: () => window.open(chatShareHref({ text }), "_blank", "noopener"),
   },
   {
     id: "make-issue",
     label: t("together.issue.make"),
-    icon: TaskAdd01Icon,
+    icon: CirclePlus,
     hidden: !canMakeIssue(),
     onSelect: () =>
       window.open(

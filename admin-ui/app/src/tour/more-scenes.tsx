@@ -7,22 +7,14 @@
  * catalogue so it reads in the language on screen, and the same box
  * throughout: mattbox, where Matus and Eva both have an account. */
 
-import {
-  Alert02Icon,
-  AtIcon,
-  BubbleChatIcon,
-  CheckmarkCircle02Icon,
-  Doc01Icon,
-  LockIcon,
-  SparklesIcon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+
 import { formatNumber } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { paneById } from "@/screens/settings/panes";
 import { BEAT, E, clamp, fd, hitPulse, hold, mix, prog } from "./motion";
 import { Glyph, Hatch, useSvgId } from "./mini-page";
 import { Caption, Face, Heading, Panel, Pill, W, type SceneProps, typed, wrap } from "./parts";
+import { Alert, At, CircleCheck, FileText, Lock, Message, Sparkles, Video } from "@keyline-icons/react";
 
 /* ── Together: one document in Office, two people typing at once ───────── */
 
@@ -52,7 +44,7 @@ export function TogetherScene({ frame: f }: SceneProps) {
   return (
     <>
       <g className="text-accent">
-        <Glyph icon={Doc01Icon} x={0} y={2} size={14} />
+        <Glyph icon={FileText} x={0} y={2} size={14} />
       </g>
       <text x="20" y="14" fontSize="14" fontWeight="600" className="fill-ink">
         {t("tour.scene.docName")}
@@ -134,7 +126,7 @@ export function BuilderScene({ frame: f }: SceneProps) {
       {/* The sentence, and its send button. */}
       <Panel y={42} h={46} />
       <g className="text-accent">
-        <Glyph icon={SparklesIcon} x={12} y={57} size={14} />
+        <Glyph icon={Sparkles} x={12} y={57} size={14} />
       </g>
       <text x="34" y="68.5" fontSize="10" className="fill-ink" opacity={f < 11 * BEAT ? 1 : fade}>
         {text}
@@ -154,7 +146,7 @@ export function BuilderScene({ frame: f }: SceneProps) {
           <g key={i} opacity={o}>
             {done ? (
               <g className={step.warn === true ? "text-warn" : "text-ok"}>
-                <Glyph icon={step.warn === true ? Alert02Icon : CheckmarkCircle02Icon} x={12} y={y + 3} size={13} />
+                <Glyph icon={step.warn === true ? Alert : CircleCheck} x={12} y={y + 3} size={13} />
               </g>
             ) : (
               <circle cx="18.5" cy={y + 9.5} r="5" fill="none" strokeWidth="1.4" strokeDasharray="20 12" className="stroke-accent" transform={`rotate(${spin} 18.5 ${y + 9.5})`} />
@@ -399,7 +391,7 @@ export function ChatScene({ frame: f }: SceneProps) {
           <g key={r.name}>
             {r.on === true && <rect x="6" y={y} width={list.w - 12} height="26" rx="5" className="fill-surface" />}
             <g className={r.on === true ? "text-accent" : "text-muted"}>
-              <Glyph icon={BubbleChatIcon} x={14} y={y + 7} size={12} />
+              <Glyph icon={Message} x={14} y={y + 7} size={12} />
             </g>
             <text x="32" y={y + 17} fontSize="9.5" className="fill-ink">
               {r.name}
@@ -417,11 +409,11 @@ export function ChatScene({ frame: f }: SceneProps) {
         {band}
       </text>
       <g className="text-ok">
-        <Glyph icon={LockIcon} x={room.x + 18 + band.length * 6} y={41} size={10} />
+        <Glyph icon={Lock} x={room.x + 18 + band.length * 6} y={41} size={10} />
       </g>
       <g transform={`translate(${room.x + room.w - 22} 46) scale(${1 + 0.18 * ring}) translate(-8 -8)`}>
         <g className={call > 0.01 || ring > 0.01 ? "text-accent" : "text-muted"}>
-          <Glyph icon={Video01Icon} x={0} y={0} size={16} />
+          <Glyph icon={Video} x={0} y={0} size={16} />
         </g>
       </g>
       <line x1={room.x + 1} y1="62.5" x2={room.x + room.w - 1} y2="62.5" className="stroke-hair" />
@@ -457,7 +449,7 @@ export function ChatScene({ frame: f }: SceneProps) {
       {/* The composer. */}
       <rect x={room.x + 8.5} y={composerY + 0.5} width={room.w - 17} height="30" rx="6" className="fill-surface stroke-line" />
       <g className="text-faint">
-        <Glyph icon={AtIcon} x={room.x + 16} y={composerY + 9} size={12} />
+        <Glyph icon={At} x={room.x + 16} y={composerY + 9} size={12} />
       </g>
       <text x={room.x + 34} y={composerY + 19} fontSize="9.5" className="fill-ink">
         {at && <tspan className="fill-accent">@</tspan>}
@@ -482,7 +474,7 @@ export function ChatScene({ frame: f }: SceneProps) {
             M
           </text>
           <g className="text-surface">
-            <Glyph icon={Video01Icon} x={room.x + room.w - 174} y={217} size={10} />
+            <Glyph icon={Video} x={room.x + room.w - 174} y={217} size={10} />
           </g>
           <text x={room.x + room.w - 160} y="225" fontSize="8" className="fill-surface">
             {t("tour.scene.videoCall")}

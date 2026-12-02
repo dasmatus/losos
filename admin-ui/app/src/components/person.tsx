@@ -1,10 +1,11 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { CrownIcon, Flag02Icon, Shield01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import type { Accent, Role } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { Crown, Flag, Shield } from "@keyline-icons/react";
 
 /* A person as every page draws them: their picture, or their initials on
  * their colour, and the card with their banner that Your account and the
@@ -33,10 +34,10 @@ export interface PersonLike {
 /** The roles that get a mark on the avatar, and its icon. Members and
  *  guests get none: most people are members, and a mark on everyone is a
  *  mark on no one. */
-const ROLE_MARKS: Partial<Record<Role, IconSvgElement>> = {
-  owner: CrownIcon,
-  admin: Shield01Icon,
-  moderator: Flag02Icon,
+const ROLE_MARKS: Partial<Record<Role, IconComponent>> = {
+  owner: Crown,
+  admin: Shield,
+  moderator: Flag,
 };
 
 const SIZES = {
@@ -113,7 +114,7 @@ export function PersonAvatar({
           size === "xs" || size === "sm" ? "size-3.5" : "size-[18px]",
         )}
       >
-        <HugeiconsIcon icon={mark} size={size === "xs" || size === "sm" ? 10 : 12} strokeWidth={2} aria-hidden="true" />
+        <KeylineIcon icon={mark} size={size === "xs" || size === "sm" ? 10 : 12} strokeWidth={2} aria-hidden="true" />
         <span className="sr-only">{label}</span>
       </span>
     </span>

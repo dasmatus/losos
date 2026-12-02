@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,6 +38,7 @@ import {
   StackRow,
 } from "./rows";
 import { useBackup, type BackupData } from "./use-backup";
+import { Alert } from "@keyline-icons/react";
 
 /* Backups to a bucket the owner rents, and the way back from one.
  *
@@ -782,8 +783,8 @@ function RestoreSection({
       <Dialog open={confirming} onOpenChange={setConfirming} labelledBy={titleId} describedBy={bodyId}>
         <DialogHeader>
           <DialogTitle id={titleId} className="flex items-center gap-2">
-            <HugeiconsIcon
-              icon={Alert02Icon}
+            <KeylineIcon
+              icon={Alert}
               size={19}
               strokeWidth={1.5}
               color="currentColor"

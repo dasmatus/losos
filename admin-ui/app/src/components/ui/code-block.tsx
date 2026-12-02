@@ -1,8 +1,9 @@
-"use client";
+
+import { Check, Copy } from "@keyline-icons/react";"use client";
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckIcon, CopyIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
  *    destructive -> crit, ring -> accent. Dark-mode overrides are dropped:
  *    the tokens already repaint on theme change. `rounded-2xl`/`rounded-xl`
  *    become `rounded-card`.
- *  - lucide's Check/Copy icons are Hugeicons (components.json's iconLibrary).
+ *  - lucide's Check/Copy icons are Keyline Icons (components.json's iconLibrary).
  *  - shadcn's `scroll-fade-*` and `scrollbar-thin` utilities do not exist in
  *    this sheet; index.css already gives every scroller a thin palette-coloured
  *    bar, so those classes are simply omitted.
@@ -144,7 +145,7 @@ function CodeBlockCopyButton({
         }}
         {...props}
       >
-        <HugeiconsIcon icon={copied ? CheckIcon : CopyIcon} />
+        <KeylineIcon icon={copied ? Check : Copy} />
       </Button>
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied" : ""}

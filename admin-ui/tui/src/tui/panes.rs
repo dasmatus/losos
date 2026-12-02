@@ -1739,17 +1739,24 @@ fn about(ctx: &Ctx<'_>) -> PaneModel {
 
 /// The client's own facts, the last section of About.
 pub fn terminal_section(host: &HostRecord) -> Section {
-    Section::new("terminal")
-        .title(t("tui.about.title"))
-        .rows(vec![
-            Row::new("client", t("tui.about.client"))
-                .value(format!("losos {VERSION}"))
-                .tone(Tone::Ink),
+    let mut rows = vec![Row::new("client", t("tui.about.client"))
+        .value(format!("losos {VERSION}"))
+        .tone(Tone::Ink)];
+    if !host.fingerprint.is_empty() {
+        rows.push(
             Row::new("hostkey", t("tui.about.hostKey"))
                 .detail(group_fingerprint(&host.fingerprint)),
+        );
+    }
+    if !host.key_fingerprint.is_empty() {
+        rows.push(
             Row::new("userkey", t("tui.about.userKey"))
                 .detail(group_fingerprint(&host.key_fingerprint)),
-        ])
+        );
+    }
+    Section::new("terminal")
+        .title(t("tui.about.title"))
+        .rows(rows)
         .caption(t("tui.about.webOnly"))
 }
 

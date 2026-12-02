@@ -34,15 +34,10 @@
  * file has to hold that line.
  */
 
-import type { IconSvgElement } from "@hugeicons/react";
-import {
-  Folder01Icon,
-  GitBranchIcon,
-  Image02Icon,
-  Settings01Icon,
-  TaskDone01Icon,
-} from "@hugeicons/core-free-icons";
+import type { IconComponent } from "@/lib/icon";
+
 import { formatNumber, t, type MessageKey } from "@/lib/i18n";
+import { CircleCheck, Folder, GitBranch, Image, Settings } from "@keyline-icons/react";
 
 // ── Catalogue ─────────────────────────────────────────────────────────────
 
@@ -62,7 +57,7 @@ export interface AppDefinition {
   /** Shown under the tile. Short enough not to wrap at 84px. A message key,
    *  translated at render — this catalogue is evaluated once, at import. */
   readonly name: MessageKey;
-  readonly icon: IconSvgElement;
+  readonly icon: IconComponent;
   /** Path under the provider's base; joined by {@link deriveApps}. */
   readonly path: string;
   readonly provider: Provider;
@@ -92,7 +87,7 @@ export const CATALOGUE: readonly AppDefinition[] = [
   {
     id: "files",
     name: "apps.files.name",
-    icon: Folder01Icon,
+    icon: Folder,
     path: "/files",
     provider: "files",
     note: "apps.files.note",
@@ -100,7 +95,7 @@ export const CATALOGUE: readonly AppDefinition[] = [
   {
     id: "photos",
     name: "apps.photos.name",
-    icon: Image02Icon,
+    icon: Image,
     path: "/photos",
     provider: "files",
     note: "apps.photos.note",
@@ -108,7 +103,7 @@ export const CATALOGUE: readonly AppDefinition[] = [
   {
     id: "code",
     name: "apps.code.name",
-    icon: GitBranchIcon,
+    icon: GitBranch,
     path: "/",
     provider: "code",
     note: "apps.code.note",
@@ -116,7 +111,7 @@ export const CATALOGUE: readonly AppDefinition[] = [
   {
     id: "issues",
     name: "apps.issues.name",
-    icon: TaskDone01Icon,
+    icon: CircleCheck,
     path: "/issues",
     provider: "code",
     note: "apps.issues.note",
@@ -124,7 +119,7 @@ export const CATALOGUE: readonly AppDefinition[] = [
   {
     id: "settings",
     name: "apps.settings.name",
-    icon: Settings01Icon,
+    icon: Settings,
     path: SETTINGS_ROUTE,
     provider: "box",
     note: "apps.settings.note",

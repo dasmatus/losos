@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Attachment01Icon, Cancel01Icon, CloudIcon, Mic01Icon, SentIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CloudPicker } from "@/components/cloud-picker";
 import { Masked, useDetailsCheck } from "@/components/details";
@@ -14,6 +14,7 @@ import { sendFile } from "./media";
 import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
+import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
 
 const MENTION = /@[a-z0-9._=/+-]+:[a-z0-9.-]+(?::\d+)?/gi;
 
@@ -218,7 +219,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             {replyTo !== null && editing === null && <> · <Masked text={plainBody(replyTo.getContent())} still /></>}
           </span>
           <button type="button" aria-label={t("chat.composer.cancel")} className="rounded p-0.5 hover:bg-surface" onClick={() => { setText(""); onDone(); }}>
-            <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
+            <KeylineIcon icon={X} className="size-3.5" />
           </button>
         </div>
       )}
@@ -235,11 +236,11 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           }}
         />
         <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.attach")} title={t("chat.composer.attach")} onClick={() => files.current?.click()} disabled={editing !== null}>
-          <HugeiconsIcon icon={Attachment01Icon} className="size-4" />
+          <KeylineIcon icon={Paperclip} className="size-4" />
         </Button>
         {cloud && (
           <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.fromCloud")} title={t("chat.composer.fromCloud")} onClick={() => setPicking(true)} disabled={editing !== null}>
-            <HugeiconsIcon icon={CloudIcon} className="size-4" />
+            <KeylineIcon icon={Cloud} className="size-4" />
           </Button>
         )}
         <CloudPicker
@@ -291,11 +292,11 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             title={recording !== null ? t("chat.composer.stopRecording") : t("chat.composer.record")}
             onClick={() => void record()}
           >
-            <HugeiconsIcon icon={Mic01Icon} className="size-4" />
+            <KeylineIcon icon={Mic} className="size-4" />
           </Button>
         ) : (
           <Button variant="ghost" size="icon-sm" className={cn("text-accent")} aria-label={t("chat.composer.send")} title={t("chat.composer.send")} onClick={() => void send()}>
-            <HugeiconsIcon icon={SentIcon} className="size-4" />
+            <KeylineIcon icon={Send} className="size-4" />
           </Button>
         )}
       </div>

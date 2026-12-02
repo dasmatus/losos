@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,7 @@ import { EraseSection } from "./erase-section";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import { useBackup } from "./use-backup";
+import { Alert } from "@keyline-icons/react";
 
 /* Factory reset: the only button on this screen that cannot be taken back.
  *
@@ -83,8 +84,8 @@ export function ResetPane({ form }: { form: SettingsForm }) {
       >
         <DialogHeader>
           <DialogTitle id={titleId} className="flex items-center gap-2">
-            <HugeiconsIcon
-              icon={Alert02Icon}
+            <KeylineIcon
+              icon={Alert}
               size={19}
               strokeWidth={1.5}
               color="currentColor"

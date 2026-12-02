@@ -2,8 +2,8 @@
  * folders and .canvas files, one folder at a time, and a name for a save. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, File02Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { actions } from "../actions";
 import { useLab } from "../store";
 import { CloudFail, type CloudEntry, DIAGRAM, joinPath, listFolder, parentOf } from "./cloud";
+import { ArrowLeft, File, Folder } from "@keyline-icons/react";
 
 export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; onClose: () => void }) {
   const s = useLab();
@@ -89,7 +90,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
       <DialogBody className="flex flex-col gap-3">
         <nav aria-label={t("dg.cloud.where")} className="flex flex-wrap items-center gap-1 text-[13px]">
           <Button variant="ghost" size="sm" disabled={!folder} onClick={() => setFolder(parentOf(folder))} aria-label={t("dg.cloud.up")}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.8} color="currentColor" />
+            <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.8} color="currentColor" />
           </Button>
           <button type="button" className="rounded-control px-1 text-accent hover:underline" onClick={() => setFolder("")}>
             {t("dg.cloud.home")}
@@ -122,7 +123,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
                   )}
                   onClick={() => (e.dir ? setFolder(e.path) : mode === "open" ? void open(e) : setName(e.name))}
                 >
-                  <HugeiconsIcon icon={e.dir ? Folder01Icon : File02Icon} size={16} strokeWidth={1.6} color="currentColor" className="shrink-0 text-muted" />
+                  <KeylineIcon icon={e.dir ? Folder : File} size={16} strokeWidth={1.6} color="currentColor" className="shrink-0 text-muted" />
                   <span className="min-w-0 truncate">{e.name}</span>
                 </button>
               </li>
