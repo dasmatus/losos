@@ -14,6 +14,7 @@
 import type { Locator, Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, stash } from './harness.ts';
+import type { Me } from '../src/lib/api.ts';
 
 declare global {
   interface Window {
@@ -127,6 +128,7 @@ async function open({
   viewport = { width: 1280, height: 900 },
   locale = 'en-US',
   builder = null,
+  person = null,
 }: {
   path?: string;
   look?: Look;
@@ -134,6 +136,10 @@ async function open({
   viewport?: { width: number; height: number };
   locale?: string;
   builder?: Builder | null;
+  /* Who GET /api/me says is signed in; null leaves nobody named to the
+   * page, so the sidebar shows the appearance menu instead of the person
+   * menu. */
+  person?: Me | null;
 } = {}): Promise<{ page: Page; errors: string[]; writes: Write[]; look: () => Look }> {
   const page = await browser.newPage({ viewport, locale });
   const errors: string[] = [];
@@ -151,6 +157,7 @@ async function open({
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
+  if (person !== null) await page.route('**/api/me', (route) => json(route, 200, person));
   await page.route('**/api/state', (route) =>
     authed(route) ? json(route, 200, { mode: 'local', sharing: false }) : json(route, 401, { error: 'unauthorized' }),
   );
@@ -359,10 +366,12 @@ await check('a file that is not a picture lososd takes is refused before it is s
 await check('the wallpaper leaves with the sign-out', async () => {
   const { page } = await open({
     look: { version: 1, background: { kind: 'shipped', name: 'dusk' }, veil: 40, widgets: [], shipped: ['tide', 'grid', 'dusk'], limits: LIMITS },
+    person: { name: null, displayName: null, groups: ['losos-admins'], admin: true, spareKey: true, sections: [] },
   });
   await page.waitForFunction(() => document.documentElement.classList.contains('has-bg'));
   assert.equal(await veilVar(page), '0.4');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByTestId('signed-in-as').click();
+  await page.getByRole('menuitem', { name: /Sign out/ }).click();
   await page.waitForFunction(() => !document.documentElement.classList.contains('has-bg'));
   assert.equal(await bgVar(page), '');
   await page.close();
