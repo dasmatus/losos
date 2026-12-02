@@ -145,10 +145,10 @@ async function clean(page: Page) {
 
 // ── The four sections, alongside Your apps and BoxApps ────────────────────
 
-await check('admin: four store sections render alongside Your apps and BoxApps', async () => {
+await check('admin: four store tabs render alongside Your apps and BoxApps', async () => {
   const page = await openApps(ADMIN_ME, 'apps-pane-admin');
-  for (const id of STORE_SECTIONS) {
-    assert.equal(await page.getByTestId(id).count(), 1, `${id} renders`);
+  for (const value of ['mcps', 'services', 'skills', 'sharing']) {
+    assert.equal(await page.locator(`[data-view="${value}"]`).count(), 1, `${value} tab renders`);
   }
   assert.equal(await page.getByTestId('your-apps').count(), 1, 'Your apps renders');
   assert.ok((await page.getByRole('heading', { name: 'Find more' }).count()) >= 1, 'BoxApps renders');
@@ -157,7 +157,9 @@ await check('admin: four store sections render alongside Your apps and BoxApps',
 
 await check('admin: system section is marked system scope, user sections user scope', async () => {
   const page = await openApps(ADMIN_ME);
+  await page.locator('[data-view="system"]').click();
   assert.equal(await page.getByTestId('store-services-section').getAttribute('data-scope'), 'system');
+  await page.locator('[data-view="user"]').click();
   for (const id of USER_STORE_SECTIONS) {
     assert.equal(await page.getByTestId(id).getAttribute('data-scope'), 'user', `${id} scope`);
   }
@@ -170,8 +172,8 @@ await check('non-admin cannot select the system/Docker category in the scope swi
   const page = await openApps(USER_ME);
   assert.equal(await page.getByTestId('store-category-switcher').count(), 1, 'switcher renders');
   assert.equal(await page.locator('[data-view="system"]').count(), 0, 'system scope not offered');
-  assert.equal(await page.getByRole('radio', { name: 'System' }).count(), 0, 'system scope not selectable');
-  assert.equal(await page.locator('[data-view="user"][aria-checked="true"]').count(), 1, 'user scope selected');
+  assert.equal(await page.getByRole('tab', { name: 'System' }).count(), 0, 'system scope not selectable');
+  assert.equal(await page.locator('[data-view="user"][aria-selected="true"]').count(), 1, 'user scope selected');
   await clean(page);
 });
 
@@ -195,7 +197,9 @@ await check('non-admin: Docker apps section hidden, user sections still shown', 
 
 await check('admin: both system and user sections shown', async () => {
   const page = await openApps(ADMIN_ME);
+  await page.locator('[data-view="system"]').click();
   assert.equal(await page.getByTestId('store-services-section').count(), 1);
+  await page.locator('[data-view="user"]').click();
   for (const id of USER_STORE_SECTIONS) assert.equal(await page.getByTestId(id).count(), 1, `${id} renders`);
   await clean(page);
 });
