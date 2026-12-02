@@ -67,6 +67,24 @@ losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
 Vypíše id nového zošita a poznámky. Služba ponúka ten istý prevod na
 `POST /sheets/api/import/excel`.
 
+## Exportovanie do Excelu a OpenDocument
+
+**Exportovať Excel (.xlsx)** a **Exportovať OpenDocument (.ods)** na páse
+kariet stiahnu celý zošit, jeden list na kartu, s názvami polí v prvom
+riadku. Vzorce sa exportujú ako vypočítané hodnoty; bunky MDX ako ich
+zdrojový text. Grafy, zlúčenia a štýly sa neexportujú.
+
+Na zariadení:
+
+```sh
+losos-sheets export-xlsx <workbook-id> --root /var/lib/losos-sheets --out budget.xlsx
+losos-sheets export-ods <workbook-id> --root /var/lib/losos-sheets --out budget.ods
+```
+
+Služba ponúka rovnaké sťahovania na
+`GET /sheets/api/workbooks/<id>/export.xlsx` a
+`GET /sheets/api/workbooks/<id>/export.ods`.
+
 ## Natívny súbor `.sheets`
 
 **Export .sheets** stiahne zošit ako `<id>.sheets`, **Import .sheets** ho

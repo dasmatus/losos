@@ -71,6 +71,24 @@ losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
 It prints the new workbook's id and one line per note. The server offers
 the same conversion at `POST /sheets/api/import/excel`.
 
+## Exporting to Excel and OpenDocument
+
+The ribbon's **Export Excel (.xlsx)** and **Export OpenDocument (.ods)**
+download the whole workbook, one sheet per tab, with field names as the
+first row. Formulas are exported as their computed values; MDX cells are
+exported as their source text. Charts, merges and styles are not exported.
+
+On the box:
+
+```sh
+losos-sheets export-xlsx <workbook-id> --root /var/lib/losos-sheets --out budget.xlsx
+losos-sheets export-ods <workbook-id> --root /var/lib/losos-sheets --out budget.ods
+```
+
+The server offers the same downloads at
+`GET /sheets/api/workbooks/<id>/export.xlsx` and
+`GET /sheets/api/workbooks/<id>/export.ods`.
+
 ## The native `.sheets` file
 
 **Export .sheets** downloads a workbook as `<id>.sheets`; **Import
