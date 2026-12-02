@@ -100,6 +100,7 @@ export function MarkdownToolbar({
   deck,
   words,
   disabled,
+  onShortcuts,
 }: {
   view: EditorView | null;
   active: ReadonlySet<Action>;
@@ -107,6 +108,7 @@ export function MarkdownToolbar({
   deck: boolean;
   words: Words;
   disabled: boolean;
+  onShortcuts?: () => void;
 }) {
   const t = useT();
   const off = disabled || view === null;
@@ -200,6 +202,12 @@ export function MarkdownToolbar({
       </NativeSelect>
       <Rule />
       {LINKS.map(button)}
+      {onShortcuts !== undefined && (
+        <>
+          <Rule />
+          {icon("shortcuts", t("paper.shortcuts"), Keyboard, onShortcuts, undefined, "Ctrl /", "md-shortcuts")}
+        </>
+      )}
     </div>
   );
 }

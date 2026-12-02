@@ -18,8 +18,8 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { EditorSelection } from "@codemirror/state";
-import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, Prec } from "@codemirror/state";
+import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
@@ -46,8 +46,10 @@ import { PageMenu } from "../paper/page-menu";
 import { activeAt, formatKeys, headingAt, run, type Action, type Words } from "./format";
 import { linkAt } from "./context";
 import { Filmstrip, Presenter, SlideView } from "./slide";
-import { isDeck, slideAt, splitSlides } from "./slides";
+import { deleteSlideAt, duplicateSlideAt, isDeck, moveSlideAt, slideAt, splitSlides } from "./slides";
 import { MarkdownToolbar } from "./toolbar";
+import { ShortcutsDialog } from "../paper/shortcuts";
+import { MD_GROUPS } from "./shortcuts";
 import "@/notes/note.css";
 import "./markdown.css";
 import { ArrowLeft, FileText, Play } from "@keyline-icons/react";
@@ -109,6 +111,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [printing, setPrinting] = React.useState(false);
   const [renaming, setRenaming] = React.useState(false);
+  const [shortcuts, setShortcuts] = React.useState(false);
   const [menu, setMenu] = React.useState<{ x: number; y: number; href: string | null; wiki: boolean } | null>(null);
 
   React.useEffect(() => {
@@ -181,6 +184,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   wordsRef.current = words;
   const vaultRef = React.useRef<Vault | null>(null);
   vaultRef.current = found?.vault ?? null;
+  const deckRef = React.useRef(false);
 
   // Read once, when the editor starts.
   const extensions = React.useMemo(
@@ -197,6 +201,17 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
         const state = u.state;
         setCursor({ active: activeAt(state), heading: headingAt(state), line: state.doc.lineAt(state.selection.main.head).number - 1 });
       }),
+      Prec.high(
+        keymap.of([
+          { key: "Mod-/", run: () => (setShortcuts(true), true) },
+          { key: "Mod-m", run: (view) => (deckRef.current ? (run(view, "slide", wordsRef.current, true), true) : false) },
+          { key: "Mod-Shift-d", run: (view) => (deckRef.current ? duplicateSlideAt(view) : false) },
+          { key: "Mod-Shift-Backspace", run: (view) => (deckRef.current ? deleteSlideAt(view) : false) },
+          { key: "Mod-Shift-Delete", run: (view) => (deckRef.current ? deleteSlideAt(view) : false) },
+          { key: "Mod-Shift-ArrowUp", run: (view) => (deckRef.current ? moveSlideAt(view, -1) : false) },
+          { key: "Mod-Shift-ArrowDown", run: (view) => (deckRef.current ? moveSlideAt(view, 1) : false) },
+        ]),
+      ),
     ],
     [],
   );
@@ -204,6 +219,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   const shown = React.useDeferredValue(text);
   const properties = React.useMemo(() => readProperties(splitFrontMatter(shown).yaml).properties, [shown]);
   const deck = isDeck(properties);
+  deckRef.current = deck;
   const slides = React.useMemo(() => (deck ? splitSlides(shown) : []), [deck, shown]);
   const current = deck ? slideAt(slides, cursor.line) : 0;
   const notesReady = useNotesReady();
@@ -342,14 +358,16 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
           </Button>
         )}
       </header>
-      {!readOnly && <MarkdownToolbar view={view} active={cursor.active} heading={cursor.heading} deck={deck} words={words} disabled={!loaded} />}
+      {!readOnly && (
+        <MarkdownToolbar view={view} active={cursor.active} heading={cursor.heading} deck={deck} words={words} disabled={!loaded} onShortcuts={() => setShortcuts(true)} />
+      )}
 
       <div className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
         {deck && (
           // The strip scrolls in the height the window leaves it. Without
           // min-h-0 the column grows with the slides and the shell clips them.
           <aside className="flex h-full min-h-0 w-52 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
-            <Filmstrip slides={slides} current={current} resolver={resolver} onPick={goToSlide} view={view} />
+            <Filmstrip slides={slides} current={current} resolver={resolver} onPick={goToSlide} onPresent={() => setPresenting(current)} view={view} />
           </aside>
         )}
         <section className={cn("min-h-0 min-w-0 flex-1 bg-surface", !showEditor && "hidden", showRead && "border-r border-hair")}>
@@ -439,6 +457,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
           document.body,
         )}
 
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} groups={MD_GROUPS} testId="md-shortcuts" />
       <NameDialog
         open={renaming}
         onOpenChange={setRenaming}
