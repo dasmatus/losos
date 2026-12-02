@@ -17,7 +17,7 @@
 //! Model choice is **per bot**: a [`crate::tag::Assistant`]'s `model`,
 //! falling back to the box's `losos.tag.model`, falling back to
 //! [`DEFAULT_MODEL`]. [`DEFAULT_MODEL`] matches `losos.tag.model`
-//! (Bonsai 27B, which already sees pictures). The per-bot picker still
+//! (Qwen 3.5 0.8B, which already sees pictures). The per-assistant picker
 //! lists self-hostable Unsloth ids, highest tokens-per-second first, as
 //! explicit overrides.
 //!
@@ -38,16 +38,13 @@ use std::io::{BufRead, BufReader};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// The built-in `@LosOS` bot's default model, and the box-wide fallback
-/// when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
-/// `losos.tag.model` in `modules/options.nix` (Bonsai 27B). Operators
-/// who run a self-hosted Unsloth endpoint can set `tag.model` to that
-/// endpoint's id.
-pub const DEFAULT_MODEL: &str = "MichelRosselli/bonsai-27b";
+/// The built-in `@LosOS` assistant's default model, and the box-wide
+/// fallback when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
+/// `losos.tag.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
+/// model with vision, tools and thinking. `Q3_K_M` quant.
+pub const DEFAULT_MODEL: &str = "unsloth/Qwen3.5-0.8B-GGUF";
 
-/// A typical Unsloth Dynamic quant for the small Qwen 3.5 GGUF in the
-/// per-bot picker; recorded for reproducibility. Not used for the box
-/// default, which is an Ollama tag.
+/// The quant file the default model pulls; recorded for reproducibility.
 pub const DEFAULT_QUANT: &str = "Q3_K_M";
 
 /// The self-hosted Unsloth OpenAI-compatible base URL; loopback only.
@@ -502,7 +499,7 @@ mod tests {
     #[test]
     fn the_fallback_model_matches_the_box_default() {
         // Must stay in lock-step with `losos.tag.model` in modules/options.nix.
-        assert_eq!(DEFAULT_MODEL, "MichelRosselli/bonsai-27b");
+        assert_eq!(DEFAULT_MODEL, "unsloth/Qwen3.5-0.8B-GGUF");
     }
 
     #[test]

@@ -51,9 +51,9 @@ export function unslothModelsByTps(): UnslothModelChoice[] {
 
 /**
  * Label for the picker's empty "Box default" row, and the built-in
- * `@LosOS` bot's fallback when a bot names no model of its own. Must
- * stay in lock-step with `losos.tag.model` (Bonsai 27B on Ollama, which
- * already sees pictures). The Unsloth shortlist in `UNSLOTH_MODELS`
- * stays as explicit per-bot overrides.
+ * `@LosOS` assistant's fallback when an assistant names no model of its
+ * own. Must stay in lock-step with `losos.tag.model`: Qwen 3.5 0.8B,
+ * a small model with vision, tools and thinking. Any row of
+ * `UNSLOTH_MODELS` may be picked per assistant.
  */
-export const DEFAULT_UNSLOTH_MODEL = "MichelRosselli/bonsai-27b";
+export const DEFAULT_UNSLOTH_MODEL = "unsloth/Qwen3.5-0.8B-GGUF";

@@ -23,7 +23,7 @@
 #
 # Ollama runs on the processor. A box can still name an older text-only
 # model (`qwen2.5-coder:1.5b`, `gemma3:1b`) or another vision model in
-# `builder.model` / `assistant.model` / `tag.model`, or ask over the
+# `builder.model` / `assistant.model`, or ask over the
 # network (`losos.tag.meshUrl`, the mesh's llama.cpp head). Ollama holds
 # one at a time (`OLLAMA_MAX_LOADED_MODELS`); asking another unloads the
 # first, which takes a few seconds, and each gives its memory back five
@@ -44,9 +44,7 @@ in
       host = "127.0.0.1";
       inherit port;
       loadModels = lib.unique (
-        lib.optional cfg.enable cfg.model
-        ++ lib.optional assistant.enable assistant.model
-        ++ lib.optional tag.enable tag.model
+        lib.optional cfg.enable cfg.model ++ lib.optional assistant.enable assistant.model
       );
       environmentVariables = {
         # One answer at a time, one model in memory: a mini PC shares its
