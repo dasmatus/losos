@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toast } from "@/components/ui/toast";
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -67,6 +68,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
   const [config, setConfig] = React.useState<ConfigResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
+  const [updating, setUpdating] = React.useState(false);
 
   const load = React.useCallback(async (signal?: AbortSignal) => {
     try {
@@ -100,6 +102,25 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
       }
     } finally {
       setSyncing(false);
+    }
+  };
+
+  /* Update now: the nightly update's first step, then the rebuild that
+   * installs what it took, followed by the form's rebuild banner like an
+   * Apply. When nothing was taken the report row says why. */
+  const updateNow = async () => {
+    setUpdating(true);
+    try {
+      const answer = await form.updateNow();
+      setConfig(normalize(answer));
+      setError(null);
+      if (answer.job === null || answer.job === undefined) toast.done(t("history.update.nothing"));
+    } catch (fault) {
+      if (!isUnauthorized(fault)) {
+        setError(fault instanceof Error && fault.message.length > 0 ? fault.message : "?");
+      }
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -264,6 +285,17 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                 </>
               }
             />
+            {config.upstream.url !== null && (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="history-update-now"
+                disabled={locked || updating || form.applying}
+                onClick={() => void updateNow()}
+              >
+                {updating ? t("history.update.checking") : t("history.update.now")}
+              </Button>
+            )}
           </Row>
         </Group>
         <GroupCaption>{config.upstream.url === null ? t("history.update.off") : t("history.update.caption")}</GroupCaption>
