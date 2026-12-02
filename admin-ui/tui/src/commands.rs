@@ -402,11 +402,27 @@ fn edge_url(kind: HostKind, doc: &Value) -> Option<String> {
         .flatten()
 }
 
+/// The certificate a box shows, learned from one plain GET before LosOS
+/// Login starts. A box needs no GPG host key for the terminal any more.
 #[cfg(not(target_arch = "wasm32"))]
-fn fetch_host_key(url: &str) -> Result<Served> {
+fn probe_box(url: &str) -> Result<Option<String>> {
     let http = Http::new(Trust::FirstUse);
-    let mut last = String::new();
-    for kind in [HostKind::Box, HostKind::Edge] {
+    let at = format!("{}/api/health", url.trim_end_matches('/'));
+    http.get(&at, "application/json").map_err(|e| match e {
+        crate::http::HttpError::Unreachable(detail)
+        | crate::http::HttpError::NoConnection(detail) => Problem::new(
+            "losos::unreachable",
+            tr!("tui.login.unreachable", url = url, detail = detail),
+        ),
+        other => unreachable(url, other),
+    })?;
+    Ok(http.taken_certificate())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_host_key(url: &str) -> Result<Option<Served>> {
+    let http = Http::new(Trust::FirstUse);
+    for kind in [HostKind::Edge] {
         let at = host_key_url(url, kind);
         tracing::info!(url = %at, "asking for the host key");
         let response = http.get(&at, "application/json").map_err(|e| match e {
@@ -418,15 +434,12 @@ fn fetch_host_key(url: &str) -> Result<Served> {
             other => unreachable(url, other),
         })?;
         if response.status != 200 {
-            last = format!("{at}: HTTP {}", response.status);
             continue;
         }
         let Ok(doc) = serde_json::from_str::<Value>(&response.body) else {
-            last = format!("{at}: not JSON");
             continue;
         };
         let Some(public_key) = doc.get("publicKey").and_then(Value::as_str) else {
-            last = format!("{at}: no publicKey");
             continue;
         };
         let key = SeededKey::from_armored(public_key).map_err(|e| {
@@ -449,18 +462,15 @@ fn fetch_host_key(url: &str) -> Result<Served> {
         if tls_pin.is_some() {
             tracing::info!("no authority vouches for the certificate; pinning it");
         }
-        return Ok(Served {
+        return Ok(Some(Served {
             kind,
             fingerprint: key.fingerprint,
             public_key: public_key.to_string(),
             tls_pin,
             edge_url: edge_url(kind, &doc),
-        });
+        }));
     }
-    Err(Problem::new(
-        "losos::host_key",
-        tr!("tui.login.noHostKey", url = url, detail = last),
-    ))
+    Ok(None)
 }
 
 fn pick_host(vault: &Vault, wanted: Option<&str>, kind: Option<HostKind>) -> Result<HostRecord> {
@@ -657,7 +667,7 @@ fn oauth_problem(url: &str, error: OauthError) -> Problem {
 fn login_box(
     io: &mut Io,
     url: String,
-    served: Served,
+    tls_pin: Option<String>,
     expected: Option<&str>,
     theme: Theme,
 ) -> Result<u8> {
@@ -665,7 +675,7 @@ fn login_box(
     let pinned = vault.get_host(&url)?;
     if let (Some(old), Some(new)) = (
         pinned.as_ref().and_then(|host| host.tls_pin.as_deref()),
-        served.tls_pin.as_deref(),
+        tls_pin.as_deref(),
     ) {
         if !same_pin(old, new) {
             let text = [
@@ -690,18 +700,13 @@ fn login_box(
     let already = pinned
         .as_ref()
         .and_then(|host| host.tls_pin.as_deref())
-        .is_some_and(|old| {
-            served
-                .tls_pin
-                .as_deref()
-                .is_some_and(|new| same_pin(old, new))
-        });
-    if let Some(pin) = served.tls_pin.as_deref() {
+        .is_some_and(|old| tls_pin.as_deref().is_some_and(|new| same_pin(old, new)));
+    if let Some(pin) = tls_pin.as_deref() {
         if !already {
             confirm_certificate(io, &url, pin, expected)?;
         }
     }
-    let http = match &served.tls_pin {
+    let http = match &tls_pin {
         Some(pin) => Http::new(Trust::Pinned(pin.clone())),
         None => Http::new(Trust::Public),
     };
@@ -756,11 +761,11 @@ fn login_box(
     vault.put_host(&HostRecord {
         url: url.clone(),
         kind: HostKind::Box,
-        fingerprint: served.fingerprint,
-        public_key: served.public_key,
+        fingerprint: String::new(),
+        public_key: String::new(),
         token: String::new(),
         key_fingerprint: String::new(),
-        tls_pin: served.tls_pin.clone(),
+        tls_pin: tls_pin.clone(),
         edge_url: None,
         access_token: Some(granted.access_token),
         refresh_token: Some(granted.refresh_token),
@@ -787,7 +792,7 @@ fn login_box(
         }
         Err(_) => io.line(tr!("tui.login.boxDonePlain", url = &url)),
     }
-    if let Some(pin) = &served.tls_pin {
+    if let Some(pin) = &tls_pin {
         io.line(tr!("tui.login.certificatePinned", pin = group_pin(pin)));
     }
     Ok(0)
@@ -831,10 +836,10 @@ fn login(
     theme: Theme,
 ) -> Result<u8> {
     let url = parse_url(raw)?;
-    let served = fetch_host_key(&url)?;
-    if served.kind == HostKind::Box {
-        return login_box(io, url, served, expected, theme);
-    }
+    let Some(served) = fetch_host_key(&url)? else {
+        let tls_pin = probe_box(&url)?;
+        return login_box(io, url, tls_pin, expected, theme);
+    };
     let vault = io.vault();
     let pinned = vault.get_host(&url)?;
     if let Some(pinned) = &pinned {

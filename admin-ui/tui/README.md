@@ -103,7 +103,7 @@ Options:
   and `LANG` decide.
 - `--theme dark|light` sets the colours. Without it, `COLORFGBG` decides,
   and dark wins when that is unset.
-- `--key <fingerprint>` picks the signing key at login.
+- `--key <fingerprint>` picks the signing key at login; a box needs no GPG key for the terminal, `login` only probes the address and pins the certificate.
 - `-v`, `-vv`, `-vvv` log what the client does to stderr, without
   timestamps. `LOSOS_LOG` takes a full tracing filter instead
   (`LOSOS_LOG=losos=debug,ureq=debug`). Tokens, keys and secrets are never

@@ -25,12 +25,8 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
 - Obrazovku a klávesnicu k počítaču, iba na inštaláciu. Potom obrazovka
   ukazuje banner s adresou zariadenia a zariadenie nepotrebuje ani jedno.
 
-:::tip[O terminálovom klientovi rozhodnite teraz]
-Ak chcete zariadenie neskôr spravovať z terminálu cez `losos`, rozhodnite
-sa teraz. Zariadenie dôveruje iba GPG kľúču, ktorý bol na USB kľúči, z ktorého
-sa inštalovalo, a USB kľúč z vydania žiadny nemá.
-[Terminálový klient](/manual/terminal.md) ukazuje, ako pripraviť USB kľúč
-s vaším kľúčom.
+:::tip[Terminálový klient nepotrebuje nič z USB kľúča]
+`losos` sa prihlasuje cez LosOS Login, tak ako webové stránky, takže pred inštaláciou nie je čo rozhodnúť a na USB kľúči nemusí byť žiadny kľúč. [Terminálový klient](/manual/terminal.md) ukazuje, ako sa prihlásiť.
 :::
 
 ## Postup \{#steps}

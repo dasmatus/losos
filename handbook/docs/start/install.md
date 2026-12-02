@@ -24,12 +24,8 @@ own. **It wipes every fixed disk in the machine.**
 - A screen and keyboard for the machine, for the install only. After that the
   screen shows a banner with the box's address, and the box needs neither.
 
-:::tip[Decide on the terminal client now]
-If you want to manage the box from a terminal later with `losos`, decide
-now. The box only trusts a GPG key that was on the stick it was installed
-from, and the release stick carries none.
-[The terminal client](../manual/terminal.md) shows how to build a stick
-with your key on it.
+:::tip[The terminal client needs nothing from the stick]
+`losos` signs in with LosOS Login, like the web pages, so there is nothing to decide before you install and no key has to be on the stick. [The terminal client](../manual/terminal.md) shows how to sign in.
 :::
 
 ## Steps
