@@ -124,6 +124,9 @@ async function openApps(me: TestMe): Promise<Page> {
 
   await page.goto(origin + "/apps", { waitUntil: "networkidle" });
 
+  const servicesTab = page.locator('[data-view="services"]');
+  if (await servicesTab.count()) await servicesTab.click();
+
   (page as Page & { __errors?: string[] }).__errors = errors;
   return page;
 }
