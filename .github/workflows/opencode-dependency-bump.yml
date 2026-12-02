@@ -130,7 +130,7 @@ jobs:
       - name: install opencode
         run: |
           set -euo pipefail
-          npm install --global @opencode/cli
+          npm install --global @opencode/cli@2.4.3
           opencode --version
 
       # The brief is written to a file and attached through `opencode run
