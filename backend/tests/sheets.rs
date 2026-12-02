@@ -2,7 +2,7 @@
 //! hostile-archive refusal. These are the tests the Nix build does not run
 //! (doCheck is off); `cargo test --manifest-path backend/Cargo.toml` does.
 
-use losos_ctl::sheets::{archive, excel, store, store::FieldKind, store::Store};
+use losos_ctl::sheets::{archive, excel, export, store, store::FieldKind, store::Store};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::fs;
@@ -758,4 +758,138 @@ fn hostile_archives_are_refused() {
     fs::write(&path, &bomb).unwrap();
     let target = tempfile::tempdir().unwrap();
     assert!(archive::import_sheets(&path, target.path()).is_err());
+}
+
+/// A workbook with awkward text, a number, a computed value and two sheets
+/// whose names collide once case and illegal characters are ignored.
+fn export_fixture(root: &Path) -> String {
+    let book = store::create_workbook(root, "Export").unwrap();
+    let mut s = Store::open(root, &book.id).unwrap();
+    let data = s.create_sheet("Data").unwrap();
+    let text = s.add_field(&data.id, "Item", FieldKind::Text).unwrap();
+    let qty = s.add_field(&data.id, "Qty", FieldKind::Number).unwrap();
+    let double = s.add_field(&data.id, "Double", FieldKind::Formula).unwrap();
+    s.set_cell(&data.id, 2, &text.id, &json!("<a & \"b\">"))
+        .unwrap();
+    s.set_cell(&data.id, 2, &qty.id, &json!(4)).unwrap();
+    s.set_cell(&data.id, 2, &double.id, &json!("=Qty*2"))
+        .unwrap();
+    s.set_cell(&data.id, 3, &text.id, &json!("Žltý kôň\nsecond line"))
+        .unwrap();
+    s.set_cell(&data.id, 3, &qty.id, &json!(2.5)).unwrap();
+    let twin = s.create_sheet("data").unwrap();
+    s.add_field(&twin.id, "A/B", FieldKind::Text).unwrap();
+    let odd = s.create_sheet("Q1: [plan]?").unwrap();
+    s.add_field(&odd.id, "X", FieldKind::Text).unwrap();
+    book.id
+}
+
+fn zip_names(bytes: &[u8]) -> Vec<String> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec())).unwrap();
+    (0..archive.len())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
+        .collect()
+}
+
+fn zip_text(bytes: &[u8], name: &str) -> String {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec())).unwrap();
+    let mut out = String::new();
+    archive
+        .by_name(name)
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
+    out
+}
+
+fn assert_well_formed(xml: &str) {
+    let mut reader = quick_xml::Reader::from_str(xml);
+    loop {
+        if matches!(
+            reader.read_event().expect("well-formed XML"),
+            quick_xml::events::Event::Eof
+        ) {
+            break;
+        }
+    }
+}
+
+#[test]
+fn xlsx_export_reads_back_through_the_importer() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = export_fixture(dir.path());
+    let bytes = export::workbook_to_xlsx(dir.path(), &id).unwrap();
+    assert_eq!(zip_names(&bytes)[0], "[Content_Types].xml");
+    for name in zip_names(&bytes) {
+        assert_well_formed(&zip_text(&bytes, &name));
+    }
+
+    let file = dir.path().join("back.xlsx");
+    fs::write(&file, &bytes).unwrap();
+    let (book, _) = excel::import_excel(&file, dir.path(), "Back").unwrap();
+    let s = Store::open(dir.path(), &book.id).unwrap();
+    let sheets = s.list_sheets().unwrap();
+    let names: Vec<&str> = sheets.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, vec!["Data", "data 2", "Q1_ _plan__"]);
+    let fields = s.fields(&sheets[0].id).unwrap();
+    assert_eq!(
+        fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        vec!["Item", "Qty", "Double"]
+    );
+    let rows = s.rows(&sheets[0].id).unwrap();
+    assert_eq!(cell_text(&rows[0], &fields[0].column), "<a & \"b\">");
+    assert_eq!(cell_text(&rows[0], &fields[1].column), "4");
+    assert_eq!(cell_text(&rows[0], &fields[2].column), "8");
+    assert_eq!(
+        cell_text(&rows[1], &fields[0].column),
+        "Žltý kôň\nsecond line"
+    );
+    assert_eq!(cell_text(&rows[1], &fields[1].column), "2.5");
+}
+
+#[test]
+fn ods_export_is_a_valid_opendocument_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let id = export_fixture(dir.path());
+    let bytes = export::workbook_to_ods(dir.path(), &id).unwrap();
+    // The first entry is `mimetype`, stored uncompressed, so file(1) and
+    // office suites can recognise the package from its first bytes.
+    assert_eq!(zip_names(&bytes)[0], "mimetype");
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.clone())).unwrap();
+    assert_eq!(
+        archive.by_index(0).unwrap().compression(),
+        zip::CompressionMethod::Stored
+    );
+    assert_eq!(
+        zip_text(&bytes, "mimetype"),
+        "application/vnd.oasis.opendocument.spreadsheet"
+    );
+    for name in [
+        "META-INF/manifest.xml",
+        "content.xml",
+        "styles.xml",
+        "meta.xml",
+    ] {
+        assert_well_formed(&zip_text(&bytes, name));
+    }
+    let content = zip_text(&bytes, "content.xml");
+    assert!(
+        content.contains("&lt;a &amp; &quot;b&quot;&gt;"),
+        "{content}"
+    );
+    assert!(
+        content.contains("Žltý kôň</text:p><text:p>second line"),
+        "{content}"
+    );
+    assert!(content.contains("office:value=\"2.5\""), "{content}");
+    assert!(!content.contains("<a &"), "text must be escaped");
+    assert_eq!(content.matches("<table:table ").count(), 3);
+}
+
+#[test]
+fn export_refuses_an_unknown_or_unsafe_workbook_id() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(export::workbook_to_xlsx(dir.path(), "nope").is_err());
+    assert!(export::workbook_to_ods(dir.path(), "../../etc/passwd").is_err());
 }

@@ -77,7 +77,7 @@ import type {
 } from "@/sheets/types";
 import { CHART_TYPES, FONT_FAMILIES, FONT_SIZES, KINDS, NUMBER_FORMATS } from "@/sheets/types";
 import { formulaValue } from "@/sheets/wasm";
-import { ArrowDown, ArrowUpDown, Bold, ChartColumn, CircleQuestion, Clipboard, Code, Copy, Download, FileArrowDown, FilePlus, FileSpreadsheet, Filter, Italic, MoreVertical, Plus, Redo, Scissors, Search, Table, TextAlignCenter, TextAlignEnd, TextAlignStart, Underline, Undo, Upload, X } from "@keyline-icons/react";
+import { ArrowDown, ArrowUpDown, Bold, ChartColumn, CircleQuestion, Clipboard, Code, Copy, Download, FileArrowDown, FilePlus, FileSpreadsheet, FileText, Filter, Italic, MoreVertical, Plus, Redo, Scissors, Search, Table, TextAlignCenter, TextAlignEnd, TextAlignStart, Underline, Undo, Upload, X } from "@keyline-icons/react";
 
 const API = "/sheets/api";
 const MAX_PASTE = 500;
@@ -299,6 +299,8 @@ export default function Sheets() {
   const columnInput = React.useRef<HTMLInputElement>(null);
   const exportLink = React.useRef<HTMLAnchorElement>(null);
   const csvLink = React.useRef<HTMLAnchorElement>(null);
+  const xlsxLink = React.useRef<HTMLAnchorElement>(null);
+  const odsLink = React.useRef<HTMLAnchorElement>(null);
   const gridRef = React.useRef<HTMLDivElement>(null);
   const dragging = React.useRef(false);
   const shiftRef = React.useRef(false);
@@ -1252,6 +1254,8 @@ export default function Sheets() {
       {icon("import-sheets", t("sheets.importFile"), FileArrowDown, () => sheetsInput.current?.click(), false)}
       {icon("export", t("sheets.export"), Download, () => exportLink.current?.click(), selected === null)}
       {icon("export-csv", t("sheets.exportCsv"), Table, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+      {icon("export-xlsx", t("sheets.exportXlsx"), FileSpreadsheet, () => xlsxLink.current?.click(), selected === null)}
+      {icon("export-ods", t("sheets.exportOds"), FileText, () => odsLink.current?.click(), selected === null)}
     </>
   ));
 
@@ -1900,6 +1904,20 @@ export default function Sheets() {
         href={selected === null || activeSheet === null ? undefined : `${API}/workbooks/${selected}/sheets/${activeSheet}/export.csv`}
         download={activeSheet === null ? undefined : `${activeSheet}.csv`}
         aria-label={t("sheets.exportCsv")}
+      />
+      <a
+        ref={xlsxLink}
+        className="hidden"
+        href={selected === null ? undefined : `${API}/workbooks/${selected}/export.xlsx`}
+        download={selected === null ? undefined : `${selected}.xlsx`}
+        aria-label={t("sheets.exportXlsx")}
+      />
+      <a
+        ref={odsLink}
+        className="hidden"
+        href={selected === null ? undefined : `${API}/workbooks/${selected}/export.ods`}
+        download={selected === null ? undefined : `${selected}.ods`}
+        aria-label={t("sheets.exportOds")}
       />
 
       <Dialog open={chartOpen} onOpenChange={setChartOpen} labelledBy={`${titleId}-chart`}>
