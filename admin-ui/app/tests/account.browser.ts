@@ -157,7 +157,8 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
 
 const violations = (page: Page): Promise<string[]> => page.evaluate(() => [...new Set(window.__violations)].sort());
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Sections', exact: true });
-const navLabels = async (page: Page): Promise<string[]> => (await nav(page).getByRole('link').allInnerTexts()).map((l) => l.trim());
+const navLabels = async (page: Page): Promise<string[]> =>
+  (await nav(page).getByRole('link').allInnerTexts()).map((l) => l.trim()).filter((l) => l !== '');
 
 async function baseline() {
   const { page, context } = await open({ path: '/settings/backup' });
