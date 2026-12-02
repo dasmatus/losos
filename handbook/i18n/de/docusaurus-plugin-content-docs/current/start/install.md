@@ -28,12 +28,8 @@ eingebaute Festplatte im Rechner.**
   Installation. Danach zeigt der Bildschirm ein Banner mit der Adresse der
   Box, und die Box braucht keins von beiden.
 
-:::tip[Entscheide jetzt über den Terminal-Client]
-Wenn du die Box später mit `losos` aus einem Terminal verwalten willst,
-entscheide das jetzt. Die Box vertraut nur einem GPG-Schlüssel, der auf dem
-Stick war, von dem sie installiert wurde, und der Release-Stick enthält
-keinen. [Der Terminal-Client](/manual/terminal.md) zeigt, wie du einen Stick
-mit deinem Schlüssel darauf baust.
+:::tip[Der Terminal-Client braucht nichts vom Stick]
+`losos` meldet sich mit LosOS Login an, wie die Webseiten, also gibt es vor der Installation nichts zu entscheiden und kein Schlüssel muss auf dem Stick sein. [Der Terminal-Client](/manual/terminal.md) zeigt, wie du dich anmeldest.
 :::
 
 ## Schritte \{#steps}

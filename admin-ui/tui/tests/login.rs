@@ -88,6 +88,24 @@ fn sign_in_uses_losos_login_and_logout_revokes_it() {
 }
 
 #[test]
+fn a_box_without_a_host_key_still_signs_in_with_losos_login() {
+    let me = owner();
+    let host = mock(false, me.key.armored_public(), handler());
+    host.keyless
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let keychain = Arc::new(MemoryKeychain::new());
+    let client = Client::with(keychain.clone());
+    let r = client.run(&["login", &host.url], "");
+    assert_eq!(r.code, 0, "{}", r.err);
+    let record = Vault::new(keychain).get_host(&host.url).unwrap().unwrap();
+    assert!(record.login_session());
+    assert!(record.fingerprint.is_empty(), "no GPG host key was needed");
+    assert!(record.public_key.is_empty());
+    let r = client.run(&["call", "GET", "/api/state"], "");
+    assert_eq!(r.code, 0, "{}", r.err);
+}
+
+#[test]
 fn an_expired_access_token_is_refreshed_and_a_dead_refresh_ends_the_sign_in() {
     let me = owner();
     let host = mock(false, me.key.armored_public(), handler());
