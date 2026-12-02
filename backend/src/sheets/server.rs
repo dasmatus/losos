@@ -189,6 +189,14 @@ pub fn configure(prefix: &str, dir: PathBuf) -> impl FnOnce(&mut web::ServiceCon
                 web::get().to(export),
             )
             .route(
+                &format!("{prefix}/workbooks/{{id}}/export.xlsx"),
+                web::get().to(export_xlsx),
+            )
+            .route(
+                &format!("{prefix}/workbooks/{{id}}/export.ods"),
+                web::get().to(export_ods),
+            )
+            .route(
                 &format!("{prefix}/import/excel"),
                 web::post().to(import_excel),
             )
@@ -602,6 +610,40 @@ async fn export(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse
             .insert_header((
                 "Content-Disposition",
                 format!("attachment; filename=\"{filename}.sheets\""),
+            ))
+            .body(bytes),
+        Ok(Err(message)) => bad(message),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+async fn export_xlsx(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse {
+    let (dir, id) = (data.as_ref().clone(), id.into_inner());
+    let filename = id.clone();
+    let bytes = web::block(move || super::export::workbook_to_xlsx(&dir, &id)).await;
+    match bytes {
+        Ok(Ok(bytes)) => HttpResponse::Ok()
+            .content_type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            .insert_header((
+                "Content-Disposition",
+                format!("attachment; filename=\"{filename}.xlsx\""),
+            ))
+            .body(bytes),
+        Ok(Err(message)) => bad(message),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+async fn export_ods(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse {
+    let (dir, id) = (data.as_ref().clone(), id.into_inner());
+    let filename = id.clone();
+    let bytes = web::block(move || super::export::workbook_to_ods(&dir, &id)).await;
+    match bytes {
+        Ok(Ok(bytes)) => HttpResponse::Ok()
+            .content_type("application/vnd.oasis.opendocument.spreadsheet")
+            .insert_header((
+                "Content-Disposition",
+                format!("attachment; filename=\"{filename}.ods\""),
             ))
             .body(bytes),
         Ok(Err(message)) => bad(message),

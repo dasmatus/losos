@@ -77,6 +77,25 @@ losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
 Er gibt die ID der neuen Arbeitsmappe und die Hinweise aus. Der Dienst
 bietet dieselbe Umwandlung unter `POST /sheets/api/import/excel` an.
 
+## Export nach Excel und OpenDocument
+
+**Excel exportieren (.xlsx)** und **OpenDocument exportieren (.ods)** in
+der Multifunktionsleiste laden die ganze Arbeitsmappe herunter, ein Blatt
+pro Registerkarte, mit Feldnamen in der ersten Zeile. Formeln werden als
+berechnete Werte exportiert; MDX-Zellen als ihr Quelltext. Diagramme,
+Zellverbindungen und Formatierungen werden nicht exportiert.
+
+Auf dem Gerät:
+
+```sh
+losos-sheets export-xlsx <workbook-id> --root /var/lib/losos-sheets --out budget.xlsx
+losos-sheets export-ods <workbook-id> --root /var/lib/losos-sheets --out budget.ods
+```
+
+Der Dienst bietet dieselben Downloads unter
+`GET /sheets/api/workbooks/<id>/export.xlsx` und
+`GET /sheets/api/workbooks/<id>/export.ods` an.
+
 ## Das native `.sheets`-Format
 
 **Export .sheets** lädt eine Arbeitsmappe als `<id>.sheets` herunter,
