@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Download01Icon, Share08Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { collab, mesh, type DocMeta } from "./api";
 import { CollabEditor, type Connection, type Edited, type Presence } from "./editor";
 import { Faces } from "./faces";
 import { accentFor, boxOf, nameOf } from "./people";
+import { ArrowLeft, Download, Share } from "@keyline-icons/react";
 
 /* /cloud/edit/<file>[?share=<id>]: a text file edited together.
  *
@@ -130,7 +131,7 @@ export function EditPage() {
           <EmptyDescription>{t(errorKey(error), { box: box || t("collab.status.offline") })}</EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" onClick={() => history.back()}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {share === undefined ? t("collab.back.files") : t("collab.back.shared")}
         </Button>
       </Empty>
@@ -166,7 +167,7 @@ export function EditPage() {
         to={meta.remote ? "/shared" : "/files"}
         className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {meta.remote ? t("collab.back.shared") : t("collab.back.files")}
       </Link>
 
@@ -188,13 +189,13 @@ export function EditPage() {
           {readOnly && <Badge variant="outline">{t("collab.status.readOnly")}</Badge>}
           {meta.remote && share !== undefined && (
             <Button size="sm" variant="ghost" onClick={() => window.location.assign(mesh.fileUrl(share, file))}>
-              <HugeiconsIcon icon={Download01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Download} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <span className="max-sm:sr-only">{t("collab.download")}</span>
             </Button>
           )}
           {!meta.remote && !readOnly && (
             <Button size="sm" variant="secondary" onClick={() => setSharing(true)} data-share-button>
-              <HugeiconsIcon icon={Share08Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Share} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("collab.share")}
             </Button>
           )}

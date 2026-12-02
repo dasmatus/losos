@@ -1,7 +1,5 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { File02Icon, Folder01Icon, TaskDone01Icon, GitBranchIcon, Mail01Icon, BubbleChatIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { MentionFieldHandle } from "@/components/mention-field";
 import { PersonAvatar } from "@/components/person";
 import { mentionIcon } from "@/components/mention-chip";
@@ -9,6 +7,8 @@ import { useT } from "@/lib/i18n-react";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { filterMentions, mentionText, mergeMentions, queryAt, searchMentions, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { CircleCheck, File, Folder, GitBranch, Mail, Message } from "@keyline-icons/react";
 
 /* Typing @ in a text box offers people on this box, files in LosOS Cloud,
  * issues, and the rest of the unified search (lib/mentions.ts). A Chat
@@ -192,13 +192,13 @@ export function useMentions(
     const git = items.filter((m) => m.kind === "git");
     const mail = items.filter((m) => m.kind === "mail");
     const chat = items.filter((m) => m.kind === "chat");
-    const iconOf = (m: Mention): IconSvgElement => {
-      if (m.kind === "issue") return TaskDone01Icon;
-      if (m.kind === "git") return GitBranchIcon;
-      if (m.kind === "mail") return Mail01Icon;
-      if (m.kind === "chat") return BubbleChatIcon;
-      if (m.kind === "file") return m.dir ? Folder01Icon : fileTypeIcon(m.label, false);
-      return File02Icon;
+    const iconOf = (m: Mention): IconComponent => {
+      if (m.kind === "issue") return CircleCheck;
+      if (m.kind === "git") return GitBranch;
+      if (m.kind === "mail") return Mail;
+      if (m.kind === "chat") return Message;
+      if (m.kind === "file") return m.dir ? Folder : fileTypeIcon(m.label, false);
+      return File;
     };
     const row = (m: Mention) => {
       const index = items.indexOf(m);
@@ -227,7 +227,7 @@ export function useMentions(
             <PersonAvatar person={m.person} size="xs" />
           ) : (
             <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-sunk text-muted">
-              <HugeiconsIcon icon={m.kind === "file" ? mentionIcon(m) : iconOf(m)} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={m.kind === "file" ? mentionIcon(m) : iconOf(m)} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </span>
           )}
           <span className="min-w-0 flex-1">

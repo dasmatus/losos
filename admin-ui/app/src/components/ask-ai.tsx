@@ -12,8 +12,8 @@
  * nothing to ask, and a button there could only fail. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { AiMagicIcon, Copy01Icon, NoteAddIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -32,6 +32,7 @@ import {
 import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
+import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
 
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
@@ -71,7 +72,7 @@ export function AskAiButton({ compact = false, label, ...ask }: AskAiProps & { c
   const ready = useAssistant();
   const [open, setOpen] = React.useState(false);
   if (!ready) return null;
-  const icon = <HugeiconsIcon icon={AiMagicIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
+  const icon = <KeylineIcon icon={WandSparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
   return (
     <>
       {compact ? (
@@ -246,7 +247,7 @@ export function AskAiDialog({
     >
       <DialogHeader>
         <DialogTitle id={`${id}-title`} className="flex items-center gap-2">
-          <HugeiconsIcon icon={AiMagicIcon} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={WandSparkles} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("together.ai.title")}
         </DialogTitle>
         {title !== "" && <DialogDescription className="truncate">{t("together.ai.about", { title })}</DialogDescription>}
@@ -330,11 +331,11 @@ export function AskAiDialog({
             {answer !== "" && (
               <>
                 <Button variant="ghost" size="sm" onClick={copy}>
-                  <HugeiconsIcon icon={Copy01Icon} className="size-4" aria-hidden="true" />
+                  <KeylineIcon icon={Copy} className="size-4" aria-hidden="true" />
                   {t("together.ai.copy")}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => void saveNote()} data-action="save-note">
-                  <HugeiconsIcon icon={NoteAddIcon} className="size-4" aria-hidden="true" />
+                  <KeylineIcon icon={StickyNotePlus} className="size-4" aria-hidden="true" />
                   {t("together.ai.saveNote")}
                 </Button>
               </>

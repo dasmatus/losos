@@ -1,17 +1,5 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Cancel01Icon,
-  Copy01Icon,
-  Delete02Icon,
-  Download01Icon,
-  FolderTransferIcon,
-  HistoryIcon,
-  PencilEdit02Icon,
-  Share08Icon,
-  StarIcon,
-} from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
@@ -25,6 +13,8 @@ import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
+import { KeylineIcon } from "@/lib/icon";
+import { Copy, Delete, Download, FolderArrowUp, History, Pen, Share, Star, X } from "@keyline-icons/react";
 
 /** The address of a folder in the web app. */
 export function folderHref(path: string): string {
@@ -77,7 +67,7 @@ export function Thumb({ entry, size = 32 }: { entry: Entry; size?: number }) {
   }
   return (
     <span className={cn("grid shrink-0 place-items-center", size === 32 ? "size-8" : "size-10")}>
-      <HugeiconsIcon
+      <KeylineIcon
         icon={iconFor(entry)}
         size={22}
         strokeWidth={1.5}
@@ -107,8 +97,8 @@ function FavoriteButton({ entry }: { entry: Entry }) {
         entry.favorite ? "text-warn" : "text-faint opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
       )}
     >
-      <HugeiconsIcon
-        icon={StarIcon}
+      <KeylineIcon
+        icon={Star}
         size={16}
         strokeWidth={1.5}
         color="currentColor"
@@ -303,9 +293,9 @@ export function SelectionBar({
     }
   };
 
-  const tool = (label: string, icon: typeof Copy01Icon, onClick: () => void, extra?: string) => (
+  const tool = (label: string, icon: typeof Copy, onClick: () => void, extra?: string) => (
     <Button size="sm" variant="ghost" onClick={onClick} className={cn("text-ink", extra)}>
-      <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <span className="max-sm:sr-only">{label}</span>
     </Button>
   );
@@ -318,7 +308,7 @@ export function SelectionBar({
       className="flex flex-wrap items-center gap-1 rounded-card border border-accent/30 bg-accent-wash px-2 py-1.5"
     >
       <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label={t("cloud.selection.clear")} title={t("cloud.selection.clear")}>
-        <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
       <span className="mr-2 text-[13px] font-medium">{t("cloud.selection.count", { count: entries.length })}</span>
       {oneFile !== undefined &&
@@ -334,7 +324,7 @@ export function SelectionBar({
               else window.open(href, "_blank", "noopener");
             }}
           >
-            <HugeiconsIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(o.label)}</span>
           </Button>
         ))}
@@ -351,7 +341,7 @@ export function SelectionBar({
               else setFolderDialog(a);
             }}
           >
-            <HugeiconsIcon icon={a.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={a.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(a.label(oneFolder))}</span>
           </Button>
         ))}
@@ -359,15 +349,15 @@ export function SelectionBar({
         <folderDialog.Dialog folder={oneFolder} open onOpenChange={(open) => !open && setFolderDialog(null)} />
       )}
       {oneFile !== undefined &&
-        tool(t("cloud.download"), Download01Icon, () => {
+        tool(t("cloud.download"), Download, () => {
           window.location.href = contentUrl(oneFile.path, true);
         })}
-      {one !== undefined && tool(t("cloud.rename.action"), PencilEdit02Icon, () => setRenaming(true))}
-      {tool(t("cloud.move.action"), FolderTransferIcon, () => setMoving("move"))}
-      {tool(t("cloud.copy.action"), Copy01Icon, () => setMoving("copy"))}
-      {oneFile !== undefined && tool(t("cloud.versions.action"), HistoryIcon, () => setVersions(oneFile))}
-      {one !== undefined && tool(t("collab.share"), Share08Icon, () => setSharing(true))}
-      {tool(t("cloud.delete.action"), Delete02Icon, () => void remove(), "hover:text-crit")}
+      {one !== undefined && tool(t("cloud.rename.action"), Pen, () => setRenaming(true))}
+      {tool(t("cloud.move.action"), FolderArrowUp, () => setMoving("move"))}
+      {tool(t("cloud.copy.action"), Copy, () => setMoving("copy"))}
+      {oneFile !== undefined && tool(t("cloud.versions.action"), History, () => setVersions(oneFile))}
+      {one !== undefined && tool(t("collab.share"), Share, () => setSharing(true))}
+      {tool(t("cloud.delete.action"), Delete, () => void remove(), "hover:text-crit")}
 
       {one !== undefined && (
         <NameDialog

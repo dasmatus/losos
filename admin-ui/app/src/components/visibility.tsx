@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Globe02Icon, LockIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -8,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import type { Visibility } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Globe, Lock, Users } from "@keyline-icons/react";
 
 /* One vocabulary for who may read: private, then internal, then public.
  * LosOS Git, LosOS Wiki and LosOS Tag all use it. The words come from Git's
@@ -20,10 +21,10 @@ export type { Visibility };
 /** The three, in Git's order: private first, public last. */
 export const VISIBILITIES: Visibility[] = ["private", "internal", "public"];
 
-export const VISIBILITY: Record<Visibility, { icon: IconSvgElement; label: MessageKey; hint: MessageKey }> = {
-  private: { icon: LockIcon, label: "git.visibility.private", hint: "git.visibility.privateHint" },
-  internal: { icon: UserGroupIcon, label: "git.visibility.internal", hint: "git.visibility.internalHint" },
-  public: { icon: Globe02Icon, label: "git.visibility.public", hint: "git.visibility.publicHint" },
+export const VISIBILITY: Record<Visibility, { icon: IconComponent; label: MessageKey; hint: MessageKey }> = {
+  private: { icon: Lock, label: "git.visibility.private", hint: "git.visibility.privateHint" },
+  internal: { icon: Users, label: "git.visibility.internal", hint: "git.visibility.internalHint" },
+  public: { icon: Globe, label: "git.visibility.public", hint: "git.visibility.publicHint" },
 };
 
 /** Who may read, as a badge; `compact` is the icon alone. A feature may
@@ -41,7 +42,7 @@ export function VisibilityBadge({
   const v = VISIBILITY[visibility];
   return (
     <Badge variant="outline" className={cn(compact && "px-1.5 py-0")} data-visibility={visibility} title={t(hint ?? v.hint)}>
-      <HugeiconsIcon
+      <KeylineIcon
         icon={v.icon}
         size={compact ? 11 : 12}
         strokeWidth={1.5}
@@ -78,7 +79,7 @@ export function VisibilityField({
       <ToggleGroup variant="outline" value={value} onValueChange={(v) => onChange(v as Visibility)} aria-labelledby={`${id}-label`} data-visibility-field>
         {VISIBILITIES.map((v) => (
           <ToggleGroupItem key={v} value={v} disabled={disabled}>
-            <HugeiconsIcon icon={VISIBILITY[v].icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={VISIBILITY[v].icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t(VISIBILITY[v].label)}
           </ToggleGroupItem>
         ))}

@@ -17,17 +17,8 @@
  * whatever the box is doing. Both now read `passkeysPossibleHere()`.
  */
 
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert02Icon,
-  Certificate01Icon,
-  CheckmarkCircle02Icon,
-  Download01Icon,
-  GlobeIcon,
-  InformationCircleIcon,
-  LinkSquare02Icon,
-  SecurityLockIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { intlTag } from "@/lib/i18n";
@@ -39,6 +30,7 @@ import { HelpLink } from "@/components/ui/help-link";
 import { passkeysPossibleHere } from "./passkey";
 import { TrustCommand } from "./TrustCommand";
 import type { SetupQuery } from "./useSetupState";
+import { Alert as AlertIcon, BadgeCheck, CircleCheck, Download, Globe, Info, ShieldLock, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 export function StepTrust({ query }: { query: SetupQuery }) {
   const t = useT();
@@ -51,7 +43,7 @@ export function StepTrust({ query }: { query: SetupQuery }) {
 
       {query.kind === "blocked" && (
         <Alert variant="warn">
-          <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.trust.blocked.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("wizard.trust.blocked.body")}</p>
@@ -62,7 +54,7 @@ export function StepTrust({ query }: { query: SetupQuery }) {
 
       {query.kind === "absent" && (
         <Alert variant="default">
-          <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.trust.nothing.title")}</AlertTitle>
           <AlertDescription>
             <p>
@@ -76,7 +68,7 @@ export function StepTrust({ query }: { query: SetupQuery }) {
 
       {query.kind === "failed" && (
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.trust.failed.title")}</AlertTitle>
           <AlertDescription>
             <p className="break-words">{query.message}</p>
@@ -112,7 +104,7 @@ function ReadyTrust({
   if (!tls || certificate === null) {
     return (
       <Alert variant="default">
-        <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertTitle>{t("wizard.trust.nothing.title")}</AlertTitle>
         <AlertDescription>
           <p>
@@ -157,8 +149,8 @@ function ReadyTrust({
           className={cn(buttonVariants({ variant: "primary" }))}
           rel="noopener"
         >
-          <HugeiconsIcon
-            icon={Download01Icon}
+          <KeylineIcon
+            icon={Download}
             size={18}
             strokeWidth={1.5}
             color="currentColor"
@@ -169,8 +161,8 @@ function ReadyTrust({
 
         {onTheRightName ? (
           <span className="inline-flex items-center gap-1.5 text-[13px] text-ok">
-            <HugeiconsIcon
-              icon={CheckmarkCircle02Icon}
+            <KeylineIcon
+              icon={CircleCheck}
               size={18}
               strokeWidth={1.5}
               color="currentColor"
@@ -183,8 +175,8 @@ function ReadyTrust({
             href={`https://${fqdn}${window.location.pathname}${window.location.search}`}
             className={cn(buttonVariants({ variant: "secondary" }))}
           >
-            <HugeiconsIcon
-              icon={LinkSquare02Icon}
+            <KeylineIcon
+              icon={SquareArrowOutUpRight}
               size={18}
               strokeWidth={1.5}
               color="currentColor"
@@ -206,8 +198,8 @@ function ReadyTrust({
         </p>
         {certificate.expires.length > 0 && (
           <p className="flex items-center gap-1.5 text-[12.5px] text-faint">
-            <HugeiconsIcon
-              icon={Certificate01Icon}
+            <KeylineIcon
+              icon={BadgeCheck}
               size={16}
               strokeWidth={1.5}
               color="currentColor"
@@ -222,7 +214,7 @@ function ReadyTrust({
 
       {!secure && (
         <Alert variant="warn">
-          <HugeiconsIcon icon={SecurityLockIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ShieldLock} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.trust.unencrypted.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("wizard.trust.unencrypted.body", { fqdn })}</p>
@@ -232,7 +224,7 @@ function ReadyTrust({
 
       {secure && !onTheRightName && (
         <Alert variant="default">
-          <HugeiconsIcon icon={GlobeIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Globe} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.trust.otherName.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("wizard.trust.otherName.body", { fqdn })}</p>

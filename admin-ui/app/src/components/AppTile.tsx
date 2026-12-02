@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { PinIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { usePins, useSavePins } from "@/components/pins-dialog";
 import { StatusDot } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { isPinned, toggled, type Pin } from "@/lib/pins";
 import { cn } from "@/lib/utils";
+import { Pin as PinIcon } from "@keyline-icons/react";
 
 /* One app on the homepage.
  *
@@ -76,7 +77,7 @@ export function AppTile({ tile, index = 0 }: AppTileProps) {
             "group-active:translate-y-px",
           )}
         >
-          <HugeiconsIcon
+          <KeylineIcon
             icon={app.icon}
             size={24}
             strokeWidth={1.5}
@@ -172,7 +173,7 @@ function TilePin({ pin, name }: { pin: Pin; name: string }) {
           : "border-line text-muted opacity-0 group-hover/tile:opacity-100 hover:text-accent",
       )}
     >
-      <HugeiconsIcon icon={PinIcon} size={12} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={PinIcon} size={12} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
     </button>
   );
 }

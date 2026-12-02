@@ -13,21 +13,8 @@
  * buttons follow the apps, which run only where the box shares. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Calendar03Icon,
-  CalendarAdd01Icon,
-  Link01Icon,
-  MoreHorizontalIcon,
-  RssIcon,
-  Upload04Icon,
-  Video01Icon,
-  ViewIcon,
-  ViewOffIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -50,6 +37,7 @@ import { colorProps } from "./colors";
 import { EventDetails, EventEditor, type Draft } from "./event";
 import { CalendarSettings, ImportDialog, NewCalendarDialog, SubscribeDialog } from "./settings";
 import { DAY_MS, addDays, addMonths, dayDate, dayOf, daysCovered, monthStart, span, weekStart } from "./time";
+import { ArrowLeft, ArrowRight, Calendar, CalendarPlus, Eye, EyeOff, Link, MoreHorizontal, Plus, Rss, Upload, Video } from "@keyline-icons/react";
 
 type Loading =
   | { kind: "loading" }
@@ -119,7 +107,7 @@ export default function CalendarScreen() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Calendar} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>{t("calendar.title")}</EmptyTitle>
         <EmptyDescription>
@@ -259,10 +247,10 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           {
             id: "show",
             label: hidden.has(c.uri) ? t("calendar.act.show") : t("calendar.act.hide"),
-            icon: hidden.has(c.uri) ? ViewIcon : ViewOffIcon,
+            icon: hidden.has(c.uri) ? Eye : EyeOff,
             onSelect: () => toggle(c.uri),
           },
-          { id: "settings", label: t("calendar.act.settings"), icon: MoreHorizontalIcon, onSelect: () => setSettingsOf(c) },
+          { id: "settings", label: t("calendar.act.settings"), icon: MoreHorizontal, onSelect: () => setSettingsOf(c) },
         ],
       ],
     });
@@ -286,7 +274,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           />
           <span className={cn("min-w-0 flex-1 truncate", off && "text-muted")}>{c.name}</span>
           {failing && <span className="size-1.5 shrink-0 rounded-full bg-crit" title={c.feed?.error} />}
-          {c.published !== undefined && <HugeiconsIcon icon={RssIcon} size={13} strokeWidth={1.5} className="shrink-0 text-muted" aria-label={t("calendar.published")} />}
+          {c.published !== undefined && <KeylineIcon icon={Rss} size={13} strokeWidth={1.5} className="shrink-0 text-muted" aria-label={t("calendar.published")} />}
         </button>
         <Button
           variant="ghost"
@@ -296,7 +284,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           className="opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
           onClick={() => setSettingsOf(c)}
         >
-          <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={MoreHorizontal} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </li>
     );
@@ -311,15 +299,15 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           </div>
           <div className="flex min-w-0 flex-wrap gap-2 max-sm:mb-4">
             <Button variant="secondary" onClick={() => setDialog("subscribe")}>
-              <HugeiconsIcon icon={Link01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Link} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.subscribe")}
             </Button>
             <Button variant="secondary" onClick={() => setDialog("import")}>
-              <HugeiconsIcon icon={Upload04Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Upload} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.import")}
             </Button>
             <Button onClick={() => newAt(`${view === "week" && focus !== today ? from : today}T${nextHour()}`)} disabled={own.length === 0}>
-              <HugeiconsIcon icon={CalendarAdd01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={CalendarPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.new")}
             </Button>
           </div>
@@ -331,10 +319,10 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
           </Button>
           <div className="flex">
             <Button variant="ghost" size="icon-sm" aria-label={t("calendar.previous")} title={t("calendar.previous")} onClick={() => step(-1)}>
-              <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
             <Button variant="ghost" size="icon-sm" aria-label={t("calendar.next")} title={t("calendar.next")} onClick={() => step(1)}>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ArrowRight} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
           </div>
           <h2 className="min-w-0 text-[15px] font-semibold tracking-tight" aria-live="polite">
@@ -374,7 +362,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
             <ul className="px-1">{own.map(calendarRow)}</ul>
             <div className="px-3 pb-2">
               <Button variant="ghost" size="sm" className="text-muted" onClick={() => setDialog("new")}>
-                <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("calendar.newCalendar")}
               </Button>
             </div>
@@ -386,7 +374,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
             )}
             <div className="px-3">
               <Button variant="ghost" size="sm" className="text-muted" onClick={() => setDialog("subscribe")}>
-                <HugeiconsIcon icon={Link01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Link} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("calendar.subscribe")}
               </Button>
             </div>
@@ -400,7 +388,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
               <Empty className="m-4 border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Calendar} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyDescription>{t("calendar.failed", { detail: problem })}</EmptyDescription>
                 </EmptyHeader>
@@ -547,7 +535,7 @@ function Chip({
 
 function CallMark({ event }: { event: CalendarEvent }) {
   if (event.call === undefined || event.call === "") return null;
-  return <HugeiconsIcon icon={Video01Icon} size={12} strokeWidth={1.75} className="mr-1 inline shrink-0 align-[-2px] text-person" aria-hidden="true" />;
+  return <KeylineIcon icon={Video} size={12} strokeWidth={1.75} className="mr-1 inline shrink-0 align-[-2px] text-person" aria-hidden="true" />;
 }
 
 /* Lays timed events of one day out side by side where they overlap. */
@@ -832,7 +820,7 @@ function Agenda({
       <Empty className="m-4 border-0">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Calendar} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </EmptyMedia>
           <EmptyDescription>{t("calendar.agendaEmpty")}</EmptyDescription>
         </EmptyHeader>

@@ -7,8 +7,6 @@
 
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +45,8 @@ import {
   type StoreViewMeta,
 } from "./views";
 import type { StoreInstalled, StoreItem } from "./types";
+import { KeylineIcon } from "@/lib/icon";
+import { Alert as AlertIcon, Search } from "@keyline-icons/react";
 
 const PREVIEW = 4;
 
@@ -176,7 +176,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
         </label>
         <InputGroup>
           <InputGroupAddon>
-            <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
+            <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
             id={searchId}
@@ -227,7 +227,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
 
       {failed && (
         <Alert variant="crit" className="mt-3" data-testid="store-shelf-failed">
-          <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>
             <p>{t("store.failed")}</p>
             <Button

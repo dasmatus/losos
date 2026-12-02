@@ -1,32 +1,7 @@
-import type { IconSvgElement } from "@hugeicons/react";
-import {
-  Alert02Icon,
-  ArrowReloadHorizontalIcon,
-  ArtificialIntelligence02Icon,
-  ChartLineData01Icon,
-  Flag02Icon,
-  CloudUploadIcon,
-  ComputerCloudIcon,
-  ComputerTerminal01Icon,
-  CpuIcon,
-  Globe02Icon,
-  HardDriveIcon,
-  InformationCircleIcon,
-  Key01Icon,
-  LayoutGridIcon,
-  LockPasswordIcon,
-  PaintBoardIcon,
-  Share08Icon,
-  SlidersHorizontalIcon,
-  StarIcon,
-  GitCommitIcon,
-  ShoppingCart01Icon,
-  Shield01Icon,
-  UserCircleIcon,
-  UserMultipleIcon,
-} from "@hugeicons/core-free-icons";
 import { canUse, getMe, heldBy, runsOwnSignIn } from "@/lib/api";
 import { t, type MessageKey } from "@/lib/i18n";
+import type { IconComponent } from "@/lib/icon";
+import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users } from "@keyline-icons/react";
 
 /* The sidebar's list of panes, in order.
  *
@@ -85,7 +60,7 @@ export interface SettingsPane {
   keywordsKey: MessageKey;
   /** The pane's name in the current language. Read during render. */
   readonly label: string;
-  icon: IconSvgElement;
+  icon: IconComponent;
   /** One line under the pane's title, in the current language. Says what the
    *  pane is for. Read during render. */
   readonly summary: string;
@@ -99,7 +74,7 @@ export interface SettingsPane {
  * reading `pane.label` while it renders gets the current language. */
 function pane(
   id: SettingsPaneId,
-  icon: IconSvgElement,
+  icon: IconComponent,
   keywords: readonly string[],
 ): SettingsPane {
   const labelKey = `settings.panes.${id}.label` as const;
@@ -125,8 +100,8 @@ function pane(
  * assertion under `noUncheckedIndexedAccess` — the shape carries the
  * guarantee instead of a `!` asserting it. */
 export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
-  pane("storage", HardDriveIcon, ["disk", "space", "capacity", "room", "grow", "reserve", "full"]),
-  pane("mesh", Share08Icon, [
+  pane("storage", HardDrive, ["disk", "space", "capacity", "room", "grow", "reserve", "full"]),
+  pane("mesh", Share, [
     "share",
     "join",
     "compute",
@@ -137,7 +112,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "lend",
     "others",
   ]),
-  pane("market", ShoppingCart01Icon, [
+  pane("market", ShoppingCart, [
     "sell",
     "buy",
     "pay",
@@ -159,7 +134,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   /* Virtual machines on the mesh, sold by the replica through the market.
    * The pane itself says why nothing on it works while this box does not
    * share its disk (pane-machines.tsx). */
-  pane("machines", ComputerCloudIcon, [
+  pane("machines", CloudCog, [
     "vm",
     "vms",
     "virtual",
@@ -176,7 +151,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "server",
     "host",
   ]),
-  pane("apps", LayoutGridIcon, [
+  pane("apps", Grid2x2, [
     "files",
     "code",
     "cloud",
@@ -202,7 +177,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "repository",
     "email",
   ]),
-  pane("statistics", ChartLineData01Icon, [
+  pane("statistics", ChartLine, [
     "traffic",
     "requests",
     "visits",
@@ -211,7 +186,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "bandwidth",
     "latency",
   ]),
-  pane("network", Globe02Icon, [
+  pane("network", Globe, [
     "name",
     "hostname",
     "address",
@@ -227,7 +202,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
    * page itself, and the first thing an owner reaches for once the box is
    * up. Nothing on it rebuilds — a picture and a widget take effect the
    * moment they are saved, which is why it has no Apply bar. */
-  pane("look", PaintBoardIcon, [
+  pane("look", Palette, [
     "appearance",
     "background",
     "wallpaper",
@@ -242,8 +217,8 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "personalise",
     "personalize",
   ]),
-  pane("hardware", CpuIcon, ["gpu", "graphics", "card", "video", "processor", "acceleration"]),
-  pane("security", Shield01Icon, [
+  pane("hardware", Cpu, ["gpu", "graphics", "card", "video", "processor", "acceleration"]),
+  pane("security", Shield, [
     "hardening",
     "harden",
     "protection",
@@ -261,7 +236,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   /* Your account sits before Users: a person's own name, password and
    * second factors, then everyone's. Shown to a person signed in to a box
    * that signs people in itself, never to the spare key (`paneOpen`). */
-  pane("account", UserCircleIcon, [
+  pane("account", CircleUser, [
     "account",
     "profile",
     "me",
@@ -282,7 +257,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   /* Users sits after Security, before Access tokens: who may sign in, then
    * how they reach the box from a terminal. Only a box that signs people in
    * itself shows it (`paneOpen`). */
-  pane("users", UserMultipleIcon, [
+  pane("users", Users, [
     "user",
     "users",
     "people",
@@ -306,7 +281,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   /* Moderation right after Users: who may sign in, then what to do about
    * someone who misbehaves. Shown to administrators and moderators on a
    * box that signs people in itself (`paneOpen`). */
-  pane("moderation", Flag02Icon, [
+  pane("moderation", Flag, [
     "report",
     "reports",
     "abuse",
@@ -325,7 +300,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   /* Access tokens sit right after Security: they are the other way into
    * the box, and an owner who is thinking about one is thinking about the
    * other. */
-  pane("access", Key01Icon, [
+  pane("access", Key, [
     "token",
     "tokens",
     "pat",
@@ -342,7 +317,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   ]),
   /* Credentials right after Access tokens: the ways into the box, then the
    * secrets the box keeps for itself. Pinned by credentials.browser.ts. */
-  pane("credentials", LockPasswordIcon, [
+  pane("credentials", Lock, [
     "credential",
     "credentials",
     "secret",
@@ -360,7 +335,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   ]),
   /* Problems after Credentials: what the box noticed going wrong, each
    * report read in full before anything is sent. */
-  pane("problems", Alert02Icon, [
+  pane("problems", Alert, [
     "problem",
     "problems",
     "crash",
@@ -377,7 +352,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   ]),
   /* LosOS Tag after Problems: the bots people tag in chat, their Git
    * visibility, and the skills an ask can use. */
-  pane("tag", ArtificialIntelligence02Icon, [
+  pane("tag", Sparkles, [
     "tag",
     "assistant",
     "ai",
@@ -403,7 +378,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
    * then Advanced's every option — the curated front door of what Advanced
    * also edits. Like Advanced, below the everyday panes: turning a feature
    * off is a decision an owner makes deliberately. */
-  pane("features", StarIcon, [
+  pane("features", Star, [
     "feature",
     "features",
     "turn off",
@@ -418,7 +393,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "apps",
     "ai",
   ]),
-  pane("advanced", SlidersHorizontalIcon, [
+  pane("advanced", SlidersHorizontal, [
     "all",
     "every",
     "option",
@@ -430,7 +405,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "overrides",
     "raw",
   ]),
-  pane("history", GitCommitIcon, [
+  pane("history", GitCommitHorizontal, [
     "git",
     "commit",
     "commits",
@@ -445,7 +420,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   ]),
   /* Logs right after History: what the box changed, then what its services
    * said about it. */
-  pane("logs", ComputerTerminal01Icon, [
+  pane("logs", SquareTerminal, [
     "log",
     "logs",
     "journal",
@@ -468,7 +443,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
   ]),
   /* Backup sits just above the two panes that end a box's life: it is
    * where the way back is set up, so it should be met before Reset. */
-  pane("backup", CloudUploadIcon, [
+  pane("backup", CloudUpload, [
     "backup",
     "back up",
     "restore",
@@ -481,8 +456,8 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "recovery",
     "encrypt",
   ]),
-  pane("about", InformationCircleIcon, ["version", "info", "identity", "key", "admin", "updates", "tour", "welcome", "guide"]),
-  pane("reset", ArrowReloadHorizontalIcon, [
+  pane("about", Info, ["version", "info", "identity", "key", "admin", "updates", "tour", "welcome", "guide"]),
+  pane("reset", RefreshCcw, [
     "factory",
     "defaults",
     "wipe",

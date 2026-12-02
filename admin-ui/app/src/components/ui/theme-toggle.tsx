@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import {
   getResolvedTheme,
   getTheme,
@@ -14,6 +14,7 @@ import {
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Monitor, Moon, Sun } from "@keyline-icons/react";
 
 /** The React binding for the three-state theme store in lib/theme.ts. */
 export function useTheme(): {
@@ -30,10 +31,10 @@ export function useTheme(): {
   return { theme, resolvedTheme, setTheme };
 }
 
-const OPTIONS: Record<Theme, { label: MessageKey; icon: typeof ComputerIcon }> = {
-  auto: { label: "ui.theme.auto", icon: ComputerIcon },
-  light: { label: "ui.theme.light", icon: Sun03Icon },
-  dark: { label: "ui.theme.dark", icon: Moon02Icon },
+const OPTIONS: Record<Theme, { label: MessageKey; icon: typeof Monitor }> = {
+  auto: { label: "ui.theme.auto", icon: Monitor },
+  light: { label: "ui.theme.light", icon: Sun },
+  dark: { label: "ui.theme.dark", icon: Moon },
 };
 
 /* A three-way segmented control: Auto, Light, Dark. Not a two-state toggle —
@@ -59,7 +60,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         const { icon } = OPTIONS[option];
         return (
           <ToggleGroupItem key={option} value={option} aria-label={label} title={label}>
-            <HugeiconsIcon
+            <KeylineIcon
               icon={icon}
               size={16}
               strokeWidth={1.5}

@@ -1,15 +1,4 @@
 import { Link, useLocation } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  CodeIcon,
-  GitBranchIcon,
-  GitCommitIcon,
-  GitPullRequestIcon,
-  LaptopIcon,
-  LibraryIcon,
-  Settings02Icon,
-  Task01Icon,
-} from "@hugeicons/core-free-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +6,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { git } from "./api";
 import { gp, gitPathname } from "./paths";
 import { useLoad } from "./store";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { Code, GitBranch, GitCommitHorizontal, GitPullRequest, Laptop, LibraryBig, ListTodo, Settings } from "@keyline-icons/react";
 
 /* In-page tabs for the repository the route names. Global Git destinations
  * (repositories, issues, inbox) live in the main sidebar. */
@@ -24,20 +15,20 @@ import { useLoad } from "./store";
 interface Place {
   to: string;
   label: MessageKey;
-  icon: IconSvgElement;
+  icon: IconComponent;
   also?: string[];
 }
 
 function repoPlaces(base: string, admin: boolean): Place[] {
   const places: Place[] = [
-    { to: base, label: "git.nav.code", icon: CodeIcon, also: [`${base}/tree`, `${base}/blob`] },
-    { to: `${base}/issues`, label: "git.nav.issues", icon: Task01Icon },
-    { to: `${base}/pulls`, label: "git.nav.pulls", icon: GitPullRequestIcon, also: [`${base}/compare`] },
-    { to: `${base}/commits`, label: "git.nav.commits", icon: GitCommitIcon },
-    { to: `${base}/branches`, label: "git.nav.branches", icon: GitBranchIcon },
-    { to: `${base}/worktrees`, label: "git.nav.worktrees", icon: LaptopIcon },
+    { to: base, label: "git.nav.code", icon: Code, also: [`${base}/tree`, `${base}/blob`] },
+    { to: `${base}/issues`, label: "git.nav.issues", icon: ListTodo },
+    { to: `${base}/pulls`, label: "git.nav.pulls", icon: GitPullRequest, also: [`${base}/compare`] },
+    { to: `${base}/commits`, label: "git.nav.commits", icon: GitCommitHorizontal },
+    { to: `${base}/branches`, label: "git.nav.branches", icon: GitBranch },
+    { to: `${base}/worktrees`, label: "git.nav.worktrees", icon: Laptop },
   ];
-  if (admin) places.push({ to: `${base}/settings`, label: "git.nav.settings", icon: Settings02Icon });
+  if (admin) places.push({ to: `${base}/settings`, label: "git.nav.settings", icon: Settings });
   return places;
 }
 
@@ -72,7 +63,7 @@ export function GitRepoNav() {
             data-active={active ? "" : undefined}
             className={buttonVariants({ variant: active ? "secondary" : "ghost", size: "sm" })}
           >
-            <HugeiconsIcon icon={p.icon} size={13} strokeWidth={1.5} color="currentColor" />
+            <KeylineIcon icon={p.icon} size={13} strokeWidth={1.5} color="currentColor" />
             {t(p.label)}
           </Link>
         );
@@ -84,7 +75,7 @@ export function GitRepoNav() {
           "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-[13px] text-muted hover:bg-sunk",
         )}
       >
-        <HugeiconsIcon icon={LibraryIcon} size={13} strokeWidth={1.5} color="currentColor" />
+        <KeylineIcon icon={LibraryBig} size={13} strokeWidth={1.5} color="currentColor" />
         {t("git.nav.wiki")}
       </a>
     </nav>

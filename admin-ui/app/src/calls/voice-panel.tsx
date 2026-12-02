@@ -1,12 +1,13 @@
 /* The voice changer over a call: one choice, heard by everyone in the call
  * and remembered for the next. */
 
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { VOICE_PRESETS, type VoicePreset } from "./voice-changer";
+import { X } from "@keyline-icons/react";
 
 export interface VoicePanelProps {
   voice: VoicePreset;
@@ -30,7 +31,7 @@ export function VoicePanel(p: VoicePanelProps) {
           <p className="text-[13px] text-muted">{t("calls.voice.intro")}</p>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} size={16} />
+          <KeylineIcon icon={X} size={16} />
         </Button>
       </header>
       <div role="radiogroup" aria-label={t("calls.voice.title")} className="grid grid-cols-2 gap-2 sm:grid-cols-3">

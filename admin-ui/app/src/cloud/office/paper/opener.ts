@@ -1,6 +1,7 @@
-import { Doc01Icon } from "@hugeicons/core-free-icons";
+
 import { registerOpener } from "../../openers";
 import { isPaper } from "./new";
+import { FileText } from "@keyline-icons/react";
 
 /* Documents, presentations and templates of LosOS Office's own open in its editor.
  * Imported before the text editor's opener, so a document's name opens it
@@ -9,7 +10,7 @@ import { isPaper } from "./new";
 registerOpener({
   id: "office-paper",
   label: "paper.open",
-  icon: Doc01Icon,
+  icon: FileText,
   accepts: (entry) => isPaper(entry.name),
   href: (entry) => `/cloud/office/${entry.id}`,
 });

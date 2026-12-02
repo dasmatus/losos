@@ -1,20 +1,4 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  BoltIcon,
-  BookOpen01Icon,
-  BotIcon,
-  BrainIcon,
-  Cancel01Icon,
-  HeartIcon,
-  Leaf01Icon,
-  MoonIcon,
-  Robot01Icon,
-  Shield01Icon,
-  SparklesIcon,
-  StarIcon,
-  Sun01Icon,
-} from "@hugeicons/core-free-icons";
 import {
   DEFAULT_TAG_BOT_COLOR,
   DEFAULT_TAG_BOT_ICON,
@@ -36,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { Bolt, BookOpen, Bot, Brain, Heart, Leaf, Moon, Shield, Sparkles, Star, Sun, X } from "@keyline-icons/react";
 
 /* The one New Bot / Edit Bot dialog. Settings > LosOS Tag and the "Message
  * someone" picker in LosOS Chat both open it: no second form, no terms notice.
@@ -49,19 +35,19 @@ export type BotRequest = () => Promise<{ ok: true }>;
 export type BotSave = (request: BotRequest) => Promise<boolean>;
 
 /** One icon per mascot in backend's `BOT_ICONS`, in the same order. */
-const ICONS: Record<TagBotIcon, IconSvgElement> = {
-  star: StarIcon,
-  sparkles: SparklesIcon,
-  bot: BotIcon,
-  brain: BrainIcon,
-  robot: Robot01Icon,
-  heart: HeartIcon,
-  leaf: Leaf01Icon,
-  sun: Sun01Icon,
-  moon: MoonIcon,
-  bolt: BoltIcon,
-  book: BookOpen01Icon,
-  shield: Shield01Icon,
+const ICONS: Record<TagBotIcon, IconComponent> = {
+  star: Star,
+  sparkles: Sparkles,
+  bot: Bot,
+  brain: Brain,
+  robot: Bot,
+  heart: Heart,
+  leaf: Leaf,
+  sun: Sun,
+  moon: Moon,
+  bolt: Bolt,
+  book: BookOpen,
+  shield: Shield,
 };
 
 /** Swatches mirror `BOT_COLORS` in backend/src/tag.rs. Static classes so the
@@ -107,7 +93,7 @@ export function BotAvatar({ bot, className }: { bot: TagAssistant; className?: s
       data-bot-icon={icon}
       aria-hidden="true"
     >
-      <HugeiconsIcon icon={ICONS[icon]} size={18} strokeWidth={1.8} color="currentColor" />
+      <KeylineIcon icon={ICONS[icon]} size={18} strokeWidth={1.8} color="currentColor" />
     </span>
   );
 }
@@ -197,10 +183,10 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
               data-bot-icon={icon}
               aria-hidden="true"
             >
-              <HugeiconsIcon icon={ICONS[icon]} size={28} strokeWidth={1.7} color="currentColor" />
+              <KeylineIcon icon={ICONS[icon]} size={28} strokeWidth={1.7} color="currentColor" />
             </span>
             <Button type="button" size="icon-sm" variant="ghost" aria-label={t("tag.bots.close")} disabled={busy} onClick={onClose}>
-              <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+              <KeylineIcon icon={X} className="size-4" aria-hidden="true" />
             </Button>
           </div>
           <DialogTitle id={titleId}>{t(editing ? "tag.bots.editTitle" : "tag.bots.newTitle")}</DialogTitle>
@@ -238,7 +224,7 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
             >
               {TAG_BOT_ICONS.map((one) => (
                 <ToggleGroupItem key={one} value={one} className="size-9 data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent" data-bot-icon={one} aria-label={t(`tag.bots.icon.${one}` as MessageKey)}>
-                  <HugeiconsIcon icon={ICONS[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={ICONS[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>

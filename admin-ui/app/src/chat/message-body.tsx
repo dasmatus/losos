@@ -1,6 +1,4 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { BrainIcon, CloudSavingDone01Icon, CloudUploadIcon, Download01Icon, File01Icon, SquareLock01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
 import { EventType, type MatrixClient, type MatrixEvent } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { HiddenPicture, NudityGuard } from "@/components/hidden-picture";
@@ -34,6 +32,8 @@ import { download, mediaUrl, type MediaSource } from "./media";
 import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
 import { mentionSegments } from "@/lib/mentions";
+import { KeylineIcon } from "@/lib/icon";
+import { Brain, CloudCheck, CloudUpload, Download, File, Lock, Wrench } from "@keyline-icons/react";
 
 /* A message's body. Only the plain `body` is drawn, never `formatted_body`:
  * HTML from other servers would need a sanitiser, and the plain text is
@@ -251,7 +251,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
   const [failed, setFailed] = React.useState(false);
   return (
     <div className="flex w-72 max-w-full items-center gap-3 rounded-control border border-line bg-surface px-3 py-2">
-      <HugeiconsIcon icon={File01Icon} className="size-5 text-muted" />
+      <KeylineIcon icon={File} className="size-5 text-muted" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-medium">{name}</p>
         <p className="text-[12px] text-muted">{failed ? t("chat.media.failed") : info.size !== undefined ? formatSize(info.size) : info.mimetype}</p>
@@ -269,7 +269,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
             .finally(() => setBusy(false));
         }}
       >
-        <HugeiconsIcon icon={Download01Icon} className="size-4" />
+        <KeylineIcon icon={Download} className="size-4" />
       </button>
       {cloud && kept !== undefined && (
         <a
@@ -278,7 +278,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
           title={t("chat.media.openSaved", { name })}
           className="rounded-control p-1.5 text-accent hover:bg-sunk"
         >
-          <HugeiconsIcon icon={CloudSavingDone01Icon} className="size-4" />
+          <KeylineIcon icon={CloudCheck} className="size-4" />
         </a>
       )}
       {cloud && kept === undefined && (
@@ -289,7 +289,7 @@ function FileCard({ client, event, content }: { client: MatrixClient; event: Mat
           className="rounded-control p-1.5 text-muted hover:bg-sunk hover:text-ink"
           onClick={() => void saveAttachment(client, t, { eventId, source: sourceOf(content), mime: info.mimetype, name })}
         >
-          <HugeiconsIcon icon={CloudUploadIcon} className="size-4" />
+          <KeylineIcon icon={CloudUpload} className="size-4" />
         </button>
       )}
     </div>
@@ -305,7 +305,7 @@ function ThinkingTrace({ thinking }: { thinking: string }) {
       <TraceCollapsibleTrigger>
         <TraceLine>
           <TraceIcon>
-            <HugeiconsIcon icon={BrainIcon} />
+            <KeylineIcon icon={Brain} />
           </TraceIcon>
           <TraceTitle>{t("chat.thinking.trace")}</TraceTitle>
         </TraceLine>
@@ -328,7 +328,7 @@ function ToolCallTrace({ call }: { call: CompletedToolCall }) {
       <TraceCollapsibleTrigger>
         <TraceLine>
           <TraceIcon>
-            <HugeiconsIcon icon={Wrench01Icon} />
+            <KeylineIcon icon={Wrench} />
           </TraceIcon>
           <TraceTitle>{t("chat.toolCall.called", { name: call.name })}</TraceTitle>
           {call.id !== "" ? <TraceDescription>{call.id}</TraceDescription> : null}
@@ -400,7 +400,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
   if (event.isDecryptionFailure()) {
     return (
       <p className="flex items-center gap-1.5 text-[13.5px] text-muted italic">
-        <HugeiconsIcon icon={SquareLock01Icon} className="size-4" />
+        <KeylineIcon icon={Lock} className="size-4" />
         {t("chat.message.undecryptable")}
       </p>
     );

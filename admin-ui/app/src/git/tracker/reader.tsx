@@ -1,24 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "../paths";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  AiMagicIcon,
-  ArrowLeft01Icon,
-  Calendar03Icon,
-  Copy01Icon,
-  Delete02Icon,
-  GitCommitIcon,
-  GitPullRequestIcon,
-  Link01Icon,
-  Mail01Icon,
-  Message01Icon,
-  MoreHorizontalIcon,
-  Notification01Icon,
-  NotificationOff01Icon,
-  PencilEdit02Icon,
-  UserCircleIcon,
-} from "@hugeicons/core-free-icons";
 import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +42,8 @@ import {
 import { canHandTo, contactHref } from "@/lib/intents";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
 import { useIssueKeys, useNameOf, useTracker } from "./store";
+import { KeylineIcon } from "@/lib/icon";
+import { ArrowLeft, Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, Pen, WandSparkles } from "@keyline-icons/react";
 
 /* The open issue: its title and description, everything one can set on it
  * as a row of buttons that each open their menu, what is under it and what
@@ -132,7 +116,7 @@ function ReaderBar({ issueKey, onBack, children }: { issueKey: string; onBack: (
   return (
     <div className="flex items-center gap-1.5 border-b border-hair px-3 py-2">
       <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label={t("tracker.reader.back")} title={t("tracker.reader.back")}>
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
       <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted">{issueKey}</span>
       {children}
@@ -212,7 +196,7 @@ function Open({
           aria-label={t("tracker.reader.copyLink")}
           title={t("tracker.reader.copyLink")}
         >
-          <HugeiconsIcon icon={Link01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={LinkIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <Button
           variant="ghost"
@@ -231,39 +215,39 @@ function Open({
           title={t(issue.subscribed ? "tracker.reader.unfollow" : "tracker.reader.follow")}
           data-follow
         >
-          <HugeiconsIcon icon={issue.subscribed ? Notification01Icon : NotificationOff01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={issue.subscribed ? Bell : BellOff} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <PinButton pin={{ kind: "issue", key: issue.key }} name={issue.title} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button variant="ghost" size="icon-sm" aria-label={t("tracker.reader.more")} title={t("tracker.reader.more")} data-more>
-                <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={MoreHorizontal} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             }
           />
           <DropdownMenuContent align="end">
             {canHandTo("mail") && (
               <DropdownMenuItem render={<a href={mailHref} />} data-hand="mail">
-                <HugeiconsIcon icon={Mail01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Mail} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("tracker.hand.mail")}
               </DropdownMenuItem>
             )}
             {canHandTo("chat") && (
               <DropdownMenuItem render={<a href={chatHref} />} data-hand="chat">
-                <HugeiconsIcon icon={Message01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Message} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("tracker.hand.chat")}
               </DropdownMenuItem>
             )}
             {issue.due !== null && (
               <DropdownMenuItem render={<a href={tracker.calendarUrl(issue.key)} download={`${issue.key}.ics`} />} data-hand="calendar">
-                <HugeiconsIcon icon={Calendar03Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Calendar} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("tracker.hand.calendar")}
               </DropdownMenuItem>
             )}
             {issue.assignee !== null && canHandTo("contacts") && (
               <DropdownMenuItem render={<a href={contactHref({ person: issue.assignee })} />} data-hand="contacts">
-                <HugeiconsIcon icon={UserCircleIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={CircleUser} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("tracker.hand.contact")}
               </DropdownMenuItem>
             )}
@@ -272,7 +256,7 @@ function Open({
                 void navigator.clipboard?.writeText(`${issue.key} ${issue.title}`).then(() => toast.done(t("tracker.done.copied")));
               }}
             >
-              <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("tracker.reader.copyKey")}
             </DropdownMenuItem>
             {issue.permission === "admin" && (
@@ -290,7 +274,7 @@ function Open({
                     }
                   }}
                 >
-                  <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   {t("tracker.reader.delete")}
                 </DropdownMenuItem>
               </>
@@ -637,7 +621,7 @@ function Description({ issue, write, keys, onSave }: { issue: IssueDetail; write
           aria-label={t("tracker.description.edit")}
           title={t("tracker.description.edit")}
         >
-          <HugeiconsIcon icon={PencilEdit02Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Pen} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       )}
     </div>
@@ -682,13 +666,13 @@ function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; 
       <div className="flex flex-wrap gap-2">
         {write && (
           <Button variant="secondary" size="sm" onClick={() => void ask("breakdown")} disabled={busy !== null}>
-            {busy === "breakdown" ? <Spinner className="size-4" /> : <HugeiconsIcon icon={AiMagicIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
+            {busy === "breakdown" ? <Spinner className="size-4" /> : <KeylineIcon icon={WandSparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
             {t("tracker.ai.breakdown")}
           </Button>
         )}
         {(issue.comments.length > 0 || issue.body.length > 400) && (
           <Button variant="secondary" size="sm" onClick={() => void ask("summary")} disabled={busy !== null}>
-            {busy === "summary" ? <Spinner className="size-4" /> : <HugeiconsIcon icon={AiMagicIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
+            {busy === "summary" ? <Spinner className="size-4" /> : <KeylineIcon icon={WandSparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
             {t("tracker.ai.summary")}
           </Button>
         )}
@@ -853,7 +837,7 @@ function Relations({ issue, write, onOpen, onChanged }: { issue: IssueDetail; wr
                 aria-label={t("tracker.relation.remove", { key: r.issue.key })}
                 title={t("tracker.relation.remove", { key: r.issue.key })}
               >
-                <HugeiconsIcon icon={Delete02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Delete} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             )}
           </li>
@@ -898,7 +882,7 @@ function Links({ issue }: { issue: IssueDetail }) {
           return (
             <li key={l.id}>
               <Link to={gp(to)} className="flex items-center gap-2 rounded-control px-1.5 py-1 text-[13.5px] hover:bg-sunk" data-link-kind={l.kind}>
-                <HugeiconsIcon icon={l.kind === "pull" ? GitPullRequestIcon : GitCommitIcon} size={14} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" aria-hidden="true" />
+                <KeylineIcon icon={l.kind === "pull" ? GitPullRequest : GitCommitHorizontal} size={14} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" aria-hidden="true" />
                 <span className="shrink-0 font-mono text-[12px] text-muted">{l.kind === "pull" ? `#${l.target}` : l.target.slice(0, 7)}</span>
                 <span className="min-w-0 flex-1 truncate">{l.title}</span>
                 {l.closes && <Badge variant="ok" className="py-0 text-[11px]">{t("tracker.links.closes")}</Badge>}
@@ -951,7 +935,7 @@ function Timeline({ issue, keys, onChanged }: { issue: IssueDetail; keys: Readon
                     aria-label={t("tracker.comment.delete")}
                     title={t("tracker.comment.delete")}
                   >
-                    <HugeiconsIcon icon={Delete02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Delete} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </Button>
                 )}
               </div>

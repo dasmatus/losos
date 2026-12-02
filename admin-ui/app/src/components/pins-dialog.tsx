@@ -1,16 +1,4 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowDown01Icon,
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  ArrowUp01Icon,
-  GitBranchIcon,
-  PackageIcon,
-  PinIcon,
-  PinOffIcon,
-  TaskDone01Icon,
-} from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -44,6 +32,8 @@ import {
 } from "@/lib/pins";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, GitBranch, Package, Pin as PinIcon, PinOff } from "@keyline-icons/react";
 
 /* Where the owner edits the sidebar's pins: the list in order, with up,
  * down and unpin on each, and below it the three places to pin from. The
@@ -134,7 +124,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                       disabled={busy || index === 0}
                       onClick={() => void save(moved(state.pins, view.key, -1))}
                     >
-                      <Icon icon={ArrowUp01Icon} />
+                      <Icon icon={ArrowUp} />
                     </Button>
                     <Button
                       size="icon-xs"
@@ -143,7 +133,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                       disabled={busy || index === state.pins.length - 1}
                       onClick={() => void save(moved(state.pins, view.key, 1))}
                     >
-                      <Icon icon={ArrowDown01Icon} />
+                      <Icon icon={ArrowDown} />
                     </Button>
                     <Button
                       size="icon-xs"
@@ -152,7 +142,7 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                       disabled={busy}
                       onClick={() => void save(state.pins.filter((p) => pinKey(p) !== view.key))}
                     >
-                      <Icon icon={PinOffIcon} />
+                      <Icon icon={PinOff} />
                     </Button>
                   </li>
                 );
@@ -199,11 +189,11 @@ export function PinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 
 // ── Pieces ────────────────────────────────────────────────────────────────
 
-function Icon({ icon, size = 14 }: { icon: IconSvgElement; size?: number }) {
-  return <HugeiconsIcon icon={icon} size={size} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
+function Icon({ icon, size = 14 }: { icon: IconComponent; size?: number }) {
+  return <KeylineIcon icon={icon} size={size} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 }
 
-function Glyph({ icon }: { icon: IconSvgElement }) {
+function Glyph({ icon }: { icon: IconComponent }) {
   return (
     <span
       aria-hidden="true"
@@ -261,7 +251,7 @@ export function PinToggle({
       onClick={() => onToggle(pin)}
       className={cn("shrink-0", pinned && "text-accent", className)}
     >
-      <Icon icon={pinned ? PinOffIcon : PinIcon} size={13} />
+      <Icon icon={pinned ? PinOff : PinIcon} size={13} />
       {t(pinned ? "pins.unpinShort" : "pins.pinShort")}
     </Button>
   );
@@ -338,7 +328,7 @@ function AppsPicker({ open, pins, busy, full, onToggle }: PickerProps) {
           <Rows label={t("pins.apps.installed")}>
             {installed.map((record) => (
               <Row key={record.release}>
-                <Glyph icon={PackageIcon} />
+                <Glyph icon={Package} />
                 <PinText name={record.release} detail={record.chart?.name ?? record.title ?? ""} />
                 <PinToggle
                   pin={{ kind: "app", release: record.release }}
@@ -411,7 +401,7 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
       <nav aria-label={t("pins.tab.files")} className="flex min-w-0 flex-wrap items-center gap-1 text-[12.5px]">
         {up !== null && (
           <Button size="icon-xs" variant="ghost" aria-label={t("pins.files.up")} onClick={() => setPath(up)}>
-            <Icon icon={ArrowLeft01Icon} />
+            <Icon icon={ArrowLeft} />
           </Button>
         )}
         <button
@@ -468,7 +458,7 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
                   >
                     <span className="truncate text-[13px] text-ink group-hover:text-accent">{entry.name}</span>
                     <span className="text-faint">
-                      <Icon icon={ArrowRight01Icon} size={12} />
+                      <Icon icon={ArrowRight} size={12} />
                     </span>
                   </button>
                 ) : (
@@ -527,7 +517,7 @@ function ReposPicker({ open, pins, busy, full, onToggle }: PickerProps) {
           .join(" · ");
         return (
           <Row key={`${repo.owner}/${repo.name}`}>
-            <Glyph icon={GitBranchIcon} />
+            <Glyph icon={GitBranch} />
             <PinText name={repo.name} detail={detail} />
             <PinToggle
               pin={{ kind: "repo", owner: repo.owner, name: repo.name }}
@@ -581,7 +571,7 @@ function IssuesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
       <Rows label={t("pins.tab.issues")}>
         {load.reply.issues.map((issue) => (
           <Row key={issue.key}>
-            <Glyph icon={TaskDone01Icon} />
+            <Glyph icon={CircleCheck} />
             <PinText name={issue.title} detail={issue.state === "" ? issue.key : `${issue.key} · ${issue.state}`} />
             <PinToggle
               pin={{ kind: "issue", key: issue.key }}

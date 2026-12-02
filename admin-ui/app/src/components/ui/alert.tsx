@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  *
  * The grid is shadcn's: an icon as the first child takes the first column and
  * the title and description line up in the second, so a note with and without
- * an icon keeps the same text edge. @hugeicons renders a plain <svg>, which is
+ * an icon keeps the same text edge. Keyline renders a plain <svg>, which is
  * what `has-[>svg]` and `[&>svg]` match.
  *
  * Four tones instead of shadcn's two. The icon carries the tone and the text

@@ -18,13 +18,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  Copy01Icon,
-  LinkSquare02Icon,
-  Share08Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +44,7 @@ import { createStoreShare, deleteStoreShare, getStoreShare, listStoreShares } fr
 import { FIXTURE_STORE_ITEMS } from "./fixtures";
 import { STORE_SHARING_SECTION } from "./sections";
 import type { StoreItem, StoreSectionProps, StoreShare, StoreShareMode, StoreShareRequest } from "./types";
+import { Alert as AlertIcon, Copy, Share, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 // ── What can be shared ─────────────────────────────────────────────────────
 
@@ -476,7 +472,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
 
           {configs.state === "failed" && (
             <Alert variant="crit" data-testid="store-sharing-config-failed">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertDescription>
                 <p>{t("storeSharing.config.failed")}</p>
                 <Button
@@ -500,7 +496,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
             <Empty className="border-0 p-4 md:p-6" data-testid="store-sharing-empty">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={Share08Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Share} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>{t("storeSharing.config.emptyTitle")}</EmptyTitle>
                 <EmptyDescription>{t("storeSharing.config.emptyBody")}</EmptyDescription>
@@ -510,7 +506,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
 
           {configs.state === "ready" && all.length > 0 && configs.fallback && (
             <Alert data-testid="store-sharing-fallback">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertDescription>{t("storeSharing.config.fallback")}</AlertDescription>
             </Alert>
           )}
@@ -628,7 +624,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
           </div>
           {createError !== null && (
             <Alert variant="crit" data-testid="store-sharing-create-error">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertDescription>{createError}</AlertDescription>
             </Alert>
           )}
@@ -792,7 +788,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
           <Empty className="bg-surface" data-testid="store-sharing-list-empty">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={SquareArrowOutUpRight} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>{t("storeSharing.list.emptyTitle")}</EmptyTitle>
               <EmptyDescription>{t("storeSharing.list.emptyBody")}</EmptyDescription>
@@ -888,7 +884,7 @@ function CopyValue({ value, what, disabled }: { value: string; what: string; dis
       }}
       data-testid="store-sharing-copy"
     >
-      <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </Button>
   );
 }

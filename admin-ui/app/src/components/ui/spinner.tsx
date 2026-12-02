@@ -1,8 +1,9 @@
 import type * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Loading03Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { LoaderCircle } from "@keyline-icons/react";
 
 export interface SpinnerProps extends React.ComponentPropsWithoutRef<"span"> {
   size?: number;
@@ -21,8 +22,8 @@ export function Spinner({ size = 18, label, className, ...props }: SpinnerProps)
       className={cn("inline-flex items-center", className)}
       {...props}
     >
-      <HugeiconsIcon
-        icon={Loading03Icon}
+      <KeylineIcon
+        icon={LoaderCircle}
         size={size}
         strokeWidth={1.5}
         color="currentColor"

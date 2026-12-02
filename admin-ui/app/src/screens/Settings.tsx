@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Alert02Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Link } from "react-router-dom";
 import { HelpLink } from "@/components/ui/help-link";
 import { logsPath } from "@/lib/api";
@@ -35,6 +35,7 @@ import { DEFAULT_PANE, paneById, type SettingsPaneId } from "./settings/panes";
 import { PaneHeader } from "./settings/rows";
 import { useSettingsForm, type SettingsForm } from "./settings/use-settings-form";
 import { useStorage, type Storage } from "./settings/use-storage";
+import { Alert, Lock } from "@keyline-icons/react";
 
 /* Settings: one pane of grouped rows. Which pane is the page's single
  * sidebar's business (components/app-sidebar.tsx), which lists every pane
@@ -183,7 +184,7 @@ function Pane({
 function LockedNotice() {
   const t = useT();
   return (
-    <Notice icon={SquareLock01Icon} tone="muted">
+    <Notice icon={Lock} tone="muted">
       {t("settings.notice.locked")}
     </Notice>
   );
@@ -192,7 +193,7 @@ function LockedNotice() {
 function LoadErrorNotice({ message }: { message: string }) {
   const t = useT();
   return (
-    <Notice icon={Alert02Icon} tone="crit">
+    <Notice icon={Alert} tone="crit">
       {t("settings.notice.loadError", { message })}
       {/* Settings › Logs reads the journal apart from lososd, so it says why
           while the rest of the page cannot. */}
@@ -209,7 +210,7 @@ function Notice({
   tone,
   children,
 }: {
-  icon: IconSvgElement;
+  icon: IconComponent;
   tone: "muted" | "crit";
   children: React.ReactNode;
 }) {
@@ -222,7 +223,7 @@ function Notice({
         tone === "crit" ? "border-crit/35 bg-crit/8 text-crit" : "border-line bg-sunk text-muted",
       )}
     >
-      <HugeiconsIcon
+      <KeylineIcon
         icon={icon}
         size={17}
         strokeWidth={1.5}

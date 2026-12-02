@@ -5,7 +5,7 @@
  * takes a press back. */
 
 import * as React from "react";
-import { AtIcon, Copy01Icon, Comment01Icon, Delete02Icon, File02Icon, Folder01Icon, HighlighterIcon, Link01Icon, SourceCodeIcon, TaskDone01Icon, TextBoldIcon, TextItalicIcon, TextStrikethroughIcon, UserIcon } from "@hugeicons/core-free-icons";
+
 import { TextSelection, type Command, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { insideQuickActions, QuickActions } from "@/components/quick-actions";
@@ -16,13 +16,14 @@ import { mentionText, searchMentions, type Mention } from "@/lib/mentions";
 import { quickActionsFor, type QuickSection } from "@/lib/quick-actions";
 import { applyMark, clearFormatting, markActive, marks as M, nodes as N, toggle, today, type MarkName } from "./commands";
 import { STEP } from "./sync";
+import { At, Bold, CircleCheck, Code, Copy, Delete, File, Folder, Highlighter, Italic, Link, MessageSquare, Strikethrough, User } from "@keyline-icons/react";
 
-const FORMATS: ReadonlyArray<readonly [MarkName, typeof TextBoldIcon, "office.tool.bold" | "office.tool.italic" | "office.tool.strikethrough" | "office.md.highlight" | "office.md.code", readonly string[] | undefined]> = [
-  ["strong", TextBoldIcon, "office.tool.bold", ["Mod", "B"]],
-  ["em", TextItalicIcon, "office.tool.italic", ["Mod", "I"]],
-  ["strike", TextStrikethroughIcon, "office.tool.strikethrough", ["Mod", "Shift", "X"]],
-  ["highlight", HighlighterIcon, "office.md.highlight", ["Mod", "Shift", "H"]],
-  ["code", SourceCodeIcon, "office.md.code", ["Mod", "E"]],
+const FORMATS: ReadonlyArray<readonly [MarkName, typeof Bold, "office.tool.bold" | "office.tool.italic" | "office.tool.strikethrough" | "office.md.highlight" | "office.md.code", readonly string[] | undefined]> = [
+  ["strong", Bold, "office.tool.bold", ["Mod", "B"]],
+  ["em", Italic, "office.tool.italic", ["Mod", "I"]],
+  ["strike", Strikethrough, "office.tool.strikethrough", ["Mod", "Shift", "X"]],
+  ["highlight", Highlighter, "office.md.highlight", ["Mod", "Shift", "H"]],
+  ["code", Code, "office.md.code", ["Mod", "E"]],
 ];
 
 function rectOf(left: number, top: number, right: number, bottom: number): DOMRect {
@@ -112,7 +113,7 @@ export function SelectionBar({
         kind: "prompt",
         id: "link",
         label: t("quick.link"),
-        icon: Link01Icon,
+        icon: Link,
         placeholder: t("quick.link.placeholder"),
         hidden: !editing,
         onSubmit: (value) => run(applyMark(M["link"]!.create({ href: target(value) }), text)),
@@ -121,13 +122,13 @@ export function SelectionBar({
         kind: "prompt",
         id: "mention",
         label: t("quick.mention"),
-        icon: AtIcon,
+        icon: At,
         placeholder: t("quick.mention.placeholder"),
         hidden: !editing,
         suggest: async (q, signal) => {
           const list = await searchMentions(q, signal);
           picked.current = new Map(list.map((m) => [m.id, m]));
-          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? UserIcon : m.kind === "issue" ? TaskDone01Icon : m.kind === "file" && m.dir ? Folder01Icon : File02Icon }));
+          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.kind === "file" && m.dir ? Folder : File }));
         },
         onSubmit: (_value, choice) => {
           const m = choice === undefined ? undefined : picked.current.get(choice.id);
@@ -144,7 +145,7 @@ export function SelectionBar({
       {
         id: "comment",
         label: t("paper.insert.comment"),
-        icon: Comment01Icon,
+        icon: MessageSquare,
         hidden: !editing,
         onSelect: () => {
           if (onComment !== undefined) onComment();
@@ -154,7 +155,7 @@ export function SelectionBar({
       {
         id: "clearFormatting",
         label: t("paper.format.clear"),
-        icon: Delete02Icon,
+        icon: Delete,
         hidden: !editing,
         onSelect: () => run(clearFormatting),
       },
@@ -163,7 +164,7 @@ export function SelectionBar({
       {
         id: "copy",
         label: t("quick.copy"),
-        icon: Copy01Icon,
+        icon: Copy,
         keys: ["Mod", "C"],
         onSelect: () =>
           void copyText(text).then((ok) =>

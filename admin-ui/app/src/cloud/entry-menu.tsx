@@ -1,19 +1,5 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Copy01Icon,
-  Delete02Icon,
-  Download01Icon,
-  FolderOpenIcon,
-  FolderTransferIcon,
-  HistoryIcon,
-  Link01Icon,
-  LinkSquare02Icon,
-  PencilEdit02Icon,
-  Share08Icon,
-  StarIcon,
-  StarOffIcon,
-} from "@hugeicons/core-free-icons";
 import { toast } from "@/components/ui/toast";
 import {
   copyText,
@@ -30,6 +16,7 @@ import { cloudTo, entryHref, opensInApp } from "./entries";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
+import { Copy, Delete, Download, FolderArrowUp, FolderOpen, History, Link as LinkIcon, Pen, Share, SquareArrowOutUpRight, Star, StarOff } from "@keyline-icons/react";
 
 /* The right-click menu of a row in LosOS Cloud's lists (components/
  * context-menu.tsx draws it). A right click on a row that is not picked
@@ -124,7 +111,7 @@ export function useEntryMenu({
             {
               id: "open",
               label: t("menu.open"),
-              icon: one.dir ? FolderOpenIcon : LinkSquare02Icon,
+              icon: one.dir ? FolderOpen : SquareArrowOutUpRight,
               onSelect: () => (opensInApp(one) ? navigate(cloudTo(href)) : window.open(href, "_blank", "noopener")),
             },
             ...(file === undefined ? [] : openersFor(file).slice(1)).map((o) => ({
@@ -140,7 +127,7 @@ export function useEntryMenu({
             {
               id: "new-tab",
               label: t("menu.newTab"),
-              icon: LinkSquare02Icon,
+              icon: SquareArrowOutUpRight,
               hidden: !one.dir,
               onSelect: () => window.open(`/cloud${href}`, "_blank", "noopener"),
             },
@@ -156,7 +143,7 @@ export function useEntryMenu({
             {
               id: "download",
               label: t("cloud.download"),
-              icon: Download01Icon,
+              icon: Download,
               hidden: file === undefined,
               onSelect: () => {
                 if (file !== undefined) window.location.href = contentUrl(file.path, true);
@@ -168,17 +155,17 @@ export function useEntryMenu({
       {
         id: "rename",
         label: `${t("cloud.rename.action")}…`,
-        icon: PencilEdit02Icon,
+        icon: Pen,
         keys: RENAME_KEYS,
         hidden: one === undefined,
         onSelect: () => setRenaming(one ?? null),
       },
-      { id: "move", label: `${t("cloud.move.action")}…`, icon: FolderTransferIcon, onSelect: () => setMoving({ mode: "move", entries: targets }) },
-      { id: "copy", label: `${t("cloud.copy.action")}…`, icon: Copy01Icon, onSelect: () => setMoving({ mode: "copy", entries: targets }) },
+      { id: "move", label: `${t("cloud.move.action")}…`, icon: FolderArrowUp, onSelect: () => setMoving({ mode: "move", entries: targets }) },
+      { id: "copy", label: `${t("cloud.copy.action")}…`, icon: Copy, onSelect: () => setMoving({ mode: "copy", entries: targets }) },
       {
         id: "versions",
         label: `${t("cloud.versions.action")}…`,
-        icon: HistoryIcon,
+        icon: History,
         hidden: file === undefined,
         onSelect: () => setVersions(file ?? null),
       },
@@ -191,20 +178,20 @@ export function useEntryMenu({
             {
               id: "favorite",
               label: t(one.favorite ? "cloud.favorite.remove" : "cloud.favorite.add"),
-              icon: one.favorite ? StarOffIcon : StarIcon,
+              icon: one.favorite ? StarOff : Star,
               onSelect: () =>
                 void cloud.favorite(one.path, !one.favorite).then(bump, (err: unknown) => failed(t("cloud.favorite.add"), err)),
             },
             {
               id: "share",
               label: `${t("collab.share")}…`,
-              icon: Share08Icon,
+              icon: Share,
               onSelect: () => setSharing(one),
             },
             {
               id: "copy-link",
               label: t("menu.copyLink"),
-              icon: Link01Icon,
+              icon: LinkIcon,
               onSelect: () =>
                 void copyText(`${window.location.origin}/cloud/files?fileid=${one.id}`).then((ok) =>
                   ok ? toast.done(t("menu.copied")) : toast.error(t("menu.copyFailed"), undefined, { help: "index" }),
@@ -223,7 +210,7 @@ export function useEntryMenu({
           {
             id: "delete",
             label: t("cloud.delete.action"),
-            icon: Delete02Icon,
+            icon: Delete,
             keys: deleteKeys(),
             danger: true,
             onSelect: () => void remove(targets),

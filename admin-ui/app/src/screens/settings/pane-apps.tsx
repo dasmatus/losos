@@ -1,14 +1,5 @@
 import * as React from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  InformationCircleIcon,
-  LinkSquare02Icon,
-  PinIcon,
-  PinOffIcon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +40,8 @@ import type { SettingsForm } from "./use-settings-form";
 import { YourApps } from "@/apps/your-apps";
 import { StoreShelf } from "@/store/shelf";
 import { parseStoreView } from "@/store/views";
+import { KeylineIcon } from "@/lib/icon";
+import { Alert as AlertIcon, Info, Pin as PinIcon, PinOff, Search, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* The apps this box runs, and where to look for more.
  *
@@ -190,7 +183,7 @@ export function BoxApps({
             {installed.state.kind === "failed" ? (
               <StackRow last>
                 <Alert variant="crit">
-                  <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   <AlertDescription>{t("install.listFailed", { message: installed.state.message })}</AlertDescription>
                 </Alert>
               </StackRow>
@@ -239,8 +232,8 @@ export function BoxApps({
                 field's border, not an icon floated over a plain input. */}
             <InputGroup>
               <InputGroupAddon>
-                <HugeiconsIcon
-                  icon={Search01Icon}
+                <KeylineIcon
+                  icon={Search}
                   size={16}
                   strokeWidth={1.5}
                   color="currentColor"
@@ -343,7 +336,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
       return (
         <StackRow last>
           <Alert>
-            <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Info} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{t("panes.apps.unsupported")}</AlertDescription>
           </Alert>
         </StackRow>
@@ -353,7 +346,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
       return (
         <StackRow last>
           <Alert variant="crit">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>
               <p>{t("panes.apps.failed", { message: state.message })}</p>
               {/* The catalogue is fetched from the internet: the usual cause
@@ -372,7 +365,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
             <Empty className="border-0 p-4 md:p-6">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Search} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyDescription>{t("panes.apps.empty")}</EmptyDescription>
               </EmptyHeader>
@@ -444,8 +437,8 @@ function ResultRow({ app, install }: { app: CatalogueApp; install: Installer | n
               )}
             >
               {t("panes.apps.lookAt")}
-              <HugeiconsIcon
-                icon={LinkSquare02Icon}
+              <KeylineIcon
+                icon={SquareArrowOutUpRight}
                 size={13}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -541,7 +534,7 @@ function InstalledRow({
               )}
             >
               {t("install.open")}
-              <HugeiconsIcon icon={LinkSquare02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={SquareArrowOutUpRight} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </a>
           )}
           {onBox && <InstalledPin release={record.release} />}
@@ -578,7 +571,7 @@ function InstalledPin({ release }: { release: string }) {
       onClick={() => void save(toggled(state.pins, pin))}
       className={cn("gap-1.5", pinned && "text-accent")}
     >
-      <HugeiconsIcon icon={pinned ? PinOffIcon : PinIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={pinned ? PinOff : PinIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t(pinned ? "pins.unpinShort" : "pins.pinShort")}
     </Button>
   );

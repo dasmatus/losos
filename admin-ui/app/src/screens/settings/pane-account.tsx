@@ -1,6 +1,4 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CloudIcon, ImageUpload01Icon, LinkSquare02Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
 import { CloudPicker } from "@/components/cloud-picker";
 import { ProfileCard } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +33,8 @@ import { useAccount, type AccountData } from "./use-account";
 import { PicturesSection } from "./pictures-section";
 import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
 import { useProfile, type ProfileData } from "./use-profile";
+import { KeylineIcon } from "@/lib/icon";
+import { Cloud, ImageArrowUp, Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* Your account: a person's own name, email address, password and second
  * factors on LosOS Login.
@@ -119,8 +119,8 @@ function HeldNotice({ reasons }: { reasons: LoginReason[] }) {
       data-testid="account-held"
       className="animate-fade-in mb-6 flex items-start gap-2.5 rounded-card border border-warn/35 bg-warn/8 p-3 text-[13px] leading-snug text-ink"
     >
-      <HugeiconsIcon
-        icon={SquareLock01Icon}
+      <KeylineIcon
+        icon={Lock}
         size={17}
         strokeWidth={1.5}
         color="currentColor"
@@ -271,7 +271,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
             data-testid={`profile-${kind}-choose`}
             onClick={() => choose(kind)}
           >
-            <HugeiconsIcon icon={ImageUpload01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={ImageArrowUp} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t(has ? "profile.replace" : "profile.choose")}
           </Button>
           {cloudOn && (
@@ -282,7 +282,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
               data-testid={`profile-${kind}-cloud`}
               onClick={() => setCloudKind(kind)}
             >
-              <HugeiconsIcon icon={CloudIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Cloud} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("profile.fromCloud")}
             </Button>
           )}
@@ -632,7 +632,7 @@ function FactorsSection({ account, disabled }: { account: Account; disabled: boo
             className={cn(buttonVariants({ variant: "secondary", size: "sm" }), disabled && "pointer-events-none opacity-50")}
           >
             {t("account.factors.open")}
-            <HugeiconsIcon icon={LinkSquare02Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={SquareArrowOutUpRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </a>
         </Row>
         <CodeRow disabled={disabled} />

@@ -2,14 +2,14 @@
  * Two of these sit in a column on a wide pane. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { StoreInstalled, StoreItem, StoreKind } from "./types";
+import { KeylineIcon } from "@/lib/icon";
+import { CircleCheck } from "@keyline-icons/react";
 
 export function StoreGrid({ children }: { children: React.ReactNode }) {
   return <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">{children}</ul>;
@@ -79,7 +79,7 @@ export function StoreCompactRow({
       {connected ? (
         <div className="flex shrink-0 items-center gap-1">
           <span className="inline-flex items-center gap-1 text-[12.5px] text-ok">
-            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={CircleCheck} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("store.installed")}
           </span>
           {onRemove !== undefined && (

@@ -3,14 +3,6 @@ import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  LeftToRightListBulletIcon,
-  LeftToRightListNumberIcon,
-  SourceCodeIcon,
-  TextBoldIcon,
-  TextItalicIcon,
-} from "@hugeicons/core-free-icons";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { fromMdast } from "@/mdx/from-mdast";
 import { schema } from "@/mdx/schema";
@@ -30,6 +22,8 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/lib/i18n";
 import "./rich-composer.css";
+import { KeylineIcon } from "@/lib/icon";
+import { Bold, Code, Italic, List, ListOrdered } from "@keyline-icons/react";
 
 /* Compact Issues/Chat composer: the same ProseMirror schema, input rules
  * and MDX round-trip as LosOS Office (paper/commands.ts, mdx/), so a
@@ -353,19 +347,19 @@ export const RichComposer = React.forwardRef<RichComposerHandle, RichComposerPro
           ))}
         </NativeSelect>
         <Tool pressed={state !== null && markActive(state, "strong")} label={t("office.tool.bold")} disabled={disabled} onClick={() => run(toggle("strong"))}>
-          <HugeiconsIcon icon={TextBoldIcon} size={14} strokeWidth={1.5} />
+          <KeylineIcon icon={Bold} size={14} strokeWidth={1.5} />
         </Tool>
         <Tool pressed={state !== null && markActive(state, "em")} label={t("office.tool.italic")} disabled={disabled} onClick={() => run(toggle("em"))}>
-          <HugeiconsIcon icon={TextItalicIcon} size={14} strokeWidth={1.5} />
+          <KeylineIcon icon={Italic} size={14} strokeWidth={1.5} />
         </Tool>
         <Tool pressed={state !== null && markActive(state, "code")} label={t("office.md.code")} disabled={disabled} onClick={() => run(toggle("code"))}>
-          <HugeiconsIcon icon={SourceCodeIcon} size={14} strokeWidth={1.5} />
+          <KeylineIcon icon={Code} size={14} strokeWidth={1.5} />
         </Tool>
         <Tool label={t("office.tool.bullets")} disabled={disabled} onClick={() => run(toggleList("bullets"))}>
-          <HugeiconsIcon icon={LeftToRightListBulletIcon} size={14} strokeWidth={1.5} />
+          <KeylineIcon icon={List} size={14} strokeWidth={1.5} />
         </Tool>
         <Tool label={t("office.tool.numbering")} disabled={disabled} onClick={() => run(toggleList("numbers"))}>
-          <HugeiconsIcon icon={LeftToRightListNumberIcon} size={14} strokeWidth={1.5} />
+          <KeylineIcon icon={ListOrdered} size={14} strokeWidth={1.5} />
         </Tool>
       </div>
       <div

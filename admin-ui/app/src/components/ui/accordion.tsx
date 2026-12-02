@@ -1,9 +1,9 @@
 import * as React from "react";
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { Hint } from "@/components/hint";
 import { cn } from "@/lib/utils";
+import { KeylineIcon } from "@/lib/icon";
+import { ArrowDown } from "@keyline-icons/react";
 
 /* shadcn/ui's Accordion from its base registry, on Base UI, for the same
  * reason as collapsible.tsx: the panel's measured height arrives as
@@ -62,8 +62,8 @@ function AccordionTrigger({ className, children, detail, ...props }: AccordionTr
             <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
           )}
         </span>
-        <HugeiconsIcon
-          icon={ArrowDown01Icon}
+        <KeylineIcon
+          icon={ArrowDown}
           size={16}
           strokeWidth={1.5}
           color="currentColor"

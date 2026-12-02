@@ -17,8 +17,8 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Menu01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import {
   BottomNavigation,
   BottomNavigationItem,
@@ -30,6 +30,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { LiquidGlass, LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 import { BottomNavHost, type BottomNavTab } from "./bottom-nav";
+import { Menu } from "@keyline-icons/react";
 
 const TAB = cn(
   "group/tab relative z-10 flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-muted",
@@ -39,9 +40,9 @@ const TAB = cn(
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
 );
 
-function Glyph({ icon }: { icon: IconSvgElement }) {
+function Glyph({ icon }: { icon: IconComponent }) {
   return (
-    <HugeiconsIcon
+    <KeylineIcon
       icon={icon}
       size={20}
       strokeWidth={1.5}
@@ -52,7 +53,7 @@ function Glyph({ icon }: { icon: IconSvgElement }) {
   );
 }
 
-function TabContent({ icon, label }: { icon: IconSvgElement; label: string }) {
+function TabContent({ icon, label }: { icon: IconComponent; label: string }) {
   return (
     <>
       <Glyph icon={icon} />
@@ -153,7 +154,7 @@ export function AppleBottomNav({ label, tabs }: { label: string; tabs: readonly 
             onClick={() => setOpenMobile(!openMobile)}
             className={cn(TAB, "apple-more z-10 w-14 shrink-0")}
           >
-            <Glyph icon={Menu01Icon} />
+            <Glyph icon={Menu} />
             <span className="max-w-full truncate px-1 text-[11px] leading-none font-medium">
               {t("ui.bottomNav.more")}
             </span>

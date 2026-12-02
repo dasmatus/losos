@@ -1,7 +1,8 @@
-import { BookOpen01Icon, Globe02Icon, NoteIcon } from "@hugeicons/core-free-icons";
+
 import { registerFolderAction, registerOpener } from "../openers";
 import { PublishDialog } from "./publish";
 import { reloadSites, siteFor, sites } from "./sites";
+import { BookOpen, Globe, StickyNote } from "@keyline-icons/react";
 
 /* Notes in LosOS Cloud's files: a Markdown file opens as a note in its
  * vault, a folder opens as a vault, and a folder can be published as a
@@ -12,7 +13,7 @@ import { reloadSites, siteFor, sites } from "./sites";
 registerOpener({
   id: "notes",
   label: "notes.open",
-  icon: NoteIcon,
+  icon: StickyNote,
   accepts: (entry) => /\.(note|md|markdown)$/i.test(entry.name),
   href: (entry) => `/cloud/notes/open?file=${encodeURIComponent(entry.path)}`,
 });
@@ -20,7 +21,7 @@ registerOpener({
 registerFolderAction({
   id: "notes-open",
   label: () => "notes.openVault",
-  icon: BookOpen01Icon,
+  icon: BookOpen,
   href: (folder) => `/notes?vault=${encodeURIComponent(folder.path)}`,
 });
 
@@ -30,7 +31,7 @@ void reloadSites();
 registerFolderAction({
   id: "kb-publish",
   label: (folder) => (siteFor(folder.id) === undefined ? "notes.publish.action" : "notes.publish.manage"),
-  icon: Globe02Icon,
+  icon: Globe,
   // Hidden on a box that does not share or is in no mesh: the sites are
   // off there, and a menu item that can only refuse is noise.
   offers: () => sites().available,

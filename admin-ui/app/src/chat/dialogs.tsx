@@ -1,6 +1,6 @@
 import * as React from "react";
-import { BotIcon, Tag01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+
+import { KeylineIcon } from "@/lib/icon";
 import {
   EventType,
   KnownMembership,
@@ -26,6 +26,7 @@ import { TagPersonDialog, type TagPerson } from "./person-tags";
 import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssistant } from "@/lib/api";
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
+import { Bot, Tag } from "@keyline-icons/react";
 
 /** The Matrix localpart prefix of every assistant's user id
  *  (backend/src/tag.rs): `@tag-<slug>:<server>`. */
@@ -279,7 +280,7 @@ function PeoplePicker({ client, onPick, onTag, exclude, busy, reload }: { client
                   title={t("chat.tags.title", { name })}
                   onClick={() => onTag({ userId: person.user_id, displayName: person.display_name, contactId: person.contactId })}
                 >
-                  <HugeiconsIcon icon={Tag01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={Tag} size={16} strokeWidth={1.5} aria-hidden="true" />
                 </Button>
               )}
             </li>
@@ -364,7 +365,7 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: Omit<
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
           <Button type="button" variant="secondary" size="sm" className="w-full" onClick={() => setCreatingBot(true)}>
-            <HugeiconsIcon icon={BotIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Bot} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.bots.new")}
           </Button>
           {open && (

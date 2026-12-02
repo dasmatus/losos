@@ -14,8 +14,6 @@
  * a picture shows its thumbnail. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,6 +23,8 @@ import { cloud, hasPreview, previewUrl } from "@/cloud/api";
 import { isCloudImage, listCloudFolder, type CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { KeylineIcon } from "@/lib/icon";
+import { ArrowLeft, ArrowRight, Search } from "@keyline-icons/react";
 
 export interface CloudPickerProps {
   open: boolean;
@@ -153,8 +153,8 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
         <DialogTitle id={`${id}-title`}>{title ?? t("together.picker.title")}</DialogTitle>
         <DialogDescription id={`${id}-where`} className="flex min-w-0 flex-col gap-2">
           <div className="relative">
-            <HugeiconsIcon
-              icon={Search01Icon}
+            <KeylineIcon
+              icon={Search}
               size={14}
               strokeWidth={1.5}
               color="currentColor"
@@ -200,7 +200,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                   aria-label={t("together.picker.up")}
                   onClick={() => setFolder(parts.slice(0, -1).join("/"))}
                 >
-                  <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" />
+                  <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" />
                 </button>
               )}
               <button type="button" className="hover:text-ink" onClick={() => setFolder("")}>
@@ -208,7 +208,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
               </button>
               {parts.map((part, i) => (
                 <React.Fragment key={i}>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   <button type="button" className="truncate hover:text-ink" onClick={() => setFolder(parts.slice(0, i + 1).join("/"))}>
                     {part}
                   </button>
@@ -241,9 +241,9 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                         className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-[13px] transition-colors hover:bg-sunk"
                         onClick={() => setFolder(e.path)}
                       >
-                        <HugeiconsIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
+                        <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                         <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" />
+                        <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" />
                       </button>
                     </li>
                   ))}
@@ -275,7 +275,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                               <img src={previewUrl(e, 192)} alt="" className="size-full object-cover" />
                             ) : (
                               <span className="grid size-full place-items-center text-muted">
-                                <HugeiconsIcon icon={iconFor(e)} size={22} strokeWidth={1.5} color="currentColor" />
+                                <KeylineIcon icon={iconFor(e)} size={22} strokeWidth={1.5} color="currentColor" />
                               </span>
                             )}
                           </span>
@@ -306,7 +306,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                             if (can) pickOne(e);
                           }}
                         >
-                          <HugeiconsIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
+                          <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                           <span className="min-w-0 flex-1 truncate">{e.name}</span>
                           <span className="shrink-0 text-faint tabular-nums">{formatBytes(e.size)}</span>
                         </button>

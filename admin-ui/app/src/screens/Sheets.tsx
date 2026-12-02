@@ -18,36 +18,8 @@
 
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowDown01Icon,
-  ArrowUpDownIcon,
-  Cancel01Icon,
-  ClipboardIcon,
-  Copy01Icon,
-  Download02Icon,
-  FileAddIcon,
-  FileInputIcon,
-  FileSpreadsheetIcon,
-  FilterIcon,
-  HelpCircleIcon,
-  MoreVerticalIcon,
-  PresentationBarChart01Icon,
-  RedoIcon,
-  ScissorsIcon,
-  Search01Icon,
-  SourceCodeIcon,
-  Table01Icon,
-  TextAlignCenterIcon,
-  TextAlignLeftIcon,
-  TextAlignRightIcon,
-  TextBoldIcon,
-  TextItalicIcon,
-  TextUnderlineIcon,
-  UndoIcon,
-  Upload01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -105,6 +77,7 @@ import type {
 } from "@/sheets/types";
 import { CHART_TYPES, FONT_FAMILIES, FONT_SIZES, KINDS, NUMBER_FORMATS } from "@/sheets/types";
 import { formulaValue } from "@/sheets/wasm";
+import { ArrowDown, ArrowUpDown, Bold, ChartColumn, CircleQuestion, Clipboard, Code, Copy, Download, FileArrowDown, FilePlus, FileSpreadsheet, Filter, Italic, MoreVertical, Plus, Redo, Scissors, Search, Table, TextAlignCenter, TextAlignEnd, TextAlignStart, Underline, Undo, Upload, X } from "@keyline-icons/react";
 
 const API = "/sheets/api";
 const MAX_PASTE = 500;
@@ -1213,7 +1186,7 @@ export default function Sheets() {
   const icon = (
     key: string,
     label: string,
-    image: IconSvgElement,
+    image: IconComponent,
     onClick: () => void,
     disabled = busy,
     pressed?: boolean,
@@ -1236,7 +1209,7 @@ export default function Sheets() {
           />
         }
       >
-        <HugeiconsIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
@@ -1261,9 +1234,9 @@ export default function Sheets() {
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="sm" className="max-w-44 gap-1.5 font-medium" data-testid="sheets-workbook" onMouseDown={(e) => e.preventDefault()} />}
         >
-          <HugeiconsIcon icon={FileSpreadsheetIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={FileSpreadsheet} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="truncate">{workbook?.name ?? t("sheets.new")}</span>
-          <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowDown} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuLabel>{t("sheets.open")}</DropdownMenuLabel>
@@ -1274,42 +1247,42 @@ export default function Sheets() {
           <DropdownMenuItem onSelect={() => setNewBook(true)}>{t("sheets.new")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {icon("new", t("sheets.new"), FileAddIcon, () => setNewBook(true), false)}
-      {icon("import-excel", t("sheets.importExcel"), Upload01Icon, () => excelInput.current?.click(), false)}
-      {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
-      {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
-      {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+      {icon("new", t("sheets.new"), FilePlus, () => setNewBook(true), false)}
+      {icon("import-excel", t("sheets.importExcel"), Upload, () => excelInput.current?.click(), false)}
+      {icon("import-sheets", t("sheets.importFile"), FileArrowDown, () => sheetsInput.current?.click(), false)}
+      {icon("export", t("sheets.export"), Download, () => exportLink.current?.click(), selected === null)}
+      {icon("export-csv", t("sheets.exportCsv"), Table, () => csvLink.current?.click(), selected === null || activeSheet === null)}
     </>
   ));
 
   const editTools = () => group(t("sheets.group.edit"), (
     <>
-      {icon("undo", t("sheets.undo"), UndoIcon, undo, history.length === 0 || busy, undefined, "Control+Z")}
-      {icon("redo", t("sheets.redo"), RedoIcon, redo, future.length === 0 || busy, undefined, "Control+Y")}
-      {icon("cut", t("sheets.cut"), ScissorsIcon, () => { if (copySelection()) void clearSelection(); })}
-      {icon("copy", t("sheets.copy"), Copy01Icon, () => copySelection())}
-      {icon("paste", t("sheets.paste"), ClipboardIcon, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
-      {icon("find", t("sheets.findReplace"), Search01Icon, () => setFindOpen(true), false, undefined, "Control+F")}
-      {icon("edit-mdx", t("sheets.editMdx"), SourceCodeIcon, () => beginEdit(), activeField?.kind !== "mdx" || busy)}
-      {icon("delete-row", t("sheets.deleteRow"), Cancel01Icon, () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }), sheet === null || active === null)}
+      {icon("undo", t("sheets.undo"), Undo, undo, history.length === 0 || busy, undefined, "Control+Z")}
+      {icon("redo", t("sheets.redo"), Redo, redo, future.length === 0 || busy, undefined, "Control+Y")}
+      {icon("cut", t("sheets.cut"), Scissors, () => { if (copySelection()) void clearSelection(); })}
+      {icon("copy", t("sheets.copy"), Copy, () => copySelection())}
+      {icon("paste", t("sheets.paste"), Clipboard, () => void navigator.clipboard?.readText().then(pasteText).catch(() => undefined))}
+      {icon("find", t("sheets.findReplace"), Search, () => setFindOpen(true), false, undefined, "Control+F")}
+      {icon("edit-mdx", t("sheets.editMdx"), Code, () => beginEdit(), activeField?.kind !== "mdx" || busy)}
+      {icon("delete-row", t("sheets.deleteRow"), X, () => setConfirm({ kind: "rows", id: String(active?.row ?? 1), name: String(active?.row ?? 1) }), sheet === null || active === null)}
     </>
   ));
 
   const insertTools = () => group(t("sheets.group.insert"), (
     <>
-      {icon("add-sheet", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null)}
-      {icon("add-column", t("sheets.addField"), Table01Icon, addColumnNow, sheet === null)}
-      {icon("chart", t("sheets.chartInsert"), PresentationBarChart01Icon, openChartDialog, sheet === null || selectionLabel === "")}
-      {icon("insert-row-above", t("sheets.insertRowAbove"), Add01Icon, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
-      {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown01Icon, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
+      {icon("add-sheet", t("sheets.addSheet"), Plus, addSheetNow, selected === null)}
+      {icon("add-column", t("sheets.addField"), Table, addColumnNow, sheet === null)}
+      {icon("chart", t("sheets.chartInsert"), ChartColumn, openChartDialog, sheet === null || selectionLabel === "")}
+      {icon("insert-row-above", t("sheets.insertRowAbove"), Plus, () => shiftRowNow(active?.row ?? 1, "insert"), sheet === null || active === null)}
+      {icon("insert-row-below", t("sheets.insertRowBelow"), ArrowDown, () => shiftRowNow((active?.row ?? 1) + 1, "insert"), sheet === null || active === null)}
     </>
   ));
 
   const formatTools = () => group(t("sheets.ribbon.format"), (
     <>
-      {icon("bold", t("sheets.bold"), TextBoldIcon, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
-      {icon("italic", t("sheets.italic"), TextItalicIcon, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
-      {icon("underline", t("sheets.underline"), TextUnderlineIcon, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
+      {icon("bold", t("sheets.bold"), Bold, () => applyStyle({ bold: activeStyle.bold !== true }), sheet === null, activeStyle.bold === true)}
+      {icon("italic", t("sheets.italic"), Italic, () => applyStyle({ italic: activeStyle.italic !== true }), sheet === null, activeStyle.italic === true)}
+      {icon("underline", t("sheets.underline"), Underline, () => applyStyle({ underline: activeStyle.underline !== true }), sheet === null, activeStyle.underline === true)}
       <NativeSelect
         aria-label={t("sheets.font")}
         className="w-24 [&_select]:h-8"
@@ -1340,7 +1313,7 @@ export default function Sheets() {
         icon(
           `align-${align}`,
           t(align === "left" ? "sheets.alignLeft" : align === "center" ? "sheets.alignCenter" : "sheets.alignRight"),
-          align === "left" ? TextAlignLeftIcon : align === "center" ? TextAlignCenterIcon : TextAlignRightIcon,
+          align === "left" ? TextAlignStart : align === "center" ? TextAlignCenter : TextAlignEnd,
           () => applyStyle({ align }),
           sheet === null,
           (activeStyle.align ?? "left") === align,
@@ -1361,7 +1334,7 @@ export default function Sheets() {
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="sm" aria-label={t("sheets.textColor")} onMouseDown={(e) => e.preventDefault()} />}
         >
-          <HugeiconsIcon icon={MoreVerticalIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={MoreVertical} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("sheets.textColor")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
@@ -1375,24 +1348,24 @@ export default function Sheets() {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {icon("merge-cells", t("sheets.mergeCells"), Add01Icon, mergeSelection, sheet === null || active === null)}
-      {icon("unmerge-cells", t("sheets.unmergeCells"), Cancel01Icon, () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }), activeCellData?.merge?.rowspan === undefined)}
+      {icon("merge-cells", t("sheets.mergeCells"), Plus, mergeSelection, sheet === null || active === null)}
+      {icon("unmerge-cells", t("sheets.unmergeCells"), X, () => setConfirm({ kind: "unmerge", id: String(active?.row ?? 1), name: t("sheets.unmergeCells") }), activeCellData?.merge?.rowspan === undefined)}
     </>
   ));
 
   const viewTools = () => group(t("sheets.group.view"), (
     <>
-      {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDownIcon, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
-      {icon("freeze-column", t("sheets.freezeColumn"), TextAlignLeftIcon, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
+      {icon("freeze-row", t("sheets.freezeRow"), ArrowUpDown, () => toggleFreeze("row"), sheet === null, sheet?.frozenRow === true)}
+      {icon("freeze-column", t("sheets.freezeColumn"), TextAlignStart, () => toggleFreeze("column"), sheet === null, sheet?.frozenColumn === true)}
     </>
   ));
 
   const dataTools = () => group(t("sheets.group.data"), (
     <>
-      {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDownIcon, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
-      {icon("sort-desc", t("sheets.sortDesc"), ArrowDown01Icon, () => sortActive("desc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
-      {icon("filter", t("sheets.filter"), FilterIcon, () => setFilter(window.prompt(t("sheets.filterHint")) ?? ""), sheet === null || busy)}
-      {icon("show-all", t("sheets.showAll"), Cancel01Icon, () => setFilter(""), filter === "")}
+      {icon("sort-asc", t("sheets.sortAsc"), ArrowUpDown, () => sortActive("asc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+      {icon("sort-desc", t("sheets.sortDesc"), ArrowDown, () => sortActive("desc"), activeField === null || activeField.kind === "formula" || activeField.kind === "mdx")}
+      {icon("filter", t("sheets.filter"), Filter, () => setFilter(window.prompt(t("sheets.filterHint")) ?? ""), sheet === null || busy)}
+      {icon("show-all", t("sheets.showAll"), X, () => setFilter(""), filter === "")}
     </>
   ));
 
@@ -1403,7 +1376,7 @@ export default function Sheets() {
       aria-label={t("sheets.help")}
       onClick={() => window.open(`${HANDBOOK_BASE}manual/sheets/`, "_blank", "noopener")}
     >
-      <HugeiconsIcon icon={HelpCircleIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={CircleQuestion} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("sheets.help")}
     </Button>
   );
@@ -1602,7 +1575,7 @@ export default function Sheets() {
                             <DropdownMenuTrigger
                               render={<Button variant="ghost" size="icon-sm" className="size-6 shrink-0" aria-label={`${field.name} ${t("sheets.menu")}`} onMouseDown={(e) => e.preventDefault()} />}
                             >
-                              <HugeiconsIcon icon={MoreVerticalIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                              <KeylineIcon icon={MoreVertical} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
                               <DropdownMenuItem onSelect={() => { setRename({ kind: "field", id: field.id, value: field.name }); }}>{t("sheets.renameColumn")}</DropdownMenuItem>
@@ -1790,7 +1763,7 @@ export default function Sheets() {
                         disabled={busy}
                         onClick={() => removeChartNow(chart)}
                       >
-                        <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={X} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       </button>
                     </header>
                     <SheetChart type={chart.type} labels={labels} series={series} title={chart.title} emptyLabel={t("sheets.chartEmpty")} />
@@ -1803,7 +1776,7 @@ export default function Sheets() {
               {filter !== "" && (
                 <span className="flex items-center gap-1 rounded-control bg-accent-wash px-2 py-1 text-[11px] text-accent">
                   {t("sheets.filterHint")} {filter}
-                  <button type="button" aria-label={t("sheets.showAll")} onClick={() => setFilter("")}><HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></button>
+                  <button type="button" aria-label={t("sheets.showAll")} onClick={() => setFilter("")}><KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></button>
                 </span>
               )}
               <input
@@ -1830,7 +1803,7 @@ export default function Sheets() {
                 {t("sheets.addField")}
               </Button>
               <Button type="button" variant="ghost" size="sm" disabled={sheet === null} onClick={() => setFilter(window.prompt(t("sheets.filterHint")) ?? "")}>
-                <HugeiconsIcon icon={FilterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Filter} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("sheets.filter")}
               </Button>
             </div>
@@ -1888,7 +1861,7 @@ export default function Sheets() {
               )}
             </button>
           ))}
-          {icon("add-sheet-tab", t("sheets.addSheet"), Add01Icon, addSheetNow, selected === null || busy)}
+          {icon("add-sheet-tab", t("sheets.addSheet"), Plus, addSheetNow, selected === null || busy)}
         </div>
       </div>
 

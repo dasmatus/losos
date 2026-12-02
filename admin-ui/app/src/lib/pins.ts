@@ -21,8 +21,6 @@
  * dropped with it, and every change written to the box first and shown
  * second, so the sidebar never shows a pin the box refused. */
 
-import type { IconSvgElement } from "@hugeicons/react";
-import { GitBranchIcon, PackageIcon, TaskDaily01Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
 import { fileTypeIcon, fileTypeKind, type FileTypeKind } from "./file-icons";
 import {
   getApps,
@@ -36,6 +34,8 @@ import {
 } from "./api";
 import { CATALOGUE, CODE_BASE, FILES_BASE, type AppDefinition } from "./apps";
 import type { MessageKey } from "./i18n";
+import type { IconComponent } from "@/lib/icon";
+import { CalendarCheck, CircleCheck, GitBranch, Package } from "@keyline-icons/react";
 
 export type { Pin };
 
@@ -71,7 +71,7 @@ export interface PinView {
   /** A second line for the picker and the tooltip: the folder a file is
    *  in, the owner of a repository. */
   detail: string | null;
-  icon: IconSvgElement;
+  icon: IconComponent;
   /** For a Cloud file: the kind of file, so the compact rail can tell a PDF
    *  from a note from a folder. */
   fileType?: FileTypeKind;
@@ -140,7 +140,7 @@ export function viewPin(
         label: pin.release,
         labelKey: null,
         detail: null,
-        icon: PackageIcon,
+        icon: Package,
         // Not running yet, or gone: the Apps pane says which.
         href: href ?? "/apps",
         inApp: href === null,
@@ -167,7 +167,7 @@ export function viewPin(
         label: pin.name,
         labelKey: null,
         detail: pin.owner,
-        icon: GitBranchIcon,
+        icon: GitBranch,
         href: `${CODE_BASE}/${encodeURIComponent(pin.owner)}/${encodeURIComponent(pin.name)}`,
         inApp: false,
         newTab: false,
@@ -180,7 +180,7 @@ export function viewPin(
         label: name ?? pin.key,
         labelKey: null,
         detail: name === undefined ? null : pin.key,
-        icon: pin.kind === "issue" ? TaskDone01Icon : TaskDaily01Icon,
+        icon: pin.kind === "issue" ? CircleCheck : CalendarCheck,
         href: `${CODE_BASE}/issues/${pin.kind === "project" ? "p/" : ""}${encodeURIComponent(pin.key)}`,
         inApp: false,
         newTab: false,

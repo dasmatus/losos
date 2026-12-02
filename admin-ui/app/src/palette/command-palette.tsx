@@ -1,16 +1,5 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  BubbleChatIcon,
-  CodeIcon,
-  FileSearchIcon,
-  FileSpreadsheetIcon,
-  PackageIcon,
-  Search01Icon,
-  SourceCodeIcon,
-  TaskDone01Icon,
-} from "@hugeicons/core-free-icons";
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { contextMenu } from "@/lib/context-menu";
 import { Dialog } from "@/components/ui/dialog";
@@ -43,6 +32,8 @@ import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
+import { KeylineIcon } from "@/lib/icon";
+import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
  * in LosOS Cloud, a repository in LosOS Git, one of the owner's pins or an
@@ -183,7 +174,7 @@ function PaletteBody({ initial }: { initial: string }) {
               group: "people",
               title: p.displayName ?? p.userId,
               detail: p.userId,
-              icon: BubbleChatIcon,
+              icon: Message,
               target: { kind: "href", href: `/chat/?dm=${encodeURIComponent(p.userId)}` },
             });
           }
@@ -199,7 +190,7 @@ function PaletteBody({ initial }: { initial: string }) {
               group: "people",
               title: a.display,
               detail: a.slug,
-              icon: BubbleChatIcon,
+              icon: Message,
               target: { kind: "href", href: `/chat/?dm=@tag-${a.slug}` },
             });
           }
@@ -251,7 +242,7 @@ function PaletteBody({ initial }: { initial: string }) {
       group: "workbooks",
       title: book.name,
       detail: t("sheets.title"),
-      icon: FileSpreadsheetIcon,
+      icon: FileSpreadsheet,
       target: { kind: "route", to: `/sheets?workbook=${encodeURIComponent(book.id)}` },
     })),
     remoteNote(workbooks, {
@@ -266,7 +257,7 @@ function PaletteBody({ initial }: { initial: string }) {
       group: "repos",
       title: `${repo.owner}/${repo.name}`,
       detail: repo.description,
-      icon: SourceCodeIcon,
+      icon: Code,
       target: { kind: "href", href: repoHref(repo) },
       pin: { kind: "repo", owner: repo.owner, name: repo.name },
     })),
@@ -284,7 +275,7 @@ function PaletteBody({ initial }: { initial: string }) {
       title: issue.title,
       detail: issue.state === "" ? issue.key : `${issue.key} · ${issue.state}`,
       words: issue.key,
-      icon: TaskDone01Icon,
+      icon: CircleCheck,
       target: { kind: "href", href: issueHref(issue) },
       pin: { kind: "issue", key: issue.key },
     })),
@@ -302,7 +293,7 @@ function PaletteBody({ initial }: { initial: string }) {
           location: cut < 0 ? t("palette.inCloud") : `${t("palette.inCloud")} · ${hit.path.slice(0, cut)}`,
           snippet: hit.snippet,
           words: hit.snippet.join(""),
-          icon: FileSearchIcon,
+          icon: FileSearch,
           target: { kind: "href", href: cloudTextHref(hit) },
         };
       }),
@@ -313,7 +304,7 @@ function PaletteBody({ initial }: { initial: string }) {
         location: `${hit.owner}/${hit.repo} · ${t("palette.text.line", { line: String(hit.line) })}`,
         snippet: hit.snippet,
         words: hit.snippet.join(""),
-        icon: CodeIcon,
+        icon: Code,
         target: { kind: "href", href: gitTextHref(hit) },
       })),
     ],
@@ -328,7 +319,7 @@ function PaletteBody({ initial }: { initial: string }) {
       group: "install",
       title: app.name,
       detail: [app.source, app.version].filter((part) => part !== null).join(" · "),
-      icon: PackageIcon,
+      icon: Package,
       target: { kind: "route", to: "/apps", state: { install: app, query: query.trim() } },
     }), (app) => app.chart !== null),
     remoteNote(install, { busy: "palette.install.looking", failed: "palette.install.failed" }, t),
@@ -383,8 +374,8 @@ function PaletteBody({ initial }: { initial: string }) {
   return (
     <>
       <div className="flex items-center gap-2.5 border-b border-hair px-4">
-        <HugeiconsIcon
-          icon={Search01Icon}
+        <KeylineIcon
+          icon={Search}
           size={17}
           strokeWidth={1.5}
           color="currentColor"
@@ -515,7 +506,7 @@ function Option({
             selected ? "text-accent" : "text-muted",
           )}
         >
-          <HugeiconsIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-baseline gap-2">

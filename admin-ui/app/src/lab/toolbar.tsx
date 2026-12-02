@@ -6,18 +6,8 @@
  * screen). */
 
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowDown01Icon,
-  ArrowTurnBackwardIcon,
-  ArrowTurnForwardIcon,
-  FlowchartIcon,
-  InformationCircleIcon,
-  NeuralNetworkIcon,
-  PencilEdit02Icon,
-  ServerStack01Icon,
-  ShoppingCart01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -34,6 +24,7 @@ import { LivePeople } from "./canvas/people";
 import { useEngine } from "./engine-hook";
 import { OrderDialog } from "./order-dialog";
 import { useLab, type Workspace } from "./store";
+import { ArrowDown, BrainCircuit, CornerDownLeft, CornerDownRight, Info, Pen, Server, ShoppingCart, Workflow } from "@keyline-icons/react";
 
 /* What runs the guests, in the order the engine tries them. */
 function emulatedTip(kinds: string[]): string {
@@ -69,16 +60,16 @@ export function NewDiagramButton() {
   const t = useT();
   return (
     <Button onClick={() => actions().canvas.newDiagram()} className="shrink-0" data-testid="new-diagram">
-      <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Pen} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("dg.file.new")}
     </Button>
   );
 }
 
-const VIEWS: readonly { view: Workspace; label: MessageKey; icon: IconSvgElement; testid?: string }[] = [
-  { view: "canvas", label: "dg.view.canvas", icon: FlowchartIcon, testid: "view-canvas" },
-  { view: "logical", label: "lab.view.logical", icon: NeuralNetworkIcon, testid: "view-logical" },
-  { view: "physical", label: "lab.view.physical", icon: ServerStack01Icon, testid: "view-physical" },
+const VIEWS: readonly { view: Workspace; label: MessageKey; icon: IconComponent; testid?: string }[] = [
+  { view: "canvas", label: "dg.view.canvas", icon: Workflow, testid: "view-canvas" },
+  { view: "logical", label: "lab.view.logical", icon: BrainCircuit, testid: "view-logical" },
+  { view: "physical", label: "lab.view.physical", icon: Server, testid: "view-physical" },
 ];
 
 /** The three views, a row of buttons as Mail's folders are. */
@@ -100,7 +91,7 @@ export function ViewTabs() {
                 className={cn("gap-1.5", current && "text-ink")}
                 data-testid={v.testid}
               >
-                <HugeiconsIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t(v.label)}
               </Button>
             </li>
@@ -172,7 +163,7 @@ export function Toolbar({ details }: { details?: () => void }) {
           render={<Button variant="secondary" size="sm" className="shrink-0 gap-1 pr-2" data-testid="file-menu" />}
         >
           {t("dg.file.menu")}
-          <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.8} color="currentColor" className="text-muted" />
+          <KeylineIcon icon={ArrowDown} size={14} strokeWidth={1.8} color="currentColor" className="text-muted" />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem onClick={() => a.canvas.newDiagram()} data-testid="file-new">
@@ -223,10 +214,10 @@ export function Toolbar({ details }: { details?: () => void }) {
       />
       <ButtonGroup aria-label={t("dg.history")} className="shrink-0">
         <Button variant="ghost" size="icon-sm" aria-label={t("dg.undo")} title={t("dg.undo")} disabled={s.live ? !s.live.canUndo : !s.canvas.canUndo} onClick={() => a.canvas.undo()} data-testid="undo">
-          <HugeiconsIcon icon={ArrowTurnBackwardIcon} size={16} strokeWidth={1.5} color="currentColor" />
+          <KeylineIcon icon={CornerDownLeft} size={16} strokeWidth={1.5} color="currentColor" />
         </Button>
         <Button variant="ghost" size="icon-sm" aria-label={t("dg.redo")} title={t("dg.redo")} disabled={s.live ? !s.live.canRedo : !s.canvas.canRedo} onClick={() => a.canvas.redo()} data-testid="redo">
-          <HugeiconsIcon icon={ArrowTurnForwardIcon} size={16} strokeWidth={1.5} color="currentColor" />
+          <KeylineIcon icon={CornerDownRight} size={16} strokeWidth={1.5} color="currentColor" />
         </Button>
       </ButtonGroup>
       {s.ui.view !== "canvas" && (
@@ -245,7 +236,7 @@ export function Toolbar({ details }: { details?: () => void }) {
       {s.ordering?.enabled && (
         <>
           <Button variant="ghost" size="sm" title={t("lab.order.buttonTip")} onClick={() => setOrdering(true)} data-testid="order-open">
-            <HugeiconsIcon icon={ShoppingCart01Icon} size={16} strokeWidth={1.5} color="currentColor" />
+            <KeylineIcon icon={ShoppingCart} size={16} strokeWidth={1.5} color="currentColor" />
             {t("lab.order.button")}
           </Button>
           <OrderDialog open={ordering} onOpenChange={setOrdering} />
@@ -277,7 +268,7 @@ export function Toolbar({ details }: { details?: () => void }) {
       </Tooltip>
       {details && (
         <Button variant="ghost" size="sm" onClick={details} data-testid="details-open">
-          <HugeiconsIcon icon={InformationCircleIcon} size={16} strokeWidth={1.5} color="currentColor" />
+          <KeylineIcon icon={Info} size={16} strokeWidth={1.5} color="currentColor" />
           {t("lab.top.details")}
         </Button>
       )}

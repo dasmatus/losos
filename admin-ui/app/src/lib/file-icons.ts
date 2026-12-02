@@ -1,21 +1,9 @@
+import type { IconComponent } from "@/lib/icon";
+import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, Video } from "@keyline-icons/react";
 /* Glyphs for a file or folder, by name. Pins, the picker and LosOS Cloud
  * share this so a PDF, a sheet and a note never look like the same document
  * on the compact sidebar rail. */
 
-import type { IconSvgElement } from "@hugeicons/react";
-import {
-  Archive01Icon,
-  Doc01Icon,
-  File01Icon,
-  Folder01Icon,
-  Image01Icon,
-  MusicNote01Icon,
-  Pdf01Icon,
-  Ppt01Icon,
-  Txt01Icon,
-  Video01Icon,
-  Xls01Icon,
-} from "@hugeicons/core-free-icons";
 
 export type FileTypeKind =
   | "folder"
@@ -81,18 +69,18 @@ const EXT: Record<string, FileTypeKind> = {
   yml: "text",
 };
 
-const ICONS: Record<FileTypeKind, IconSvgElement> = {
-  folder: Folder01Icon,
-  pdf: Pdf01Icon,
-  document: Doc01Icon,
-  spreadsheet: Xls01Icon,
-  presentation: Ppt01Icon,
-  image: Image01Icon,
-  video: Video01Icon,
-  audio: MusicNote01Icon,
-  archive: Archive01Icon,
-  text: Txt01Icon,
-  file: File01Icon,
+const ICONS: Record<FileTypeKind, IconComponent> = {
+  folder: Folder,
+  pdf: FileText,
+  document: FileText,
+  spreadsheet: FileSpreadsheet,
+  presentation: FileText,
+  image: Image,
+  video: Video,
+  audio: MusicNote,
+  archive: Archive,
+  text: FileText,
+  file: File,
 };
 
 export function fileTypeKind(name: string, folder = false): FileTypeKind {
@@ -102,6 +90,6 @@ export function fileTypeKind(name: string, folder = false): FileTypeKind {
   return EXT[name.slice(cut + 1).toLowerCase()] ?? "file";
 }
 
-export function fileTypeIcon(name: string, folder = false): IconSvgElement {
+export function fileTypeIcon(name: string, folder = false): IconComponent {
   return ICONS[fileTypeKind(name, folder)];
 }

@@ -8,17 +8,19 @@
 
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { deleteUserApp, getUserApps, type UserAppSummary, type UserAppsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "@/screens/settings/rows";
+import { Alert as AlertIcon, Plus, Sparkles } from "@keyline-icons/react";
 
 type Listed = { state: "loading" } | { state: "failed" } | { state: "ready"; list: UserAppsResponse };
 
@@ -56,14 +58,20 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
           onClick={() => navigate("/apps/new")}
           data-testid="your-apps-make"
         >
-          <HugeiconsIcon icon={PlusSignIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("userApps.make")}
         </Button>
       </div>
       {listed.state === "ready" && apps.length === 0 && (
-        <p className="px-1.5 text-[12.5px] leading-snug text-muted" data-testid="your-apps-empty">
-          {t("userApps.empty")}
-        </p>
+        <Empty className="bg-surface" data-testid="your-apps-empty">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <KeylineIcon icon={Sparkles} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("userApps.emptyTitle")}</EmptyTitle>
+            <EmptyDescription>{t("userApps.empty")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
       {!(listed.state === "ready" && apps.length === 0) && (
         <Group>
@@ -75,7 +83,7 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
           {listed.state === "failed" && (
             <StackRow last>
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>
                   <p>{t("userApps.listFailed")}</p>
                   <Button

@@ -19,8 +19,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +70,7 @@ import {
 } from "./api";
 import { canSeeStoreSection, STORE_SERVICES_SECTION } from "./sections";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
+import { Alert as AlertIcon, Search } from "@keyline-icons/react";
 
 // ── Release name validation (same rule as screens/settings/install-dialog) ──
 
@@ -233,8 +234,8 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
           {t("storeServices.searchLabel")}
         </label>
         <div className="relative min-w-48 flex-1">
-          <HugeiconsIcon
-            icon={Search01Icon}
+          <KeylineIcon
+            icon={Search}
             size={15}
             strokeWidth={1.5}
             color="currentColor"
@@ -307,8 +308,8 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
         {listed.state === "failed" && (
           <StackRow last data-testid="store-services-failed">
             <Alert variant="crit">
-              <HugeiconsIcon
-                icon={Alert01Icon}
+              <KeylineIcon
+                icon={AlertIcon}
                 strokeWidth={1.5}
                 color="currentColor"
                 aria-hidden="true"
@@ -387,8 +388,8 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
         {installed.state === "failed" && (
           <StackRow last data-testid="store-services-installed-failed">
             <Alert variant="crit">
-              <HugeiconsIcon
-                icon={Alert01Icon}
+              <KeylineIcon
+                icon={AlertIcon}
                 strokeWidth={1.5}
                 color="currentColor"
                 aria-hidden="true"
@@ -707,8 +708,8 @@ export function StoreServiceInstallDialog({
             </p>
             {refusal !== null && (
               <Alert variant="crit">
-                <HugeiconsIcon
-                  icon={Alert01Icon}
+                <KeylineIcon
+                  icon={AlertIcon}
                   strokeWidth={1.5}
                   color="currentColor"
                   aria-hidden="true"

@@ -3,8 +3,8 @@
  * when lososd says ordering is on (order.ts). */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, InformationCircleIcon, MinusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import { useT } from "@/lib/i18n-react";
 import { actions } from "./actions";
 import { type CatalogueItem, checkout, money, SKU_OF_TYPE } from "./order";
 import { useLab } from "./store";
+import { Info, Minus, Plus } from "@keyline-icons/react";
 
 const MAX_QUANTITY = 20;
 
@@ -38,7 +39,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
         disabled={disabled || value <= 0}
         onClick={() => onChange(value - 1)}
       >
-        <HugeiconsIcon icon={MinusSignIcon} size={15} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={Minus} size={15} strokeWidth={1.8} color="currentColor" />
       </Button>
       <output
         className="w-7 text-center text-[14px] font-semibold tabular-nums"
@@ -55,7 +56,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
         disabled={disabled || value >= MAX_QUANTITY}
         onClick={() => onChange(value + 1)}
       >
-        <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={Plus} size={15} strokeWidth={1.8} color="currentColor" />
       </Button>
     </div>
   );
@@ -125,7 +126,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       <DialogBody className="flex flex-col gap-3">
         {!ordering.available ? (
           <Alert variant="warn" data-testid="order-unavailable">
-            <HugeiconsIcon icon={InformationCircleIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "lab.order.noOfficialEdge" : "lab.order.notSold")}</AlertDescription>
           </Alert>
         ) : (
@@ -161,7 +162,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             </p>
             {problem && (
               <Alert variant="crit" role="alert">
-                <HugeiconsIcon icon={InformationCircleIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>{t("lab.order.failed", { detail: problem })}</AlertDescription>
               </Alert>
             )}
