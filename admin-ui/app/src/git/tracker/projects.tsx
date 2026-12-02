@@ -256,12 +256,12 @@ export function ProjectTabs({ project, tab, cycle }: { project: Project; tab: "i
           ["cycles", `/issues/p/${project.key}/cycles`, "tracker.project.cycles"],
         ] as const
       ).map(([id, to, label]) => (
-        <Button key={id} variant={tab === id ? "secondary" : "ghost"} size="xs" onClick={() => navigate(to)} aria-current={tab === id ? "page" : undefined}>
+        <Button key={id} variant={tab === id ? "secondary" : "ghost"} size="xs" onClick={() => navigate(gp(to))} aria-current={tab === id ? "page" : undefined}>
           {t(label)}
         </Button>
       ))}
       {cycle !== undefined && (
-        <Button variant="ghost" size="xs" onClick={() => navigate(`/issues/p/${project.key}?cycle=${cycle}`)}>
+        <Button variant="ghost" size="xs" onClick={() => navigate(gp(`/issues/p/${project.key}?cycle=${cycle}`))}>
           {t("tracker.cycle.current")}
         </Button>
       )}

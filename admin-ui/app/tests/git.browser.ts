@@ -156,6 +156,37 @@ async function open(path: string, {
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(e.violatedDirective));
   });
+  await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), 'a'.repeat(64));
+  // Catch-all first: last-registered matching route wins, so LosOS Git's API below still answers.
+  await page.route('**/api/**', (route) => json(route, 200, {}));
+  await page.route('**/api/health', (route) => json(route, 200, { ok: true }));
+  await page.route('**/api/me', (route) =>
+    json(route, 200, {
+      name: 'matus',
+      displayName: 'Matus',
+      groups: ['losos-admins'],
+      admin: true,
+      spareKey: false,
+      sections: ['storage', 'apps'],
+      shared: [],
+    }),
+  );
+  await page.route('**/api/settings', (route) =>
+    json(route, 200, {
+      sharingMyStorage: false,
+      hostName: 'mattbox',
+      gpuEnable: false,
+      proxyEnable: false,
+      clusterEnable: false,
+      shareCompute: false,
+      computeWindowStart: '23:00',
+      computeWindowEnd: '07:00',
+      hardeningApparmor: false,
+      hardeningMalloc: false,
+      hardeningNosmt: false,
+      hardeningUsbguard: false,
+    }),
+  );
   await page.route('**/api/profiles', (route) =>
     json(route, 200, {
       people: [
@@ -468,6 +499,70 @@ await check('a phone gets no sideways scroll on the pull request', async () => {
   await page.close();
 });
 
+await check('Git lives in the main sidebar; the repository keeps in-page tabs, not a second top bar', async () => {
+  const { page, settle } = await open('/notshared/notes');
+  const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
+  await sections.getByRole('link', { name: 'Git', exact: true }).waitFor();
+  await sections.getByRole('link', { name: 'Repositories' }).waitFor();
+  await sections.getByRole('link', { name: 'Issues', exact: true }).waitFor();
+  assert.equal(await page.locator('header').filter({ hasText: 'LosOS Git' }).count(), 0);
+  await page.getByTestId('git-repo-nav').getByRole('link', { name: 'Code' }).waitFor();
+  await page.getByTestId('git-repo-nav').getByRole('link', { name: 'Pull requests' }).waitFor();
+  await settle();
+  await page.close();
+});
+
+await check('on a repository only Repositories is the filled current item, not Git as well', async () => {
+  const { page, settle } = await open('/notshared/notes');
+  const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
+  const git = sections.getByRole('link', { name: 'Git', exact: true });
+  const repos = sections.getByRole('link', { name: 'Repositories' });
+  await repos.waitFor();
+  assert.equal(await git.getAttribute('aria-current'), null, 'Git parent is not the current page');
+  assert.equal(await repos.getAttribute('aria-current'), 'page', 'Repositories marks the repository');
+  assert.notEqual(await git.getAttribute('data-active'), 'true', 'Git parent is not a filled pill');
+  assert.equal(await repos.getAttribute('data-active'), 'true', 'Repositories is the filled pill');
+  await settle();
+  await page.close();
+});
+
+await check('compact rail: Git opens a flyout of Repositories and Issues', async () => {
+  const { page, settle } = await open('/notshared/notes');
+  await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+  const git = page.getByTestId('sidebar-flyout-git');
+  await git.waitFor();
+  await git.hover();
+  const menu = page.getByTestId('sidebar-flyout-git-menu');
+  await menu.waitFor();
+  assert.ok((await menu.innerText()).includes('Repositories'), 'Repositories in Git flyout');
+  assert.ok((await menu.innerText()).includes('Issues'), 'Issues in Git flyout');
+  await settle();
+  await page.close();
+});
+
+await check('German Git chrome uses the main sidebar, without a second LosOS Git bar', async () => {
+  const { page, settle } = await open('/notshared/notes', { locale: 'de-DE' });
+  const sections = page.getByRole('navigation', { name: 'Bereiche', exact: true });
+  await sections.getByRole('link', { name: 'Git', exact: true }).waitFor();
+  await sections.getByRole('link', { name: 'Repositorys' }).waitFor();
+  assert.equal(await page.locator('header').filter({ hasText: 'LosOS Git' }).count(), 0);
+  await page.getByTestId('git-repo-nav').waitFor();
+  if (Bun.env.GIT_SHOTS) {
+    await page.getByTestId('sidebar-box-name').getByText('mattbox').waitFor().catch(() => {});
+    await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/repo-de.png`, fullPage: false });
+    const list = page.url().replace(/\/git\/notshared\/notes.*/, '/git/');
+    await page.goto(list);
+    await page.getByRole('link', { name: 'notes' }).waitFor();
+    await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/repos-de.png`, fullPage: false });
+    await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
+    await page.getByTestId('sidebar-flyout-git').hover();
+    await page.getByTestId('sidebar-flyout-git-menu').waitFor();
+    await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/rail-git-de.png`, fullPage: false });
+  }
+  await settle();
+  await page.close();
+});
+
 await check('on a phone LosOS Git is inside the shell: the app bar along the bottom, Git\'s own places in More', async () => {
   const { page, settle } = await open('/notshared/notes/pulls/3', { viewport: { width: 390, height: 844 } });
   // Folded into the main shell (src/App.tsx): the phone bar is the app's,
@@ -476,8 +571,8 @@ await check('on a phone LosOS Git is inside the shell: the app bar along the bot
   await bar.waitFor();
   const box = await bar.boundingBox();
   assert.ok(Math.abs(box!.y + box!.height - 844) <= 1, `the bar is not on the bottom edge: ${JSON.stringify(box)}`);
-  // Git's own repository places are present (no separate phone bar duplicates them).
-  await page.getByRole('navigation', { name: 'LosOS Git' }).getByRole('link', { name: 'Pull requests' }).waitFor();
+  // Git's own repository places are in-page tabs (the main sidebar holds Repositories / Issues).
+  await page.getByTestId('git-repo-nav').getByRole('link', { name: 'Pull requests' }).waitFor();
   // no sideways scroll on a phone
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(wide <= 0, `the page scrolls sideways by ${wide}px`);

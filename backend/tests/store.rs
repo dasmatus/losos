@@ -264,6 +264,27 @@ fn sharing_needs_an_administrator() {
     assert_eq!(fake.store.shares.len(), 1);
 }
 
+/// Compile-time pin of the access map. A merge that puts share create or
+/// revoke back to signed-in fails here even if the runtime file read is
+/// rewritten.
+#[test]
+fn share_routes_are_pinned_administrator_in_sections_json() {
+    let sections: Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/sections.json"
+    )))
+    .unwrap();
+    let access = &sections["routes"];
+    assert_eq!(
+        access["POST /api/store/share"], "admin",
+        "POST /api/store/share must stay administrator-only"
+    );
+    assert_eq!(
+        access["DELETE /api/store/share/{token}"], "admin",
+        "DELETE /api/store/share/{{token}} must stay administrator-only"
+    );
+}
+
 #[test]
 fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
     let dir = TempDir::new().unwrap();
