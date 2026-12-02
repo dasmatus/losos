@@ -199,6 +199,28 @@ fn text_of(e: &quick_xml::events::BytesText<'_>) -> String {
         .replace("&amp;", "&")
 }
 
+/// The five XML entities and numeric character references, as quick-xml 0.42
+/// reports them in `Event::GeneralRef` rather than expanding them into text.
+fn resolve_ref(name: &str) -> Option<String> {
+    match name {
+        "amp" => Some("&".into()),
+        "lt" => Some("<".into()),
+        "gt" => Some(">".into()),
+        "quot" => Some("\"".into()),
+        "apos" => Some("'".into()),
+        n if n.starts_with("#x") => u32::from_str_radix(&n[2..], 16)
+            .ok()
+            .and_then(char::from_u32)
+            .map(String::from),
+        n if n.starts_with('#') => n[1..]
+            .parse()
+            .ok()
+            .and_then(char::from_u32)
+            .map(String::from),
+        _ => None,
+    }
+}
+
 /// Resolves a relationship target to a member under `xl/`, refusing any
 /// attempt to walk out of the archive.
 fn zip_path(target: &str) -> Result<String, String> {
@@ -267,6 +289,11 @@ fn parse_xlsx(bytes: &[u8]) -> Result<(Vec<Imported>, Vec<ImportNote>), String> 
                     }
                 }
                 Event::Text(e) if in_t => one.push_str(&text_of(&e)),
+                Event::GeneralRef(r) if in_t => {
+                    if let Some(value) = resolve_ref(r.as_ref()) {
+                        one.push_str(&value);
+                    }
+                }
                 Event::End(e) => {
                     let name = local(e.name().as_ref());
                     if name == "t" {
@@ -394,6 +421,15 @@ fn parse_sheet_xml(
                     "f" => cell_formula.push_str(&value),
                     "t" => cell_value.push_str(&value),
                     _ => {}
+                }
+            }
+            Event::GeneralRef(r) if !capture.is_empty() => {
+                if let Some(value) = resolve_ref(r.as_ref()) {
+                    match capture.as_str() {
+                        "v" | "t" => cell_value.push_str(&value),
+                        "f" => cell_formula.push_str(&value),
+                        _ => {}
+                    }
                 }
             }
             Event::End(e) => {

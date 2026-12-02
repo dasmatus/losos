@@ -61,6 +61,8 @@ export default defineMessages({
 
   "sheets.open": { en: "Open workbook", sk: "Otvoriť zošit", de: "Arbeitsbuch öffnen" },
   "sheets.exportCsv": { en: "Export CSV", sk: "Exportovať CSV", de: "CSV exportieren" },
+  "sheets.exportXlsx": { en: "Export Excel (.xlsx)", sk: "Exportovať Excel (.xlsx)", de: "Excel exportieren (.xlsx)" },
+  "sheets.exportOds": { en: "Export OpenDocument (.ods)", sk: "Exportovať OpenDocument (.ods)", de: "OpenDocument exportieren (.ods)" },
   "sheets.undo": { en: "Undo", sk: "Späť", de: "Rückgängig" },
   "sheets.redo": { en: "Redo", sk: "Znovu", de: "Wiederholen" },
   "sheets.cut": { en: "Cut", sk: "Vystrihnúť", de: "Ausschneiden" },

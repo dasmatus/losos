@@ -28,6 +28,7 @@ import {
   Copy01Icon,
   Download02Icon,
   FileAddIcon,
+  FileExportIcon,
   FileInputIcon,
   FileSpreadsheetIcon,
   FilterIcon,
@@ -47,6 +48,7 @@ import {
   TextUnderlineIcon,
   UndoIcon,
   Upload01Icon,
+  Xls01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -326,6 +328,8 @@ export default function Sheets() {
   const columnInput = React.useRef<HTMLInputElement>(null);
   const exportLink = React.useRef<HTMLAnchorElement>(null);
   const csvLink = React.useRef<HTMLAnchorElement>(null);
+  const xlsxLink = React.useRef<HTMLAnchorElement>(null);
+  const odsLink = React.useRef<HTMLAnchorElement>(null);
   const gridRef = React.useRef<HTMLDivElement>(null);
   const dragging = React.useRef(false);
   const shiftRef = React.useRef(false);
@@ -1279,6 +1283,8 @@ export default function Sheets() {
       {icon("import-sheets", t("sheets.importFile"), FileInputIcon, () => sheetsInput.current?.click(), false)}
       {icon("export", t("sheets.export"), Download02Icon, () => exportLink.current?.click(), selected === null)}
       {icon("export-csv", t("sheets.exportCsv"), Table01Icon, () => csvLink.current?.click(), selected === null || activeSheet === null)}
+      {icon("export-xlsx", t("sheets.exportXlsx"), Xls01Icon, () => xlsxLink.current?.click(), selected === null)}
+      {icon("export-ods", t("sheets.exportOds"), FileExportIcon, () => odsLink.current?.click(), selected === null)}
     </>
   ));
 
@@ -1927,6 +1933,20 @@ export default function Sheets() {
         href={selected === null || activeSheet === null ? undefined : `${API}/workbooks/${selected}/sheets/${activeSheet}/export.csv`}
         download={activeSheet === null ? undefined : `${activeSheet}.csv`}
         aria-label={t("sheets.exportCsv")}
+      />
+      <a
+        ref={xlsxLink}
+        className="hidden"
+        href={selected === null ? undefined : `${API}/workbooks/${selected}/export.xlsx`}
+        download={selected === null ? undefined : `${selected}.xlsx`}
+        aria-label={t("sheets.exportXlsx")}
+      />
+      <a
+        ref={odsLink}
+        className="hidden"
+        href={selected === null ? undefined : `${API}/workbooks/${selected}/export.ods`}
+        download={selected === null ? undefined : `${selected}.ods`}
+        aria-label={t("sheets.exportOds")}
       />
 
       <Dialog open={chartOpen} onOpenChange={setChartOpen} labelledBy={`${titleId}-chart`}>

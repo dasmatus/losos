@@ -3,6 +3,8 @@
 //!   losos-sheets serve --root /var/lib/losos-sheets --socket /run/losos-sheets/http.sock
 //!   losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
 //!   losos-sheets export <workbook-id> --root /var/lib/losos-sheets --out budget.sheets
+//!   losos-sheets export-xlsx <workbook-id> --root /var/lib/losos-sheets --out budget.xlsx
+//!   losos-sheets export-ods <workbook-id> --root /var/lib/losos-sheets --out budget.ods
 //!   losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
 //!   losos-sheets render-mdx cell.mdx
 
@@ -42,6 +44,22 @@ enum Commands {
     },
     /// Write a workbook as a .sheets (tar.xz) file.
     Export {
+        id: String,
+        #[arg(long)]
+        root: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Write a workbook as an Excel .xlsx file.
+    ExportXlsx {
+        id: String,
+        #[arg(long)]
+        root: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Write a workbook as an OpenDocument .ods file.
+    ExportOds {
         id: String,
         #[arg(long)]
         root: PathBuf,
@@ -95,6 +113,20 @@ fn main() -> Result<()> {
         }
         Commands::Export { id, root, out } => {
             archive::export_workbook(&root, &id, &out).map_err(anyhow::Error::msg)?;
+            println!("{}", out.display());
+            Ok(())
+        }
+        Commands::ExportXlsx { id, root, out } => {
+            let bytes = losos_ctl::sheets::export::workbook_to_xlsx(&root, &id)
+                .map_err(anyhow::Error::msg)?;
+            std::fs::write(&out, bytes)?;
+            println!("{}", out.display());
+            Ok(())
+        }
+        Commands::ExportOds { id, root, out } => {
+            let bytes = losos_ctl::sheets::export::workbook_to_ods(&root, &id)
+                .map_err(anyhow::Error::msg)?;
+            std::fs::write(&out, bytes)?;
             println!("{}", out.display());
             Ok(())
         }
