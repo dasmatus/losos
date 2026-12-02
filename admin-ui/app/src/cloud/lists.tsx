@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Clock01Icon, Search01Icon, StarIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/progress";
@@ -11,18 +11,19 @@ import { cloud, isAbort, type Entry } from "./api";
 import { explain } from "./dialogs";
 import { EntryTable, SelectionBar } from "./entries";
 import { useRevision } from "./store";
+import { Clock, Search, Star } from "@keyline-icons/react";
 
 export type ListKind = "recent" | "favorites" | "search";
 
-const SHAPE: Record<ListKind, { title: MessageKey; emptyTitle: MessageKey; emptyBody: MessageKey; icon: typeof StarIcon }> = {
-  recent: { title: "cloud.nav.recent", emptyTitle: "cloud.recent.emptyTitle", emptyBody: "cloud.recent.emptyBody", icon: Clock01Icon },
+const SHAPE: Record<ListKind, { title: MessageKey; emptyTitle: MessageKey; emptyBody: MessageKey; icon: typeof Star }> = {
+  recent: { title: "cloud.nav.recent", emptyTitle: "cloud.recent.emptyTitle", emptyBody: "cloud.recent.emptyBody", icon: Clock },
   favorites: {
     title: "cloud.nav.favorites",
     emptyTitle: "cloud.favorites.emptyTitle",
     emptyBody: "cloud.favorites.emptyBody",
-    icon: StarIcon,
+    icon: Star,
   },
-  search: { title: "cloud.search.title", emptyTitle: "cloud.search.emptyTitle", emptyBody: "cloud.search.emptyBody", icon: Search01Icon },
+  search: { title: "cloud.search.title", emptyTitle: "cloud.search.emptyTitle", emptyBody: "cloud.search.emptyBody", icon: Search },
 };
 
 /** A list that cuts across folders: Recent, Favorites, a search. */
@@ -77,7 +78,7 @@ export function ListView({ kind }: { kind: ListKind }) {
         <Empty className="min-h-72">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={shape.icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={shape.icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t(shape.emptyTitle)}</EmptyTitle>
             <EmptyDescription>{t(shape.emptyBody, { text })}</EmptyDescription>

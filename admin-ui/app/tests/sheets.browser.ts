@@ -141,6 +141,21 @@ await check("the Sheets page opens in the admin shell", async () => {
   await context.close();
 });
 
+await check("a 200 workbooks answer that is not a list renders the empty state", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-US" });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await shellRoutes(page);
+  // The service answered a list before; a malformed 200 body must read as no workbooks.
+  await page.route("**/sheets/api/workbooks", (route) => json(route, 200, { workbooks: [] }));
+  await page.goto(`${origin}/sheets`);
+  await page.getByText("No workbook yet. Create one or import an Excel file.").waitFor();
+  assert.equal(await page.locator('[role="alert"]').count(), 0, "a malformed list must not raise an error banner");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await check("grid values and the wasm MDX sanitizer are drawn", async () => {
   const { page, context, errors } = await open();
   await page.getByRole("button", { name: "Budget" }).waitFor();

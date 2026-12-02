@@ -23,34 +23,8 @@ import { Masked, useDetailsCheck } from "@/components/details";
 import { openReport } from "@/components/report-dialog";
 import { MailHtml } from "./pictures";
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  ArrowLeft01Icon,
-  Attachment01Icon,
-  Delete02Icon,
-  FileEditIcon,
-  Flag02Icon,
-  FavouriteIcon,
-  Folder01Icon,
-  InboxIcon,
-  Mail01Icon,
-  MailOpen01Icon,
-  MailReply01Icon,
-  MailReplyAllIcon,
-  MailSend01Icon,
-  PencilEdit02Icon,
-  Search01Icon,
-  SentIcon,
-  SpamIcon,
-  ArrowTurnForwardIcon,
-  Archive02Icon,
-  CheckmarkBadge01Icon,
-  Key01Icon,
-  SquareLock02Icon,
-  FilterIcon,
-  FolderAddIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { PersonAvatar, type PersonLike } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -122,17 +96,18 @@ import { ComposeAttachments, ReceivedAttachment, useAttached, useCloud } from ".
 import { DeleteFolderDialog, FolderDialog, explainFolder, tree, within, type Placed } from "./folders";
 import { FiltersDialog, blankFilter } from "./filters";
 import { PersonLinks } from "./together";
+import { Alert as AlertIcon, Archive, ArrowLeft, BadgeCheck, CornerDownRight, Delete, Filter, Flag, Folder, FolderPlus, Heart, Inbox, Key, Lock, Mail, MailOpen, MailX, Paperclip, Pen, Reply, ReplyAll, Search, Send, SquarePen } from "@keyline-icons/react";
 
 /* How often the open folder and the counts are read again. */
 const REFRESH_MS = 30_000;
 
-const ROLE_ICON: Record<MailRole, IconSvgElement> = {
-  inbox: InboxIcon,
-  drafts: FileEditIcon,
-  sent: SentIcon,
-  archive: Archive02Icon,
-  junk: SpamIcon,
-  trash: Delete02Icon,
+const ROLE_ICON: Record<MailRole, IconComponent> = {
+  inbox: Inbox,
+  drafts: SquarePen,
+  sent: Send,
+  archive: Archive,
+  junk: MailX,
+  trash: Delete,
 };
 
 const ROLE_NAME: Record<MailRole, MessageKey> = {
@@ -172,7 +147,7 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
   const t = useT();
   return (
     <Alert variant="crit" role="alert" className={className}>
-      <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>
         <p>{text}</p>
         {onRetry !== undefined && (
@@ -304,7 +279,7 @@ export default function MailScreen() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={Mail01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Mail} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>{t("mail.title")}</EmptyTitle>
         <EmptyDescription>
@@ -542,7 +517,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
           .map(({ folder: x }) => ({
             id: `move-${x.id}`,
             label: folderName(x, t),
-            icon: x.role !== null ? ROLE_ICON[x.role] : Folder01Icon,
+            icon: x.role !== null ? ROLE_ICON[x.role] : Folder,
             onSelect: () => moveFolder(f.id, x.id),
           })),
       ];
@@ -550,11 +525,11 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
         label: folderName(f, t),
         sections: [
           [
-            { id: "open", label: t("menu.open"), icon: MailOpen01Icon, onSelect: () => openFolder(f.id) },
+            { id: "open", label: t("menu.open"), icon: MailOpen, onSelect: () => openFolder(f.id) },
             {
               id: "new-inside",
               label: t("mail.folder.newInside"),
-              icon: FolderAddIcon,
+              icon: FolderPlus,
               onSelect: () => setFolderDialog({ kind: "new", parentId: f.id }),
             },
           ],
@@ -562,7 +537,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {
               id: "rename",
               label: t("mail.folder.rename"),
-              icon: PencilEdit02Icon,
+              icon: Pen,
               hidden: !own,
               onSelect: () => setFolderDialog({ kind: "rename", folder: f }),
             },
@@ -570,7 +545,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
               kind: "submenu",
               id: "move",
               label: t("mail.folder.moveTo"),
-              icon: Folder01Icon,
+              icon: Folder,
               hidden: !own,
               items: moveTargets,
             },
@@ -579,7 +554,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {
               id: "delete",
               label: t("mail.folder.delete"),
-              icon: Delete02Icon,
+              icon: Delete,
               danger: true,
               hidden: !own,
               onSelect: () => setDeleting(f),
@@ -592,7 +567,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
   /* One folder, in the tree or in the row. */
   const folderItem = ({ folder: f, depth }: Placed, layout: "tree" | "row") => {
     const current = f.id === folderId;
-    const icon = f.role !== null ? ROLE_ICON[f.role] : Folder01Icon;
+    const icon = f.role !== null ? ROLE_ICON[f.role] : Folder;
     return (
       <li key={f.id} ref={contextMenu(folderMenu(f))} className={layout === "row" ? "shrink-0" : undefined}>
         <button
@@ -612,7 +587,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             dropAt === f.id && "bg-accent-wash text-ink ring-2 ring-accent/50",
           )}
         >
-          <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+          <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">{folderName(f, t)}</span>
           {f.unread > 0 && (
             <Badge variant="default" className="tabular-nums">
@@ -669,23 +644,23 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
         label: m.subject || t("mail.noSubject"),
         sections: [
           [
-            { id: "open", label: t("menu.open"), icon: MailOpen01Icon, onSelect: () => void openMessage(m.id) },
-            { id: "reply", label: t("mail.reply"), icon: MailReply01Icon, onSelect: () => withMessage(m.id, (full) => reply(full, false)) },
-            { id: "reply-all", label: t("mail.replyAll"), icon: MailReplyAllIcon, onSelect: () => withMessage(m.id, (full) => reply(full, true)) },
-            { id: "forward", label: t("mail.forward"), icon: ArrowTurnForwardIcon, onSelect: () => withMessage(m.id, forward) },
+            { id: "open", label: t("menu.open"), icon: MailOpen, onSelect: () => void openMessage(m.id) },
+            { id: "reply", label: t("mail.reply"), icon: Reply, onSelect: () => withMessage(m.id, (full) => reply(full, false)) },
+            { id: "reply-all", label: t("mail.replyAll"), icon: ReplyAll, onSelect: () => withMessage(m.id, (full) => reply(full, true)) },
+            { id: "forward", label: t("mail.forward"), icon: CornerDownRight, onSelect: () => withMessage(m.id, forward) },
           ],
           [
             {
               id: "seen",
               label: t(m.seen ? "mail.markUnread" : "mail.markRead"),
-              icon: m.seen ? Mail01Icon : MailOpen01Icon,
+              icon: m.seen ? Mail : MailOpen,
               onSelect: () =>
                 void act(() => changeMailMessage(m.id, { seen: !m.seen }), m.seen ? "mail.done.unread" : "mail.done.read", close && m.seen),
             },
             {
               id: "flag",
               label: t(m.flagged ? "mail.unflag" : "mail.flag"),
-              icon: FavouriteIcon,
+              icon: Heart,
               onSelect: () =>
                 void act(async () => {
                   await changeMailMessage(m.id, { flagged: !m.flagged });
@@ -697,7 +672,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {
               id: "archive",
               label: t("mail.archive"),
-              icon: Archive02Icon,
+              icon: Archive,
               hidden: archive === undefined || folder?.id === archive.id,
               onSelect: () => {
                 if (archive !== undefined) void act(() => changeMailMessage(m.id, { mailbox: archive.id }), "mail.done.archived", close);
@@ -708,11 +683,11 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
               id: "move",
               // A submenu names where it leads, without the select's dots.
               label: t("mail.moveTo").replace(/…$/, ""),
-              icon: Folder01Icon,
+              icon: Folder,
               items: elsewhere.map((f) => ({
                 id: `move-${f.id}`,
                 label: folderName(f, t),
-                icon: f.role !== null ? ROLE_ICON[f.role] : Folder01Icon,
+                icon: f.role !== null ? ROLE_ICON[f.role] : Folder,
                 onSelect: () => void act(() => changeMailMessage(m.id, { mailbox: f.id }), "mail.done.moved", close),
               })),
             },
@@ -721,7 +696,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {
               id: "filter",
               label: t("mail.filters.fromThis"),
-              icon: FilterIcon,
+              icon: Filter,
               hidden: m.from[0] === undefined || folder?.role === "sent" || folder?.role === "drafts",
               onSelect: () => {
                 const sender = m.from[0];
@@ -741,7 +716,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             {
               id: "delete",
               label: t("mail.delete"),
-              icon: Delete02Icon,
+              icon: Delete,
               danger: true,
               onSelect: () =>
                 void act(
@@ -767,8 +742,8 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
         {/* On a phone the two secondary buttons keep only their icons, so the row fits. */}
         <div className="flex shrink-0 gap-2">
           <Button variant="secondary" className="max-sm:size-9 max-sm:p-0" onClick={() => setKeys(true)} title={t("mail.pgp.button")} data-testid="mail-encryption">
-            <HugeiconsIcon
-              icon={own.state === "set" ? SquareLock02Icon : Key01Icon}
+            <KeylineIcon
+              icon={own.state === "set" ? Lock : Key}
               strokeWidth={1.5}
               color="currentColor"
               aria-hidden="true"
@@ -776,11 +751,11 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             <span className="max-sm:sr-only">{t("mail.pgp.button")}</span>
           </Button>
           <Button variant="secondary" className="max-sm:size-9 max-sm:p-0" onClick={() => setFilters({ start: null })} title={t("mail.filters")}>
-            <HugeiconsIcon icon={FilterIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Filter} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("mail.filters")}</span>
           </Button>
           <Button onClick={() => setDraft({ to: [], cc: [], subject: "", text: "" })}>
-            <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Pen} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("mail.compose.new")}
           </Button>
         </div>
@@ -799,7 +774,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
                 title={t("mail.folder.new")}
                 onClick={() => setFolderDialog({ kind: "new", parentId: null })}
               >
-                <HugeiconsIcon icon={FolderAddIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={FolderPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             </li>
           </ul>
@@ -815,7 +790,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
         >
           <InputGroup>
             <InputGroupAddon>
-              <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
               type="search"
@@ -847,7 +822,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
                   />
                 }
               >
-                <HugeiconsIcon icon={FolderAddIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={FolderPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent side="bottom">{t("mail.folder.new")}</TooltipContent>
             </Tooltip>
@@ -886,7 +861,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
               <Empty className="m-3 border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <HugeiconsIcon icon={Mail01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Mail} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyDescription>{search !== "" ? t("mail.noResults") : t("mail.empty")}</EmptyDescription>
                 </EmptyHeader>
@@ -928,7 +903,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
             <Empty className="m-4 border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={MailOpen01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={MailOpen} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyDescription>{t("mail.pick")}</EmptyDescription>
               </EmptyHeader>
@@ -1101,16 +1076,16 @@ function MessageRow({
               (people.map((a) => a.name ?? faces(a).displayName).join(", ") || t("mail.nobody"))}
           </span>
           {m.pgp === "encrypted" && (
-            <HugeiconsIcon icon={SquareLock02Icon} className="size-3.5 shrink-0 text-ok" aria-label={t("mail.pgp.list.encrypted")} />
+            <KeylineIcon icon={Lock} className="size-3.5 shrink-0 text-ok" aria-label={t("mail.pgp.list.encrypted")} />
           )}
           {m.pgp === "signed" && (
-            <HugeiconsIcon icon={CheckmarkBadge01Icon} className="size-3.5 shrink-0 text-muted" aria-label={t("mail.pgp.list.signed")} />
+            <KeylineIcon icon={BadgeCheck} className="size-3.5 shrink-0 text-muted" aria-label={t("mail.pgp.list.signed")} />
           )}
           {m.hasAttachment && m.pgp !== "encrypted" && (
-            <HugeiconsIcon icon={Attachment01Icon} className="size-3.5 shrink-0 text-muted" aria-label={t("mail.attachment")} />
+            <KeylineIcon icon={Paperclip} className="size-3.5 shrink-0 text-muted" aria-label={t("mail.attachment")} />
           )}
           {m.flagged && (
-            <HugeiconsIcon icon={FavouriteIcon} className="size-3.5 shrink-0 text-warn" aria-label={t("mail.flagged")} />
+            <KeylineIcon icon={Heart} className="size-3.5 shrink-0 text-warn" aria-label={t("mail.flagged")} />
           )}
           <time dateTime={m.receivedAt} className="shrink-0 text-[12px] text-muted tabular-nums">
             {when(m.receivedAt, locale)}
@@ -1266,14 +1241,14 @@ function Reader({
   const blobs = useBlobUrls(opened?.attachments);
 
   // Icon buttons name themselves in a tooltip, as the sidebar's rail does.
-  const tool = (icon: IconSvgElement, label: string, onClick: () => void, pressed?: boolean) => (
+  const tool = (icon: IconComponent, label: string, onClick: () => void, pressed?: boolean) => (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button variant="ghost" size="icon-sm" onClick={onClick} aria-label={label} aria-pressed={pressed} />
         }
       >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -1283,15 +1258,15 @@ function Reader({
     <>
       <div className="flex flex-wrap items-center gap-1 border-b border-hair px-3 py-2">
         <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={onBack} aria-label={t("mail.back")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
-        {tool(MailReply01Icon, t("mail.reply"), () => onReply(false))}
-        {tool(MailReplyAllIcon, t("mail.replyAll"), () => onReply(true))}
-        {tool(ArrowTurnForwardIcon, t("mail.forward"), onForward)}
+        {tool(Reply, t("mail.reply"), () => onReply(false))}
+        {tool(ReplyAll, t("mail.replyAll"), () => onReply(true))}
+        {tool(CornerDownRight, t("mail.forward"), onForward)}
         <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
-        {tool(FavouriteIcon, m.flagged ? t("mail.unflag") : t("mail.flag"), onFlag, m.flagged)}
-        {tool(Mail01Icon, t("mail.markUnread"), onUnread)}
-        {onArchive !== undefined && tool(Archive02Icon, t("mail.archive"), onArchive)}
+        {tool(Heart, m.flagged ? t("mail.unflag") : t("mail.flag"), onFlag, m.flagged)}
+        {tool(Mail, t("mail.markUnread"), onUnread)}
+        {onArchive !== undefined && tool(Archive, t("mail.archive"), onArchive)}
         {others.length > 0 && (
           <NativeSelect
             aria-label={t("mail.moveTo")}
@@ -1312,8 +1287,8 @@ function Reader({
         <PersonLinks message={m} home={home} />
         <span className="ml-auto" />
         {!folders.some(({ folder: f }) => f.role === "sent" && m.mailboxIds.includes(f.id)) &&
-          tool(Flag02Icon, t("report.action"), () => openReport({ app: "mail", about: null, ref: m.id }))}
-        {tool(Delete02Icon, t("mail.delete"), onDelete)}
+          tool(Flag, t("report.action"), () => openReport({ app: "mail", about: null, ref: m.id }))}
+        {tool(Delete, t("mail.delete"), onDelete)}
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="flex flex-col gap-1 px-5 pt-4 pb-3">
@@ -1382,7 +1357,7 @@ function Reader({
                   download={a.name}
                   className="flex items-center gap-2 rounded-control border border-line px-2.5 py-1.5 text-[13px] hover:bg-sunk"
                 >
-                  <HugeiconsIcon icon={Attachment01Icon} className="size-3.5 text-muted" />
+                  <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" />
                   <span className="max-w-48 truncate">{a.name}</span>
                   <span className="text-muted tabular-nums">{formatBytes(a.bytes.length)}</span>
                 </a>
@@ -1595,8 +1570,8 @@ function Composer({
                     {state === "looking" ? (
                       <Spinner className="size-3" />
                     ) : (
-                      <HugeiconsIcon
-                        icon={state === "found" ? SquareLock02Icon : Key01Icon}
+                      <KeylineIcon
+                        icon={state === "found" ? Lock : Key}
                         size={13}
                         strokeWidth={1.5}
                         aria-hidden="true"
@@ -1645,7 +1620,7 @@ function Composer({
                   data-testid="mail-encrypt"
                 />
                 <label htmlFor="mail-encrypt" className="flex items-center gap-1">
-                  <HugeiconsIcon icon={SquareLock02Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={Lock} size={14} strokeWidth={1.5} aria-hidden="true" />
                   {t("mail.pgp.compose.encrypt")}
                 </label>
               </span>
@@ -1658,7 +1633,7 @@ function Composer({
                   data-testid="mail-sign"
                 />
                 <label htmlFor="mail-sign" className="flex items-center gap-1">
-                  <HugeiconsIcon icon={CheckmarkBadge01Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={BadgeCheck} size={14} strokeWidth={1.5} aria-hidden="true" />
                   {t("mail.pgp.compose.sign")}
                 </label>
               </span>
@@ -1678,7 +1653,7 @@ function Composer({
           )}
           {missing.length > 0 && (
             <Alert variant="warn" role="status">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
               <AlertDescription>{t("mail.pgp.compose.missing", { who: missing.join(", ") })}</AlertDescription>
             </Alert>
           )}
@@ -1700,7 +1675,7 @@ function Composer({
             {sending ? (
               <Spinner className="size-4" />
             ) : (
-              <HugeiconsIcon icon={encrypt ? SquareLock02Icon : MailSend01Icon} className="size-4" />
+              <KeylineIcon icon={encrypt ? Lock : Send} className="size-4" />
             )}
             {t("mail.compose.send")}
           </Button>

@@ -851,6 +851,29 @@ await check('the hover bar and the page menu act on the selected words', async (
   room.close();
 });
 
+await check('the page menu offers what fits the link or the table under the pointer', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', `See [the guide](https://example.com/guide) first.\n\n${SAMPLE}`);
+  const menu = page.getByTestId('paper-page-menu');
+  await text(page).getByText('first.').click({ button: 'right' });
+  await menu.waitFor();
+  assert.equal(await menu.getByRole('menuitem', { name: 'Open link' }).count(), 0, 'plain text has no link items');
+  assert.equal(await menu.getByRole('menuitem', { name: 'Add row below' }).count(), 0, 'plain text has no table items');
+  await page.keyboard.press('Escape');
+
+  await text(page).locator('a', { hasText: 'the guide' }).click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Open link' }).waitFor();
+  await menu.getByRole('menuitem', { name: 'Copy link address' }).waitFor();
+  await menu.getByRole('menuitem', { name: 'Remove link' }).click();
+  await roomHas(room, (t) => t.includes('See the guide first.') && !t.includes('example.com/guide'), 'Remove link kept the words and dropped the address');
+
+  await text(page).locator('td', { hasText: 'Lake' }).click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Add row below' }).click();
+  await roomHas(room, (t) => (t.match(/^\|/gm) ?? []).length === 4, 'Add row below made a third table row');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
 await check('presentation keys make, duplicate and present a slide', async () => {
   const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
   await caretAfter(page, 'Route');

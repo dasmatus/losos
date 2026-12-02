@@ -4,16 +4,8 @@
  * it as mail arrives, with this page closed (backend/plugins/mail/src/sieve.rs). */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowDown01Icon,
-  ArrowUp01Icon,
-  Cancel01Icon,
-  Delete02Icon,
-  FilterIcon,
-  PencilEdit02Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +21,7 @@ import { getMailFilters, putMailFilters, type MailFilter, type MailFilterField, 
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { tree } from "./folders";
+import { ArrowDown, ArrowUp, Delete, Filter, Pen, Plus, X } from "@keyline-icons/react";
 
 const FIELDS: readonly { value: MailFilterField; label: MessageKey }[] = [
   { value: "from", label: "mail.filters.field.from" },
@@ -170,7 +163,7 @@ export function FiltersDialog({
           <Empty className="border-0 p-4">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={FilterIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Filter} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </EmptyMedia>
               <EmptyDescription>{t("mail.filters.none")}</EmptyDescription>
             </EmptyHeader>
@@ -200,16 +193,16 @@ export function FiltersDialog({
                       detail={summary(f, folderLabel, t)}
                     />
                     <span className="flex shrink-0 items-center">
-                      <IconButton icon={ArrowUp01Icon} label={t("mail.filters.up")} disabled={busy || i === 0} onClick={() => move(i, i - 1)} />
+                      <IconButton icon={ArrowUp} label={t("mail.filters.up")} disabled={busy || i === 0} onClick={() => move(i, i - 1)} />
                       <IconButton
-                        icon={ArrowDown01Icon}
+                        icon={ArrowDown}
                         label={t("mail.filters.down")}
                         disabled={busy || i === filters.length - 1}
                         onClick={() => move(i, i + 1)}
                       />
-                      <IconButton icon={PencilEdit02Icon} label={t("mail.filters.edit")} disabled={busy} onClick={() => setEditing({ at: i, filter: f })} />
+                      <IconButton icon={Pen} label={t("mail.filters.edit")} disabled={busy} onClick={() => setEditing({ at: i, filter: f })} />
                       <IconButton
-                        icon={Delete02Icon}
+                        icon={Delete}
                         label={t("mail.filters.delete")}
                         disabled={busy}
                         onClick={() => void save(filters.filter((_, j) => j !== i))}
@@ -229,7 +222,7 @@ export function FiltersDialog({
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" disabled={busy || filters === null} onClick={() => setEditing({ at: null, filter: blankFilter() })}>
-          <HugeiconsIcon icon={Add01Icon} className="size-4" aria-hidden="true" />
+          <KeylineIcon icon={Plus} className="size-4" aria-hidden="true" />
           {t("mail.filters.new")}
         </Button>
         <Button onClick={onClose} disabled={busy}>
@@ -246,14 +239,14 @@ function IconButton({
   disabled,
   onClick,
 }: {
-  icon: typeof Add01Icon;
+  icon: typeof Plus;
   label: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
-      <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </Button>
   );
 }
@@ -356,7 +349,7 @@ function FilterEditor({
                   disabled={f.conditions.length === 1}
                   onClick={() => set({ conditions: f.conditions.filter((_, j) => j !== i) })}
                 >
-                  <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </Button>
               </div>
             ))}

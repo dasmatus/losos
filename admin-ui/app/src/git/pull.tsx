@@ -1,15 +1,8 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { gp } from "./paths";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert02Icon,
-  CheckmarkCircle02Icon,
-  Comment01Icon,
-  GitMergeIcon,
-  LaptopIcon,
-  Cancel01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +35,7 @@ import { Markdown } from "./markdown";
 import { ErrorAlert, failed, Loading, NotFound, Person, RepoHeader, Sha, SwitchField, WithRepo } from "./parts";
 import { PullState } from "./pulls";
 import { notFound, useLoad, useMe } from "./store";
+import { Alert as AlertIcon, CircleCheck, GitMerge, Laptop, MessageSquare, X } from "@keyline-icons/react";
 
 /* One pull request: what it is about and who said what (Conversation), its
  * commits, and its changes with the line comments (Files changed). The
@@ -182,7 +176,7 @@ function WorktreeBadge({ worktree }: { worktree: NonNullable<Pull["worktree"]> }
   const where = worktree.computer === "" ? worktree.name : t("git.worktree.on", { name: worktree.name, computer: worktree.computer });
   return (
     <Badge variant="outline" title={t("git.worktree.badgeTitle", { owner: worktree.owner.login })} data-worktree-badge>
-      <HugeiconsIcon icon={LaptopIcon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Laptop} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {where}
     </Badge>
   );
@@ -269,10 +263,10 @@ function CommentCard({ login, at, body, empty }: { login: string; at: string; bo
   );
 }
 
-const VERDICT: Record<Review["state"], { key: MessageKey; icon: typeof CheckmarkCircle02Icon; tone: string }> = {
-  approved: { key: "git.review.event.approved", icon: CheckmarkCircle02Icon, tone: "text-ok" },
-  changes_requested: { key: "git.review.event.changes", icon: Alert02Icon, tone: "text-crit" },
-  commented: { key: "git.review.event.commented", icon: Comment01Icon, tone: "text-muted" },
+const VERDICT: Record<Review["state"], { key: MessageKey; icon: typeof CircleCheck; tone: string }> = {
+  approved: { key: "git.review.event.approved", icon: CircleCheck, tone: "text-ok" },
+  changes_requested: { key: "git.review.event.changes", icon: AlertIcon, tone: "text-crit" },
+  commented: { key: "git.review.event.commented", icon: MessageSquare, tone: "text-muted" },
 };
 
 function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) {
@@ -283,7 +277,7 @@ function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) 
   if (event.kind === "merged") {
     return (
       <div className="flex flex-wrap items-center gap-2 px-1 text-[13px] text-muted" data-event="merged">
-        <HugeiconsIcon icon={GitMergeIcon} size={16} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
+        <KeylineIcon icon={GitMerge} size={16} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
         {pr.merged_by !== null && <Person login={pr.merged_by.login} />}
         <span>{t("git.pull.mergedEvent", { base: pr.base.ref })}</span>
         {pr.merge_commit_sha !== null && <Sha sha={pr.merge_commit_sha} />}
@@ -297,7 +291,7 @@ function EventView({ event, pr, repo }: { event: Event; pr: Pull; repo: Repo }) 
   return (
     <div className="flex flex-col gap-2" data-event="review">
       <div className="flex flex-wrap items-center gap-2 px-1 text-[13px] text-muted">
-        <HugeiconsIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" className={v.tone} aria-hidden="true" />
+        <KeylineIcon icon={v.icon} size={16} strokeWidth={1.5} color="currentColor" className={v.tone} aria-hidden="true" />
         <Person login={review.user.login} {...(review.user.full_name !== undefined ? { name: review.user.full_name } : {})} bot={review.user.is_bot === true} />
         <span>{t(v.key)}</span>
         {event.lines > 0 && (
@@ -464,7 +458,7 @@ function ReviewerRow({
               git.dropReviewer(repo.owner.login, repo.name, pr.number, reviewer.login).then(reload, (err: unknown) => failed(t("git.reviewer.askFailed"), err));
             }}
           >
-            <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={X} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </Button>
         )}
       </div>
@@ -592,7 +586,7 @@ function MergeBox({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: () => vo
   if (pr.merged) {
     return (
       <Alert variant="ok" data-merge-box="merged">
-        <HugeiconsIcon icon={GitMergeIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={GitMerge} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertTitle>{t("git.merge.done")}</AlertTitle>
         <AlertDescription>{t("git.merge.doneBody", { base: pr.base.ref })}</AlertDescription>
       </Alert>
@@ -626,7 +620,7 @@ function MergeBox({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: () => vo
     <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" data-merge-box="open">
       {pr.conflicts.length > 0 || !pr.mergeable ? (
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("git.merge.conflicts")}</AlertTitle>
           <AlertDescription>
             <p>{t("git.merge.conflictsBody", { base: pr.base.ref, head: pr.head.ref })}</p>
@@ -641,7 +635,7 @@ function MergeBox({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: () => vo
         </Alert>
       ) : (
         <Alert variant={changes.length > 0 ? "warn" : "ok"}>
-          <HugeiconsIcon icon={changes.length > 0 ? Alert02Icon : CheckmarkCircle02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={changes.length > 0 ? AlertIcon : CircleCheck} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t(changes.length > 0 ? "git.merge.changesRequested" : "git.merge.clean")}</AlertTitle>
           <AlertDescription>
             {changes.length > 0
@@ -684,7 +678,7 @@ function MergeBox({ repo, pr, reload }: { repo: Repo; pr: Pull; reload: () => vo
               }}
               data-merge
             >
-              <HugeiconsIcon icon={GitMergeIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={GitMerge} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("git.merge.button")}
             </Button>
           </div>

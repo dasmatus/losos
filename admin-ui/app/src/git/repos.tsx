@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -15,6 +15,7 @@ import { when, whenFull } from "./format";
 import { ErrorAlert, explain, Loading, PageTitle, VisibilityBadge, VisibilityField } from "./parts";
 import { useLoad, useMe, useVisitor } from "./store";
 import { gp } from "./paths";
+import { Plus } from "@keyline-icons/react";
 
 /* The person's repositories: their own, the ones shared with them and the
  * ones the box shares with everyone on it. A visitor sees the public ones. */
@@ -36,7 +37,7 @@ export function RepoList() {
         <PageTitle>{t(visitor ? "git.visitor.title" : "git.repos.title")}</PageTitle>
         {!visitor && (
           <Button size="sm" className="ml-auto" onClick={() => setCreating(true)}>
-            <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("git.repos.new")}
           </Button>
         )}

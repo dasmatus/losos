@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
+import { X } from "@keyline-icons/react";
 
 /* shadcn/ui's Sheet from its base registry: a Base UI Dialog that slides in
  * from an edge. Used by the Sidebar on a phone.
@@ -63,7 +64,7 @@ function SheetContent({
               "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
             )}
           >
-            <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

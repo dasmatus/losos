@@ -17,8 +17,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import { installStoreItem, listStoreInstalled, listStoreSkills, removeStoreInsta
 import { FIXTURE_CATALOGUE } from "./fixtures";
 import { STORE_SKILLS_SECTION } from "./sections";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
+import { Alert as AlertIcon } from "@keyline-icons/react";
 
 // ── Categories ─────────────────────────────────────────────────────────────
 
@@ -770,7 +771,7 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
         <Group className="mt-4" data-testid="skill-failed">
           <StackRow last>
             <Alert variant="crit">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertDescription>
                 <p>{t("storeSkills.failed")}</p>
                 <Button
@@ -888,7 +889,7 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
           <Group data-testid="skill-installed-failed">
             <StackRow last>
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>
                   <p>{t("storeSkills.installed.failed")}</p>
                   <Button

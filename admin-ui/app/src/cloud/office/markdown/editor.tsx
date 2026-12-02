@@ -20,8 +20,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { EditorSelection } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ArrowLeft01Icon, Pdf01Icon, PlayIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -42,12 +42,15 @@ import { NameDialog, explain } from "../../dialogs";
 import { cloudSource, noteHref, notes } from "../../notes/api";
 import { onText, wikilinkCompletion } from "../../notes/editing";
 import { EditorQuickActions, ReaderQuickActions } from "../../quick-text";
-import { activeAt, formatKeys, headingAt, type Action, type Words } from "./format";
+import { PageMenu } from "../paper/page-menu";
+import { activeAt, formatKeys, headingAt, run, type Action, type Words } from "./format";
+import { linkAt } from "./context";
 import { Filmstrip, Presenter, SlideView } from "./slide";
 import { isDeck, slideAt, splitSlides } from "./slides";
 import { MarkdownToolbar } from "./toolbar";
 import "@/notes/note.css";
 import "./markdown.css";
+import { ArrowLeft, FileText, Play } from "@keyline-icons/react";
 
 type Layout = "write" | "split" | "read";
 
@@ -106,6 +109,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [printing, setPrinting] = React.useState(false);
   const [renaming, setRenaming] = React.useState(false);
+  const [menu, setMenu] = React.useState<{ x: number; y: number; href: string | null; wiki: boolean } | null>(null);
 
   React.useEffect(() => {
     const ac = new AbortController();
@@ -253,6 +257,25 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   }
 
   const readOnly = meta !== null && meta.perm !== "edit";
+
+  // Attach to the view itself: a right-click on a letter has a Text node as
+  // the target, and React's delegated onContextMenu on a parent can miss it.
+  React.useEffect(() => {
+    if (view === null || readOnly) return;
+    const onMenu = (event: MouseEvent) => {
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+      if (pos === null) return;
+      const main = view.state.selection.main;
+      if (pos < main.from || pos > main.to) view.dispatch({ selection: { anchor: pos } });
+      const line = view.state.doc.lineAt(pos);
+      const hit = linkAt(line.text, pos - line.from);
+      event.preventDefault();
+      setMenu({ x: event.clientX, y: event.clientY, href: hit?.href ?? null, wiki: hit?.wiki ?? false });
+    };
+    view.dom.addEventListener("contextmenu", onMenu);
+    return () => view.dom.removeEventListener("contextmenu", onMenu);
+  }, [view, readOnly]);
+
   // Offline is still a document: the editor keeps the typing and merges
   // it when the box is back, as LosOS Cloud's editor does.
   const loaded = meta !== null && me !== null && view !== null && connection !== "connecting";
@@ -265,7 +288,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-markdown-office data-deck={deck ? "" : undefined}>
       <header data-testid="office-bar" className="flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-sm:sr-only">{t("office.back")}</span>
         </Button>
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
@@ -311,10 +334,10 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             </ToggleGroupItem>
           </ToggleGroup>
         )}
-        <Tool icon={Pdf01Icon} label={t("office.pdf")} onClick={() => setPrinting(true)} />
+        <Tool icon={FileText} label={t("office.pdf")} onClick={() => setPrinting(true)} />
         {deck && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="md-present">
-            <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.tool.present")}</span>
           </Button>
         )}
@@ -428,15 +451,46 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
           setEntry(moved);
         }}
       />
+
+      {menu !== null && view !== null && (
+        <PageMenu
+          at={menu}
+          label={t("office.md.kindDoc")}
+          onClose={() => setMenu(null)}
+          sections={[
+            [
+              ...(menu.href !== null && !menu.wiki && /^https?:/i.test(menu.href)
+                ? [
+                    {
+                      id: "link-open",
+                      label: t("paper.menu.openLink"),
+                      onSelect: () => window.open(menu.href ?? "", "_blank", "noopener"),
+                    },
+                  ]
+                : []),
+              ...(menu.href !== null
+                ? [{ id: "link-copy", label: t("paper.menu.copyLink"), onSelect: () => void navigator.clipboard?.writeText(menu.href ?? "") }]
+                : []),
+            ],
+            [
+              { id: "bold", label: t("office.tool.bold"), onSelect: () => run(view, "bold", words, deck) },
+              { id: "italic", label: t("office.tool.italic"), onSelect: () => run(view, "italic", words, deck) },
+              { id: "highlight", label: t("office.md.highlight"), onSelect: () => run(view, "highlight", words, deck) },
+              { id: "code", label: t("office.md.code"), onSelect: () => run(view, "code", words, deck) },
+              { id: "link", label: t("office.tool.link"), onSelect: () => run(view, "link", words, deck) },
+            ],
+          ]}
+        />
+      )}
     </div>
   );
 }
 
-function Tool({ icon, label, onClick }: { icon: IconSvgElement; label: string; onClick: () => void }) {
+function Tool({ icon, label, onClick }: { icon: IconComponent; label: string; onClick: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>

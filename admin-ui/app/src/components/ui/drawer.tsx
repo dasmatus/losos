@@ -1,7 +1,8 @@
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
+import { X } from "@keyline-icons/react";
 
 /* A bottom sheet on Base UI's Drawer: the Sidebar's panel on a phone, opened
  * from the bottom bar's More (components/ui/bottom-nav.tsx), so the whole
@@ -62,7 +63,7 @@ function DrawerContent({
                 "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
               )}
             >
-              <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </DrawerPrimitive.Close>
           )}
         </DrawerPrimitive.Popup>

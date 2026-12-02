@@ -1,9 +1,10 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { GameController03Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
+import { Gamepad } from "@keyline-icons/react";
 
 /* "Play while you wait": a small game offered during the box's long waits.
  *
@@ -66,7 +67,7 @@ export function useWaitGame(waiting: boolean): WaitGame {
         onFocus={preload}
         onClick={() => setOpen(true)}
       >
-        <HugeiconsIcon icon={GameController03Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Gamepad} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <span className="max-sm:hidden">{label}</span>
       </Button>
     ) : null;

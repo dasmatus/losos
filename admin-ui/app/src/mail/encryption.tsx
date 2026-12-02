@@ -4,16 +4,8 @@
  * box's half is backend/src/mail_pgp.rs. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  AlertDiamondIcon,
-  CheckmarkBadge01Icon,
-  Download04Icon,
-  Key01Icon,
-  SquareLock02Icon,
-  SquareUnlock02Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -50,6 +42,7 @@ import {
   type Check,
 } from "./pgp";
 import type * as OpenPGP from "openpgp";
+import { Alert as AlertIcon, BadgeCheck, DiamondAlert, Download, Key, Lock, Unlock } from "@keyline-icons/react";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -243,7 +236,7 @@ export function KeyDialog({
         )}
         {own.state === "failed" && (
           <Alert variant="crit" role="alert">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
             <AlertDescription>{t("mail.pgp.loadFailed")}</AlertDescription>
           </Alert>
         )}
@@ -319,18 +312,18 @@ export function KeyDialog({
             </dl>
             <ul className="flex flex-col gap-1.5 text-[13px] text-muted">
               <li className="flex gap-2">
-                <HugeiconsIcon icon={SquareLock02Icon} size={16} strokeWidth={1.5} className="mt-px shrink-0 text-ok" aria-hidden="true" />
+                <KeylineIcon icon={Lock} size={16} strokeWidth={1.5} className="mt-px shrink-0 text-ok" aria-hidden="true" />
                 {own.key.sealed !== null ? t(SEALED[own.key.sealed]) : t("mail.pgp.sealedNone")}
               </li>
               <li className="flex gap-2">
-                <HugeiconsIcon icon={Key01Icon} size={16} strokeWidth={1.5} className="mt-px shrink-0 text-accent" aria-hidden="true" />
+                <KeylineIcon icon={Key} size={16} strokeWidth={1.5} className="mt-px shrink-0 text-accent" aria-hidden="true" />
                 <span className="min-w-0 break-words">{t("mail.pgp.published")}</span>
               </li>
             </ul>
             <div className="flex flex-wrap gap-2">
               {unlocked !== null ? (
                 <Button variant="secondary" size="sm" onClick={lockKey}>
-                  <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={Lock} strokeWidth={1.5} aria-hidden="true" />
                   {t("mail.pgp.lock")}
                 </Button>
               ) : (
@@ -341,7 +334,7 @@ export function KeyDialog({
                 size="sm"
                 onClick={() => download(`${address}-private-locked.asc`, own.key.lockedKey)}
               >
-                <HugeiconsIcon icon={Download04Icon} strokeWidth={1.5} aria-hidden="true" />
+                <KeylineIcon icon={Download} strokeWidth={1.5} aria-hidden="true" />
                 {t("mail.pgp.backup")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => download(`${address}.asc`, own.key.publicKey)}>
@@ -351,7 +344,7 @@ export function KeyDialog({
             <p className="text-[12px] text-muted">{t("mail.pgp.backupHelp")}</p>
             {confirmRemove ? (
               <Alert variant="crit" role="alert">
-                <HugeiconsIcon icon={AlertDiamondIcon} strokeWidth={1.5} aria-hidden="true" />
+                <KeylineIcon icon={DiamondAlert} strokeWidth={1.5} aria-hidden="true" />
                 <AlertTitle>{t("mail.pgp.remove.title")}</AlertTitle>
                 <AlertDescription>
                   <p>{t("mail.pgp.remove.text")}</p>
@@ -389,7 +382,7 @@ export function KeyDialog({
         )}
         {problem !== null && (
           <Alert variant="crit" role="alert">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
@@ -403,7 +396,7 @@ export function KeyDialog({
             disabled={busy || !newOk}
             onClick={() => void work(async () => keep(await makeKey(name, address, pass)))}
           >
-            {busy ? <Spinner className="size-4" /> : <HugeiconsIcon icon={Key01Icon} strokeWidth={1.5} aria-hidden="true" />}
+            {busy ? <Spinner className="size-4" /> : <KeylineIcon icon={Key} strokeWidth={1.5} aria-hidden="true" />}
             {t("mail.pgp.make.button")}
           </Button>
         )}
@@ -412,7 +405,7 @@ export function KeyDialog({
             disabled={busy || !importOk}
             onClick={() => void work(async () => keep(await importKey(armored, current, pass, address)))}
           >
-            {busy ? <Spinner className="size-4" /> : <HugeiconsIcon icon={Key01Icon} strokeWidth={1.5} aria-hidden="true" />}
+            {busy ? <Spinner className="size-4" /> : <KeylineIcon icon={Key} strokeWidth={1.5} aria-hidden="true" />}
             {t("mail.pgp.import.button")}
           </Button>
         )}
@@ -475,7 +468,7 @@ export function UnlockDialog({ own, onClose }: { own: MailOwnKey; onClose: (unlo
             {t("mail.pgp.cancel")}
           </Button>
           <Button type="submit" disabled={busy || pass === ""}>
-            {busy ? <Spinner className="size-4" /> : <HugeiconsIcon icon={SquareUnlock02Icon} strokeWidth={1.5} aria-hidden="true" />}
+            {busy ? <Spinner className="size-4" /> : <KeylineIcon icon={Unlock} strokeWidth={1.5} aria-hidden="true" />}
             {t("mail.pgp.unlock.button")}
           </Button>
         </DialogFooter>
@@ -490,7 +483,7 @@ function UnlockButton({ own }: { own: MailOwnKey }) {
   return (
     <>
       <Button variant="secondary" size="sm" onClick={() => setAsking(true)}>
-        <HugeiconsIcon icon={SquareUnlock02Icon} strokeWidth={1.5} aria-hidden="true" />
+        <KeylineIcon icon={Unlock} strokeWidth={1.5} aria-hidden="true" />
         {t("mail.pgp.unlock.button")}
       </Button>
       {asking && <UnlockDialog own={own} onClose={() => setAsking(false)} />}
@@ -607,7 +600,7 @@ export function SecurityNote({
   if (reading.state === "locked" || reading.state === "noKey") {
     return (
       <Alert role="status" data-testid="mail-security">
-        <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.5} aria-hidden="true" />
+        <KeylineIcon icon={Lock} strokeWidth={1.5} aria-hidden="true" />
         <AlertTitle>{t("mail.pgp.read.encryptedTitle")}</AlertTitle>
         <AlertDescription>
           <p>{reading.state === "locked" ? t("mail.pgp.read.locked") : t("mail.pgp.read.noKey")}</p>
@@ -621,7 +614,7 @@ export function SecurityNote({
   if (reading.state === "notForMe" || reading.state === "broken") {
     return (
       <Alert variant="crit" role="alert" data-testid="mail-security">
-        <HugeiconsIcon icon={AlertDiamondIcon} strokeWidth={1.5} aria-hidden="true" />
+        <KeylineIcon icon={DiamondAlert} strokeWidth={1.5} aria-hidden="true" />
         <AlertDescription>{reading.state === "notForMe" ? t("mail.pgp.read.notForMe") : t("mail.pgp.read.broken")}</AlertDescription>
       </Alert>
     );
@@ -656,8 +649,8 @@ export function SecurityNote({
         tone === "crit" && "border-crit/25 bg-crit/10",
       )}
     >
-      <HugeiconsIcon
-        icon={tone === "crit" ? AlertDiamondIcon : encrypted ? SquareLock02Icon : CheckmarkBadge01Icon}
+      <KeylineIcon
+        icon={tone === "crit" ? DiamondAlert : encrypted ? Lock : BadgeCheck}
         size={16}
         strokeWidth={1.5}
         aria-hidden="true"
