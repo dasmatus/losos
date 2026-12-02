@@ -50,10 +50,10 @@ export function unslothModelsByTps(): UnslothModelChoice[] {
 }
 
 /**
- * Default for the built-in `@LosOS` bot. The raw #1-TPS row
- * (`unsloth/gemma-3-270m-it-GGUF`, 61.2 tok/s) emits no thinking trace
- * and no native tool calls; this is the **highest-TPS self-hostable
- * Unsloth model that supports both thinking traces and native tool
- * calling**. A bot may pick any row; per-bot `model`.
+ * Label for the picker's empty "Box default" row, and the built-in
+ * `@LosOS` bot's fallback when a bot names no model of its own. Must
+ * stay in lock-step with `losos.tag.model` (Bonsai 27B on Ollama, which
+ * already sees pictures). The Unsloth shortlist in `UNSLOTH_MODELS`
+ * stays as explicit per-bot overrides.
  */
-export const DEFAULT_UNSLOTH_MODEL = "unsloth/Qwen3.5-0.8B-GGUF";
+export const DEFAULT_UNSLOTH_MODEL = "MichelRosselli/bonsai-27b";

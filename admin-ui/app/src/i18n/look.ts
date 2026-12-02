@@ -161,6 +161,11 @@ export default defineMessages({
     sk: "AI je Qwen2.5-Coder od tímu Qwen v Alibaba Cloud, licencovaný podľa Apache License 2.0.",
     de: "Die KI ist Qwen2.5-Coder vom Qwen-Team bei Alibaba Cloud, lizenziert unter der Apache License 2.0.",
   },
+  "look.builder.terms.qwen35": {
+    en: "The AI is Qwen 3.5 by the Qwen team at Alibaba Cloud, licensed under the Apache License 2.0.",
+    sk: "AI je Qwen 3.5 od tímu Qwen v Alibaba Cloud, licencovaný podľa Apache License 2.0.",
+    de: "Die KI ist Qwen 3.5 vom Qwen-Team bei Alibaba Cloud, lizenziert unter der Apache License 2.0.",
+  },
   "look.builder.terms.license": { en: "License", sk: "Licencia", de: "Lizenz" },
   "look.builder.terms.model": { en: "About the model", sk: "O modeli", de: "Über das Modell" },
   "look.builder.field.prompt": {
