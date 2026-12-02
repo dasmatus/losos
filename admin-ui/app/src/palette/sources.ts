@@ -160,7 +160,9 @@ export async function searchApps(query: string, signal: AbortSignal): Promise<An
 /** GET /sheets/api/workbooks : the service has no query parameter, so the
  *  palette takes the whole list and narrows it with its own rank(). */
 export async function searchWorkbooks(_query: string, signal: AbortSignal): Promise<Answer<Workbook>> {
-  return { items: (await listWorkbooks(signal)) ?? [] };
+  const books = await listWorkbooks(signal);
+  // Anything that is not a list means no workbooks: one source's odd answer must not take the whole palette down.
+  return { items: Array.isArray(books) ? books : [] };
 }
 
 export function fileHref(file: CloudFile): string {
