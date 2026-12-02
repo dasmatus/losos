@@ -1,8 +1,7 @@
-/* The store's shared category/scope switcher, built on the same ToggleGroup
- * primitive LosOS Git uses (components/ui/toggle-group.tsx): role=radiogroup
- * with one role=radio per item, aria-checked, roving tabindex, arrows to
- * move, aria-label from useT(). The four section workers reuse it for their
- * in-section category filters.
+/* The store's shared category/scope switcher, built on the app's real Tabs
+ * primitive (components/ui/tabs.tsx): role=tablist with one role=tab per item,
+ * aria-selected, roving tabindex, arrows to move, Home and End to jump, and
+ * activation following focus. The caller provides matching TabsContent panels.
  *
  * Options: scope first (System + User for administrators; user-only for
  * anyone else), then any top-level store categories appended. Everything is
@@ -15,23 +14,20 @@
 import type { Me } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { StoreCategoryOption } from "./sections";
 import { storeScopeOptions } from "./sections";
 
 export type { StoreCategoryOption };
 
 export interface StoreCategorySwitcherProps {
-  /** Currently selected value. */
+  /** Currently selected value; the enclosing Tabs owns it. */
   value: string;
-  onValueChange: (value: string) => void;
   /** Who is signed in; decides whether the system scope can be picked. */
   me: Me | null;
   /** Extra top-level store categories appended after scope; see
    *  storeCategoryOptions(). */
   categories?: readonly StoreCategoryOption[];
-  variant?: "default" | "outline";
-  size?: "default" | "sm" | "icon";
   /** Disable every item. */
   disabled?: boolean;
   /** aria-label message key; default store.categorySwitcher.label. */
@@ -41,12 +37,8 @@ export interface StoreCategorySwitcherProps {
 }
 
 export function StoreCategorySwitcher({
-  value,
-  onValueChange,
   me,
   categories = [],
-  variant = "default",
-  size = "default",
   disabled = false,
   labelKey = "store.categorySwitcher.label",
   testId = "store-category-switcher",
@@ -54,17 +46,13 @@ export function StoreCategorySwitcher({
   const t = useT();
   const options = [...storeScopeOptions(me), ...categories];
   return (
-    <ToggleGroup
-      variant={variant}
-      size={size}
-      value={value}
-      onValueChange={onValueChange}
+    <TabsList
       aria-label={t(labelKey)}
       data-testid={testId}
       data-store-category-switcher
     >
       {options.map((option) => (
-        <ToggleGroupItem
+        <TabsTrigger
           key={option.value}
           value={option.value}
           disabled={disabled || option.disabled === true}
@@ -72,8 +60,8 @@ export function StoreCategorySwitcher({
           data-category={option.value}
         >
           {t(option.labelKey)}
-        </ToggleGroupItem>
+        </TabsTrigger>
       ))}
-    </ToggleGroup>
+    </TabsList>
   );
 }

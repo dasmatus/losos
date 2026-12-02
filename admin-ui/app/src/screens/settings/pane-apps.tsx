@@ -38,6 +38,7 @@ import { isPinned, toggled } from "@/lib/pins";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "./rows";
 import { hasSiteSettings, SiteSettings } from "./site-settings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import type { SettingsForm } from "./use-settings-form";
 import { YourApps } from "@/apps/your-apps";
 import { useMe } from "@/lib/api";
@@ -51,6 +52,7 @@ import {
   STORE_SERVICES_SECTION,
   STORE_SHARING_SECTION,
   STORE_SKILLS_SECTION,
+  STORE_SYSTEM_SCOPE,
   STORE_USER_SCOPE,
   storeCategoryOptions,
 } from "@/store/sections";
@@ -118,28 +120,54 @@ export function AppsPane({ form }: { form: SettingsForm }) {
 
       {/* The app store, beside the widget builder and the box-wide apps.
           User scope for everyone who can open this pane; the system-scope
-          section below needs an administrator. The same locks apply:
+          section needs an administrator. The same locks apply:
           form.locked / form.ready still decide what inside is disabled. */}
-      <StoreCategorySwitcher
+      <Tabs value={category} onValueChange={setCategory}>
+        <StoreCategorySwitcher
           value={category}
-          onValueChange={setCategory}
           me={me}
           disabled={disabled}
           categories={storeCategoryOptions(me)}
         />
 
-      {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
-        <StoreMcpsSection active={!form.locked} disabled={disabled} />
-      )}
-      {canSeeStoreSection(STORE_SERVICES_SECTION, me) && (
-        <StoreServicesSection active={!form.locked} disabled={disabled} />
-      )}
-      {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
-        <StoreSkillsSection active={!form.locked} disabled={disabled} />
-      )}
-      {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
-        <StoreSharingSection active={!form.locked} disabled={disabled} />
-      )}
+        <TabsContent value={STORE_USER_SCOPE}>
+          {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
+            <StoreMcpsSection active={!form.locked} disabled={disabled} />
+          )}
+          {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
+            <StoreSkillsSection active={!form.locked} disabled={disabled} />
+          )}
+          {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
+            <StoreSharingSection active={!form.locked} disabled={disabled} />
+          )}
+        </TabsContent>
+
+        {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
+          <TabsContent value={STORE_MCPS_SECTION.id}>
+            <StoreMcpsSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+        {canSeeStoreSection(STORE_SERVICES_SECTION, me) && (
+          <>
+            <TabsContent value={STORE_SYSTEM_SCOPE}>
+              <StoreServicesSection active={!form.locked} disabled={disabled} />
+            </TabsContent>
+            <TabsContent value={STORE_SERVICES_SECTION.id}>
+              <StoreServicesSection active={!form.locked} disabled={disabled} />
+            </TabsContent>
+          </>
+        )}
+        {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
+          <TabsContent value={STORE_SKILLS_SECTION.id}>
+            <StoreSkillsSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+        {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
+          <TabsContent value={STORE_SHARING_SECTION.id}>
+            <StoreSharingSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+      </Tabs>
 
       <BoxApps active={!form.locked} disabled={disabled} />
     </>

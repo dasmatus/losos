@@ -1,22 +1,11 @@
 /* The app-store backend, typed, in the style of lib/api.ts.
  *
  * Every route speaks JSON under /api/store/. All calls go through ONE
- * transport boundary, `storeTransport`, below.
- *
- * ═══ FIXTURE BOUNDARY ═══
- * There is no backend for /api/store/* yet. `storeTransport` answers from
- * admin-ui/app/src/store/fixtures.ts. A later phase swaps the body of that
- * one function for real HTTP in the style of lib/api.ts's `call<T>`:
- *
- *   const response = await fetch(apiPath(request.path), { ... });
- *   ...
- *   return (await response.json()) as T;
- *
- * Nothing else in this file changes when that happens. ═══
+ * transport boundary, `storeTransport`, below, which uses lososd's same-origin
+ * API, bearer-token handling and route relay as the rest of the admin pages.
  */
 
-import type { RequestOptions } from "@/lib/api";
-import { answerFixtureRequest } from "./fixtures";
+import { ApiError, apiPath, dropToken, getToken, type RequestOptions } from "@/lib/api";
 import type {
   StoreInstallRequest,
   StoreInstalled,
@@ -30,10 +19,46 @@ import type {
 
 // ── The one transport boundary ─────────────────────────────────────────────
 
-async function storeTransport<T>(request: StoreTransportRequest, _options: RequestOptions = {}): Promise<T> {
-  // ─── FIXTURE BOUNDARY (replace with real HTTP; see the header) ───
-  return answerFixtureRequest(request) as T;
-  // ─────────────────────────────────────────────────────────────────
+async function storeTransport<T>(request: StoreTransportRequest, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (request.body !== undefined) headers["Content-Type"] = "application/json";
+  const bearer = options.token ?? getToken();
+  if (bearer !== null) headers["Authorization"] = `Bearer ${bearer}`;
+
+  const init: RequestInit = { method: request.method, headers, cache: "no-store" };
+  if (request.body !== undefined) init.body = JSON.stringify(request.body);
+  if (options.signal !== undefined) init.signal = options.signal;
+
+  const response = await fetch(apiPath(request.path), init);
+
+  if (response.status === 401) {
+    if (options.token === undefined) dropToken();
+    throw new ApiError(401, "unauthorized");
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, await storeErrorMessage(response));
+  }
+
+  const body: T = await response.json();
+  return body;
+}
+
+async function storeErrorMessage(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      typeof body.error === "string" &&
+      body.error.length > 0
+    ) {
+      return body.error;
+    }
+  } catch {
+    /* lososd restarting mid-rebuild answers through nginx, not as JSON */
+  }
+  return `HTTP ${response.status}`;
 }
 
 // ── Routes ─────────────────────────────────────────────────────────────────
