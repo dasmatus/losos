@@ -389,7 +389,12 @@ await check('s on the row in focus, with no issue open, opens the status menu fo
 });
 
 await check('a card dragged to another column changes its status', async () => {
-  const { page, m, settle } = await open('/issues/p/BT?layout=board');
+  // Wide enough to see the column the card is dropped on. At 1280 px the
+  // shell's sidebar and Git's own nav leave the board 684 px, and "In
+  // Progress" ends at 1425 px, past the window: Playwright's dragTo then
+  // scrolls the board (by 204 px, measured) after the mouse is down, the
+  // card slides from under the pointer, and Chromium never starts the drag.
+  const { page, m, settle } = await open('/issues/p/BT?layout=board', { viewport: { width: 1600, height: 900 } });
   const card = page.locator('[data-card][data-issue-key="BT-3"]');
   await card.waitFor();
   await card.dragTo(page.locator('[data-column="In Progress"]'));
