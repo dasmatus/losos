@@ -8,8 +8,8 @@
 
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, PlusSignIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +20,7 @@ import { deleteUserApp, getUserApps, type UserAppSummary, type UserAppsResponse 
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "@/screens/settings/rows";
+import { Alert as AlertIcon, Plus, Sparkles } from "@keyline-icons/react";
 
 type Listed = { state: "loading" } | { state: "failed" } | { state: "ready"; list: UserAppsResponse };
 
@@ -57,7 +58,7 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
           onClick={() => navigate("/apps/new")}
           data-testid="your-apps-make"
         >
-          <HugeiconsIcon icon={PlusSignIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("userApps.make")}
         </Button>
       </div>
@@ -65,7 +66,7 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
         <Empty className="bg-surface" data-testid="your-apps-empty">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={SparklesIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Sparkles} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("userApps.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("userApps.empty")}</EmptyDescription>
@@ -82,7 +83,7 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
           {listed.state === "failed" && (
             <StackRow last>
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>
                   <p>{t("userApps.listFailed")}</p>
                   <Button

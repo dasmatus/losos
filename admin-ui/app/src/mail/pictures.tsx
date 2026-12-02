@@ -1,9 +1,10 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { mailHtmlUrl, type MailAddress } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { trustSender, usePictureSettings, useRevealed, useSenderShown } from "@/lib/pictures";
+import { EyeOff } from "@keyline-icons/react";
 
 /* A message's HTML, with its pictures held back until the person shows
  * them. lososd serves the frame with `img-src 'none'` unless the page asks
@@ -24,7 +25,7 @@ export function MailHtml({ id, from, title, own }: { id: string; from: MailAddre
           data-mail-pictures-hidden
           className="mx-5 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line bg-sunk px-3 py-2 text-[13px]"
         >
-          <HugeiconsIcon icon={ViewOffSlashIcon} className="size-4 shrink-0 text-muted" aria-hidden />
+          <KeylineIcon icon={EyeOff} className="size-4 shrink-0 text-muted" aria-hidden />
           <span className="min-w-0 flex-1 text-muted">{t("pictures.mail.hidden")}</span>
           <Button variant="secondary" size="xs" onClick={reveal}>
             {t("pictures.mail.show")}

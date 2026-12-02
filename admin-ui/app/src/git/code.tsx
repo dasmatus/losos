@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, File01Icon, Folder01Icon, GitPullRequestIcon, Link01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
@@ -22,6 +22,7 @@ import { Markdown } from "./markdown";
 import { BranchPicker, ErrorAlert, Loading, NotFound, RepoHeader } from "./parts";
 import { notFound, useLoad, useRepo } from "./store";
 import { gp, GIT_BASE } from "./paths";
+import { ArrowRight, File as FileIcon, Folder, GitPullRequest, Link as LinkIcon } from "@keyline-icons/react";
 
 /* A repository's code at a branch: a folder's entries and its README, or
  * one file with its line numbers. The branch rides in `?ref=`, so a branch
@@ -82,7 +83,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
               </Link>
               {parts.map((part, i) => (
                 <React.Fragment key={i}>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
+                  <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
                   {i === parts.length - 1 ? (
                     <span className="font-medium text-ink">{part}</span>
                   ) : (
@@ -100,7 +101,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
                 className="ml-auto"
                 onClick={() => navigate(gp(`${base}/compare?base=${encodeURIComponent(repo.default_branch)}&head=${encodeURIComponent(ref)}`))}
               >
-                <HugeiconsIcon icon={GitPullRequestIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={GitPullRequest} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("git.code.openPull")}
               </Button>
             )}
@@ -144,12 +145,12 @@ function Entries({ dir, link }: { dir: Dir; link: (path: string, dir: boolean) =
       <TableBody>
         {sorted.map((e) => {
           const isDir = e.type === "dir";
-          const icon = isDir ? Folder01Icon : e.type === "symlink" ? Link01Icon : File01Icon;
+          const icon = isDir ? Folder : e.type === "symlink" ? LinkIcon : FileIcon;
           return (
             <TableRow key={e.path}>
               <TableCell>
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" className={isDir ? "text-accent" : "text-muted"} aria-hidden="true" />
+                  <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" className={isDir ? "text-accent" : "text-muted"} aria-hidden="true" />
                   {e.type === "submodule" ? (
                     <span className="truncate text-muted">{e.name}</span>
                   ) : (

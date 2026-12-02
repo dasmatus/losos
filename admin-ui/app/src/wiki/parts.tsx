@@ -3,8 +3,8 @@
  * published site at /wiki/<owner>/<space>/ (./site.tsx) only reads it. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, File01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -17,6 +17,7 @@ import { git, GitError, type WikiPage } from "@/git/api";
 import { when, whenFull } from "@/git/format";
 import { Markdown } from "@/git/markdown";
 import { pageHref, pageTree, wikiLinks, wikiName, type PageNode } from "./links";
+import { ArrowRight, File, Folder } from "@keyline-icons/react";
 
 /** Clicks on links below `base` move inside the page instead of loading
  *  a new one. */
@@ -96,8 +97,8 @@ function TreeNode({
             // A CSSOM write, which the admin CSP allows.
             style={{ marginInlineStart: `${depth * 0.875}rem` }}
           >
-            <HugeiconsIcon
-              icon={ArrowRight01Icon}
+            <KeylineIcon
+              icon={ArrowRight}
               size={13}
               strokeWidth={1.5}
               color="currentColor"
@@ -124,12 +125,12 @@ function TreeNode({
             )}
             data-page={node.name}
           >
-            <HugeiconsIcon icon={File01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+            <KeylineIcon icon={File} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
             <span className="truncate">{node.title}</span>
           </a>
         ) : (
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-1 text-[13px] text-muted">
-            <HugeiconsIcon icon={Folder01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+            <KeylineIcon icon={Folder} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
             <span className="truncate">{node.title}</span>
           </span>
         )}

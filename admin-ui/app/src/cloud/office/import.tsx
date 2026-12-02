@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, FileImportIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n-react";
 import { htmlToMdx } from "./html-to-mdx";
 import { loadMdx, parseMdx } from "@/mdx/wasm";
 import { OfficeFailure, type OpenImport, type OpenResponse } from "./api";
+import { ArrowLeft, FileArrowDown } from "@keyline-icons/react";
 
 interface PreparedOffice {
   html?: string;
@@ -133,7 +134,7 @@ export function LegacyImportView({
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span>{t("office.back")}</span>
         </Button>
       </header>
@@ -152,7 +153,7 @@ export function LegacyImportView({
         {state.kind === "ready" && state.info.kind === "import" && (
           <Card className="max-w-lg p-6">
             <div className="flex items-start gap-3">
-              <HugeiconsIcon icon={FileImportIcon} size={22} strokeWidth={1.5} className="mt-0.5 text-muted" aria-hidden="true" />
+              <KeylineIcon icon={FileArrowDown} size={22} strokeWidth={1.5} className="mt-0.5 text-muted" aria-hidden="true" />
               <div>
                 <h2 className="font-medium">{state.info.name}</h2>
                 <p className="mt-1 text-sm text-muted">

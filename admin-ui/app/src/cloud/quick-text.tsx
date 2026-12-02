@@ -16,22 +16,7 @@
 import * as React from "react";
 import { Compartment, EditorSelection, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import {
-  AtIcon,
-  Copy01Icon,
-  File02Icon,
-  Folder01Icon,
-  TaskDone01Icon,
-  HighlighterIcon,
-  Link01Icon,
-  Link04Icon,
-  Note01Icon,
-  SourceCodeIcon,
-  TextBoldIcon,
-  TextItalicIcon,
-  TextStrikethroughIcon,
-  UserIcon,
-} from "@hugeicons/core-free-icons";
+
 import { insideQuickActions, QuickActions } from "@/components/quick-actions";
 import { toast } from "@/components/ui/toast";
 import { copyText } from "@/lib/context-menu";
@@ -41,6 +26,7 @@ import { quickActionsFor, type QuickSection, type QuickSubjects } from "@/lib/qu
 import type { Vault } from "@/notes/vault";
 import { linkName } from "./notes/editing";
 import { activeAt, run, type Action, type Words } from "./office/markdown/format";
+import { At, Bold, CircleCheck, Code, Copy, File, Folder, Highlighter, Italic, Link, StickyNote, Strikethrough, User } from "@keyline-icons/react";
 
 type App = QuickSubjects["text.selection"]["app"];
 
@@ -137,12 +123,12 @@ function locate(view: EditorView, from: number, to: number, text: string): { fro
   return best < 0 ? null : { from: best, to: best + text.length };
 }
 
-const FORMATS: ReadonlyArray<readonly [Action, typeof TextBoldIcon, "office.tool.bold" | "office.tool.italic" | "office.tool.strikethrough" | "office.md.highlight" | "office.md.code", readonly string[] | undefined]> = [
-  ["bold", TextBoldIcon, "office.tool.bold", ["Mod", "B"]],
-  ["italic", TextItalicIcon, "office.tool.italic", ["Mod", "I"]],
-  ["strike", TextStrikethroughIcon, "office.tool.strikethrough", ["Mod", "Shift", "X"]],
-  ["highlight", HighlighterIcon, "office.md.highlight", ["Mod", "Shift", "H"]],
-  ["code", SourceCodeIcon, "office.md.code", ["Mod", "E"]],
+const FORMATS: ReadonlyArray<readonly [Action, typeof Bold, "office.tool.bold" | "office.tool.italic" | "office.tool.strikethrough" | "office.md.highlight" | "office.md.code", readonly string[] | undefined]> = [
+  ["bold", Bold, "office.tool.bold", ["Mod", "B"]],
+  ["italic", Italic, "office.tool.italic", ["Mod", "I"]],
+  ["strike", Strikethrough, "office.tool.strikethrough", ["Mod", "Shift", "X"]],
+  ["highlight", Highlighter, "office.md.highlight", ["Mod", "Shift", "H"]],
+  ["code", Code, "office.md.code", ["Mod", "E"]],
 ];
 
 export function EditorQuickActions({
@@ -264,7 +250,7 @@ export function EditorQuickActions({
         kind: "prompt",
         id: "link",
         label: t("quick.link"),
-        icon: Link01Icon,
+        icon: Link,
         placeholder: t("quick.link.placeholder"),
         hidden: !editing,
         onSubmit: (value) => replace(`[${text}](${linkTarget(value)})`),
@@ -273,7 +259,7 @@ export function EditorQuickActions({
         kind: "prompt",
         id: "wikilink",
         label: t("quick.note"),
-        icon: Link04Icon,
+        icon: Link,
         placeholder: t("quick.note.placeholder"),
         initial: text.trim().split("\n")[0]?.slice(0, 80),
         hidden: !editing || vault === undefined,
@@ -286,7 +272,7 @@ export function EditorQuickActions({
             .filter(({ name, n }) => needle === "" || name.toLocaleLowerCase().includes(needle) || n.aliases.some((a) => a.toLocaleLowerCase().includes(needle)))
             .sort((x, y) => Number(!x.name.toLocaleLowerCase().startsWith(needle)) - Number(!y.name.toLocaleLowerCase().startsWith(needle)))
             .slice(0, 6)
-            .map(({ n, name }) => ({ id: n.path, label: name, detail: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : "", icon: Note01Icon }));
+            .map(({ n, name }) => ({ id: n.path, label: name, detail: n.path.includes("/") ? n.path.slice(0, n.path.lastIndexOf("/")) : "", icon: StickyNote }));
         },
         onSubmit: (value) => {
           const target = value.replace(/[[\]|]/g, "").trim();
@@ -299,13 +285,13 @@ export function EditorQuickActions({
         kind: "prompt",
         id: "mention",
         label: t("quick.mention"),
-        icon: AtIcon,
+        icon: At,
         placeholder: t("quick.mention.placeholder"),
         hidden: !editing,
         suggest: async (q, signal) => {
           const list = await searchMentions(q, signal);
           picks.current = new Map(list.map((m) => [m.id, m]));
-          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? UserIcon : m.kind === "issue" ? TaskDone01Icon : m.dir ? Folder01Icon : File02Icon }));
+          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.dir ? Folder : File }));
         },
         onSubmit: (_value, picked) => {
           const m = picked === undefined ? undefined : picks.current.get(picked.id);
@@ -319,7 +305,7 @@ export function EditorQuickActions({
       {
         id: "copy",
         label: t("quick.copy"),
-        icon: Copy01Icon,
+        icon: Copy,
         keys: ["Mod", "C"],
         onSelect: () => void copied(text, t("menu.copied"), t("menu.copyFailed")),
       },
@@ -411,14 +397,14 @@ export function ReaderQuickActions({
       {
         id: "copy",
         label: t("quick.copy"),
-        icon: Copy01Icon,
+        icon: Copy,
         keys: ["Mod", "C"],
         onSelect: () => void copied(text, t("menu.copied"), t("menu.copyFailed")),
       },
       {
         id: "copy-link",
         label: t("quick.copyLink"),
-        icon: Link01Icon,
+        icon: Link,
         hidden: heading === null || sectionHref === undefined,
         onSelect: () => heading !== null && void copied(new URL(sectionHref!(heading), location.href).href, t("quick.linkCopied"), t("menu.copyFailed")),
       },

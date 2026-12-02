@@ -7,21 +7,15 @@
  */
 
 import type * as React from "react";
-import type { IconSvgElement } from "@hugeicons/react";
-import {
-  Calendar03Icon,
-  ChartLineData01Icon,
-  HardDriveIcon,
-  LayoutGridIcon,
-  Share08Icon,
-  Timer02Icon,
-} from "@hugeicons/core-free-icons";
+import type { IconComponent } from "@/lib/icon";
+
 import type { MessageKey } from "@/lib/i18n";
 import type { BuiltinId } from "@/lib/widgets";
 import { paneHref } from "@/lib/routes";
 import { BoxStatisticsSummary } from "@/statistics/box-summary";
 import { appsWidget, diskWidget, meshWidget, rebuildsWidget, uptimeWidget } from "./builtin";
 import type { WidgetFn, WidgetKind } from "./types";
+import { Calendar, ChartLine, Grid2x2, HardDrive, Share, Timer } from "@keyline-icons/react";
 
 /** How wide a tile sits on the board. A heatmap is 53 columns of squares and
  *  is unreadable in half a card; everything else pairs up. */
@@ -34,7 +28,7 @@ export interface CatalogueEntry {
    *  Callers translate with t() while rendering. */
   readonly name: MessageKey;
   readonly blurb: MessageKey;
-  readonly icon: IconSvgElement;
+  readonly icon: IconComponent;
   /** A widget that runs in the sandbox and returns a result to draw. */
   readonly run?: WidgetFn;
   /** Or a built-in drawn by a component of its own, which fetches for
@@ -69,7 +63,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "uptime",
     name: "widgets.catalogue.uptime.name",
     blurb: "widgets.catalogue.uptime.blurb",
-    icon: Calendar03Icon,
+    icon: Calendar,
     run: uptimeWidget,
     span: "full",
     refreshMs: 300_000,
@@ -78,7 +72,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "disk",
     name: "widgets.catalogue.disk.name",
     blurb: "widgets.catalogue.disk.blurb",
-    icon: HardDriveIcon,
+    icon: HardDrive,
     run: diskWidget,
     span: "half",
     refreshMs: 60_000,
@@ -87,7 +81,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "mesh",
     name: "widgets.catalogue.mesh.name",
     blurb: "widgets.catalogue.mesh.blurb",
-    icon: Share08Icon,
+    icon: Share,
     run: meshWidget,
     span: "half",
     refreshMs: 60_000,
@@ -96,7 +90,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "apps",
     name: "widgets.catalogue.apps.name",
     blurb: "widgets.catalogue.apps.blurb",
-    icon: LayoutGridIcon,
+    icon: Grid2x2,
     run: appsWidget,
     span: "half",
     refreshMs: 60_000,
@@ -105,7 +99,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "rebuilds",
     name: "widgets.catalogue.rebuilds.name",
     blurb: "widgets.catalogue.rebuilds.blurb",
-    icon: Timer02Icon,
+    icon: Timer,
     run: rebuildsWidget,
     span: "half",
     refreshMs: 15_000,
@@ -114,7 +108,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     id: "statistics",
     name: "widgets.catalogue.statistics.name",
     blurb: "widgets.catalogue.statistics.blurb",
-    icon: ChartLineData01Icon,
+    icon: ChartLine,
     view: {
       Body: BoxStatisticsSummary,
       to: paneHref("statistics"),

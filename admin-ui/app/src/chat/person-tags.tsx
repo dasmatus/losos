@@ -6,8 +6,8 @@
  * is added to the book with the tag. Only the owner of the book sees it. */
 
 import * as React from "react";
-import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+
+import { KeylineIcon } from "@/lib/icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { getContact, saveContact, setContactTags, type Contact } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { Plus, X } from "@keyline-icons/react";
 
 /** Someone a chat picker offers, and their contact when they have one. */
 export interface TagPerson {
@@ -123,7 +124,7 @@ export function TagPersonDialog({
                       className="rounded-full p-0.5 text-muted hover:bg-sunk hover:text-ink"
                       onClick={() => setTags((current) => current.filter((existing) => existing !== tag))}
                     >
-                      <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} aria-hidden="true" />
+                      <KeylineIcon icon={X} size={12} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   </Badge>
                 ))}
@@ -146,7 +147,7 @@ export function TagPersonDialog({
                 className="min-w-0 flex-1"
               />
               <Button type="button" variant="secondary" onClick={add} disabled={text.trim() === ""}>
-                <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} aria-hidden="true" />
+                <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} aria-hidden="true" />
                 {t("chat.tags.add")}
               </Button>
             </div>

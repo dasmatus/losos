@@ -1,16 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowTurnBackwardIcon,
-  CloudUploadIcon,
-  TaskAdd01Icon,
-  Comment01Icon,
-  Copy01Icon,
-  Delete02Icon,
-  Flag02Icon,
-  PencilEdit01Icon,
-  SmileIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import {
   ClientEvent,
   Direction,
@@ -41,6 +31,7 @@ import { carriesFile, fileNameOf, infoOf, MessageBody, sourceOf } from "./messag
 import { buildItems, continues, type Item, type Message, memberName, plainBody, shownName, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
 import { canMakeIssue, issueTitleFrom, newIssueHref, quotedFrom } from "@/lib/intents";
+import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, Flag, MessageSquare, Pen } from "@keyline-icons/react";
 
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "👀"] as const;
 
@@ -255,11 +246,11 @@ function messageMenu(
       label: t("chat.message.menu", { name: sender }),
       sections: [
         [
-          { id: "reply", label: t("chat.message.reply"), icon: ArrowTurnBackwardIcon, onSelect: () => actions.onReply(ev) },
+          { id: "reply", label: t("chat.message.reply"), icon: CornerDownLeft, onSelect: () => actions.onReply(ev) },
           {
             id: "thread",
             label: t("chat.thread.reply"),
-            icon: Comment01Icon,
+            icon: MessageSquare,
             hidden: actions.onThread === null,
             onSelect: () => actions.onThread?.(ev.getId() ?? ""),
           },
@@ -267,26 +258,26 @@ function messageMenu(
             kind: "submenu",
             id: "react",
             label: t("chat.reaction.add"),
-            icon: SmileIcon,
+            icon: FaceSmile,
             items: QUICK_REACTIONS.map((key) => ({ id: `react-${key}`, label: key, onSelect: () => react(key) })),
           },
-          { id: "copy", label: t("menu.copy"), icon: Copy01Icon, hidden: text === "", onSelect: () => void copied() },
-          { id: "save", label: t("together.save.action"), icon: CloudUploadIcon, hidden: !file, onSelect: () => save(t) },
+          { id: "copy", label: t("menu.copy"), icon: Copy, hidden: text === "", onSelect: () => void copied() },
+          { id: "save", label: t("together.save.action"), icon: CloudUpload, hidden: !file, onSelect: () => save(t) },
           {
             id: "make-issue",
             label: t("together.issue.make"),
-            icon: TaskAdd01Icon,
+            icon: CirclePlus,
             hidden: text === "" || !canMakeIssue(),
             onSelect: () =>
               window.open(newIssueHref({ title: issueTitleFrom(text), body: quotedFrom(text, t("together.issue.fromChat", { name: sender })) }), "_blank", "noopener"),
           },
         ],
         [
-          { id: "edit", label: t("chat.message.edit"), icon: PencilEdit01Icon, hidden: !(mine && isText), onSelect: () => actions.onEdit(ev) },
+          { id: "edit", label: t("chat.message.edit"), icon: Pen, hidden: !(mine && isText), onSelect: () => actions.onEdit(ev) },
           {
             id: "delete",
             label: t("chat.message.delete"),
-            icon: Delete02Icon,
+            icon: Delete,
             danger: true,
             hidden: !canRedact,
             onSelect: () => remove(t("chat.message.deleteConfirm")),
@@ -294,7 +285,7 @@ function messageMenu(
           {
             id: "report",
             label: t("report.action"),
-            icon: Flag02Icon,
+            icon: Flag,
             hidden: mine,
             onSelect: () => openReport({ app: "chat", about: boxName(ev.getSender() ?? "", moves.me), ref: `${ev.getRoomId() ?? ""}/${ev.getId() ?? ""}` }),
           },
@@ -313,7 +304,7 @@ function Toolbar({ moves, actions }: { moves: ReturnType<typeof useMoves>; actio
       className="absolute -top-4 right-3 z-10 hidden items-center gap-0.5 rounded-control border border-line bg-surface p-0.5 shadow-card group-hover:flex group-focus-within:flex"
     >
       <Button variant="ghost" size="icon-sm" aria-label={t("chat.message.reply")} title={t("chat.message.reply")} onClick={() => actions.onReply(ev)}>
-        <HugeiconsIcon icon={ArrowTurnBackwardIcon} className="size-4" />
+        <KeylineIcon icon={CornerDownLeft} className="size-4" />
       </Button>
       {actions.onThread !== null && (
         <Button
@@ -323,12 +314,12 @@ function Toolbar({ moves, actions }: { moves: ReturnType<typeof useMoves>; actio
           title={t("chat.thread.reply")}
           onClick={() => actions.onThread?.(ev.getId() ?? "")}
         >
-          <HugeiconsIcon icon={Comment01Icon} className="size-4" />
+          <KeylineIcon icon={MessageSquare} className="size-4" />
         </Button>
       )}
       {mine && isText && (
         <Button variant="ghost" size="icon-sm" aria-label={t("chat.message.edit")} title={t("chat.message.edit")} onClick={() => actions.onEdit(ev)}>
-          <HugeiconsIcon icon={PencilEdit01Icon} className="size-4" />
+          <KeylineIcon icon={Pen} className="size-4" />
         </Button>
       )}
       {canRedact && (
@@ -340,7 +331,7 @@ function Toolbar({ moves, actions }: { moves: ReturnType<typeof useMoves>; actio
           title={t("chat.message.delete")}
           onClick={() => remove(t("chat.message.deleteConfirm"))}
         >
-          <HugeiconsIcon icon={Delete02Icon} className="size-4" />
+          <KeylineIcon icon={Delete} className="size-4" />
         </Button>
       )}
     </div>
@@ -410,7 +401,7 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
             onClick={() => actions.onThread?.(ev.getId() ?? "")}
             className="mt-1 inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-1 text-[12.5px] text-accent hover:bg-accent-wash"
           >
-            <HugeiconsIcon icon={Comment01Icon} className="size-3.5" />
+            <KeylineIcon icon={MessageSquare} className="size-3.5" />
             {t("chat.thread.replies", { count: item.thread.count })}
           </button>
         )}

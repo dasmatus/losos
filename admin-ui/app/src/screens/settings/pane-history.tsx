@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { nixUnquote } from "@/lib/option-value";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { SelectRow, slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
+import { Alert as AlertIcon } from "@keyline-icons/react";
 
 /* The configuration repository: where it is on LosOS Git, how the last sync
  * went, and the commits lososd made.
@@ -106,7 +107,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
     return (
       <>
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert02Icon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>{t("history.loadError", { message: error })}</AlertDescription>
         </Alert>
         <div className="mt-3">

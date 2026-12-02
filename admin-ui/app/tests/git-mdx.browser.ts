@@ -259,7 +259,7 @@ await check('Git Markdown renders fences as CodeBlock, suggestions, safe tables,
   const copyButton = codeBlock.locator('[data-slot="code-block-copy-button"]');
   assert.equal(await copyButton.count(), 1);
   // An sm CodeBlock keeps the icon-xs hit target (24px, no padding) and scales
-  // the icon down to the sm token (14px), not the 24px Hugeicons default.
+  // the icon down to the sm token (14px), not the 24px icon default.
   const copySize = await copyButton.evaluate((el) => {
     const button = getComputedStyle(el);
     const icon = el.querySelector('svg');

@@ -9,8 +9,8 @@
  * (sharedApp("calendar")): the answer is kept in LosOS Cloud. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, Calendar03Icon, CheckmarkCircle02Icon, Video01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import {
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { whenText } from "./event";
+import { Alert as AlertIcon, Calendar, CircleCheck, Video } from "@keyline-icons/react";
 
 /** Whether a message's attachment is a calendar file. */
 export function isCalendarFile(a: MailAttachment): boolean {
@@ -106,7 +107,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
   if (problem !== null && invite === null) {
     return (
       <Alert variant="crit" role="alert" className="mx-5 mb-3">
-        <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertDescription>{t("calendar.invite.failed", { detail: problem })}</AlertDescription>
       </Alert>
     );
@@ -132,7 +133,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
     >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-card bg-accent-wash text-accent">
-          <HugeiconsIcon icon={Calendar03Icon} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Calendar} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[12px] text-muted">
@@ -152,7 +153,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
       </div>
       {replier !== undefined && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} strokeWidth={1.5} className="text-ok" aria-hidden="true" />
+          <KeylineIcon icon={CircleCheck} size={16} strokeWidth={1.5} className="text-ok" aria-hidden="true" />
           <span>
             {t(`calendar.invite.answered.${replier.status === "ACCEPTED" || replier.status === "TENTATIVE" || replier.status === "DECLINED" ? replier.status : "ACCEPTED"}`, {
               name: replier.name || replier.email,
@@ -179,7 +180,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
           ))}
           {invite.stored !== undefined && (
             <Button size="sm" variant="ghost" onClick={() => window.location.assign(`/calendar?event=${encodeURIComponent(invite.stored?.id ?? "")}`)}>
-              {invite.stored.call === "video" && <HugeiconsIcon icon={Video01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
+              {invite.stored.call === "video" && <KeylineIcon icon={Video} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
               {t("calendar.invite.open")}
             </Button>
           )}
@@ -187,7 +188,7 @@ export function InviteCard({ attachment, address, subject }: { attachment: MailA
       )}
       {problem !== null && (
         <Alert variant="crit" role="alert">
-          <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       )}

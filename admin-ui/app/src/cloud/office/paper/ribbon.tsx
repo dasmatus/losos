@@ -8,39 +8,8 @@
 import * as React from "react";
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowDown01Icon,
-  ArrowUp01Icon,
-  CheckListIcon,
-  CodeSquareIcon,
-  Copy01Icon,
-  Delete02Icon,
-  File01Icon,
-  HighlighterIcon,
-  KeyboardIcon,
-  LeftToRightBlockQuoteIcon,
-  LeftToRightListBulletIcon,
-  LeftToRightListNumberIcon,
-  Link01Icon,
-  PlayIcon,
-  PrinterIcon,
-  RedoIcon,
-  Search01Icon,
-  SourceCodeIcon,
-  TextBoldIcon,
-  TextIndentLessIcon,
-  TextIndentMoreIcon,
-  TextItalicIcon,
-  TextStrikethroughIcon,
-  TextSubscriptIcon,
-  TextSuperscriptIcon,
-  TextUnderlineIcon,
-  UndoIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -86,34 +55,35 @@ import {
 import type { Command } from "prosemirror-state";
 import type { Kind } from "./new";
 import { STEP } from "./sync";
+import { ArrowDown, ArrowUp, Bold, Code, Copy, Delete, File, Highlighter, Italic, Keyboard, Link, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, Maximize, Minimize, Play, Plus, Printer, Quote, Redo, Search, SquareCode, Strikethrough, Subscript, Superscript, Underline, Undo } from "@keyline-icons/react";
 
 export type { Kind };
 export type RibbonTab = "home" | "insert" | "format" | "view";
 
 interface MarkTool {
   mark: MarkName;
-  icon: IconSvgElement;
+  icon: IconComponent;
   label: MessageKey;
   keys?: string;
 }
 
 const MARKS: MarkTool[] = [
-  { mark: "strong", icon: TextBoldIcon, label: "office.tool.bold", keys: "Ctrl B" },
-  { mark: "em", icon: TextItalicIcon, label: "office.tool.italic", keys: "Ctrl I" },
-  { mark: "underline", icon: TextUnderlineIcon, label: "paper.underline", keys: "Ctrl U" },
-  { mark: "strike", icon: TextStrikethroughIcon, label: "office.tool.strikethrough", keys: "Ctrl Shift X" },
-  { mark: "sub", icon: TextSubscriptIcon, label: "office.md.sub" },
-  { mark: "sup", icon: TextSuperscriptIcon, label: "office.md.sup" },
-  { mark: "highlight", icon: HighlighterIcon, label: "office.md.highlight", keys: "Ctrl Shift H" },
-  { mark: "code", icon: SourceCodeIcon, label: "office.md.code", keys: "Ctrl E" },
-  { mark: "kbd", icon: KeyboardIcon, label: "office.md.kbd" },
-  { mark: "small", icon: TextBoldIcon, label: "paper.small" },
+  { mark: "strong", icon: Bold, label: "office.tool.bold", keys: "Ctrl B" },
+  { mark: "em", icon: Italic, label: "office.tool.italic", keys: "Ctrl I" },
+  { mark: "underline", icon: Underline, label: "paper.underline", keys: "Ctrl U" },
+  { mark: "strike", icon: Strikethrough, label: "office.tool.strikethrough", keys: "Ctrl Shift X" },
+  { mark: "sub", icon: Subscript, label: "office.md.sub" },
+  { mark: "sup", icon: Superscript, label: "office.md.sup" },
+  { mark: "highlight", icon: Highlighter, label: "office.md.highlight", keys: "Ctrl Shift H" },
+  { mark: "code", icon: Code, label: "office.md.code", keys: "Ctrl E" },
+  { mark: "kbd", icon: Keyboard, label: "office.md.kbd" },
+  { mark: "small", icon: Bold, label: "paper.small" },
 ];
 
-const LISTS: { kind: ListKind; icon: IconSvgElement; label: MessageKey }[] = [
-  { kind: "bullets", icon: LeftToRightListBulletIcon, label: "office.tool.bullets" },
-  { kind: "numbers", icon: LeftToRightListNumberIcon, label: "office.tool.numbering" },
-  { kind: "tasks", icon: CheckListIcon, label: "office.md.tasks" },
+const LISTS: { kind: ListKind; icon: IconComponent; label: MessageKey }[] = [
+  { kind: "bullets", icon: List, label: "office.tool.bullets" },
+  { kind: "numbers", icon: ListOrdered, label: "office.tool.numbering" },
+  { kind: "tasks", icon: ListChecks, label: "office.md.tasks" },
 ];
 
 const STYLES: ReadonlyArray<readonly [number, MessageKey]> = [
@@ -191,7 +161,7 @@ export function Ribbon({
   };
   const can = (cmd: Command) => state !== null && cmd(state);
 
-  const icon = (key: string, label: string, image: IconSvgElement, onClick: () => void, pressed?: boolean, keys?: string, enabled = true) => (
+  const icon = (key: string, label: string, image: IconComponent, onClick: () => void, pressed?: boolean, keys?: string, enabled = true) => (
     <Tooltip key={key}>
       <TooltipTrigger
         render={
@@ -210,7 +180,7 @@ export function Ribbon({
           />
         }
       >
-        <HugeiconsIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
@@ -282,15 +252,15 @@ export function Ribbon({
 
   const home = (
     <>
-      {icon("undo", t("office.tool.undo"), UndoIcon, undo, undefined, "Ctrl Z")}
-      {icon("redo", t("office.tool.redo"), RedoIcon, redo, undefined, "Ctrl Y")}
+      {icon("undo", t("office.tool.undo"), Undo, undo, undefined, "Ctrl Z")}
+      {icon("redo", t("office.tool.redo"), Redo, redo, undefined, "Ctrl Y")}
       <Rule />
-      {icon("find", t("paper.find.title"), Search01Icon, () => onFind(), undefined, "Ctrl F")}
+      {icon("find", t("paper.find.title"), Search, () => onFind(), undefined, "Ctrl F")}
       <Rule />
       {kind === "slides" && (
         <>
           <Button variant="ghost" size="sm" disabled={off} onMouseDown={(e) => e.preventDefault()} onClick={() => run(insertSlide())} data-action="slide">
-            <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("office.tool.newSlide")}
           </Button>
           <Rule />
@@ -302,25 +272,25 @@ export function Ribbon({
       {icon(
         "link",
         t("office.tool.link"),
-        Link01Icon,
+        Link,
         () => run(applyMark(marks["link"]!.create({ href: "https://" }), "https://")),
         state !== null && markActive(state, "link"),
         "Ctrl K",
       )}
       <Rule />
       {listButtons}
-      {icon("outdent", t("paper.outdent"), TextIndentLessIcon, () => run(outdent), undefined, "Shift Tab", can(outdent))}
-      {icon("indent", t("paper.indent"), TextIndentMoreIcon, () => run(indent), undefined, "Tab", can(indent))}
-      {icon("quote", t("office.md.quote"), LeftToRightBlockQuoteIcon, () => run(toggleQuote), state !== null && quoteActive(state))}
-      {icon("codeBlock", t("office.md.codeBlock"), CodeSquareIcon, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
+      {icon("outdent", t("paper.outdent"), ListIndentDecrease, () => run(outdent), undefined, "Shift Tab", can(outdent))}
+      {icon("indent", t("paper.indent"), ListIndentIncrease, () => run(indent), undefined, "Tab", can(indent))}
+      {icon("quote", t("office.md.quote"), Quote, () => run(toggleQuote), state !== null && quoteActive(state))}
+      {icon("codeBlock", t("office.md.codeBlock"), SquareCode, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
       <Rule />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="sm" disabled={off} data-testid="paper-insert" onMouseDown={(e) => e.preventDefault()} />}
         >
-          <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("paper.insert")}
-          <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowDown} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           className="max-h-[70dvh] overflow-y-auto"
@@ -346,7 +316,7 @@ export function Ribbon({
       </DropdownMenu>
       {kind === "paper" && (
         <Button variant="ghost" size="sm" disabled={off} onClick={onPageSetup} data-action="pageSetup">
-          <HugeiconsIcon icon={File01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={File} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
         </Button>
       )}
@@ -369,13 +339,13 @@ export function Ribbon({
       {styleSelect()}
       <Rule />
       {markButtons}
-      {icon("clearFormatting", t("paper.format.clear"), Delete02Icon, () => run(clearFormatting), undefined, undefined, !state || !state.selection.empty)}
+      {icon("clearFormatting", t("paper.format.clear"), Delete, () => run(clearFormatting), undefined, undefined, !state || !state.selection.empty)}
       <Rule />
       {listButtons}
-      {icon("outdent", t("paper.outdent"), TextIndentLessIcon, () => run(outdent), undefined, "Shift Tab", can(outdent))}
-      {icon("indent", t("paper.indent"), TextIndentMoreIcon, () => run(indent), undefined, "Tab", can(indent))}
-      {icon("quote", t("office.md.quote"), LeftToRightBlockQuoteIcon, () => run(toggleQuote), state !== null && quoteActive(state))}
-      {icon("codeBlock", t("office.md.codeBlock"), CodeSquareIcon, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
+      {icon("outdent", t("paper.outdent"), ListIndentDecrease, () => run(outdent), undefined, "Shift Tab", can(outdent))}
+      {icon("indent", t("paper.indent"), ListIndentIncrease, () => run(indent), undefined, "Tab", can(indent))}
+      {icon("quote", t("office.md.quote"), Quote, () => run(toggleQuote), state !== null && quoteActive(state))}
+      {icon("codeBlock", t("office.md.codeBlock"), SquareCode, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
       <Rule />
       {kind === "slides" ? (
         <NativeSelect
@@ -394,7 +364,7 @@ export function Ribbon({
         </NativeSelect>
       ) : (
         <Button variant="ghost" size="sm" disabled={off} onClick={onPageSetup} data-action="pageSetup">
-          <HugeiconsIcon icon={File01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={File} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
         </Button>
       )}
@@ -402,15 +372,15 @@ export function Ribbon({
         <>
           <Rule />
           <Button variant="ghost" size="sm" disabled={off || !can(duplicateSlide(slide))} onMouseDown={(e) => e.preventDefault()} onClick={() => view !== null && run(duplicateSlide(slide))} data-action="duplicateSlide">
-            <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("paper.slide.duplicate")}
           </Button>
           <Button variant="ghost" size="sm" disabled={off || !can(deleteSlide(slide))} onMouseDown={(e) => e.preventDefault()} onClick={() => view !== null && run(deleteSlide(slide))} data-action="deleteSlide">
-            <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("paper.slide.delete")}
           </Button>
-          {icon("moveSlideUp", t("paper.slide.moveUp"), ArrowUp01Icon, () => view !== null && run(moveSlide(slide, -1)), undefined, undefined, can(moveSlide(slide, -1)))}
-          {icon("moveSlideDown", t("paper.slide.moveDown"), ArrowDown01Icon, () => view !== null && run(moveSlide(slide, 1)), undefined, undefined, can(moveSlide(slide, 1)))}
+          {icon("moveSlideUp", t("paper.slide.moveUp"), ArrowUp, () => view !== null && run(moveSlide(slide, -1)), undefined, undefined, can(moveSlide(slide, -1)))}
+          {icon("moveSlideDown", t("paper.slide.moveDown"), ArrowDown, () => view !== null && run(moveSlide(slide, 1)), undefined, undefined, can(moveSlide(slide, 1)))}
         </>
       )}
     </>
@@ -418,18 +388,18 @@ export function Ribbon({
 
   const viewTab = (
     <>
-      {icon("zoomOut", t("office.zoomOut"), ZoomOutIcon, () => onZoom(Math.max(0.5, Math.round((zoom - 0.1) * 10) / 10)), undefined, undefined, zoom > 0.5)}
+      {icon("zoomOut", t("office.zoomOut"), Minimize, () => onZoom(Math.max(0.5, Math.round((zoom - 0.1) * 10) / 10)), undefined, undefined, zoom > 0.5)}
       <span className="min-w-12 text-center text-[13px] tabular-nums" data-testid="paper-zoom-value">
         {Math.round(zoom * 100)}%
       </span>
-      {icon("zoomIn", t("office.zoomIn"), ZoomInIcon, () => onZoom(Math.min(2, Math.round((zoom + 0.1) * 10) / 10)), undefined, undefined, zoom < 2)}
+      {icon("zoomIn", t("office.zoomIn"), Maximize, () => onZoom(Math.min(2, Math.round((zoom + 0.1) * 10) / 10)), undefined, undefined, zoom < 2)}
       <Button variant="ghost" size="sm" onClick={() => onZoom(1)} data-action="fit">
         100%
       </Button>
       <Rule />
-      {icon("find", t("paper.find.title"), Search01Icon, () => onFind(), undefined, "Ctrl F")}
-      {icon("findReplace", t("paper.find.replaceTitle"), Search01Icon, () => onFind(true), undefined, "Ctrl H")}
-      {icon("shortcuts", t("paper.shortcuts"), KeyboardIcon, onShortcuts, undefined, "Ctrl /")}
+      {icon("find", t("paper.find.title"), Search, () => onFind(), undefined, "Ctrl F")}
+      {icon("findReplace", t("paper.find.replaceTitle"), Search, () => onFind(true), undefined, "Ctrl H")}
+      {icon("shortcuts", t("paper.shortcuts"), Keyboard, onShortcuts, undefined, "Ctrl /")}
       {kind === "slides" && (
         <Button
           variant="ghost"
@@ -454,12 +424,12 @@ export function Ribbon({
       </Button>
       <Rule />
       <Button variant="ghost" size="sm" onClick={onPrint} data-action="printRibbon">
-        <HugeiconsIcon icon={PrinterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("paper.print")}
       </Button>
       {kind === "slides" && (
         <Button variant="ghost" size="sm" onClick={onPresent} data-action="presentRibbon">
-          <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("office.tool.present")}
         </Button>
       )}

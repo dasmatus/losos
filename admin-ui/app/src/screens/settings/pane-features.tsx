@@ -1,5 +1,5 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MESSAGES } from "@/i18n";
@@ -11,6 +11,7 @@ import { draftOn } from "./pane-advanced";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type Slot } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
+import { Info } from "@keyline-icons/react";
 
 /* The box's features, on and off.
  *
@@ -66,7 +67,7 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
   if (!options.available) {
     return (
       <Alert>
-        <HugeiconsIcon icon={InformationCircleIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertDescription>{t("advanced.unavailable")}</AlertDescription>
       </Alert>
     );

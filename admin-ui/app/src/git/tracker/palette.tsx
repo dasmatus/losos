@@ -1,14 +1,15 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { gp } from "../paths";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Add01Icon, Bookmark01Icon, Folder01Icon, InboxIcon, Search01Icon, Task01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Dialog } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { tracker, type Issue } from "./api";
 import { StateIcon } from "./parts";
 import { useTracker } from "./store";
+import { Bookmark, CircleUser, Folder, Inbox, ListTodo, Plus, Search } from "@keyline-icons/react";
 
 /* Ctrl+K (Cmd+K): find any issue by its key or words, jump to a project or
  * a saved view, or make an issue, all without leaving the keyboard. Arrows
@@ -18,7 +19,7 @@ interface Item {
   id: string;
   label: string;
   hint?: string;
-  icon?: IconSvgElement;
+  icon?: IconComponent;
   issue?: Issue;
   run: () => void;
 }
@@ -67,12 +68,12 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
   const items: Item[] = [
     ...found.map((i) => ({ id: `i${i.key}`, label: i.title, hint: i.key, issue: i, run: () => onOpenIssue(i.key) })),
     ...[
-      { id: "new", label: t("tracker.new"), hint: "C", icon: Add01Icon, run: onCreate },
-      { id: "inbox", label: t("tracker.nav.inbox"), icon: InboxIcon, run: go("/issues/inbox") },
-      { id: "mine", label: t("tracker.nav.mine"), icon: UserCircleIcon, run: go("/issues") },
-      { id: "all", label: t("tracker.nav.all"), icon: Task01Icon, run: go("/issues/all") },
-      ...(home?.projects ?? []).map((p) => ({ id: `p${p.key}`, label: p.name, hint: p.key, icon: Folder01Icon, run: go(`/issues/p/${p.key}`) })),
-      ...(home?.views ?? []).map((v) => ({ id: `v${v.id}`, label: v.name, icon: Bookmark01Icon, run: go(`/issues/views/${v.id}`) })),
+      { id: "new", label: t("tracker.new"), hint: "C", icon: Plus, run: onCreate },
+      { id: "inbox", label: t("tracker.nav.inbox"), icon: Inbox, run: go("/issues/inbox") },
+      { id: "mine", label: t("tracker.nav.mine"), icon: CircleUser, run: go("/issues") },
+      { id: "all", label: t("tracker.nav.all"), icon: ListTodo, run: go("/issues/all") },
+      ...(home?.projects ?? []).map((p) => ({ id: `p${p.key}`, label: p.name, hint: p.key, icon: Folder, run: go(`/issues/p/${p.key}`) })),
+      ...(home?.views ?? []).map((v) => ({ id: `v${v.id}`, label: v.name, icon: Bookmark, run: go(`/issues/views/${v.id}`) })),
     ].filter((it) => matches(it.label) || matches(it.hint ?? "")),
   ];
   const current = Math.min(active, Math.max(0, items.length - 1));
@@ -81,7 +82,7 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} labelledBy={`${listId}-label`} dialogClassName="w-[min(36rem,calc(100vw-2rem))] self-start mt-[12vh]">
       <div className="flex flex-col" data-palette>
         <div className="flex items-center gap-2 border-b border-line px-3">
-          <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" className="text-muted" aria-hidden="true" />
+          <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" className="text-muted" aria-hidden="true" />
           <span id={`${listId}-label`} className="sr-only">
             {t("tracker.palette.label")}
           </span>
@@ -126,7 +127,7 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
               {it.issue !== undefined ? (
                 <StateIcon category={it.issue.state.category} />
               ) : it.icon !== undefined ? (
-                <HugeiconsIcon icon={it.icon} size={16} strokeWidth={1.5} color="currentColor" className="text-muted" aria-hidden="true" />
+                <KeylineIcon icon={it.icon} size={16} strokeWidth={1.5} color="currentColor" className="text-muted" aria-hidden="true" />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
               {it.hint !== undefined && <span className="font-mono text-[12px] text-muted">{it.hint}</span>}

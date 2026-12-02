@@ -3,15 +3,8 @@
 
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  Doc01Icon,
-  File01Icon,
-  Pdf01Icon,
-  Ppt01Icon,
-  Xls01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +24,7 @@ import { formatBytes } from "@/lib/apps";
 import { INTL_TAG } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
+import { Alert as AlertIcon, File, FileSpreadsheet, FileText } from "@keyline-icons/react";
 
 export const FOLDER_API = "/office/api";
 
@@ -70,16 +64,16 @@ async function listFolder(): Promise<FolderFile[]> {
   return ((await res.json()) as { files: FolderFile[] }).files;
 }
 
-const ICONS: Record<string, typeof File01Icon> = {
-  doc: Doc01Icon, docx: Doc01Icon, docm: Doc01Icon, dotx: Doc01Icon, odt: Doc01Icon, rtf: Doc01Icon, txt: Doc01Icon,
-  xls: Xls01Icon, xlsx: Xls01Icon, xlsm: Xls01Icon, xlsb: Xls01Icon, ods: Xls01Icon, csv: Xls01Icon,
-  ppt: Ppt01Icon, pptx: Ppt01Icon, pptm: Ppt01Icon, ppsx: Ppt01Icon, odp: Ppt01Icon,
-  pdf: Pdf01Icon, paper: Doc01Icon, slides: Ppt01Icon, tmplt: Doc01Icon, md: Doc01Icon,
+const ICONS: Record<string, typeof File> = {
+  doc: FileText, docx: FileText, docm: FileText, dotx: FileText, odt: FileText, rtf: FileText, txt: FileText,
+  xls: FileSpreadsheet, xlsx: FileSpreadsheet, xlsm: FileSpreadsheet, xlsb: FileSpreadsheet, ods: FileSpreadsheet, csv: FileSpreadsheet,
+  ppt: FileText, pptx: FileText, pptm: FileText, ppsx: FileText, odp: FileText,
+  pdf: FileText, paper: FileText, slides: FileText, tmplt: FileText, md: FileText,
 };
 
 function iconFor(name: string) {
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  return ICONS[ext] ?? File01Icon;
+  return ICONS[ext] ?? File;
 }
 
 type State = { kind: "loading" } | { kind: "failed"; error: OfficeFailure } | { kind: "ready"; files: FolderFile[] };
@@ -114,7 +108,7 @@ function OfficeFiles() {
       )}
       {state.kind === "failed" && (
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
             <span>{t(`office.error.${state.error.reason}`)}</span>
             <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("office.retry")}</Button>
@@ -124,7 +118,7 @@ function OfficeFiles() {
       {state.kind === "ready" && state.files.length === 0 && (
         <Card>
           <Empty><EmptyHeader>
-            <EmptyMedia variant="icon"><HugeiconsIcon icon={Doc01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></EmptyMedia>
+            <EmptyMedia variant="icon"><KeylineIcon icon={FileText} strokeWidth={1.5} color="currentColor" aria-hidden="true" /></EmptyMedia>
             <EmptyTitle>{t("office.files.empty.title")}</EmptyTitle>
             <EmptyDescription>{t("office.files.empty.body")}</EmptyDescription>
           </EmptyHeader></Empty>
@@ -143,7 +137,7 @@ function OfficeFiles() {
                 <TableRow key={f.id} className="relative">
                   <TableCell className="pl-5">
                     <a href={`#file=${f.id}`} className="flex min-w-0 items-center gap-3 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-accent/40">
-                      <HugeiconsIcon icon={iconFor(f.name)} size={20} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
+                      <KeylineIcon icon={iconFor(f.name)} size={20} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{f.name}</span>
                         {f.folder && <span className="block truncate text-xs text-muted">{f.folder}</span>}

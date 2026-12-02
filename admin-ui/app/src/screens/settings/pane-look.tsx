@@ -1,12 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert02Icon,
-  Delete02Icon,
-  ImageUpload01Icon,
-  PencilEdit02Icon,
-  PlusSignIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -37,6 +31,7 @@ import { addHand, removeHandTiles } from "@/lib/widgets";
 import { PAGE_IDS, type PageId } from "@/pages/page";
 import { getPagesState, openPageEditor, subscribePages } from "@/pages/store";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Alert, Delete, ImageArrowUp, Pen, Plus } from "@keyline-icons/react";
 
 /* The Look pane: what sits behind the page, and the widgets written by hand.
  *
@@ -148,8 +143,8 @@ export function LookPane({ locked }: { locked: boolean }) {
             "text-[13px] leading-snug text-crit",
           )}
         >
-          <HugeiconsIcon
-            icon={Alert02Icon}
+          <KeylineIcon
+            icon={Alert}
             size={17}
             strokeWidth={1.5}
             color="currentColor"
@@ -201,8 +196,8 @@ export function LookPane({ locked }: { locked: boolean }) {
                   <img src={background.url} alt="" className="size-full object-cover" />
                 ) : (
                   <div className="grid size-full place-items-center bg-sunk text-muted">
-                    <HugeiconsIcon
-                      icon={ImageUpload01Icon}
+                    <KeylineIcon
+                      icon={ImageArrowUp}
                       size={22}
                       strokeWidth={1.5}
                       color="currentColor"
@@ -233,8 +228,8 @@ export function LookPane({ locked }: { locked: boolean }) {
                 disabled={disabled || uploading}
                 onClick={() => fileRef.current?.click()}
               >
-                <HugeiconsIcon
-                  icon={ImageUpload01Icon}
+                <KeylineIcon
+                  icon={ImageArrowUp}
                   size={15}
                   strokeWidth={1.5}
                   color="currentColor"
@@ -323,8 +318,8 @@ export function LookPane({ locked }: { locked: boolean }) {
                   title={t("look.widgets.edit", { name: widget.name })}
                   onClick={() => setEditing({ widget })}
                 >
-                  <HugeiconsIcon
-                    icon={PencilEdit02Icon}
+                  <KeylineIcon
+                    icon={Pen}
                     size={16}
                     strokeWidth={1.5}
                     color="currentColor"
@@ -340,8 +335,8 @@ export function LookPane({ locked }: { locked: boolean }) {
                   title={t("look.widgets.delete", { name: widget.name })}
                   onClick={() => void deleteWidget(widget)}
                 >
-                  <HugeiconsIcon
-                    icon={Delete02Icon}
+                  <KeylineIcon
+                    icon={Delete}
                     size={16}
                     strokeWidth={1.5}
                     color="currentColor"
@@ -359,8 +354,8 @@ export function LookPane({ locked }: { locked: boolean }) {
               disabled={disabled || (look !== null && look.widgets.length >= limits.widgets)}
               onClick={() => setEditing({})}
             >
-              <HugeiconsIcon
-                icon={PlusSignIcon}
+              <KeylineIcon
+                icon={Plus}
                 size={15}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -423,7 +418,7 @@ function PagesSection({ locked }: { locked: boolean }) {
                 title={t("pages.edit", { name: name(id) })}
                 onClick={() => openPageEditor({ kind: "page", id })}
               >
-                <HugeiconsIcon icon={PencilEdit02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Pen} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             </div>
           </Row>
@@ -442,7 +437,7 @@ function PagesSection({ locked }: { locked: boolean }) {
             title={t("pages.style.edit")}
             onClick={() => openPageEditor({ kind: "style" })}
           >
-            <HugeiconsIcon icon={PencilEdit02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Pen} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </Button>
         </Row>
       </Group>

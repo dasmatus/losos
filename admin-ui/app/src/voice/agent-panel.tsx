@@ -2,14 +2,15 @@
  * asked and answered, what it may look at, and how to make it stop. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, LockKeyIcon, VolumeOffIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n-react";
 import type { Caption, Phase } from "./agent";
+import { KeyRound, VolumeOff, X } from "@keyline-icons/react";
 
 export interface AgentPanelProps {
   /* What the assistant is called; LosOS is the box's own. */
@@ -53,7 +54,7 @@ export function AgentPanel(p: AgentPanelProps) {
           </p>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} size={16} />
+          <KeylineIcon icon={X} size={16} />
         </Button>
       </header>
 
@@ -77,13 +78,13 @@ export function AgentPanel(p: AgentPanelProps) {
       </label>
 
       <Alert>
-        <HugeiconsIcon icon={LockKeyIcon} />
+        <KeylineIcon icon={KeyRound} />
         <AlertDescription>{t(p.direct === true ? "calls.agentPrivacyDirect" : "calls.agentPrivacy", { name: p.name ?? "LosOS" })}</AlertDescription>
       </Alert>
 
       <div className="flex justify-between gap-2">
         <Button variant="ghost" disabled={p.phase !== "speaking" && p.phase !== "thinking"} onClick={p.onHush}>
-          <HugeiconsIcon icon={VolumeOffIcon} size={16} />
+          <KeylineIcon icon={VolumeOff} size={16} />
           {t("calls.agentHush")}
         </Button>
         <Button variant="ghost" onClick={p.onRemove}>

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, Alert02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,7 @@ import {
   type Changes,
   type Path,
 } from "./values-form";
+import { Alert as AlertIcon } from "@keyline-icons/react";
 
 /* Installing an app the search found, or changing one already installed.
  *
@@ -214,7 +215,7 @@ export function InstallDialog({
 
             {loaded.kind === "failed" && (
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>
                   <p>{t("install.fetchFailed", { message: loaded.message })}</p>
                   <Button size="sm" variant="secondary" className="mt-2" onClick={() => setAttempt((n) => n + 1)}>
@@ -333,8 +334,8 @@ export function InstallDialog({
         <>
           <DialogHeader>
             <DialogTitle id={titleId} className="flex items-center gap-2">
-              <HugeiconsIcon
-                icon={Alert02Icon}
+              <KeylineIcon
+                icon={AlertIcon}
                 size={19}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -356,7 +357,7 @@ export function InstallDialog({
             </ul>
             {refusal !== null && (
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>{refusal}</AlertDescription>
               </Alert>
             )}

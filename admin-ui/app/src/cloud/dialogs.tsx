@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, Download01Icon, Folder01Icon, HistoryIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { CloudError, cloud, isAbort, joinPath, nameOf, versionUrl, type Entry, type Version } from "./api";
 import { formatBytes, formatFull } from "./format";
 import { bump } from "./store";
+import { ArrowRight, Download, Folder, History } from "@keyline-icons/react";
 
 /** The service's refusal in the reader's language. */
 export function explain(err: unknown): string {
@@ -216,7 +217,7 @@ export function MoveDialog({
           </button>
           {crumbs.map((part, i) => (
             <React.Fragment key={i}>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <button
                 type="button"
                 className={cn("hover:text-ink", i === crumbs.length - 1 && "font-medium text-ink")}
@@ -245,9 +246,9 @@ export function MoveDialog({
                     onClick={() => setFolder(f.path)}
                     className="flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-left text-sm hover:bg-sunk disabled:opacity-45"
                   >
-                    <HugeiconsIcon icon={Folder01Icon} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
+                    <KeylineIcon icon={Folder} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                    <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
+                    <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
                   </button>
                 </li>
               );
@@ -312,7 +313,7 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
       <DialogBody className="max-h-96 overflow-y-auto">
         {entry !== null && (
           <div className="flex items-center gap-3 border-b border-hair py-2.5">
-            <HugeiconsIcon icon={HistoryIcon} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
+            <KeylineIcon icon={History} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">{t("cloud.versions.current")}</p>
               <p className="text-[12.5px] text-muted">
@@ -342,7 +343,7 @@ export function VersionsDialog({ entry, onOpenChange }: { entry: Entry | null; o
                   title={t("cloud.download")}
                   onClick={() => window.open(versionUrl(v.file, v.mtime), "_blank", "noopener")}
                 >
-                  <HugeiconsIcon icon={Download01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Download} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </Button>
                 <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void restore(v)}>
                   {busy === v.mtime && <Spinner size={14} />}

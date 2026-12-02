@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { InboxIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -16,6 +16,7 @@ import { Assignee, StateIcon } from "./parts";
 import { CreateIssue, type Draft } from "./create";
 import { Reader } from "./reader";
 import { useTracker } from "./store";
+import { Inbox } from "@keyline-icons/react";
 
 /* What happened to the issues one follows: given to me, a mention, a
  * comment, a change of state, a commit or pull request that names one.
@@ -82,7 +83,7 @@ export function InboxScreen() {
               <Empty className="m-3 border-0">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
-                    <HugeiconsIcon icon={InboxIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Inbox} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyTitle>{t("tracker.inbox.empty")}</EmptyTitle>
                   <EmptyDescription>{t("tracker.inbox.emptyBody")}</EmptyDescription>

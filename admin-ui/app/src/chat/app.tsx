@@ -1,19 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowLeft01Icon,
-  Call02Icon,
-  Comment01Icon,
-  Home01Icon,
-  Notification01Icon,
-  Search01Icon,
-  Settings01Icon,
-  SquareLock01Icon,
-  UserAdd01Icon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import {
   ClientEvent,
   EventType,
@@ -53,6 +41,7 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
+import { ArrowLeft, Bell, Home, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
  * bar and sidebar like Mail: a header, a row of spaces and a search, then
@@ -177,7 +166,7 @@ export default function ChatScreen() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={Comment01Icon} strokeWidth={1.5} aria-hidden="true" />
+          <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>{t(boot.why === "notForYou" ? "chat.boot.notForYouTitle" : "chat.boot.broken")}</EmptyTitle>
         {boot.why === "notForYou" && <EmptyDescription>{t("chat.boot.notForYou")}</EmptyDescription>}
@@ -290,13 +279,13 @@ function SpaceRow({ client, space, onSpace, onNewSpace }: { client: MatrixClient
   return (
     <nav aria-label={t("chat.spaces.label")} className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1">
       <ul className="flex gap-1">
-        {chip(null, t("chat.spaces.all"), <HugeiconsIcon icon={Home01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />)}
+        {chip(null, t("chat.spaces.all"), <KeylineIcon icon={Home} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />)}
         {spaces.map((room) =>
           chip(room.roomId, roomName(room), <Avatar client={client} id={room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={16} className="size-4 text-[8px]" />),
         )}
         <li className="shrink-0">
           <Button variant="ghost" size="sm" className="gap-1.5 text-muted" onClick={onNewSpace}>
-            <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.spaces.new")}
           </Button>
         </li>
@@ -414,16 +403,16 @@ function ChatHome({ signed }: { signed: Signed }) {
               title={t("chat.notify.ask")}
               onClick={() => void Notification.requestPermission().then(setNotify)}
             >
-              <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
           )}
           <Button variant="secondary" className="relative max-sm:px-2.5" aria-label={t("chat.security.title")} onClick={() => setDialog("security")}>
-            <HugeiconsIcon icon={SquareLock01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Lock} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:hidden">{t("chat.security.title")}</span>
             {unsafe && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-warn" />}
           </Button>
           <Button onClick={() => setDialog("chat")}>
-            <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.list.newChat")}
           </Button>
         </div>
@@ -434,7 +423,7 @@ function ChatHome({ signed }: { signed: Signed }) {
         <form className="w-full sm:ml-auto sm:w-64" role="search" onSubmit={(event) => event.preventDefault()}>
           <InputGroup>
             <InputGroupAddon>
-              <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t("chat.list.filter")} aria-label={t("chat.list.filter")} />
           </InputGroup>
@@ -443,7 +432,7 @@ function ChatHome({ signed }: { signed: Signed }) {
 
       {unsafe && (
         <Alert className="mb-3">
-          <HugeiconsIcon icon={SquareLock01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Lock} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="min-w-0 flex-1">{trust === "new" ? t("chat.security.whyNew") : t("chat.security.whyUnverified")}</span>
             <Button variant="secondary" size="sm" onClick={() => setDialog("security")}>
@@ -482,7 +471,7 @@ function ChatHome({ signed }: { signed: Signed }) {
             <Empty className="border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={Comment01Icon} strokeWidth={1.5} aria-hidden="true" />
+                  <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
                 <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
@@ -630,7 +619,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
       <section className={cn("flex min-w-0 flex-1 flex-col", panel !== null && "hidden")} aria-label={roomName(room)}>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hair px-2 sm:px-4">
           <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={t("chat.back")} onClick={onBack}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} className="size-4" />
+            <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
           <Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} />
           <div className="min-w-0 flex-1">
@@ -638,7 +627,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
               {roomName(room)}
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
-                  <HugeiconsIcon icon={SquareLock01Icon} className="size-3.5 text-ok" />
+                  <KeylineIcon icon={Lock} className="size-3.5 text-ok" />
                 </span>
               )}
             </p>
@@ -649,10 +638,10 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
               {calls.available && callable(room) && (
                 <>
                   <Button variant="ghost" size="icon-sm" aria-label={t("chat.call.voice")} title={t("chat.call.voice")} disabled={calls.active !== null} onClick={() => calls.start(room, false)}>
-                    <HugeiconsIcon icon={Call02Icon} className="size-4" />
+                    <KeylineIcon icon={Phone} className="size-4" />
                   </Button>
                   <Button variant="ghost" size="icon-sm" aria-label={t("chat.call.video")} title={t("chat.call.video")} disabled={calls.active !== null} onClick={() => calls.start(room, true)}>
-                    <HugeiconsIcon icon={Video01Icon} className="size-4" />
+                    <KeylineIcon icon={Video} className="size-4" />
                   </Button>
                 </>
               )}
@@ -665,13 +654,13 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
                 aria-pressed={panel !== null}
                 onClick={() => setPanel(panel === null ? { root: null } : null)}
               >
-                <HugeiconsIcon icon={Comment01Icon} className="size-4" />
+                <KeylineIcon icon={MessageSquare} className="size-4" />
               </Button>
               <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t("chat.settings.invite")} title={t("chat.settings.invite")} onClick={() => onDialog("invite")}>
-                <HugeiconsIcon icon={UserAdd01Icon} className="size-4" />
+                <KeylineIcon icon={UserPlus} className="size-4" />
               </Button>
               <Button variant="ghost" size="icon-sm" aria-label={t("chat.settings.open")} title={t("chat.settings.open")} onClick={() => onDialog("settings")}>
-                <HugeiconsIcon icon={Settings01Icon} className="size-4" />
+                <KeylineIcon icon={Settings} className="size-4" />
               </Button>
             </>
           )}

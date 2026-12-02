@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowDown01Icon, ArrowRight01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import type { FileDiff, LineComment, NewLine, Side } from "./api";
 import { when, whenFull } from "./format";
 import { Markdown } from "./markdown";
 import { Person } from "./parts";
+import { ArrowDown, ArrowRight, CircleCheck, Plus } from "@keyline-icons/react";
 
 /* The changes of a pull request (or of a comparison), file by file, as
  * unified diffs with both line numbers. On a pull request each line the
@@ -130,7 +131,7 @@ function DiffFile({ file, review }: { file: FileDiff; review: ReviewHooks | unde
     <section className="overflow-hidden rounded-card border border-line bg-surface" data-file-diff={file.filename}>
       <header className="flex flex-wrap items-center gap-2 border-b border-line bg-sunk/60 px-3 py-2 text-[13px]">
         <Button variant="ghost" size="icon-xs" aria-expanded={open} aria-label={t(open ? "git.diff.fold" : "git.diff.unfold")} onClick={() => setOpen(!open)}>
-          <HugeiconsIcon icon={open ? ArrowDown01Icon : ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={open ? ArrowDown : ArrowRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <span className="min-w-0 truncate font-mono text-[12.5px] font-medium text-ink">
           {file.previous_filename !== null && file.previous_filename !== file.filename ? `${file.previous_filename} → ` : ""}
@@ -237,7 +238,7 @@ function DiffRow({ row, canComment, onComment }: { row: Row; canComment: boolean
             )}
             data-comment-line
           >
-            <HugeiconsIcon icon={Add01Icon} size={12} strokeWidth={2} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} size={12} strokeWidth={2} color="currentColor" aria-hidden="true" />
           </button>
         )}
         {row.kind === "hunk" || row.kind === "note" ? (
@@ -275,7 +276,7 @@ export function ThreadView({ thread, review }: { thread: Thread; review: ReviewH
   if (folded) {
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] text-muted" data-thread={root.id}>
-        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} strokeWidth={1.5} color="currentColor" className="text-ok" aria-hidden="true" />
+        <KeylineIcon icon={CircleCheck} size={15} strokeWidth={1.5} color="currentColor" className="text-ok" aria-hidden="true" />
         {root.resolved_by !== null ? t("git.review.resolvedBy", { name: root.resolved_by.login }) : t("git.review.resolved")}
         <Button variant="link" size="xs" className="ml-auto" onClick={() => setFolded(false)}>
           {t("git.review.show")}

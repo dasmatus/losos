@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
+import { Alert as AlertIcon } from "@keyline-icons/react";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
  * A gateway has no console login and no SSH, so this page is the only place
@@ -416,7 +417,7 @@ function UplinkForm({
         {field("token", t("manage.uplink.token"), token, setToken, { mono: true })}
         {problem !== null && (
           <Alert variant="crit" className="sm:col-span-2">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
@@ -579,7 +580,7 @@ function ClusterForm({ joining, onCancel, onSaved }: { joining: boolean; onCance
         {joining && <div className="sm:col-span-2">{field("secret", t("manage.cluster.secret"), secret, setSecret, true)}</div>}
         {problem !== null && (
           <Alert variant="crit" className="sm:col-span-2">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}

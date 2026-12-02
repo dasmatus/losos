@@ -12,13 +12,14 @@
  * the miniature follows the light and dark themes with the page around it. */
 
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { BubbleChatIcon, HardDriveIcon, Home01Icon, LayoutGridIcon, Settings01Icon, Share08Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { paneById } from "@/screens/settings/panes";
 import { E, mix, prog } from "./motion";
+import { Grid2x2, HardDrive, Home, Message, Settings, Share } from "@keyline-icons/react";
 
 export const VIEW_W = 640;
 export const VIEW_H = 360;
@@ -43,7 +44,7 @@ export type MiniEntry =
 interface EntryDef {
   id: MiniEntry;
   label: MessageKey;
-  icon: IconSvgElement;
+  icon: IconComponent;
   /** Under the entry above it, as the real sidebar shows it when open. */
   sub?: boolean;
   /** Settings is a fold: a chevron, never the current entry. */
@@ -53,13 +54,13 @@ interface EntryDef {
 }
 
 const ENTRIES: readonly EntryDef[] = [
-  { id: "overview", label: "shell.nav.overview", icon: Home01Icon },
-  { id: "apps", label: "shell.nav.apps", icon: LayoutGridIcon },
-  { id: "storage", label: "shell.nav.storage", icon: HardDriveIcon },
-  { id: "mesh", label: "shell.nav.mesh", icon: Share08Icon },
+  { id: "overview", label: "shell.nav.overview", icon: Home },
+  { id: "apps", label: "shell.nav.apps", icon: Grid2x2 },
+  { id: "storage", label: "shell.nav.storage", icon: HardDrive },
+  { id: "mesh", label: "shell.nav.mesh", icon: Share },
   { id: "market", label: paneById("market").labelKey, icon: paneById("market").icon, sub: true },
-  { id: "chat", label: "tour.scene.chat", icon: BubbleChatIcon, chat: true },
-  { id: "settings", label: "shell.nav.settings", icon: Settings01Icon, fold: true },
+  { id: "chat", label: "tour.scene.chat", icon: Message, chat: true },
+  { id: "settings", label: "shell.nav.settings", icon: Settings, fold: true },
   { id: "network", label: paneById("network").labelKey, icon: paneById("network").icon, sub: true },
   { id: "look", label: paneById("look").labelKey, icon: paneById("look").icon, sub: true },
   { id: "account", label: paneById("account").labelKey, icon: paneById("account").icon, sub: true },
@@ -105,14 +106,14 @@ export function Glyph({
   size,
   className,
 }: {
-  icon: IconSvgElement;
+  icon: IconComponent;
   x: number;
   y: number;
   size: number;
   className?: string;
 }) {
   return (
-    <HugeiconsIcon
+    <KeylineIcon
       icon={icon}
       x={x}
       y={y}

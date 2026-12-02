@@ -2,13 +2,14 @@
  * guest secret after `#` (guests.ts), and a button that copies it. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Copy01Icon, LockKeyIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
+import { Copy, KeyRound, X } from "@keyline-icons/react";
 
 export interface InvitePanelProps {
   link: string | null;
@@ -42,7 +43,7 @@ export function InvitePanel(p: InvitePanelProps) {
           <p className="text-[13px] text-muted">{t("calls.inviteIntro")}</p>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} size={16} />
+          <KeylineIcon icon={X} size={16} />
         </Button>
       </header>
 
@@ -59,14 +60,14 @@ export function InvitePanel(p: InvitePanelProps) {
             onFocus={(e) => e.currentTarget.select()}
           />
           <Button disabled={p.link === null} onClick={copy}>
-            <HugeiconsIcon icon={Copy01Icon} size={16} />
+            <KeylineIcon icon={Copy} size={16} />
             {copied ? t("calls.inviteCopied") : t("calls.inviteCopy")}
           </Button>
         </div>
       </Field>
 
       <Alert>
-        <HugeiconsIcon icon={LockKeyIcon} />
+        <KeylineIcon icon={KeyRound} />
         <AlertDescription>{t("calls.inviteSecret")}</AlertDescription>
       </Alert>
 

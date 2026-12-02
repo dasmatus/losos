@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { KnownMembership, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Avatar } from "./avatar";
 import { isStartNotice } from "./rtc";
 import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, spaceChildren, unread, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
+import { Plus, UserPlus, Users } from "@keyline-icons/react";
 
 export interface RoomListProps {
   client: MatrixClient;
@@ -126,9 +127,9 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, space, filter, tick]);
 
-  const plus = (label: string, onClick: () => void, icon = Add01Icon) => (
+  const plus = (label: string, onClick: () => void, icon = Plus) => (
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
-      <HugeiconsIcon icon={icon} className="size-4" />
+      <KeylineIcon icon={icon} className="size-4" />
     </Button>
   );
 
@@ -142,7 +143,7 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
             ))}
           </Section>
         )}
-        <Section title={t("chat.list.people")} action={plus(t("chat.list.newChat"), onNewChat, UserAdd01Icon)}>
+        <Section title={t("chat.list.people")} action={plus(t("chat.list.newChat"), onNewChat, UserPlus)}>
           {people.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} onOpen={onOpen} />
           ))}
@@ -156,7 +157,7 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
         </Section>
         <div className="mt-4 px-2">
           <Button variant="secondary" size="sm" className="w-full" onClick={onJoin}>
-            <HugeiconsIcon icon={UserGroupIcon} className="size-4" />
+            <KeylineIcon icon={Users} className="size-4" />
             {t("chat.list.join")}
           </Button>
         </div>

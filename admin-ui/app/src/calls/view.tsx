@@ -4,24 +4,14 @@
  * call and passes them what to draw. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  BackgroundIcon,
-  CallEnd01Icon,
-  CallIcon,
-  CameraOff02Icon,
-  CameraVideoIcon,
-  ComputerRemoveIcon,
-  ComputerScreenShareIcon,
-  LockKeyIcon,
-  Mic01Icon,
-  MicOff01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { WorkerStats } from "./e2ee-protocol";
+import { CameraOff, KeyRound, Mic, MicOff, MonitorOff, MonitorSpeaker, PaintBucket, Phone, PhoneOff, Video as VideoIcon } from "@keyline-icons/react";
 
 export interface Tile {
   pid: number;
@@ -175,7 +165,7 @@ function Control({
 }: {
   label: string;
   pressed?: boolean;
-  icon: React.ComponentProps<typeof HugeiconsIcon>["icon"];
+  icon: React.ComponentProps<typeof KeylineIcon>["icon"];
   onClick(): void;
   destructive?: boolean;
 }) {
@@ -189,7 +179,7 @@ function Control({
       title={label}
       onClick={onClick}
     >
-      <HugeiconsIcon icon={icon} size={20} />
+      <KeylineIcon icon={icon} size={20} />
     </Button>
   );
 }
@@ -248,7 +238,7 @@ export function CallView(p: CallViewProps) {
                   />
                 }
               >
-                <HugeiconsIcon icon={LockKeyIcon} size={15} className="text-accent" />
+                <KeylineIcon icon={KeyRound} size={15} className="text-accent" />
                 {t("calls.encrypted")}
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
@@ -295,29 +285,29 @@ export function CallView(p: CallViewProps) {
         <Control
           label={p.micOff ? t("calls.unmute") : t("calls.mute")}
           pressed={p.micOff}
-          icon={p.micOff ? MicOff01Icon : Mic01Icon}
+          icon={p.micOff ? MicOff : Mic}
           onClick={p.onMic}
         />
         <Control
           label={p.cameraOff ? t("calls.cameraOn") : t("calls.cameraOff")}
           pressed={p.cameraOff}
-          icon={p.cameraOff ? CameraOff02Icon : CameraVideoIcon}
+          icon={p.cameraOff ? CameraOff : VideoIcon}
           onClick={p.onCamera}
         />
         <Control
           label={p.background === "black" ? t("calls.backgroundShow") : t("calls.backgroundHide")}
           pressed={p.background === "black"}
-          icon={BackgroundIcon}
+          icon={PaintBucket}
           onClick={p.onBackground}
         />
         <Control
           label={p.sharing ? t("calls.shareStop") : t("calls.share")}
           pressed={p.sharing}
-          icon={p.sharing ? ComputerRemoveIcon : ComputerScreenShareIcon}
+          icon={p.sharing ? MonitorOff : MonitorSpeaker}
           onClick={p.onShare}
         />
         {p.actions}
-        <Control label={t("calls.hangUp")} icon={CallEnd01Icon} onClick={p.onLeave} destructive />
+        <Control label={t("calls.hangUp")} icon={PhoneOff} onClick={p.onLeave} destructive />
       </footer>
       {p.children}
     </div>
@@ -352,7 +342,7 @@ export function RingingCard(p: RingingProps) {
           </p>
           {p.room ? <p className="truncate text-[13px] text-muted">{t("calls.inRoom", { room: p.room })}</p> : null}
           <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted">
-            <HugeiconsIcon icon={LockKeyIcon} size={13} />
+            <KeylineIcon icon={KeyRound} size={13} />
             {t("calls.encrypted")}
           </p>
         </div>
@@ -363,12 +353,12 @@ export function RingingCard(p: RingingProps) {
         </Button>
         {p.video ? (
           <Button variant="secondary" size="sm" onClick={() => p.onAccept(false)}>
-            <HugeiconsIcon icon={CallIcon} size={16} />
+            <KeylineIcon icon={Phone} size={16} />
             {t("calls.acceptVoice")}
           </Button>
         ) : null}
         <Button size="sm" onClick={() => p.onAccept(p.video)}>
-          <HugeiconsIcon icon={p.video ? CameraVideoIcon : CallIcon} size={16} />
+          <KeylineIcon icon={p.video ? VideoIcon : Phone} size={16} />
           {t("calls.accept")}
         </Button>
       </div>

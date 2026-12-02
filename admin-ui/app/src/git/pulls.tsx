@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -12,6 +12,7 @@ import { when, whenFull } from "./format";
 import { ErrorAlert, Loading, Person, RepoHeader, WithRepo } from "./parts";
 import { useLoad } from "./store";
 import { gp } from "./paths";
+import { Plus } from "@keyline-icons/react";
 
 /* A repository's pull requests, open or closed. */
 
@@ -50,7 +51,7 @@ function Pulls({ repo }: { repo: Repo }) {
         </ToggleGroup>
         {repo.permissions.push && !repo.empty && (
           <Button size="sm" className="ml-auto" onClick={() => navigate(gp(`${base}/compare`))}>
-            <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("git.pulls.new")}
           </Button>
         )}

@@ -1,8 +1,9 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { BookOpen01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { handbookHref, type HandbookEntry } from "@/lib/handbook";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { BookOpen } from "@keyline-icons/react";
 
 /* "What to do": the link from an error to its handbook page. Rendered at the
  * foot of an error toast (toaster.tsx) and inside the alerts and field
@@ -30,7 +31,7 @@ export function HelpLink({
         className,
       )}
     >
-      <HugeiconsIcon icon={BookOpen01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={BookOpen} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {label ?? t("ui.whatToDo")}
     </a>
   );

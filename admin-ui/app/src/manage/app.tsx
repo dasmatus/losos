@@ -1,7 +1,7 @@
 import * as React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ import { StatisticsView } from "@/statistics/view";
 import { StatisticsWidget } from "@/statistics/widget";
 import { GatewaySection } from "./gateway";
 import { useSiteForm } from "./use-site-form";
+import { Alert as AlertIcon, ArrowLeft } from "@keyline-icons/react";
 
 /* A company edge's page for the boxes behind it (served by the edge at
  * /manage/, edge/registrar/src/server/manage.rs). Signed in with the edge's
@@ -217,7 +218,7 @@ function BoxList() {
           {state.kind === "failed" && (
             <StackRow last>
               <Alert variant="crit">
-                <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 <AlertDescription>
                   <p>{t("manage.boxes.failed", { message: state.message })}</p>
                   <Button size="sm" variant="secondary" className="mt-2" onClick={() => setRound((n) => n + 1)}>
@@ -305,7 +306,7 @@ function BackToBoxes() {
       to="/"
       className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline"
     >
-      <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("manage.box.back")}
     </Link>
   );
@@ -346,7 +347,7 @@ function BoxParts() {
       {form.failed !== null ? (
         <PaneSection>
           <Alert variant="crit">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>
               <p>{form.refused ? t("manage.box.refused") : t("manage.site.failed", { message: form.failed })}</p>
               <Button size="sm" variant="secondary" className="mt-2" onClick={form.reload}>

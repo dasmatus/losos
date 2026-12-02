@@ -1,15 +1,7 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Alert02Icon,
-  ArrowUp01Icon,
-  ComputerTerminal01Icon,
-  Download04Icon,
-  PauseIcon,
-  PlayIcon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +22,7 @@ import {
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { Alert as AlertIcon, ArrowUp, Download, Pause, Play, Search, SquareTerminal } from "@keyline-icons/react";
 
 /* Settings › Logs: what the box's services wrote to the journal, so an owner
  * sees why something failed without signing in to the box.
@@ -300,7 +293,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
         </Field>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-full">
           <Button type="submit" disabled={locked}>
-            <Glyph icon={Search01Icon} />
+            <Glyph icon={Search} />
             <span>{t("logs.filter.show")}</span>
           </Button>
           <Button
@@ -310,12 +303,12 @@ export function LogsPane({ locked }: { locked: boolean }) {
             disabled={locked}
             onClick={() => setFollow((f) => !f)}
           >
-            <Glyph icon={follow ? PauseIcon : PlayIcon} />
+            <Glyph icon={follow ? Pause : Play} />
             <span>{t(follow ? "logs.stop" : "logs.follow")}</span>
           </Button>
           <div className="flex-1" />
           <Button type="button" variant="ghost" disabled={locked} onClick={() => void download()}>
-            <Glyph icon={Download04Icon} />
+            <Glyph icon={Download} />
             <span>{t("logs.download")}</span>
           </Button>
         </div>
@@ -334,7 +327,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
       )}
       {view.kind === "failed" && (
         <Alert variant="crit" className="mb-4">
-          <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>
             <p className="text-ink">{t("logs.error", { message: view.message })}</p>
             <p>
@@ -350,7 +343,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={ComputerTerminal01Icon} size={24} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={SquareTerminal} size={24} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>{t("logs.empty.title")}</EmptyTitle>
               <EmptyDescription>{t("logs.empty.body")}</EmptyDescription>
@@ -365,7 +358,7 @@ export function LogsPane({ locked }: { locked: boolean }) {
             {view.older !== null && (
               <div className="flex justify-center border-b border-hair px-3.5 py-1.5">
                 <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={() => void older()}>
-                  {loadingOlder ? <Spinner size={16} /> : <Glyph icon={ArrowUp01Icon} />}
+                  {loadingOlder ? <Spinner size={16} /> : <Glyph icon={ArrowUp} />}
                   <span>{t("logs.older")}</span>
                 </Button>
               </div>
@@ -445,7 +438,7 @@ function Lines({ lines }: { lines: LogLine[] }) {
 function ErrorAlert({ text }: { text: string }) {
   return (
     <Alert variant="crit" className="mb-4">
-      <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>
         <p className="text-ink">{text}</p>
       </AlertDescription>
@@ -453,6 +446,6 @@ function ErrorAlert({ text }: { text: string }) {
   );
 }
 
-function Glyph({ icon }: { icon: IconSvgElement }) {
-  return <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
+function Glyph({ icon }: { icon: IconComponent }) {
+  return <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 }

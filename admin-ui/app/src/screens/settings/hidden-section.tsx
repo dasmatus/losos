@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { getHidden, isAbort, type HiddenAddresses } from "@/lib/api";
@@ -8,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText } from "./rows";
 import { BoolRow, type Slot } from "./site-settings";
+import { Copy } from "@keyline-icons/react";
 
 /* The box on Tor and I2P (modules/hidden-services.nix).
  *
@@ -55,7 +56,7 @@ function AddressRow({ label, value, last }: { label: string; value: string; last
             void navigator.clipboard?.writeText(value).then(() => toast.done(t("panes.network.hidden.copied")));
           }}
         >
-          <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </div>
     </Row>

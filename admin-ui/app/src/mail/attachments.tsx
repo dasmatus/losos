@@ -11,8 +11,8 @@
  * Markdown (lib/intents.ts openFileHref). */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Attachment01Icon, Cancel01Icon, CloudIcon, CloudUploadIcon, Download04Icon, FolderOpenIcon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { CloudPicker } from "@/components/cloud-picker";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -24,6 +24,7 @@ import { formatBytes } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
 import { cloudFileHref, openFileHref } from "@/lib/intents";
 import { cn } from "@/lib/utils";
+import { Cloud, CloudUpload, Download, FolderOpen, Paperclip, SquareArrowOutUpRight, X } from "@keyline-icons/react";
 
 /** Whether this box has LosOS Cloud for the person, asked once. */
 export function useCloud(): boolean {
@@ -109,12 +110,12 @@ export function ComposeAttachments({ attached }: { attached: ReturnType<typeof u
           }}
         />
         <Button type="button" variant="ghost" size="sm" onClick={() => input.current?.click()}>
-          <HugeiconsIcon icon={Attachment01Icon} className="size-4" aria-hidden="true" />
+          <KeylineIcon icon={Paperclip} className="size-4" aria-hidden="true" />
           {t("together.mail.attachFile")}
         </Button>
         {cloud && (
           <Button type="button" variant="ghost" size="sm" onClick={() => setPicking(true)} data-action="attach-cloud">
-            <HugeiconsIcon icon={CloudIcon} className="size-4" aria-hidden="true" />
+            <KeylineIcon icon={Cloud} className="size-4" aria-hidden="true" />
             {t("together.mail.attachCloud")}
           </Button>
         )}
@@ -133,7 +134,7 @@ export function ComposeAttachments({ attached }: { attached: ReturnType<typeof u
               {a.file === null && a.failed !== true ? (
                 <Spinner className="size-3.5" label={t("together.mail.reading", { name: a.name })} />
               ) : (
-                <HugeiconsIcon icon={Attachment01Icon} className="size-3.5 text-muted" aria-hidden="true" />
+                <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" aria-hidden="true" />
               )}
               <span className="max-w-48 truncate">{a.name}</span>
               {a.size > 0 && <span className="text-muted tabular-nums">{formatBytes(a.size)}</span>}
@@ -144,7 +145,7 @@ export function ComposeAttachments({ attached }: { attached: ReturnType<typeof u
                 aria-label={t("together.mail.remove", { name: a.name })}
                 onClick={() => attached.remove(a.key)}
               >
-                <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" aria-hidden="true" />
+                <KeylineIcon icon={X} className="size-3.5" aria-hidden="true" />
               </Button>
             </li>
           ))}
@@ -195,19 +196,19 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
           [
             ...(cloud
               ? [
-                  { id: "open", label: t("together.open"), icon: LinkSquare02Icon, onSelect: () => void open() },
+                  { id: "open", label: t("together.open"), icon: SquareArrowOutUpRight, onSelect: () => void open() },
                   saved.state === "saved"
-                    ? { id: "show", label: t("together.show"), icon: FolderOpenIcon, onSelect: () => window.location.assign(cloudFileHref(saved.entry.id)) }
-                    : { id: "save", label: t("together.save.action"), icon: CloudUploadIcon, onSelect: () => void save() },
+                    ? { id: "show", label: t("together.show"), icon: FolderOpen, onSelect: () => window.location.assign(cloudFileHref(saved.entry.id)) }
+                    : { id: "save", label: t("together.save.action"), icon: CloudUpload, onSelect: () => void save() },
                 ]
               : []),
-            { id: "download", label: t("together.download"), icon: Download04Icon, onSelect: () => window.location.assign(mailAttachmentUrl(a)) },
+            { id: "download", label: t("together.download"), icon: Download, onSelect: () => window.location.assign(mailAttachmentUrl(a)) },
           ],
         ],
       }))}
     >
       <a href={mailAttachmentUrl(a)} download={a.name} className="flex items-center gap-2 rounded-l-control px-2.5 py-1.5 hover:bg-sunk">
-        <HugeiconsIcon icon={Attachment01Icon} className="size-3.5 text-muted" aria-hidden="true" />
+        <KeylineIcon icon={Paperclip} className="size-3.5 text-muted" aria-hidden="true" />
         <span className="max-w-48 truncate">{a.name}</span>
         <span className="text-muted tabular-nums">{formatBytes(a.size)}</span>
       </a>
@@ -219,7 +220,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-accent hover:bg-sunk"
               data-action="open"
             >
-              <HugeiconsIcon icon={LinkSquare02Icon} className="size-3.5" aria-hidden="true" />
+              <KeylineIcon icon={SquareArrowOutUpRight} className="size-3.5" aria-hidden="true" />
               {t("together.open")}
             </a>
           ) : (
@@ -233,7 +234,7 @@ export function ReceivedAttachment({ attachment: a, cloud }: { attachment: MailA
               {saved.state === "saving" ? (
                 <Spinner className="size-3.5" label={t("together.save.saving")} />
               ) : (
-                <HugeiconsIcon icon={CloudUploadIcon} className="size-3.5" aria-hidden="true" />
+                <KeylineIcon icon={CloudUpload} className="size-3.5" aria-hidden="true" />
               )}
               {t("together.save.action")}
             </button>

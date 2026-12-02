@@ -1,11 +1,12 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { UserCheck01Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { decode } from "@/lib/blurhash";
 import { useT } from "@/lib/i18n-react";
 import { useNudity } from "@/lib/nudity";
 import { usePictureSettings } from "@/lib/pictures";
 import { cn } from "@/lib/utils";
+import { EyeOff, UserCheck } from "@keyline-icons/react";
 
 /* A picture someone sent, before the person chose to see it: its colours
  * (the BlurHash the sender's page made, when there is one) under a button
@@ -58,7 +59,7 @@ export function HiddenPicture({
         aria-label={t("pictures.hidden.label", { name: from })}
       >
         <span className="flex max-w-full flex-col items-center gap-1 rounded-card bg-surface/85 px-3.5 py-2 shadow-sm backdrop-blur-sm">
-          <HugeiconsIcon icon={ViewOffSlashIcon} className="size-5 text-muted" />
+          <KeylineIcon icon={EyeOff} className="size-5 text-muted" />
           <span className="max-w-full truncate text-[13px] font-medium text-ink">{t("pictures.hidden.from", { name: from })}</span>
           <span className="text-[12px] text-muted">{t("pictures.hidden.press")}</span>
         </span>
@@ -73,7 +74,7 @@ export function HiddenPicture({
           }}
           className="absolute right-2 bottom-2 left-2 flex items-center justify-center gap-1.5 truncate rounded-full bg-surface/85 px-3 py-1 text-[12px] text-muted backdrop-blur-sm transition-colors duration-150 hover:text-ink disabled:opacity-60"
         >
-          <HugeiconsIcon icon={UserCheck01Icon} className="size-3.5 shrink-0" />
+          <KeylineIcon icon={UserCheck} className="size-3.5 shrink-0" />
           <span className="truncate">{t("pictures.hidden.trust", { name: from })}</span>
         </button>
       )}

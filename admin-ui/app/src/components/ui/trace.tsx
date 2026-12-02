@@ -1,8 +1,9 @@
-"use client";
+
+import { ChevronRight } from "@keyline-icons/react";"use client";
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ChevronRightIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 
 import {
   Collapsible,
@@ -19,8 +20,8 @@ import { cn } from "@/lib/utils";
  * from Collapsible.
  *
  * Changed for this app:
- *  - `cn` comes from @/lib/utils, and lucide's ChevronRightIcon is a
- *    HugeiconsIcon (components.json's iconLibrary).
+ *  - `cn` comes from @/lib/utils, and lucide's ChevronRight is a
+ *    KeylineIcon (components.json's iconLibrary).
  *  - shadcn's shimmer utility does not exist here; a running title uses the
  *    `animate-breathe` keyframes index.css already ships. The global
  *    prefers-reduced-motion rule stops it, with an explicit opt-out as well.
@@ -138,7 +139,7 @@ function TraceCollapsibleTrigger({
     >
       {children}
       <TraceIcon className="transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90">
-        <HugeiconsIcon icon={ChevronRightIcon} />
+        <KeylineIcon icon={ChevronRight} />
       </TraceIcon>
     </CollapsibleTrigger>
   );
