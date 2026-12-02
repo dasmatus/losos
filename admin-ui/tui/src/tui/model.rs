@@ -107,7 +107,10 @@ pub enum Job {
     UpdateConfig,
     RunBackup,
     Reconcile,
-    SetSecret { name: String, value: String },
+    SetSecret {
+        name: String,
+        value: String,
+    },
 }
 
 /// A question that needs the host's answer before it can be asked.
