@@ -2,12 +2,15 @@
 # box LosOS runs on: 4 GiB of memory and two processor cores, with lososd,
 # LosOS Login and LosOS Cloud running beside them.
 #
-# Questions that are not code (the assistant plugin: Ask AI in LosOS Cloud,
-# Summarise in Mail, the other apps' questions) go to `assistant.model`,
-# Gemma 3 1B; Build with AI keeps `builder.model`, a coder. This boots the
-# real Ollama of modules/builder.nix with the real models, seeded from the
-# store because the VM has no network (the blobs are fetched by digest from
-# Ollama's registry, so a hash pins each one), and checks that
+# This test overrides the box defaults so the two features can be told
+# apart with smaller text-only stand-ins: questions that are not code
+# (the assistant plugin: Ask AI in LosOS Cloud, Summarise in Mail, the
+# other apps' questions) go to `assistant.model`, Gemma 3 1B; Build with
+# AI keeps `builder.model`, a coder. The box defaults themselves are
+# vision models (Gemma 3 4B and Qwen 3.5 0.8B). This boots the real
+# Ollama of modules/builder.nix with those stand-ins, seeded from the
+# store because the VM has no network (the blobs are fetched by digest
+# from Ollama's registry, so a hash pins each one), and checks that
 #
 #   * lososd hands the assistant plugin Gemma and the builder the coder, and
 #     the model loader would pull both;

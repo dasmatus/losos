@@ -16,10 +16,10 @@
 //!
 //! Model choice is **per bot**: a [`crate::tag::Assistant`]'s `model`,
 //! falling back to the box's `losos.tag.model`, falling back to
-//! [`DEFAULT_MODEL`]. [`DEFAULT_MODEL`] is the top of whichllm's
-//! best-TPS self-hostable Unsloth ranking (see
-//! `docs/tag-unsloth.md`); the per-bot picker lists that ranking,
-//! highest tokens-per-second first.
+//! [`DEFAULT_MODEL`]. [`DEFAULT_MODEL`] matches `losos.tag.model`
+//! (Bonsai 27B, which already sees pictures). The per-bot picker still
+//! lists self-hostable Unsloth ids, highest tokens-per-second first, as
+//! explicit overrides.
 //!
 //! # Tools
 //!
@@ -38,12 +38,16 @@ use std::io::{BufRead, BufReader};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// The built-in `@LosOS` bot's default model, and the box-wide fallback.
-/// Top of whichllm's best-TPS self-hostable Unsloth shortlist, measured
-/// CPU-only; self-hosted here on our own infra. `Q3_K_M` quant.
-pub const DEFAULT_MODEL: &str = "unsloth/Qwen3.5-0.8B-GGUF";
+/// The built-in `@LosOS` bot's default model, and the box-wide fallback
+/// when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
+/// `losos.tag.model` in `modules/options.nix` (Bonsai 27B). Operators
+/// who run a self-hosted Unsloth endpoint can set `tag.model` to that
+/// endpoint's id.
+pub const DEFAULT_MODEL: &str = "MichelRosselli/bonsai-27b";
 
-/// The quant file the default model pulls; recorded for reproducibility.
+/// A typical Unsloth Dynamic quant for the small Qwen 3.5 GGUF in the
+/// per-bot picker; recorded for reproducibility. Not used for the box
+/// default, which is an Ollama tag.
 pub const DEFAULT_QUANT: &str = "Q3_K_M";
 
 /// The self-hosted Unsloth OpenAI-compatible base URL; loopback only.
@@ -493,6 +497,12 @@ mod tests {
         assert!(!is_loopback("http://api.unsloth.ai"));
         assert!(!is_loopback("https://example.com"));
         assert!(!is_loopback("http://192.168.1.5:8888"));
+    }
+
+    #[test]
+    fn the_fallback_model_matches_the_box_default() {
+        // Must stay in lock-step with `losos.tag.model` in modules/options.nix.
+        assert_eq!(DEFAULT_MODEL, "MichelRosselli/bonsai-27b");
     }
 
     #[test]
