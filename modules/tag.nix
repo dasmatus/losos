@@ -10,10 +10,11 @@
 # provider settings — T3 Code has no Ollama provider — and the built-in
 # path is the one that answers when neither harness is configured.
 #
-# `tag.model` is the tag's built-in model, Bonsai 27B by default
-# (`MichelRosselli/bonsai-27b`, a 1-bit recording of Qwen3.6-27B, 4.4 GB,
-# tools, thinking and vision). The assistant and the builder ask the same
-# Ollama service (`modules/builder.nix`) but have their own defaults.
+# `tag.model` is the model the Assistants (the tag and the custom
+# assistants) ask on the self-hosted Unsloth endpoint: Qwen 3.5 0.8B
+# (`unsloth/Qwen3.5-0.8B-GGUF`) by default, a small model with vision,
+# tools and thinking. Ask AI and Build with AI ask Ollama
+# (`modules/builder.nix`) and have defaults of their own.
 # The queue asks for a spillover between 50 and 75 percent of the layers
 # onto the slower side when the box is tight, and keeps every ask on the
 # mesh's own lenders (modules/inference-lend.nix) unless a turn actually

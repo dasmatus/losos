@@ -1856,18 +1856,17 @@ in
 
     tag.model = lib.mkOption {
       type = lib.types.str;
-      default = "MichelRosselli/bonsai-27b";
+      default = "unsloth/Qwen3.5-0.8B-GGUF";
       description = ''
-        The built-in model the tag asks. The default, Bonsai 27B
-        (`MichelRosselli/bonsai-27b`), is a 1-bit Q1_0 recording of
-        Qwen3.6-27B: 4.4 GB, a 262,144-token context, tools, thinking
-        and vision, Apache License 2.0. This already sees pictures, so
-        it is left as the handbook names it. An operator who runs a
-        self-hosted Unsloth endpoint on loopback can set this to that
-        endpoint's id, for example `unsloth/Qwen3.5-0.8B-GGUF`. A box
-        shorter of memory than the model spills part of it, 50 to 75
-        percent, to the lenders and the slower storage the queue's own
-        memory-pressure sweep reads.
+        The built-in model the Assistants (the tag and the custom
+        assistants people make) ask, on the self-hosted Unsloth endpoint
+        at `tag.unslothUrl`. The default, `unsloth/Qwen3.5-0.8B-GGUF`,
+        is Qwen 3.5 0.8B: a small vision model with tools and thinking,
+        Apache License 2.0, that fits the smallest box. An assistant that
+        names a model of its own keeps it; a box with more memory can set
+        this to a larger id the endpoint serves. A box shorter of memory
+        than the model spills part of it, 50 to 75 percent, to the lenders
+        and the slower storage the queue's own memory-pressure sweep reads.
       '';
     };
 
