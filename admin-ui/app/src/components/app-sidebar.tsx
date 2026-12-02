@@ -1,33 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  BubbleChatIcon,
-  Clock01Icon,
-  CloudIcon,
-  Delete02Icon,
-  Image01Icon,
-  LaptopPhoneSyncIcon,
-  NoteIcon,
-  StarIcon,
-  UserSharingIcon,
-  Doc01Icon,
-  HardDriveIcon,
-  Home01Icon,
-  LayoutGridIcon,
-  FlowchartIcon,
-  LibraryIcon,
-  Mail01Icon,
-  Calendar03Icon,
-  ContactBookIcon,
-  PencilEdit02Icon,
-  PinOffIcon,
-  Search01Icon,
-  Settings01Icon,
-  Share08Icon,
-  Shield01Icon,
-  WorkflowSquare01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
@@ -68,6 +41,8 @@ import { contextMenu } from "@/lib/context-menu";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { GitAccount, GitNav, useGitChrome } from "@/git/session";
+import { ArrowRight, Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, PinOff, Search, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -124,7 +99,7 @@ interface LinkEntry {
   key: string;
   to: string;
   label: MessageKey;
-  icon: IconSvgElement;
+  icon: IconComponent;
   /** The settings pane behind it, for matching and for "is this current". */
   pane?: SettingsPaneId;
   /** An app GET /api/me lists in `shared` while it is up: mail only while
@@ -145,7 +120,7 @@ interface FoldEntry {
   kind: "fold";
   key: string;
   label: MessageKey;
-  icon: IconSvgElement;
+  icon: IconComponent;
   /** Where the entry goes on the icon rail, where nothing unfolds. */
   railTo: string;
   children: readonly Entry[];
@@ -165,7 +140,7 @@ const edgeManageLeaf: LinkEntry = {
   key: "edge-manage",
   to: paneHref("mesh"),
   label: "panes.mesh.manage.title",
-  icon: Shield01Icon,
+  icon: Shield,
   pane: "mesh",
   adminOnly: true,
   shortcut: true,
@@ -177,36 +152,36 @@ const TREE: readonly Entry[] = [
     key: "overview",
     to: "/",
     label: "shell.nav.overview",
-    icon: Home01Icon,
+    icon: Home,
   },
-  { kind: "link", key: "apps", to: "/apps", label: "shell.nav.apps", icon: LayoutGridIcon, pane: "apps" },
-  { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: Doc01Icon },
+  { kind: "link", key: "apps", to: "/apps", label: "shell.nav.apps", icon: Grid2x2, pane: "apps" },
+  { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: FileText },
   {
     kind: "link",
     key: "cloud",
     to: "/cloud/files",
     label: "shell.nav.cloud",
-    icon: CloudIcon,
+    icon: Cloud,
     shared: "cloud",
     // A file opened, found or edited is still in the files.
     also: ["/cloud/open", "/cloud/search", "/cloud/edit", "/cloud/office"],
     children: [
-      { kind: "link", key: "cloud-notes", to: "/cloud/notes", label: "notes.title", icon: NoteIcon, shared: "cloud" },
-      { kind: "link", key: "cloud-recent", to: "/cloud/recent", label: "cloud.nav.recent", icon: Clock01Icon, shared: "cloud" },
-      { kind: "link", key: "cloud-favorites", to: "/cloud/favorites", label: "cloud.nav.favorites", icon: StarIcon, shared: "cloud" },
-      { kind: "link", key: "cloud-shared", to: "/cloud/shared", label: "mesh.shared.title", icon: UserSharingIcon, shared: "cloud" },
-      { kind: "link", key: "cloud-photos", to: "/cloud/photos", label: "cloud.nav.photos", icon: Image01Icon, shared: "cloud" },
-      { kind: "link", key: "cloud-trash", to: "/cloud/trash", label: "cloud.nav.trash", icon: Delete02Icon, shared: "cloud" },
-      { kind: "link", key: "cloud-devices", to: "/cloud/devices", label: "cloud.nav.devices", icon: LaptopPhoneSyncIcon, shared: "cloud" },
+      { kind: "link", key: "cloud-notes", to: "/cloud/notes", label: "notes.title", icon: StickyNote, shared: "cloud" },
+      { kind: "link", key: "cloud-recent", to: "/cloud/recent", label: "cloud.nav.recent", icon: Clock, shared: "cloud" },
+      { kind: "link", key: "cloud-favorites", to: "/cloud/favorites", label: "cloud.nav.favorites", icon: Star, shared: "cloud" },
+      { kind: "link", key: "cloud-shared", to: "/cloud/shared", label: "mesh.shared.title", icon: Users, shared: "cloud" },
+      { kind: "link", key: "cloud-photos", to: "/cloud/photos", label: "cloud.nav.photos", icon: Image, shared: "cloud" },
+      { kind: "link", key: "cloud-trash", to: "/cloud/trash", label: "cloud.nav.trash", icon: Delete, shared: "cloud" },
+      { kind: "link", key: "cloud-devices", to: "/cloud/devices", label: "cloud.nav.devices", icon: MonitorSmartphone, shared: "cloud" },
     ],
   },
-  { kind: "link", key: "storage", to: "/storage", label: "shell.nav.storage", icon: HardDriveIcon, pane: "storage" },
+  { kind: "link", key: "storage", to: "/storage", label: "shell.nav.storage", icon: HardDrive, pane: "storage" },
   {
     kind: "link",
     key: "mesh",
     to: "/mesh",
     label: "shell.nav.mesh",
-    icon: Share08Icon,
+    icon: Share,
     pane: "mesh",
     children: [settingsLeaf("market"), settingsLeaf("machines"), edgeManageLeaf],
   },
@@ -215,21 +190,21 @@ const TREE: readonly Entry[] = [
     key: "lab",
     to: "/diagrams",
     label: "shell.nav.lab",
-    icon: FlowchartIcon,
+    icon: Workflow,
   },
   {
     kind: "link",
     key: "wiki",
     to: "/wikis",
     label: "shell.nav.wiki",
-    icon: LibraryIcon,
+    icon: LibraryBig,
   },
   {
     kind: "link",
     key: "chat",
     to: "/chat/",
     label: "shell.nav.chat",
-    icon: BubbleChatIcon,
+    icon: Message,
     shared: "chat",
   },
   {
@@ -237,7 +212,7 @@ const TREE: readonly Entry[] = [
     key: "mail",
     to: "/mail",
     label: "shell.nav.mail",
-    icon: Mail01Icon,
+    icon: Mail,
     shared: "mail",
   },
   {
@@ -245,7 +220,7 @@ const TREE: readonly Entry[] = [
     key: "contacts",
     to: "/contacts",
     label: "shell.nav.contacts",
-    icon: ContactBookIcon,
+    icon: Contacts,
     shared: "contacts",
   },
   {
@@ -253,7 +228,7 @@ const TREE: readonly Entry[] = [
     key: "calendar",
     to: "/calendar",
     label: "shell.nav.calendar",
-    icon: Calendar03Icon,
+    icon: Calendar,
     shared: "calendar",
   },
   {
@@ -261,14 +236,14 @@ const TREE: readonly Entry[] = [
     key: "ci",
     to: "/ci",
     label: "shell.nav.ci",
-    icon: WorkflowSquare01Icon,
+    icon: Workflow,
     shared: "ci",
   },
   {
     kind: "fold",
     key: "settings",
     label: "shell.nav.settings",
-    icon: Settings01Icon,
+    icon: Settings,
     railTo: "/settings",
     children: (
       ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
@@ -431,6 +406,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   const isOpen = (key: string): boolean => openFolds[key] === true;
   const setOpen = (key: string, open: boolean): void => setOpenFolds((current) => ({ ...current, [key]: open }));
 
+  const gitChrome = useGitChrome();
   const link = useSiteLink();
   const logo = logoFor();
   const host = React.useMemo(() => {
@@ -461,7 +437,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         "group-data-[collapsible=icon]/sidebar:ml-0",
       )}
     >
-      <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </button>
   );
 
@@ -526,6 +502,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
                 onOpenChange={(open) => setOpen(entry.key, open)}
               />
             ))}
+            <GitNav />
           </SidebarMenu>
           {/* Signed out there is nothing to show; the box keeps the list,
               and a box that did not send one (an older build) gets none. */}
@@ -536,8 +513,9 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
+          <GitAccount />
           <div className="flex items-center gap-1">
-            <ShellPersonMenu />
+            {gitChrome === "matrix" ? null : <ShellPersonMenu />}
             <NotificationBell />
           </div>
         </SidebarFooter>
@@ -584,7 +562,7 @@ function PinnedSection({
             "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
           )}
         >
-          <HugeiconsIcon icon={PencilEdit02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Pen} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </button>
       </div>
       {views.length === 0 ? (
@@ -633,7 +611,7 @@ function PinnedSection({
                   onClick={() => void save(pins.filter((pin) => pinKey(pin) !== view.key))}
                   className="opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 max-md:opacity-100"
                 >
-                  <HugeiconsIcon icon={PinOffIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={PinOff} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </SidebarMenuAction>
               </SidebarMenuItem>
             );
@@ -652,18 +630,18 @@ interface TopEntryProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function Glyph({ icon, active = false }: { icon: IconSvgElement; active?: boolean }) {
+function Glyph({ icon, active = false }: { icon: IconComponent; active?: boolean }) {
   return (
     <SidebarMenuIcon active={active}>
-      <HugeiconsIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
+      <KeylineIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
     </SidebarMenuIcon>
   );
 }
 
 function Chevron() {
   return (
-    <HugeiconsIcon
-      icon={ArrowRight01Icon}
+    <KeylineIcon
+      icon={ArrowRight}
       size={14}
       strokeWidth={1.5}
       color="currentColor"

@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { failed } from "../parts";
 import { useT } from "@/lib/i18n-react";
@@ -10,6 +10,7 @@ import { CATEGORY_ORDER, closed, tracker, type Category, type Issue, type Priori
 import { Assignee, CATEGORY_NAME, DueDate, LabelChip, PRIORITY_NAME, PriorityIcon, StateIcon, orderedStates } from "./parts";
 import { useIssueMenu } from "./pin";
 import { useTracker } from "./store";
+import { Plus } from "@keyline-icons/react";
 
 /* The board: a column per state of the project's workflow (per kind of
  * state when the list spans projects), cards in the project's own order.
@@ -142,7 +143,7 @@ export function Board({
                 aria-label={t("tracker.newIn", { state: col.title })}
                 title={t("tracker.newIn", { state: col.title })}
               >
-                <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             )}
           </header>

@@ -1,10 +1,11 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { SecurityLockIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { HelpLink } from "@/components/ui/help-link";
 import { getOptions, hasToken, type OptionsResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { ShieldLock } from "@keyline-icons/react";
 
 /* The warning a box installed without a TPM shows its owner.
  *
@@ -51,7 +52,7 @@ export function NoTpmNotice({ className }: { className?: string }) {
   const t = useT();
   return (
     <Alert variant="warn" className={className} data-notice="no-tpm">
-      <HugeiconsIcon icon={SecurityLockIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={ShieldLock} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t("ui.noTpm.title")}</AlertTitle>
       <AlertDescription>
         <p>{t("ui.noTpm.body")}</p>

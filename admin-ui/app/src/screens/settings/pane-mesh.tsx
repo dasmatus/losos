@@ -4,8 +4,8 @@ import { FieldError, Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { HelpLink } from "@/components/ui/help-link";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Cancel01Icon, CheckmarkBadge01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
 import { Rich, useT } from "@/lib/i18n-react";
 import { postEdgeCluster, postEdgeManage, useMe, type EdgePath, type EdgeProxy, type EdgeTier, type PublicTls } from "@/lib/api";
@@ -17,6 +17,7 @@ import { describeWindow } from "./window";
 import { fmt } from "@/widgets/format";
 import { useEdge, type EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
+import { Alert, BadgeCheck, X } from "@keyline-icons/react";
 
 /* The name every box ships with (losos.hostName's default). The edge turns
  * away a second mesh node by the same name. */
@@ -95,8 +96,8 @@ function EdgeSign({ edge }: { edge: EdgeProxy }) {
           />
         }
       >
-        <HugeiconsIcon
-          icon={kind === "trusted" ? CheckmarkBadge01Icon : kind === "disabled" ? Cancel01Icon : Alert02Icon}
+        <KeylineIcon
+          icon={kind === "trusted" ? BadgeCheck : kind === "disabled" ? X : Alert}
           size={16}
           strokeWidth={2}
         />

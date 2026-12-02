@@ -11,23 +11,8 @@
 
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  BubbleChatIcon,
-  Calendar03Icon,
-  Clock01Icon,
-  Delete02Icon,
-  Location01Icon,
-  Mail01Icon,
-  MailSend01Icon,
-  Note01Icon,
-  Notification01Icon,
-  PencilEdit02Icon,
-  RepeatIcon,
-  UserGroupIcon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { PeopleField } from "@/contacts/suggest";
 import { colorProps } from "./colors";
 import { WEEKDAYS, addDays, dayDate, instant, localInput, offsetOn, span, viewerZone, weekdayCode } from "./time";
+import { Alert as AlertIcon, Bell, Calendar, Clock, Delete, Mail, MapPin, Message, Pen, Repeat, Send, StickyNote, Users, Video } from "@keyline-icons/react";
 
 export type T = ReturnType<typeof useT>;
 
@@ -189,10 +175,10 @@ export async function sendInvitations(e: CalendarEvent, me: string | null, local
   return to.length;
 }
 
-function Row({ icon, children }: { icon: IconSvgElement; children: React.ReactNode }) {
+function Row({ icon, children }: { icon: IconComponent; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3 py-2">
-      <HugeiconsIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+      <KeylineIcon icon={icon} size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
       <div className="min-w-0 flex-1 text-sm break-words">{children}</div>
     </li>
   );
@@ -265,7 +251,7 @@ export function EventDetails({
       <DialogBody className="flex flex-col gap-3">
         {isCall && (
           <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-sunk px-3 py-2.5">
-            <HugeiconsIcon icon={Video01Icon} size={18} strokeWidth={1.5} className="text-accent" aria-hidden="true" />
+            <KeylineIcon icon={Video} size={18} strokeWidth={1.5} className="text-accent" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-sm">{event.call === "voice" ? t("calendar.call.voiceLead") : t("calendar.call.videoLead")}</p>
             {chat && callWith?.matrix !== undefined && (
               <Button size="sm" onClick={() => window.location.assign(chatWithHref(callWith.matrix ?? "", { call: event.call === "voice" ? "voice" : "video" }))}>
@@ -276,26 +262,26 @@ export function EventDetails({
         )}
         <ul className="divide-y divide-hair">
           {repeat !== null && (
-            <Row icon={RepeatIcon}>
+            <Row icon={Repeat}>
               {repeat}
               {event.occurrence !== undefined && <p className="text-[12.5px] text-muted">{t("calendar.repeat.editAll")}</p>}
             </Row>
           )}
-          <Row icon={Calendar03Icon}>
+          <Row icon={Calendar}>
             {calendar?.name ?? event.calendar}
             {event.readOnly && <p className="text-[12.5px] text-muted">{t("calendar.readOnly")}</p>}
           </Row>
-          {event.location !== undefined && <Row icon={Location01Icon}>{event.location}</Row>}
+          {event.location !== undefined && <Row icon={MapPin}>{event.location}</Row>}
           {event.alarms.length > 0 && (
-            <Row icon={Notification01Icon}>{event.alarms.map((m) => alarmText(m, t)).join(", ")}</Row>
+            <Row icon={Bell}>{event.alarms.map((m) => alarmText(m, t)).join(", ")}</Row>
           )}
           {event.description !== undefined && (
-            <Row icon={Note01Icon}>
+            <Row icon={StickyNote}>
               <p className="whitespace-pre-line">{event.description}</p>
             </Row>
           )}
           {(guests.length > 0 || event.organizer !== undefined) && (
-            <Row icon={UserGroupIcon}>
+            <Row icon={Users}>
               <ul className="flex flex-col gap-1.5">
                 {[...(event.organizer !== undefined ? [{ ...event.organizer, organizer: true }] : []), ...guests.map((g) => ({ ...g, organizer: false }))]
                   .filter((p, i, all) => all.findIndex((q) => q.email === p.email) === i)
@@ -315,7 +301,7 @@ export function EventDetails({
                           title={t("calendar.act.chatWith", { name: p.name || p.email })}
                           onClick={() => window.location.assign(chatWithHref(p.matrix ?? ""))}
                         >
-                          <HugeiconsIcon icon={BubbleChatIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                          <KeylineIcon icon={Message} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                         </Button>
                       )}
                     </li>
@@ -326,7 +312,7 @@ export function EventDetails({
         </ul>
         {problem !== null && (
           <Alert variant="crit" role="alert">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
@@ -354,7 +340,7 @@ export function EventDetails({
             disabled={busy !== null}
             onClick={() => (event.repeats && event.occurrence !== undefined ? setAsking(true) : remove())}
           >
-            <HugeiconsIcon icon={Delete02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Delete} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("calendar.act.delete")}
           </Button>
         )}
@@ -365,7 +351,7 @@ export function EventDetails({
               navigate(composeMailHref({ to: others.map((p) => p.email), subject: event.summary }))
             }
           >
-            <HugeiconsIcon icon={Mail01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Mail} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("calendar.act.mailGuests")}
           </Button>
         )}
@@ -382,13 +368,13 @@ export function EventDetails({
                 .finally(() => setBusy(null));
             }}
           >
-            {busy === "invite" ? <Spinner className="size-4" /> : <HugeiconsIcon icon={MailSend01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
+            {busy === "invite" ? <Spinner className="size-4" /> : <KeylineIcon icon={Send} strokeWidth={1.5} color="currentColor" aria-hidden="true" />}
             {t("calendar.act.invite")}
           </Button>
         )}
         {!event.readOnly && (
           <Button disabled={busy !== null || full === null} onClick={() => full !== null && onEdit(full)}>
-            <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Pen} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("calendar.act.edit")}
           </Button>
         )}
@@ -719,7 +705,7 @@ export function EventEditor({
             <Field orientation="horizontal" className="items-center justify-between">
               <div>
                 <FieldLabel htmlFor={id("call")} className="flex items-center gap-2">
-                  <HugeiconsIcon icon={Video01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Video} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   {t("calendar.field.call")}
                 </FieldLabel>
                 <FieldDescription>{t("calendar.field.callHint")}</FieldDescription>
@@ -729,7 +715,7 @@ export function EventEditor({
           )}
           <Field>
             <FieldLabel htmlFor={id("alarm")} className="flex items-center gap-2">
-              <HugeiconsIcon icon={Clock01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Clock} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.field.alarm")}
             </FieldLabel>
             <NativeSelect id={id("alarm")} value={String(form.alarm)} onChange={(e) => set("alarm", Number(e.target.value))}>
@@ -750,7 +736,7 @@ export function EventEditor({
           </Field>
           {problem !== null && (
             <Alert variant="crit" role="alert">
-              <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <AlertDescription>{problem}</AlertDescription>
             </Alert>
           )}

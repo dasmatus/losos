@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { gp } from "./paths";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { BubbleChatIcon, Copy01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
 import { notFound, useFaces, useMe, useRepo } from "./store";
+import { Copy, Message } from "@keyline-icons/react";
 
 /* Pieces every page of LosOS Git draws the same way. */
 
@@ -123,7 +124,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
           {children}
           {room !== null && me !== null && (
             <a href={roomLink(room, me)} className={buttonVariants({ variant: "secondary", size: "sm" })} data-chat-room>
-              <HugeiconsIcon icon={BubbleChatIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Message} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("git.room.open")}
             </a>
           )}
@@ -156,7 +157,7 @@ function ContributorNote({ login }: { login: string }) {
           );
         }}
       >
-        <HugeiconsIcon icon={Copy01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Copy} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("git.remote.copyPassword")}
       </Button>
     </p>
@@ -181,7 +182,7 @@ export function CloneButton({ url }: { url: string }) {
           );
         }}
       >
-        <HugeiconsIcon icon={Copy01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Copy} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
     </div>
   );

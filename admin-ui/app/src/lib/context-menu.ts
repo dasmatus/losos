@@ -17,13 +17,13 @@
  * thing ("cloud.entry"), and whoever draws that thing's menu asks
  * `menuItemsFor` for the extra section. */
 
-import type { IconSvgElement } from "@hugeicons/react";
+import type { IconComponent } from "@/lib/icon";
 
 export interface MenuCommand {
   kind?: "command";
   id: string;
   label: string;
-  icon?: IconSvgElement;
+  icon?: IconComponent;
   /** The keys that do the same outside the menu, as `keyCaps` spells them. */
   keys?: readonly string[];
   /** Red, for what loses something. */
@@ -38,7 +38,7 @@ export interface MenuSubmenu {
   kind: "submenu";
   id: string;
   label: string;
-  icon?: IconSvgElement;
+  icon?: IconComponent;
   hidden?: boolean;
   items: readonly MenuItem[];
 }
@@ -47,10 +47,10 @@ export interface MenuChoice {
   kind: "choice";
   id: string;
   label: string;
-  icon?: IconSvgElement;
+  icon?: IconComponent;
   hidden?: boolean;
   value: string;
-  options: readonly { value: string; label: string; icon?: IconSvgElement }[];
+  options: readonly { value: string; label: string; icon?: IconComponent }[];
   onChange: (value: string) => void;
 }
 

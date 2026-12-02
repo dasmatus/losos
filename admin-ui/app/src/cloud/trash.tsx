@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete02Icon, RestoreBinIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -13,6 +13,7 @@ import { cloud, isAbort, parentOf, type Trashed } from "./api";
 import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { bump, useRevision } from "./store";
+import { Delete, Undo } from "@keyline-icons/react";
 
 export function TrashView() {
   const t = useT();
@@ -70,7 +71,7 @@ export function TrashView() {
         <Empty className="min-h-72">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Delete02Icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Delete} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("cloud.trash.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("cloud.trash.emptyBody")}</EmptyDescription>
@@ -97,12 +98,12 @@ export function TrashView() {
                   ref={contextMenu(() => ({
                     label: item.name,
                     sections: [
-                      [{ id: "restore", label: t("cloud.trash.restore"), icon: RestoreBinIcon, onSelect: () => void restore(item) }],
+                      [{ id: "restore", label: t("cloud.trash.restore"), icon: Undo, onSelect: () => void restore(item) }],
                       [
                         {
                           id: "purge",
                           label: `${t("cloud.trash.purgeConfirm")}…`,
-                          icon: Delete02Icon,
+                          icon: Delete,
                           danger: true,
                           onSelect: () => setPurging(item),
                         },
@@ -112,7 +113,7 @@ export function TrashView() {
                 >
                   <TableCell className="w-full max-w-0">
                     <div className="flex min-w-0 items-center gap-3">
-                      <HugeiconsIcon
+                      <KeylineIcon
                         icon={iconFor({ dir: item.dir, mime: "", name: item.name })}
                         size={22}
                         strokeWidth={1.5}
@@ -131,7 +132,7 @@ export function TrashView() {
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="ghost" className="text-ink" onClick={() => void restore(item)}>
-                        <HugeiconsIcon icon={RestoreBinIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={Undo} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                         {t("cloud.trash.restore")}
                       </Button>
                       <Button
@@ -142,7 +143,7 @@ export function TrashView() {
                         title={t("cloud.trash.purge", { name: item.name })}
                         onClick={() => setPurging(item)}
                       >
-                        <HugeiconsIcon icon={Delete02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       </Button>
                     </div>
                   </TableCell>

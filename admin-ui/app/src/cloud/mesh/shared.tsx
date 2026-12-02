@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Download01Icon, Folder01Icon, UserSharingIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { PersonAvatar } from "@/components/person";
 import { accentFor, nameOf } from "../collab/people";
 import { formatBytes, formatWhen, iconFor } from "../format";
 import { meshError } from "./share-dialog";
+import { ArrowLeft, Download, Folder, Users } from "@keyline-icons/react";
 
 /** A JSON Canvas file opens in LosOS Diagrams, edited together there too. */
 const DIAGRAM = /\.canvas$/i;
@@ -128,7 +129,7 @@ export function SharedView() {
         <Empty className="min-h-72">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={UserSharingIcon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Users} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t(off ? "mesh.shared.off" : "mesh.shared.empty.title")}</EmptyTitle>
             <EmptyDescription>
@@ -143,7 +144,7 @@ export function SharedView() {
               <Owner s={s} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-2">
-                  <HugeiconsIcon
+                  <KeylineIcon
                     icon={iconFor({ dir: s.folder, mime: mimeOf(s.name), name: s.name })}
                     size={16}
                     strokeWidth={1.5}
@@ -230,12 +231,12 @@ export function SharedFolderView() {
         to="/shared"
         className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
       >
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("mesh.shared.back")}
       </Link>
       <div className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 text-[15px] leading-9 font-semibold tracking-tight">
-          <HugeiconsIcon icon={Folder01Icon} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
+          <KeylineIcon icon={Folder} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
           {info?.name ?? ""}
         </h1>
         {info !== null && (
@@ -264,7 +265,7 @@ export function SharedFolderView() {
                 : mesh.fileUrl(share, e.id);
             return (
               <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                <HugeiconsIcon
+                <KeylineIcon
                   icon={iconFor({ dir: e.folder, mime: mimeOf(e.name), name: e.name })}
                   size={20}
                   strokeWidth={1.5}
@@ -290,7 +291,7 @@ export function SharedFolderView() {
                     title={t("collab.download")}
                     onClick={() => window.location.assign(mesh.fileUrl(share, e.id))}
                   >
-                    <HugeiconsIcon icon={Download01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Download} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </Button>
                 )}
               </li>

@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useHref, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { EditorView, ViewPlugin } from "@codemirror/view";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowLeft01Icon, Search01Icon, SidebarLeftIcon, Tag01Icon, WorkflowSquare01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { explain } from "../dialogs";
 import { cloudSource, notes, readText, writeText } from "./api";
 import { onText, wikilinkCompletion } from "./editing";
 import { EditorQuickActions, ReaderQuickActions } from "../quick-text";
+import { ArrowLeft, PanelLeft, Plus, Search, Tag, Workflow } from "@keyline-icons/react";
 
 /* /cloud/notes: a folder of Markdown as Obsidian opens it, a vault.
  *
@@ -333,7 +334,7 @@ export function NotesPage() {
           <EmptyDescription>{explain(error)}</EmptyDescription>
         </EmptyHeader>
         <Button variant="outline" onClick={() => navigate("/files")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("collab.back.files")}
         </Button>
       </Empty>
@@ -377,7 +378,7 @@ export function NotesPage() {
           <EmptyDescription>{t("notes.empty.text")}</EmptyDescription>
         </EmptyHeader>
         <Button onClick={() => void create()} data-new-note>
-          <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("notes.new")}
         </Button>
       </Empty>
@@ -514,7 +515,7 @@ export function NotesPage() {
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 lg:flex-row lg:gap-6" data-notes-page data-vault={root}>
       <div className="lg:hidden">
         <Button variant="outline" size="sm" onClick={() => setTree((v) => !v)} aria-expanded={tree} data-tree-toggle>
-          <HugeiconsIcon icon={SidebarLeftIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={PanelLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {vault.index.name || t("notes.title")}
         </Button>
       </div>
@@ -600,7 +601,7 @@ function VaultPane({
           {vault.index.name || t("notes.title")}
         </h2>
         <Button size="icon-sm" variant="ghost" onClick={onNew} aria-label={t("notes.new")} title={t("notes.new")} data-new-note>
-          <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <Button
           size="icon-sm"
@@ -611,12 +612,12 @@ function VaultPane({
           aria-pressed={graph}
           data-graph-button
         >
-          <HugeiconsIcon icon={WorkflowSquare01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Workflow} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </div>
       <div className="relative">
-        <HugeiconsIcon
-          icon={Search01Icon}
+        <KeylineIcon
+          icon={Search}
           size={14}
           strokeWidth={1.5}
           color="currentColor"
@@ -659,7 +660,7 @@ function VaultPane({
       {tags.length > 0 && (
         <section className="flex flex-col gap-2 border-t border-hair pt-3" data-tags>
           <h2 className="flex items-center gap-1.5 px-1 text-[12px] font-semibold tracking-wide text-muted uppercase">
-            <HugeiconsIcon icon={Tag01Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Tag} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("notes.tags")}
           </h2>
           <ul className="flex flex-wrap gap-1">
