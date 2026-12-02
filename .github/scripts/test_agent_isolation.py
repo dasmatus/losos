@@ -144,7 +144,7 @@ class AgentStepRuns(unittest.TestCase):
             open(summ, "w").close()
             env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", GITHUB_OUTPUT=out,
                        GITHUB_STEP_SUMMARY=summ, GITHUB_WORKSPACE=d,
-                       OC_MODEL="a", OC_FALLBACK_MODEL="b",
+                       OC_MODEL="a", OC_FALLBACK_MODEL="b")
 
             r = subprocess.run(["bash", "-e", "-c", script], env=env, cwd=d,
                                capture_output=True, text=True)
@@ -240,6 +240,91 @@ class WorkflowGuardRuns(unittest.TestCase):
                 self.assertEqual(out.get("changed"), "false")
                 self.assertIn("nothing is left to push", r.stdout)
                 self.assertEqual(self.pushed_paths(), [])
+
+
+class TokenIsolation(unittest.TestCase):
+    """The agents run with no write token, and only from pinned tooling.
+
+    The checkout keeps no credentials and pushes authenticate on the push
+    command alone; the agent process itself never sees GH_TOKEN. This reads
+    the workflow text and runs the triage step against a fake `gh` that is
+    never supposed to be reached.
+    """
+
+    def test_checkouts_keep_no_credentials(self):
+        lines = read("opencode-fix.yml").splitlines()
+        for i, line in enumerate(lines):
+            if "uses: actions/checkout@" in line:
+                rest = []
+                for following in lines[i + 1:]:
+                    if following.startswith("      - "):
+                        break
+                    rest.append(following)
+                self.assertIn("persist-credentials: false", "\n".join(rest),
+                              f"checkout at line {i + 1}")
+
+    def test_no_plain_git_push(self):
+        text = read("opencode-fix.yml")
+        self.assertIsNone(re.search(r"\bgit push\b", text))
+        self.assertIn("extraheader=AUTHORIZATION: basic", text)
+
+    def test_agent_never_inherits_the_token(self):
+        text = read("opencode-fix.yml")
+        for job in ("ci-fix", "merge-main"):
+            chunks = re.split(r"(?=^      - )", job_block(text, job), flags=re.M)[1:]
+            scripts = [script for _, _, script in steps(text, job)]
+            self.assertEqual(len(chunks), len(scripts), job)
+            for chunk, script in zip(chunks, scripts):
+                if script is None or "opencode run" not in script:
+                    continue
+                if "GH_TOKEN:" not in chunk:
+                    continue
+                for line in script.splitlines():
+                    if "opencode run" in line:
+                        self.assertIn("env -u GH_TOKEN -u GITHUB_TOKEN", line,
+                                      f"{job}: {line}")
+
+    def test_dependabot_is_skipped(self):
+        text = read("opencode-fix.yml")
+        _, script = step(text, "ci-fix", "triage the failed run")
+        self.assertIn(r"dependabot\[bot\]", script)
+        self.assertIn("+dependabot[bot]@users.noreply.github.com", script)
+        self.assertIn("app/dependabot", job_block(text, "merge-main"))
+
+    def test_agent_tooling_is_pinned(self):
+        for name in os.listdir(WF):
+            if not name.endswith(".yml"):
+                continue
+            text = read(name)
+            for line in text.splitlines():
+                self.assertIsNone(re.search(r"uses:\s*\S+@latest\b", line),
+                                  f"{name}: {line}")
+            for package in re.findall(r"npm install --global (\S+)", text):
+                if package.startswith("@opencode/cli"):
+                    self.assertRegex(package, r"^@opencode/cli@\d+\.\d+\.\d+$",
+                                     f"{name}: {package}")
+
+    def test_dependabot_triage_runs_with_a_failing_gh(self):
+        _, script = step(read("opencode-fix.yml"), "ci-fix", "triage the failed run")
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "gh")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\nexit 1\n")
+            os.chmod(fake, 0o755)
+            out = os.path.join(d, "out")
+            for actor, triggering in (("dependabot[bot]", "someone"),
+                                      ("someone", "dependabot[bot]")):
+                with self.subTest(actor=actor, triggering=triggering):
+                    open(out, "w").close()
+                    env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}",
+                               HAS_API_KEY="true", GH_REPO="o/r", HEAD_REPO="o/r",
+                               ACTOR=actor, TRIGGERING_ACTOR=triggering,
+                               HEAD_SHA="x", HEAD_BRANCH="b", GITHUB_OUTPUT=out)
+                    r = subprocess.run(["bash", "-e", "-c", script], cwd=d,
+                                       capture_output=True, text=True, env=env)
+                    self.assertEqual(r.returncode, 0, f"{r.stdout}{r.stderr}")
+                    self.assertEqual(outputs(out).get("run"), "false")
+                    self.assertIn("Dependabot", r.stdout)
 
 
 if __name__ == "__main__":
