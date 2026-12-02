@@ -11,6 +11,7 @@ pub mod fixtures;
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use losos::commands::{run, Io};
@@ -36,6 +37,7 @@ pub struct Mock {
     pub calls: Arc<Mutex<Vec<(String, String, Value)>>>,
     /// LosOS Login's side of the companion's sign-in.
     pub login: Arc<Mutex<Login>>,
+    pub keyless: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// What the box's LosOS Login knows of the companion.
@@ -229,13 +231,20 @@ fn serve(
     let ring = Arc::new(Mutex::new(seeded.to_string()));
     let calls = Arc::new(Mutex::new(Vec::new()));
     let login = Arc::new(Mutex::new(Login::default()));
+    let keyless = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let (key_path, call_path) = if edge {
         ("/operator/host-key", "/operator/call")
     } else {
         ("/api/access/host-key", "/api/access/call")
     };
     {
-        let (host, ring, calls, login) = (host.clone(), ring.clone(), calls.clone(), login.clone());
+        let (host, ring, calls, login, keyless) = (
+            host.clone(),
+            ring.clone(),
+            calls.clone(),
+            login.clone(),
+            keyless.clone(),
+        );
         let url = url.clone();
         std::thread::spawn(move || {
             let replay = Replay::default();
@@ -296,13 +305,21 @@ fn serve(
                         (status, "application/json", answer.to_string())
                     }
                 } else if path == key_path {
-                    let host = host.lock().unwrap();
-                    let mut doc = json!({ "fingerprint": host.fingerprint(), "publicKey": host.armored_public() });
-                    // A box behind an edge names it (losos.access.throughEdge).
-                    if !edge {
-                        doc["edgeUrl"] = json!(EDGE_URL);
+                    if !edge && keyless.load(Ordering::SeqCst) {
+                        (
+                            404,
+                            "application/json",
+                            json!({ "error": "not here" }).to_string(),
+                        )
+                    } else {
+                        let host = host.lock().unwrap();
+                        let mut doc = json!({ "fingerprint": host.fingerprint(), "publicKey": host.armored_public() });
+                        // A box behind an edge names it (losos.access.throughEdge).
+                        if !edge {
+                            doc["edgeUrl"] = json!(EDGE_URL);
+                        }
+                        (200, "application/json", doc.to_string())
                     }
-                    (200, "application/json", doc.to_string())
                 } else if path == call_path {
                     let host = host.lock().unwrap();
                     let ring = Keyring::parse(&ring.lock().unwrap()).unwrap();
@@ -352,6 +369,7 @@ fn serve(
         ring,
         calls,
         login,
+        keyless,
     }
 }
 

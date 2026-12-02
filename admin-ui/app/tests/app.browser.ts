@@ -1861,7 +1861,7 @@ await check('the catalogue lists hits in a Table with the publisher as a column,
   assert.deepEqual(sources, ['nixpkgs', 'nixpkgs', 'flathub'], 'the publisher must be on every row, never abbreviated');
   assert.equal(await table.getByRole('link', { name: /Look at it/ }).count(), 2, 'a hit without a homepage gets no link');
   await search.fill('zzz');
-  await page.locator('[data-slot="empty"]').waitFor();
+  await page.locator('[data-slot="empty"]').filter({ hasText: /Nothing came back/i }).waitFor();
   assert.match(await body(page), /Nothing came back/i);
   assert.deepEqual(errors, []);
   await page.close();

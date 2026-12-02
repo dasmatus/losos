@@ -149,6 +149,11 @@ function inApp(href: string): boolean {
   return href.startsWith("/") && !href.startsWith("//") && !OTHER_DOCUMENTS.some((p) => href === p.slice(0, -1) || href.startsWith(p));
 }
 
+// /wikis is an admin-UI root route, not a Git page: keep it unprefixed.
+function isWikisRoute(path: string): boolean {
+  return path === "/wikis" || path.startsWith("/wikis/");
+}
+
 function safeHref(url: string): string | null {
   // The MDX crate maps javascript: targets to "#"; unwrap those instead of
   // keeping a dead link. Legitimate in-page anchors keep a fragment name.
@@ -335,7 +340,7 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
         if (inApp(safe)) {
           const { key: _k, href: _to, rel: _r, target: _t, ...rest } = props;
           out.push(
-            <Link key={key} to={safe.startsWith("/") ? gp(safe) : safe} {...rest}>
+            <Link key={key} to={safe.startsWith("/") ? (isWikisRoute(safe) ? safe : gp(safe)) : safe} {...rest}>
               {children()}
             </Link>,
           );

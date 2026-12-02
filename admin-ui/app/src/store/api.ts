@@ -1,12 +1,11 @@
 /* The app-store backend, typed, in the style of lib/api.ts.
  *
  * Every route speaks JSON under /api/store/. All calls go through ONE
- * transport boundary, `storeTransport`, below, which is the same HTTP
- * the rest of the admin UI uses (Bearer token, apiPath for the manage
- * page's box relay).
+ * transport boundary, `storeTransport`, below, which uses lososd's same-origin
+ * API, bearer-token handling and route relay as the rest of the admin pages.
  */
 
-import { apiPath, ApiError, dropToken, getToken, type RequestOptions } from "@/lib/api";
+import { ApiError, apiPath, dropToken, getToken, type RequestOptions } from "@/lib/api";
 import type {
   StoreInstallRequest,
   StoreInstalled,
@@ -22,7 +21,6 @@ import type {
 // ── The one transport boundary ─────────────────────────────────────────────
 
 async function storeTransport<T>(request: StoreTransportRequest, options: RequestOptions = {}): Promise<T> {
-  const path = apiPath(request.path);
   const headers: Record<string, string> = {};
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   const bearer = options.token ?? getToken();
@@ -32,26 +30,34 @@ async function storeTransport<T>(request: StoreTransportRequest, options: Reques
   if (request.body !== undefined) init.body = JSON.stringify(request.body);
   if (options.signal !== undefined) init.signal = options.signal;
 
-  const response = await fetch(path, init);
+  const response = await fetch(apiPath(request.path), init);
 
   if (response.status === 401) {
     if (options.token === undefined) dropToken();
     throw new ApiError(401, "unauthorized");
   }
-
   if (!response.ok) {
     throw new ApiError(response.status, await storeErrorMessage(response));
   }
 
-  return (await response.json()) as T;
+  const body: T = await response.json();
+  return body;
 }
 
 async function storeErrorMessage(response: Response): Promise<string> {
   try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === "string" && body.error.length > 0) return body.error;
+    const body: unknown = await response.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      typeof body.error === "string" &&
+      body.error.length > 0
+    ) {
+      return body.error;
+    }
   } catch {
-    /* nginx answers a restart as HTML */
+    /* lososd restarting mid-rebuild answers through nginx, not as JSON */
   }
   return `HTTP ${response.status}`;
 }
