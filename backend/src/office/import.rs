@@ -12,12 +12,27 @@ use std::io::{Cursor, Read};
 use zip::result::ZipError;
 use zip::ZipArchive;
 
-/// A source package larger than this is refused before it is opened.
-pub const MAX_PACKAGE: usize = 8 * 1024 * 1024;
-/// The consolidated document sent to the browser is bounded as well.
-pub const MAX_HTML: usize = 8 * 1024 * 1024;
-/// One media file inside that document.
-pub const MAX_MEDIA: usize = 4 * 1024 * 1024;
+/// A source package larger than this is refused before it is opened; this is
+/// the compressed source file size.
+pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
+/// Entries in the ZIP central directory a package may have.
+pub const MAX_ENTRIES: usize = 4096;
+/// One XML part, uncompressed.
+pub const MAX_PART: u64 = 16 * 1024 * 1024;
+/// One media file inside that document; one picture, uncompressed.
+pub const MAX_MEDIA: usize = 32 * 1024 * 1024;
+/// All pictures in one package together, uncompressed.
+pub const MAX_MEDIA_TOTAL: usize = 64 * 1024 * 1024;
+/// Everything read from one package, uncompressed.
+pub const MAX_UNCOMPRESSED: u64 = 128 * 1024 * 1024;
+/// An entry that expands past `RATIO_FLOOR` bytes may expand at most `MAX_RATIO`
+/// times its compressed size.
+pub const MAX_RATIO: u64 = 100;
+/// An entry expanding past this many bytes is checked against `MAX_RATIO`.
+pub const RATIO_FLOOR: u64 = 1024 * 1024;
+/// The consolidated document sent to the browser is bounded as well; pictures
+/// travel base64 in it.
+pub const MAX_HTML: usize = 128 * 1024 * 1024;
 /// The same limit `losos-mdx` applies to a source before it is parsed.
 pub const MAX_MDX: usize = 1024 * 1024;
 
@@ -25,12 +40,22 @@ pub const MAX_MDX: usize = 1024 * 1024;
 pub enum ImportError {
     #[error("office file .{0} is not a supported import format")]
     Unsupported(String),
-    #[error("office package is over the 8 MiB limit")]
+    #[error("office package is over the 64 MiB limit")]
     PackageTooLarge,
-    #[error("consolidated HTML is over the 8 MiB limit")]
+    #[error("consolidated HTML is over the 128 MiB limit")]
     HtmlTooLarge,
-    #[error("media file {0} is over the 4 MiB limit")]
+    #[error("media file {0} is over the 32 MiB limit")]
     MediaTooLarge(String),
+    #[error("office package has more than 4096 entries")]
+    TooManyEntries,
+    #[error("office part {0} is over the 16 MiB limit")]
+    PartTooLarge(String),
+    #[error("the pictures in the office package are over 64 MiB together")]
+    MediaTotalTooLarge,
+    #[error("office package expands past 128 MiB")]
+    ExpandsTooFar,
+    #[error("office part {0} expands too far for its compressed size")]
+    SuspiciousRatio(String),
     #[error("media file name {0} is not safe")]
     InvalidMediaName(String),
     #[error("media file {0} is not valid base64")]
@@ -86,10 +111,11 @@ pub fn validate_body(body: &str) -> Result<(), ImportError> {
     Ok(())
 }
 
-/// Write the media, then create the native document. Media use their exact
-/// names: an import must not silently overwrite a file that is already there.
-/// Returns the new file id and name, or an error; no `.paper`/`.slides` is
-/// created unless every media file was written first.
+/// Write the media, then create the native document. Nothing is overwritten:
+/// an import never replaces a file that is already there; a taken picture
+/// name is numbered by the store and the document points at the numbered
+/// copy. Returns the new file id and name, or an error; no `.paper`/`.slides`
+/// is created unless every media file was written first.
 pub fn create_imported(
     store: &dyn OfficeStore,
     user: &str,
@@ -100,9 +126,26 @@ pub fn create_imported(
 ) -> Result<(String, String), CreateError> {
     validate_body(body)?;
     let files = decode_media(media)?;
+    let mut renamed = BTreeMap::new();
     for (name, bytes) in files {
-        store.create(user, file_id, &name, &bytes, CreateMode::Exact)?;
+        let (_, info) = store.create(user, file_id, &name, &bytes, CreateMode::Unique)?;
+        if info.name != name {
+            renamed.insert(name, info.name);
+        }
     }
+    // One pass over the body, so a numbered name is never renamed again.
+    let mut rewritten = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(at) = rest.find("src=\"") {
+        let (head, tail) = rest.split_at(at + 5);
+        rewritten.push_str(head);
+        let end = tail.find('"').unwrap_or(tail.len());
+        let value = &tail[..end];
+        rewritten.push_str(renamed.get(value).map(String::as_str).unwrap_or(value));
+        rest = &tail[end..];
+    }
+    rewritten.push_str(rest);
+    validate_body(&rewritten)?;
     let ext = crate::office::extension(source_name).unwrap_or_default();
     let target = Capabilities::native()
         .action(&ext)
@@ -112,7 +155,7 @@ pub fn create_imported(
         user,
         file_id,
         &native_name(source_name, target),
-        body.as_bytes(),
+        rewritten.as_bytes(),
         CreateMode::Unique,
     )?;
     Ok((id, info.name))
@@ -163,6 +206,15 @@ struct Selection {
     media: Vec<Media>,
 }
 
+/// Running totals for one `select_parts` call.
+#[derive(Debug, Default)]
+struct Budget {
+    /// Uncompressed bytes read from the package so far.
+    read: u64,
+    /// Uncompressed picture bytes selected so far.
+    media: usize,
+}
+
 /// One consolidated HTML document for `name`, with no side effects.
 pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice, ImportError> {
     if bytes.len() > MAX_PACKAGE {
@@ -203,15 +255,24 @@ pub fn decode_media(
     media: &BTreeMap<String, String>,
 ) -> Result<Vec<(String, Vec<u8>)>, ImportError> {
     let mut out = Vec::with_capacity(media.len());
+    let mut total: usize = 0;
     for (name, encoded) in media {
         if !safe_basename(name) {
             return Err(ImportError::InvalidMediaName(name.clone()));
+        }
+        // An encoded string this long cannot decode within the per-file cap.
+        if encoded.len() > MAX_MEDIA / 3 * 4 + 4 {
+            return Err(ImportError::MediaTooLarge(name.clone()));
         }
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(encoded.as_bytes())
             .map_err(|_| ImportError::InvalidMedia(name.clone()))?;
         if bytes.len() > MAX_MEDIA {
             return Err(ImportError::MediaTooLarge(name.clone()));
+        }
+        total = total.saturating_add(bytes.len());
+        if total > MAX_MEDIA_TOTAL {
+            return Err(ImportError::MediaTotalTooLarge);
         }
         out.push((name.clone(), bytes));
     }
@@ -236,31 +297,38 @@ fn select_parts(ext: &str, bytes: &[u8]) -> Result<Selection, ImportError> {
     }
     let mut zip =
         ZipArchive::new(Cursor::new(bytes)).map_err(|e| ImportError::BadPackage(e.to_string()))?;
+    if zip.len() > MAX_ENTRIES {
+        return Err(ImportError::TooManyEntries);
+    }
+    let mut budget = Budget::default();
     match ext {
-        "docx" | "docm" | "dotx" => select_docx(&mut zip),
-        "xlsx" | "xlsm" | "xlsb" => select_xlsx(&mut zip),
-        "pptx" | "pptm" | "ppsx" => select_pptx(&mut zip),
-        _ => select_odf(&mut zip),
+        "docx" | "docm" | "dotx" => select_docx(&mut zip, &mut budget),
+        "xlsx" | "xlsm" | "xlsb" => select_xlsx(&mut zip, &mut budget),
+        "pptx" | "pptm" | "ppsx" => select_pptx(&mut zip, &mut budget),
+        _ => select_odf(&mut zip, &mut budget),
     }
 }
 
-fn select_docx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportError> {
+fn select_docx(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut Budget,
+) -> Result<Selection, ImportError> {
     let mut out = Selection::default();
     for path in [
         "word/styles.xml",
         "word/numbering.xml",
         "word/_rels/document.xml.rels",
     ] {
-        add_template(zip, &mut out, path)?;
+        add_template(zip, &mut out, path, budget)?;
     }
-    add_main(zip, &mut out, "word/document.xml")?;
+    add_main(zip, &mut out, "word/document.xml", budget)?;
     for path in [
         "word/footnotes.xml",
         "word/endnotes.xml",
         "word/comments.xml",
         "word/commentsExtended.xml",
     ] {
-        add_template(zip, &mut out, path)?;
+        add_template(zip, &mut out, path, budget)?;
     }
     let names = entry_names(zip)?;
     let mut headers: Vec<String> = names
@@ -272,21 +340,24 @@ fn select_docx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
         .collect();
     headers.sort_by_key(|n| n.clone());
     for path in headers {
-        add_template(zip, &mut out, &path)?;
+        add_template(zip, &mut out, &path, budget)?;
     }
-    add_media(zip, &mut out, "word/media/", &names)?;
+    add_media(zip, &mut out, "word/media/", &names, budget)?;
     Ok(out)
 }
 
-fn select_xlsx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportError> {
+fn select_xlsx(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut Budget,
+) -> Result<Selection, ImportError> {
     let mut out = Selection::default();
-    add_template(zip, &mut out, "xl/workbook.xml")?;
-    add_template(zip, &mut out, "xl/_rels/workbook.xml.rels")?;
-    add_template(zip, &mut out, "xl/sharedStrings.xml")?;
-    add_template(zip, &mut out, "xl/styles.xml")?;
+    add_template(zip, &mut out, "xl/workbook.xml", budget)?;
+    add_template(zip, &mut out, "xl/_rels/workbook.xml.rels", budget)?;
+    add_template(zip, &mut out, "xl/sharedStrings.xml", budget)?;
+    add_template(zip, &mut out, "xl/styles.xml", budget)?;
 
-    let workbook = read_required(zip, "xl/workbook.xml")?;
-    let rels = read_text(zip, "xl/_rels/workbook.xml.rels")?.unwrap_or_default();
+    let workbook = read_required(zip, "xl/workbook.xml", budget)?;
+    let rels = read_text(zip, "xl/_rels/workbook.xml.rels", budget)?.unwrap_or_default();
     let rels = relationships(&rels);
     for tag in tags_named(&workbook, "sheet") {
         let Some(name) = attr(&tag, "name") else {
@@ -305,7 +376,7 @@ fn select_xlsx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
             continue;
         }
         let content =
-            read_text(zip, &path)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
+            read_text(zip, &path, budget)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
         let mut part = Part::main(&path, content);
         part.sheet = Some(name);
         out.parts.push(part);
@@ -322,19 +393,22 @@ fn select_xlsx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
         .collect();
     drawings.sort();
     for path in drawings {
-        add_template(zip, &mut out, &path)?;
+        add_template(zip, &mut out, &path, budget)?;
     }
-    add_media(zip, &mut out, "xl/media/", &names)?;
+    add_media(zip, &mut out, "xl/media/", &names, budget)?;
     Ok(out)
 }
 
-fn select_pptx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportError> {
+fn select_pptx(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut Budget,
+) -> Result<Selection, ImportError> {
     let mut out = Selection::default();
-    add_template(zip, &mut out, "ppt/presentation.xml")?;
-    add_template(zip, &mut out, "ppt/_rels/presentation.xml.rels")?;
+    add_template(zip, &mut out, "ppt/presentation.xml", budget)?;
+    add_template(zip, &mut out, "ppt/_rels/presentation.xml.rels", budget)?;
 
-    let presentation = read_required(zip, "ppt/presentation.xml")?;
-    let rels = read_text(zip, "ppt/_rels/presentation.xml.rels")?.unwrap_or_default();
+    let presentation = read_required(zip, "ppt/presentation.xml", budget)?;
+    let rels = read_text(zip, "ppt/_rels/presentation.xml.rels", budget)?.unwrap_or_default();
     let rels = relationships(&rels);
     let mut slides = Vec::new();
     for tag in tags_named(&presentation, "sldId") {
@@ -359,11 +433,11 @@ fn select_pptx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
     let names = entry_names(zip)?;
     for slide in &slides {
         let rels_path = slide_rels_path(slide);
-        add_template(zip, &mut out, &rels_path)?;
+        add_template(zip, &mut out, &rels_path, budget)?;
     }
     for (index, path) in slides.iter().enumerate() {
         let content =
-            read_text(zip, path)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
+            read_text(zip, path, budget)?.ok_or_else(|| ImportError::MissingPart(path.clone()))?;
         let mut part = Part::main(path, content);
         part.slide = Some((index + 1).to_string());
         out.parts.push(part);
@@ -381,21 +455,24 @@ fn select_pptx(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportE
             .collect();
         paths.sort();
         for path in paths {
-            add_template(zip, &mut out, &path)?;
+            add_template(zip, &mut out, &path, budget)?;
         }
     }
-    add_media(zip, &mut out, "ppt/media/", &names)?;
+    add_media(zip, &mut out, "ppt/media/", &names, budget)?;
     Ok(out)
 }
 
-fn select_odf(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Selection, ImportError> {
+fn select_odf(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    budget: &mut Budget,
+) -> Result<Selection, ImportError> {
     let mut out = Selection::default();
     for path in ["styles.xml", "meta.xml", "META-INF/manifest.xml"] {
-        add_template(zip, &mut out, path)?;
+        add_template(zip, &mut out, path, budget)?;
     }
-    add_main(zip, &mut out, "content.xml")?;
+    add_main(zip, &mut out, "content.xml", budget)?;
     let names = entry_names(zip)?;
-    add_media(zip, &mut out, "Pictures/", &names)?;
+    add_media(zip, &mut out, "Pictures/", &names, budget)?;
     Ok(out)
 }
 
@@ -403,8 +480,9 @@ fn add_template(
     zip: &mut ZipArchive<Cursor<&[u8]>>,
     out: &mut Selection,
     path: &str,
+    budget: &mut Budget,
 ) -> Result<(), ImportError> {
-    if let Some(content) = read_text(zip, path)? {
+    if let Some(content) = read_text(zip, path, budget)? {
         out.parts.push(Part::template(path, content));
     }
     Ok(())
@@ -414,8 +492,9 @@ fn add_main(
     zip: &mut ZipArchive<Cursor<&[u8]>>,
     out: &mut Selection,
     path: &str,
+    budget: &mut Budget,
 ) -> Result<(), ImportError> {
-    let content = read_required(zip, path)?;
+    let content = read_required(zip, path, budget)?;
     out.parts.push(Part::main(path, content));
     Ok(())
 }
@@ -425,6 +504,7 @@ fn add_media(
     out: &mut Selection,
     prefix: &str,
     names: &[String],
+    budget: &mut Budget,
 ) -> Result<(), ImportError> {
     let mut paths: Vec<String> = names
         .iter()
@@ -436,12 +516,11 @@ fn add_media(
         let mut file = zip
             .by_name(&path)
             .map_err(|e| ImportError::BadPackage(e.to_string()))?;
-        if file.size() > MAX_MEDIA as u64 {
-            return Err(ImportError::MediaTooLarge(path.clone()));
+        let bytes = read_media_entry(&mut file, &path, MAX_MEDIA as u64, budget)?;
+        budget.media = budget.media.saturating_add(bytes.len());
+        if budget.media > MAX_MEDIA_TOTAL {
+            return Err(ImportError::MediaTotalTooLarge);
         }
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)
-            .map_err(|e| ImportError::BadPackage(e.to_string()))?;
         let name = path[prefix.len()..].to_string();
         out.media.push(Media {
             name: name.clone(),
@@ -456,20 +535,77 @@ fn add_media(
 fn read_text(
     zip: &mut ZipArchive<Cursor<&[u8]>>,
     path: &str,
+    budget: &mut Budget,
 ) -> Result<Option<String>, ImportError> {
     let mut file = match zip.by_name(path) {
         Ok(file) => file,
         Err(ZipError::FileNotFound) => return Ok(None),
         Err(e) => return Err(ImportError::BadPackage(e.to_string())),
     };
-    let mut text = String::new();
-    file.read_to_string(&mut text)
-        .map_err(|_| ImportError::BadPart(path.to_string()))?;
+    let bytes = read_entry(&mut file, path, MAX_PART, budget)?;
+    let text = String::from_utf8(bytes).map_err(|_| ImportError::BadPart(path.to_string()))?;
     Ok(Some(text))
 }
 
-fn read_required(zip: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Result<String, ImportError> {
-    read_text(zip, path)?.ok_or_else(|| ImportError::MissingPart(path.to_string()))
+fn read_required(
+    zip: &mut ZipArchive<Cursor<&[u8]>>,
+    path: &str,
+    budget: &mut Budget,
+) -> Result<String, ImportError> {
+    read_text(zip, path, budget)?.ok_or_else(|| ImportError::MissingPart(path.to_string()))
+}
+
+/// Read one entry with a hard byte bound, never trusting the header size, and
+/// charge the bytes read against `budget`. Over-cap entries are `PartTooLarge`.
+fn read_entry(
+    file: &mut zip::read::ZipFile<'_, Cursor<&[u8]>>,
+    path: &str,
+    cap: u64,
+    budget: &mut Budget,
+) -> Result<Vec<u8>, ImportError> {
+    read_entry_capped(file, path, cap, budget, ImportError::PartTooLarge)
+}
+
+/// `read_entry` for pictures: over-cap entries are `MediaTooLarge`.
+fn read_media_entry(
+    file: &mut zip::read::ZipFile<'_, Cursor<&[u8]>>,
+    path: &str,
+    cap: u64,
+    budget: &mut Budget,
+) -> Result<Vec<u8>, ImportError> {
+    read_entry_capped(file, path, cap, budget, ImportError::MediaTooLarge)
+}
+
+fn read_entry_capped(
+    file: &mut zip::read::ZipFile<'_, Cursor<&[u8]>>,
+    path: &str,
+    cap: u64,
+    budget: &mut Budget,
+    over_cap: fn(String) -> ImportError,
+) -> Result<Vec<u8>, ImportError> {
+    // Cheap early reject on the header; the `take` bound below is the guard.
+    if file.size() > cap {
+        return Err(over_cap(path.to_string()));
+    }
+    let compressed = file.compressed_size().max(1);
+    let mut bytes = Vec::new();
+    // Read at most `cap + 1` actual bytes, so a lying header cannot expand us.
+    let mut limited = (&mut *file).take(cap + 1);
+    limited
+        .read_to_end(&mut bytes)
+        .map_err(|e| ImportError::BadPackage(e.to_string()))?;
+    let len = bytes.len() as u64;
+    if len > cap {
+        return Err(over_cap(path.to_string()));
+    }
+    if len > RATIO_FLOOR && len > MAX_RATIO.saturating_mul(compressed) {
+        return Err(ImportError::SuspiciousRatio(path.to_string()));
+    }
+    budget.read = budget.read.saturating_add(len);
+    if budget.read > MAX_UNCOMPRESSED {
+        return Err(ImportError::ExpandsTooFar);
+    }
+    Ok(bytes)
 }
 
 fn entry_names(zip: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<String>, ImportError> {
@@ -1018,7 +1154,7 @@ mod tests {
     }
 
     #[test]
-    fn packages_over_eight_mib_are_rejected() {
+    fn packages_over_the_compressed_limit_are_rejected() {
         // The size check runs before the ZIP is opened, so the bytes need not
         // be a package. Deflate compresses a run of one byte to a few KiB,
         // which is what made this fixture pass the limit it means to cross.
@@ -1026,6 +1162,108 @@ mod tests {
         assert!(matches!(
             prepare_office_import("Huge.docx", &bytes),
             Err(ImportError::PackageTooLarge)
+        ));
+    }
+
+    /// Pseudo-random bytes a simple xorshift produces, so deflate cannot shrink
+    /// them and a large honest picture stays large on disk.
+    fn xorshift_bytes(len: usize) -> Vec<u8> {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut out = Vec::with_capacity(len);
+        while out.len() < len {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            out.extend_from_slice(&state.to_le_bytes());
+        }
+        out.truncate(len);
+        out
+    }
+
+    /// A minimal one-slide pptx: presentation, relationships and one slide.
+    fn one_slide_deck() -> Vec<(String, Vec<u8>)> {
+        vec![
+            (
+                "ppt/presentation.xml".to_string(),
+                b"<p:presentation><p:sldIdLst><p:sldId r:id=\"rId1\"/></p:sldIdLst></p:presentation>"
+                    .to_vec(),
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels".to_string(),
+                b"<Relationship Id=\"rId1\" Target=\"slides/slide1.xml\"/>".to_vec(),
+            ),
+            ("ppt/slides/slide1.xml".to_string(), b"<p:sld/>".to_vec()),
+        ]
+    }
+
+    #[test]
+    fn a_large_but_honest_deck_is_accepted() {
+        let media_len = 4 * 1024 * 1024;
+        let mut entries: Vec<(String, Vec<u8>)> = one_slide_deck();
+        for n in 1..=3 {
+            entries.push((format!("ppt/media/image{n}.png"), xorshift_bytes(media_len)));
+        }
+        let borrowed: Vec<(&str, &[u8])> = entries
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect();
+        let package = package(&borrowed);
+        // Uncompressed total is well past the old 8 MiB limit.
+        assert!(entries.iter().map(|(_, b)| b.len()).sum::<usize>() > 8 * 1024 * 1024);
+        let prepared = prepare_office_import("Deck.pptx", &package).unwrap();
+        assert_eq!(prepared.target, "slides");
+        assert!(
+            prepared
+                .html
+                .contains("data-losos-media=\"ppt/media/image3.png\""),
+            "{}",
+            prepared.html
+        );
+    }
+
+    #[test]
+    fn a_zip_bomb_part_is_refused() {
+        let mut slide = b"<p:sld>".to_vec();
+        slide.extend(std::iter::repeat_n(b' ', 20 * 1024 * 1024));
+        slide.extend_from_slice(b"</p:sld>");
+        let mut entries = one_slide_deck();
+        // Replace the slide with a highly compressible 20 MiB part.
+        entries.retain(|(name, _)| name != "ppt/slides/slide1.xml");
+        entries.push(("ppt/slides/slide1.xml".to_string(), slide));
+        let borrowed: Vec<(&str, &[u8])> = entries
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect();
+        assert!(matches!(
+            prepare_office_import("Bomb.pptx", &package(&borrowed)),
+            Err(ImportError::PartTooLarge(_)) | Err(ImportError::SuspiciousRatio(_))
+        ));
+    }
+
+    #[test]
+    fn a_compressible_media_bomb_is_refused() {
+        let mut entries = one_slide_deck();
+        entries.push(("ppt/media/a.png".to_string(), vec![0u8; 8 * 1024 * 1024]));
+        let borrowed: Vec<(&str, &[u8])> = entries
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect();
+        assert!(matches!(
+            prepare_office_import("Bomb.pptx", &package(&borrowed)),
+            Err(ImportError::SuspiciousRatio(_))
+        ));
+    }
+
+    #[test]
+    fn too_many_entries_are_refused() {
+        let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("entry{i}.txt")).collect();
+        let borrowed: Vec<(&str, &[u8])> = names
+            .iter()
+            .map(|name| (name.as_str(), b"x".as_slice()))
+            .collect();
+        assert!(matches!(
+            prepare_office_import("Many.docx", &package(&borrowed)),
+            Err(ImportError::TooManyEntries)
         ));
     }
 
@@ -1094,5 +1332,52 @@ mod tests {
             validate_body(&"x".repeat(MAX_MDX + 1)),
             Err(ImportError::BodyTooLarge)
         ));
+    }
+
+    #[test]
+    fn a_second_import_with_the_same_picture_names_gets_numbered_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Deck.pptx"), b"source").unwrap();
+        let store = DirStore::new(dir.path());
+        let id = DirStore::id_for("Deck.pptx");
+        let body = "<Slide layout=\"content\">\n\n<Figure src=\"image1.png\" />\n\n</Slide>\n";
+        let first_media = BTreeMap::from([("image1.png".to_string(), "b25l".to_string())]);
+        let second_media = BTreeMap::from([("image1.png".to_string(), "dHdv".to_string())]);
+        create_imported(&store, "u", &id, "Deck.pptx", body, &first_media).unwrap();
+        let (second_id, _) =
+            create_imported(&store, "u", &id, "Deck.pptx", body, &second_media).unwrap();
+        let second = String::from_utf8(store.read("u", &second_id).unwrap()).unwrap();
+        assert!(second.contains("src=\"image1 (2).png\""), "{second}");
+        assert!(dir.path().join("image1.png").exists());
+        assert!(dir.path().join("image1 (2).png").exists());
+    }
+
+    #[test]
+    fn a_real_powerpoint_deck_is_prepared_with_every_slide_and_picture() {
+        let bytes = include_bytes!("fixtures/deck.pptx");
+        let prepared = prepare_office_import("Udalosti zo zivota itakov IV_OST.pptx", bytes)
+            .expect("a real python-pptx deck must prepare");
+        assert_eq!(prepared.target, "slides");
+        let html = &prepared.html;
+        let mut last = 0usize;
+        for n in 1..=4 {
+            let needle = format!("data-losos-slide=\"{n}\"");
+            let at = html
+                .find(&needle)
+                .unwrap_or_else(|| panic!("missing {needle}: {html}"));
+            assert!(at > last, "{needle} came too early: {html}");
+            last = at;
+        }
+        for media in [
+            "data-losos-media=\"ppt/media/image1.png\"",
+            "data-losos-media=\"ppt/media/image2.png\"",
+            "data-losos-media=\"ppt/media/image3.png\"",
+        ] {
+            assert!(html.contains(media), "missing {media}: {html}");
+        }
+        assert!(
+            html.contains("data-losos-part=\"ppt/notesSlides/notesSlide1.xml\""),
+            "{html}"
+        );
     }
 }

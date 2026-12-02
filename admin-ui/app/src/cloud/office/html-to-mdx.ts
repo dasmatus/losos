@@ -455,6 +455,16 @@ function slideLayout(parts: Parts, rels: Map<string, Rel>): string {
   return "content";
 }
 
+const SKIPPED_SLIDE_TYPES = new Set(["dt", "ftr", "sldNum", "hdr"]);
+const SKIPPED_NOTES_TYPES = new Set(["sldImg", "sldNum", "hdr", "ftr", "dt"]);
+
+function noteText(p: Element): string {
+  const clone = p.cloneNode(true) as Element;
+  // Field codes (e.g. the slide number) are not speaker-note text.
+  for (const fld of Array.from(clone.querySelectorAll("a-fld"))) fld.remove();
+  return inline(clone, { rels: new Map(), problems: [] }).replace(/\s+/g, " ").trim();
+}
+
 function notesFor(section: Element, parts: Parts, rels: Map<string, Rel>, slideNo: string): string {
   const docs: Document[] = [];
   for (const rel of rels.values()) {
@@ -467,13 +477,31 @@ function notesFor(section: Element, parts: Parts, rels: Map<string, Rel>, slideN
   if (direct && !docs.includes(direct)) docs.push(direct);
   void section;
   for (const doc of docs) {
-    const text = all(doc, "a-p")
-      .map((p) => inline(p, { rels: new Map(), problems: [] }).replace(/\s+/g, " ").trim())
-      .filter((line) => line && !/^\d+$/.test(line))
+    const shapes = all(doc, "p-sp");
+    const ignored = (shape: Element): boolean => SKIPPED_NOTES_TYPES.has(trimmed(first(shape, "p-ph"), "type"));
+    const bodyShapes = shapes.filter((shape) => trimmed(first(shape, "p-ph"), "type") === "body");
+    const paragraphs =
+      bodyShapes.length > 0
+        ? bodyShapes.flatMap((shape) => all(shape, "a-p"))
+        : all(doc, "a-p").filter((p) => {
+            const shape = p.closest("p-sp");
+            return !shape || !ignored(shape);
+          });
+    const text = paragraphs
+      .map((p) => noteText(p))
+      .filter((line) => line !== "" && !/^\d+$/.test(line))
       .join("\n");
     if (text) return text;
   }
   return "";
+}
+
+function listLevel(pr: Element | null): number {
+  const raw = trimmed(pr, "lvl");
+  if (raw === "") return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(Math.max(Math.trunc(n), 0), 8);
 }
 
 function convertPptx(
@@ -495,43 +523,62 @@ function convertPptx(
       rels: relationships(parts.get(resolve(path, `_rels/${basename(path)}.rels`)) ?? null),
       problems,
     };
+    // Order inside a slide: title, body, tables, pictures, notes.
     const lines: string[] = [`<Slide layout="${slideLayout(parts, ctx.rels)}">`];
     let title = "";
+    const bodyBlocks: string[] = [];
+    let lastWasItem = false;
+    const pushItem = (text: string, level: number): void => {
+      const line = `${"  ".repeat(level)}- ${text}`;
+      if (lastWasItem && bodyBlocks.length > 0) bodyBlocks[bodyBlocks.length - 1] += `\n${line}`;
+      else bodyBlocks.push(line);
+      lastWasItem = true;
+    };
+    const pushPara = (text: string): void => {
+      pushBlock(bodyBlocks, text);
+      lastWasItem = false;
+    };
     for (const shape of all(doc, "p-sp")) {
       const ph = first(shape, "p-ph");
-      if (trimmed(ph, "type") === "title" || trimmed(ph, "type") === "ctrTitle") {
+      const type = trimmed(ph, "type");
+      if (type === "title" || type === "ctrTitle") {
         title = inline(shape, ctx).replace(/\s+/g, " ").trim();
         continue;
       }
+      if (SKIPPED_SLIDE_TYPES.has(type)) continue;
+      const plainShape = type === "subTitle";
+      // Content placeholders inherit bullets from the master layout.
+      const listShape =
+        ph !== null && (type === "body" || type === "obj" || (type === "" && (ph.hasAttribute("idx") || attr(ph, "idx") !== "")));
       for (const p of all(shape, "a-p")) {
         const pr = first(p, "a-pPr");
-        const bullet = first(pr, "a-buChar") || first(pr, "a-buAutoNum");
         const text = inline(p, ctx).replace(/\s+/g, " ").trim();
-        if (text) lines.push(`${bullet ? "- " : ""}${text}`);
+        if (text === "") continue;
+        const noBullet = first(pr, "a-buNone") !== null;
+        const explicitBullet = first(pr, "a-buChar") !== null || first(pr, "a-buAutoNum") !== null;
+        if (plainShape) pushPara(text);
+        else if (listShape ? !noBullet : explicitBullet) pushItem(text, listLevel(pr));
+        else pushPara(text);
       }
     }
     if (title) lines.push(`# ${title}`);
-    else {
-      const fallback = all(doc, "a-t")
-        .map((t) => t.textContent ?? "")
-        .join("")
-        .trim();
-      if (fallback) lines.push(`# ${escapeText(fallback, true)}`);
-      else problems.push(`${path} has no title`);
-    }
+    lines.push(...bodyBlocks);
     for (const tbl of all(doc, "a-tbl")) {
       const rows: string[][] = [];
       for (const tr of kids(tbl, "a-tr")) rows.push(kids(tr, "a-tc").map((tc) => cellValue(tc, ctx)));
-      lines.push(...gfmTable(rows));
+      const table = gfmTable(rows);
+      if (table.length > 0) lines.push(table.join("\n"));
     }
     for (const blip of all(doc, "a-blip")) {
       const target = relTarget(ctx.rels, attr(blip, "data-r-embed"));
       if (target) lines.push(`<Figure src=${quote(basename(target))} />`);
     }
+    // A Slide needs at least one block (ProseMirror block+); keep it non-empty.
+    if (lines.length === 1) lines.push("&#160;");
     const notes = notesFor(section, parts, ctx.rels, attr(slidePart, "data-losos-slide"));
     if (notes) lines.push(`<Notes>\n${notes}\n</Notes>`);
     lines.push("</Slide>");
-    pushBlock(blocks, lines.join("\n"));
+    pushBlock(blocks, lines.join("\n\n"));
   }
   return finish(blocks, problems, media);
 }
