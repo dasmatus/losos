@@ -1196,9 +1196,18 @@ impl Store {
         }
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         if insert {
+            // Move the rows through negative values first: adding one in place
+            // can collide with the row above it (row 2 becomes 3 while 3 still
+            // exists), which SQLite reports as a UNIQUE constraint failure on
+            // the primary key.
             tx.execute(
-                &format!("UPDATE \"{t}\" SET \"_row\" = \"_row\" + 1 WHERE \"_row\" >= ?1"),
+                &format!("UPDATE \"{t}\" SET \"_row\" = -\"_row\" WHERE \"_row\" >= ?1"),
                 params![row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                &format!("UPDATE \"{t}\" SET \"_row\" = -\"_row\" + 1 WHERE \"_row\" <= ?1"),
+                params![-(row as i64)],
             )
             .map_err(|e| e.to_string())?;
         } else {
@@ -1311,7 +1320,7 @@ impl Store {
                 } else {
                     end
                 }
-            } else if end > row {
+            } else if end >= row {
                 end - 1
             } else {
                 end
