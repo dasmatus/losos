@@ -1196,9 +1196,18 @@ impl Store {
         }
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         if insert {
+            // `_row` is the primary key, so shifting rows up in one statement
+            // collides with the next row as SQLite walks them in ascending
+            // order. Move the shifted rows through negative keys first: no
+            // stored row is negative, so the two updates cannot collide.
             tx.execute(
-                &format!("UPDATE \"{t}\" SET \"_row\" = \"_row\" + 1 WHERE \"_row\" >= ?1"),
+                &format!("UPDATE \"{t}\" SET \"_row\" = -\"_row\" WHERE \"_row\" >= ?1"),
                 params![row as i64],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                &format!("UPDATE \"{t}\" SET \"_row\" = -\"_row\" + 1 WHERE \"_row\" <= ?1"),
+                params![-(row as i64)],
             )
             .map_err(|e| e.to_string())?;
         } else {
@@ -1311,7 +1320,7 @@ impl Store {
                 } else {
                     end
                 }
-            } else if end > row {
+            } else if end >= row {
                 end - 1
             } else {
                 end
