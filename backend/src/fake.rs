@@ -1178,7 +1178,9 @@ impl Losos for FakeLosos {
     }
 
     fn store_token(&mut self) -> anyhow::Result<String> {
-        let token = format!("{:048x}", self.store_token_seq);
+        // The real token is 24 random bytes (48 hex digits); callers take the
+        // first 16 as the id, so the counter has to live in the high digits.
+        let token = format!("{:016x}{:032x}", self.store_token_seq, 0);
         self.store_token_seq += 1;
         Ok(token)
     }
