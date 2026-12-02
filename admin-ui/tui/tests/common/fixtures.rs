@@ -446,6 +446,11 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
         }
         ("POST", "/api/backup/run") => (200, json!({ "job": "backup-1" })),
         ("POST", "/api/config/sync") => (200, config()),
+        ("POST", "/api/config/update") => {
+            let mut doc = config();
+            doc["job"] = json!("job-7");
+            (200, doc)
+        }
         ("POST", "/api/devices/cloud") => (
             200,
             json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
