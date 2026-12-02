@@ -6,8 +6,8 @@
  * screen, so its own words stay as LosOS Desktop says them. */
 
 import * as React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { ArrowExpand01Icon, ArrowLeft01Icon, DashboardSquare01Icon, RefreshIcon, ArrowShrink02Icon, ComputerTerminal01Icon, Folder01Icon, Globe02Icon, ShoppingBag01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { actions } from "./actions";
@@ -15,14 +15,15 @@ import type { Device } from "./core";
 import { PageView } from "./page-view";
 import { useLab } from "./store";
 import { SimTerminal } from "./terminal";
+import { ArrowLeft, Folder, Globe, LayoutDashboard, Maximize, Minimize, RefreshCw, ShoppingBag, SquareTerminal } from "@keyline-icons/react";
 
 /* The apps' glyphs are the admin UI's own icon set, in the house accent. */
-const glyph = (icon: IconSvgElement) => <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} color="currentColor" className="text-accent" />;
+const glyph = (icon: IconComponent) => <KeylineIcon icon={icon} size={16} strokeWidth={1.8} color="currentColor" className="text-accent" />;
 const APPS = {
-  danube: { name: "Danube", icon: glyph(Globe02Icon) },
-  term: { name: "Terminal", icon: glyph(ComputerTerminal01Icon) },
-  files: { name: "Files", icon: glyph(Folder01Icon) },
-  bazaar: { name: "Bazaar", icon: glyph(ShoppingBag01Icon) },
+  danube: { name: "Danube", icon: glyph(Globe) },
+  term: { name: "Terminal", icon: glyph(SquareTerminal) },
+  files: { name: "Files", icon: glyph(Folder) },
+  bazaar: { name: "Bazaar", icon: glyph(ShoppingBag) },
 } as const;
 type AppKey = keyof typeof APPS;
 
@@ -86,7 +87,7 @@ export function Desktop({ d }: { d: Device }) {
       title={wide ? t("lab.desk.shrink") : t("lab.desk.expand")}
       onClick={toggleWide}
     >
-      <HugeiconsIcon icon={wide ? ArrowShrink02Icon : ArrowExpand01Icon} size={14} strokeWidth={1.8} color="currentColor" />
+      <KeylineIcon icon={wide ? Minimize : Maximize} size={14} strokeWidth={1.8} color="currentColor" />
     </button>
   );
 
@@ -173,7 +174,7 @@ export function Desktop({ d }: { d: Device }) {
           {netText}
         </span>
         <span className="wsn" title="Workspaces">
-          <HugeiconsIcon icon={DashboardSquare01Icon} size={13} strokeWidth={1.8} color="currentColor" className="inline align-[-2px]" /> {st.open.length}
+          <KeylineIcon icon={LayoutDashboard} size={13} strokeWidth={1.8} color="currentColor" className="inline align-[-2px]" /> {st.open.length}
         </span>
         {expand}
       </div>
@@ -206,10 +207,10 @@ export function Desktop({ d }: { d: Device }) {
               <>
                 <div className="dwin-head">
                   <button type="button" aria-label="Back" onClick={() => a.back(d.id)}>
-                    <HugeiconsIcon icon={ArrowLeft01Icon} size={13} strokeWidth={1.8} color="currentColor" />
+                    <KeylineIcon icon={ArrowLeft} size={13} strokeWidth={1.8} color="currentColor" />
                   </button>
                   <button type="button" aria-label="Reload" onClick={() => st.url && a.navigate(d.id, st.url, true)}>
-                    <HugeiconsIcon icon={RefreshIcon} size={13} strokeWidth={1.8} color="currentColor" />
+                    <KeylineIcon icon={RefreshCw} size={13} strokeWidth={1.8} color="currentColor" />
                   </button>
                   <input
                     aria-label="Address"

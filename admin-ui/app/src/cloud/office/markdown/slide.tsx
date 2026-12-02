@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { EditorView } from "@codemirror/view";
@@ -11,6 +11,7 @@ import { useNotesReady } from "@/notes/note-view";
 import { layOut, replaceSlides, type Slide } from "./slides";
 import "@/notes/note.css";
 import "./markdown.css";
+import { ArrowLeft, ArrowRight, X } from "@keyline-icons/react";
 
 /* A slide as LosOS draws one: 16:9, the text in the middle of what is
  * left of it, centred, and every picture on the slide in a column on the
@@ -268,16 +269,16 @@ export function Presenter({
       )}
       <div className="md-present-bar absolute right-4 bottom-4 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-white">
         <Button variant="ghost" size="icon-sm" className="text-white hover:bg-white/10" aria-label={t("office.md.previous")} onClick={() => move(-1)} disabled={at === 0}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <span className="min-w-12 text-center text-[13px] tabular-nums" data-testid="md-present-count">
           {at + 1} / {slides.length}
         </span>
         <Button variant="ghost" size="icon-sm" className="text-white hover:bg-white/10" aria-label={t("office.md.next")} onClick={() => move(1)} disabled={at === last}>
-          <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowRight} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <Button variant="ghost" size="icon-sm" className="text-white hover:bg-white/10" aria-label={t("office.md.stopPresenting")} onClick={() => onClose(at)}>
-          <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </div>
     </div>

@@ -414,6 +414,24 @@ await check('a Markdown file offers Office in its menu, and adds no policy viola
   await context.close();
 });
 
+await check('the page menu offers what fits the link under the pointer', async () => {
+  const { page, context, errors } = await openDoc('Plan.md');
+  await type(page, 'See [the guide](https://example.com/guide)\nfirst.');
+  const menu = page.getByTestId('paper-page-menu');
+  await page.locator('.cm-line', { hasText: 'first.' }).click({ button: 'right' });
+  await menu.waitFor();
+  assert.equal(await menu.getByRole('menuitem', { name: 'Open link' }).count(), 0, 'plain text has no link items');
+  await menu.getByRole('menuitem', { name: 'Bold' }).waitFor();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.cm-content').getByText('the guide').click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Open link' }).waitFor();
+  await menu.getByRole('menuitem', { name: 'Copy link address' }).waitFor();
+  await menu.getByRole('menuitem', { name: 'Bold' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await browser.close();
 await closeServer();
 finish();

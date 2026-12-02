@@ -476,7 +476,8 @@ await check('on a phone LosOS Git is inside the shell: the app bar along the bot
   await bar.waitFor();
   const box = await bar.boundingBox();
   assert.ok(Math.abs(box!.y + box!.height - 844) <= 1, `the bar is not on the bottom edge: ${JSON.stringify(box)}`);
-  // Git's own repository places are present (no separate phone bar duplicates them).
+  // Git's places moved into the main sidebar, which a phone opens from More.
+  await bar.getByRole('button', { name: 'More' }).click();
   await page.getByRole('navigation', { name: 'LosOS Git' }).getByRole('link', { name: 'Pull requests' }).waitFor();
   // no sideways scroll on a phone
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

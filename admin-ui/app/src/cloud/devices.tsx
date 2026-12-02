@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { LaptopIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import { cloud, isAbort, type Device } from "./api";
 import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatFull, formatWhen } from "./format";
 import { bump, useRevision } from "./store";
+import { Laptop, Smartphone } from "@keyline-icons/react";
 
 function phoneLike(name: string): boolean {
   return /android|iphone|ipad|ios|mobile/i.test(name);
@@ -89,8 +90,8 @@ export function DevicesView() {
           <ul className="flex flex-col rounded-card border border-line bg-surface" data-devices>
             {devices.map((d) => (
               <li key={d.id} className="flex items-center gap-3 border-b border-hair px-4 py-3 last:border-b-0">
-                <HugeiconsIcon
-                  icon={phoneLike(d.name) ? SmartPhone01Icon : LaptopIcon}
+                <KeylineIcon
+                  icon={phoneLike(d.name) ? Smartphone : Laptop}
                   size={22}
                   strokeWidth={1.5}
                   color="currentColor"

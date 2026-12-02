@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Rocket01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { AppTile, AppTileSkeleton, staggerClass } from "@/components/AppTile";
 import { buttonVariants } from "@/components/ui/button";
 import type { AppGridModel } from "@/lib/apps";
 import { SETUP_ROUTE } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { Rocket } from "@keyline-icons/react";
 
 /* The grid of app tiles.
  *
@@ -85,8 +86,8 @@ function SetupPrompt({ setupRoute }: { setupRoute: string }) {
       )}
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-card bg-accent-wash text-accent">
-        <HugeiconsIcon
-          icon={Rocket01Icon}
+        <KeylineIcon
+          icon={Rocket}
           size={21}
           strokeWidth={1.5}
           color="currentColor"

@@ -4,39 +4,8 @@
  * pressed is what the cursor is in. */
 
 import type { EditorView } from "@codemirror/view";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Add01Icon,
-  BookmarkAdd01Icon,
-  CheckListIcon,
-  CodeSquareIcon,
-  FileAttachmentIcon,
-  HashtagIcon,
-  HighlighterIcon,
-  Image01Icon,
-  KeyboardIcon,
-  LeftToRightBlockQuoteIcon,
-  LeftToRightListBulletIcon,
-  LeftToRightListNumberIcon,
-  Link01Icon,
-  Link04Icon,
-  ListViewIcon,
-  Note01Icon,
-  RedoIcon,
-  SigmaIcon,
-  SolidLine01Icon,
-  SourceCodeIcon,
-  SquareRootSquareIcon,
-  Table01Icon,
-  TextBoldIcon,
-  TextItalicIcon,
-  TextStrikethroughIcon,
-  TextSubscriptIcon,
-  TextSuperscriptIcon,
-  UndoIcon,
-  UnfoldMoreIcon,
-  ViewOffIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -44,10 +13,11 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { CALLOUTS, insertCallout, redo, run, setHeading, undo, type Action, type Callout, type Words } from "./format";
+import { Bold, BookmarkPlus, ChevronsUpDown, Code, EyeOff, Hash, Highlighter, Image, Italic, Keyboard, Link, List, ListChecks, ListOrdered, Minus, Paperclip, Plus, Quote, Redo, Sigma, SquareCode, SquareSigma, StickyNote, Strikethrough, Subscript, Superscript, Table, Undo } from "@keyline-icons/react";
 
 interface Tool {
   action: Action;
-  icon: IconSvgElement;
+  icon: IconComponent;
   label: MessageKey;
   keys?: string;
   /** Shown pressed while the cursor is in it. */
@@ -55,45 +25,45 @@ interface Tool {
 }
 
 const TEXT: Tool[] = [
-  { action: "bold", icon: TextBoldIcon, label: "office.tool.bold", keys: "Ctrl B", toggle: true },
-  { action: "italic", icon: TextItalicIcon, label: "office.tool.italic", keys: "Ctrl I", toggle: true },
-  { action: "strike", icon: TextStrikethroughIcon, label: "office.tool.strikethrough", keys: "Ctrl Shift X", toggle: true },
-  { action: "highlight", icon: HighlighterIcon, label: "office.md.highlight", keys: "Ctrl Shift H", toggle: true },
-  { action: "code", icon: SourceCodeIcon, label: "office.md.code", keys: "Ctrl E", toggle: true },
-  { action: "sub", icon: TextSubscriptIcon, label: "office.md.sub", toggle: true },
-  { action: "sup", icon: TextSuperscriptIcon, label: "office.md.sup", toggle: true },
-  { action: "kbd", icon: KeyboardIcon, label: "office.md.kbd", toggle: true },
-  { action: "comment", icon: ViewOffIcon, label: "office.md.comment", toggle: true },
+  { action: "bold", icon: Bold, label: "office.tool.bold", keys: "Ctrl B", toggle: true },
+  { action: "italic", icon: Italic, label: "office.tool.italic", keys: "Ctrl I", toggle: true },
+  { action: "strike", icon: Strikethrough, label: "office.tool.strikethrough", keys: "Ctrl Shift X", toggle: true },
+  { action: "highlight", icon: Highlighter, label: "office.md.highlight", keys: "Ctrl Shift H", toggle: true },
+  { action: "code", icon: Code, label: "office.md.code", keys: "Ctrl E", toggle: true },
+  { action: "sub", icon: Subscript, label: "office.md.sub", toggle: true },
+  { action: "sup", icon: Superscript, label: "office.md.sup", toggle: true },
+  { action: "kbd", icon: Keyboard, label: "office.md.kbd", toggle: true },
+  { action: "comment", icon: EyeOff, label: "office.md.comment", toggle: true },
 ];
 
 const LINES: Tool[] = [
-  { action: "bullets", icon: LeftToRightListBulletIcon, label: "office.tool.bullets", toggle: true },
-  { action: "numbers", icon: LeftToRightListNumberIcon, label: "office.tool.numbering", toggle: true },
-  { action: "tasks", icon: CheckListIcon, label: "office.md.tasks", toggle: true },
-  { action: "quote", icon: LeftToRightBlockQuoteIcon, label: "office.md.quote", toggle: true },
+  { action: "bullets", icon: List, label: "office.tool.bullets", toggle: true },
+  { action: "numbers", icon: ListOrdered, label: "office.tool.numbering", toggle: true },
+  { action: "tasks", icon: ListChecks, label: "office.md.tasks", toggle: true },
+  { action: "quote", icon: Quote, label: "office.md.quote", toggle: true },
 ];
 
 const BLOCKS: Tool[] = [
-  { action: "codeBlock", icon: CodeSquareIcon, label: "office.md.codeBlock", toggle: true },
-  { action: "mathInline", icon: SigmaIcon, label: "office.md.mathInline", toggle: true },
-  { action: "mathBlock", icon: SquareRootSquareIcon, label: "office.md.mathBlock" },
-  { action: "table", icon: Table01Icon, label: "office.tool.table" },
-  { action: "details", icon: UnfoldMoreIcon, label: "office.md.details" },
-  { action: "rule", icon: SolidLine01Icon, label: "office.md.rule" },
+  { action: "codeBlock", icon: SquareCode, label: "office.md.codeBlock", toggle: true },
+  { action: "mathInline", icon: Sigma, label: "office.md.mathInline", toggle: true },
+  { action: "mathBlock", icon: SquareSigma, label: "office.md.mathBlock" },
+  { action: "table", icon: Table, label: "office.tool.table" },
+  { action: "details", icon: ChevronsUpDown, label: "office.md.details" },
+  { action: "rule", icon: Minus, label: "office.md.rule" },
 ];
 
 const LINKS: Tool[] = [
-  { action: "link", icon: Link01Icon, label: "office.tool.link", keys: "Ctrl K" },
-  { action: "image", icon: Image01Icon, label: "office.md.image" },
-  { action: "wikilink", icon: Link04Icon, label: "office.md.wikilink" },
-  { action: "embed", icon: FileAttachmentIcon, label: "office.md.embed" },
-  { action: "tag", icon: HashtagIcon, label: "office.md.tag" },
-  { action: "blockId", icon: BookmarkAdd01Icon, label: "office.md.blockId" },
-  { action: "footnote", icon: Note01Icon, label: "office.md.footnote" },
-  { action: "properties", icon: ListViewIcon, label: "office.md.properties" },
+  { action: "link", icon: Link, label: "office.tool.link", keys: "Ctrl K" },
+  { action: "image", icon: Image, label: "office.md.image" },
+  { action: "wikilink", icon: Link, label: "office.md.wikilink" },
+  { action: "embed", icon: Paperclip, label: "office.md.embed" },
+  { action: "tag", icon: Hash, label: "office.md.tag" },
+  { action: "blockId", icon: BookmarkPlus, label: "office.md.blockId" },
+  { action: "footnote", icon: StickyNote, label: "office.md.footnote" },
+  { action: "properties", icon: List, label: "office.md.properties" },
 ];
 
-const SLIDE: Tool = { action: "slide", icon: Add01Icon, label: "office.tool.newSlide" };
+const SLIDE: Tool = { action: "slide", icon: Plus, label: "office.tool.newSlide" };
 
 const CALLOUT_LABEL: Record<Callout, MessageKey> = {
   note: "office.md.callout.note",
@@ -143,7 +113,7 @@ export function MarkdownToolbar({
   const t = useT();
   const off = disabled || view === null;
 
-  const icon = (key: string, label: string, image: IconSvgElement, onClick: () => void, pressed?: boolean, keys?: string, testid?: string) => (
+  const icon = (key: string, label: string, image: IconComponent, onClick: () => void, pressed?: boolean, keys?: string, testid?: string) => (
     <Tooltip key={key}>
       <TooltipTrigger
         render={
@@ -162,7 +132,7 @@ export function MarkdownToolbar({
           />
         }
       >
-        <HugeiconsIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={image} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {label}
@@ -181,8 +151,8 @@ export function MarkdownToolbar({
       className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-hair bg-surface px-2 py-1.5 sm:px-3"
       data-testid="md-toolbar"
     >
-      {icon("undo", t("office.tool.undo"), UndoIcon, () => view !== null && undo(view), undefined, "Ctrl Z")}
-      {icon("redo", t("office.tool.redo"), RedoIcon, () => view !== null && redo(view), undefined, "Ctrl Y")}
+      {icon("undo", t("office.tool.undo"), Undo, () => view !== null && undo(view), undefined, "Ctrl Z")}
+      {icon("redo", t("office.tool.redo"), Redo, () => view !== null && redo(view), undefined, "Ctrl Y")}
       <Rule />
       {deck && (
         <>
@@ -235,7 +205,7 @@ export function MarkdownToolbar({
       {onShortcuts !== undefined && (
         <>
           <Rule />
-          {icon("shortcuts", t("paper.shortcuts"), KeyboardIcon, onShortcuts, undefined, "Ctrl /", "md-shortcuts")}
+          {icon("shortcuts", t("paper.shortcuts"), Keyboard, onShortcuts, undefined, "Ctrl /", "md-shortcuts")}
         </>
       )}
     </div>

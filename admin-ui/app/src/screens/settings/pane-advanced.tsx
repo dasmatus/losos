@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useInRouterContext } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { paneById } from "./panes";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
+import { Alert as AlertIcon, Info, X } from "@keyline-icons/react";
 
 /* Every option this box declares, as rows with a typed editor each.
  *
@@ -134,7 +135,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
   if (!options.available) {
     return (
       <Alert>
-        <HugeiconsIcon icon={InformationCircleIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertDescription>{t("advanced.unavailable")}</AlertDescription>
       </Alert>
     );
@@ -246,8 +247,8 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
       >
         <DialogHeader>
           <DialogTitle id={dialogTitleId} className="flex items-center gap-2">
-            <HugeiconsIcon
-              icon={Alert02Icon}
+            <KeylineIcon
+              icon={AlertIcon}
               size={19}
               strokeWidth={1.5}
               color="currentColor"
@@ -412,7 +413,7 @@ function OptionRow({
                 disabled={disabled || gated}
                 onClick={() => guard(option, () => commit(null))}
               >
-                <HugeiconsIcon icon={Cancel01Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={X} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("advanced.useDefault")}
               </Button>
             )}
