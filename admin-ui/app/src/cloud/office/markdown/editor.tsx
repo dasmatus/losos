@@ -42,7 +42,9 @@ import { NameDialog, explain } from "../../dialogs";
 import { cloudSource, noteHref, notes } from "../../notes/api";
 import { onText, wikilinkCompletion } from "../../notes/editing";
 import { EditorQuickActions, ReaderQuickActions } from "../../quick-text";
-import { activeAt, formatKeys, headingAt, type Action, type Words } from "./format";
+import { PageMenu } from "../paper/page-menu";
+import { activeAt, formatKeys, headingAt, run, type Action, type Words } from "./format";
+import { linkAt } from "./context";
 import { Filmstrip, Presenter, SlideView } from "./slide";
 import { isDeck, slideAt, splitSlides } from "./slides";
 import { MarkdownToolbar } from "./toolbar";
@@ -107,6 +109,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [printing, setPrinting] = React.useState(false);
   const [renaming, setRenaming] = React.useState(false);
+  const [menu, setMenu] = React.useState<{ x: number; y: number; href: string | null; wiki: boolean } | null>(null);
 
   React.useEffect(() => {
     const ac = new AbortController();
@@ -254,6 +257,25 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   }
 
   const readOnly = meta !== null && meta.perm !== "edit";
+
+  // Attach to the view itself: a right-click on a letter has a Text node as
+  // the target, and React's delegated onContextMenu on a parent can miss it.
+  React.useEffect(() => {
+    if (view === null || readOnly) return;
+    const onMenu = (event: MouseEvent) => {
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+      if (pos === null) return;
+      const main = view.state.selection.main;
+      if (pos < main.from || pos > main.to) view.dispatch({ selection: { anchor: pos } });
+      const line = view.state.doc.lineAt(pos);
+      const hit = linkAt(line.text, pos - line.from);
+      event.preventDefault();
+      setMenu({ x: event.clientX, y: event.clientY, href: hit?.href ?? null, wiki: hit?.wiki ?? false });
+    };
+    view.dom.addEventListener("contextmenu", onMenu);
+    return () => view.dom.removeEventListener("contextmenu", onMenu);
+  }, [view, readOnly]);
+
   // Offline is still a document: the editor keeps the typing and merges
   // it when the box is back, as LosOS Cloud's editor does.
   const loaded = meta !== null && me !== null && view !== null && connection !== "connecting";
@@ -429,6 +451,37 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
           setEntry(moved);
         }}
       />
+
+      {menu !== null && view !== null && (
+        <PageMenu
+          at={menu}
+          label={t("office.md.kindDoc")}
+          onClose={() => setMenu(null)}
+          sections={[
+            [
+              ...(menu.href !== null && !menu.wiki && /^https?:/i.test(menu.href)
+                ? [
+                    {
+                      id: "link-open",
+                      label: t("paper.menu.openLink"),
+                      onSelect: () => window.open(menu.href ?? "", "_blank", "noopener"),
+                    },
+                  ]
+                : []),
+              ...(menu.href !== null
+                ? [{ id: "link-copy", label: t("paper.menu.copyLink"), onSelect: () => void navigator.clipboard?.writeText(menu.href ?? "") }]
+                : []),
+            ],
+            [
+              { id: "bold", label: t("office.tool.bold"), onSelect: () => run(view, "bold", words, deck) },
+              { id: "italic", label: t("office.tool.italic"), onSelect: () => run(view, "italic", words, deck) },
+              { id: "highlight", label: t("office.md.highlight"), onSelect: () => run(view, "highlight", words, deck) },
+              { id: "code", label: t("office.md.code"), onSelect: () => run(view, "code", words, deck) },
+              { id: "link", label: t("office.tool.link"), onSelect: () => run(view, "link", words, deck) },
+            ],
+          ]}
+        />
+      )}
     </div>
   );
 }
