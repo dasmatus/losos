@@ -1544,6 +1544,10 @@
         "upstream"
       ],
       "properties": {
+        "job": {
+          "type": ["string", "null"],
+          "description": "Only in the answer to POST /api/config/update: the id of the rebuild it queued, or null when it queued none."
+        },
         "enabled": {
           "type": "boolean",
           "description": "Whether the box publishes /etc/nixos to a repository ($LOSOS_CONFIG_REPO or $LOSOS_CONFIG_REMOTE_URL set; modules/config-repo.nix sets the first when losos.configRepo.enable and losos.git.enable are both on). Off, the box still commits every change locally."
@@ -2574,6 +2578,11 @@
       "GET /api/config": {
         "auth": true,
         "out": "configResponse"
+      },
+      "POST /api/config/update": {
+        "auth": true,
+        "out": "configResponse",
+        "note": "Update now: take the published branch's newest tree, keeping this box's own files, as the nightly update does, then queue the rebuild that installs it when that took something new. The answer is the read's document plus job, the rebuild's id or null when none was queued (up to date, holding, kept, waiting on a rebuild, not following). 409-style Busy while the box is being erased. Audited."
       },
       "POST /api/config/sync": {
         "auth": true,
