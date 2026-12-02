@@ -587,7 +587,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-Mv8hyDZeS7l/LKE9qCoC21FQm/bfWX97iSVTj/OFtNk=";
+        hash = "sha256-fZyXpNFpizkkaErJXC+CStlrH5INGjOnfoBgrFe1jUE=";
       };
     };
   });
@@ -684,7 +684,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-su7rGs7Y+A961DldQ19iObXhfnjEe98qTF5Yb411w+g=";
+    cargoHash = "sha256-eywiCaztdl6ozE7rRb4+FTSF8gllOJl3G2BzvPuwxrM=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -710,7 +710,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-HTZo0fyeMcoOTwa84bPpbm95UBBLNLl4qCnMrF/NA7c=";
+    cargoHash = "sha256-JtJSPt7j6Nn+ffG1kjfTHW52Y36vl23vSMMGf+/9QOo=";
     # No system deps; pure Rust with rustls (no openssl).
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
     # lint job, not inside this derivation.
@@ -735,7 +735,7 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-HTZo0fyeMcoOTwa84bPpbm95UBBLNLl4qCnMrF/NA7c=";
+    cargoHash = "sha256-JtJSPt7j6Nn+ffG1kjfTHW52Y36vl23vSMMGf+/9QOo=";
     doCheck = false;
   };
 

@@ -93,7 +93,7 @@
     "react-native-zeroconf": "^0.17.7",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "viem": "^2.58.8",
     "y-codemirror.next": "0.3.6",
     "y-protocols": "1.0.7",
