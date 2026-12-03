@@ -2756,8 +2756,13 @@ in
     lab.ordering.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      visible = false;
-      description = "Show the order button in LosOS Diagrams.";
+      description = ''
+        Show the Order button in LosOS Diagrams, which buys the parts of a
+        diagram from the official edge's hardware catalogue through a
+        Stripe Checkout. It needs the box to be joined to the edge
+        (`losos.proxy.enable`); without that the button says the shop is
+        out of reach.
+      '';
     };
 
     # ── Problem reports (modules/problems.nix, backend/plugins/problems) ───

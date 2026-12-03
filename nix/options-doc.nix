@@ -110,6 +110,8 @@ let
   needs = {
     "vms.host" = "sharingMyStorage";
     "inference.lend.enable" = "proxy.enable";
+    # The Order button buys from the official edge's catalogue.
+    "lab.ordering.enable" = "proxy.enable";
   };
 
   # The two integer bounds a NixOS int type carries only in its description.

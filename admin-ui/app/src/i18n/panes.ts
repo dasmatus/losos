@@ -3269,6 +3269,16 @@ export default defineMessages({
     sk: "Vaše súbory na /cloud/, s kalendármi, kontaktmi a tabuľami, cez WebDAV a CalDAV pre správcov súborov a telefónne aplikácie.",
     de: "Deine Dateien unter /cloud/, mit Kalendern, Kontakten und Boards, über WebDAV und CalDAV für Dateimanager und Telefon-Apps.",
   },
+  "panes.features.lab.ordering.title": {
+    en: "Ordering in Diagrams",
+    sk: "Objednávanie v Diagramoch",
+    de: "Bestellen in Diagrammen",
+  },
+  "panes.features.lab.ordering.detail": {
+    en: "An Order button in LosOS Diagrams that buys a diagram's parts from the official edge's hardware catalogue, paid through Stripe Checkout.",
+    sk: "Tlačidlo Objednať v LosOS Diagramoch, ktoré kúpi súčiastky diagramu z katalógu hardvéru oficiálneho edge, s platbou cez Stripe Checkout.",
+    de: "Eine Schaltfläche „Bestellen“ in LosOS Diagramme, die die Teile eines Diagramms aus dem Hardwarekatalog des offiziellen Edge kauft, bezahlt über Stripe Checkout.",
+  },
   "panes.features.chat.title": {
     en: "LosOS Chat",
     sk: "LosOS Chat",
