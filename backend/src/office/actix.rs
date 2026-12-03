@@ -12,7 +12,11 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-const MAX_CREATE_JSON: usize = 16 * 1024 * 1024;
+/// A create request carries up to 64 MiB of pictures, about 86 MiB of base64,
+/// plus the 1 MiB body. The normal JSON limit is one megabyte, so this route
+/// reads its own body with a bound that matches the import caps instead of
+/// loosening the whole API.
+const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
 
 /// What the session routes need.
 pub struct Sessions {
