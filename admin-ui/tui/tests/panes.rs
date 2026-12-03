@@ -583,7 +583,9 @@ fn update_now_on_the_history_pane_posts_the_update() {
     assert!(updated, "{:?}", o.fixture.calls());
     let text = frame(&mut o.app);
     assert!(text.contains("Installing the update"), "{text}");
+}
 
+#[test]
 fn add_disk_offers_only_blank_disks_and_posts_the_typed_name() {
     i18n::set_locale(Locale::En);
     let mut o = open(HostKind::Box, Some(PaneId::Storage));
