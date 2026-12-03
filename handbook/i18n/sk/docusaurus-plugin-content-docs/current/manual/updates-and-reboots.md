@@ -50,7 +50,8 @@ neaktualizuje sa. Panel História to povie. Ak chcete projekt znova
 nasledovať, vráťte tie súbory do pôvodného stavu.
 :::
 
-Riadia to tri nastavenia Nixu a panel Rozšírené ich ukazuje:
+Riadia to tri nastavenia. Zmeníte ich v **Nastavenia → Rozšírené** alebo z
+terminálu cez `losos options set`:
 
 | Voľba                                 | Predvolená hodnota                      |
 | ------------------------------------- | --------------------------------------- |
@@ -79,6 +80,8 @@ vie zostaviť z toho, čo už raz stiahlo.
 Nič v kópii nie je dôveryhodné len preto, že tam je. Každý softvér v nej
 nesie podpis cache, z ktorej pochádza, a zariadenie tento podpis overí pri
 každej inštalácii.
+
+Aj tieto sú v **Nastavenia → Rozšírené**:
 
 | Nastavenie                      | Predvolené | Čo                                                   |
 | ------------------------------- | ---------- | ---------------------------------------------------- |
