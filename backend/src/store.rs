@@ -750,7 +750,7 @@ fn curated_skills() -> Vec<StoreItem> {
                 return None;
             }
             Some(StoreItem {
-                id: id_for("skill", &format!("{source}:{path}")),
+                id: id_for("skill:curated", name),
                 kind: StoreKind::Skill,
                 name: name.into(),
                 summary: summary.into(),
@@ -1610,7 +1610,19 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
     } else {
         return Err(Invalid("unknown catalog item".into()));
     };
-    list.items
+    if let Some(item) = list.items.into_iter().find(|item| item.id == id) {
+        return Ok(item);
+    }
+    // A curated id stays installable after the live catalogue answers again:
+    // it is what a box installed while upstream was down recorded.
+    let fallback = if id.starts_with("mcp:curated:") {
+        curated_mcps()
+    } else if id.starts_with("skill:curated:") {
+        curated_skills()
+    } else {
+        Vec::new()
+    };
+    fallback
         .into_iter()
         .find(|item| item.id == id)
         .ok_or_else(|| Invalid("the catalog no longer offers that item".into()))
