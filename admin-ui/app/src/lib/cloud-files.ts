@@ -77,13 +77,25 @@ export async function saveToCloud(blob: Blob, where: { folder: string; name: str
   throw new CloudError(409, "exists", "too many files with that name");
 }
 
+/** Pictures a profile (or a crop) will take: PNG, JPEG, GIF, WebP. */
+export function isCloudImage(entry: { dir: boolean; mime: string; name: string }): boolean {
+  if (entry.dir) return false;
+  if (/^image\/(png|jpe?g|gif|webp)$/i.test(entry.mime)) return true;
+  return /\.(png|jpe?g|gif|webp)$/i.test(entry.name);
+}
+
+function cloudFail(status: number, text: string): CloudError {
+  const code = status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "notFound" : "internal";
+  return new CloudError(status, code, text);
+}
+
 /** A file's bytes, typed by the name for the apps that care (a mail
  *  attachment, a chat upload). */
 export async function readCloudFile(path: string, signal?: AbortSignal): Promise<File> {
   const init: RequestInit = { credentials: "same-origin" };
   if (signal !== undefined) init.signal = signal;
   const res = await fetch(contentUrl(path), init);
-  if (!res.ok) throw new CloudError(res.status, res.status === 404 ? "notFound" : "internal", res.statusText);
+  if (!res.ok) throw cloudFail(res.status, res.statusText);
   const blob = await res.blob();
   return new File([blob], nameOf(path), { type: blob.type || "application/octet-stream" });
 }

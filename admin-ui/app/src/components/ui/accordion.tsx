@@ -1,8 +1,8 @@
-import type * as React from "react";
+import * as React from "react";
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
-import { KeylineIcon } from "@/lib/icon";
-
+import { Hint } from "@/components/hint";
 import { cn } from "@/lib/utils";
+import { KeylineIcon } from "@/lib/icon";
 import { ArrowDown } from "@keyline-icons/react";
 
 /* shadcn/ui's Accordion from its base registry, on Base UI, for the same
@@ -37,10 +37,13 @@ interface AccordionTriggerProps extends AccordionPrimitive.Trigger.Props {
 }
 
 function AccordionTrigger({ className, children, detail, ...props }: AccordionTriggerProps) {
+  const hintId = React.useId();
+  const hasDetail = detail !== undefined && detail !== null;
   return (
     <AccordionPrimitive.Header className="m-0">
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
+        aria-describedby={hasDetail ? hintId : undefined}
         className={cn(
           "group/accordion flex w-full items-center justify-between gap-4 px-3.5 py-3 text-left",
           "rounded-card border border-line bg-surface text-ink shadow-card",
@@ -51,9 +54,12 @@ function AccordionTrigger({ className, children, detail, ...props }: AccordionTr
         {...props}
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
-          {detail !== undefined && detail !== null && (
-            <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{detail}</span>
+          {hasDetail ? (
+            <Hint text={detail} focusable={false} id={hintId}>
+              <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
+            </Hint>
+          ) : (
+            <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
           )}
         </span>
         <KeylineIcon

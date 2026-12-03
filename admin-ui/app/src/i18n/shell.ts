@@ -11,6 +11,7 @@ export default defineMessages({
   "shell.nav.cloud": { en: "Cloud", sk: "Cloud", de: "Cloud" },
   "shell.nav.chat": { en: "Chat", sk: "Chat", de: "Chat" },
   "shell.nav.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
+  "shell.nav.git": { en: "Git", sk: "Git", de: "Git" },
   "shell.nav.wiki": { en: "Wiki", sk: "Wiki", de: "Wiki" },
   "shell.nav.contacts": { en: "Contacts", sk: "Kontakty", de: "Kontakte" },
   "shell.nav.calendar": { en: "Calendar", sk: "Kalendár", de: "Kalender" },

@@ -135,6 +135,12 @@ export interface StoreShareRequest {
   expiresAt?: string | null;
 }
 
+/** Answer from GET /api/store/shares. */
+export interface StoreShareList {
+  shares: StoreShare[];
+  total: number;
+}
+
 /** A share, as POST /api/store/share answers and GET /api/store/share/{token} reads. */
 export interface StoreShare {
   /** Opaque token; GET /api/store/share/{token} reads it back. */

@@ -1,7 +1,6 @@
-import type { IconComponent } from "@/lib/icon";
-
 import { canUse, getMe, heldBy, runsOwnSignIn } from "@/lib/api";
 import { t, type MessageKey } from "@/lib/i18n";
+import type { IconComponent } from "@/lib/icon";
 import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users } from "@keyline-icons/react";
 
 /* The sidebar's list of panes, in order.
@@ -217,29 +216,6 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "code",
     "personalise",
     "personalize",
-  ]),
-  /* LosOS Tag right after Look: the two panes everyone who is signed in
-   * sees (`paneOpen`'s `signed-in` section), the bots people tag in chat,
-   * their Git visibility, and the skills an ask can use. It must not sit
-   * between Access tokens and Credentials: those two are pinned together
-   * by CI (credentials.browser.ts) as the ways into the box. */
-  pane("tag", Sparkles, [
-    "tag",
-    "assistant",
-    "ai",
-    "ask",
-    "chat ai",
-    "agent",
-    "bots",
-    "visibility",
-    "confidentiality",
-    "privacy",
-    "clearance",
-    "areas",
-    "skills",
-    "custom",
-    "mention",
-    "search",
   ]),
   pane("hardware", Cpu, ["gpu", "graphics", "card", "video", "processor", "acceleration"]),
   pane("security", Shield, [

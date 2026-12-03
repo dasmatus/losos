@@ -1,0 +1,45 @@
+/* Compact Issues/Chat composer: the page, not a sheet of paper. Every
+ * look is a class; the admin CSP refuses style attributes. */
+.rich-composer-doc.ProseMirror {
+  min-height: inherit;
+}
+.rich-composer-doc.ProseMirror:focus {
+  outline: none;
+}
+.rich-composer-doc.ProseMirror p {
+  margin: 0;
+}
+.rich-composer-doc.ProseMirror p + p,
+.rich-composer-doc.ProseMirror h1,
+.rich-composer-doc.ProseMirror h2,
+.rich-composer-doc.ProseMirror h3 {
+  margin-top: 0.4em;
+}
+.rich-composer-doc.ProseMirror h1 {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.rich-composer-doc.ProseMirror h2 {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.rich-composer-doc.ProseMirror h3 {
+  font-size: 1em;
+  font-weight: 600;
+}
+.rich-composer-doc.ProseMirror ul,
+.rich-composer-doc.ProseMirror ol {
+  margin: 0.25em 0 0;
+  padding-inline-start: 1.25rem;
+}
+.rich-composer-doc.ProseMirror pre,
+.rich-composer-doc.ProseMirror blockquote {
+  margin: 0.35em 0 0;
+}
+.rich-composer-doc.ProseMirror.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--faint);
+  pointer-events: none;
+  float: left;
+  height: 0;
+}

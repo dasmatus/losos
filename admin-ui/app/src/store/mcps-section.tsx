@@ -359,7 +359,7 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
         )}
       </section>
 
-      <InstallDialog
+      <StoreMcpInstallDialog
         item={installing}
         disabled={disabled}
         onClose={() => setInstalling(null)}
@@ -412,7 +412,7 @@ function CatalogueItem({ item, disabled, onInstall, t }: { item: StoreItem; disa
 
 // ── Detail / install dialog ─────────────────────────────────────────────────
 
-function InstallDialog({
+export function StoreMcpInstallDialog({
   item,
   disabled,
   onClose,

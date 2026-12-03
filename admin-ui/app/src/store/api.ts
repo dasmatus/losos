@@ -13,6 +13,7 @@ import type {
   StoreList,
   StoreRemoval,
   StoreShare,
+  StoreShareList,
   StoreShareRequest,
   StoreTransportRequest,
 } from "./types";
@@ -74,9 +75,17 @@ export function listStoreServices(options: RequestOptions = {}): Promise<StoreLi
   return storeTransport<StoreList>({ method: "GET", path: "/api/store/services" }, options);
 }
 
-/** GET /api/store/skills — skills an assistant can carry. */
-export function listStoreSkills(options: RequestOptions = {}): Promise<StoreList> {
-  return storeTransport<StoreList>({ method: "GET", path: "/api/store/skills" }, options);
+/** GET /api/store/skills — skills an assistant can carry. `sources` is the
+ *  `?sources=` list of extra `owner/repo` trees the box should also read. */
+export function listStoreSkills(
+  options: RequestOptions & { sources?: string } = {},
+): Promise<StoreList> {
+  const { sources, ...rest } = options;
+  const path =
+    sources !== undefined && sources !== ""
+      ? `/api/store/skills?sources=${encodeURIComponent(sources)}`
+      : "/api/store/skills";
+  return storeTransport<StoreList>({ method: "GET", path }, rest);
 }
 
 /** GET /api/store/installed — everything installed from the store. */
@@ -105,4 +114,17 @@ export function createStoreShare(request: StoreShareRequest, options: RequestOpt
 /** GET /api/store/share/{token}. */
 export function getStoreShare(token: string, options: RequestOptions = {}): Promise<StoreShare> {
   return storeTransport<StoreShare>({ method: "GET", path: `/api/store/share/${encodeURIComponent(token)}` }, options);
+}
+
+/** GET /api/store/shares — everything this box has shared. */
+export function listStoreShares(options: RequestOptions = {}): Promise<StoreShareList> {
+  return storeTransport<StoreShareList>({ method: "GET", path: "/api/store/shares" }, options);
+}
+
+/** DELETE /api/store/share/{token}. */
+export function deleteStoreShare(token: string, options: RequestOptions = {}): Promise<{ deleted: boolean }> {
+  return storeTransport<{ deleted: boolean }>(
+    { method: "DELETE", path: `/api/store/share/${encodeURIComponent(token)}` },
+    options,
+  );
 }

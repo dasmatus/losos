@@ -1,10 +1,11 @@
 import * as React from "react";
 import type { MatrixClient } from "matrix-js-sdk";
+import { BotAvatar } from "@/bots/bot-dialog";
 import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { ACCENTS, getProfiles, type Profile } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { mediaUrl } from "./media";
-import { hue } from "./model";
+import { boxBots, hue } from "./model";
 
 /* Everyone on this box has one profile (backend/src/profiles.rs): their
  * picture and colour are the ones every other page shows, so chat draws
@@ -56,6 +57,7 @@ function sizeOf(px: number): AvatarSize {
 
 /** A person's or room's picture, or their initials on their colour. */
 export function Avatar({ client, id, name, mxc, size = 32, className }: AvatarProps) {
+  const bot = boxBots.get(id);
   const profile = useProfile(client, id);
   const [url, setUrl] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -72,6 +74,14 @@ export function Avatar({ client, id, name, mxc, size = 32, className }: AvatarPr
     };
   }, [client, mxc, size, profile]);
 
+  if (bot !== undefined) {
+    return (
+      <BotAvatar
+        bot={bot}
+        className={cn(size <= 24 ? "size-6" : size <= 32 ? "size-8" : "size-9", className)}
+      />
+    );
+  }
   const person =
     profile !== null
       ? { ...profile, displayName: name || profile.displayName }

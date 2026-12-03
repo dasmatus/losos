@@ -1,10 +1,10 @@
 import * as React from "react";
+import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { failed } from "../parts";
@@ -44,7 +44,7 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
   const [due, setDue] = React.useState("");
   const [more, setMore] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const area = React.useRef<HTMLTextAreaElement>(null);
+  const area = React.useRef<MentionFieldHandle>(null);
   const mentions = useMentions(area, setBody);
   const titleRef = React.useRef<HTMLInputElement>(null);
   // showModal() moves focus to the first control (the project) after this
@@ -123,11 +123,11 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
             className="h-10 border-0 px-0 text-[17px] font-medium shadow-none focus-visible:ring-0"
             data-create-title
           />
-          <Textarea
+          <MentionField
             ref={area}
             value={body}
-            onChange={(e) => {
-              setBody(e.target.value);
+            onChange={(next) => {
+              setBody(next);
               mentions.sync();
             }}
             onSelect={mentions.sync}
@@ -137,7 +137,6 @@ export function CreateIssue({ draft, onClose, onCreated }: { draft: Draft; onClo
             rows={5}
             placeholder={t("tracker.create.bodyPlaceholder")}
             aria-label={t("tracker.field.description")}
-            aria-autocomplete="list"
             className="border-0 px-0 shadow-none focus-visible:ring-0"
           />
           {mentions.picker}

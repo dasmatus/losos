@@ -203,6 +203,7 @@ async function open({
   // Catch-all first: the last-registered matching route wins (see the wizard file).
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, claim));
+  await page.route('**/api/health', (route) => json(route, 200, { ok: true }));
   const authed = (route: Route) =>
     person !== null || route.request().headers()['authorization'] === `Bearer ${TOKEN}`;
   // Who is calling: the spare key is an administrator with no name.
@@ -1000,8 +1001,8 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await page.waitForTimeout(350);
   const narrow = (await panel.boundingBox())!.width;
   assert.ok(narrow < 70 && wide > 200, `the panel did not narrow to a rail: ${wide} -> ${narrow}`);
-  // On the rail every entry is still a named link, and the current one is marked.
-  await panel.getByRole('link', { name: 'Mesh', exact: true }).waitFor();
+  // On the rail a nested entry is a named flyout; a leaf is still a named link.
+  await panel.getByRole('button', { name: 'Mesh', exact: true }).waitFor();
   // The palette's button is a magnifier, on the rail as in the panel.
   const search = panel.getByRole('button', { name: /^Search or jump to/ });
   assert.ok((await search.boundingBox())!.width <= 36, 'the search button is not a magnifier on the rail');  // Each icon names itself in a tooltip beside the rail (Base UI Tooltip).
@@ -1010,8 +1011,17 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await tip.waitFor({ timeout: 2000 });
   const tipBox = (await tip.boundingBox())!;
   assert.ok(tipBox.x >= narrow - 6, `the tooltip is not beside the rail: x=${tipBox.x} rail=${narrow}`);
-  await panel.getByRole('link', { name: 'Settings', exact: true }).click();
+  const settings = panel.getByTestId('sidebar-flyout-settings');
+  await settings.hover();
+  const settingsMenu = page.getByTestId('sidebar-flyout-settings-menu');
+  await settingsMenu.waitFor();
+  await settingsMenu.locator('[data-href="/settings"]').click();
   await page.waitForURL(origin + '/settings');
+  const bellBox = await panel.getByTestId('notification-bell').boundingBox();
+  const personBox = await panel.getByTestId('signed-in-as').boundingBox();
+  assert.ok(bellBox !== null && personBox !== null, 'the rail footer is missing');
+  assert.ok(bellBox.y + bellBox.height <= personBox.y + 2, 'the bell is not above the account button');
+  assert.ok(Math.abs(bellBox.x - personBox.x) <= 8, 'the bell is not stacked on the account button');
   // The choice survives a reload; Ctrl+B widens it again.
   await page.reload({ waitUntil: 'networkidle' });
   assert.ok((await panel.boundingBox())!.width < 70, 'the rail was forgotten on reload');
@@ -1203,6 +1213,101 @@ for (const { name, now, file, tip } of [
   });
 }
 
+await check('the sidebar names the box and whether it is answering, from the same source as Overview', async () => {
+  const { page, errors } = await open({ path: '/', stored: true });
+  const status = page.getByTestId('sidebar-box-status');
+  await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
+  await page.getByTestId('sidebar-box-health').getByText('Answering', { exact: true }).waitFor();
+  assert.equal(await status.getAttribute('data-health'), 'ok');
+  assert.equal((await page.getByTestId('sidebar-box-health').innerText()).trim(), 'Answering');
+  assert.equal(await status.getByText('this box', { exact: true }).count(), 0, 'the old "this box" label is still there');
+  assert.equal(await status.getByText(/192\.168/).count(), 0, 'an address is drawn as the name');
+  const home = page.getByTestId('overview-box-name');
+  await home.getByText('mattbox', { exact: true }).waitFor();
+  const homeHealth = home.locator('xpath=following-sibling::p').first();
+  assert.match(await homeHealth.innerText(), /Answering/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('German UI: the sidebar says the box name and Antwortet, not diese Box', async () => {
+  const { page, errors } = await open({
+    path: '/',
+    stored: true,
+    locale: 'de-DE',
+    init: [
+      () => {
+        window.localStorage.setItem('losos-lang', 'de');
+      },
+    ],
+  });
+  await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
+  assert.equal((await page.getByTestId('sidebar-box-health').innerText()).trim(), 'Antwortet');
+  const header = page.locator('[data-slot="sidebar-header"]');
+  assert.equal(await header.getByText('diese Box', { exact: true }).count(), 0, 'diese Box is still the subtitle');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('a collapsed rail puts the box name and Answering on the logo tooltip', async () => {
+  const { page, errors } = await open({ path: '/', stored: true });
+  await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+  const logo = page.locator('[data-slot="sidebar-header"]').getByRole('link', { name: /mattbox/ });
+  await logo.waitFor();
+  await logo.hover();
+  await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /mattbox · Answering/ }).waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('a pane summary lives in a tooltip named with aria-describedby, not as grey text under the title', async () => {
+  const { page, errors } = await open({ path: '/settings/security', stored: true });
+  const heading = page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
+  await heading.waitFor();
+  const describedBy = await heading.getAttribute('aria-describedby');
+  assert.ok(describedBy, 'the heading has no aria-describedby');
+  assert.match((await page.locator(`[id="${describedBy}"]`).textContent()) ?? '', /Four extra protections/);
+  const header = heading.locator('xpath=ancestor::header[1]');
+  assert.equal(await header.locator('p:not(.sr-only)').count(), 0, 'the grey summary line is still under the title');
+  await heading.focus();
+  await page.locator('[data-slot="tooltip-content"]').waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('sidebar header and description-tooltip screenshots', async () => {
+  const dir = '/opt/cursor/artifacts';
+  const { page, errors } = await open({
+    path: '/',
+    stored: true,
+    locale: 'de-DE',
+    init: [
+      () => {
+        window.localStorage.setItem('losos-lang', 'de');
+      },
+    ],
+  });
+  await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
+  await page.getByTestId('sidebar-box-health').getByText('Antwortet', { exact: true }).waitFor();
+  await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
+  await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
+  const logo = page.locator('[data-slot="sidebar-header"]').getByRole('link', { name: /mattbox/ });
+  await logo.hover();
+  await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /mattbox · Antwortet/ }).waitFor();
+  await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
+  assert.deepEqual(errors, []);
+  await page.close();
+
+  const security = await open({ path: '/settings/security', stored: true });
+  const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
+  await title.focus();
+  await security.page.locator('[data-slot="tooltip-content"]').waitFor();
+  await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
+  assert.deepEqual(security.errors, []);
+  await security.page.close();
+});
+
 /* The sidebar's moving parts are Base UI (tooltip positioning, the sheet's
  * slide and scroll lock, the folds' measured height), chosen because Base
  * UI styles through CSSOM, which the appliance CSP allows, and never through
@@ -1230,8 +1335,8 @@ await check('under the appliance CSP the rail tooltip, the folds, the bottom bar
         await page.waitForTimeout(300);
         await page.keyboard.press('Control+b');
         await page.waitForTimeout(300);
-        await nav(page).getByRole('link', { name: 'Apps', exact: true }).hover();
-        const tip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Apps$/ });
+        await nav(page).getByRole('link', { name: 'Storage', exact: true }).hover();
+        const tip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Storage$/ });
         await tip.waitFor({ timeout: 2000 });
         const box = (await tip.boundingBox())!;
         assert.ok(box.x > 40 && box.y > 60, `the tooltip was not positioned: ${JSON.stringify(box)}`);
@@ -1307,7 +1412,7 @@ await check('every settings toggle is a React Aria Switch, named by its row and 
   const { page } = await open({ path: '/settings/security', stored: true });
   const usb = page.getByRole('switch', { name: 'Ignore USB devices plugged in later' });
   const describedBy = await usb.getAttribute('aria-describedby');
-  assert.match(await page.locator(`[id="${describedBy}"]`).innerText(), /Anything attached after the box starts is refused/);
+  assert.match(await page.locator(`[id="${describedBy}"]`).textContent(), /Anything attached after the box starts is refused/);
   await page.close();
 });
 
@@ -1359,7 +1464,7 @@ await check('a switch flips from its label, from Space and from its track, and a
   assert.ok(await lend.isDisabled(), 'lending is offered without the mesh');
   const field = mesh.page.locator('[data-slot="field"]').filter({ has: lend });
   assert.equal(await field.getAttribute('data-disabled'), 'true', 'the lend row does not read as disabled');
-  assert.match(await field.locator('[data-slot="field-description"]').innerText(), /Join the mesh first/);
+  assert.match(await field.locator('[data-slot="field-description"]').textContent(), /Join the mesh first/);
   // React Aria's input is visually hidden under its <label>; a pointer lands on the track.
   const join = mesh.page.getByRole('switch', { name: 'Join the mesh' });
   await mesh.page.locator('[data-slot="switch"]').filter({ has: join }).click();
@@ -1404,8 +1509,8 @@ await check('under the appliance CSP the switches and the sidebar beside them ad
     );
     await page.keyboard.press('Control+b');
     await page.waitForTimeout(300);
-    await nav(page).getByRole('link', { name: 'Apps', exact: true }).hover();
-    await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Apps$/ }).waitFor({ timeout: 2000 });
+    await nav(page).getByRole('link', { name: 'Storage', exact: true }).hover();
+    await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^Storage$/ }).waitFor({ timeout: 2000 });
     await page.keyboard.press('Control+b');
     await page.getByRole('switch', { name: 'Stricter memory handling' }).focus();
     await page.keyboard.press('Space');
@@ -2790,7 +2895,7 @@ await check('the Reset pane starts an erase with a backup, counts down and cance
   const sw = bare.page.getByRole('dialog').getByRole('switch', { name: 'Back up first' });
   assert.ok(await sw.isDisabled(), 'the backup switch is live with no bucket');
   assert.equal(await sw.isChecked(), false);
-  await bare.page.getByRole('dialog').getByText(/nothing can be brought back/).waitFor();
+  await bare.page.getByRole('dialog').locator('[data-slot="field-description"]').filter({ hasText: /nothing can be brought back/ }).waitFor({ state: 'attached' });
   await bare.page.getByRole('button', { name: 'Start the countdown' }).click();
   await bare.page.getByTestId('erase-countdown').waitFor();
   assert.deepEqual(bare.backupPosts[0], ['POST', '/api/erase', { backup: false }]);

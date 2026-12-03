@@ -26,14 +26,30 @@ export const SiteBaseProvider = SiteBase.Provider;
  * (src/git/, `<Route path="/git/*">`), so its links route in-app. */
 const ELSEWHERE = ["/cloud/", "/wiki/", "/kb/", "/manage/"];
 
+/** Path, query and hash of an address on the box. Query strings must not
+ *  ride inside `pathname`: React Router then never updates `useSearchParams`. */
+export function hrefParts(href: string): { path: string; search: string; hash: string } {
+  const hashAt = href.indexOf("#");
+  const hash = hashAt >= 0 ? href.slice(hashAt) : "";
+  const withoutHash = hashAt >= 0 ? href.slice(0, hashAt) : href;
+  const q = withoutHash.indexOf("?");
+  return {
+    path: q >= 0 ? withoutHash.slice(0, q) : withoutHash,
+    search: q >= 0 ? withoutHash.slice(q) : "",
+    hash,
+  };
+}
+
 /** The router path for `href` in the document under `base`, or null when
- *  another document serves it. */
+ *  another document serves it. The path only: query and hash stay on the
+ *  caller (`useSiteLink` / `useSiteGo`). */
 export function routeIn(base: string, href: string): string | null {
+  const path = hrefParts(href).path;
   if (base === "") {
-    return ELSEWHERE.some((prefix) => href === prefix.slice(0, -1) || href.startsWith(prefix)) ? null : href;
+    return ELSEWHERE.some((prefix) => path === prefix.slice(0, -1) || path.startsWith(prefix)) ? null : path;
   }
-  if (href === base) return "/";
-  if (href.startsWith(`${base}/`)) return href.slice(base.length);
+  if (path === base) return "/";
+  if (path.startsWith(`${base}/`)) return path.slice(base.length);
   return null;
 }
 
@@ -50,8 +66,13 @@ export function useSiteLink(): (href: string, props?: Record<string, unknown>) =
   const base = React.useContext(SiteBase);
   return React.useCallback(
     (href: string, props: Record<string, unknown> = {}) => {
-      const route = routeIn(base, href);
-      return route === null ? <a href={href} {...props} /> : <Link to={route} {...props} />;
+      const { path, search, hash } = hrefParts(href);
+      const route = routeIn(base, path);
+      return route === null ? (
+        <a href={href} {...props} />
+      ) : (
+        <Link to={{ pathname: route, search, hash }} {...props} />
+      );
     },
     [base],
   );
@@ -64,9 +85,10 @@ export function useSiteGo(): (href: string, state?: unknown) => void {
   const navigate = useNavigate();
   return React.useCallback(
     (href: string, state?: unknown) => {
-      const route = routeIn(base, href);
+      const { path, search, hash } = hrefParts(href);
+      const route = routeIn(base, path);
       if (route === null) window.location.assign(href);
-      else navigate(route, state === undefined ? undefined : { state });
+      else navigate({ pathname: route, search, hash }, state === undefined ? undefined : { state });
     },
     [base, navigate],
   );

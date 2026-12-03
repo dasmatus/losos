@@ -313,7 +313,13 @@ function SidebarGroupLabel({ className, ...props }: React.ComponentProps<"div">)
 }
 
 function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
-  return <ul data-slot="sidebar-menu" className={cn("flex min-w-0 flex-col gap-0.5", className)} {...props} />;
+  return (
+    <ul
+      data-slot="sidebar-menu"
+      className={cn("flex min-w-0 flex-col gap-0.5 group-data-[collapsible=icon]/sidebar:items-center", className)}
+      {...props}
+    />
+  );
 }
 
 function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {

@@ -6,7 +6,7 @@ use assert_fs::TempDir;
 use losos_ctl::fake::FakeLosos;
 use losos_ctl::io_backend::{IoLosos, Paths};
 use losos_ctl::losos::Losos;
-use losos_ctl::store::{self, InstallRequest, ShareRequest, StoreKind};
+use losos_ctl::store::{self, Forbidden, InstallRequest, ShareRequest, StoreKind};
 use serde_json::{json, Value};
 
 fn paths_in(dir: &TempDir) -> Paths {
@@ -36,11 +36,11 @@ fn one_install_is_one_record_with_its_own_id() {
     assert_eq!(first.target.as_str(), "box");
     assert_eq!(fake.store.installed.len(), 2);
 
-    let removed = store::cmd_remove(&mut fake, &first.id).unwrap();
+    let removed = store::cmd_remove(&mut fake, &first.id, false).unwrap();
     assert!(removed.deleted);
     assert_eq!(fake.store.installed.len(), 1);
     assert_eq!(fake.store.installed[0].id, second.id);
-    assert!(store::cmd_remove(&mut fake, &first.id).is_err());
+    assert!(store::cmd_remove(&mut fake, &first.id, false).is_err());
 }
 
 #[test]
@@ -53,12 +53,22 @@ fn a_docker_service_needs_an_administrator() {
         refused.is_err(),
         "an ordinary user must not install a service"
     );
+    assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
     assert!(fake.store.installed.is_empty());
 
     let one = store::cmd_install(&mut fake, &request, true).unwrap();
     assert_eq!(one.kind, StoreKind::Service);
     assert_eq!(one.install_ref, "postgres:latest");
     assert_eq!(fake.store.installed.len(), 1);
+
+    let kept = store::cmd_remove(&mut fake, &one.id, false);
+    assert!(kept.is_err(), "an ordinary user must not remove a service");
+    assert!(kept.unwrap_err().downcast_ref::<Forbidden>().is_some());
+    assert_eq!(fake.store.installed.len(), 1);
+
+    let removed = store::cmd_remove(&mut fake, &one.id, true).unwrap();
+    assert!(removed.deleted);
+    assert!(fake.store.installed.is_empty());
 }
 
 #[test]
@@ -187,8 +197,8 @@ fn sharing_creates_reads_lists_and_removes_one_token() {
     }))
     .unwrap();
 
-    let git_share = store::cmd_share(&mut fake, &git).unwrap();
-    let link_share = store::cmd_share(&mut fake, &link).unwrap();
+    let git_share = store::cmd_share(&mut fake, &git, true).unwrap();
+    let link_share = store::cmd_share(&mut fake, &link, true).unwrap();
     assert_ne!(git_share.token, link_share.token);
     assert_eq!(
         git_share.repo_url.as_deref(),
@@ -214,7 +224,7 @@ fn sharing_creates_reads_lists_and_removes_one_token() {
     assert_eq!(list.total, 2);
     assert_eq!(list.shares.len(), 2);
 
-    let removed = store::remove_share(&mut fake, &git_share.token).unwrap();
+    let removed = store::remove_share(&mut fake, &git_share.token, true).unwrap();
     assert_eq!(removed.id, git_share.token);
     assert_eq!(store::shares(&mut fake).unwrap().total, 1);
     assert!(store::get_share(&mut fake, &git_share.token).is_err());
@@ -231,8 +241,48 @@ fn an_expired_signed_link_cannot_be_read() {
         "expiresAt": "2030-01-01T00:00:00Z"
     }))
     .unwrap();
-    let share = store::cmd_share(&mut fake, &request).unwrap();
+    let share = store::cmd_share(&mut fake, &request, true).unwrap();
     assert!(store::get_share(&mut fake, &share.token).is_err());
+}
+
+#[test]
+fn sharing_needs_an_administrator() {
+    let mut fake = FakeLosos::new();
+    let request = ShareRequest::parse(&json!({
+        "itemId": "tag-assistant:main", "mode": "link"
+    }))
+    .unwrap();
+    let refused = store::cmd_share(&mut fake, &request, false);
+    assert!(refused.is_err(), "an ordinary user must not share");
+    assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
+    assert!(fake.store.shares.is_empty());
+
+    let share = store::cmd_share(&mut fake, &request, true).unwrap();
+    let kept = store::remove_share(&mut fake, &share.token, false);
+    assert!(kept.is_err(), "an ordinary user must not revoke a share");
+    assert!(kept.unwrap_err().downcast_ref::<Forbidden>().is_some());
+    assert_eq!(fake.store.shares.len(), 1);
+}
+
+/// Compile-time pin of the access map. A merge that puts share create or
+/// revoke back to signed-in fails here even if the runtime file read is
+/// rewritten.
+#[test]
+fn share_routes_are_pinned_administrator_in_sections_json() {
+    let sections: Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/sections.json"
+    )))
+    .unwrap();
+    let access = &sections["routes"];
+    assert_eq!(
+        access["POST /api/store/share"], "admin",
+        "POST /api/store/share must stay administrator-only"
+    );
+    assert_eq!(
+        access["DELETE /api/store/share/{token}"], "admin",
+        "DELETE /api/store/share/{{token}} must stay administrator-only"
+    );
 }
 
 #[test]
@@ -270,7 +320,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
 
     // A remove takes both the aggregate entry and the item's own file.
     backend
-        .serialized(|b| store::cmd_remove(b, &record.id))
+        .serialized(|b| store::cmd_remove(b, &record.id, false))
         .unwrap();
     assert!(!paths.store_installed_file(&record.id).exists());
     let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
@@ -362,6 +412,9 @@ fn the_wire_spec_and_access_map_name_every_store_route() {
     assert_eq!(access["GET /api/store/skills"], "signed-in");
     assert_eq!(access["GET /api/store/installed"], "signed-in");
     assert_eq!(access["POST /api/store/install"], "signed-in");
+    assert_eq!(access["DELETE /api/store/installed/{id}"], "signed-in");
     assert_eq!(access["GET /api/store/services"], "admin");
+    assert_eq!(access["POST /api/store/share"], "admin");
     assert_eq!(access["GET /api/store/shares"], "signed-in");
+    assert_eq!(access["DELETE /api/store/share/{token}"], "admin");
 }
