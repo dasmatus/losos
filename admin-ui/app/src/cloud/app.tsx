@@ -28,6 +28,7 @@ import { PhotosView } from "./photos";
 import { useFollowChanges, useMe } from "./store";
 import { TrashView } from "./trash";
 import { UploadsPanel } from "./uploads";
+import { InstallOffer, OfflineBanner } from "@/offline/notices";
 
 /* LosOS Cloud at /cloud/: the person's files in the browser, beside the
  * desktop and phone apps that sync them. It is a document of its own (its
@@ -95,6 +96,8 @@ function Shell() {
       ) : (
         // A vault has panes of its own and wants the width.
         <ShellBody sidebar={sidebar}>
+          <OfflineBanner />
+          <InstallOffer />
           <Routes>
             <Route path="/" element={<Navigate to="/files" replace />} />
             <Route path="/files/*" element={<FilesView />} />

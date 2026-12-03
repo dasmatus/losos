@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "@/App";
 import { applyFavicon } from "@/lib/logo";
 import { registerServiceWorker } from "@/offline/register";
+import { watchInstallPrompt } from "@/offline/install";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
 /* Sonner's stylesheet, as a file in the bundle: the library would inject it
@@ -22,6 +23,7 @@ applyStoredTvLayout();
 applyFavicon();
 
 registerServiceWorker();
+watchInstallPrompt();
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root is missing from index.html");

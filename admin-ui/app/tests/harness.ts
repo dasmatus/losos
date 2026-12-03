@@ -32,6 +32,7 @@ export const ADMIN_CSP = [
   "font-src 'self'",
   "connect-src 'self'",
   "frame-src 'self'",
+  "manifest-src 'self'",
 ].join('; ');
 
 /* The widget frame's own policy (modules/containers.nix, `widgetFrameCsp`),
