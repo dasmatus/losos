@@ -7,6 +7,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { applyFavicon } from "@/lib/logo";
+import { registerServiceWorker } from "@/offline/register";
 import { applyStoredTheme } from "@/lib/theme";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
@@ -22,6 +23,7 @@ import "./office/opener";
 
 applyStoredTheme();
 applyFavicon();
+registerServiceWorker();
 
 const container = document.getElementById("cloud");
 if (container === null) throw new Error("#cloud is missing from cloud/index.html");
