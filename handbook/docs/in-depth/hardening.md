@@ -44,14 +44,17 @@ other.
 ## Opt-in
 
 Each of these can break something, so each is off by default. Turn them on in
-the Security pane of the settings page, or in Nix:
+the Security pane of the settings page, or from a terminal with the `losos`
+client:
 
-```nix
-losos.hardening.apparmor = true;   # mandatory access control
-losos.hardening.malloc   = true;   # GrapheneOS hardened_malloc
-losos.hardening.nosmt    = true;   # disable SMT; about half the cores
-losos.hardening.usbguard = true;   # block USB devices not present at boot
+```sh
+losos options set hardening.apparmor true   # mandatory access control
+losos options set hardening.malloc true     # GrapheneOS hardened_malloc
+losos options set hardening.nosmt true      # disable SMT; about half the cores
+losos options set hardening.usbguard true   # block USB devices not present at boot
 ```
+
+Each command is one Apply, with its own rebuild.
 
 :::note[What hardened_malloc does not reach]
 `hardened_malloc` works by preloading, so it does not reach k3s, rke2 or

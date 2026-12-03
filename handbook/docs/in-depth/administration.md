@@ -250,6 +250,13 @@ line for a list.
   `check_body`). It checks every line of an apply against the document:
   declared, not read-only, a value of the right kind, no `${`.
 
+The `losos` terminal client edits the same document without a browser:
+`losos options` lists the options, `losos options get <name>` shows one with
+its default and the values it takes, `losos options set <name> <value>`
+changes it, and `losos options unset <name>` goes back to the default. It
+refuses what the pane refuses, before it sends anything, and asks before a
+**Careful** option unless given `--yes`. lososd checks the result again.
+
 Everything written here goes through the same Apply and the same rebuild as
 the other panes. `losos.edge.*` is left out because the appliance never reads
 it.
@@ -278,8 +285,8 @@ reconciler in lososd runs every 30 s:
   so. Sort it out from a clone;
 - while a rebuild is running, the push waits for the next tick.
 
-**Sync now** on the History pane runs one tick immediately. `losos-ctl
-config` prints the same document, and `losos-ctl config --sync` runs a tick.
+**Sync now** on the History pane runs one tick immediately, in the web UI
+and in the `losos` terminal client alike.
 Secrets never enter the repository. `overrides.nix` carries option values
 only, and the token lososd authenticates to LosOS Git with is the admin
 token LosOS Git writes on its first start,
@@ -446,7 +453,9 @@ other's files. `nix/tests/impermanence.nix` checks this.
   `git+file:///etc/nixos#install`. Keep the `#install` fragment; without it
   the rebuild fails. When another file in `/etc/nixos` changed since the last
   update, the box keeps it and does not update; the History pane says so.
-  `losos-ctl config --update` runs the first step by hand.
+  **Update now** on the History pane, in the web UI or in the `losos`
+  terminal client, runs this step at once, and then the rebuild when the step
+  took a newer version.
 - **00:07.** `midnight-reboot.timer` reboots unconditionally
   (`Persistent=true`, so a box that was off catches up). Because the root is
   rebuilt on boot, the reboot is how the box repairs itself.
