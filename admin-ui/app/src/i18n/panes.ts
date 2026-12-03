@@ -3404,4 +3404,69 @@ export default defineMessages({
     sk: "Všetko tu nadobudne účinnosť, keď Použiť znovu zostaví zariadenie. Jemnejšie nastavenia jednotlivých funkcií sú na paneli Rozšírené, popri každej možnosti, ktorú toto zariadenie deklaruje.",
     de: "Alles hier wirkt, wenn Anwenden die Box neu baut. Die feineren Einstellungen der einzelnen Funktionen stehen unter Erweitert, neben jeder Option, die diese Box deklariert.",
   },
+  "panes.storage.addDisk.button": {
+    en: "Add a disk…",
+    sk: "Pridať disk…",
+    de: "Festplatte hinzufügen…",
+  },
+  "panes.storage.addDisk.row.title": {
+    en: "More space from another disk",
+    sk: "Viac miesta z ďalšieho disku",
+    de: "Mehr Platz von einer weiteren Festplatte",
+  },
+  "panes.storage.addDisk.row.detail": {
+    en: "Add an empty disk to this box's storage. The box lists only disks it is sure are blank.",
+    sk: "Pridajte prázdny disk do úložiska tohto zariadenia. Zariadenie ponúkne iba disky, o ktorých je isté, že sú prázdne.",
+    de: "Füge den Speicher dieser Box eine leere Festplatte hinzu. Die Box bietet nur Festplatten an, bei denen sie sicher ist, dass sie leer sind.",
+  },
+  "panes.storage.addDisk.title": {
+    en: "Add a disk",
+    sk: "Pridať disk",
+    de: "Festplatte hinzufügen",
+  },
+  "panes.storage.addDisk.intro": {
+    en: "The disk joins this box's storage, and then the box grows into it.",
+    sk: "Disk sa pripojí k úložisku tohto zariadenia a zariadenie sa potom doň zväčší.",
+    de: "Die Festplatte kommt zum Speicher dieser Box hinzu, und die Box wächst dann in sie hinein.",
+  },
+  "panes.storage.addDisk.warning.title": {
+    en: "Everything on the disk you pick is erased",
+    sk: "Všetko na vybranom disku sa vymaže",
+    de: "Alles auf der gewählten Festplatte wird gelöscht",
+  },
+  "panes.storage.addDisk.warning.body": {
+    en: "The disk becomes part of this box's storage and cannot be taken out again without losing data. Do not remove it or unplug it afterwards: the box needs it to start. Only blank, fixed disks are offered.",
+    sk: "Disk sa stane súčasťou úložiska tohto zariadenia a nedá sa z neho vybrať bez straty údajov. Potom ho neodpájajte ani nevyberajte: zariadenie ho potrebuje na štart. Ponúkajú sa iba prázdne, pevné disky.",
+    de: "Die Festplatte wird Teil des Speichers dieser Box und lässt sich nicht ohne Datenverlust wieder entfernen. Entferne oder trenne sie danach nicht: Die Box braucht sie zum Starten. Angeboten werden nur leere, fest verbaute Festplatten.",
+  },
+  "panes.storage.addDisk.loading": {
+    en: "Looking at the disks…",
+    sk: "Pozerám disky…",
+    de: "Die Festplatten werden angesehen…",
+  },
+  "panes.storage.addDisk.none": {
+    en: "No blank disk was found. Connect an empty internal disk and open this again.",
+    sk: "Nenašiel sa žiadny prázdny disk. Pripojte prázdny interný disk a otvorte to znova.",
+    de: "Es wurde keine leere Festplatte gefunden. Schließe eine leere interne Festplatte an und öffne das hier erneut.",
+  },
+  "panes.storage.addDisk.pick": {
+    en: "Blank disks",
+    sk: "Prázdne disky",
+    de: "Leere Festplatten",
+  },
+  "panes.storage.addDisk.notBlank": {
+    en: "not offered",
+    sk: "neponúka sa",
+    de: "wird nicht angeboten",
+  },
+  "panes.storage.addDisk.type": {
+    en: "To confirm, type {name}",
+    sk: "Na potvrdenie napíšte {name}",
+    de: "Zur Bestätigung gib {name} ein",
+  },
+  "panes.storage.addDisk.confirm": {
+    en: "Erase and add disk",
+    sk: "Vymazať a pridať disk",
+    de: "Löschen und Festplatte hinzufügen",
+  },
 });

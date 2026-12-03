@@ -56,6 +56,7 @@ pub mod fleet;
 pub mod forge;
 pub mod git_rooms;
 pub mod grow;
+pub mod add_disk;
 pub mod guard;
 pub mod http;
 pub mod ical;

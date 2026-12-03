@@ -260,6 +260,10 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
                 .map(ToString::to_string)
         })
         .or_else(|| {
+            e.downcast_ref::<crate::add_disk::Invalid>()
+                .map(ToString::to_string)
+        })
+        .or_else(|| {
             e.downcast_ref::<crate::pins::Invalid>()
                 .map(ToString::to_string)
         })
@@ -4558,6 +4562,35 @@ async fn get_storage(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/storage", false, || run(&api, cmd_storage))
 }
 
+/// `GET /api/storage/disks` — every disk, and whether it may be added
+/// (`crate::add_disk`). Read-only.
+async fn get_storage_disks(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/storage/disks", false, || {
+        run(&api, crate::losos::cmd_disks)
+    })
+}
+
+/// The body of `POST /api/storage/disks`.
+#[derive(serde::Deserialize)]
+struct AddDiskBody {
+    path: String,
+    confirm: String,
+}
+
+/// `POST /api/storage/disks` — add one blank disk to the box's storage and
+/// grow into it. Destructive for the named disk, so admin only, audited, and
+/// only with the disk's name typed back.
+async fn post_storage_disks(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Json<AddDiskBody>,
+) -> HttpResponse {
+    let AddDiskBody { path, confirm } = body.into_inner();
+    guarded(&api, &req, "/api/storage/disks", true, || {
+        run(&api, |l| crate::losos::cmd_add_disk(l, &path, &confirm))
+    })
+}
+
 async fn post_grow(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/grow", true, || run(&api, cmd_grow))
 }
@@ -8403,6 +8436,8 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/erase/cancel", web::post().to(post_erase_cancel))
                 .route("/api/storage", web::get().to(get_storage))
                 .route("/api/grow", web::post().to(post_grow))
+                .route("/api/storage/disks", web::get().to(get_storage_disks))
+                .route("/api/storage/disks", web::post().to(post_storage_disks))
                 .route("/api/set-password", web::post().to(post_set_password))
                 .route("/api/people", web::get().to(get_people))
                 .route("/api/people", web::post().to(post_person))

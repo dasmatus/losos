@@ -1900,6 +1900,17 @@
         "auth": true,
         "out": "growResponse"
       },
+      "GET /api/storage/disks": {
+        "auth": true,
+        "out": "{\"disks\":[{\"path\",\"name\",\"sizeBytes\",\"model\",\"serial\",\"blank\",\"refusal\":{\"code\"}|null,\"reason\":\"sentence\"|null}]}",
+        "note": "Read-only: every whole disk lsblk sees, and whether Add disk may use it (backend/src/add_disk.rs). Blank means a fixed, writable disk of at least 1 GiB on the same transport as a system disk, with no partitions, partition table, filesystem/RAID/LUKS/LVM signature (lsblk and wipefs --no-act) and nothing mounted, and not one the system lives on. HTTP-only: it backs a settings screen."
+      },
+      "POST /api/storage/disks": {
+        "auth": true,
+        "in": "{\"path\":\"/dev/<name>\",\"confirm\":\"<name typed by the owner>\"}",
+        "out": "{\"added\":\"/dev/<name>\",\"grow\":growResponse}",
+        "note": "Admin only and audited. Re-probes the disks, refuses anything that is not blank (400 with the sentence), refuses a confirmation that is not exactly the disk's name, then runs pvcreate (no --yes) and vgextend persist-vg and grows /persist into it."
+      },
       "POST /api/set-password": {
         "auth": true,
         "in": "{\"user\":\"...\" (optional, defaults to notshared),\"password\":\"...\"}",
