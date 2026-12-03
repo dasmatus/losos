@@ -48,7 +48,9 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 /// from before its rename) and the admin password kept for it
 /// (`keyring.*`), and rathole's settings on the box (`proxy.bootstrapTokenFile`,
 /// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), which the QUIC tunnel
-/// replaced. `modules/options.nix` still accepts and ignores them so
+/// replaced, and the external harnesses LosOS Tag once named
+/// (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`), which the box never
+/// shipped. `modules/options.nix` still accepts and ignores them so
 /// such a file evaluates; lososd drops their lines whenever it writes the
 /// file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
@@ -58,6 +60,9 @@ pub const RETIRED: &[&str] = &[
     "proxy.bootstrapTokenFile",
     "proxy.noisePublicKeyFile",
     "proxy.rathole.",
+    "tag.t3Bin",
+    "tag.lososdBin",
+    "tag.opencodeBin",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
@@ -585,6 +590,8 @@ mod tests {
         );
         assert!(is_retired("nextcloud.site.trashDays"));
         assert!(!is_retired("cloud.trashDays"));
+        assert!(is_retired("tag.opencodeBin"));
+        assert!(!is_retired("tag.model"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }
 

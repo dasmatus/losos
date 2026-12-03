@@ -1,25 +1,27 @@
-//! LosOS Tag's model: a **self-hosted Unsloth** endpoint on our own
-//! infrastructure, reached with **thin raw HTTP** — no custom
-//! harness, no hosted endpoint, no API key, nothing leaves the box.
+//! LosOS Tag's model: the box's own **Ollama**, reached with **thin raw
+//! HTTP**: no custom harness, no hosted endpoint, no API key, nothing
+//! leaves the box.
 //!
-//! Unsloth Studio (`unsloth studio`/`unsloth run`) and Unsloth-served
-//! GGUF models expose an OpenAI-compatible API. We speak the one stable
-//! proven surface it shares: `POST {base}/v1/chat/completions`, with
-//! Server-Sent-Events streaming (`stream: true`), **native tool calling**
-//! (`tools`/`tool_choice`, `tool_calls` back), and **thinking traces**
-//! (`enable_thinking: true`, `reasoning_content` / `reasoning` deltas,
-//! `reasoning_effort`). We deliberately do NOT use Unsloth Studio's
-//! separate `sk-unsloth-…` keyed route, a hosted `api.unsloth.ai`, or any
-//! server-side tool that would call out: this endpoint is **loopback
-//! only**, keyless, and `enable_tools: false`, so queries and material
-//! stay on the box. See `modules/tag.nix`, `docs`, handbook.
+//! Ollama serves an OpenAI-compatible API. We speak the one stable
+//! surface: `POST {base}/v1/chat/completions`, with Server-Sent-Events
+//! streaming (`stream: true`), **native tool calling** (`tools`,
+//! `tool_choice`, `tool_calls` back) and **thinking traces**
+//! (`reasoning_content` / `reasoning` deltas, `reasoning_effort`). Which of
+//! the two a model has is read from Ollama's `/api/show` capabilities, so
+//! a model without tools never receives a `tools` field and one without
+//! thinking never receives a reasoning one. A model the box has not pulled
+//! yet is pulled with `/api/pull` before its first ask ([`Unsloth::ensure_model`]).
+//! The endpoint is **loopback only** and keyless, so queries and material
+//! stay on the box. See `modules/tag.nix` and `modules/builder.nix`.
+//!
+//! The type keeps its old name, `Unsloth`, from when the endpoint was an
+//! Unsloth server nothing on the box ran.
 //!
 //! Model choice is **per bot**: a [`crate::tag::Assistant`]'s `model`,
 //! falling back to the box's `losos.tag.model`, falling back to
-//! [`DEFAULT_MODEL`]. [`DEFAULT_MODEL`] matches `losos.tag.model`
-//! (Qwen 3.5 0.8B, which already sees pictures). The per-assistant picker
-//! lists self-hostable Unsloth ids, highest tokens-per-second first, as
-//! explicit overrides.
+//! [`DEFAULT_MODEL`], which matches `losos.tag.model` (Qwen 3.5 0.8B).
+//! An assistant saved with an Unsloth repository name before the move is
+//! read as the matching Ollama tag ([`ollama_model`]).
 //!
 //! # Tools
 //!
@@ -41,17 +43,15 @@ use serde_json::{json, Value};
 /// The built-in `@LosOS` assistant's default model, and the box-wide
 /// fallback when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
 /// `losos.tag.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
-/// model with vision, tools and thinking. `Q3_K_M` quant.
-pub const DEFAULT_MODEL: &str = "unsloth/Qwen3.5-0.8B-GGUF";
+/// model with vision, tools and thinking; the model Build with AI uses too.
+pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 
-/// The quant file the default model pulls; recorded for reproducibility.
-pub const DEFAULT_QUANT: &str = "Q3_K_M";
+/// The box's Ollama; loopback only.
+pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:11434";
 
-/// The self-hosted Unsloth OpenAI-compatible base URL; loopback only.
-pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:8888";
-
-/// `LOSOS_TAG_UNSLOTH_URL`; `LOSOS_UNSLOTH_URL` is accepted too.
-pub const URL_ENV: &str = "LOSOS_TAG_UNSLOTH_URL";
+/// `LOSOS_TAG_URL`; the older `LOSOS_TAG_UNSLOTH_URL` and
+/// `LOSOS_UNSLOTH_URL` are read too.
+pub const URL_ENV: &str = "LOSOS_TAG_URL";
 /// `LOSOS_TAG_MODEL`: the box-wide model a bot falls back to.
 pub const MODEL_ENV: &str = "LOSOS_TAG_MODEL";
 
@@ -75,7 +75,7 @@ pub struct Reply {
     pub tool_calls: Vec<ToolCall>,
 }
 
-/// A self-hosted Unsloth endpoint. Loopback only; no key.
+/// The box's Ollama as an OpenAI-compatible endpoint. Loopback only; no key.
 #[derive(Debug, Clone)]
 pub struct Unsloth {
     pub base_url: String,
@@ -123,17 +123,17 @@ impl Unsloth {
     pub fn new(base_url: &str, model: &str) -> Result<Self, String> {
         let base_url = base_url.trim().trim_end_matches('/').to_string();
         if base_url.is_empty() {
-            return Err("no Unsloth endpoint configured".into());
+            return Err("no model endpoint configured".into());
         }
         if !is_loopback(&base_url) {
             return Err(format!(
-                "the Unsloth endpoint must be self-hosted on loopback; refusing {base_url}"
+                "the model endpoint must be on loopback; refusing {base_url}"
             ));
         }
         let model = if model.trim().is_empty() {
             DEFAULT_MODEL.to_string()
         } else {
-            model.trim().to_string()
+            ollama_model(model)
         };
         Ok(Self {
             base_url,
@@ -145,6 +145,7 @@ impl Unsloth {
     /// The endpoint + model from the environment a bot falls back to.
     pub fn from_env(model: Option<&str>) -> Result<Self, String> {
         let url = std::env::var(URL_ENV)
+            .or_else(|_| std::env::var("LOSOS_TAG_UNSLOTH_URL"))
             .or_else(|_| std::env::var("LOSOS_UNSLOTH_URL"))
             .ok()
             .filter(|v| !v.trim().is_empty())
@@ -161,39 +162,76 @@ impl Unsloth {
         Self::new(&url, &model)
     }
 
-    /// Whether this model accepts native tool calling. An explicit
-    /// `tools: false` on the endpoint's `/v1/models` entry wins; a server
-    /// that cannot answer falls back to the caller's own setting.
+    /// What the model can do, from Ollama's `/api/show`. A server that
+    /// cannot answer (or does not know the model yet) reads as tools
+    /// without thinking, and the ask's own error then says what is wrong.
+    pub fn capabilities(&self) -> Capabilities {
+        let unknown = Capabilities {
+            tools: true,
+            thinking: false,
+        };
+        let Some(value) = self.api("/api/show", Some(&json!({ "model": self.model })), 10) else {
+            return unknown;
+        };
+        match value.get("capabilities").and_then(Value::as_array) {
+            Some(list) => Capabilities::from_list(list),
+            None => unknown,
+        }
+    }
+
+    /// Whether this model accepts native tool calling.
     pub fn supports_tools(&self) -> bool {
-        if !self.tools {
-            return false;
+        self.tools && self.capabilities().tools
+    }
+
+    /// Whether Ollama already holds the model.
+    pub fn has_model(&self) -> Option<bool> {
+        let value = self.api("/api/tags", None, 10)?;
+        let models = value.get("models")?.as_array()?;
+        Some(models.iter().any(|m| {
+            ["name", "model"]
+                .iter()
+                .filter_map(|k| m.get(*k).and_then(Value::as_str))
+                .any(|n| same_model(n, &self.model))
+        }))
+    }
+
+    /// Pull the model when the box does not hold it yet, so an assistant
+    /// that names a model of its own works on its first ask. Pulls block
+    /// (`stream: false`) for as long as the download takes, up to an hour.
+    pub fn ensure_model(&self, say: &dyn Fn(&str)) -> Result<(), String> {
+        if self.has_model() != Some(false) {
+            return Ok(());
         }
-        let url = format!("{}/v1/models", self.base_url);
-        let Ok(out) = std::process::Command::new("curl")
-            .arg("-fsS")
-            .arg("--max-time")
-            .arg("5")
-            .arg(&url)
-            .output()
-        else {
-            return true;
-        };
-        if !out.status.success() || out.stdout.len() > 64 * 1024 {
-            return true;
+        say("is fetching its model");
+        let body = json!({ "model": self.model, "stream": false });
+        match self.api("/api/pull", Some(&body), 3600) {
+            Some(v) if v.get("error").is_none() => Ok(()),
+            Some(v) => Err(format!("the box could not fetch {}: {}", self.model, v["error"])),
+            None => Err(format!("the box could not fetch {}", self.model)),
         }
-        let Ok(value) = serde_json::from_slice::<Value>(&out.stdout) else {
-            return true;
-        };
-        let Some(models) = value.get("data").and_then(Value::as_array) else {
-            return true;
-        };
-        let Some(model) = models
-            .iter()
-            .find(|m| m.get("id").and_then(Value::as_str) == Some(self.model.as_str()))
-        else {
-            return true;
-        };
-        model.get("tools").and_then(Value::as_bool).unwrap_or(true)
+    }
+
+    /// One JSON call to Ollama's own API on loopback; `None` on any failure.
+    fn api(&self, path: &str, body: Option<&Value>, max_secs: u32) -> Option<Value> {
+        let mut call = std::process::Command::new("curl");
+        call.arg("-fsS").arg("--max-time").arg(max_secs.to_string());
+        if let Some(body) = body {
+            call.arg("-X")
+                .arg("POST")
+                .arg("-H")
+                .arg("Content-Type: application/json")
+                .arg("-d")
+                .arg(serde_json::to_string(body).ok()?);
+        }
+        call.arg(format!("{}{path}", self.base_url))
+            .stderr(std::process::Stdio::null())
+            .stdin(std::process::Stdio::null());
+        let out = call.output().ok()?;
+        if !out.status.success() || out.stdout.len() > 1024 * 1024 {
+            return None;
+        }
+        serde_json::from_slice(&out.stdout).ok()
     }
 
     /// `POST /v1/chat/completions`, streamed. Raw HTTP via `curl`; no
@@ -219,7 +257,7 @@ impl Unsloth {
 
     /// One round with the whole message list, so a caller can append the
     /// assistant's `tool_calls` and the `role: "tool"` answers and ask
-    /// again. A `tools: false` model never sees a `tools` field.
+    /// again. A model without tools never sees a `tools` field.
     pub fn chat_messages(
         &self,
         messages: Vec<Value>,
@@ -242,21 +280,8 @@ impl Unsloth {
         acc: &mut Reply,
         say: &dyn Fn(&str),
     ) -> Result<Reply, String> {
-        let mut body = json!({
-            "model": self.model,
-            "stream": true,
-            "messages": messages,
-            // thinking traces, on when the model supports it:
-            "enable_thinking": true,
-            "reasoning": {"effort":"medium"},
-            "reasoning_effort": "medium",
-            // keep everything local; no server-side tool calls out:
-            "enable_tools": false,
-        });
-        if self.tools && !tools.is_empty() {
-            body["tools"] = json!(tools);
-            body["tool_choice"] = json!("auto");
-        }
+        let caps = self.capabilities();
+        let body = request_body(&self.model, messages, tools, self.tools && caps.tools, caps);
         let url = format!("{}/v1/chat/completions", self.base_url);
         let mut call = std::process::Command::new("curl");
         call.arg("-fsSN")
@@ -276,18 +301,18 @@ impl Unsloth {
             .stdin(std::process::Stdio::null());
         let mut child = call
             .spawn()
-            .map_err(|e| format!("the Unsloth model did not answer: {e}"))?;
+            .map_err(|e| format!("the box's model did not answer: {e}"))?;
         let stdout = child
             .stdout
             .take()
-            .ok_or_else(|| "no stream from Unsloth".to_string())?;
+            .ok_or_else(|| "no stream from the box's model".to_string())?;
         let reader = BufReader::new(stdout);
         let mut round = Reply::default();
         // `take()` already posted the opening "is thinking" line; repeating
         // it here would leave the room with two status lines on one ask.
         let mut thinking_open = false;
         for line in reader.lines() {
-            let line = line.map_err(|e| format!("reading the Unsloth stream: {e}"))?;
+            let line = line.map_err(|e| format!("reading the model's stream: {e}"))?;
             let Some(data) = line.strip_prefix("data:") else {
                 continue;
             };
@@ -303,7 +328,7 @@ impl Unsloth {
             };
             if let Some(err) = chunk.get("error") {
                 let _ = child.kill();
-                return Err(format!("Unsloth error: {err}"));
+                return Err(format!("the box's model failed: {err}"));
             }
             let Some(choice) = chunk["choices"].as_array().and_then(|c| c.first()) else {
                 continue;
@@ -355,12 +380,76 @@ impl Unsloth {
         }
         let status = child
             .wait()
-            .map_err(|e| format!("waiting on Unsloth: {e}"))?;
+            .map_err(|e| format!("waiting on the box's model: {e}"))?;
         if !status.success() {
-            return Err(format!("Unsloth answered {status}"));
+            return Err(format!("the box's model answered {status}"));
         }
         Ok(round)
     }
+}
+
+/// What Ollama says a model can do (`/api/show` `capabilities`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Capabilities {
+    pub tools: bool,
+    pub thinking: bool,
+}
+
+impl Capabilities {
+    fn from_list(list: &[Value]) -> Self {
+        let has = |name: &str| list.iter().any(|c| c.as_str() == Some(name));
+        Self {
+            tools: has("tools"),
+            thinking: has("thinking"),
+        }
+    }
+}
+
+/// The Unsloth repository names assistants were saved with, as Ollama tags.
+const LEGACY_MODELS: &[(&str, &str)] = &[
+    ("unsloth/gemma-3-270m-it-GGUF", "gemma3:270m"),
+    ("unsloth/Qwen3.5-0.8B-GGUF", "qwen3.5:0.8b"),
+    ("unsloth/Qwen3.5-2B-GGUF", "qwen3.5:2b"),
+    ("unsloth/gemma-3-1b-it-GGUF", "gemma3:1b"),
+    ("unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF", "deepseek-r1:1.5b"),
+    ("unsloth/Qwen3.5-4B-GGUF", "qwen3.5:4b"),
+];
+
+/// The Ollama tag for a saved model name: an old Unsloth repository
+/// becomes the model it stood for, anything else is kept as written.
+pub fn ollama_model(saved: &str) -> String {
+    let saved = saved.trim();
+    LEGACY_MODELS
+        .iter()
+        .find(|(old, _)| *old == saved)
+        .map_or(saved, |(_, new)| new)
+        .to_string()
+}
+
+/// Whether two Ollama names are one model: `name` and `name:latest` are.
+fn same_model(a: &str, b: &str) -> bool {
+    let norm = |n: &str| if n.contains(':') { n.to_string() } else { format!("{n}:latest") };
+    norm(a) == norm(b)
+}
+
+/// The streamed chat request: tools and reasoning only for a model that
+/// has them, and nothing Ollama would refuse.
+pub fn request_body(
+    model: &str,
+    messages: &[Value],
+    tools: &[Value],
+    send_tools: bool,
+    caps: Capabilities,
+) -> Value {
+    let mut body = json!({ "model": model, "stream": true, "messages": messages });
+    if caps.thinking {
+        body["reasoning_effort"] = json!("medium");
+    }
+    if send_tools && !tools.is_empty() {
+        body["tools"] = json!(tools);
+        body["tool_choice"] = json!("auto");
+    }
+    body
 }
 
 /// The native tools the model may ask for: the box's own graded search,
@@ -488,7 +577,7 @@ mod tests {
 
     #[test]
     fn loopback_only() {
-        assert!(is_loopback("http://127.0.0.1:8888"));
+        assert!(is_loopback("http://127.0.0.1:11434"));
         assert!(is_loopback("http://localhost:9000"));
         assert!(is_loopback("http://127.0.0.1"));
         assert!(!is_loopback("http://api.unsloth.ai"));
@@ -499,30 +588,55 @@ mod tests {
     #[test]
     fn the_fallback_model_matches_the_box_default() {
         // Must stay in lock-step with `losos.tag.model` in modules/options.nix.
-        assert_eq!(DEFAULT_MODEL, "unsloth/Qwen3.5-0.8B-GGUF");
+        assert_eq!(DEFAULT_MODEL, "qwen3.5:0.8b");
     }
 
     #[test]
     fn refuses_hosted_endpoint() {
         assert!(Unsloth::new("http://api.unsloth.ai", "x").is_err());
         assert!(Unsloth::new("https://example.com/v1", "x").is_err());
-        assert!(Unsloth::new("http://127.0.0.1:8888", "x").is_ok());
+        assert!(Unsloth::new("http://127.0.0.1:11434", "x").is_ok());
     }
 
     #[test]
     fn no_key_and_keyless_default() {
-        let u = Unsloth::new("http://127.0.0.1:8888", "").unwrap();
+        let u = Unsloth::new("http://127.0.0.1:11434", "").unwrap();
         assert_eq!(u.model, DEFAULT_MODEL);
     }
 
     #[test]
     fn a_model_without_tools_never_receives_a_tools_field() {
-        let mut u = Unsloth::new("http://127.0.0.1:8888", "small").unwrap();
+        let mut u = Unsloth::new("http://127.0.0.1:11434", "small").unwrap();
         u.tools = false;
         assert!(!u.supports_tools());
         // `chat` cannot reach an endpoint here; the guard is the field
         // the body builder reads, so check it directly.
         assert!(!u.tools && local_tools().len() > 1);
+    }
+
+    #[test]
+    fn old_unsloth_names_read_as_ollama_tags() {
+        assert_eq!(ollama_model("unsloth/Qwen3.5-2B-GGUF"), "qwen3.5:2b");
+        assert_eq!(ollama_model(" gemma3:1b "), "gemma3:1b");
+        let u = Unsloth::new("http://127.0.0.1:11434", "unsloth/gemma-3-1b-it-GGUF").unwrap();
+        assert_eq!(u.model, "gemma3:1b");
+        assert!(same_model("qwen3.5:0.8b", "qwen3.5:0.8b"));
+        assert!(same_model("tiny", "tiny:latest"));
+        assert!(!same_model("gemma3:1b", "gemma3:4b"));
+    }
+
+    #[test]
+    fn the_request_carries_only_what_the_model_has() {
+        let messages = [json!({"role":"user","content":"hi"})];
+        let tools = [json!({"type":"function"})];
+        let both = Capabilities { tools: true, thinking: true };
+        let none = Capabilities { tools: false, thinking: false };
+        let full = request_body("m", &messages, &tools, true, both);
+        assert_eq!(full["tool_choice"], "auto");
+        assert_eq!(full["reasoning_effort"], "medium");
+        let bare = request_body("m", &messages, &tools, false, none);
+        assert!(bare.get("tools").is_none() && bare.get("reasoning_effort").is_none());
+        assert!(bare.get("enable_tools").is_none() && bare.get("enable_thinking").is_none());
     }
 
     #[test]
@@ -548,5 +662,70 @@ mod tests {
         assert_eq!(function["function"]["description"], "Say it back");
         assert_eq!(function["function"]["parameters"]["type"], "object");
         assert!(openai_function("fake", &json!({"name": ""})).is_none());
+    }
+
+    /// A fake Ollama on loopback: answers each request from `routes`
+    /// (path -> JSON) and records the paths it was asked.
+    fn fake_ollama(routes: Vec<(&'static str, String)>) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { break };
+                let mut buf = [0u8; 8192];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
+                log.lock().unwrap().push(path.clone());
+                let body = routes.iter().find(|(p, _)| *p == path).map_or("{}".to_string(), |(_, b)| b.clone());
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (base, seen)
+    }
+
+    #[test]
+    fn a_missing_model_is_pulled_once_and_a_held_one_is_not() {
+        let (base, seen) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[{"name":"gemma3:1b"}]}"#.into()),
+            ("/api/pull", r#"{"status":"success"}"#.into()),
+        ]);
+        let held = Unsloth::new(&base, "gemma3:1b").unwrap();
+        assert_eq!(held.has_model(), Some(true));
+        held.ensure_model(&|_| {}).unwrap();
+        assert!(!seen.lock().unwrap().iter().any(|p| p == "/api/pull"));
+        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
+        assert_eq!(missing.has_model(), Some(false));
+        let said = std::cell::RefCell::new(Vec::new());
+        missing.ensure_model(&|s| said.borrow_mut().push(s.to_string())).unwrap();
+        assert_eq!(seen.lock().unwrap().iter().filter(|p| *p == "/api/pull").count(), 1);
+        assert_eq!(said.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_refused_pull_is_the_asks_error() {
+        let (base, _) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[]}"#.into()),
+            ("/api/pull", r#"{"error":"pull model manifest: file does not exist"}"#.into()),
+        ]);
+        let err = Unsloth::new(&base, "nope:1b").unwrap().ensure_model(&|_| {}).unwrap_err();
+        assert!(err.contains("nope:1b"), "{err}");
+    }
+
+    #[test]
+    fn capabilities_come_from_ollama() {
+        let (base, _) = fake_ollama(vec![(
+            "/api/show",
+            r#"{"capabilities":["completion","tools","thinking"]}"#.into(),
+        )]);
+        let u = Unsloth::new(&base, "qwen3.5:0.8b").unwrap();
+        assert_eq!(u.capabilities(), Capabilities { tools: true, thinking: true });
+        assert!(u.supports_tools());
+        let (base, _) = fake_ollama(vec![("/api/show", r#"{"capabilities":["completion"]}"#.into())]);
+        let u = Unsloth::new(&base, "gemma3:1b").unwrap();
+        assert!(!u.supports_tools());
     }
 }
