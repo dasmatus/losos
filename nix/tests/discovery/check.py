@@ -500,15 +500,22 @@ class Windows:
 
     def link_up(self):
         # Wait for QEMU to connect the TAP adapter, set its profile, and
-        # verify link state and the static address used by this test.
+        # verify link state and the static address used by this test. Look the
+        # profile up by interface index, not alias, and report which of the
+        # three is missing instead of stopping at the first failed lookup: on
+        # Windows Server 2025 the profile is absent until the link is up.
         code, out = self.ps(
-            "Set-NetConnectionProfile -InterfaceAlias losos-lan -NetworkCategory Private -ErrorAction Stop; "
-            "$a = Get-NetAdapter -Name losos-lan -ErrorAction Stop; "
-            "$ip = Get-NetIPAddress -InterfaceAlias losos-lan -AddressFamily IPv4 -ErrorAction Stop | "
-            "Where-Object { $_.IPAddress -eq '192.168.77.1' }; "
-            "$p = Get-NetConnectionProfile -InterfaceAlias losos-lan -ErrorAction Stop; "
-            "Write-Output ('STATUS=' + $a.Status); Write-Output ('EXPECTED_IP_COUNT=' + @($ip).Count); "
-            "Write-Output ('PROFILE=' + $p.NetworkCategory)",
+            "$a = Get-NetAdapter -Name losos-lan -ErrorAction SilentlyContinue; "
+            "$ip = @(Get-NetIPAddress -InterfaceAlias losos-lan -AddressFamily IPv4 -ErrorAction SilentlyContinue | "
+            "Where-Object { $_.IPAddress -eq '192.168.77.1' }); "
+            "$p = $null; "
+            "if ($a) { $p = Get-NetConnectionProfile -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue; "
+            "if ($p -and $p.NetworkCategory -ne 'Private') { "
+            "Set-NetConnectionProfile -InterfaceIndex $a.ifIndex -NetworkCategory Private -ErrorAction SilentlyContinue; "
+            "$p = Get-NetConnectionProfile -InterfaceIndex $a.ifIndex -ErrorAction SilentlyContinue } }; "
+            "Write-Output ('STATUS=' + $(if ($a) { $a.Status } else { 'missing' })); "
+            "Write-Output ('EXPECTED_IP_COUNT=' + $ip.Count); "
+            "Write-Output ('PROFILE=' + $(if ($p) { $p.NetworkCategory } else { 'none' }))",
             check=False,
         )
         ready = code == 0 and "STATUS=Up" in out and "EXPECTED_IP_COUNT=1" in out and "PROFILE=Private" in out
