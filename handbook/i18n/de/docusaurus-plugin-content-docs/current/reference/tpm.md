@@ -100,6 +100,22 @@ Netz (nächster Abschnitt). Das [Sicherheitsmodell](/reference/security-model.md
 führt das als bekannte Einschränkung.
 :::
 
+## Wählen, wie die Festplatte entsperrt wird {#choosing-at-install}
+
+Der Installer fragt, bevor er etwas löscht. Sein Bildschirm bietet **TPM**
+(empfohlen), **Schlüsseldatei** (der Schlüssel bleibt auf der Boot-Partition,
+sodass jeder mit der Festplatte sie öffnen kann) und, wenn das Medium sie hat,
+**TPM und Tang-Server** sowie **TPM und Edge**. Drückst du 30 Sekunden lang
+nichts, nimmt er das TPM, wo ein Chip sichtbar ist, und sonst die
+Schlüsseldatei.
+
+Du kannst im Voraus antworten, wenn du das Medium baust. Wähle im ISO Builder
+unter **How the installed disk is unlocked** einen Weg, dann entfällt der
+Installer-Bildschirm, oder lass **Ask** stehen und trage einen Tang-Server
+(`URL#THUMBPRINT`) ein, damit er als Wahl angeboten wird. Die Adresse des
+Servers landet nur in dem ISO, das du baust, nie im veröffentlichten Image. Ein
+Schalter in der Befehlszeile des Installers hat weiterhin Vorrang vor beidem.
+
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
 Du kannst eine Box so einrichten, dass der Chip allein nicht reicht. Gib dem

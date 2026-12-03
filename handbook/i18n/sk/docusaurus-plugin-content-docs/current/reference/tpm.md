@@ -89,6 +89,21 @@ nepotrebuje aj server vo vlastnej sieti (ďalšia časť).
 obmedzenie.
 :::
 
+## Voľba, ako sa disk odomyká {#choosing-at-install}
+
+Inštalátor sa opýta skôr, než čokoľvek zmaže. Na obrazovke ponúka **TPM**
+(odporúčané), **Súbor kľúča** (kľúč zostane na štartovacom oddieli, takže disk
+otvorí ktokoľvek, kto ho drží) a, ak ich médium má, **TPM a server Tang** a
+**TPM a edge**. Ak 30 sekúnd nestlačíte nič, použije TPM tam, kde je čip
+viditeľný, a súbor kľúča tam, kde nie.
+
+Odpoveď môžete určiť vopred pri zostavovaní média. V ISO Builderi v časti **How
+the installed disk is unlocked** vyberte spôsob a obrazovka inštalátora sa
+preskočí, alebo nechajte **Ask** a zapíšte server Tang (`URL#THUMBPRINT`), aby
+sa ponúkol ako voľba. Adresa servera ide iba do ISO, ktoré zostavíte, nikdy do
+zverejneného obrazu. Prepínač zadaný v príkazovom riadku inštalátora má stále
+prednosť pred oboma.
+
 ## Disk sa otvorí iba doma \{#opening-the-disk-only-at-home}
 
 Zariadenie sa dá nastaviť tak, aby samotný čip nestačil. Dajte inštalátoru

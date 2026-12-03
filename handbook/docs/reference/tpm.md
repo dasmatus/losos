@@ -87,6 +87,21 @@ its own network to open the disk (next section). The
 [security model](security-model.md) lists this as a known limitation.
 :::
 
+## Choosing how the disk unlocks {#choosing-at-install}
+
+The installer asks before it erases anything. Its screen offers **TPM**
+(recommended), **Keyfile** (the key stays on the boot partition, so anyone
+holding the disk can open it), and, when the medium has them, **TPM and Tang
+server** and **TPM and edge**. If you press nothing for 30 seconds, it uses
+the TPM where a chip is visible and the keyfile where none is.
+
+You can answer in advance when you build the medium. In the ISO Builder,
+under **How the installed disk is unlocked**, pick a way and the installer
+screen is skipped, or leave **Ask** and write a Tang server (`URL#THUMBPRINT`)
+to have it offered as a choice. The server's address goes only into the ISO you
+build, never into the published image. A flag typed on the installer's command
+line still wins over both.
+
 ## Opening the disk only at home
 
 A box can be set up so that the chip alone is not enough. Give the installer
