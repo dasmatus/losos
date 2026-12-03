@@ -106,6 +106,10 @@ pub enum Command {
         #[command(subcommand)]
         command: CredentialsCommand,
     },
+    Options {
+        #[command(subcommand)]
+        command: Option<OptionsCommand>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -143,6 +147,32 @@ pub enum CredentialsCommand {
     Rotate {
         #[arg(value_name = "NAME")]
         name: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum OptionsCommand {
+    List {
+        #[arg(value_name = "FILTER")]
+        filter: Option<String>,
+    },
+    Get {
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
+    Set {
+        #[arg(value_name = "NAME")]
+        name: String,
+        #[arg(value_name = "VALUE")]
+        value: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    Unset {
+        #[arg(value_name = "NAME")]
+        name: String,
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -259,6 +289,11 @@ const ABOUT: &[(&[&str], &str)] = &[
     (&["credentials"], "tui.help.cmd.credentials"),
     (&["credentials", "list"], "tui.help.cmd.credentialsList"),
     (&["credentials", "rotate"], "tui.help.cmd.credentialsRotate"),
+    (&["options"], "tui.options.help"),
+    (&["options", "list"], "tui.options.helpList"),
+    (&["options", "get"], "tui.options.helpGet"),
+    (&["options", "set"], "tui.options.helpSet"),
+    (&["options", "unset"], "tui.options.helpUnset"),
 ];
 
 /// Every argument's id and the catalogue key of its help.
@@ -286,6 +321,8 @@ const ARGS: &[(&str, &str)] = &[
     ("device", "tui.help.opt.device"),
     ("tools", "tui.help.arg.tools"),
     ("yes", "tui.help.opt.yes"),
+    ("filter", "tui.options.argFilter"),
+    ("value", "tui.options.argValue"),
 ];
 
 /// An argument whose help differs in one command from the table above.
