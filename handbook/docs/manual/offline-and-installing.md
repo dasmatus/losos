@@ -1,0 +1,46 @@
+---
+title: Offline and installing the web app
+sidebar_position: 1.6
+slug: /manual/offline-and-installing
+---
+
+# Offline and installing the web app
+
+The box's web app can be installed on your computer or phone like an app,
+and it keeps its pages in the browser so they still open when the box
+cannot be reached.
+
+## Installing it
+
+- **Chrome, Edge and other Chromium browsers.** When the browser can
+  install the web app, a banner at the top of the page offers **Install
+  LosOS**. Choose **Install**, or use the browser's own install button in
+  the address bar.
+- **Safari on iPhone and iPad.** Tap **Share**, then **Add to Home
+  Screen**. The banner on the page says the same.
+- **Firefox** does not install web apps on the desktop. The web app works
+  in a tab as before.
+
+Dismissing the banner is remembered in that browser.
+
+## What works offline
+
+The first time you open the web app while the box is reachable, the
+browser saves the app's pages. After that, when the box cannot be reached,
+the pages still open, and a banner at the top says **Offline**. The browser
+checks whether it can reach the box again, and the banner goes by itself
+once it can.
+
+Offline, the web app opens for the person who was signed in on this box
+last. It remembers only who that was, never a password or a key, and
+forgets it when they sign out. Someone who has not signed in on this
+browser sees the sign-in page, which needs the box.
+
+What the pages show offline is what the browser saved. Anything that asks
+the box for new data waits until it is back.
+
+## The installed web app and the Tauri app
+
+The installed web app and a browser tab are the same web app, with the same
+offline pages. The Tauri app is for those who also want sync while working:
+it keeps files in step with the box through `losos`.
