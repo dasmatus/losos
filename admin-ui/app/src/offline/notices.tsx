@@ -56,7 +56,7 @@ export function InstallOffer() {
       <AlertTitle>{t("offline.install.title")}</AlertTitle>
       <AlertDescription>
         <p>{offer === "ios" ? t("offline.install.ios") : t("offline.install.body")}</p>
-        <p>{t("offline.install.tauri")}</p>
+        <p>{t("offline.install.lososApp")}</p>
         {offer === "prompt" && (
           <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="install-action" onClick={() => void promptInstall()}>
             {t("offline.install.action")}

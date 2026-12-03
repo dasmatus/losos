@@ -14,17 +14,17 @@ export default defineMessages({
   "offline.install.body": {
     en: "Add the web app to this device, so it opens in its own window.",
     sk: "Pridajte si webovú aplikáciu do tohto zariadenia, aby sa otvárala vo vlastnom okne.",
-    de: "Fügen Sie die Web-App zu diesem Gerät hinzu, damit sie sich in einem eigenen Fenster öffnet.",
+    de: "Füge die Web-App zu diesem Gerät hinzu, damit sie sich in einem eigenen Fenster öffnet.",
   },
   "offline.install.ios": {
     en: "In Safari, tap Share, then Add to Home Screen.",
     sk: "V Safari ťuknite na Zdieľať a potom na Pridať na plochu.",
-    de: "Tippen Sie in Safari auf Teilen und dann auf Zum Home-Bildschirm.",
+    de: "Tippe in Safari auf Teilen und dann auf Zum Home-Bildschirm.",
   },
-  "offline.install.tauri": {
-    en: "The Tauri app is for those who also want sync while working.",
-    sk: "Aplikácia Tauri je pre tých, ktorí chcú pri práci aj synchronizáciu.",
-    de: "Die Tauri-App ist für alle, die beim Arbeiten auch synchronisieren möchten.",
+  "offline.install.lososApp": {
+    en: "The LosOS app is for anyone who also wants sync while working.",
+    sk: "Aplikácia LosOS je pre tých, ktorí chcú pri práci aj synchronizáciu.",
+    de: "Die LosOS-App ist für alle, die beim Arbeiten auch synchronisieren möchten.",
   },
   "offline.install.action": { en: "Install", sk: "Nainštalovať", de: "Installieren" },
 });

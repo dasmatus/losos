@@ -15,7 +15,7 @@
     },
     de: {
       title: "Diese Box ist nicht erreichbar",
-      body: "Die Web-App wurde in diesem Browser noch nicht gespeichert, daher kann offline nichts geöffnet werden. Versuchen Sie es erneut, sobald die Box erreichbar ist.",
+      body: "Die Web-App wurde in diesem Browser noch nicht gespeichert, daher kann offline nichts geöffnet werden. Versuche es erneut, sobald die Box erreichbar ist.",
       retry: "Erneut versuchen",
     },
   };

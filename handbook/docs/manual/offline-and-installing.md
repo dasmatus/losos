@@ -39,8 +39,8 @@ browser sees the sign-in page, which needs the box.
 What the pages show offline is what the browser saved. Anything that asks
 the box for new data waits until it is back.
 
-## The installed web app and the Tauri app
+## The installed web app and the LosOS app
 
 The installed web app and a browser tab are the same web app, with the same
-offline pages. The Tauri app is for those who also want sync while working:
+offline pages. The LosOS app is for anyone who also wants sync while working:
 it keeps files in step with the box through `losos`.

@@ -38,9 +38,9 @@ prihlasovaciu stránku, ktorá potrebuje zariadenie.
 Stránky offline ukazujú to, čo si prehliadač uložil. Všetko, čo od
 zariadenia žiada nové údaje, počká, kým bude znova dostupné.
 
-## Nainštalovaná webová aplikácia a aplikácia Tauri \{#the-installed-web-app-and-the-tauri-app}
+## Nainštalovaná webová aplikácia a aplikácia LosOS \{#the-installed-web-app-and-the-losos-app}
 
 Nainštalovaná webová aplikácia a karta prehliadača sú tá istá webová
-aplikácia s tými istými offline stránkami. Aplikácia Tauri je pre tých,
+aplikácia s tými istými offline stránkami. Aplikácia LosOS je pre tých,
 ktorí chcú pri práci aj synchronizáciu: udržiava súbory zosúladené so
 zariadením cez `losos`.
