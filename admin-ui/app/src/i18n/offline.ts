@@ -4,9 +4,9 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "offline.banner.title": { en: "Offline", sk: "Offline", de: "Offline" },
   "offline.banner.body": {
-    en: "This box cannot be reached. Pages saved in this browser still open; changes are sent when it is back.",
-    sk: "Toto zariadenie nie je dostupné. Stránky uložené v tomto prehliadači sa stále otvoria; zmeny sa odošlú, keď bude znova dostupné.",
-    de: "Diese Box ist nicht erreichbar. In diesem Browser gespeicherte Seiten lassen sich weiterhin öffnen; Änderungen werden gesendet, sobald sie wieder erreichbar ist.",
+    en: "This box cannot be reached. Pages saved in this browser still open.",
+    sk: "Toto zariadenie nie je dostupné. Stránky uložené v tomto prehliadači sa stále otvoria.",
+    de: "Diese Box ist nicht erreichbar. In diesem Browser gespeicherte Seiten lassen sich weiterhin öffnen.",
   },
   "offline.banner.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
 
