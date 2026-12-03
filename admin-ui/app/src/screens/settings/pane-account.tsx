@@ -1,6 +1,5 @@
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
-
+import { CloudPicker } from "@/components/cloud-picker";
 import { ProfileCard } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,6 +22,8 @@ import {
   type ProfileImage,
   type WindowsShare,
 } from "@/lib/api";
+import { CloudError } from "@/cloud/api";
+import { cloudAvailable, isCloudImage, readCloudFile, type CloudEntry } from "@/lib/cloud-files";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
@@ -30,9 +31,10 @@ import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { PicturesSection } from "./pictures-section";
-import { PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
+import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
 import { useProfile, type ProfileData } from "./use-profile";
-import { ImageArrowUp, Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { KeylineIcon } from "@/lib/icon";
+import { Cloud, ImageArrowUp, Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* Your account: a person's own name, email address, password and second
  * factors on LosOS Login.
@@ -165,8 +167,20 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
   const [accent, setAccent] = React.useState<Accent>(profile.accent);
   const [error, setError] = React.useState<string | null>(null);
   const [cropping, setCropping] = React.useState<{ kind: ProfileImage; file: File } | null>(null);
+  const [cloudOn, setCloudOn] = React.useState(false);
+  const [cloudKind, setCloudKind] = React.useState<ProfileImage | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const picking = React.useRef<ProfileImage>("picture");
+
+  React.useEffect(() => {
+    let live = true;
+    void cloudAvailable().then((yes) => {
+      if (live) setCloudOn(yes);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // A saved answer is the new starting point unless the field was edited.
   const saved = React.useRef(profile);
@@ -196,6 +210,35 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
     fileRef.current?.click();
   };
 
+  const fromCloud = async (kind: ProfileImage, entry: CloudEntry) => {
+    setError(null);
+    if (!isCloudImage(entry)) {
+      setError(t("profile.fromCloud.notImage"));
+      return;
+    }
+    if (entry.size > MAX_PROFILE_SOURCE_BYTES) {
+      setError(t("profile.fromCloud.tooLarge"));
+      return;
+    }
+    try {
+      const file = await readCloudFile(entry.path);
+      if (!file.type.startsWith("image/") && !isCloudImage({ dir: false, mime: file.type, name: file.name })) {
+        setError(t("profile.fromCloud.notImage"));
+        return;
+      }
+      setCropping({ kind, file });
+    } catch (failure) {
+      const code = failure instanceof CloudError ? failure.code : "";
+      setError(
+        t(
+          code === "forbidden" || code === "unauthorized"
+            ? "profile.fromCloud.forbidden"
+            : "profile.fromCloud.failed",
+        ),
+      );
+    }
+  };
+
   const remove = async (kind: ProfileImage) => {
     setError(null);
     const outcome = await data.remove(kind);
@@ -208,7 +251,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
     const has = profile[kind] !== null;
     return (
       <Row last={last} data-testid={`profile-${kind}-row`}>
-        <RowText title={t(`profile.${kind}.title`)} detail={t(`profile.${kind}.detail`)} />
+        <RowText title={t(`profile.${kind}.title`)} hint={t(`profile.${kind}.detail`)} />
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {has && (
             <Button
@@ -231,6 +274,18 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
             <KeylineIcon icon={ImageArrowUp} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t(has ? "profile.replace" : "profile.choose")}
           </Button>
+          {cloudOn && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={disabled}
+              data-testid={`profile-${kind}-cloud`}
+              onClick={() => setCloudKind(kind)}
+            >
+              <KeylineIcon icon={Cloud} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              {t("profile.fromCloud")}
+            </Button>
+          )}
         </div>
       </Row>
     );
@@ -238,7 +293,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
 
   return (
     <PaneSection data-testid="account-profile">
-      <GroupTitle>{t("profile.title")}</GroupTitle>
+      <GroupTitle hint={t("profile.caption")}>{t("profile.title")}</GroupTitle>
       <ProfileCard profile={preview} data-testid="profile-card" />
       <input
         ref={fileRef}
@@ -335,6 +390,21 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
         </div>
       </form>
       <GroupCaption>{t("profile.caption")}</GroupCaption>
+      <CloudPicker
+        open={cloudKind !== null}
+        onOpenChange={(open) => {
+          if (!open) setCloudKind(null);
+        }}
+        images
+        title={t("profile.fromCloud")}
+        action={t("together.picker.choose")}
+        onPick={(entries) => {
+          const entry = entries[0];
+          const kind = cloudKind ?? "picture";
+          setCloudKind(null);
+          if (entry !== undefined) void fromCloud(kind, entry);
+        }}
+      />
       <ProfileCropDialog
         kind={cropping?.kind ?? "picture"}
         file={cropping?.file ?? null}
@@ -393,7 +463,7 @@ function DetailsSection({
 
   return (
     <PaneSection data-testid="account-details">
-      <GroupTitle>{t("account.details.title")}</GroupTitle>
+      <GroupTitle hint={t("account.details.caption")}>{t("account.details.title")}</GroupTitle>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -470,7 +540,7 @@ function PasswordSection({
 
   return (
     <PaneSection data-testid="account-password">
-      <GroupTitle>{t("account.password.title")}</GroupTitle>
+      <GroupTitle hint={t("account.password.caption")}>{t("account.password.title")}</GroupTitle>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -525,7 +595,16 @@ function FactorsSection({ account, disabled }: { account: Account; disabled: boo
   const { app, passkeys } = account.factors;
   return (
     <PaneSection data-testid="account-factors">
-      <GroupTitle>{t("account.factors.title")}</GroupTitle>
+      <GroupTitle
+        hint={
+          <>
+            {t("account.factors.caption")}
+            {account.rules.twoFactor && ` ${t("account.factors.required")}`}
+          </>
+        }
+      >
+        {t("account.factors.title")}
+      </GroupTitle>
       <Group>
         <Row>
           <RowText title={t("account.factors.app")} />
@@ -543,7 +622,7 @@ function FactorsSection({ account, disabled }: { account: Account; disabled: boo
           </RowValue>
         </Row>
         <Row>
-          <RowText title={t("account.factors.open")} detail={t("account.factors.openDetail")} />
+          <RowText title={t("account.factors.open")} hint={t("account.factors.openDetail")} />
           <a
             href={twoFactorSettingsUrl()}
             target="_blank"
@@ -688,7 +767,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
 
   return (
     <PaneSection data-testid="account-windows">
-      <GroupTitle>{t("account.windows.title")}</GroupTitle>
+      <GroupTitle hint={t("account.windows.caption")}>{t("account.windows.title")}</GroupTitle>
       <Group>
         <Row>
           <RowText title={t("account.windows.address")} />

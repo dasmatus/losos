@@ -325,6 +325,9 @@ in
       # Build with AI the reviewer is off and its setting says why.
       environment = {
         RUST_LOG = "info";
+        # Seed LosOS Git with the box's own source (backend/src/forge/seed.rs).
+        # Absent in tests, so they never fetch the upstream repository.
+        LOSOS_GIT_SEED_URL = "https://github.com/dasmatus/losos.git";
       }
       // lib.optionalAttrs config.losos.builder.enable {
         LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";

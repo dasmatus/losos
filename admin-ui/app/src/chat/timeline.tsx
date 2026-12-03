@@ -371,7 +371,7 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
   const ev = item.event;
   const sender = ev.getSender() ?? "";
   const member = room.getMember(sender);
-  const name = shownName(member?.name ?? sender);
+  const name = memberName(room, sender);
   const moves = useMoves(client, room, item, me);
   return (
     <div

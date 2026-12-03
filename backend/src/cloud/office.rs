@@ -403,7 +403,7 @@ async fn prepare(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 
@@ -457,7 +457,7 @@ async fn create(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 

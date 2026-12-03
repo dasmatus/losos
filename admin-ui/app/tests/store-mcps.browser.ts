@@ -1,16 +1,14 @@
-/* Store: MCPs section (user scope).
+/* Store: MCPs on the compact Apps shelf (user scope).
  *
- * The real dist/ bundle, APIs stubbed with page.route(); the app-store
- * itself is fixture-backed (src/store/fixtures.ts), so no /api/store
- * stubbing is needed. Checks catalogue rendering, category switching,
- * search filtering, the install dialog with its assistant picker, and the
- * installed-MCP list with removal. Every check also fails on a page error
- * or CSP violation.
+ * The real dist/ bundle, APIs stubbed with page.route() including
+ * /api/store/*. Checks catalogue rendering, search, the install dialog
+ * with its assistant picker, and removal through DELETE /api/store/installed.
  */
 
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, shellRoutes, type ShellMe } from './harness.ts';
+import { stubStoreApi, type StoreStub } from './store-stub.ts';
 
 declare global {
   interface Window {
@@ -51,8 +49,12 @@ const ME: ShellMe = {
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/* A signed-in box on the Apps pane; APIs stubbed. `tag` answers /api/tag. */
-async function openApps(tag?: unknown): Promise<Page> {
+interface Opened {
+  page: Page;
+  stub: StoreStub;
+}
+
+async function openApps(tag?: unknown): Promise<Opened> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -75,11 +77,12 @@ async function openApps(tag?: unknown): Promise<Page> {
   if (tag !== undefined) {
     await page.route('**/api/tag', (route) => json(route, 200, tag));
   }
+  const stub = await stubStoreApi(page);
 
   await page.goto(origin + '/apps', { waitUntil: 'networkidle' });
 
   (page as Page & { __errors?: string[] }).__errors = errors;
-  return page;
+  return { page, stub };
 }
 
 async function clean(page: Page) {
@@ -92,13 +95,12 @@ async function clean(page: Page) {
 
 const section = (page: Page) => page.getByTestId('store-mcps-section');
 
-// ── Catalogue render ────────────────────────────────────────────────────────
-
-await check('catalogue renders from listStoreMcps with name, summary, publisher, source, verified, category', async () => {
-  const page = await openApps();
+await check('catalogue renders from GET /api/store/mcps', async () => {
+  const { page, stub } = await openApps();
   const s = section(page);
   assert.equal(await s.count(), 1, 'section renders');
   assert.equal(await s.getAttribute('data-scope'), 'user', 'user scope');
+  assert.ok(stub.hits.includes('GET /api/store/mcps'), 'hit GET /api/store/mcps');
 
   const items = s.locator('[data-testid="store-mcp"]');
   await items.first().waitFor();
@@ -108,55 +110,24 @@ await check('catalogue renders from listStoreMcps with name, summary, publisher,
   assert.equal(await github.count(), 1, 'github entry');
   assert.ok((await github.innerText()).includes('github'), 'name shown');
   assert.ok((await github.innerText()).includes('Search repositories'), 'summary shown');
-  assert.ok((await github.innerText()).includes('Model Context Protocol'), 'publisher shown');
-  assert.ok((await github.innerText()).includes('modelcontextprotocol/servers'), 'source shown');
-  assert.equal(await github.locator('[data-testid="store-mcp-verified"]').count(), 1, 'verified state shown');
-  assert.ok((await github.innerText()).toLowerCase().includes('development'), 'category shown');
+  assert.equal(await github.getAttribute('data-publisher'), 'Model Context Protocol');
+  assert.equal(await github.getAttribute('data-source'), 'modelcontextprotocol/servers');
+  assert.equal(await github.getAttribute('data-verified'), 'true');
+  assert.equal(await github.getAttribute('data-category'), 'development');
+  assert.equal(await github.locator('[data-testid="store-mcp-verified"]').count(), 1);
 
-  // own already-implemented tools are never re-added
   assert.equal(await s.locator('[data-testid="store-mcp"][data-item-id="mcp-tag_view"]').count(), 0);
   assert.ok(!(await s.innerText()).includes('tag_view'), 'excluded tool names stay out');
 
   await clean(page);
 });
 
-// ── Category switching ──────────────────────────────────────────────────────
-
-await check('category switcher on ToggleGroup filters the catalogue', async () => {
-  const page = await openApps();
+await check('search filters the catalogue through the one search field', async () => {
+  const { page } = await openApps();
   const s = section(page);
   await s.locator('[data-testid="store-mcp"]').first().waitFor();
 
-  const group = s.locator('[data-testid="store-mcps-category"]');
-  assert.equal(await group.count(), 1, 'category switcher renders');
-  assert.equal(await group.getAttribute('role'), 'radiogroup', 'ToggleGroup semantics');
-  assert.ok((await group.getAttribute('aria-label'))?.length !== 0, 'aria-label present');
-
-  // "all" starts selected; fixture categories are offered
-  assert.equal(await group.locator('[data-view="all"][aria-checked="true"]').count(), 1, 'all selected');
-  for (const cat of ['files', 'development', 'memory']) {
-    assert.equal(await group.locator(`[data-view="${cat}"]`).count(), 1, `category ${cat} offered`);
-  }
-
-  await group.locator('[data-view="development"]').click();
-  assert.equal(await group.locator('[data-view="development"][aria-checked="true"]').count(), 1, 'development selected');
-  assert.equal(await s.locator('[data-testid="store-mcp"]').count(), 1, 'one item in development');
-  assert.equal(await s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"]').count(), 1, 'github in development');
-
-  await group.locator('[data-view="all"]').click();
-  assert.equal(await s.locator('[data-testid="store-mcp"]').count(), 3, 'all restores every item');
-
-  await clean(page);
-});
-
-// ── Search filtering ────────────────────────────────────────────────────────
-
-await check('search filters the catalogue', async () => {
-  const page = await openApps();
-  const s = section(page);
-  await s.locator('[data-testid="store-mcp"]').first().waitFor();
-
-  const search = s.locator('[data-testid="store-mcps-search"]');
+  const search = page.getByTestId('store-search');
   assert.equal(await search.count(), 1, 'search input renders');
 
   await search.fill('github');
@@ -176,10 +147,8 @@ await check('search filters the catalogue', async () => {
   await clean(page);
 });
 
-// ── Install dialog with assistant picker ────────────────────────────────────
-
-await check('install dialog offers target choice and an assistant picker', async () => {
-  const page = await openApps({
+await check('install dialog offers target choice and an assistant picker; POST /api/store/install', async () => {
+  const { page, stub } = await openApps({
     levels: [],
     areas: [],
     skills: [],
@@ -201,13 +170,11 @@ await check('install dialog offers target choice and an assistant picker', async
   assert.equal(await dialog.count(), 1, 'dialog opens');
   assert.ok((await dialog.innerText()).includes('github'), 'item name in dialog');
 
-  // install target choice
   const target = dialog.locator('[data-testid="store-mcps-target"]');
   assert.equal(await target.count(), 1, 'target switcher renders');
   assert.equal(await target.locator('[data-view="assistant"]').count(), 1, 'assistant target offered');
   assert.equal(await target.locator('[data-view="box"]').count(), 1, 'box target offered');
 
-  // assistant picker sourced from /api/tag
   const picker = dialog.locator('[data-testid="store-mcps-assistant"]');
   await picker.waitFor();
   const options = await picker.locator('option').allInnerTexts();
@@ -217,17 +184,14 @@ await check('install dialog offers target choice and an assistant picker', async
   await picker.selectOption('helper');
 
   await dialog.locator('[data-testid="store-mcps-install-confirm"]').click();
-
-  // installed list picks it up for that assistant
-  const installed = s.locator('[data-testid="store-mcp-installed"][data-item-id="mcp-github"]');
-  await installed.first().waitFor();
-  assert.ok((await installed.first().innerText()).includes('Helper') || (await installed.first().innerText()).includes('helper'), 'assistant shown on installed entry');
+  await s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"][data-installed="true"]').waitFor();
+  assert.ok(stub.hits.includes('POST /api/store/install'), 'POST /api/store/install');
 
   await clean(page);
 });
 
 await check('install dialog gracefully falls back to fixture assistants', async () => {
-  const page = await openApps(); // /api/tag answers {} — no assistants
+  const { page } = await openApps();
   const s = section(page);
   await s.locator('[data-testid="store-mcp"]').first().waitFor();
 
@@ -238,33 +202,27 @@ await check('install dialog gracefully falls back to fixture assistants', async 
   await picker.waitFor();
   const count = await picker.locator('option').count();
   assert.ok(count >= 1, 'at least one fallback assistant');
-  // can still install on a specific assistant
   await dialog.locator('[data-testid="store-mcps-install-confirm"]').click();
-  await s.locator('[data-testid="store-mcp-installed"][data-item-id="mcp-github"]').first().waitFor();
+  await s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"][data-installed="true"]').waitFor();
 
   await clean(page);
 });
 
-// ── Installed list + remove ─────────────────────────────────────────────────
-
-await check('installed MCP list renders and removes via removeStoreInstalled', async () => {
-  const page = await openApps();
+await check('installed MCP renders on the compact row and DELETE /api/store/installed removes it', async () => {
+  const { page, stub } = await openApps();
   const s = section(page);
 
-  const list = s.locator('[data-testid="store-mcps-installed-list"]');
-  await list.waitFor();
-  const rows = s.locator('[data-testid="store-mcp-installed"]');
-  await rows.first().waitFor();
-  // only MCP kind in the installed-MCP list; the fixture service is not shown
-  const before = await rows.count();
-  assert.ok(before >= 1, 'fixture installed MCP shown');
-  assert.equal(await s.locator('[data-testid="store-mcp-installed"][data-item-id="service-jellyfin"]').count(), 0, 'services excluded');
-  assert.equal(await s.locator('[data-testid="store-mcp-installed"][data-item-id="mcp-filesystem"]').count(), 1, 'installed filesystem shown');
+  const filesystem = s.locator('[data-testid="store-mcp"][data-item-id="mcp-filesystem"]');
+  await filesystem.waitFor();
+  assert.equal(await filesystem.getAttribute('data-installed'), 'true', 'fixture installed MCP shown');
+  assert.equal(await s.locator('[data-testid="store-mcp"][data-item-id="service-jellyfin"]').count(), 0, 'services excluded');
 
-  await s.locator('[data-testid="store-mcp-installed"][data-item-id="mcp-filesystem"] [data-testid="store-mcps-remove"]').click();
-  await s.locator('[data-testid="store-mcp-installed"][data-item-id="mcp-filesystem"]').waitFor({ state: 'detached' });
-  const after = await s.locator('[data-testid="store-mcp-installed"]').count();
+  const before = await s.locator('[data-testid="store-mcp"][data-installed="true"]').count();
+  await filesystem.locator('[data-testid="store-mcps-remove"]').click();
+  await filesystem.locator('[data-testid="store-mcps-remove"]').waitFor({ state: 'detached' });
+  const after = await s.locator('[data-testid="store-mcp"][data-installed="true"]').count();
   assert.equal(after, before - 1, 'removal removes the entry');
+  assert.ok(stub.hits.includes('DELETE /api/store/installed/installed-1'), 'DELETE /api/store/installed');
 
   await clean(page);
 });

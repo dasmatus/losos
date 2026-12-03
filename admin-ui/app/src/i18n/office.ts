@@ -80,6 +80,27 @@ export default defineMessages({
     de: "Dieser Link zu einem Dokument ist unvollständig.",
   },
   "office.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
+  "office.import.cta": { en: "Import to LosOS Office", sk: "Importovať do LosOS Office", de: "In LosOS Office übernehmen" },
+  "office.import.body": {
+    en: "Office cannot edit .{ext} as it is. Import a native copy; the original file stays unchanged.",
+    sk: "Office nevie .{ext} takto upraviť. Importujte natívnu kópiu; pôvodný súbor ostane nezmenený.",
+    de: "Office kann .{ext} so nicht bearbeiten. Übernimm eine native Kopie; die Originaldatei bleibt unverändert.",
+  },
+  "office.import.done": {
+    en: "Imported as {name}.",
+    sk: "Importované ako {name}.",
+    de: "Importiert als {name}.",
+  },
+  "office.import.viewOnly": {
+    en: "View-only in Office is not available yet. Use the file viewer or download.",
+    sk: "Iba na čítanie v Office zatiaľ nie je k dispozícii. Použite prehliadač súborov alebo stiahnutie.",
+    de: "Nur-Lesen in Office gibt es noch nicht. Nutze die Dateiansicht oder den Download.",
+  },
+  "office.import.native": {
+    en: "Open this native file from LosOS Cloud.",
+    sk: "Otvorte tento natívny súbor z LosOS Cloud.",
+    de: "Öffne diese native Datei aus LosOS Cloud.",
+  },
   "office.files.title": { en: "Documents", sk: "Dokumenty", de: "Dokumente" },
   "office.files.summary": {
     en: "The documents in this box's LosOS Office folder. Open one to edit it here, alone or with others.",

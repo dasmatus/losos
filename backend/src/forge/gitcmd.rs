@@ -256,6 +256,44 @@ impl Git {
         }
         self.configure(to)
     }
+
+    /// A bare copy of `from` (a URL or a path) at `to`. Unlike
+    /// [`Git::clone_bare`], this is how a box takes a project from the
+    /// network, so it does not pass `--no-local`.
+    pub fn clone_bare_from(&self, from: &str, to: &Path) -> anyhow::Result<()> {
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let out = self
+            .command()
+            .args(["clone", "--bare", "--quiet"])
+            .arg(from)
+            .arg(to)
+            .stdin(Stdio::null())
+            .output()?;
+        if !out.status.success() {
+            anyhow::bail!(
+                "git clone failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+        self.configure(to)
+    }
+
+    /// Point `origin` at `url`, replacing one already there.
+    pub fn set_origin(&self, repo: &Path, url: &str) -> anyhow::Result<()> {
+        let _ = self.run(repo, &["remote", "remove", "origin"]);
+        self.run(repo, &["remote", "add", "origin", url])
+            .map(|_| ())
+    }
+
+    /// `git remote get-url origin`, if that remote is there.
+    pub fn origin_url(&self, repo: &Path) -> Option<String> {
+        self.run(repo, &["remote", "get-url", "origin"])
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    }
 }
 
 /// A commit as the pages list it.

@@ -5,12 +5,8 @@
  * it runs. Installing one adds that prose to a chosen assistant; any tool
  * exposure is a later, separate concern.
  *
- * Data comes from listStoreSkills() and the shared fixture transport. The
- * foundation's fixtures.ts is owned by another module, so this section
- * registers its catalogue into the fixture catalogue at load time instead of
- * editing that file: the transport then lists, installs and removes these
- * entries exactly as it does its own. Custom repositories are registered the
- * same way when they are added.
+ * Data comes from GET /api/store/skills (store/api.ts). Custom repositories
+ * are sent as `?sources=` on that same route so the box reads them.
  *
  * Nothing user-facing names a container runtime, an orchestrator or any of
  * their nouns.
@@ -33,7 +29,6 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "@/screens/settings/rows";
 import { installStoreItem, listStoreInstalled, listStoreSkills, removeStoreInstalled } from "./api";
-import { FIXTURE_CATALOGUE } from "./fixtures";
 import { STORE_SKILLS_SECTION } from "./sections";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 import { Alert as AlertIcon } from "@keyline-icons/react";
@@ -308,17 +303,16 @@ function itemsForRepo(repo: SkillRepoFixture): StoreItem[] {
   }));
 }
 
-/* The shared fixture transport resolves installs through FIXTURE_CATALOGUE
- * in fixtures.ts. That file belongs to the foundation and stays untouched,
- * so the skills catalogue registers itself into the same array here. */
-function registerItems(items: readonly StoreItem[]): void {
-  const catalogue = FIXTURE_CATALOGUE as StoreItem[];
-  for (const item of items) {
-    if (!catalogue.some((existing) => existing.id === item.id)) catalogue.push(item);
-  }
+/** The default repositories as catalogue entries, for checks that stub
+ *  GET /api/store/skills with the same list the box falls back to. */
+export function defaultSkillItems(): StoreItem[] {
+  return DEFAULT_SKILL_REPOS.flatMap(itemsForRepo);
 }
 
-registerItems(DEFAULT_SKILL_REPOS.flatMap(itemsForRepo));
+function sourceSpec(repo: CustomRepo): string {
+  const path = repo.subpath !== undefined && repo.subpath !== "" ? `${repo.source}/${repo.subpath}` : repo.source;
+  return repo.ref !== undefined && repo.ref !== "" ? `${path}#${repo.ref}` : path;
+}
 
 // ── Custom repository parsing ──────────────────────────────────────────────
 
@@ -465,16 +459,17 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
   const [installing, setInstalling] = React.useState(false);
   const [removingId, setRemovingId] = React.useState<string | null>(null);
 
-  const loadCatalogue = React.useCallback(async (): Promise<void> => {
+  const loadCatalogue = React.useCallback(async (repos: readonly CustomRepo[] = customRepos): Promise<void> => {
     setCatalogue({ kind: "loading" });
     try {
-      const list = await listStoreSkills();
+      const sources = repos.map(sourceSpec).join(",");
+      const list = await listStoreSkills(sources === "" ? {} : { sources });
       if (!Array.isArray(list.items)) throw new Error("no list");
       setCatalogue({ kind: "ready", items: list.items });
     } catch {
       setCatalogue({ kind: "failed" });
     }
-  }, []);
+  }, [customRepos]);
 
   const loadInstalled = React.useCallback(async (): Promise<void> => {
     setInstalled({ kind: "loading" });
@@ -562,27 +557,12 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
       ...(parsed.subpath !== undefined ? { subpath: parsed.subpath } : {}),
       ...(parsed.ref !== undefined ? { ref: parsed.ref } : {}),
     };
-    const segments = parsed.subpath?.split("/").filter((part) => part !== "") ?? [];
-    const leaf = segments.length > 0 ? segments[segments.length - 1] : undefined;
-    const name = leaf !== undefined && leaf !== "" && !leaf.startsWith(".") ? leaf : parsed.repo;
-    const location = parsed.subpath !== undefined ? `${parsed.source}/${parsed.subpath}` : parsed.source;
-    const item: StoreItem = {
-      id: `skill-custom-${slug(parsed.source)}-${slug(name)}`,
-      kind: "skill",
-      name,
-      summary: t("storeSkills.custom.skillSummary", { source: location }),
-      source: parsed.source,
-      publisher: parsed.owner,
-      category: "engineering",
-      installRef: repoInstallRef(parsed.source, parsed.subpath, parsed.ref, ""),
-    };
-
-    registerItems([item]);
-    setCustomRepos((current) => [...current, repo]);
+    const next = [...customRepos, repo];
+    setCustomRepos(next);
     setCustomInput("");
     setCustomError(null);
     toast.success(t("storeSkills.custom.added", { source: parsed.source }));
-    await loadCatalogue();
+    await loadCatalogue(next);
   };
 
   const installSelected = async (): Promise<void> => {

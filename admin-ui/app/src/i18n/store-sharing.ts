@@ -19,6 +19,11 @@ export default defineMessages({
 
   /* ── Sharing a config ─────────────────────────────────────────────────── */
   "storeSharing.shareTitle": { en: "Share a config", sk: "Zdieľať konfiguráciu", de: "Konfiguration teilen" },
+  "storeSharing.adminOnly": {
+    en: "Sharing a config from this box is something only an administrator can do. You can still read a share someone handed you.",
+    sk: "Zdieľať konfiguráciu z tohto boxu môže len správca. Stále si môžete prečítať zdieľanie, ktoré vám niekto poslal.",
+    de: "Eine Konfiguration von diesem Gerät zu teilen ist nur Administratoren erlaubt. Du kannst weiterhin eine Freigabe lesen, die dir jemand gegeben hat.",
+  },
   "storeSharing.shareCaption": {
     en: "A shared config carries the instructions but never raises anyone's clearance: whoever applies it still reads only what their own clearance allows.",
     sk: "Zdieľaná konfigurácia nesie pokyny, ale nikomu nezvýši oprávnenie: kto ju použije, stále číta len to, čo dovoľuje jeho vlastné oprávnenie.",
@@ -191,14 +196,14 @@ export default defineMessages({
     de: "Eine Konfiguration, die du teilst oder importierst, erscheint hier.",
   },
   "storeSharing.list.localOnly": {
-    en: "This box cannot list its shares yet, so this list holds the ones you made or imported in this visit.",
-    sk: "Tento box zatiaľ nevie vypísať svoje zdieľania, takže tento zoznam obsahuje tie, ktoré ste v tomto sedení vytvorili alebo importovali.",
-    de: "Dieses Gerät kann seine Freigaben noch nicht auflisten; diese Liste enthält daher die, die du in diesem Besuch erstellt oder importiert hast.",
+    en: "These are the shares this box currently holds.",
+    sk: "Toto sú zdieľania, ktoré tento box práve drží.",
+    de: "Das sind die Freigaben, die dieses Gerät derzeit hält.",
   },
   "storeSharing.list.revokeLocal": {
-    en: "Revoking removes the share from this screen only: this box has no revoke endpoint yet, so a signed link stays readable until it expires.",
-    sk: "Odvolanie odstráni zdieľanie len z tejto obrazovky: box zatiaľ nemá koncový bod na odvolanie, takže podpísaný odkaz zostane čitateľný, kým nevyprší.",
-    de: "Widerrufen entfernt die Freigabe nur von diesem Bildschirm: Dieses Gerät hat noch keinen Widerrufs-Endpunkt, ein signierter Link bleibt daher bis zum Ablauf lesbar.",
+    en: "Revoking deletes the share on this box. A signed link then stops answering.",
+    sk: "Odvolanie zdieľanie na tomto boxe zmaže. Podpísaný odkaz potom prestane odpovedať.",
+    de: "Widerrufen löscht die Freigabe auf diesem Gerät. Ein signierter Link antwortet danach nicht mehr.",
   },
   "storeSharing.revoke": { en: "Revoke", sk: "Odvolať", de: "Widerrufen" },
   "storeSharing.revoked": { en: "{name} revoked", sk: "{name} odvolané", de: "{name} widerrufen" },
