@@ -572,6 +572,55 @@ await check('a presentation has its slides in a strip and plays full screen', as
   room.close();
 });
 
+await check('a real PowerPoint deck converts into slides that open in the strip', async () => {
+  const built = await Bun.build({
+    entrypoints: [new URL('./fixtures/office/expose-html-to-mdx.ts', import.meta.url).pathname],
+    format: 'iife',
+    target: 'browser',
+  });
+  const js = await built.outputs[0]!.text();
+  const scratch = await browser.newPage();
+  await scratch.setContent('<!doctype html><title>x</title>');
+  await scratch.addScriptTag({ content: js });
+  const out = await scratch.evaluate(
+    (html) => {
+      const r = (globalThis as any).htmlToMdx(html);
+      return { body: r.body as string, problems: r.problems as string[], media: Object.keys(r.media) };
+    },
+    await Bun.file(new URL('./fixtures/office/deck.html', import.meta.url)).text(),
+  );
+  await scratch.close();
+
+  assert.deepEqual(out.problems, []);
+  assert.deepEqual([...out.media].sort(), ['image1.png', 'image2.png', 'image3.png']);
+  const body = out.body;
+  assert.equal((body.match(/<Slide/g) ?? []).length, 4, body);
+  const firstHeading = body.split('\n').find((line) => line.startsWith('#'));
+  assert.equal(firstHeading, '# Udalosti zo života itakov IV', body);
+  assert.ok(body.indexOf('# Udalosti zo života itakov IV') < body.indexOf('Ostrava, 2026'), 'heading before subtitle');
+  assert.ok(body.includes('- Prvý bod\n  - Druhý bod'), body);
+  const lastSlide = body.slice(body.lastIndexOf('<Slide'));
+  assert.ok(lastSlide.includes('<Figure src="image3.png"'), lastSlide);
+  assert.ok(!lastSlide.split('\n').some((line) => line.startsWith('#')), lastSlide);
+  const notesAt = body.indexOf('<Notes>');
+  const notesEnd = body.indexOf('</Notes>');
+  assert.ok(notesAt >= 0 && notesEnd > notesAt, body);
+  assert.ok(body.indexOf('Úvod') > notesAt && body.indexOf('Úvod') < notesEnd, body);
+  assert.ok(!body.includes('\\<number\\>'), body);
+
+  const { page, context, errors, room } = await openPaper('Udalosti zo zivota itakov IV_OST.slides', out.body);
+  const strip = page.getByTestId('paper-filmstrip');
+  await strip.waitFor();
+  assert.equal(await strip.locator('button').count(), 4);
+  await page.getByTestId('paper-present').click();
+  await page.keyboard.press('Home');
+  await page.getByTestId('paper-presenter').getByRole('heading', { name: 'Udalosti zo života itakov IV' }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
 await check('a long presentation scrolls inside the strip and does not grow the page', async () => {
   const many = Array.from({ length: 16 }, (_, i) => `<Slide layout="content">\n## Slide ${i + 1}\n\nWords.\n</Slide>`).join('\n\n');
   const { page, context, errors, room } = await openPaper('Long.slides', many);
