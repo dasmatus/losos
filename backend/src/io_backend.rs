@@ -1978,6 +1978,14 @@ impl IoLosos {
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
     pub fn scan_edge(&self) -> crate::edge::EdgeStatus {
+        // An edgeless box (modules/edgeless.nix) looks for no edge: no
+        // registrar probe, no LAN browse, and no path files for units it
+        // does not run.
+        if crate::edge::edgeless() {
+            let status = crate::edge::edgeless_status();
+            *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+            return status;
+        }
         let mut status = scan_edge_now();
         self.route_edge(&mut status);
         tracing::debug!(
