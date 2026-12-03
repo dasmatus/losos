@@ -45,14 +45,17 @@ nájdu.
 ## Voliteľné {#opt-in}
 
 Každé z nasledujúcich môže niečo pokaziť, preto je každé predvolene vypnuté.
-Zapnite ich v paneli Zabezpečenie na stránke nastavení alebo v Nixe:
+Zapnite ich v paneli Zabezpečenie na stránke nastavení alebo z terminálu
+klientom `losos`:
 
-```nix
-losos.hardening.apparmor = true;   # mandatory access control
-losos.hardening.malloc   = true;   # GrapheneOS hardened_malloc
-losos.hardening.nosmt    = true;   # disable SMT; about half the cores
-losos.hardening.usbguard = true;   # block USB devices not present at boot
+```sh
+losos options set hardening.apparmor true   # mandatory access control
+losos options set hardening.malloc true     # GrapheneOS hardened_malloc
+losos options set hardening.nosmt true      # disable SMT; about half the cores
+losos options set hardening.usbguard true   # block USB devices not present at boot
 ```
+
+Každý príkaz je jedno Použiť s vlastnou prestavbou.
 
 :::note[Kam sa hardened_malloc nedostane]
 `hardened_malloc` funguje cez preloading, takže sa nedostane do k3s, rke2
