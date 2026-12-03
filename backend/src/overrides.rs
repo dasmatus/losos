@@ -27,10 +27,10 @@ use crate::model::Settings;
 pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 
 {
-  losos.sharingMyStorage = true;
+  losos.sharingMyStorage = false;
   losos.sharingLocally = false;
-  losos.hostName = "mattbox";
-  losos.gpu.enable = true;
+  losos.hostName = "losos";
+  losos.gpu.enable = false;
   losos.proxy.enable = false;
   losos.cluster.enable = false;
   losos.cluster.shareCompute = false;
@@ -558,8 +558,8 @@ mod tests {
         let s = parse_settings("{ ... }:\n{\n  losos.hostName = \"box2\";\n}\n");
         assert_eq!(s.host_name, "box2");
         // everything else stays at the default
-        assert!(s.gpu_enable);
-        assert!(s.sharing_my_storage);
+        assert!(!s.gpu_enable);
+        assert!(!s.sharing_my_storage);
     }
 
     #[test]
@@ -687,7 +687,7 @@ mod tests {
         // This line assigns gpu.enable; it merely *mentions* hostName.
         let s = parse_settings("{\n  losos.gpu.enable = true; # see losos.hostName\n}\n");
         assert_eq!(s.host_name, Settings::default().host_name);
-        assert!(s.gpu_enable);
+        assert!(s.gpu_enable, "the line assigns true and must be read as such");
     }
 
     #[test]
