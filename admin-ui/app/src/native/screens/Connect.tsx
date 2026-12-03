@@ -5,7 +5,7 @@
 import * as React from "react";
 
 import { useT } from "@/lib/i18n-react";
-import { glue, groupPin, GlueError, type Probe, type SignIn } from "../glue";
+import { glue, groupPin, GlueError, type Found, type Host, type Probe, type SignIn } from "../glue";
 import { Action, Field, Note, Panel } from "../kit";
 
 type Step =
@@ -20,6 +20,19 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
   const [step, setStep] = React.useState<Step>({ kind: "address" });
   const [problem, setProblem] = React.useState<string | null>(null);
 
+  const [saved, setSaved] = React.useState<Host[]>([]);
+  const [nearby, setNearby] = React.useState<Found[] | null>(null);
+
+  const look = React.useCallback(() => {
+    setNearby(null);
+    glue.discover().then(setNearby, () => setNearby([]));
+  }, []);
+
+  React.useEffect(() => {
+    glue.hosts().then((hosts) => setSaved(hosts.filter((h) => h.kind === "box")), () => setSaved([]));
+    look();
+  }, [look]);
+
   const fail = (e: unknown) => {
     setProblem(e instanceof GlueError ? [e.message, e.help].filter(Boolean).join(" ") : String(e));
     setStep({ kind: "address" });
@@ -32,12 +45,14 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
     onSignedIn(started.url);
   };
 
-  const start = async (event: React.FormEvent) => {
-    event.preventDefault();
+  /* A found or saved box takes exactly the typed address's path: probe,
+   * the certificate when it is the box's own, then LosOS Login. Being
+   * announced on the network trusts nothing. */
+  const connect = async (target: string) => {
     setProblem(null);
     setStep({ kind: "asking" });
     try {
-      const probe = await glue.probe(address);
+      const probe = await glue.probe(target);
       if (probe.certificate !== null && probe.pinned === null) {
         setStep({ kind: "certificate", probe });
         return;
@@ -48,12 +63,30 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
     }
   };
 
+  const start = (event: React.FormEvent) => {
+    event.preventDefault();
+    void connect(address);
+  };
+
+  const pick = (host: Host) => {
+    if (host.signedIn) onSignedIn(host.url);
+    else {
+      setAddress(host.url);
+      void connect(host.url);
+    }
+  };
+
+  const choose = (found: Found) => {
+    setAddress(found.url);
+    void connect(found.url);
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
       {(step.kind === "address" || step.kind === "asking") && (
         <Panel title={t("native.connect.title")}>
           <Note>{t("native.connect.detail")}</Note>
-          <form className="flex flex-col gap-3" onSubmit={(e) => void start(e)}>
+          <form className="flex flex-col gap-3" onSubmit={start}>
             <Field
               aria-label={t("native.connect.address")}
               placeholder="https://mattbox.local"
@@ -68,6 +101,40 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
             </Action>
           </form>
           {problem !== null && <Note tone="bad">{problem}</Note>}
+        </Panel>
+      )}
+      {(step.kind === "address" || step.kind === "asking") && (
+        <Panel title={t("native.connect.boxes")}>
+          {saved.map((host) => (
+            <Row
+              key={host.url}
+              name={host.url.replace(/^https?:\/\//, "")}
+              detail={host.signedIn ? t("native.connect.saved") : t("native.connect.savedOut")}
+              disabled={step.kind === "asking"}
+              onClick={() => pick(host)}
+            />
+          ))}
+          <p className="text-xs font-medium tracking-wide text-muted uppercase">{t("native.connect.nearby")}</p>
+          {nearby === null && <Note>{t("native.connect.looking")}</Note>}
+          {nearby?.length === 0 && <Note>{t("native.connect.none")}</Note>}
+          {nearby?.map((found) => (
+            <Row
+              key={found.url}
+              name={found.url.replace(/^https?:\/\//, "")}
+              detail={
+                found.version === null
+                  ? t("native.connect.foundPlain")
+                  : t("native.connect.found", { version: found.version })
+              }
+              disabled={step.kind === "asking"}
+              onClick={() => choose(found)}
+            />
+          ))}
+          {nearby !== null && (
+            <Action disabled={step.kind === "asking"} onClick={look}>
+              {t("native.connect.again")}
+            </Action>
+          )}
         </Panel>
       )}
       {step.kind === "certificate" && (
@@ -100,5 +167,24 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
         </Panel>
       )}
     </div>
+  );
+}
+
+function Row({
+  name,
+  detail,
+  disabled,
+  onClick,
+}: {
+  name: string;
+  detail: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Action className="h-auto w-full flex-col items-start gap-0.5 py-2 text-left" disabled={disabled} onClick={onClick}>
+      <span className="font-medium">{name}</span>
+      <span className="text-xs text-muted">{detail}</span>
+    </Action>
   );
 }

@@ -126,3 +126,98 @@ fn finishing_without_a_started_sign_in_is_refused() {
     let e = app.finish_sign_in("https://box.example").unwrap_err();
     assert_eq!(e.code, "losos::login");
 }
+
+/// One DNS name, uncompressed.
+fn name(out: &mut Vec<u8>, dotted: &str) {
+    for label in dotted.trim_end_matches('.').split('.') {
+        out.push(label.len() as u8);
+        out.extend_from_slice(label.as_bytes());
+    }
+    out.push(0);
+}
+
+fn record(out: &mut Vec<u8>, owner: &str, kind: u16, data: &[u8]) {
+    name(out, owner);
+    out.extend_from_slice(&kind.to_be_bytes());
+    out.extend_from_slice(&1u16.to_be_bytes());
+    out.extend_from_slice(&120u32.to_be_bytes());
+    out.extend_from_slice(&(data.len() as u16).to_be_bytes());
+    out.extend_from_slice(data);
+}
+
+/// What a box's responder sends back to `_losos._tcp` (modules/
+/// configuration.nix: the host name, port 80, the release in TXT), for
+/// each `(host, service)` given.
+fn announcement(boxes: &[(&str, &str)]) -> Vec<u8> {
+    let mut out = vec![0, 0, 0x84, 0, 0, 0];
+    out.extend_from_slice(&((boxes.len() * 4) as u16).to_be_bytes());
+    out.extend_from_slice(&[0, 0, 0, 0]);
+    for (host, service) in boxes {
+        let instance = format!("{host}.{service}");
+        let mut ptr = Vec::new();
+        name(&mut ptr, &instance);
+        record(&mut out, service, 12, &ptr);
+        let mut srv = vec![0, 0, 0, 0, 0, 80];
+        name(&mut srv, &format!("{host}.local"));
+        record(&mut out, &instance, 33, &srv);
+        let mut txt = Vec::new();
+        for s in ["txtvers=1", "version=26.12"] {
+            txt.push(s.len() as u8);
+            txt.extend_from_slice(s.as_bytes());
+        }
+        record(&mut out, &instance, 16, &txt);
+        record(&mut out, &format!("{host}.local"), 1, &[192, 168, 1, 20]);
+    }
+    out
+}
+
+/// A responder on loopback answering the first query it gets with `reply`,
+/// and handing back what it was asked.
+fn responder(reply: Vec<u8>) -> (std::net::SocketAddr, std::thread::JoinHandle<Vec<u8>>) {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let at = socket.local_addr().unwrap();
+    let handle = std::thread::spawn(move || {
+        let mut buf = [0u8; 1500];
+        let (n, from) = socket.recv_from(&mut buf).unwrap();
+        socket.send_to(&reply, from).unwrap();
+        buf[..n].to_vec()
+    });
+    (at, handle)
+}
+
+#[test]
+fn boxes_on_the_network_are_listed_and_nothing_is_trusted_for_it() {
+    let (at, asked) = responder(announcement(&[
+        ("mattbox", "_losos._tcp.local"),
+        ("officebox", "_losos._tcp.local"),
+    ]));
+    let keychain = Arc::new(MemoryKeychain::new());
+    let data = tempfile::tempdir().unwrap();
+    let app = client(keychain, &data);
+
+    let found = app.discover_at(at, 600).unwrap();
+    let query = asked.join().unwrap();
+    assert!(
+        query.windows(7).any(|w| w == b"\x06_losos"),
+        "asks for _losos._tcp"
+    );
+    let urls: Vec<&str> = found.iter().map(|f| f.url.as_str()).collect();
+    assert_eq!(urls, ["https://mattbox.local", "https://officebox.local"]);
+    assert_eq!(found[0].version.as_deref(), Some("26.12"));
+    assert!(
+        app.hosts().unwrap().is_empty(),
+        "being found saves and pins nothing; the box still needs probe, its certificate and LosOS Login"
+    );
+}
+
+#[test]
+fn an_edge_or_a_workstation_on_the_network_is_not_a_box() {
+    let (at, _asked) = responder(announcement(&[
+        ("gateway", "_losos-edge._tcp.local"),
+        ("laptop", "_workstation._tcp.local"),
+    ]));
+    let keychain = Arc::new(MemoryKeychain::new());
+    let data = tempfile::tempdir().unwrap();
+    let found = client(keychain, &data).discover_at(at, 300).unwrap();
+    assert!(found.is_empty(), "{found:?}");
+}

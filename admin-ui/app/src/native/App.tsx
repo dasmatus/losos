@@ -11,8 +11,8 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { glue, inApp } from "./glue";
 import { Note, Tabs, type Tab } from "./kit";
-import { useApple } from "./platform";
-import { glassOptics, useSettings } from "./settings";
+import { useApple, useReduceTransparency } from "./platform";
+import { glassLevel, glassOptics, useSettings } from "./settings";
 import { Appearance } from "./screens/Appearance";
 import { Connect } from "./screens/Connect";
 import { Overview } from "./screens/Overview";
@@ -23,7 +23,8 @@ type Screen = "overview" | "storage" | "appearance";
 export function App() {
   const t = useT();
   const apple = useApple();
-  const { glass } = useSettings();
+  const settings = useSettings();
+  const glass = glassLevel(settings, { apple, reduceTransparency: useReduceTransparency() });
   const [box, setBox] = React.useState<string | null | undefined>(undefined);
   const [screen, setScreen] = React.useState<Screen>("overview");
 

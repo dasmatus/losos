@@ -10,13 +10,16 @@
 //! which stay with the terminal client.
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::agents::companion::http_for;
 use crate::box_session::{refresh_lock, BoxLink};
+use crate::discover::{self, Found};
 use crate::envelope::{unreachable, Transport};
 use crate::http::{Http, HttpError, Trust};
 use crate::keychain::Keychain;
@@ -106,6 +109,42 @@ impl Client {
 
     fn vault(&self) -> Vault {
         Vault::new(self.keychain.clone())
+    }
+
+    /// Boxes announcing `_losos._tcp` on this network that the keychain
+    /// does not hold yet, found by mDNS for `window_ms` (half a second to
+    /// five). Nothing about a box is trusted for being found: the app
+    /// still probes it, shows a self-signed certificate for confirming and
+    /// signs in with LosOS Login, exactly as for a typed address. Works the
+    /// same with or without an edge, since the box announces itself.
+    pub fn discover(&self, window_ms: u64) -> Result<Vec<Found>> {
+        let window = Duration::from_millis(window_ms.clamp(500, 5_000));
+        self.unsaved(discover::browse(window))
+    }
+
+    /// [`Client::discover`] asking `target` instead of the mDNS group, for
+    /// tests and for a network whose responder sits on one address.
+    pub fn discover_at(&self, target: SocketAddr, window_ms: u64) -> Result<Vec<Found>> {
+        let window = Duration::from_millis(window_ms.clamp(50, 5_000));
+        let found = discover::browse_at(target, window).unwrap_or_default();
+        self.unsaved(found)
+    }
+
+    fn unsaved(&self, found: Vec<Found>) -> Result<Vec<Found>> {
+        let saved: Vec<String> = self
+            .vault()
+            .list_hosts()?
+            .into_iter()
+            .map(|h| h.url)
+            .collect();
+        Ok(found
+            .into_iter()
+            .filter(|f| {
+                normalize_url(&f.url)
+                    .map(|u| !saved.contains(&u))
+                    .unwrap_or(false)
+            })
+            .collect())
     }
 
     /// Every host the keychain holds, boxes and edges alike.

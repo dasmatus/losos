@@ -31,7 +31,7 @@ export function GlassSlider({ className, value, min = 0, max = 100, onValueChang
       className={cn("group/slider relative flex h-10 w-full touch-none items-center select-none has-[input:disabled]:opacity-50", className)}
     >
       <div className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-[oklch(0.5_0.01_286/0.22)] dark:bg-[oklch(1_0_0/0.16)]">
-        <div className="absolute w-[calc(var(--glass-slider-share,0)*100%)] inset-y-0 left-0 rounded-full bg-[oklch(0.62_0.19_255)]" />
+        <div className="absolute w-[calc(var(--glass-slider-share,0)*100%)] inset-y-0 left-0 rounded-full bg-accent" />
       </div>
       <LiquidGlass
         data-slot="glass-slider-thumb"

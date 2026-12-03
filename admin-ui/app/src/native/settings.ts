@@ -7,10 +7,14 @@ import { useSyncExternalStore } from "react";
 export interface NativeSettings {
   /** The Liquid Glass slider, 0 (clear) to 100 (most blur). */
   glass: number;
+  /** The on-device override: false follows the system (Apple's Reduce
+   *  Transparency; Apple publishes no API for its Liquid Glass level), true
+   *  uses `glass`. */
+  glassOverride: boolean;
 }
 
 const KEY = "losos-app-settings";
-const DEFAULTS: NativeSettings = { glass: 50 };
+const DEFAULTS: NativeSettings = { glass: 50, glassOverride: false };
 const listeners = new Set<() => void>();
 
 function load(): NativeSettings {
@@ -18,7 +22,9 @@ function load(): NativeSettings {
     const raw = globalThis.localStorage?.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<NativeSettings>) : {};
     const glass = Number(parsed.glass);
-    return { glass: Number.isFinite(glass) ? clampGlass(glass) : DEFAULTS.glass };
+    // Before the override existed every saved level was one the person set.
+    const glassOverride = typeof parsed.glassOverride === "boolean" ? parsed.glassOverride : parsed.glass !== undefined;
+    return { glass: Number.isFinite(glass) ? clampGlass(glass) : DEFAULTS.glass, glassOverride };
   } catch {
     return { ...DEFAULTS };
   }
@@ -42,6 +48,17 @@ export function saveSettings(change: Partial<NativeSettings>): void {
     /* A webview with storage switched off keeps the value for this run. */
   }
   for (const listener of listeners) listener();
+}
+
+/** The level in force. Reduce Transparency on Apple means no blur at all,
+ *  whatever the slider says; following the system otherwise uses the
+ *  system default, 50. */
+export function glassLevel(
+  settings: NativeSettings,
+  system: { apple: boolean; reduceTransparency: boolean },
+): number {
+  if (system.apple && system.reduceTransparency) return 0;
+  return settings.glassOverride ? settings.glass : DEFAULTS.glass;
 }
 
 function subscribe(listener: () => void): () => void {
