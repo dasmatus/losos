@@ -364,7 +364,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             { id: "deleteSlide", label: t("paper.slide.delete"), danger: true, hidden: kind !== "slides", onSelect: () => run(deleteSlide(slide)) },
             { id: "pageSetup", label: t("paper.pageSetup"), hidden: kind !== "paper", onSelect: () => setSetup(true) },
             { id: "print", label: t("paper.print"), keys: ["Ctrl P"], onSelect: () => printPage() },
-            { id: "pack", label: t("paper.pack"), hidden: packedId !== undefined, onSelect: () => void packDocument() },
+            ...(packedId === undefined ? [{ id: "pack", label: t("paper.pack"), onSelect: () => void packDocument() }] : []),
           ],
         ],
       };
