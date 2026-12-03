@@ -96,5 +96,7 @@ pitfalls, [docs/map.md](docs/map.md) for the one-page map of the tree, and
 
 ## Licence
 
-AGPL-3.0-or-later. The repository is [REUSE](https://reuse.software)-compliant;
+AGPL-3.0-or-later, except for `admin-ui/design-system` (the `losos-ds`
+package), which is offered under AGPL-3.0-or-later or, at your choice,
+GPL-3.0-only. The repository is [REUSE](https://reuse.software)-compliant;
 see `REUSE.toml` and `LICENSES/`.
