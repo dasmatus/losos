@@ -180,7 +180,8 @@ struct InstallArgs {
     tang_edge: Option<String>,
     /// Install the box with no edge at all (losos.edgeless): no tunnel, no
     /// mesh cluster, and boxes find each other by mDNS on their own network.
-    /// The edgeless medium passes it for you. Never with --tang-edge.
+    /// The edgeless medium passes it for you. Never with --tang-edge. Here it
+    /// only keeps the automatic disk unlock off the edge's Tang key.
     #[arg(long, conflicts_with = "tang_edge")]
     edgeless: bool,
     /// Install for legacy BIOS (GRUB). Default: whatever firmware booted this
@@ -431,45 +432,39 @@ fn main() -> ExitCode {
     }
 }
 
-/// The unlock menu, on the splash's panel or as text. No answer (the
-/// seconds run out, or EOF) keeps the installer's own default: the TPM2
-/// where a chip is visible, else the keyfile.
-fn ask_unlock(
-    splash: Option<Splash>,
-    interactive: bool,
-    preset: &install_unlock::Preset,
-    edge: bool,
-) -> Option<install_unlock::Mode> {
-    let offered = install_unlock::offered(preset, edge);
-    let chip = tpm_present();
-    if let Some(splash) = splash {
-        let keys = install_unlock::keys(&offered);
-        let key = splash.key(Some(&keys), Some(FIRMWARE_MENU_TIMEOUT), |left| {
-            let secs = left.as_secs_f64().ceil() as u64;
-            splash.show(&install_unlock::menu(&offered, chip, secs));
-        });
-        return key.as_deref().and_then(|k| install_unlock::from_key(k, &offered));
+/// Keep a line in the install log (`/run/losos-install/output.log`) and on
+/// the tty2 log console, never on tty1, where the boot screen is: used for
+/// the disk unlock choice, which is not shown to the person installing.
+fn log_only(message: &str) {
+    install_report::keep_line(message);
+    if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
+        let _ = writeln!(tty, "{message}");
     }
-    if !interactive {
-        return None;
-    }
-    let deadline = Instant::now() + FIRMWARE_MENU_TIMEOUT;
-    loop {
-        println!("Choose how the installed disk is unlocked:");
-        for (i, mode) in offered.iter().enumerate() {
-            println!("  {}) {mode:?}", i + 1);
-        }
-        print!("Selection [automatic after {}s]: ", FIRMWARE_MENU_TIMEOUT.as_secs());
-        let _ = std::io::stdout().flush();
-        let left = deadline.saturating_duration_since(Instant::now());
-        match read_stdin_line(left) {
-            Ok(MenuInput::Line(line)) => match install_unlock::from_key(&line, &offered) {
-                Some(mode) => return Some(mode),
-                None => println!("Choose one of the numbers shown."),
-            },
-            _ => return None,
-        }
-    }
+}
+
+/// Whether the edge at `url` answers `GET /health` with 2xx inside 5 s, the
+/// probe lososd uses to decide that an edge is reachable
+/// (`io_backend::edge_answers`).
+fn edge_answers(url: &str) -> bool {
+    let Ok(base) = losos_ctl::installer::edge_base(url) else {
+        return false;
+    };
+    std::process::Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--output",
+            "/dev/null",
+            "--max-time",
+            "5",
+            "--max-redirs",
+            "0",
+        ])
+        .arg(format!("{base}/health"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|out| out.status.success())
 }
 
 /// The firmware menu on the splash's panel: the same three choices and the
@@ -725,8 +720,12 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    // How the disk is unlocked: a flag typed on the command line wins, then
-    // the medium's preset (the ISO Builder), then the screen asks.
+    // How the disk is unlocked, decided silently: a flag typed on the
+    // command line wins, then a fixed preset baked into the medium, then
+    // the installer decides by itself (the edge's Tang key when the
+    // medium's edge answers /health and the install is not edgeless,
+    // otherwise the TPM2, or the keyfile where no chip is visible). The
+    // choice goes to the install log and tty2 only.
     let mut want_tpm = args.tpm;
     let mut want_no_tpm = args.no_tpm;
     let mut want_tang = args.tang.clone();
@@ -741,24 +740,44 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
             Ok(p) => p,
             Err(e) => return install_failed(splash, &e),
         };
-        let edge = env("LOSOS_REGISTRAR_URL")
-            .is_some_and(|u| u.starts_with("http://") || u.starts_with("https://"));
-        let mode = match preset.fixed {
-            Some(mode) => Some(mode),
-            None => ask_unlock(splash, interactive, &preset, edge),
+        let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
+        let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
+        let (mode, why) = match preset.fixed {
+            Some(install_unlock::Mode::TangEdge) if args.edgeless => {
+                return install_failed(
+                    splash,
+                    "--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge",
+                );
+            }
+            Some(mode) => (Some(mode), "preset on this medium"),
+            None if args.edgeless => (
+                install_unlock::automatic(true, false),
+                "edgeless install, so never the edge",
+            ),
+            None => {
+                let answers = edge_named && edge_answers(&registrar);
+                (
+                    install_unlock::automatic(false, answers),
+                    if answers {
+                        "the edge answered /health"
+                    } else {
+                        "no edge answered"
+                    },
+                )
+            }
         };
         if let Some(mode) = mode {
-            match install_unlock::plan(mode, &preset, edge) {
+            match install_unlock::plan(mode, &preset, edge_named) {
                 Ok(plan) => {
                     want_tpm = plan.explicit_tpm == Some(true);
                     want_no_tpm = plan.explicit_tpm == Some(false);
                     want_tang = plan.tang;
                     want_tang_edge = plan.tang_edge.then(String::new);
-                    println!("losos-install: disk unlock: {mode:?}");
                 }
                 Err(e) => return install_failed(splash, &e),
             }
         }
+        log_only(&install_unlock::log_line(mode, why));
     }
     let explicit_tpm = match (want_tpm, want_no_tpm) {
         (true, _) => Some(true),

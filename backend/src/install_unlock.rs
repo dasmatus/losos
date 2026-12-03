@@ -8,17 +8,19 @@
 //! * **Tang**: the TPM2 AND a Tang server on the box's network (`--tang`);
 //! * **Tang + edge**: the TPM2 AND the box's own edge (`--tang-edge`).
 //!
-//! Two places choose. The ISO Builder bakes a preset into the medium
-//! (`LOSOS_UNLOCK`, and `LOSOS_UNLOCK_TANG` for a Tang server), and the
-//! installer's boot screen asks when the preset says `ask`. A fixed preset
-//! skips the screen. A flag typed on the command line outranks both, so a
-//! scripted install never waits for a key.
+//! Nobody is asked. A flag typed on the command line decides, then a fixed
+//! preset baked into the medium (`losos.installer.unlock`, passed as
+//! `LOSOS_UNLOCK`, and `LOSOS_UNLOCK_TANG` for a Tang server). With neither,
+//! the installer decides by itself ([`automatic`]): the edge's Tang key when
+//! the medium's edge answers `/health`, unless the install is edgeless
+//! (`--edgeless`), otherwise the TPM2, or the keyfile where no chip is
+//! visible. The choice is written to the install log only; there is no
+//! screen and no status line for it.
 //!
-//! This module is the pure half: parsing, validation, the screen's rows and
-//! the mapping to what the installer already takes. The key reading is the
+//! This module is the pure half: parsing, validation and the mapping to
+//! what the installer already takes. The probe and the logging are the
 //! installer's (`bin/losos-ctl.rs`).
 
-use crate::install_screen::Row;
 use crate::installer::{parse_tang, Tang};
 
 /// A way to unlock the disk.
@@ -45,16 +47,15 @@ impl Mode {
 /// What the medium was built with.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Preset {
-    /// A fixed way, which skips the screen. None: the screen asks.
+    /// A fixed way. None (`ask`): the installer decides by itself.
     pub fixed: Option<Mode>,
-    /// A Tang server `URL#THUMBPRINT`, offered on the screen or used when
-    /// the fixed way is Tang.
+    /// A Tang server `URL#THUMBPRINT`, used when the fixed way is Tang.
     pub tang: Option<Tang>,
 }
 
 /// Read the preset from the two environment values. Empty is unset; `ask`
-/// is the screen. Anything else that is not a way is refused, so a typo on
-/// the builder does not silently install with the default.
+/// leaves the choice to the installer. Anything else that is not a way is refused, so a typo
+/// does not silently install with the default.
 pub fn preset(unlock: Option<&str>, tang: Option<&str>) -> Result<Preset, String> {
     let unlock = unlock.map(str::trim).filter(|s| !s.is_empty());
     let tang = tang.map(str::trim).filter(|s| !s.is_empty());
@@ -112,66 +113,30 @@ pub fn plan(mode: Mode, preset: &Preset, edge: bool) -> Result<Plan, String> {
     })
 }
 
-/// The ways the screen offers, in key order 1, 2, … Tang only when the
-/// medium carries a server, and Tang + edge only when it names an edge.
-pub fn offered(preset: &Preset, edge: bool) -> Vec<Mode> {
-    let mut modes = vec![Mode::Tpm, Mode::Keyfile];
-    if preset.tang.is_some() {
-        modes.push(Mode::Tang);
-    }
-    if edge {
-        modes.push(Mode::TangEdge);
-    }
-    modes
-}
-
-/// The mode a pressed key picks among `offered`, or None.
-pub fn from_key(key: &str, offered: &[Mode]) -> Option<Mode> {
-    let n: usize = key.trim().parse().ok()?;
-    n.checked_sub(1).and_then(|i| offered.get(i)).copied()
-}
-
-/// The keys the screen accepts, as a string for the key reader.
-pub fn keys(offered: &[Mode]) -> String {
-    (1..=offered.len()).map(|n| n.to_string()).collect()
-}
-
-fn label(mode: Mode) -> (&'static str, &'static str) {
-    match mode {
-        Mode::Tpm => ("TPM", "the chip releases the key; recommended"),
-        Mode::Keyfile => (
-            "Keyfile",
-            "the key stays on the boot partition; anyone with the disk can open it",
-        ),
-        Mode::Tang => (
-            "TPM and Tang server",
-            "the chip AND your server on the network",
-        ),
-        Mode::TangEdge => (
-            "TPM and edge",
-            "the chip AND this box's edge, which can refuse a stolen box",
-        ),
+/// What the installer decides by itself when neither a flag nor a fixed
+/// preset chose: the edge's Tang key when an edge answered its `/health`
+/// probe and the install is not edgeless, otherwise nothing, which leaves
+/// the installer's own default (the TPM2 where a chip is visible, else the
+/// keyfile). Nobody is asked, and nothing about it goes on the screen.
+pub fn automatic(edgeless: bool, edge_answers: bool) -> Option<Mode> {
+    if edge_answers && !edgeless {
+        Some(Mode::TangEdge)
+    } else {
+        None
     }
 }
 
-/// The screen: the ways, which one is the default, and the seconds left.
-pub fn menu(offered: &[Mode], default_tpm: bool, seconds_left: u64) -> Vec<Row> {
-    let mut rows = vec![
-        Row::Head("Choose how the installed disk is unlocked".into()),
-        Row::Gap,
-    ];
-    for (i, mode) in offered.iter().enumerate() {
-        let (name, what) = label(*mode);
-        rows.push(Row::Strong(format!("{}   {name}", i + 1)));
-        rows.push(Row::Muted(format!("    {what}")));
-    }
-    rows.push(Row::Gap);
-    let default = if default_tpm { "TPM" } else { "Keyfile" };
-    rows.push(Row::Muted(format!(
-        "Press a number. {default} is used in {seconds_left} s, because the chip is{}.",
-        if default_tpm { " here" } else { " missing" }
-    )));
-    rows
+/// The line the install log keeps about the choice: `why` says where the
+/// choice came from.
+pub fn log_line(mode: Option<Mode>, why: &str) -> String {
+    let way = match mode {
+        Some(Mode::Tpm) => "TPM2",
+        Some(Mode::Keyfile) => "keyfile",
+        Some(Mode::Tang) => "TPM2 and a Tang server",
+        Some(Mode::TangEdge) => "TPM2 and the edge's Tang key",
+        None => "TPM2 where a chip is visible, else the keyfile",
+    };
+    format!("losos-install: disk unlock: {way} ({why})")
 }
 
 #[cfg(test)]
@@ -181,22 +146,29 @@ mod tests {
     const TANG: &str = "http://192.168.1.1:7500#0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
 
     #[test]
-    fn empty_and_ask_leave_the_screen_to_ask() {
+    fn empty_and_ask_leave_the_choice_to_the_installer() {
         assert_eq!(preset(None, None).unwrap(), Preset::default());
         assert_eq!(preset(Some(" "), Some("")).unwrap(), Preset::default());
         assert_eq!(preset(Some("ask"), None).unwrap().fixed, None);
     }
 
     #[test]
-    fn a_fixed_way_skips_the_screen_and_a_typo_is_refused() {
-        assert_eq!(preset(Some("keyfile"), None).unwrap().fixed, Some(Mode::Keyfile));
+    fn a_fixed_way_is_kept_and_a_typo_is_refused() {
+        assert_eq!(
+            preset(Some("keyfile"), None).unwrap().fixed,
+            Some(Mode::Keyfile)
+        );
         assert_eq!(preset(Some("TPM"), None).unwrap().fixed, Some(Mode::Tpm));
-        assert!(preset(Some("tmp"), None).unwrap_err().contains("expected ask"));
+        assert!(preset(Some("tmp"), None)
+            .unwrap_err()
+            .contains("expected ask"));
     }
 
     #[test]
     fn tang_needs_a_server_and_the_server_must_be_well_formed() {
-        assert!(preset(Some("tang"), None).unwrap_err().contains("LOSOS_UNLOCK_TANG"));
+        assert!(preset(Some("tang"), None)
+            .unwrap_err()
+            .contains("LOSOS_UNLOCK_TANG"));
         assert!(preset(None, Some("not a url")).is_err());
         assert!(preset(None, Some("ftp://x#abc")).is_err());
         let p = preset(Some("tang"), Some(TANG)).unwrap();
@@ -205,40 +177,23 @@ mod tests {
     }
 
     #[test]
-    fn the_screen_offers_tang_and_edge_only_when_the_medium_has_them() {
-        let none = Preset::default();
-        assert_eq!(offered(&none, false), vec![Mode::Tpm, Mode::Keyfile]);
-        let with = preset(None, Some(TANG)).unwrap();
-        assert_eq!(
-            offered(&with, true),
-            vec![Mode::Tpm, Mode::Keyfile, Mode::Tang, Mode::TangEdge]
-        );
-        assert_eq!(
-            offered(&none, true),
-            vec![Mode::Tpm, Mode::Keyfile, Mode::TangEdge]
-        );
-    }
-
-    #[test]
-    fn keys_pick_by_position_and_nothing_else_does() {
-        let o = vec![Mode::Tpm, Mode::Keyfile, Mode::TangEdge];
-        assert_eq!(from_key("1", &o), Some(Mode::Tpm));
-        assert_eq!(from_key("3", &o), Some(Mode::TangEdge));
-        assert_eq!(from_key("4", &o), None);
-        assert_eq!(from_key("0", &o), None);
-        assert_eq!(from_key("x", &o), None);
-        assert_eq!(keys(&o), "123");
-    }
-
-    #[test]
     fn each_way_maps_to_the_flags_the_installer_already_takes() {
         let p = preset(None, Some(TANG)).unwrap();
         assert_eq!(plan(Mode::Tpm, &p, false).unwrap().explicit_tpm, Some(true));
-        assert_eq!(plan(Mode::Keyfile, &p, false).unwrap().explicit_tpm, Some(false));
+        assert_eq!(
+            plan(Mode::Keyfile, &p, false).unwrap().explicit_tpm,
+            Some(false)
+        );
         let t = plan(Mode::Tang, &p, false).unwrap();
-        assert_eq!((t.explicit_tpm, t.tang.len(), t.tang_edge), (Some(true), 1, false));
+        assert_eq!(
+            (t.explicit_tpm, t.tang.len(), t.tang_edge),
+            (Some(true), 1, false)
+        );
         let e = plan(Mode::TangEdge, &p, true).unwrap();
-        assert_eq!((e.explicit_tpm, e.tang.len(), e.tang_edge), (Some(true), 0, true));
+        assert_eq!(
+            (e.explicit_tpm, e.tang.len(), e.tang_edge),
+            (Some(true), 0, true)
+        );
     }
 
     #[test]
@@ -249,11 +204,19 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_names_the_default_and_counts_down() {
-        let rows = menu(&[Mode::Tpm, Mode::Keyfile], true, 27);
-        let text = format!("{rows:?}");
-        assert!(text.contains("1   TPM") && text.contains("2   Keyfile"), "{text}");
-        assert!(text.contains("27 s"), "{text}");
-        assert!(format!("{:?}", menu(&[Mode::Keyfile], false, 5)).contains("missing"));
+    fn auto_takes_the_edge_only_when_it_answers_and_never_when_edgeless() {
+        assert_eq!(automatic(false, true), Some(Mode::TangEdge));
+        assert_eq!(automatic(false, false), None);
+        assert_eq!(automatic(true, true), None);
+        assert_eq!(automatic(true, false), None);
+    }
+
+    #[test]
+    fn the_log_line_names_the_way_and_why() {
+        assert_eq!(
+            log_line(Some(Mode::TangEdge), "the edge answered /health"),
+            "losos-install: disk unlock: TPM2 and the edge's Tang key (the edge answered /health)"
+        );
+        assert!(log_line(None, "no edge answered").contains("else the keyfile"));
     }
 }
