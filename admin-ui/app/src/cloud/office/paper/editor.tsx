@@ -20,13 +20,14 @@ import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { keymap } from "prosemirror-keymap";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
-import { EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import type { Node as PMNode } from "prosemirror-model";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, PlayIcon, PrinterIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,7 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, setCssVar } from "@/lib/utils";
 import { schema } from "@/mdx/schema";
 import { loadMdx, type Resolver } from "@/mdx/wasm";
 import { cloud, CloudError, contentUrl, joinPath, parentOf, upload, type Entry } from "../../api";
@@ -43,26 +44,55 @@ import type { Connection, Presence } from "../../collab/editor";
 import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
-import { hardBreak, insertBlock, markdownRules, splitItem, toggle, indent, outdent, applyMark, marks as M } from "./commands";
+import { postOfficeComment } from "./chat";
+import { contextSections } from "./context";
+import {
+  applyMark,
+  clearFormatting,
+  deleteSlide,
+  duplicateSlide,
+  hardBreak,
+  indent,
+  insertBlock,
+  insertSlideAfter,
+  marks as M,
+  markdownRules,
+  moveSlide,
+  outdent,
+  setStyle,
+  slideIndexAt,
+  slideLayoutAt,
+  splitItem,
+  toggle,
+  toggleList,
+  today,
+} from "./commands";
 import { Fields } from "./fields";
+import { FindBar } from "./find-bar";
+import { findPlugin } from "./find";
+import { SelectionBar } from "./selection-bar";
+import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
+import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
-import { Filmstrip, Presenter, slidesOf } from "./present";
+import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
 import { kindOf } from "./new";
-import { Ribbon } from "./ribbon";
-import { paperSync, syncKey } from "./sync";
+import { Ribbon, type RibbonTab } from "./ribbon";
+import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "../template.css";
+import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
 
 interface Comment {
   from: number;
+  id: string | null;
   text: string;
   author: string | null;
   date: string | null;
@@ -84,6 +114,7 @@ function commentsOf(state: EditorState): Comment[] {
     }
     const comment = {
       from: pos,
+      id: (mark.attrs["id"] as string | null) ?? null,
       text: String(mark.attrs["text"]),
       author: (mark.attrs["author"] as string | null) ?? null,
       date: (mark.attrs["date"] as string | null) ?? null,
@@ -94,6 +125,58 @@ function commentsOf(state: EditorState): Comment[] {
     return false;
   });
   return out;
+}
+
+/** The page positions of a mark with this id, so a chat link can find the
+ *  sentence even after other text has been edited around it. */
+function commentRange(doc: PMNode, id: string): { from: number; to: number } | null {
+  let from: number | null = null;
+  let to: number | null = null;
+  const type = schema.marks["comment"]!;
+  doc.descendants((node, pos) => {
+    const mark = type.isInSet(node.marks);
+    if (mark === undefined || mark.attrs["id"] !== id) return true;
+    if (from === null) from = pos;
+    to = pos + node.nodeSize;
+    return false;
+  });
+  return from === null || to === null ? null : { from, to };
+}
+
+/** Where `quote` is now, nearest the selection it came from. A comment is
+ *  posted before its mark is applied, so another edit can land in between. */
+function quoteRange(doc: PMNode, quote: string, near: number): { from: number; to: number } | null {
+  let best: { from: number; to: number } | null = null;
+  doc.descendants((node, pos) => {
+    if (!node.isText) return true;
+    const at = (node.text ?? "").indexOf(quote);
+    if (at < 0) return false;
+    const found = { from: pos + at, to: pos + at + quote.length };
+    if (best === null || Math.abs(found.from - near) < Math.abs(best.from - near)) best = found;
+    return false;
+  });
+  return best;
+}
+
+const commentTargetKey = new PluginKey<DecorationSet>("paper-comment-target");
+
+/** A short-lived highlight on the sentence a chat link opened. */
+function commentTargetPlugin() {
+  return new Plugin<DecorationSet>({
+    key: commentTargetKey,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (tr, set) => {
+        const range = tr.getMeta(commentTargetKey) as { from: number; to: number } | null | undefined;
+        if (range === undefined) return set.map(tr.mapping, tr.doc);
+        if (range === null) return DecorationSet.empty;
+        return DecorationSet.create(tr.doc, [Decoration.inline(range.from, range.to, { class: "paper-comment-target" })]);
+      },
+    },
+    props: {
+      decorations: (state) => commentTargetKey.getState(state) ?? DecorationSet.empty,
+    },
+  });
 }
 
 /** The page's header text, and its footer as text with null for each
@@ -147,9 +230,36 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [renaming, setRenaming] = React.useState(false);
   const [presenting, setPresenting] = React.useState<number | null>(null);
   const [pictureError, setPictureError] = React.useState<string | null>(null);
+  const [commentBusy, setCommentBusy] = React.useState(false);
+  const [commentError, setCommentError] = React.useState<string | null>(null);
+  const [findOpen, setFindOpen] = React.useState(false);
+  const [findTick, setFindTick] = React.useState(0);
+  const [findReplace, setFindReplace] = React.useState(false);
+  const [shortcuts, setShortcuts] = React.useState(false);
+  const [pageMenu, setPageMenu] = React.useState<{ x: number; y: number } | null>(null);
+  const [tab, setTab] = React.useState<RibbonTab>("home");
+  const [zoom, setZoom] = React.useState(1);
+  const [showFilmstrip, setShowFilmstrip] = React.useState(true);
+  const [showComments, setShowComments] = React.useState(true);
   const mountRef = React.useRef<HTMLDivElement>(null);
+  const deskRef = React.useRef<HTMLDivElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const history = React.useRef<{ undo: () => boolean; redo: () => boolean } | null>(null);
+  const commentTargetRef = React.useRef<string | null>(null);
+  const openFind = React.useRef<(replace?: boolean) => void>(() => {});
+  const openShortcuts = React.useRef<() => void>(() => {});
+
+  React.useEffect(() => {
+    openFind.current = (replace = false) => {
+      setFindReplace(replace);
+      setFindOpen(true);
+      setFindTick((n) => n + 1);
+    };
+    openShortcuts.current = () => setShortcuts(true);
+  }, []);
+  React.useEffect(() => {
+    setCssVar(deskRef.current, "--paper-zoom", String(zoom));
+  }, [zoom]);
 
   React.useEffect(() => {
     loadMdx().then(
@@ -192,6 +302,69 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const readOnlyRef = React.useRef(readOnly);
   readOnlyRef.current = readOnly;
 
+  // Right-click on the page: the same actions as the ribbon and the find
+  // bar, at the place the cursor or the selection already is. The shared
+  // context-menu handler leaves editable text alone, so this menu is opened
+  // from the ProseMirror view and drawn at the pointer (page-menu.tsx).
+  const menuSpec = () => {
+      if (readOnly || view === null || state === null) return null;
+      const { from, to, empty } = state.selection;
+      const selected = state.doc.textBetween(from, to, " ");
+      const run = (cmd: import("prosemirror-state").Command) =>
+        cmd(view.state, (tr) => view.dispatch(tr.setMeta(STEP, true)), view);
+      const clipboard = async (cut: boolean) => {
+        if (empty || navigator.clipboard === undefined) return;
+        try {
+          await navigator.clipboard.writeText(selected);
+        } catch {
+          return;
+        }
+        if (cut) view.dispatch(view.state.tr.delete(from, to).setMeta(STEP, true));
+        view.focus();
+      };
+      const slide = kind === "slides" ? Math.max(0, slideIndexAt(state)) : -1;
+      return {
+        label: t(kind === "slides" ? "paper.kind.slides" : "paper.kind.paper"),
+        sections: [
+          ...contextSections(state, view, t, run),
+          [
+            { id: "undo", label: t("office.tool.undo"), keys: ["Ctrl Z"], onSelect: () => history.current?.undo() },
+            { id: "redo", label: t("office.tool.redo"), keys: ["Ctrl Y"], onSelect: () => history.current?.redo() },
+          ],
+          [
+            { id: "cut", label: t("paper.menu.cut"), keys: ["Ctrl X"], hidden: empty, onSelect: () => void clipboard(true) },
+            { id: "copy", label: t("paper.menu.copy"), keys: ["Ctrl C"], hidden: empty, onSelect: () => void clipboard(false) },
+          ],
+          [
+            { id: "bold", label: t("office.tool.bold"), keys: ["Ctrl B"], onSelect: () => run(toggle("strong")) },
+            { id: "italic", label: t("office.tool.italic"), keys: ["Ctrl I"], onSelect: () => run(toggle("em")) },
+            { id: "underline", label: t("paper.underline"), keys: ["Ctrl U"], onSelect: () => run(toggle("underline")) },
+            { id: "highlight", label: t("office.md.highlight"), keys: ["Ctrl Shift H"], onSelect: () => run(toggle("highlight")) },
+            { id: "link", label: t("office.tool.link"), keys: ["Ctrl K"], onSelect: () => run(applyMark(M["link"]!.create({ href: "https://" }), "https://")) },
+            {
+              id: "comment",
+              label: t("paper.insert.comment"),
+              onSelect: () => run(applyMark(M["comment"]!.create({ text: t("paper.comment.new"), author: login ?? "", date: today() }), t("paper.comment.new"))),
+            },
+            { id: "clear", label: t("paper.format.clear"), keys: ["Ctrl Shift \\"], hidden: empty, onSelect: () => run(clearFormatting) },
+          ],
+          [
+            { id: "find", label: t("paper.find.title"), keys: ["Ctrl F"], onSelect: () => openFind.current() },
+            { id: "findReplace", label: t("paper.find.replaceTitle"), keys: ["Ctrl H"], onSelect: () => openFind.current(true) },
+            { id: "shortcuts", label: t("paper.shortcuts"), keys: ["Ctrl /"], onSelect: () => setShortcuts(true) },
+          ],
+          [
+            { id: "newSlide", label: t("office.tool.newSlide"), keys: ["Ctrl M"], hidden: kind !== "slides", onSelect: () => run(insertSlideAfter(slide)) },
+            { id: "duplicateSlide", label: t("paper.slide.duplicate"), keys: ["Ctrl Shift D"], hidden: kind !== "slides", onSelect: () => run(duplicateSlide(slide)) },
+            { id: "deleteSlide", label: t("paper.slide.delete"), danger: true, hidden: kind !== "slides", onSelect: () => run(deleteSlide(slide)) },
+            { id: "pageSetup", label: t("paper.pageSetup"), hidden: kind !== "paper", onSelect: () => setSetup(true) },
+            { id: "print", label: t("paper.print"), keys: ["Ctrl P"], onSelect: () => printPage() },
+          ],
+        ],
+      };
+  };
+  const shownMenu = pageMenu === null ? null : menuSpec();
+
   const resolver: Resolver = React.useMemo(
     () => ({ file: (target: string) => pictureUrl(folder, target), href: (path: string, sub: string) => (sub ? `${path}#${sub}` : path) }),
     [folder],
@@ -199,6 +372,15 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const labelsRef = React.useRef(t);
   labelsRef.current = t;
+
+  // A new link in the address bar is a new sentence to reveal.
+  React.useEffect(() => {
+    const reset = () => {
+      commentTargetRef.current = null;
+    };
+    window.addEventListener("hashchange", reset);
+    return () => window.removeEventListener("hashchange", reset);
+  }, []);
 
   // The page: ProseMirror over the shared text, for this file.
   React.useEffect(() => {
@@ -240,8 +422,21 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       schema,
       plugins: [
         ...sync.plugins,
+        findPlugin(),
         markdownRules(),
         keymap({
+          "Mod-f": () => {
+            openFind.current();
+            return true;
+          },
+          "Mod-h": () => {
+            openFind.current(true);
+            return true;
+          },
+          "Mod-/": () => {
+            openShortcuts.current();
+            return true;
+          },
           "Mod-z": undoKey,
           "Mod-y": redoKey,
           "Mod-Shift-z": redoKey,
@@ -251,6 +446,21 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           "Mod-e": toggle("code"),
           "Mod-Shift-x": toggle("strike"),
           "Mod-Shift-h": toggle("highlight"),
+          "Mod-Shift-\\": clearFormatting,
+          "Mod-Alt-1": setStyle(1),
+          "Mod-Alt-2": setStyle(2),
+          "Mod-Alt-3": setStyle(3),
+          "Mod-Alt-4": setStyle(4),
+          "Mod-0": setStyle(0),
+          "Mod-Shift-7": toggleList("numbers"),
+          "Mod-Shift-8": toggleList("bullets"),
+          "Mod-Shift-9": toggleList("tasks"),
+          "Mod-m": (state, dispatch, view) => (kind === "slides" ? insertSlideAfter(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
+          "Mod-Shift-d": (state, dispatch, view) => (kind === "slides" ? duplicateSlide(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
+          "Mod-Shift-Backspace": (state, dispatch, view) => (kind === "slides" ? deleteSlide(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
+          "Mod-Shift-Delete": (state, dispatch, view) => (kind === "slides" ? deleteSlide(Math.max(0, slideIndexAt(state)))(state, dispatch, view) : false),
+          "Mod-Shift-ArrowUp": (state, dispatch, view) => (kind === "slides" ? moveSlide(Math.max(0, slideIndexAt(state)), -1)(state, dispatch, view) : false),
+          "Mod-Shift-ArrowDown": (state, dispatch, view) => (kind === "slides" ? moveSlide(Math.max(0, slideIndexAt(state)), 1)(state, dispatch, view) : false),
           "Mod-k": applyMark(M["link"]!.create({ href: "https://" }), "https://"),
           "Mod-Enter": chainCommands(exitCode, insertBlock(schema.nodes["page_break"]!.create())),
           "Shift-Enter": hardBreak,
@@ -263,6 +473,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         gapCursor(),
         tableEditing(),
         tocPlugin(ctx),
+        commentTargetPlugin(),
       ],
     });
     const pm = new EditorView(host, {
@@ -272,6 +483,17 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       attributes: { class: "paper-text mdx-document", "aria-label": t("collab.label", { name: entry.name }), spellcheck: "true" },
       // The page never follows a link or opens what it shows.
       handleClickOn: (_v, _pos, _node, _nodePos, event) => (event.target as HTMLElement).closest("a") !== null,
+      handleDOMEvents: {
+        contextmenu: (_v, event) => {
+          if (readOnlyRef.current) return false;
+          const at = _v.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at !== null && (at.pos < _v.state.selection.from || at.pos > _v.state.selection.to))
+            _v.dispatch(_v.state.tr.setSelection(TextSelection.near(_v.state.doc.resolve(at.pos))));
+          setPageMenu({ x: event.clientX, y: event.clientY });
+          event.preventDefault();
+          return true;
+        },
+      },
       // `this`, not `pm`: the sync plugin reads the room's text in while
       // the view is still being made.
       dispatchTransaction(this: EditorView, tr) {
@@ -378,6 +600,83 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
+  const counts = React.useMemo(() => {
+    const text = state?.doc.textContent ?? "";
+    const trimmed = text.trim();
+    return { words: trimmed === "" ? 0 : trimmed.split(/\s+/).length, characters: text.length };
+  }, [state?.doc]);
+  const layout = state === null ? null : slideLayoutAt(state);
+
+  // The filmstrip manages whole slides; each command is a step of its own
+  // in the shared text, so one undo takes one slide action back.
+  const slideCommand = (index: number, command: SlideCommand) => {
+    if (view === null) return;
+    const run = (cmd: import("prosemirror-state").Command) =>
+      cmd(view.state, (tr) => view.dispatch(tr.setMeta(STEP, true)), view);
+    if (command === "new") run(insertSlideAfter(index));
+    else if (command === "duplicate") run(duplicateSlide(index));
+    else if (command === "delete") run(deleteSlide(index));
+    else if (command === "up") run(moveSlide(index, -1));
+    else run(moveSlide(index, 1));
+    view.focus();
+  };
+
+  // Only `.paper` offers the immediate chat comment on a text selection.
+  const selected = React.useMemo(() => {
+    if (state === null || kind !== "paper" || readOnly || state.selection.empty) return null;
+    const { from, to } = state.selection;
+    const quote = state.doc.textBetween(from, to, "\n").trim();
+    return quote === "" ? null : { from, to, quote };
+  }, [state, kind, readOnly]);
+
+  // A link from chat is `#comment-<mark id>`. Once that mark arrives from
+  // the shared text, reveal and highlight its sentence once.
+  React.useEffect(() => {
+    if (view === null || sync?.broken != null) return;
+    const found = /^#comment-([A-Za-z0-9_-]+)$/.exec(window.location.hash);
+    if (found === null) return;
+    const id = found[1]!;
+    if (commentTargetRef.current === id) return;
+    const range = commentRange(view.state.doc, id);
+    if (range === null) return;
+    commentTargetRef.current = id;
+    view.focus();
+    view.dispatch(
+      view.state.tr
+        .setSelection(TextSelection.create(view.state.doc, range.from, range.to))
+        .scrollIntoView()
+        .setMeta(commentTargetKey, range),
+    );
+  }, [view, state?.doc, sync?.broken]);
+
+  const commentOnSelection = async () => {
+    if (view === null || selected === null || commentBusy) return;
+    const { from, quote } = selected;
+    const author = me?.name ?? login ?? "";
+    const anchor = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    setCommentError(null);
+    setCommentBusy(true);
+    try {
+      // Post first: a mark in the file with no event in chat would be a
+      // comment whose link leads nowhere.
+      await postOfficeComment({ fileId: entry.id, anchor, quote, author });
+      const range = quoteRange(view.state.doc, quote, from) ?? selected;
+      const mark = schema.marks["comment"]!.create({
+        id: anchor,
+        text: quote,
+        author: author === "" ? null : author,
+        date: new Date().toISOString(),
+      });
+      view.focus();
+      view.dispatch(
+        view.state.tr.addMark(range.from, range.to, mark).setMeta(STEP, true).setMeta(commentTargetKey, range),
+      );
+    } catch (err) {
+      setCommentError(`${t("paper.comment.failed")}: ${explain(err)}`);
+    } finally {
+      setCommentBusy(false);
+    }
+  };
 
   const addPicture = async (file: File) => {
     setPictureError(null);
@@ -420,7 +719,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-paper-office={kind}>
       <header data-testid="office-bar" className="paper-chrome-bar flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <span className="max-sm:sr-only">{t("office.back")}</span>
         </Button>
         <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
@@ -449,13 +748,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         {meta !== null && <Faces people={people} me={meta.me.address} />}
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("paper.print")} onClick={printPage} data-action="print" />}>
-            <HugeiconsIcon icon={PrinterIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </TooltipTrigger>
           <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
         </Tooltip>
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">
-            <HugeiconsIcon icon={PlayIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.tool.present")}</span>
           </Button>
         )}
@@ -478,6 +777,19 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             }}
             onPicture={() => fileInput.current?.click()}
             onPageSetup={() => setSetup(true)}
+            onPrint={printPage}
+            onPresent={() => setPresenting(current)}
+            onFind={(replace) => openFind.current(replace)}
+            onShortcuts={() => setShortcuts(true)}
+            tab={tab}
+            onTab={setTab}
+            zoom={zoom}
+            onZoom={setZoom}
+            filmstrip={showFilmstrip}
+            onFilmstrip={setShowFilmstrip}
+            comments={showComments}
+            onComments={setShowComments}
+            layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
         </div>
@@ -495,6 +807,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           {pictureError}
         </div>
       )}
+      {commentError !== null && (
+        <div role="alert" className="paper-chrome-bar border-b border-hair bg-crit/10 px-3 py-2 text-[13px]">
+          {commentError}
+        </div>
+      )}
       <input
         ref={fileInput}
         type="file"
@@ -508,14 +825,33 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       />
 
       <main className="relative flex min-h-0 flex-1" aria-busy={!loaded}>
-        {kind === "slides" && (
+        {findOpen && (
+          <FindBar
+            view={view}
+            state={state}
+            focusTick={findTick}
+            replace={findReplace}
+            onReplaceToggle={setFindReplace}
+            onClose={() => setFindOpen(false)}
+          />
+        )}
+        <SelectionBar
+          view={view}
+          state={state}
+          me={login ?? ""}
+          name={entry.name}
+          path={entry.path}
+          readOnly={readOnly}
+          onComment={selected !== null ? () => void commentOnSelection() : undefined}
+        />
+        {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
           // min-h-0 the column grows with the slides and the shell clips them.
           <aside className="paper-chrome-bar flex h-full min-h-0 w-56 shrink-0 flex-col overflow-hidden border-r border-hair bg-surface max-md:hidden">
-            <Filmstrip slides={slides} current={current} onPick={goToSlide} />
+            <Filmstrip slides={slides} current={current} onPick={goToSlide} onCommand={slideCommand} onPresent={() => setPresenting(current)} />
           </aside>
         )}
-        <div className="paper-desk min-h-0 min-w-0 flex-1 overflow-auto" data-testid="paper-desk">
+        <div ref={deskRef} className="paper-desk min-h-0 min-w-0 flex-1 overflow-auto" data-testid="paper-desk">
           <div
             className={cn(
               "paper-page",
@@ -537,12 +873,12 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        {comments.length > 0 && (
+        {comments.length > 0 && showComments && (
           <aside className="paper-chrome-bar w-64 shrink-0 overflow-y-auto border-l border-hair bg-surface p-3 max-lg:hidden" data-testid="paper-comments">
             <h2 className="mb-2 text-[13px] font-medium">{t("paper.comments")}</h2>
             <ul className="flex flex-col gap-2">
               {comments.map((c, i) => (
-                <li key={`${c.from}-${i}`}>
+                <li key={c.id ?? `${c.from}-${i}`}>
                   <button
                     type="button"
                     className="w-full rounded-control border border-line p-2 text-left text-[13px] hover:bg-sunk"
@@ -571,6 +907,19 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         )}
       </main>
 
+      <footer className="paper-chrome-bar flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-hair bg-surface px-3 py-1 text-[12px] text-muted" data-testid="paper-status">
+        <span data-testid="paper-words">{t("paper.status.words", { count: counts.words })}</span>
+        <span data-testid="paper-characters">{t("paper.status.characters", { count: counts.characters })}</span>
+        <span data-testid="paper-pages">
+          {kind === "slides"
+            ? t("paper.status.slides", { count: slides.length })
+            : t("paper.status.pages", { count: 1 })}
+        </span>
+        <span className="ml-auto tabular-nums" data-testid="paper-status-zoom">
+          {Math.round(zoom * 100)}%
+        </span>
+      </footer>
+
       {presenting !== null && (
         <Presenter
           slides={slides}
@@ -583,6 +932,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       )}
 
       <PageSetupDialog open={setup} onOpenChange={setSetup} page={page} onApply={applyPage} />
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+      {pageMenu !== null && shownMenu !== null && (
+        <PageMenu at={pageMenu} label={shownMenu.label} sections={shownMenu.sections} onClose={() => setPageMenu(null)} />
+      )}
 
       <NameDialog
         open={renaming}

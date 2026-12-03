@@ -131,6 +131,24 @@ impl Paths {
     pub fn retired_cloud_key_file(&self) -> PathBuf {
         self.state_dir.join("cloud-key")
     }
+
+    /// The app store's aggregate (`/var/lib/losos/store/store.json` on a box).
+    /// The Nix/quadlet worker reads it and one file per installed item.
+    pub fn store_dir(&self) -> PathBuf {
+        self.state_dir.join("store")
+    }
+
+    pub fn store_file(&self) -> PathBuf {
+        self.store_dir().join("store.json")
+    }
+
+    /// The id comes from `store::validate_id` before it gets here, so it is
+    /// one safe file name and cannot step out of `store/installed/`.
+    pub fn store_installed_file(&self, id: &str) -> PathBuf {
+        self.store_dir()
+            .join("installed")
+            .join(format!("{id}.json"))
+    }
 }
 
 /// Distinguishes the temp files of concurrent writers within one process.
@@ -2301,6 +2319,49 @@ impl Losos for IoLosos {
 
     fn remove_app_data(&mut self, id: &str) -> anyhow::Result<()> {
         remove_if_present(&self.paths.app_data_file(id))
+    }
+
+    fn load_store(&mut self) -> anyhow::Result<crate::store::State> {
+        Ok(
+            read_if_present(self.paths.store_file(), "reading the store")?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
+        )
+    }
+
+    fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()> {
+        let bytes = serde_json::to_vec(state).context("encoding the store")?;
+        // Install values and share links are not public: 0600 in the
+        // daemon's 0700 state directory, from the moment of creation.
+        atomic_write_secret(&self.paths.store_file(), &bytes)
+    }
+
+    fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()> {
+        crate::store::validate_id(&record.id).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let bytes = serde_json::to_vec(record).context("encoding an installed item")?;
+        atomic_write_secret(&self.paths.store_installed_file(&record.id), &bytes)
+    }
+
+    fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
+        crate::store::validate_id(id).map_err(|e| anyhow::anyhow!("{e}"))?;
+        remove_if_present(&self.paths.store_installed_file(id))
+    }
+
+    fn store_fetch(
+        &mut self,
+        url: &str,
+        max_bytes: usize,
+        timeout_secs: u32,
+    ) -> anyhow::Result<String> {
+        // Belt and braces: the pure layer builds only allowlisted URLs, and
+        // curl gets the same check here so a future caller cannot turn this
+        // effect into an SSRF primitive.
+        crate::store::validate_fetch_url(url).map_err(|e| anyhow::anyhow!("{e}"))?;
+        curl_get_bounded(url, max_bytes, timeout_secs)
+    }
+
+    fn store_token(&mut self) -> anyhow::Result<String> {
+        Ok(hex(&random_bytes::<24>()?))
     }
 
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {

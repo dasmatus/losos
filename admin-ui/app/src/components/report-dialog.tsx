@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { ApiError, postReport, type ReportReason, type ReportTarget } from "@/lib/api";
 import { handbookHref } from "@/lib/handbook";
 import { useT } from "@/lib/i18n-react";
+import { SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* "Report" on a Chat message or a Mail message. It says, first, how to
  * reach the police or a hotline, because a picture of a child being abused
@@ -96,7 +97,7 @@ export function ReportDialogHost() {
             data-testid="report-handbook"
           >
             {t("report.child.where")}
-            <HugeiconsIcon icon={LinkSquare02Icon} className="size-3.5" aria-hidden />
+            <KeylineIcon icon={SquareArrowOutUpRight} className="size-3.5" aria-hidden />
           </a>
         </section>
         <section className="flex flex-col gap-2">

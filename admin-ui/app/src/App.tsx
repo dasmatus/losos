@@ -1,10 +1,11 @@
 import * as React from "react";
 import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Compass01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
+import { GitSession } from "@/git/session";
 import { MeshNotice } from "@/components/mesh-notice";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +61,7 @@ import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
 import { chatDocument } from "@/chat/document";
+import { Compass, Search } from "@keyline-icons/react";
 
 /* Screens load on demand.
  *
@@ -77,6 +79,8 @@ const PageEditorDock = React.lazy(() =>
 /* Documents (losos.office.folder) and the editor, on boxes that edit a
  * folder of documents. */
 const Office = React.lazy(() => import("@/screens/Office"));
+/* LosOS Sheets: the CSR grid/SQL page (src/screens/Sheets.tsx). */
+const Sheets = React.lazy(() => import("@/screens/Sheets"));
 const AppScreen = React.lazy(() => import("@/apps/screens").then((m) => ({ default: m.AppScreen })));
 const AppEditorScreen = React.lazy(() =>
   import("@/apps/screens").then((m) => ({ default: m.AppEditorScreen })),
@@ -144,7 +148,7 @@ function ScreenFallback() {
  * the URL cannot disagree about where a pane lives.
  *
  * House rules that hold everywhere below this line: no emoji (icons are
- * @hugeicons, Stroke Rounded, 1.5), no inline style attributes (the CSP
+ * Keyline Icons, stroke, 1.5), no inline style attributes (the CSP
  * refuses them), and nothing a user reads may name a container runtime — it
  * is "an app", and it "runs on this box" or "on the mesh". */
 
@@ -319,7 +323,7 @@ function Shell() {
     {
       id: "palette",
       label: t("menu.palette"),
-      icon: Search01Icon,
+      icon: Search,
       keys: ["Mod", "Shift", "P"],
       hidden: !searchable,
       onSelect: () => openPalette(),
@@ -395,7 +399,7 @@ function Shell() {
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
-  return (
+  const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
     <div
@@ -447,6 +451,7 @@ function Shell() {
             <Route path="/machines" element={<SettingsRoute pane="machines" />} />
             <Route path="/apps" element={<SettingsRoute pane="apps" />} />
             <Route path="/office" element={<Office hash={location.hash} />} />
+            <Route path="/sheets" element={<Sheets />} />
             <Route path="/apps/new" element={<AppEditorScreen />} />
             <Route path="/apps/:id" element={<AppScreen />} />
             <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
@@ -506,6 +511,9 @@ function Shell() {
     <Toaster />
     </>
   );
+  // LosOS Git's places and sign-in live in the shell sidebar, so its session
+  // has to wrap the sidebar as well as the screen.
+  return gitScreen ? <GitSession>{shell}</GitSession> : shell;
 }
 
 // ── Chrome ────────────────────────────────────────────────────────────────
@@ -529,7 +537,7 @@ function NotFound() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <HugeiconsIcon icon={Compass01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Compass} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle>{t("shell.notFound.title")}</EmptyTitle>
         <EmptyDescription>{t("shell.notFound.body")}</EmptyDescription>

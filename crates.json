@@ -41,6 +41,12 @@
       "why": "MDX and Markdown to sanitized HTML (backend/mdx/README.md), shared by LosOS Office and Notes and built for the browser through wasm-bindgen; `lint-wasm` lints the wasm32 build with the `wasm` feature."
     },
     {
+      "path": "backend/sheets-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Sheets' formula grammar, compiled natively into lososd and to wasm for the CSR page; its own workspace so the wasm build stays small."
+    },
+    {
       "path": "backend/plugins",
       "fmt": true,
       "fmtAll": true,
@@ -57,7 +63,7 @@
       "path": "edge/vercel",
       "fmt": true,
       "test": true,
-      "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix — Vercel builds it — but linted and tested with the other crates."
+      "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix \u2014 Vercel builds it \u2014 but linted and tested with the other crates."
     },
     {
       "path": "edge/contracts/solana",

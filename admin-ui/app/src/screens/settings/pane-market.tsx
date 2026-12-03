@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ShoppingBag02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -43,6 +43,7 @@ import { invoicePayDetail, rememberInvoice, UsdcWallet } from "./usdc-wallet";
 import { COIN_NAMES } from "./coin-pay";
 import { EarningsSection, HoldNote, lockedSuffix, StopSelling } from "./holds";
 import { AiModelsSection, LendSection, useLlm } from "./ai-models";
+import { ShoppingBag } from "@keyline-icons/react";
 
 /* Sharing this box's disk, and buying and selling what the mesh shares.
  *
@@ -224,7 +225,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
             <Empty className="border-0 p-5 md:p-8">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={ShoppingBag02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={ShoppingBag} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyDescription>{t("panes.market.shelfEmpty")}</EmptyDescription>
               </EmptyHeader>

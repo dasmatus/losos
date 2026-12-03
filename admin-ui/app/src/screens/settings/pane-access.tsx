@@ -1,9 +1,16 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { CheckmarkCircle02Icon, Copy01Icon, Key01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
 import {
   Dialog,
   DialogDescription,
@@ -31,6 +38,7 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import { copyText } from "@/screens/wizard/copy";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
 import { useAccess, type AccessData } from "./use-access";
+import { CircleCheck, Copy, Key } from "@keyline-icons/react";
 
 /* Tokens for `losos`, the terminal client (docs/terminal-access.md).
  *
@@ -170,7 +178,7 @@ function KeysSection({ keys }: { keys: AccessKey[] }) {
         <Empty className="bg-surface" data-testid="access-keys-empty">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Key01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Key} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("access.keys.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("access.keys.emptyBody")}</EmptyDescription>
@@ -511,7 +519,7 @@ function FieldRow({
 /* The one time the secret is on screen. */
 function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) {
   const t = useT();
-  const tokenRef = React.useRef<HTMLElement>(null);
+  const tokenRef = React.useRef<HTMLPreElement>(null);
   const command = `losos login ${pageOrigin()}`;
 
   const copy = async () => {
@@ -521,30 +529,32 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
 
   return (
     <Alert variant="ok" className="mb-3" data-testid="access-created">
-      <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={CircleCheck} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertTitle>{t("access.created.title")}</AlertTitle>
       <AlertDescription className="gap-2.5">
         <p>{t("access.created.once")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <code
-            ref={tokenRef}
-            data-testid="access-created-token"
-            className="numeric min-w-0 flex-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-[13px] break-all text-ink select-all"
-          >
+        <CodeBlock size="sm">
+          <CodeBlockHeader>
+            <CodeBlockActions>
+              <Button size="sm" variant="secondary" data-testid="access-created-token-copy" onClick={() => void copy()}>
+                <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                {t("access.created.copy")}
+              </Button>
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent ref={tokenRef} wrap data-testid="access-created-token">
             {token}
-          </code>
-          <Button size="sm" variant="secondary" onClick={() => void copy()}>
-            <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("access.created.copy")}
-          </Button>
-        </div>
+          </CodeBlockContent>
+        </CodeBlock>
         <p>{t("access.created.use")}</p>
-        <code
-          data-testid="access-created-command"
-          className="numeric rounded-control border border-line bg-surface px-2.5 py-1.5 text-[13px] break-all text-ink select-all"
-        >
-          {command}
-        </code>
+        <CodeBlock size="sm">
+          <CodeBlockHeader>
+            <CodeBlockActions>
+              <CodeBlockCopyButton value={command} className="size-5 [&_svg]:size-3.5" />
+            </CodeBlockActions>
+          </CodeBlockHeader>
+          <CodeBlockContent data-testid="access-created-command">{command}</CodeBlockContent>
+        </CodeBlock>
         <div className="flex justify-end">
           <Button size="sm" onClick={onDone}>
             {t("access.created.done")}

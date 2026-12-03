@@ -1,9 +1,10 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowRight01Icon, DashboardSquare01Icon, Folder01Icon, NoteIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { cn } from "@/lib/utils";
 import { baseName, isNote } from "./links";
 import { displayName, type Vault, type VaultNote } from "./vault";
+import { ArrowDown, ArrowRight, Folder as FolderIcon, LayoutDashboard, StickyNote } from "@keyline-icons/react";
 
 /* A vault's notes as folders, the way Obsidian's file explorer lists them:
  * folders first, then notes and canvases, by name. Only the folders on the
@@ -90,8 +91,8 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
               className="flex w-full items-center gap-1.5 rounded-control px-1.5 py-1 text-left text-[13px] text-muted hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
               data-tree-folder={f.path}
             >
-              <HugeiconsIcon icon={unfolded ? ArrowDown01Icon : ArrowRight01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <HugeiconsIcon icon={Folder01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={unfolded ? ArrowDown : ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={FolderIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <span className="min-w-0 truncate">{f.name}</span>
             </button>
             {unfolded && list(f, depth + 1)}
@@ -116,8 +117,8 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
               )}
               data-tree-note={n.path}
             >
-              <HugeiconsIcon
-                icon={isNote(n.path) ? NoteIcon : DashboardSquare01Icon}
+              <KeylineIcon
+                icon={isNote(n.path) ? StickyNote : LayoutDashboard}
                 size={14}
                 strokeWidth={1.5}
                 color="currentColor"

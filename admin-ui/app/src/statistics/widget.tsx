@@ -4,8 +4,8 @@
  * `StatisticsWidget` card and opens /manage/statistics. */
 
 import { Link } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SkeletonLine } from "@/components/ui/skeleton";
@@ -15,6 +15,7 @@ import { fmt } from "@/widgets/format";
 import { MinuteChart } from "./chart";
 import { lastHour } from "./types";
 import type { StatisticsState } from "./use-statistics";
+import { ArrowRight } from "@keyline-icons/react";
 
 /** A server error rate above this is worth a warning chip. */
 const WARN_RATE = 0.01;
@@ -97,7 +98,7 @@ export function StatisticsWidget({
           <span className="text-[13px] font-semibold tracking-tight">{t("statistics.title")}</span>
           <span className="flex items-center gap-1 text-[12.5px] text-muted group-hover:text-ink">
             {t("statistics.open")}
-            <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+            <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.8} aria-hidden="true" />
           </span>
         </span>
         <StatisticsSummary state={state} />

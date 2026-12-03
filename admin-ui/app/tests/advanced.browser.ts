@@ -450,6 +450,51 @@ await check('History shows the repository, the sync state and the commits, and S
   await page.close();
 });
 
+await check('History: Update now builds a newer version, and says so when there is nothing to install', async () => {
+  for (const took of [true, false]) {
+    const { page, errors, atLoad } = await open({ path: '/settings/history' });
+    const updates: string[] = [];
+    const statuses: string[] = [];
+    await page.route('**/api/status', (route) => {
+      statuses.push(route.request().method());
+      return json(route, 200, took ? { state: 'building', progress: 10, message: 'rebuild started', job: 'job-7' } : { state: 'idle', progress: 0, message: '' });
+    });
+    await page.route('**/api/config/update', (route) => {
+      updates.push(route.request().method());
+      const detail = took
+        ? 'Took dasmatus/losos main bbbbbbbbbb; the box is building it now.'
+        : 'This box has dasmatus/losos main a088a5cb03.';
+      return json(route, 200, {
+        ...CONFIG,
+        upstream: { ...CONFIG.upstream!, report: { state: 'ok', detail, syncedAt: '2026-10-08T10:00:00+02:00', remoteHead: (took ? 'b' : 'a').repeat(40) } },
+        job: took ? 'job-7' : null,
+      });
+    });
+    const button = main(page).getByTestId('history-update-now');
+    assert.equal(await button.innerText(), 'Update now');
+    await button.click();
+    assert.deepEqual(updates, ['POST']);
+    if (took) {
+      await main(page).getByText('the box is building it now.', { exact: false }).waitFor();
+      await page.getByText('Installing the update').first().waitFor();
+      assert.ok(statuses.length > 0, 'the rebuild is followed');
+    } else {
+      await page.getByText('Nothing to install now. The line above says why.').waitFor();
+    }
+    await noViolations(page, atLoad);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+await check('History: no Update now button on a box that does not follow a channel', async () => {
+  const off = { ...CONFIG, upstream: { ...CONFIG.upstream!, url: null, branch: null, report: { state: 'off', detail: 'This box does not follow a published branch.', syncedAt: null, remoteHead: null } } };
+  const { page, errors } = await open({ path: '/settings/history', config: off });
+  assert.equal(await main(page).getByTestId('history-update-now').count(), 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('History says when the box kept an edit instead of updating, and when an older daemon sends no upstream', async () => {
   const kept = { ...CONFIG, upstream: { ...CONFIG.upstream!, report: { state: 'kept', detail: 'Files other than overrides.nix and install-target.nix were changed.', syncedAt: '2026-10-08T03:05:00+02:00', remoteHead: 'd'.repeat(40) } } };
   let { page, errors } = await open({ path: '/settings/history', config: kept });

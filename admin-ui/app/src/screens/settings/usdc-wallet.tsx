@@ -2,6 +2,13 @@ import * as React from "react";
 import { base58 } from "@scure/base";
 import { createWalletClient, custom, type Address } from "viem";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
@@ -1173,9 +1180,14 @@ export function UsdcWallet({
               {otherMessage !== null && (
                 <>
                   <p className="text-[13px] text-muted">{t("panes.market.usdc.otherSign")}</p>
-                  <pre className="rounded-md bg-sunk p-2 font-mono text-[12px] whitespace-pre-wrap break-all select-all">
-                    {otherMessage}
-                  </pre>
+                  <CodeBlock size="sm">
+                    <CodeBlockHeader>
+                      <CodeBlockActions>
+                        <CodeBlockCopyButton value={otherMessage} className="size-5 [&_svg]:size-3.5" />
+                      </CodeBlockActions>
+                    </CodeBlockHeader>
+                    <CodeBlockContent wrap>{otherMessage}</CodeBlockContent>
+                  </CodeBlock>
                   <Input
                     aria-label={t("panes.market.usdc.otherSignature")}
                     placeholder={t("panes.market.usdc.otherSignature")}

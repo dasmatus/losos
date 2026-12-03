@@ -32,12 +32,13 @@
 //! is never chunked), behind the two traits below so the logic is tested
 //! without either server.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use serde_json::{json, Value};
 
 /// How long a token's owner is remembered. A token never changes owner, so
@@ -71,6 +72,31 @@ pub struct RepoRoom {
 pub struct Notice {
     pub text: String,
     pub html: String,
+}
+
+/// One tool call that an agent turn already finished. Only completed calls
+/// reach the chat: the wire field carries `{ id, name, arguments }`, and the
+/// absence of the field means there were none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AgentToolCall {
+    /// The model's id for the call, used as a trace's secondary text.
+    pub id: String,
+    /// The tool that was called.
+    pub name: String,
+    /// The arguments exactly as the model wrote them, shown as code.
+    pub arguments: String,
+}
+
+/// The replacement and traces of an edited agent message.
+pub struct ThinkingEdit<'a> {
+    /// The event the edit replaces.
+    pub event_id: &'a str,
+    /// The answer shown in the edited message.
+    pub text: &'a str,
+    /// The model's reasoning, when there is any.
+    pub thinking: &'a str,
+    /// Calls already finished in this turn.
+    pub tool_calls: &'a [AgentToolCall],
 }
 
 /// What a person is called in chat: their display name, or their name.
@@ -754,6 +780,222 @@ impl Chat {
         Ok(room)
     }
 
+    /// Make an encrypted, private room for a LosOS Office document, as its
+    /// owner. Everyone with access to the document is invited at creation,
+    /// along with LosOS Office's account, which posts the comment events.
+    pub fn office_room(
+        &self,
+        owner: &str,
+        name: &str,
+        topic: &str,
+        invite: &[String],
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let hs = &*inner.homeserver;
+        // The room is made by the document's owner, whose account may not
+        // exist yet on a box where no one has used chat before.
+        let local = owner
+            .strip_prefix('@')
+            .and_then(|id| id.split(':').next())
+            .unwrap_or(owner);
+        let owner_id = self.account(&token, local, local)?;
+        let bot = self.account(
+            &token,
+            crate::office_rooms::OFFICE_BOT,
+            crate::office_rooms::OFFICE_BOT_NAME,
+        )?;
+        let mut invited = vec![bot.clone()];
+        invited.extend(
+            invite
+                .iter()
+                .filter(|id| id.as_str() != owner_id.as_str())
+                .cloned(),
+        );
+        let made = hs.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/createRoom?user_id={}",
+                encode(&owner_id)
+            ),
+            &token,
+            Some(&json!({
+                "name": name,
+                "topic": topic,
+                "preset": "private_chat",
+                "visibility": "private",
+                "invite": invited,
+                "initial_state": [{
+                    "type": "m.room.encryption",
+                    "state_key": "",
+                    "content": { "algorithm": "m.megolm.v1.aes-sha2" },
+                }],
+            })),
+        )?;
+        let room = made
+            .body
+            .get("room_id")
+            .and_then(Value::as_str)
+            .filter(|_| made.status == 200)
+            .map(str::to_string);
+        let Some(room) = room else {
+            return Err(ChatError::Homeserver {
+                status: made.status,
+                errcode: made.errcode(),
+            });
+        };
+        let joined = hs.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/join?user_id={}",
+                encode(&room),
+                encode(&bot)
+            ),
+            &token,
+            Some(&json!({})),
+        )?;
+        if joined.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: joined.status,
+                errcode: joined.errcode(),
+            });
+        }
+        Ok(room)
+    }
+
+    /// Invite or remove a member of a document's room as access to the
+    /// document is granted or revoked. `as_user` is the room's creator, the
+    /// document's owner, whose power level allows both.
+    pub fn office_member(
+        &self,
+        room: &str,
+        as_user: &str,
+        member: &str,
+        remove: bool,
+    ) -> Result<(), ChatError> {
+        if member == as_user {
+            return Ok(());
+        }
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let (action, body) = if remove {
+            (
+                "kick",
+                json!({ "user_id": member, "reason": "No longer has access to the document." }),
+            )
+        } else {
+            ("invite", json!({ "user_id": member }))
+        };
+        let answer = inner.homeserver.call(
+            "POST",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/{action}?user_id={}",
+                encode(room),
+                encode(as_user)
+            ),
+            &token,
+            Some(&body),
+        )?;
+        // An already-invited or already-kicked member needs no second action.
+        if answer.status == 200 || answer.errcode() == "M_FORBIDDEN" {
+            return Ok(());
+        }
+        Err(ChatError::Homeserver {
+            status: answer.status,
+            errcode: answer.errcode(),
+        })
+    }
+
+    /// The people invited to or joined in a document's room, as Matrix IDs.
+    /// A sync compares this with who has access to the document now.
+    pub fn office_members(&self, room: &str, as_user: &str) -> Result<BTreeSet<String>, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let answer = inner.homeserver.call(
+            "GET",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/members?user_id={}",
+                encode(room),
+                encode(as_user)
+            ),
+            &token,
+            None,
+        )?;
+        if answer.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: answer.status,
+                errcode: answer.errcode(),
+            });
+        }
+        let mut out = BTreeSet::new();
+        if let Some(chunk) = answer.body.get("chunk").and_then(Value::as_array) {
+            for event in chunk {
+                let content = event.get("content").and_then(Value::as_object);
+                let member = event.get("state_key").and_then(Value::as_str);
+                let inside = content
+                    .and_then(|c| c.get("membership"))
+                    .and_then(Value::as_str)
+                    .is_some_and(|m| m == "join" || m == "invite");
+                if inside {
+                    if let Some(member) = member {
+                        out.insert(member.to_string());
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Post a custom document event as LosOS Office's account.
+    pub fn office_event(
+        &self,
+        room: &str,
+        event_type: &str,
+        content: &Value,
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let token = inner.as_token()?;
+        let bot = self.account(
+            &token,
+            crate::office_rooms::OFFICE_BOT,
+            crate::office_rooms::OFFICE_BOT_NAME,
+        )?;
+        let txn = format!(
+            "office-{}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let sent = inner.homeserver.call(
+            "PUT",
+            &format!(
+                "/_matrix/client/v3/rooms/{}/send/{}/{}?user_id={}",
+                encode(room),
+                encode(event_type),
+                encode(&txn),
+                encode(&bot)
+            ),
+            &token,
+            Some(content),
+        )?;
+        if sent.status != 200 {
+            return Err(ChatError::Homeserver {
+                status: sent.status,
+                errcode: sent.errcode(),
+            });
+        }
+        sent.body
+            .get("event_id")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| ChatError::Homeserver {
+                status: sent.status,
+                errcode: "the homeserver answered without an event id".into(),
+            })
+    }
+
     /// Join the account of `agent_localpart` to `room`: an invited
     /// assistant joins the chat that invited it, so a direct chat made in
     /// the picker needs no second step. The application service's token
@@ -914,9 +1156,10 @@ impl Chat {
     }
 
     /// Post an agent message carrying a **thinking trace**: the answer in
-    /// `body`, the model's reasoning in `org.losos.thinking`, rendered by
-    /// the chat as a collapsible trace distinct from the final answer.
-    /// `m.notice`, same as [`Self::agent_message`]; keyless; nothing extra.
+    /// `body`, the model's reasoning in `org.losos.thinking`, and any
+    /// completed calls in `org.losos.tool_calls`. Both are rendered by the
+    /// chat as collapsible traces distinct from the final answer. `m.notice`,
+    /// same as [`Self::agent_message`]; keyless; nothing extra.
     pub fn agent_message_thinking(
         &self,
         room: &str,
@@ -924,6 +1167,7 @@ impl Chat {
         display: &str,
         text: &str,
         thinking: &str,
+        tool_calls: &[AgentToolCall],
     ) -> Result<String, ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
@@ -943,6 +1187,9 @@ impl Chat {
         });
         if !thinking.trim().is_empty() {
             content["org.losos.thinking"] = json!(thinking);
+        }
+        if !tool_calls.is_empty() {
+            content["org.losos.tool_calls"] = json!(tool_calls);
         }
         let sent = inner.homeserver.call(
             "PUT",
@@ -972,17 +1219,22 @@ impl Chat {
     }
 
     /// [`Self::agent_edit`] that also carries a **thinking trace** in
-    /// `org.losos.thinking` (both top-level and inside `m.new_content`),
-    /// preserving the single edited status line; empty thinking omits it.
+    /// `org.losos.thinking` and completed calls in `org.losos.tool_calls`
+    /// (both top-level and inside `m.new_content`), preserving the single
+    /// edited status line; empty traces omit their fields.
     pub fn agent_edit_thinking(
         &self,
         room: &str,
         agent_localpart: &str,
         display: &str,
-        event_id: &str,
-        text: &str,
-        thinking: &str,
+        edit: ThinkingEdit<'_>,
     ) -> Result<(), ChatError> {
+        let ThinkingEdit {
+            event_id,
+            text,
+            thinking,
+            tool_calls,
+        } = edit;
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let agent = self.account(&token, agent_localpart, display)?;
@@ -1005,6 +1257,13 @@ impl Chat {
         if !thinking.trim().is_empty() {
             new_content["org.losos.thinking"] = json!(thinking);
             top["org.losos.thinking"] = json!(thinking);
+        }
+        if !tool_calls.is_empty() {
+            let calls = json!(tool_calls);
+            new_content["org.losos.tool_calls"] = calls.clone();
+            top["org.losos.tool_calls"] = calls;
+        }
+        if !thinking.trim().is_empty() || !tool_calls.is_empty() {
             top["m.new_content"] = new_content;
         }
         let sent = inner.homeserver.call(
@@ -1729,6 +1988,109 @@ mod tests {
             sent["body"]["m.relates_to"],
             json!({ "rel_type": "m.replace", "event_id": "$line" })
         );
+    }
+
+    #[test]
+    fn an_agent_message_carries_completed_tool_calls() {
+        let r = rig();
+        let calls = vec![AgentToolCall {
+            id: "call-1".into(),
+            name: "search_cloud".into(),
+            arguments: r#"{"path":"Documents/Holiday","query":"ferry"}"#.into(),
+        }];
+        r.chat
+            .agent_message_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                "answer",
+                "looked it up",
+                &calls,
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("a notice");
+        assert_eq!(sent["body"]["body"], "answer");
+        assert_eq!(sent["body"]["org.losos.thinking"], "looked it up");
+        assert_eq!(
+            sent["body"]["org.losos.tool_calls"],
+            json!([{
+                "id": "call-1",
+                "name": "search_cloud",
+                "arguments": r#"{"path":"Documents/Holiday","query":"ferry"}"#
+            }])
+        );
+    }
+
+    #[test]
+    fn an_agent_edit_carries_completed_tool_calls_in_both_contents() {
+        let r = rig();
+        let calls = vec![AgentToolCall {
+            id: "call-2".into(),
+            name: "read_room".into(),
+            arguments: r#"{"room":"Holiday","message":"$q"}"#.into(),
+        }];
+        r.chat
+            .agent_edit_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                ThinkingEdit {
+                    event_id: "$line",
+                    text: "answer",
+                    thinking: "looked it up",
+                    tool_calls: &calls,
+                },
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("an edit");
+        let expected = json!([{
+            "id": "call-2",
+            "name": "read_room",
+            "arguments": r#"{"room":"Holiday","message":"$q"}"#
+        }]);
+        assert_eq!(sent["body"]["org.losos.tool_calls"], expected);
+        assert_eq!(
+            sent["body"]["m.new_content"]["org.losos.tool_calls"],
+            expected
+        );
+        assert_eq!(sent["body"]["body"], "* answer");
+        assert_eq!(sent["body"]["m.new_content"]["body"], "answer");
+    }
+
+    #[test]
+    fn no_tool_calls_leave_the_field_off_the_wire() {
+        let r = rig();
+        r.chat
+            .agent_message_thinking(
+                "!room1:mattbox.local",
+                "tag-losos-tag",
+                "LosOS Tag",
+                "answer",
+                "",
+                &[],
+            )
+            .unwrap();
+        let s = r.hs.state.lock().unwrap();
+        let sent = s
+            .events
+            .iter()
+            .find(|(k, _)| k.starts_with("sent"))
+            .map(|(_, v)| v)
+            .expect("a notice");
+        assert!(sent["body"].get("org.losos.tool_calls").is_none());
+        assert!(sent["body"].get("org.losos.thinking").is_none());
     }
 
     #[test]

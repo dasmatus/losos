@@ -1,14 +1,7 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Cancel01Icon,
-  Download01Icon,
-  Image01Icon,
-  InformationCircleIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -34,6 +27,7 @@ import {
 import { explain } from "./dialogs";
 import { formatBytes, formatFull, formatMonth } from "./format";
 import { useRevision } from "./store";
+import { ArrowLeft, ArrowRight, Download, Image, Info, X } from "@keyline-icons/react";
 
 type By = "date" | "person" | "camera" | "place";
 const BY: readonly By[] = ["date", "person", "camera", "place"];
@@ -135,7 +129,7 @@ export function PhotosView() {
     <div className="flex flex-wrap items-center gap-3">
       {person !== undefined || personId !== null ? (
         <Button variant="ghost" size="sm" className="-ml-2" onClick={() => set("person", null)}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("cloud.photos.allPhotos")}
         </Button>
       ) : (
@@ -176,7 +170,7 @@ export function PhotosView() {
         <Empty className="min-h-72">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Image01Icon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Image} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("cloud.photos.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("cloud.photos.emptyBody")}</EmptyDescription>
@@ -416,7 +410,7 @@ function Viewer({
     return () => ctl.abort();
   }, [id, etag, info]);
 
-  const icon = (glyph: typeof Cancel01Icon) => <HugeiconsIcon icon={glyph} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
+  const icon = (glyph: typeof X) => <KeylineIcon icon={glyph} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 
   return (
     <Dialog
@@ -446,13 +440,13 @@ function Viewer({
               onClick={() => setInfo((v) => !v)}
               data-photo-info
             >
-              {icon(InformationCircleIcon)}
+              {icon(Info)}
             </Button>
             <Button size="icon-sm" variant="ghost" aria-label={t("cloud.download")} title={t("cloud.download")} onClick={() => (window.location.href = contentUrl(photo.path, true))}>
-              {icon(Download01Icon)}
+              {icon(Download)}
             </Button>
             <Button size="icon-sm" variant="ghost" aria-label={t("cloud.close")} title={t("cloud.close")} onClick={() => onIndexChange(null)}>
-              {icon(Cancel01Icon)}
+              {icon(X)}
             </Button>
           </div>
           <div className={cn("grid", info && "md:grid-cols-[minmax(0,1fr)_20rem]")}>
@@ -477,7 +471,7 @@ function Viewer({
                 disabled={index === 0}
                 onClick={() => go(-1)}
               >
-                {icon(ArrowLeft01Icon)}
+                {icon(ArrowLeft)}
               </Button>
               <Button
                 size="icon"
@@ -487,7 +481,7 @@ function Viewer({
                 disabled={index === photos.length - 1}
                 onClick={() => go(1)}
               >
-                {icon(ArrowRight01Icon)}
+                {icon(ArrowRight)}
               </Button>
             </div>
             {info && <DetailsPanel photo={photo} details={details} people={people} />}

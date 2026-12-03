@@ -95,13 +95,15 @@ Platte öffnen; `--tpm`, `--tang-edge` und jedes andere getippte Flag
 
 ## Wie die Boxen im Schritt bleiben
 
-Das Einschalten (`modules/autoprovision.nix`):
+Mit gesetztem `mirror` ist diese Synchronisation standardmäßig an; die
+ausdrückliche Zeile `enable` unten kann weggelassen werden
+(`modules/autoprovision.nix`):
 
 ```nix
 losos = {
   autoprovision = {
-    enable = true;
-    mirror = "https://git.home.example/mesh-config.git";
+    # enable = true;  # bereits Vorgabe, sobald mirror gesetzt ist
+    mirror = "<die Git-URL, die das Mesh ohne Abfrage erreicht>";
     # box = "mattbox";  # defaults to losos.hostName
   };
 };
@@ -144,6 +146,7 @@ schreiben können:
   einer Maschine kommen nie aus einem `boxes/`-Eintrag zurück.
 
 Ein Spiegel zu veröffentlichen, der für Fremde öffentlich ist, ist genau so
-bewusst wie Speicher verleihen: `losos.autoprovision.enable` ist
-standardmäßig aus, und die Konfiguration des Mesh zu nehmen bedeutet, das
-zu laufen, was das Mesh committet.
+bewusst wie Speicher verleihen: `losos.autoprovision.enable` ist standardmäßig
+an, sobald `losos.autoprovision.mirror` konfiguriert ist, und sonst aus; die
+Konfiguration des Mesh zu nehmen bedeutet, das zu laufen, was das Mesh
+committet.

@@ -1055,6 +1055,117 @@ in
       '';
     };
 
+    # The app store: lososd writes one record per install under `stateDir`,
+    # modules/quadlets.nix turns each MCP and each Docker Hub service into
+    # its own rootless Podman quadlet. The records are untrusted input: the
+    # sync script revalidates every field and refuses one that could give a
+    # container a capability, a root uid, a host path or a cluster token.
+    store.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Let the owner install MCP servers and Docker Hub services from the
+        LosOS store. Each install becomes its own rootless Podman quadlet,
+        run as `notshared` with the same hardening an installed app gets.
+        The sync is driven by lososd and by a systemd path unit that watches
+        the state directory, so no shell on the box is needed.
+      '';
+    };
+
+    store.stateDir = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/lib/losos/store";
+      description = ''
+        Where lososd keeps store state: `store.json` (`installed` and
+        `shares`) and one `installed/<id>.json` per install. The sync script
+        reads these records; it never writes the ones lososd owns. Only
+        root-owned, non-world-writable records are honoured.
+      '';
+    };
+
+    store.quadletDir = lib.mkOption {
+      type = lib.types.str;
+      default = "/etc/containers/systemd/losos-store";
+      description = ''
+        Where the generated `.container` files live, one per installed MCP
+        or service. Quadlet reads the directory at every daemon-reload; the
+        sync script reloads after writing, then starts each unit on its own.
+      '';
+    };
+
+    store.dataDir = lib.mkOption {
+      type = lib.types.str;
+      default = "/home/notshared/data/store";
+      description = ''
+        Root of the writable volumes of store containers: one
+        `<id>/` folder per install, owned by `notshared`, inside that
+        account's persisted data domain. No container gets a mount outside
+        it.
+      '';
+    };
+
+    store.allowedRegistries = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "docker.io"
+        "ghcr.io"
+        "quay.io"
+        "localhost"
+      ];
+      description = ''
+        The only OCI registries store images may come from. An image ref
+        without a host is taken as `docker.io/library`; anything else is
+        refused. Runtime images for npm, pip and cargo installs come from
+        these registries too.
+      '';
+    };
+
+    store.mcpPorts.from = lib.mkOption {
+      type = lib.types.port;
+      default = 30100;
+      description = ''
+        First port of the loopback range an HTTP MCP server may listen on.
+        Outside `losos.apps.ports` (the LAN range Traefik holds) and refused
+        from the LAN by the firewall; no port is opened here.
+      '';
+    };
+
+    store.mcpPorts.to = lib.mkOption {
+      type = lib.types.port;
+      default = 30199;
+      description = "Last port of the range in `losos.store.mcpPorts.from`.";
+    };
+
+    store.mcpRuntimes.npm = lib.mkOption {
+      type = lib.types.str;
+      default = "docker.io/node:22-alpine";
+      description = ''
+        Allowlisted OCI image that runs an npm MCP server. The package named
+        by `installRef` is executed from it with `npm exec`, cached under the
+        install's folder in `losos.store.dataDir`.
+      '';
+    };
+
+    store.mcpRuntimes.pip = lib.mkOption {
+      type = lib.types.str;
+      default = "docker.io/python:3.13-alpine";
+      description = ''
+        Allowlisted OCI image that runs a pip MCP server. The package is
+        installed into the install's data folder with `pip --user` before it
+        is run.
+      '';
+    };
+
+    store.mcpRuntimes.cargo = lib.mkOption {
+      type = lib.types.str;
+      default = "docker.io/rust:1-alpine";
+      description = ''
+        Allowlisted OCI image that builds and runs a cargo MCP server. The
+        crate named by `installRef` is installed into the install's data
+        folder with `cargo install`, and the container runs as `notshared`.
+      '';
+    };
+
     cluster.idleLoadThreshold = lib.mkOption {
       type = lib.types.float;
       default = 0.25;
@@ -1564,6 +1675,17 @@ in
       '';
     };
 
+    # ── LosOS Sheets (modules/sheets.nix) ──────────────────────────────
+    sheets.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
+        behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
+        files under /var/lib/losos-sheets and travel as .sheets archives.
+      '';
+    };
+
     startupSound.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -1979,14 +2101,15 @@ in
     # --mirror URL`).
     autoprovision.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = config.losos.autoprovision.mirror != null;
+      defaultText = lib.literalExpression "config.losos.autoprovision.mirror != null";
       description = ''
         Keep this box's modified configuration (modules/overrides.nix, the
         one file lososd writes for its owner) in step with the mesh's mirror
         repository, so every box of the local mesh runs the same settings.
         Take the mirror's text after the gates every Apply goes through, and
         push this box's text when it is newer; on a clash, the newest push
-        wins. Needs losos.autoprovision.mirror.
+        wins. Needs losos.autoprovision.mirror; on by default once it is set.
       '';
     };
     autoprovision.mirror = lib.mkOption {
@@ -4662,6 +4785,39 @@ in
   # The shared user's apps (mail, Mesh CI, the hosted knowledge bases) exist
   # only while the box's storage counts as shared: sharing on AND the box in a mesh. Sharing switched on
   # without a mesh to share with is not enough. Read-only.
+  # The seam modules/apps.nix hands to modules/quadlets.nix: the SAME
+  # compose-to-quadlet jq generator and the SAME rootless [Service] stub the
+  # installed apps use, so a store service and an app service cannot drift
+  # apart in how they are hardened. Internal: nothing outside the modules
+  # chooses these paths.
+  options.lososInternal.apps = {
+    quadletGenerator = lib.mkOption {
+      type = lib.types.path;
+      internal = true;
+      description = "The jq filter that turns one shaped Compose service into a .container file.";
+    };
+    quadletService = lib.mkOption {
+      type = lib.types.path;
+      internal = true;
+      description = "The [Service] lines for Podman rootless as `notshared`, appended to every generated .container file.";
+    };
+    traefikDir = lib.mkOption {
+      type = lib.types.str;
+      internal = true;
+      description = "Traefik's file-provider directory, where store services get their LAN-only routes.";
+    };
+  };
+
+  # The store sync job, exposed as an internal option so the test can build
+  # and run the exact script the appliance uses without booting a VM.
+  options.lososInternal.store = {
+    syncScript = lib.mkOption {
+      type = lib.types.path;
+      internal = true;
+      description = "The script lososd triggers (and the path unit watches) to regenerate store quadlets from the records.";
+    };
+  };
+
   options.lososInternal.sharedSide = lib.mkOption {
     type = lib.types.bool;
     internal = true;

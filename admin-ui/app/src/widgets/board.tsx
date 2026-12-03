@@ -12,8 +12,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { DashboardSquare01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -37,6 +37,7 @@ import { startWhenIdle } from "@/lib/defer";
 import { startUptimeProbe } from "./metrics";
 import { WidgetTile } from "./tile";
 import "./widgets.css";
+import { LayoutDashboard, Plus } from "@keyline-icons/react";
 
 /* The gallery, and the editor inside it, only matter once the owner presses
  * "Add a widget". They are fetched then, not with the board. */
@@ -87,8 +88,8 @@ export function WidgetBoard({ className, heading }: WidgetBoardProps) {
           </span>
           <div className="flex-1" />
           <Button variant="secondary" size="sm" onClick={openGallery}>
-            <HugeiconsIcon
-              icon={PlusSignIcon}
+            <KeylineIcon
+              icon={Plus}
               size={15}
               strokeWidth={1.5}
               color="currentColor"
@@ -131,8 +132,8 @@ function EmptyBoard({ onAdd }: { onAdd: () => void }) {
     <Empty className="items-start text-left">
       <EmptyHeader className="items-start text-left">
         <EmptyMedia variant="icon">
-          <HugeiconsIcon
-            icon={DashboardSquare01Icon}
+          <KeylineIcon
+            icon={LayoutDashboard}
             strokeWidth={1.5}
             color="currentColor"
             aria-hidden="true"
@@ -143,8 +144,8 @@ function EmptyBoard({ onAdd }: { onAdd: () => void }) {
       </EmptyHeader>
       <EmptyContent className="items-start">
         <Button onClick={onAdd}>
-          <HugeiconsIcon
-            icon={PlusSignIcon}
+          <KeylineIcon
+            icon={Plus}
             size={16}
             strokeWidth={1.5}
             color="currentColor"

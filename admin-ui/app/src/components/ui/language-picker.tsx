@@ -1,8 +1,9 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { LanguageCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { isLocale, LOCALE_NAMES, LOCALES } from "@/lib/i18n";
 import { useLocaleChoice, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { Language } from "@keyline-icons/react";
 
 /* The language picker: Browser language (the default), then each language
  * named in itself. A native <select> rather than a custom menu — it is the one
@@ -21,8 +22,8 @@ export function LanguagePicker({ className }: { className?: string }) {
       )}
       title={t("ui.language.label")}
     >
-      <HugeiconsIcon
-        icon={LanguageCircleIcon}
+      <KeylineIcon
+        icon={Language}
         size={16}
         strokeWidth={1.5}
         color="currentColor"

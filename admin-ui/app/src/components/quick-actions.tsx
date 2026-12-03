@@ -2,8 +2,8 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@base-ui/react/menu";
 import { Toolbar } from "@base-ui/react/toolbar";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { AiMagicIcon, ArrowDown01Icon, ArrowLeft01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { AskAiDialog, useAssistant, type AskContext } from "@/components/ask-ai";
 import { Button } from "@/components/ui/button";
 import { popupMotion } from "@/components/ui/motion";
@@ -25,6 +25,7 @@ import {
   type QuickSuggestion,
 } from "@/lib/quick-actions";
 import { cn } from "@/lib/utils";
+import { ArrowDown, ArrowLeft, Check, WandSparkles } from "@keyline-icons/react";
 
 /* The bar that floats over a selection, as in Notion and Linear: pick words
  * in a document or a note, or cards in a diagram, and what can be done to
@@ -243,7 +244,7 @@ export function QuickActions({ anchor, label, sections, ask, onReturn, onDismiss
                       data-action="quick-ask-ai"
                       onClick={() => setAsking(ask)}
                     >
-                      <HugeiconsIcon icon={AiMagicIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      <KeylineIcon icon={WandSparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       {t("quick.ask")}
                     </Toolbar.Button>
                     {visible.length > 0 && <Rule />}
@@ -315,7 +316,7 @@ function Action({
           />
         }
       >
-        <HugeiconsIcon icon={action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </TooltipTrigger>
       <TooltipContent side="top" data-quick-popup="">
         {action.label}
@@ -354,7 +355,7 @@ function Choice({ action }: { action: QuickChoice }) {
         {swatches ? (
           <Swatch color={current?.swatch} />
         ) : (
-          <HugeiconsIcon icon={current?.icon ?? action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={current?.icon ?? action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         )}
       </MenuButton>
       <MenuPopup label={action.label}>
@@ -364,13 +365,13 @@ function Choice({ action }: { action: QuickChoice }) {
               {swatches ? (
                 <Swatch color={option.swatch} />
               ) : option.icon !== undefined ? (
-                <HugeiconsIcon icon={option.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+                <KeylineIcon icon={option.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
               ) : (
                 <span aria-hidden="true" className="size-[15px] shrink-0" />
               )}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               <Menu.RadioItemIndicator className="text-accent">
-                <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Check} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
               </Menu.RadioItemIndicator>
             </Menu.RadioItem>
           ))}
@@ -397,8 +398,8 @@ function MenuButton({ action, children }: { action: QuickChoice | QuickMenu; chi
         }
       >
         {children}
-        <HugeiconsIcon
-          icon={ArrowDown01Icon}
+        <KeylineIcon
+          icon={ArrowDown}
           size={12}
           strokeWidth={1.5}
           color="currentColor"
@@ -429,13 +430,13 @@ function Commands({ action }: { action: QuickMenu }) {
   return (
     <Menu.Root modal={false}>
       <MenuButton action={action}>
-        <HugeiconsIcon icon={action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={action.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </MenuButton>
       <MenuPopup label={action.label}>
         {action.items.map((item) => (
           <Menu.Item key={item.id} label={item.label} className={MENU_ITEM} onClick={item.onSelect} data-item={item.id}>
             {item.icon !== undefined ? (
-              <HugeiconsIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+              <KeylineIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
             ) : (
               <span aria-hidden="true" className="size-[15px] shrink-0" />
             )}
@@ -502,9 +503,9 @@ function PromptField({ prompt, onBack, onDone }: { prompt: QuickPrompt; onBack: 
         onClick={onBack}
         data-action="quick-back"
       >
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Button>
-      <HugeiconsIcon icon={prompt.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0 text-muted" />
+      <KeylineIcon icon={prompt.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0 text-muted" />
       <input
         ref={field}
         type="text"
@@ -560,7 +561,7 @@ function PromptField({ prompt, onBack, onDone }: { prompt: QuickPrompt; onBack: 
               onClick={() => submit(s)}
               data-suggestion={s.id}
             >
-              {s.icon !== undefined && <HugeiconsIcon icon={s.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0 text-muted" />}
+              {s.icon !== undefined && <KeylineIcon icon={s.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0 text-muted" />}
               <span className="min-w-0 truncate">{s.label}</span>
               {s.detail !== undefined && s.detail !== "" && <span className="ml-auto min-w-0 shrink truncate text-[12px] text-muted">{s.detail}</span>}
             </li>

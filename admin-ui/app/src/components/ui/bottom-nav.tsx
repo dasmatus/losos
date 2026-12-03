@@ -1,11 +1,12 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { Menu01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { useSidebar } from "@/components/ui/sidebar";
 import { useT } from "@/lib/i18n-react";
 import { useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { Menu } from "@keyline-icons/react";
 
 /* The phone's navigation: a bar along the bottom edge, where the thumb
  * already is, in place of the sidebar. It holds the few places a page is
@@ -34,7 +35,7 @@ export interface BottomNavTab {
   /** An address on the box; lib/site.tsx makes the link. */
   to: string;
   label: string;
-  icon: IconSvgElement;
+  icon: IconComponent;
   active: boolean;
 }
 
@@ -44,7 +45,7 @@ const TAB = cn(
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
 );
 
-function Glyph({ icon }: { icon: IconSvgElement }) {
+function Glyph({ icon }: { icon: IconComponent }) {
   return (
     <span className="relative flex h-7 w-14 items-center justify-center">
       <span
@@ -55,7 +56,7 @@ function Glyph({ icon }: { icon: IconSvgElement }) {
           "group-data-active/tab:opacity-100 group-data-active/tab:scale-x-100",
         )}
       />
-      <HugeiconsIcon
+      <KeylineIcon
         icon={icon}
         size={20}
         strokeWidth={1.5}
@@ -113,7 +114,7 @@ export function BottomNav({ label, tabs }: { label: string; tabs: readonly Botto
             onClick={() => setOpenMobile(!openMobile)}
             className={TAB}
           >
-            <Glyph icon={Menu01Icon} />
+            <Glyph icon={Menu} />
             <Label>{t("ui.bottomNav.more")}</Label>
           </button>
         </li>

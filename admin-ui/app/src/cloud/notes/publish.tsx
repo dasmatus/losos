@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import type { FolderDialogProps } from "../openers";
 import { explain } from "../dialogs";
 import { kb, siteUrl, type Audience } from "./api";
 import { reloadSites, siteFor, useSites } from "./sites";
+import { Copy, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* A folder as a knowledge base: the right click's dialog. Unpublished, it
  * asks for a title and who may read it and publishes; published, it shows
@@ -107,10 +108,10 @@ export function PublishDialog({ folder, open, onOpenChange }: FolderDialogProps)
                   void navigator.clipboard?.writeText(url).then(() => toast.done(t("notes.publish.copied")));
                 }}
               >
-                <HugeiconsIcon icon={Copy01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Copy} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
               <Button type="button" size="icon-sm" variant="ghost" aria-label={t("notes.publish.open")} title={t("notes.publish.open")} onClick={() => window.open(url, "_blank", "noopener")}>
-                <HugeiconsIcon icon={LinkSquare02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={SquareArrowOutUpRight} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             </div>
           )}

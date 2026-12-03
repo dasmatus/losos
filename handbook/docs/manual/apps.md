@@ -26,6 +26,13 @@ configuration is the private repository `notshared/losos-config`
 ([Administration](../in-depth/administration)). Clone addresses follow the
 address you reached the box by. Turn it off in the **Apps** pane if the box is not for code.
 
+## LosOS Sheets
+
+A spreadsheet that is also a database, at `https://<address>/sheets`. The
+grid and a read-only SQL view read the same workbook; an `mdx` column
+renders with the box's sanitizer. Excel files import, and a workbook
+travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
+
 ## The Apps pane
 
 For each app the pane shows whether it is on, and a link. Under them,

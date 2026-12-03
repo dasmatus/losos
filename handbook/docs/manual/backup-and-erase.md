@@ -70,6 +70,7 @@ somewhere other than the box.
 
 - LosOS Cloud's files;
 - LosOS Git's repositories;
+- LosOS Sheets' workbooks;
 - the databases of both;
 - the mailboxes of LosOS Mail, where the box has Mail (the mail server pauses
   for the few seconds the copy takes);

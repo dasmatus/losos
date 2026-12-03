@@ -1,16 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  CloudUploadIcon,
-  FileAddIcon,
-  File02Icon,
-  FolderAddIcon,
-  FolderUploadIcon,
-  PresentationBarChart01Icon,
-  Upload01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -18,11 +9,13 @@ import { Spinner } from "@/components/ui/progress";
 import { contextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { createWorkbook } from "@/sheets/api";
 import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
 import { createPaper, type Kind } from "./office/paper/new";
 import { bump, enqueue, useRevision } from "./store";
+import { ArrowRight, ChartColumn, CloudUpload, File as FileIcon, FilePlus, FileSpreadsheet, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
 
 type Loaded = { state: "loading" } | { state: "error"; message: string; missing: boolean } | { state: "ready"; entries: Entry[] };
 
@@ -58,7 +51,7 @@ export function Crumbs({ path }: { path: string }) {
       </Link>
       {parts.map((part, i) => (
         <React.Fragment key={i}>
-          <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
+          <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
           {i === parts.length - 1 ? (
             <span className="truncate font-semibold tracking-tight" aria-current="page">
               {part}
@@ -133,7 +126,8 @@ export function FilesView() {
   const entries = loaded.state === "ready" ? sortEntries(loaded.entries, sort.key, sort.up) : [];
   const picked = entries.filter((e) => selected.has(e.path));
 
-  // A new document, presentation or template opens in LosOS Office at once.
+  // A new document, presentation or template opens in LosOS Office at once; a
+  // workbook opens in LosOS Sheets, with the id the API made selecting it there.
   const [making, setMaking] = React.useState(false);
   const newDocument = (kind: Kind) => {
     setMaking(true);
@@ -161,6 +155,17 @@ export function FilesView() {
     );
   };
 
+  const newWorkbook = () => {
+    setMaking(true);
+    createWorkbook(t("sheets.untitled")).then(
+      (book) => window.location.assign(`/sheets?workbook=${encodeURIComponent(book.id)}`),
+      (err: unknown) => {
+        setMaking(false);
+        failed(t("sheets.newFailed"), err);
+      },
+    );
+  };
+
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, up: !s.up } : { key, up: key === "name" }));
 
   return (
@@ -169,9 +174,9 @@ export function FilesView() {
         label: path === "" ? t("cloud.nav.files") : path,
         sections: [
           [
-            { id: "new-folder", label: `${t("cloud.folder.new")}…`, icon: FolderAddIcon, onSelect: () => setCreating(true) },
-            { id: "upload", label: `${t("cloud.upload.files")}…`, icon: Upload01Icon, onSelect: () => fileInput.current?.click() },
-            { id: "upload-folder", label: `${t("cloud.upload.folder")}…`, icon: FolderUploadIcon, onSelect: () => folderInput.current?.click() },
+            { id: "new-folder", label: `${t("cloud.folder.new")}…`, icon: FolderPlus, onSelect: () => setCreating(true) },
+            { id: "upload", label: `${t("cloud.upload.files")}…`, icon: Upload, onSelect: () => fileInput.current?.click() },
+            { id: "upload-folder", label: `${t("cloud.upload.folder")}…`, icon: FolderArrowUp, onSelect: () => folderInput.current?.click() },
           ],
         ],
       }))}
@@ -199,27 +204,31 @@ export function FilesView() {
         <Crumbs path={path} />
         <div className="ml-auto flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => newDocument("paper")} disabled={making} data-new="paper">
-            <HugeiconsIcon icon={FileAddIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={FilePlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newDoc")}</span>
           </Button>
           <Button size="sm" variant="secondary" onClick={() => newDocument("slides")} disabled={making} data-new="slides">
-            <HugeiconsIcon icon={PresentationBarChart01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={ChartColumn} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newDeck")}</span>
           </Button>
           <Button size="sm" variant="secondary" onClick={() => newDocument("tmplt")} disabled={making} data-new="tmplt">
-            <HugeiconsIcon icon={File02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={FileIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newTemplate")}</span>
           </Button>
+          <Button size="sm" variant="secondary" onClick={newWorkbook} disabled={making} data-new="workbook">
+            <KeylineIcon icon={FileSpreadsheet} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("sheets.new")}</span>
+          </Button>
           <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
-            <HugeiconsIcon icon={FolderAddIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={FolderPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("cloud.folder.new")}</span>
           </Button>
           <Button size="sm" variant="secondary" onClick={() => folderInput.current?.click()} className="max-sm:hidden">
-            <HugeiconsIcon icon={FolderUploadIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={FolderArrowUp} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("cloud.upload.folder")}
           </Button>
           <Button size="sm" onClick={() => fileInput.current?.click()}>
-            <HugeiconsIcon icon={Upload01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Upload} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("cloud.upload.files")}
           </Button>
         </div>
@@ -240,7 +249,6 @@ export function FilesView() {
           type="file"
           multiple
           hidden
-          // @ts-expect-error: not in React's types, in every browser.
           webkitdirectory=""
           onChange={(event) => {
             const files = [...(event.target.files ?? [])].map((file) => ({ file, relative: file.webkitRelativePath || file.name }));
@@ -269,7 +277,7 @@ export function FilesView() {
         <Empty className="min-h-72">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={CloudUploadIcon} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={CloudUpload} size={22} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("cloud.folder.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("cloud.folder.emptyBody")}</EmptyDescription>
@@ -299,7 +307,7 @@ export function FilesView() {
           className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-card border-2 border-dashed border-accent bg-accent-wash/80"
         >
           <p className="flex items-center gap-2 text-[15px] font-medium text-accent">
-            <HugeiconsIcon icon={CloudUploadIcon} size={20} strokeWidth={1.5} color="currentColor" />
+            <KeylineIcon icon={CloudUpload} size={20} strokeWidth={1.5} color="currentColor" />
             {t("cloud.upload.drop", { folder: path === "" ? t("cloud.nav.files") : path })}
           </p>
         </div>

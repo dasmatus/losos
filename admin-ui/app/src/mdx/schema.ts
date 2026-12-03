@@ -253,10 +253,20 @@ const marks: Record<string, MarkSpec> = {
   kbd: simple("kbd"),
   abbr: { attrs: { title: { default: "" } }, toDOM: (m) => ["abbr", { title: String(m.attrs["title"]) }, 0] },
   comment: {
-    attrs: { text: { default: "" }, author: { default: null as string | null }, date: { default: null as string | null } },
+    attrs: {
+      id: { default: null as string | null },
+      text: { default: "" },
+      author: { default: null as string | null },
+      date: { default: null as string | null },
+    },
     inclusive: false,
     excludes: "",
-    toDOM: (m) => ["span", { class: "mdx-comment", "data-comment": String(m.attrs["text"]) }, 0],
+    toDOM: (m) => {
+      const attrs: Record<string, string> = { class: "mdx-comment", "data-comment": String(m.attrs["text"]) };
+      const id = m.attrs["id"];
+      if (typeof id === "string" && id !== "") attrs["data-comment-id"] = id;
+      return ["span", attrs, 0];
+    },
   },
   code: { excludes: "_", code: true, toDOM: () => ["code", 0], parseDOM: [{ tag: "code" }] },
 };

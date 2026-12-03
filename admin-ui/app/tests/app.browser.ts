@@ -978,6 +978,20 @@ await check('a fold opens by itself on one of its pages, and folds away from the
   await page.close();
 });
 
+await check('the sidebar search is a compact button left of the collapse button', async () => {
+  const { page } = await open({ path: '/mesh', stored: true });
+  const panel = nav(page);
+  const search = panel.getByRole('button', { name: /^Search or jump to/ });
+  const collapse = panel.getByRole('button', { name: 'Collapse the sidebar' });
+  assert.equal(await search.evaluate((el) => el.tagName), 'BUTTON', 'the sidebar search is not a button');
+  const searchBox = (await search.boundingBox())!;
+  const collapseBox = (await collapse.boundingBox())!;
+  assert.ok(searchBox.width <= 36 && searchBox.height <= 36, `the sidebar search is not a compact icon button: ${searchBox.width}x${searchBox.height}`);
+  assert.ok(searchBox.x + searchBox.width <= collapseBox.x + 1, 'the sidebar search is not left of the collapse button');
+  assert.ok(Math.abs(searchBox.y - collapseBox.y) <= 1, 'the sidebar search is not on the collapse button row');
+  await page.close();
+});
+
 await check('the panel narrows to icons with its trigger or Ctrl+B, and remembers it', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true });
   const panel = nav(page);
@@ -1005,7 +1019,7 @@ await check('the panel narrows to icons with its trigger or Ctrl+B, and remember
   await page.waitForTimeout(350);
   assert.ok((await panel.boundingBox())!.width > 200, 'Ctrl+B did not widen the panel');
   const wideSearch = (await panel.getByRole('button', { name: /^Search or jump to/ }).boundingBox())!;
-  assert.ok(wideSearch.width > 150, 'the search did not grow back into a field');
+  assert.ok(wideSearch.width <= 36, 'the search did not stay a compact icon button on a wide panel');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1130,6 +1144,35 @@ await check('a wide screen has no bottom bar', async () => {
   await nav(page).waitFor();
   assert.equal(await bottomBar(page).count(), 0);
   assert.equal(await page.locator('.losos-shell').evaluate((el) => getComputedStyle(el).paddingBottom), '0px');
+  await page.close();
+});
+
+/* The Apple bar is chosen by platform, not by size. On a large iPad or a
+ * wide Safari window the sidebar is already there, so the bar must not sit
+ * on top of it; on a phone the same platform still gets its bar. */
+const forceApple = () => {
+  (globalThis as { __LOSOS_FORCE_PLATFORM__?: string }).__LOSOS_FORCE_PLATFORM__ = 'ios';
+};
+
+await check('a large Apple screen has the sidebar and no bottom bar', async () => {
+  // iPad Pro 12.9", landscape: the platform is iOS, the viewport is desktop.
+  const { page } = await open({ path: '/storage', stored: true, viewport: { width: 1366, height: 1024 }, init: [forceApple] });
+  await nav(page).waitFor();
+  assert.equal(await bottomBar(page).count(), 0, 'the Apple bottom bar covers the sidebar page');
+  assert.equal(await page.locator('.apple-bottom-nav').count(), 0);
+  assert.equal(await page.locator('.losos-shell').evaluate((el) => getComputedStyle(el).paddingBottom), '0px');
+  await page.close();
+});
+
+await check('a narrow Apple screen keeps its bottom bar', async () => {
+  const { page } = await open({ path: '/', stored: true, viewport: { width: 390, height: 844 }, init: [forceApple] });
+  const bar = bottomBar(page);
+  await bar.waitFor();
+  assert.equal(await page.locator('.apple-bottom-nav [data-slot="bottom-nav"]').count(), 1, 'the phone did not get the Apple bar');
+  assert.equal(await nav(page).count(), 0, 'the sidebar is still on the phone');
+  // More still raises the whole sidebar as a sheet.
+  await bar.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('dialog', { name: 'Sections' }).waitFor();
   await page.close();
 });
 
@@ -1713,7 +1756,7 @@ await check('the catalogue lists hits in a Table with the publisher as a column,
   assert.deepEqual(sources, ['nixpkgs', 'nixpkgs', 'flathub'], 'the publisher must be on every row, never abbreviated');
   assert.equal(await table.getByRole('link', { name: /Look at it/ }).count(), 2, 'a hit without a homepage gets no link');
   await search.fill('zzz');
-  await page.locator('[data-slot="empty"]').waitFor();
+  await page.locator('[data-slot="empty"]').filter({ hasText: /Nothing came back/i }).waitFor();
   assert.match(await body(page), /Nothing came back/i);
   assert.deepEqual(errors, []);
   await page.close();

@@ -1,10 +1,11 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { SentIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import type { Room } from "matrix-js-sdk";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { getJson } from "./session";
+import { Send } from "@keyline-icons/react";
 
 /* The tag's suggestion, above the composer: the box's one line on whether
  * this room asks for an assistant just now — what looks like questions a
@@ -55,7 +56,7 @@ export function SuggestPill({ room, seed }: { room: Room; seed: (text: string) =
           seed(`@LosOS `);
         }}
       >
-        <HugeiconsIcon icon={SentIcon} className="size-4" aria-hidden="true" />
+        <KeylineIcon icon={Send} className="size-4" aria-hidden="true" />
         {t("chat.suggest.ask", { name })}
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setDismissed(true)}>

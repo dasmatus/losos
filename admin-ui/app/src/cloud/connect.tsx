@@ -1,13 +1,14 @@
 import * as React from "react";
 import { useParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert01Icon, CheckmarkCircle02Icon, LaptopIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
 import { CloudError, cloud, isAbort, type Flow } from "./api";
 import { explain } from "./dialogs";
 import { useMe } from "./store";
+import { Alert, CircleCheck, Laptop } from "@keyline-icons/react";
 
 /** The app's name from its user agent: "Nextcloud-android/3.30.0" and kin. */
 function phoneName(agent: string): string {
@@ -68,10 +69,10 @@ export function ConnectPage() {
     setBusy(false);
   };
 
-  const card = (icon: typeof LaptopIcon, tone: string, title: string, body: React.ReactNode, actions?: React.ReactNode) => (
+  const card = (icon: typeof Laptop, tone: string, title: string, body: React.ReactNode, actions?: React.ReactNode) => (
     <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-card border border-line bg-surface p-8 text-center shadow-pop" data-connect>
       <span className={`grid size-12 place-items-center rounded-full bg-sunk ${tone}`}>
-        <HugeiconsIcon icon={icon} size={24} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={icon} size={24} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </span>
       <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{title}</h1>
       <div className="text-[13.5px] leading-relaxed text-muted">{body}</div>
@@ -85,7 +86,7 @@ export function ConnectPage() {
         <Spinner />
       ) : step.kind === "ask" ? (
         card(
-          LaptopIcon,
+          Laptop,
           "text-accent",
           t("cloud.connect.title"),
           <>
@@ -103,13 +104,13 @@ export function ConnectPage() {
           </>,
         )
       ) : step.kind === "granted" ? (
-        card(CheckmarkCircle02Icon, "text-ok", t("cloud.connect.doneTitle"), <p>{t("cloud.connect.doneBody")}</p>)
+        card(CircleCheck, "text-ok", t("cloud.connect.doneTitle"), <p>{t("cloud.connect.doneBody")}</p>)
       ) : step.kind === "declined" ? (
-        card(Alert01Icon, "text-muted", t("cloud.connect.declinedTitle"), <p>{t("cloud.connect.declinedBody")}</p>)
+        card(Alert, "text-muted", t("cloud.connect.declinedTitle"), <p>{t("cloud.connect.declinedBody")}</p>)
       ) : step.kind === "gone" ? (
-        card(Alert01Icon, "text-warn", t("cloud.connect.goneTitle"), <p>{t("cloud.connect.goneBody")}</p>)
+        card(Alert, "text-warn", t("cloud.connect.goneTitle"), <p>{t("cloud.connect.goneBody")}</p>)
       ) : (
-        card(Alert01Icon, "text-crit", t("cloud.connect.errorTitle"), <p>{step.message}</p>)
+        card(Alert, "text-crit", t("cloud.connect.errorTitle"), <p>{step.message}</p>)
       )}
     </main>
   );

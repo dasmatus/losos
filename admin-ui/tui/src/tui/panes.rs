@@ -1469,7 +1469,7 @@ fn history(ctx: &Ctx<'_>) -> PaneModel {
                 .tone(Tone::Ink),
         );
     }
-    upstream_rows.push(
+    let mut report_row =
         Row::new("report", state_line("history.update.state", report)).detail(join_nonempty(
             &[
                 report["detail"].as_str().unwrap_or_default().to_string(),
@@ -1479,8 +1479,18 @@ fn history(ctx: &Ctx<'_>) -> PaneModel {
                     .unwrap_or_default(),
             ],
             "\n",
-        )),
-    );
+        ));
+    // Update now, only on a box that follows a channel: the same follow the
+    // nightly update makes, then the rebuild that installs what it took.
+    if upstream["url"].is_string() {
+        report_row = report_row.control(Control::Run {
+            label: t("history.update.now"),
+            disabled: false,
+            confirm: None,
+            job: Some(Job::UpdateConfig),
+        });
+    }
+    upstream_rows.push(report_row);
     sections.push(
         Section::new("update")
             .title(t("history.update.title"))
@@ -1739,17 +1749,24 @@ fn about(ctx: &Ctx<'_>) -> PaneModel {
 
 /// The client's own facts, the last section of About.
 pub fn terminal_section(host: &HostRecord) -> Section {
-    Section::new("terminal")
-        .title(t("tui.about.title"))
-        .rows(vec![
-            Row::new("client", t("tui.about.client"))
-                .value(format!("losos {VERSION}"))
-                .tone(Tone::Ink),
+    let mut rows = vec![Row::new("client", t("tui.about.client"))
+        .value(format!("losos {VERSION}"))
+        .tone(Tone::Ink)];
+    if !host.fingerprint.is_empty() {
+        rows.push(
             Row::new("hostkey", t("tui.about.hostKey"))
                 .detail(group_fingerprint(&host.fingerprint)),
+        );
+    }
+    if !host.key_fingerprint.is_empty() {
+        rows.push(
             Row::new("userkey", t("tui.about.userKey"))
                 .detail(group_fingerprint(&host.key_fingerprint)),
-        ])
+        );
+    }
+    Section::new("terminal")
+        .title(t("tui.about.title"))
+        .rows(rows)
         .caption(t("tui.about.webOnly"))
 }
 

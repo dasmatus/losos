@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Cancel01Icon, Comment01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Direction, type MatrixClient, MatrixEvent, Method, type Room } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { Spinner } from "@/components/ui/spinner";
@@ -10,6 +10,7 @@ import { Composer } from "./composer";
 import { buildItems, memberName, plainBody, threadRootOf, useEmitted } from "./model";
 import { ItemList, type RowActions, TIMELINE_EVENTS, useStickToBottom } from "./timeline";
 import { Button } from "@/components/ui/button";
+import { ArrowLeft, MessageSquare, X } from "@keyline-icons/react";
 
 interface ThreadSummary {
   root: MatrixEvent;
@@ -81,7 +82,7 @@ function ThreadList({ client, room, onOpen }: { client: MatrixClient; room: Room
                 <span className="block text-[13px] font-semibold">{name}</span>
                 <span className="line-clamp-2 text-[13px] text-ink"><Masked text={plainBody(root.getContent()) || t("chat.reply.attachment")} still /></span>
                 <span className="mt-0.5 flex items-center gap-1 text-[12px] text-accent">
-                  <HugeiconsIcon icon={Comment01Icon} className="size-3.5" />
+                  <KeylineIcon icon={MessageSquare} className="size-3.5" />
                   {t("chat.thread.replies", { count })}
                   {latest !== null && <span className="truncate text-muted"> · <Masked text={plainBody(latest.getContent())} still /></span>}
                 </span>
@@ -184,12 +185,12 @@ export function ThreadPanel({ client, room, root, me, actions, onOpen, onClose }
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hair px-3">
         {root !== null && (
           <Button variant="ghost" size="icon-sm" aria-label={t("chat.thread.all")} onClick={() => onOpen(null)}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} className="size-4" />
+            <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
         )}
         <h2 className="flex-1 text-[14px] font-semibold">{root === null ? t("chat.thread.title") : t("chat.thread.one")}</h2>
         <Button variant="ghost" size="icon-sm" aria-label={t("chat.thread.close")} onClick={onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
+          <KeylineIcon icon={X} className="size-4" />
         </Button>
       </header>
       {root === null ? (
