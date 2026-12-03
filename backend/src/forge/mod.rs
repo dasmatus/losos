@@ -42,6 +42,7 @@ pub mod matrix;
 pub mod names;
 pub mod pulls;
 pub mod reviewer;
+pub mod seed;
 pub mod server;
 pub mod statuses;
 pub mod tracker;

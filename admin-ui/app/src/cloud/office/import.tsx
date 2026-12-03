@@ -1,14 +1,14 @@
 import * as React from "react";
-import { KeylineIcon } from "@/lib/icon";
-
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { htmlToMdx } from "./html-to-mdx";
 import { loadMdx, parseMdx } from "@/mdx/wasm";
-import { OfficeFailure, type OpenImport, type OpenResponse } from "./api";
+import { OfficeFailure, type OfficeError, type OpenImport, type OpenResponse } from "./api";
+import { KeylineIcon } from "@/lib/icon";
 import { ArrowLeft, FileArrowDown } from "@keyline-icons/react";
 
 interface PreparedOffice {
@@ -22,15 +22,24 @@ interface CreatedOffice {
   name?: string;
 }
 
-async function responseError(res: Response): Promise<string> {
-  let message = `${res.status} ${res.statusText}`;
-  try {
-    const body = (await res.json()) as { error?: string };
-    if (body.error) message = body.error;
-  } catch {
-    /* not JSON */
-  }
-  return message;
+type ReadyInfo = OpenImport | { kind: "view" | "native"; fileId: string; name: string; extension: string };
+
+function failureOf(res: Response, fallback: OfficeError = "other"): Promise<OfficeFailure> {
+  return res
+    .json()
+    .then((body: { error?: string; extension?: string }) => {
+      if (res.status === 401) return new OfficeFailure("signedOut");
+      if (res.status === 404 || body.error === "notFound") return new OfficeFailure("notFound");
+      if (res.status === 422) return new OfficeFailure("unsupported", body.extension ?? "");
+      if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
+      return new OfficeFailure(fallback);
+    })
+    .catch(() => {
+      if (res.status === 401) return new OfficeFailure("signedOut");
+      if (res.status === 404) return new OfficeFailure("notFound");
+      if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
+      return new OfficeFailure(fallback);
+    });
 }
 
 /** Prepare once, convert and validate in this page, then create. Nothing is
@@ -45,9 +54,9 @@ async function importPrepared(fileId: string, base?: string): Promise<CreatedOff
     credentials: "same-origin",
     body: JSON.stringify({ fileId }),
   });
-  if (!prepareRes.ok) throw new Error(`prepare failed: ${await responseError(prepareRes)}`);
+  if (!prepareRes.ok) throw await failureOf(prepareRes);
   const prepared = (await prepareRes.json()) as PreparedOffice;
-  if (typeof prepared.html !== "string") throw new Error("prepare returned no document");
+  if (typeof prepared.html !== "string") throw new OfficeFailure("other");
 
   const converted = htmlToMdx(prepared.html);
   if (converted.problems.length) throw new Error(converted.problems.join("; "));
@@ -65,9 +74,9 @@ async function importPrepared(fileId: string, base?: string): Promise<CreatedOff
     credentials: "same-origin",
     body: JSON.stringify({ fileId, body: converted.body, media: converted.media }),
   });
-  if (!createRes.ok) throw new Error(`create failed: ${await responseError(createRes)}`);
+  if (!createRes.ok) throw await failureOf(createRes);
   const created = (await createRes.json()) as CreatedOffice;
-  if (!created.id) throw new Error("create returned no file id");
+  if (!created.id) throw new OfficeFailure("other");
   return created;
 }
 
@@ -75,6 +84,10 @@ function suggestedName(name: string, target: string | null | undefined): string 
   const stem = name.replace(/\.[^.]+$/, "") || name;
   const ext = target === "slides" ? "slides" : "paper";
   return `${stem}.${ext}`;
+}
+
+function asFailure(e: unknown): OfficeFailure {
+  return e instanceof OfficeFailure ? e : new OfficeFailure("other");
 }
 
 export function LegacyImportView({
@@ -91,8 +104,8 @@ export function LegacyImportView({
   const t = useT();
   const [state, setState] = React.useState<
     | { kind: "loading" }
-    | { kind: "failed"; error: string }
-    | { kind: "ready"; info: OpenImport | { kind: "view" | "native"; fileId: string; name: string; extension: string } }
+    | { kind: "failed"; error: OfficeFailure; info?: ReadyInfo; raw?: string }
+    | { kind: "ready"; info: ReadyInfo }
     | { kind: "importing"; info: OpenImport }
     | { kind: "done"; name: string }
   >({ kind: "loading" });
@@ -103,15 +116,13 @@ export function LegacyImportView({
       (r) => {
         if (!live) return;
         if (r.kind === "import" || r.kind === "view" || r.kind === "native") {
-          setState({ kind: "ready", info: r as any });
+          setState({ kind: "ready", info: r });
         } else {
-          setState({ kind: "failed", error: new OfficeFailure("unsupported").message });
+          setState({ kind: "failed", error: new OfficeFailure("unsupported") });
         }
       },
       (e) => {
-        if (live) {
-          setState({ kind: "failed", error: e instanceof OfficeFailure ? e.message : String(e) });
-        }
+        if (live) setState({ kind: "failed", error: asFailure(e), raw: e instanceof Error ? e.message : String(e) });
       },
     );
     return () => {
@@ -126,9 +137,11 @@ export function LegacyImportView({
       if (onImported) onImported(out.id ?? "");
       setState({ kind: "done", name: out.name ?? suggestedName(info.name, info.importTarget) });
     } catch (e) {
-      setState({ kind: "failed", error: e instanceof Error ? e.message : String(e) });
+      setState({ kind: "failed", error: asFailure(e), info, raw: e instanceof Error ? e.message : String(e) });
     }
   }
+
+  const errorText = (error: OfficeFailure) => t(`office.error.${error.reason}` as MessageKey, { ext: error.extension });
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink">
@@ -142,12 +155,34 @@ export function LegacyImportView({
         {state.kind === "loading" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "importing" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "failed" && (
-          <Alert variant="crit"><AlertDescription>{state.error}</AlertDescription></Alert>
+          <Card className="max-w-lg p-6">
+            {state.info !== undefined && <h2 className="font-medium">{state.info.name}</h2>}
+            <Alert variant="crit" className="mt-3">
+              <AlertDescription>
+                {errorText(state.error)}
+                {state.raw !== undefined && state.raw !== state.error.message && (
+                  <span data-import-detail className="hidden">
+                    {state.raw}
+                  </span>
+                )}
+              </AlertDescription>
+            </Alert>
+            <div className="mt-4 flex gap-2">
+              {state.info?.kind === "import" && (
+                <Button onClick={() => void doImport(state.info as OpenImport)}>{t("office.retry")}</Button>
+              )}
+              <Button variant="secondary" onClick={onClose}>
+                {t("office.back")}
+              </Button>
+            </div>
+          </Card>
         )}
         {state.kind === "done" && (
           <Card className="max-w-lg p-6">
-            <p className="text-sm">{t("office.back")}: {state.name}</p>
-            <Button className="mt-4" variant="secondary" onClick={onClose}>{t("office.back")}</Button>
+            <p className="text-sm">{t("office.import.done", { name: state.name })}</p>
+            <Button className="mt-4" variant="secondary" onClick={onClose}>
+              {t("office.back")}
+            </Button>
           </Card>
         )}
         {state.kind === "ready" && state.info.kind === "import" && (
@@ -156,22 +191,34 @@ export function LegacyImportView({
               <KeylineIcon icon={FileArrowDown} size={22} strokeWidth={1.5} className="mt-0.5 text-muted" aria-hidden="true" />
               <div>
                 <h2 className="font-medium">{state.info.name}</h2>
-                <p className="mt-1 text-sm text-muted">
-                  {t("office.error.unsupported", { ext: state.info.extension })} Import it into LosOS Office to edit it as a native document. The original file stays unchanged.
-                </p>
+                <p className="mt-1 text-sm text-muted">{t("office.import.body", { ext: state.info.extension })}</p>
                 <div className="mt-4 flex gap-2">
-                  <Button onClick={() => doImport(state.info as OpenImport)}>Import to LosOS Office</Button>
-                  <Button variant="secondary" onClick={onClose}>{t("office.back")}</Button>
+                  <Button onClick={() => void doImport(state.info as OpenImport)}>{t("office.import.cta")}</Button>
+                  <Button variant="secondary" onClick={onClose}>
+                    {t("office.back")}
+                  </Button>
                 </div>
               </div>
             </div>
           </Card>
         )}
         {state.kind === "ready" && state.info.kind === "view" && (
-          <Card className="max-w-lg p-6"><p className="text-sm text-muted">{state.info.name}: view-only in Office is not available yet. Use the file viewer or download.</p><Button className="mt-4" variant="secondary" onClick={onClose}>{t("office.back")}</Button></Card>
+          <Card className="max-w-lg p-6">
+            <h2 className="font-medium">{state.info.name}</h2>
+            <p className="mt-1 text-sm text-muted">{t("office.import.viewOnly")}</p>
+            <Button className="mt-4" variant="secondary" onClick={onClose}>
+              {t("office.back")}
+            </Button>
+          </Card>
         )}
         {state.kind === "ready" && state.info.kind === "native" && (
-          <Card className="max-w-lg p-6"><p className="text-sm text-muted">Open this native file from LosOS Cloud.</p><Button className="mt-4" variant="secondary" onClick={onClose}>{t("office.back")}</Button></Card>
+          <Card className="max-w-lg p-6">
+            <h2 className="font-medium">{state.info.name}</h2>
+            <p className="mt-1 text-sm text-muted">{t("office.import.native")}</p>
+            <Button className="mt-4" variant="secondary" onClick={onClose}>
+              {t("office.back")}
+            </Button>
+          </Card>
         )}
       </div>
     </div>

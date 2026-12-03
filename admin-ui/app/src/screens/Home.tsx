@@ -3,19 +3,18 @@ import { AppGrid } from "@/components/AppGrid";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { HelpLink } from "@/components/ui/help-link";
-import { StatusDot, type DotState } from "@/components/ui/badge";
+import { StatusDot } from "@/components/ui/badge";
+import { healthDot, healthWord, useBoxHealth, useBoxName, type BoxHealth } from "@/lib/box-status";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { DisplayMenu } from "@/components/preferences-menu";
 import {
-  getHealth,
   getSettings,
   getStorage,
   getState,
   createStatusPoller,
   hasToken,
-  isAbort,
   subscribeAuth,
   IDLE_STATUS_PERIOD_MS,
   STATUS_PERIOD_MS,
@@ -36,7 +35,7 @@ import {
   type AppId,
   type Availabilities,
 } from "@/lib/apps";
-import { t as translate, type MessageKey } from "@/lib/i18n";
+import { t as translate } from "@/lib/i18n";
 import { Rich, useT } from "@/lib/i18n-react";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
@@ -104,8 +103,10 @@ export function Home({
   storage = null,
 }: HomeProps) {
   const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
-  const health = useHealth();
+  const health = useBoxHealth();
+  const named = useBoxName();
   const { settings, boxState, status, measured } = useBoxFacts(signedIn);
+  const hostName = settings?.hostName?.trim() || named;
   const availability = useAvailability();
   const disk = storage ?? measured;
 
@@ -113,7 +114,6 @@ export function Home({
   const facts = buildFacts({ availability, status, storage: disk, assigned });
   const model = deriveApps(facts);
 
-  const hostName = settings?.hostName ?? browserHostName();
   const sharing = boxState?.sharing ?? settings?.sharingMyStorage ?? false;
   /* The switch alone lends nothing: room goes to the mesh only once the box
    * has joined one. Without this the strip said "lent to the mesh" on a box
@@ -224,7 +224,7 @@ export default Home;
 
 // ── Header ────────────────────────────────────────────────────────────────
 
-type Health = "unknown" | "ok" | "down";
+type Health = BoxHealth;
 
 function HomeHeader({
   hostName,
@@ -241,7 +241,10 @@ function HomeHeader({
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in">
       <div className="min-w-0 flex-1">
-        <h1 className="numeric truncate text-[19px] leading-tight font-semibold text-ink">
+        <h1
+          data-testid="overview-box-name"
+          className="numeric truncate text-[19px] leading-tight font-semibold text-ink"
+        >
           {hostName}
         </h1>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
@@ -268,31 +271,6 @@ function HomeHeader({
       {showThemeSwitch && <DisplayMenu />}
     </header>
   );
-}
-
-function healthDot(health: Health): DotState {
-  if (health === "ok") return "ok";
-  if (health === "down") return "crit";
-  return "pending";
-}
-
-function healthWord(health: Health): MessageKey {
-  if (health === "ok") return "home.header.answering";
-  if (health === "down") return "home.header.notAnswering";
-  return "home.header.checking";
-}
-
-/* The name in the address bar, which is the name this browser reached the box
- * by and therefore a true answer even before anything has replied. Replaced by
- * the box's own name the moment the settings call lands. */
-function browserHostName(): string {
-  try {
-    return window.location.hostname === ""
-      ? translate("home.header.thisBox")
-      : window.location.hostname;
-  } catch {
-    return translate("home.header.thisBox");
-  }
 }
 
 // ── A change being applied ────────────────────────────────────────────────
@@ -555,66 +533,6 @@ function useAssignedIssues(ask: boolean): number | null {
     return () => controller.abort();
   }, [ask]);
   return count;
-}
-
-// ── Is the box answering? ─────────────────────────────────────────────────
-
-/** How often to ask, while the tab is in front of somebody. */
-const HEALTH_PERIOD_MS = 60_000;
-
-/* /api/health is the one route that takes no admin key, which is what makes it
- * the right liveness check for a page that renders before anyone has unlocked
- * anything. Skipped entirely while the tab is hidden, and re-run the moment it
- * comes back, so a laptop that was shut for a week does not paint a week-old
- * answer. */
-function useHealth(): Health {
-  const [health, setHealth] = React.useState<Health>("unknown");
-
-  React.useEffect(() => {
-    let live = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const controller = new AbortController();
-
-    function schedule(): void {
-      if (!live) return;
-      timer = setTimeout(() => void check(), HEALTH_PERIOD_MS);
-    }
-
-    async function check(): Promise<void> {
-      timer = null;
-      if (!live) return;
-      if (document.visibilityState === "hidden") {
-        schedule();
-        return;
-      }
-      try {
-        const { ok } = await getHealth({ signal: controller.signal });
-        if (live) setHealth(ok ? "ok" : "down");
-      } catch (error) {
-        if (live && !isAbort(error)) setHealth("down");
-      }
-      schedule();
-    }
-
-    function onVisible(): void {
-      if (!live || document.visibilityState !== "visible" || timer === null) return;
-      clearTimeout(timer);
-      timer = null;
-      void check();
-    }
-
-    document.addEventListener("visibilitychange", onVisible);
-    void check();
-
-    return () => {
-      live = false;
-      document.removeEventListener("visibilitychange", onVisible);
-      if (timer !== null) clearTimeout(timer);
-      controller.abort();
-    };
-  }, []);
-
-  return health;
 }
 
 // ── What the box says about itself ────────────────────────────────────────

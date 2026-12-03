@@ -21,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
-import { directPartner, directRooms, isSpace, localpart, maySend, roomName } from "./model";
+import { directPartner, directRooms, isSpace, localpart, maySend, rememberBots, roomName } from "./model";
 import { TagPersonDialog, type TagPerson } from "./person-tags";
 import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssistant } from "@/lib/api";
 import { slotState } from "./rtc";
@@ -297,11 +297,15 @@ export async function openDirect(client: MatrixClient, userId: string): Promise<
   for (const room of client.getRooms()) {
     if (room.getMyMembership() === KnownMembership.Join && directPartner(client, room, direct) === userId) return room.roomId;
   }
+  /* Tag assistants have no client crypto: Megolm in a bot DM means the
+   * listener never sees the ask, and the person gets "unable to decrypt".
+   * The application service posts in the clear; keep the room that way. */
+  const withBot = /^@tag-[^:]+:/.test(userId);
   const { room_id } = await client.createRoom({
     is_direct: true,
     invite: [userId],
     preset: Preset.TrustedPrivateChat,
-    initial_state: [ENCRYPTION, slotState],
+    initial_state: withBot ? [] : [ENCRYPTION, slotState],
   });
   const content = { ...((client.getAccountData(EventType.Direct)?.getContent() ?? {}) as Record<string, string[]>) };
   content[userId] = [...(content[userId] ?? []), room_id];
@@ -405,6 +409,12 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: Omit<
           onSaved={() => {
             setCreatingBot(false);
             setBotsReload((n) => n + 1);
+            const domain = client.getDomain();
+            if (domain) {
+              getTag()
+                .then((view) => rememberBots(view.assistants, domain))
+                .catch(() => undefined);
+            }
           }}
         />
       )}

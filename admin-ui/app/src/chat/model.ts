@@ -23,6 +23,7 @@ import {
   KnownMembership,
 } from "matrix-js-sdk";
 import type { RoomMessageEventContent } from "matrix-js-sdk/lib/@types/events";
+import type { TagAssistant } from "@/lib/api";
 import { isStartNotice } from "./rtc";
 
 interface Emitter {
@@ -286,6 +287,18 @@ export function plainBody(content: Record<string, unknown>): string {
  * has not joined yet would otherwise be called by their ID. */
 export const boxNames = new Map<string, string>();
 
+/** LosOS Tag assistants on this box, by Matrix ID (`@tag-<slug>:<server>`). */
+export const boxBots = new Map<string, TagAssistant>();
+
+/** Remember each assistant's friendly name and mascot for the room list. */
+export function rememberBots(assistants: readonly TagAssistant[] | undefined, domain: string): void {
+  for (const assistant of assistants ?? []) {
+    const id = `@tag-${assistant.slug}:${domain}`;
+    boxNames.set(id, assistant.display);
+    boxBots.set(id, assistant);
+  }
+}
+
 /** A Matrix ID as the person's name when they are on this box. */
 export function shownName(name: string): string {
   return boxNames.get(name) ?? name;
@@ -298,8 +311,7 @@ export function roomName(room: Room): string {
 
 /** A member's name in a room, with the same fallback. */
 export function memberName(room: Room, id: string): string {
-  const name = room.getMember(id)?.name || id;
-  return shownName(name);
+  return boxNames.get(id) ?? shownName(room.getMember(id)?.name || id);
 }
 
 /** A colour index (0..7) from a user or room ID, the same on every page. */
