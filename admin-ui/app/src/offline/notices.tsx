@@ -31,7 +31,7 @@ export function OfflineBanner() {
         <Button
           variant="outline"
           size="sm"
-          className="mt-2"
+          className="mt-1 w-fit justify-self-start"
           disabled={busy}
           data-testid="offline-retry"
           onClick={() => {
@@ -58,7 +58,7 @@ export function InstallOffer() {
         <p>{offer === "ios" ? t("offline.install.ios") : t("offline.install.body")}</p>
         <p>{t("offline.install.tauri")}</p>
         {offer === "prompt" && (
-          <Button size="sm" className="mt-2" data-testid="install-action" onClick={() => void promptInstall()}>
+          <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="install-action" onClick={() => void promptInstall()}>
             {t("offline.install.action")}
           </Button>
         )}

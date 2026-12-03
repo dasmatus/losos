@@ -83,6 +83,29 @@ await check('the service worker precaches the shell, and the shell loads offline
   await context.close();
 });
 
+await check('the lazy chunk of the open page is kept, and that page draws offline', async () => {
+  const { context, page } = await open();
+  await page.locator('[data-testid="desktop"]').waitFor();
+  await swReady(page);
+  let kept = false;
+  for (let i = 0; i < 40 && !kept; i++) {
+    kept = await page.evaluate(async () => {
+      for (const n of await caches.keys()) {
+        const keys = await (await caches.open(n)).keys();
+        if (keys.some((k) => /\/assets\/Home-[^/]+\.js$/.test(new URL(k.url).pathname))) return true;
+      }
+      return false;
+    });
+    if (!kept) await page.waitForTimeout(250);
+  }
+  assert.ok(kept, 'the Home chunk is kept in the shell cache');
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('[data-testid="offline-banner"]').waitFor();
+  await page.getByText('Your board', { exact: false }).first().waitFor();
+  await context.close();
+});
+
 await check('offline mode: someone signed in before gets the shell, not the sign-in dialog, and the offline banner', async () => {
   const { context, page } = await open();
   await page.locator('[data-testid="desktop"]').waitFor();

@@ -133,3 +133,32 @@ self.addEventListener("fetch", (event) => {
 
   if (isStatic(url.pathname)) event.respondWith(staticFile(req));
 });
+
+/* Chunks the page loaded before this worker was in control (the lazy route
+ * chunks of a first visit). The page sends their paths once it is controlled
+ * (src/offline/warm.ts); each is fetched and kept if it is not already. */
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || data.type !== "losos-cache-static" || !Array.isArray(data.urls)) return;
+  const keep = async () => {
+    const cache = await caches.open(CACHE);
+    for (const path of data.urls) {
+      if (typeof path !== "string") continue;
+      let url;
+      try {
+        url = new URL(path, self.location.origin);
+      } catch {
+        continue;
+      }
+      if (url.origin !== self.location.origin || !isStatic(url.pathname)) continue;
+      if (await cache.match(url.pathname)) continue;
+      try {
+        const res = await fetch(url.pathname, { credentials: "same-origin" });
+        if (res.status === 200 && res.type === "basic" && !res.redirected) await cache.put(url.pathname, res);
+      } catch {
+        /* offline: next time */
+      }
+    }
+  };
+  event.waitUntil(keep());
+});

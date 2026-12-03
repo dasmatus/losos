@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { applyFavicon } from "@/lib/logo";
 import { registerServiceWorker } from "@/offline/register";
 import { watchInstallPrompt } from "@/offline/install";
+import { warmOfflineCache } from "@/offline/warm";
 import { applyStoredTheme } from "@/lib/theme";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
@@ -26,6 +27,7 @@ applyStoredTheme();
 applyFavicon();
 registerServiceWorker();
 watchInstallPrompt();
+warmOfflineCache();
 
 const container = document.getElementById("cloud");
 if (container === null) throw new Error("#cloud is missing from cloud/index.html");
