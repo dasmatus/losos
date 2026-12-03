@@ -138,6 +138,16 @@ let
     "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
   ];
 
+  # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
+  # so the installer's screen asks. A flag typed on the CLI outranks it.
+  unlockEnv =
+    lib.optionals (config.losos.installer.unlock != "ask") [
+      "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
+    ]
+    ++ lib.optionals (config.losos.installer.unlockTang != null) [
+      "--set-default LOSOS_UNLOCK_TANG ${lib.escapeShellArg config.losos.installer.unlockTang}"
+    ];
+
   # Two wrappers, because the command and tty1 need opposite exit behavior:
   #
   #   * the CLI command (systemPackages, the VM test, scripts) must exec
@@ -207,6 +217,7 @@ let
         install -Dm755 ${lib.getExe inner} $out/bin/${binName}
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} ${lib.concatStringsSep " " reportEnv} \
           ${lib.concatStringsSep " " mirrorEnv} \
+          ${lib.concatStringsSep " " unlockEnv} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch} \
           --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg config.losos.proxy.registrarUrl}${
             lib.optionalString (
@@ -228,6 +239,10 @@ in
     # s firmware menu, warranty wiped onto whatever disk was in the slot.
     # Eval-time here, where CI's check job reaches it, beats run-time there.
     assertions = [
+      {
+        assertion = config.losos.installer.unlock == "tang" -> config.losos.installer.unlockTang != null;
+        message = "losos.installer.unlock = \"tang\" needs losos.installer.unlockTang (URL#THUMBPRINT)";
+      }
       {
         assertion = tangEdge -> autorun;
         message =

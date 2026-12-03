@@ -14,6 +14,7 @@ use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
 use losos_ctl::install_report;
 use losos_ctl::install_screen;
+use losos_ctl::install_unlock;
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
     booted_in_bios, load_gpg_keys, options_from_env, request_edge_tang, run_install,
@@ -430,6 +431,47 @@ fn main() -> ExitCode {
     }
 }
 
+/// The unlock menu, on the splash's panel or as text. No answer (the
+/// seconds run out, or EOF) keeps the installer's own default: the TPM2
+/// where a chip is visible, else the keyfile.
+fn ask_unlock(
+    splash: Option<Splash>,
+    interactive: bool,
+    preset: &install_unlock::Preset,
+    edge: bool,
+) -> Option<install_unlock::Mode> {
+    let offered = install_unlock::offered(preset, edge);
+    let chip = tpm_present();
+    if let Some(splash) = splash {
+        let keys = install_unlock::keys(&offered);
+        let key = splash.key(Some(&keys), Some(FIRMWARE_MENU_TIMEOUT), |left| {
+            let secs = left.as_secs_f64().ceil() as u64;
+            splash.show(&install_unlock::menu(&offered, chip, secs));
+        });
+        return key.as_deref().and_then(|k| install_unlock::from_key(k, &offered));
+    }
+    if !interactive {
+        return None;
+    }
+    let deadline = Instant::now() + FIRMWARE_MENU_TIMEOUT;
+    loop {
+        println!("Choose how the installed disk is unlocked:");
+        for (i, mode) in offered.iter().enumerate() {
+            println!("  {}) {mode:?}", i + 1);
+        }
+        print!("Selection [automatic after {}s]: ", FIRMWARE_MENU_TIMEOUT.as_secs());
+        let _ = std::io::stdout().flush();
+        let left = deadline.saturating_duration_since(Instant::now());
+        match read_stdin_line(left) {
+            Ok(MenuInput::Line(line)) => match install_unlock::from_key(&line, &offered) {
+                Some(mode) => return Some(mode),
+                None => println!("Choose one of the numbers shown."),
+            },
+            _ => return None,
+        }
+    }
+}
+
 /// The firmware menu on the splash's panel: the same three choices and the
 /// same timeout as on text, with the seconds left counting down. Keys
 /// other than 1, 2 and 3 are not Plymouth's to pass on, so there is nothing
@@ -683,7 +725,42 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    let explicit_tpm = match (args.tpm, args.no_tpm) {
+    // How the disk is unlocked: a flag typed on the command line wins, then
+    // the medium's preset (the ISO Builder), then the screen asks.
+    let mut want_tpm = args.tpm;
+    let mut want_no_tpm = args.no_tpm;
+    let mut want_tang = args.tang.clone();
+    let mut want_tang_edge = args.tang_edge.clone();
+    let flags_given = want_tpm || want_no_tpm || !want_tang.is_empty() || want_tang_edge.is_some();
+    if on_installer_iso && !flags_given && args.emit_target.is_none() {
+        let env = |k: &str| std::env::var(k).ok();
+        let preset = match install_unlock::preset(
+            env("LOSOS_UNLOCK").as_deref(),
+            env("LOSOS_UNLOCK_TANG").as_deref(),
+        ) {
+            Ok(p) => p,
+            Err(e) => return install_failed(splash, &e),
+        };
+        let edge = env("LOSOS_REGISTRAR_URL")
+            .is_some_and(|u| u.starts_with("http://") || u.starts_with("https://"));
+        let mode = match preset.fixed {
+            Some(mode) => Some(mode),
+            None => ask_unlock(splash, interactive, &preset, edge),
+        };
+        if let Some(mode) = mode {
+            match install_unlock::plan(mode, &preset, edge) {
+                Ok(plan) => {
+                    want_tpm = plan.explicit_tpm == Some(true);
+                    want_no_tpm = plan.explicit_tpm == Some(false);
+                    want_tang = plan.tang;
+                    want_tang_edge = plan.tang_edge.then(String::new);
+                    println!("losos-install: disk unlock: {mode:?}");
+                }
+                Err(e) => return install_failed(splash, &e),
+            }
+        }
+    }
+    let explicit_tpm = match (want_tpm, want_no_tpm) {
         (true, _) => Some(true),
         (_, true) => Some(false),
         _ => None,
@@ -698,7 +775,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     };
     let mut opts = options_from_env(
         tpm,
-        args.tang.clone(),
+        want_tang,
         bios,
         args.drives.clone().map(|d| d.0),
         args.no_install,
@@ -707,7 +784,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         gpg_keys,
     );
     opts.edgeless = args.edgeless;
-    if let Some(edge) = &args.tang_edge {
+    if let Some(edge) = &want_tang_edge {
         if !opts.tpm {
             return install_failed(
                 splash,

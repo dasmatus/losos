@@ -138,6 +138,12 @@ code { font-family: var(--ls-font-mono); font-size: 0.92em; }
 .banner[data-kind="building"] .indbar { display: block; }
 .indbar span { display: block; width: 30%; height: 100%; border-radius: 2px; background: var(--ls-warning); animation: indslide 1.2s ease-in-out infinite; }
 @keyframes indslide { 0% { transform: translateX(-100%); } 50% { transform: translateX(180%); } 100% { transform: translateX(360%); } }
+.unlock { border: 1px solid var(--ls-border); border-radius: 8px; padding: 12px 14px; margin: 14px 0; display: grid; gap: 6px; font-size: var(--ls-fs-sm); }
+.unlock legend { padding: 0 6px; color: var(--ls-ink-muted); }
+.unlock label { display: flex; gap: 8px; align-items: center; }
+.unlock input[type=text] { flex: 1; font-family: var(--ls-font-mono); padding: 6px 8px; border: 1px solid var(--ls-border); border-radius: 6px; }
+.unlock .hint { margin: 4px 0 0; color: var(--ls-ink-muted); font-size: var(--ls-fs-xs); }
+.unlock .err { color: var(--ls-danger-deep); }
 .meta { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; font-size: var(--ls-fs-sm); margin: 0; }
 .meta dt { color: var(--ls-ink-muted); }
 .meta dd { margin: 0; font-family: var(--ls-font-mono); font-size: var(--ls-fs-xs); word-break: break-all; }
@@ -203,6 +209,28 @@ def copy_iso_to_downloads(iso_path: Path, dest_dir: Path) -> Path:
     return dest
 
 
+UNLOCK_CHOICES = ("ask", "tpm", "keyfile", "tang", "tang-edge")
+_B64URL = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def check_unlock(unlock: str, tang: str) -> tuple[str, str]:
+    """Validate the installer's unlock choice the way the installer will
+    (backend/src/install_unlock.rs); raises ValueError with a sentence."""
+    unlock = (unlock or "ask").strip().lower()
+    tang = (tang or "").strip()
+    if unlock not in UNLOCK_CHOICES:
+        raise ValueError(f"Unknown unlock choice: {unlock}")
+    if tang:
+        url, sep, thp = tang.partition("#")
+        if not sep or not url.startswith(("http://", "https://")) or " " in url:
+            raise ValueError("The Tang server must be URL#THUMBPRINT, with an http:// or https:// address.")
+        if len(thp) < 20 or not set(thp) <= _B64URL:
+            raise ValueError("The thumbprint is the base64url text tang-show-keys prints.")
+    if unlock == "tang" and not tang:
+        raise ValueError("Unlocking with a Tang server needs its URL#THUMBPRINT.")
+    return unlock, tang
+
+
 class BuildJob:
     def __init__(self, repo: Path):
         self.repo = repo
@@ -243,7 +271,9 @@ class BuildJob:
             if len(self.log_lines) > 2000:
                 self.log_lines = self.log_lines[-1200:]
 
-    def start(self) -> bool:
+    def start(self, unlock: str = "ask", tang: str = "") -> bool:
+        unlock, tang = check_unlock(unlock, tang)
+        self.unlock, self.tang = unlock, tang
         with self.lock:
             if self.state == "building":
                 return False
@@ -261,11 +291,23 @@ class BuildJob:
 
     def _run(self) -> None:
         repo = self.repo
-        self._append(f"$ {' '.join(BUILD_CMD)}")
+        # The choice reaches Nix as environment (losos.installer.unlock), which
+        # only an impure evaluation reads; the published medium is pure and asks.
+        env = dict(os.environ)
+        cmd = list(BUILD_CMD)
+        unlock = getattr(self, "unlock", "ask")
+        tang = getattr(self, "tang", "")
+        if unlock != "ask" or tang:
+            env["LOSOS_UNLOCK"] = unlock
+            if tang:
+                env["LOSOS_UNLOCK_TANG"] = tang
+            cmd.append("--impure")
+        self._append(f"$ {' '.join(cmd)}")
         self._append(f"repo: {repo}")
         try:
             proc = subprocess.Popen(
-                BUILD_CMD,
+                cmd,
+                env=env,
                 cwd=str(repo),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -363,6 +405,17 @@ def render_html() -> str:
           <dt>Build command</dt><dd id="cmd">-</dd>
           <dt>Platform</dt><dd id="platform">-</dd>
         </dl>
+        <fieldset class="unlock" aria-labelledby="unlock-title">
+          <legend id="unlock-title">How the installed disk is unlocked</legend>
+          <label><input type="radio" name="unlock" value="ask" checked> Ask on the installer screen (published default)</label>
+          <label><input type="radio" name="unlock" value="tpm"> TPM only, without asking</label>
+          <label><input type="radio" name="unlock" value="keyfile"> Keyfile on the boot partition, without asking</label>
+          <label><input type="radio" name="unlock" value="tang"> TPM and my Tang server, without asking</label>
+          <label><input type="radio" name="unlock" value="tang-edge"> TPM and the medium&rsquo;s edge, without asking</label>
+          <label class="tang-row">Tang server <input type="text" id="tang" placeholder="http://192.168.1.1:7500#THUMBPRINT" spellcheck="false" autocomplete="off"></label>
+          <p class="hint" id="unlock-hint">With &ldquo;Ask&rdquo;, a Tang server written here is offered as a choice on the screen. A chosen way skips the screen. Personal values go into your own build only.</p>
+          <p class="hint err" id="unlock-err" role="alert"></p>
+        </fieldset>
         <div class="actions">
           <button class="btn-primary" id="build-btn" type="button">Build ISO &amp; move to Downloads</button>
           <button class="btn-outline" id="refresh-btn" type="button">Refresh</button>
@@ -436,7 +489,11 @@ def render_html() -> str:
     buildBtn.addEventListener('click', async () => {{
       buildBtn.disabled = true;
       try {{
-        const r = await fetch('/api/build', {{ method: 'POST' }});
+        const unlock = document.querySelector('input[name=unlock]:checked').value;
+        const err = document.getElementById('unlock-err');
+        err.textContent = '';
+        const r = await fetch('/api/build', {{ method: 'POST', body: JSON.stringify({{ unlock, tang: document.getElementById('tang').value }}) }});
+        if (!r.ok) {{ err.textContent = (await r.json()).error || 'Refused.'; buildBtn.disabled = false; return; }}
         setState(await r.json());
       }} catch (e) {{
         banner.dataset.kind = 'failed';
@@ -486,7 +543,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if path == "/api/build":
-            started = self.job.start()
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}") if length else {}
+                started = self.job.start(str(body.get("unlock", "ask")), str(body.get("tang", "")))
+            except ValueError as e:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+                return
             snap = self.job.snapshot()
             snap["started"] = started
             self._send_json(HTTPStatus.OK, snap)

@@ -2879,6 +2879,48 @@ in
       '';
     };
 
+    installer.unlock = lib.mkOption {
+      type = lib.types.enum [
+        "ask"
+        "tpm"
+        "keyfile"
+        "tang"
+        "tang-edge"
+      ];
+      default =
+        let
+          v = builtins.getEnv "LOSOS_UNLOCK";
+        in
+        if v == "" then "ask" else v;
+      defaultText = lib.literalExpression ''"ask" (or $LOSOS_UNLOCK in an impure build)'';
+      description = ''
+        How the installed box's disk is unlocked, fixed on this medium. `ask`
+        (the published medium) shows a choice on the installer's boot screen
+        before anything is erased. Any other value skips the screen: `tpm`
+        seals the key to the TPM2, `keyfile` keeps it on the boot partition
+        (`--no-tpm`), `tang` adds the Tang server named by
+        `losos.installer.unlockTang`, `tang-edge` adds the medium's edge. A
+        flag typed on the installer's command line still outranks it. The
+        ISO Builder sets this through `LOSOS_UNLOCK`; the published medium
+        carries no personal value.
+      '';
+    };
+
+    installer.unlockTang = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default =
+        let
+          v = builtins.getEnv "LOSOS_UNLOCK_TANG";
+        in
+        if v == "" then null else v;
+      defaultText = lib.literalExpression "null (or $LOSOS_UNLOCK_TANG in an impure build)";
+      description = ''
+        A Tang server, `URL#THUMBPRINT`, that the installer offers on its
+        screen (as a fourth choice) or uses when `losos.installer.unlock` is
+        `tang`. The ISO Builder sets it through `LOSOS_UNLOCK_TANG`.
+      '';
+    };
+
     # ── Secure Boot (the installer medium) ──────────────────────────────────
     secureBoot.enable = lib.mkOption {
       type = lib.types.bool;
