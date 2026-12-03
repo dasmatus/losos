@@ -1942,6 +1942,139 @@ const stubNotes = async (page: Page): Promise<void> => {
   await page.route("**/auth/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }));
 };
 
+/* ── LosOS Office, Markdown (src/cloud/office/markdown/): a note and a
+ * presentation inside LosOS Cloud, the shared editor offline over a stubbed
+ * cloud, routes and entry shapes as tests/office-markdown.browser.ts. ── */
+const OFFICE_ME = {
+  login: "matus",
+  name: "Matus",
+  email: "matus@mattbox.local",
+  used: 1e9,
+  free: 9e9,
+  product: "LosOS Cloud",
+};
+const officeEntry = (id: number, path: string, mime = "text/markdown") => ({
+  id,
+  path,
+  name: path.split("/").pop(),
+  dir: false,
+  size: 1,
+  mtime: 1,
+  etag: "x",
+  mime,
+  favorite: false,
+});
+/* A short note: a heading, a paragraph, a list, a link. */
+const OFFICE_NOTES_MD = [
+  "# Garden plan",
+  "",
+  "Notes from Matus and Eva for the plot, written on mattbox on 2026-10-08.",
+  "",
+  "- Compost the raised beds before winter",
+  "- Order seed potatoes from the co-op",
+  "- Fix the vent in the greenhouse",
+  "",
+  "More in the [seed catalogue](https://example.org/seeds).",
+  "",
+].join("\n");
+/* A four-slide presentation in Markdown: `slides: true`, `---` separators. */
+const OFFICE_DECK_MD = [
+  "---",
+  "slides: true",
+  "---",
+  "",
+  "# Garden plan",
+  "",
+  "Matus and Eva · mattbox · 2026-10-08",
+  "",
+  "---",
+  "",
+  "## Beds and water",
+  "",
+  "- Four raised beds, composted",
+  "- Water early, twice a week",
+  "- Drip line along the south side",
+  "",
+  "---",
+  "",
+  "## Budget",
+  "",
+  "- Seeds: 48 EUR",
+  "- Compost: 30 EUR",
+  "- Drip line: 62 EUR",
+  "- Total: 140 EUR",
+  "",
+  "---",
+  "",
+  "## Thanks",
+  "",
+  "Questions? Eva and Matus.",
+  "",
+].join("\n");
+const OFFICE_NOTES = officeEntry(77, "Garden notes.md");
+const OFFICE_DECK = officeEntry(78, "Garden plan.md");
+const stubOfficeMarkdown =
+  (opened: ReturnType<typeof officeEntry>, listed: unknown[]) =>
+  async (page: Page): Promise<void> => {
+    await page.route("**/cloud/api/**", async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const p = url.pathname.slice("/cloud/api".length);
+      if (p === "/me") return json(route, 200, OFFICE_ME);
+      if (p === "/files")
+        return json(route, 200, { folder: { ...officeEntry(1, ""), dir: true }, entries: listed });
+      if (p === "/files/content" && req.method() === "PUT") {
+        const at = url.searchParams.get("path") ?? "";
+        return json(route, 201, officeEntry(500, at));
+      }
+      if (p === "/files/content")
+        return route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          body: Buffer.from(await Bun.file(SALMON).arrayBuffer()),
+        });
+      const byId = /^\/files\/by-id\/(\d+)$/.exec(p);
+      if (byId)
+        return Number(byId[1]) === opened.id
+          ? json(route, 200, opened)
+          : json(route, 404, { code: "notFound", error: "no" });
+      if (p === "/collab/doc")
+        return json(route, 200, {
+          name: opened.name,
+          owner: "matus",
+          box: "mattbox.local",
+          perm: "edit",
+          remote: false,
+          me: { name: "Matus", address: "matus@mattbox.local" },
+        });
+      if (p === "/notes/root") return json(route, 200, { root: null });
+      if (p === "/notes/vault")
+        return json(route, 200, { root: "", name: "Files", folderId: 1, notes: [], canvases: [], files: [], folders: [] });
+      if (p === "/office/open") return json(route, 500, { error: "no embedded editor" });
+      return json(route, 200, {});
+    });
+    await page.route("**/auth/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }),
+    );
+    // The shared editor's socket meets no box here; it stays offline.
+    await page.routeWebSocket("**/cloud/api/collab/**", (ws) => {
+      void ws.close({ code: 4499 });
+    });
+  };
+/* Offline the editor takes typing; a fresh page starts empty. */
+const openOfficeMarkdown = async (page: Page, text: string) => {
+  await page.locator("[data-markdown-office]").waitFor();
+  const editor = page.locator(".cm-content");
+  await editor.waitFor();
+  await page.locator('[data-testid="office-saved"]').waitFor();
+  await editor.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.insertText(text);
+  await settle(page, 800);
+  await page.evaluate(() => window.scrollTo(0, 0));
+};
+
 const SHOTS: Shot[] = [
   // ── The television, at 1080p. The desk shots below are not retaken. ──
   {
@@ -2528,6 +2661,55 @@ const SHOTS: Shot[] = [
       await page.waitForSelector('[data-side="backlinks"]');
       await page.evaluate(() => window.scrollTo(0, 0));
       await settle(page, 800);
+    },
+  },
+  /* LosOS Office, Markdown: a short note, written beside its reading. */
+  {
+    name: "office-markdown",
+    path: `/cloud/office/${OFFICE_NOTES.id}`,
+    stub: stubOfficeMarkdown(OFFICE_NOTES, [OFFICE_NOTES]),
+    langs: true,
+    crop: "fit",
+    act: async (page, _t) => {
+      await openOfficeMarkdown(page, OFFICE_NOTES_MD);
+    },
+  },
+  /* LosOS Office, a Markdown presentation: four slides, the strip, the
+   * current slide beside the text. */
+  {
+    name: "office-slides",
+    path: `/cloud/office/${OFFICE_DECK.id}`,
+    stub: stubOfficeMarkdown(OFFICE_DECK, [OFFICE_DECK]),
+    langs: true,
+    crop: "fit",
+    act: async (page, _t) => {
+      await openOfficeMarkdown(page, OFFICE_DECK_MD);
+      await page.locator("[data-markdown-office][data-deck]").waitFor();
+      await page.getByTestId("md-strip").waitFor();
+      await settle(page, 500);
+    },
+  },
+  /* Reporting a message: Eva's message's menu, Report, the dialog that
+   * points first at police and hotlines, then tells the box's moderators
+   * with a reference, never the text. */
+  {
+    name: "chat-report-message",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    langs: true,
+    crop: "dialog",
+    stub: async (page) => {
+      await page.route("**/api/reports", (route) => json(route, 200, { id: "rep_2026_10_08" }));
+    },
+    act: async (page, t) => {
+      await openRoom(page, t, "Eva");
+      const message = page.locator('[data-event-id="$plan"]').first();
+      await message.waitFor();
+      await message.click({ button: "right" });
+      await page.getByRole("menuitem", { name: t("report.action"), exact: true }).click();
+      await page.getByTestId("report-dialog").waitFor();
+      await settle(page, 500);
     },
   },
   /* Pins: the sidebar with six, and the list open on a LosOS Cloud folder. */
