@@ -1223,7 +1223,7 @@ fn security(ctx: &Ctx<'_>) -> PaneModel {
 
 // ── Advanced: every option, read only ────────────────────────────────────
 
-fn describe_value(editor: &Value, value: &Value) -> String {
+pub fn describe_value(editor: &Value, value: &Value) -> String {
     match value {
         Value::Null => t("advanced.none"),
         Value::Bool(b) => t(if *b { "advanced.on" } else { "advanced.off" }),

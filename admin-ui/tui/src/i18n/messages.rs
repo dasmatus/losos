@@ -1862,4 +1862,259 @@ messages! {
         sk: "{tool} už má MCP server s názvom losos, ktorý nezapísal LosOS, v {path}. Zostal bez zmeny.",
         de: "{tool} hat in {path} schon einen MCP-Server namens losos, den nicht LosOS geschrieben hat. Er bleibt unverändert.",
     },
+    "tui.options.applied" => {
+        en: "Applying {name}: the box is rebuilding (job {job}).",
+        sk: "Používa sa {name}: zariadenie sa znovu zostavuje (úloha {job}).",
+        de: "{name} wird angewendet: Die Box baut sich neu auf (Auftrag {job}).",
+    },
+    "tui.options.argFilter" => {
+        en: "Only options whose name contains this",
+        sk: "Iba voľby, ktorých názov obsahuje toto",
+        de: "Nur Optionen, deren Name dies enthält",
+    },
+    "tui.options.argValue" => {
+        en: "The new value",
+        sk: "Nová hodnota",
+        de: "Der neue Wert",
+    },
+    "tui.options.badBool" => {
+        en: "Use true or false (on, off, yes and no work too).",
+        sk: "Použite true alebo false (funguje aj on, off, yes a no).",
+        de: "Verwende true oder false (on, off, yes und no gehen auch).",
+    },
+    "tui.options.badFloat" => {
+        en: "Use a number, for example 0.5.",
+        sk: "Použite číslo, napríklad 0.5.",
+        de: "Verwende eine Zahl, zum Beispiel 0.5.",
+    },
+    "tui.options.badHostName" => {
+        en: "A name is letters, digits and hyphens, starting and ending with a letter or digit, up to 63 characters.",
+        sk: "Názov tvoria písmená, číslice a pomlčky, začína a končí písmenom alebo číslicou, najviac 63 znakov.",
+        de: "Ein Name besteht aus Buchstaben, Ziffern und Bindestrichen, beginnt und endet mit Buchstabe oder Ziffer und hat höchstens 63 Zeichen.",
+    },
+    "tui.options.badInt" => {
+        en: "Use a whole number.",
+        sk: "Použite celé číslo.",
+        de: "Verwende eine ganze Zahl.",
+    },
+    "tui.options.badSettings" => {
+        en: "The box's settings could not be read: {detail}",
+        sk: "Nastavenia zariadenia sa nepodarilo prečítať: {detail}",
+        de: "Die Einstellungen der Box konnten nicht gelesen werden: {detail}",
+    },
+    "tui.options.badTime" => {
+        en: "Use a time as HH:MM, in the box's own time zone.",
+        sk: "Použite čas ako HH:MM v časovom pásme zariadenia.",
+        de: "Verwende eine Uhrzeit als HH:MM in der Zeitzone der Box.",
+    },
+    "tui.options.dangerAsk" => {
+        en: "losos.{name} is a careful option: a wrong value can leave the box unreachable. Change it?",
+        sk: "losos.{name} je opatrná voľba: nesprávna hodnota môže zariadenie urobiť nedostupným. Zmeniť ju?",
+        de: "losos.{name} ist eine heikle Option: Ein falscher Wert kann die Box unerreichbar machen. Ändern?",
+    },
+    "tui.options.dangerNeedsYes" => {
+        en: "losos.{name} is a careful option and this is not a terminal, so nothing was changed.",
+        sk: "losos.{name} je opatrná voľba a toto nie je terminál, preto sa nič nezmenilo.",
+        de: "losos.{name} ist eine heikle Option und dies ist kein Terminal, deshalb wurde nichts geändert.",
+    },
+    "tui.options.dangerNeedsYesHelp" => {
+        en: "Run it again with --yes to change it.",
+        sk: "Spustite to znova s --yes, aby sa zmenila.",
+        de: "Führe es mit --yes erneut aus, um sie zu ändern.",
+    },
+    "tui.options.fixed" => {
+        en: "losos.{name} is set by the {owner} and cannot be changed here.",
+        sk: "losos.{name} nastavuje {owner} a nedá sa tu zmeniť.",
+        de: "losos.{name} wird von {owner} gesetzt und lässt sich hier nicht ändern.",
+    },
+    "tui.options.help" => {
+        en: "Read and change the box's losos.* options",
+        sk: "Čítať a meniť voľby losos.* zariadenia",
+        de: "Die losos.*-Optionen der Box lesen und ändern",
+    },
+    "tui.options.helpGet" => {
+        en: "Show one option: its value, default and the values it takes",
+        sk: "Zobraziť jednu voľbu: hodnotu, predvolenú hodnotu a prípustné hodnoty",
+        de: "Eine Option zeigen: Wert, Standard und erlaubte Werte",
+    },
+    "tui.options.helpList" => {
+        en: "List the options and what they are set to",
+        sk: "Vypísať voľby a ich hodnoty",
+        de: "Die Optionen und ihre Werte auflisten",
+    },
+    "tui.options.helpSet" => {
+        en: "Change an option; the box rebuilds",
+        sk: "Zmeniť voľbu; zariadenie sa znovu zostaví",
+        de: "Eine Option ändern; die Box baut sich neu auf",
+    },
+    "tui.options.helpUnset" => {
+        en: "Go back to an option's default",
+        sk: "Vrátiť voľbu na predvolenú hodnotu",
+        de: "Eine Option auf den Standard zurücksetzen",
+    },
+    "tui.options.intAtLeast" => {
+        en: "Use a whole number of at least {min}.",
+        sk: "Použite celé číslo, najmenej {min}.",
+        de: "Verwende eine ganze Zahl von mindestens {min}.",
+    },
+    "tui.options.intAtMost" => {
+        en: "Use a whole number of at most {max}.",
+        sk: "Použite celé číslo, najviac {max}.",
+        de: "Verwende eine ganze Zahl von höchstens {max}.",
+    },
+    "tui.options.intBetween" => {
+        en: "Use a whole number from {min} to {max}.",
+        sk: "Použite celé číslo od {min} do {max}.",
+        de: "Verwende eine ganze Zahl von {min} bis {max}.",
+    },
+    "tui.options.interpolation" => {
+        en: "A value cannot contain ${ because the file is evaluated by the box.",
+        sk: "Hodnota nesmie obsahovať ${, pretože súbor vyhodnocuje zariadenie.",
+        de: "Ein Wert darf kein ${ enthalten, weil die Box die Datei auswertet.",
+    },
+    "tui.options.labelCareful" => {
+        en: "Careful:",
+        sk: "Opatrne:",
+        de: "Heikel:",
+    },
+    "tui.options.labelDefault" => {
+        en: "Default:",
+        sk: "Predvolené:",
+        de: "Standard:",
+    },
+    "tui.options.labelDescription" => {
+        en: "About:",
+        sk: "O voľbe:",
+        de: "Info:",
+    },
+    "tui.options.labelFixed" => {
+        en: "Set by:",
+        sk: "Nastavuje:",
+        de: "Gesetzt von:",
+    },
+    "tui.options.labelKind" => {
+        en: "Takes:",
+        sk: "Prijíma:",
+        de: "Erlaubt:",
+    },
+    "tui.options.labelName" => {
+        en: "Option:",
+        sk: "Voľba:",
+        de: "Option:",
+    },
+    "tui.options.labelReadOnly" => {
+        en: "Read only:",
+        sk: "Iba na čítanie:",
+        de: "Nur lesbar:",
+    },
+    "tui.options.labelSet" => {
+        en: "Set here:",
+        sk: "Nastavené tu:",
+        de: "Hier gesetzt:",
+    },
+    "tui.options.labelType" => {
+        en: "Type:",
+        sk: "Typ:",
+        de: "Typ:",
+    },
+    "tui.options.labelValue" => {
+        en: "Value:",
+        sk: "Hodnota:",
+        de: "Wert:",
+    },
+    "tui.options.markerCareful" => {
+        en: "careful",
+        sk: "opatrne",
+        de: "heikel",
+    },
+    "tui.options.markerFixed" => {
+        en: "fixed",
+        sk: "pevná",
+        de: "fest",
+    },
+    "tui.options.markerSet" => {
+        en: "set",
+        sk: "nastavená",
+        de: "gesetzt",
+    },
+    "tui.options.markerStray" => {
+        en: "unknown",
+        sk: "neznáma",
+        de: "unbekannt",
+    },
+    "tui.options.no" => {
+        en: "no",
+        sk: "nie",
+        de: "nein",
+    },
+    "tui.options.noDefault" => {
+        en: "none",
+        sk: "žiadna",
+        de: "keiner",
+    },
+    "tui.options.notBox" => {
+        en: "{url} is not a box; options belong to a box.",
+        sk: "{url} nie je zariadenie; voľby patria zariadeniu.",
+        de: "{url} ist keine Box; Optionen gehören zu einer Box.",
+    },
+    "tui.options.notOneOf" => {
+        en: "Use one of: {values}",
+        sk: "Použite jednu z: {values}",
+        de: "Verwende eines von: {values}",
+    },
+    "tui.options.nothingChanged" => {
+        en: "Nothing changed; the box already has that.",
+        sk: "Nič sa nezmenilo; zariadenie to už má.",
+        de: "Nichts geändert; die Box hat das schon.",
+    },
+    "tui.options.opaque" => {
+        en: "losos.{name} cannot be changed here: {reason}",
+        sk: "losos.{name} sa tu nedá zmeniť: {reason}",
+        de: "losos.{name} lässt sich hier nicht ändern: {reason}",
+    },
+    "tui.options.opaqueValue" => {
+        en: "This option cannot be changed here: {reason}",
+        sk: "Túto voľbu tu nemožno zmeniť: {reason}",
+        de: "Diese Option lässt sich hier nicht ändern: {reason}",
+    },
+    "tui.options.readOnly" => {
+        en: "losos.{name} is read only.",
+        sk: "losos.{name} je iba na čítanie.",
+        de: "losos.{name} ist nur lesbar.",
+    },
+    "tui.options.strayPresent" => {
+        en: "The box's file has a line for losos.{key} that no option matches. Remove it first with: losos options unset {key}",
+        sk: "Súbor zariadenia má riadok pre losos.{key}, ktorému nezodpovedá žiadna voľba. Najprv ho odstráňte: losos options unset {key}",
+        de: "Die Datei der Box hat eine Zeile für losos.{key}, zu der keine Option passt. Entferne sie zuerst mit: losos options unset {key}",
+    },
+    "tui.options.unavailable" => {
+        en: "This box does not list its options (an older version).",
+        sk: "Toto zariadenie nevypisuje svoje voľby (staršia verzia).",
+        de: "Diese Box listet ihre Optionen nicht auf (ältere Version).",
+    },
+    "tui.options.unknownOption" => {
+        en: "The box has no option losos.{name}. List them with: losos options",
+        sk: "Zariadenie nemá voľbu losos.{name}. Vypíšte ich: losos options",
+        de: "Die Box hat keine Option losos.{name}. Liste sie auf mit: losos options",
+    },
+    "tui.options.unsetOwned" => {
+        en: "losos.{name} is always written by the settings page, so it has no default to go back to.",
+        sk: "losos.{name} vždy zapisuje stránka nastavení, preto nemá predvolenú hodnotu, na ktorú by sa vrátila.",
+        de: "losos.{name} schreibt immer die Einstellungsseite, deshalb gibt es keinen Standard, auf den sie zurückgeht.",
+    },
+    "tui.options.usage" => {
+        en: "Change it with: losos options set <name> <value>",
+        sk: "Zmeňte ju: losos options set <názov> <hodnota>",
+        de: "Ändere sie mit: losos options set <Name> <Wert>",
+    },
+    "tui.options.yes" => {
+        en: "yes",
+        sk: "áno",
+        de: "ja",
+    },
+    "tui.options.control" => {
+        en: "A value cannot contain a line break or other control character.",
+        sk: "Hodnota nesmie obsahovať zalomenie riadka ani iný riadiaci znak.",
+        de: "Ein Wert darf keinen Zeilenumbruch und kein anderes Steuerzeichen enthalten.",
+    },
 }
