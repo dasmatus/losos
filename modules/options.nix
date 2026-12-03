@@ -83,6 +83,8 @@ in
       (alias [ "edge" "ratholePortRange" ] [ "edge" "tunnelPortRange" ])
       (alias [ "edge" "lan" "ratholeEndpoint" ] [ "edge" "lan" "tunnelEndpoint" ])
       (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edge" "uplink" "tunnelEndpoint" ])
+      # Tag asked a hand-started Unsloth server; it asks the box's Ollama now.
+      (alias [ "tag" "unslothUrl" ] [ "tag" "url" ])
     ]
     ++ map gone [
       [
@@ -1832,71 +1834,66 @@ in
         on a queue that pauses, never drops, while the box is short of
         memory, and answer with what the unified search of the box's
         files, repositories, mail and rooms found, graded by the box's
-        own confidentiality levels. Runs on the same Ollama service as
-        the builder and the assistant (`modules/builder.nix`).
+        own confidentiality levels. The model runs in the box's own
+        Ollama on loopback, the same service as the builder and the
+        assistant (`modules/builder.nix`), which pulls `tag.model` the
+        first time the box is online.
       '';
     };
 
-    tag.unslothUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://127.0.0.1:8888";
+    tag.url = lib.mkOption {
+      type = lib.types.strMatching "https?://(127\\.[0-9.]+|localhost|\\[::1])(:[0-9]+)?/?";
+      default = "http://127.0.0.1:11434";
       description = ''
-        The **self-hosted Unsloth** OpenAI-compatible API base on our
-        own infrastructure; **loopback only**, keyless. LosOS Tag speaks
-        raw HTTP `POST /v1/chat/completions` (streaming, native tool
-        calling, thinking traces). No hosted `api.unsloth.ai`, no Unsloth
-        API key, no third-party data path. Run `unsloth run --model
-        <model> -H 127.0.0.1 -p 8888 --disable-tools` (Unsloth Studio)
-        or keyless `llama-server` on an Unsloth GGUF; see
-        docs/tag-unsloth.md. Nothing in nixpkgs packages Unsloth, so the
-        appliance does not bundle it; an operator runs it on this box's
-        loopback. `LOSOS_TAG_UNSLOTH_URL`.
+        The OpenAI-compatible endpoint the assistants ask
+        (`POST /v1/chat/completions`, streamed, with native tool calling
+        and thinking traces). The default is the box's own Ollama, which
+        `modules/builder.nix` starts whenever the tag is on. Loopback
+        only and keyless: nothing an assistant reads leaves the box. Any
+        other loopback server that speaks the same API (`llama-server`,
+        for example) works too, but then the box neither starts it nor
+        pulls its models. `LOSOS_TAG_URL`.
       '';
     };
 
     tag.model = lib.mkOption {
       type = lib.types.str;
-      default = "unsloth/Qwen3.5-0.8B-GGUF";
+      default = "qwen3.5:0.8b";
       description = ''
-        The built-in model the Assistants (the tag and the custom
-        assistants people make) ask, on the self-hosted Unsloth endpoint
-        at `tag.unslothUrl`. The default, `unsloth/Qwen3.5-0.8B-GGUF`,
-        is Qwen 3.5 0.8B: a small vision model with tools and thinking,
-        Apache License 2.0, that fits the smallest box. An assistant that
-        names a model of its own keeps it; a box with more memory can set
-        this to a larger id the endpoint serves. A box shorter of memory
-        than the model spills part of it, 50 to 75 percent, to the lenders
-        and the slower storage the queue's own memory-pressure sweep reads.
+        The Ollama model the assistants (the tag and the custom
+        assistants people make) ask, unless an assistant names one of its
+        own. The default, Qwen 3.5 0.8B (`qwen3.5:0.8b`, about 1 GB,
+        Apache License 2.0), sees pictures, calls tools and thinks, fits
+        the smallest box, and is the same model Build with AI uses, so it
+        is downloaded once. The box pulls it the first time it is online;
+        a model an assistant picks is pulled on its first ask. A box with
+        more memory can name a larger tag from the Ollama library.
       '';
     };
 
+    # The external harnesses the tag once named. The appliance never
+    # shipped either binary, so they could only point at nothing. Each
+    # keeps evaluating from an older overrides.nix, does nothing, and is
+    # off the Advanced pane.
     tag.t3Bin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        The T3 Code binary the tag's asks run on, when the box has it.
-        T3 Code carries its own provider settings; the tag's default is
-        to take whatever the box ships. Empty runs the lososd harness
-        (`tag.lososdBin`), else the built-in path on Ollama.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.lososdBin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        The lososd harness binary the tag's asks fall back to when no T3
-        Code is configured, with `run` taking the prompt's whole turn.
-        Empty runs the built-in path on Ollama.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.opencodeBin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        Deprecated alias for `tag.lososdBin`.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.meshUrl = lib.mkOption {
