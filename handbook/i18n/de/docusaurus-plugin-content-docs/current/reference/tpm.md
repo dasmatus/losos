@@ -100,7 +100,7 @@ Netz (nächster Abschnitt). Das [Sicherheitsmodell](/reference/security-model.md
 führt das als bekannte Einschränkung.
 :::
 
-## Wählen, wie die Festplatte entsperrt wird {#choosing-at-install}
+## Wählen, wie die Festplatte entsperrt wird \{#choosing-at-install}
 
 Der Installer fragt, bevor er etwas löscht. Sein Bildschirm bietet **TPM**
 (empfohlen), **Schlüsseldatei** (der Schlüssel bleibt auf der Boot-Partition,

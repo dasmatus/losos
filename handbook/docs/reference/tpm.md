@@ -87,7 +87,7 @@ its own network to open the disk (next section). The
 [security model](security-model.md) lists this as a known limitation.
 :::
 
-## Choosing how the disk unlocks {#choosing-at-install}
+## Choosing how the disk unlocks \{#choosing-at-install}
 
 The installer asks before it erases anything. Its screen offers **TPM**
 (recommended), **Keyfile** (the key stays on the boot partition, so anyone

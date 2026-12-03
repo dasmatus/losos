@@ -89,7 +89,7 @@ nepotrebuje aj server vo vlastnej sieti (ďalšia časť).
 obmedzenie.
 :::
 
-## Voľba, ako sa disk odomyká {#choosing-at-install}
+## Voľba, ako sa disk odomyká \{#choosing-at-install}
 
 Inštalátor sa opýta skôr, než čokoľvek zmaže. Na obrazovke ponúka **TPM**
 (odporúčané), **Súbor kľúča** (kľúč zostane na štartovacom oddieli, takže disk
