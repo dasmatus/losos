@@ -7,6 +7,9 @@
 # 4B (`gemma3:4b`), the smallest vision Gemma 3. They are not the same
 # model: each feature follows the handbook's own default, with a
 # vision-capable counterpart where the named model was text-only.
+# `tag.model` is the one LosOS Tag and the custom assistants ask
+# (modules/tag.nix), through Ollama's OpenAI-compatible endpoint; it
+# defaults to the builder's Qwen 3.5 0.8B, so the two share one download.
 #
 # lososd asks it over HTTP (backend/src/builder.rs and the assistant
 # plugin), so the owner's description, the code being changed and the
@@ -36,6 +39,14 @@ let
   tag = config.losos.tag;
   port = 11434;
   url = "http://127.0.0.1:${toString port}";
+  # The tag asks this Ollama unless `tag.url` names another loopback
+  # server, which then serves (and fetches) its own models.
+  tagHere =
+    tag.enable
+    && lib.elem (lib.removeSuffix "/" tag.url) [
+      url
+      "http://localhost:${toString port}"
+    ];
 in
 {
   config = lib.mkIf (cfg.enable || assistant.enable || tag.enable) {
@@ -44,7 +55,9 @@ in
       host = "127.0.0.1";
       inherit port;
       loadModels = lib.unique (
-        lib.optional cfg.enable cfg.model ++ lib.optional assistant.enable assistant.model
+        lib.optional cfg.enable cfg.model
+        ++ lib.optional assistant.enable assistant.model
+        ++ lib.optional tagHere tag.model
       );
       environmentVariables = {
         # One answer at a time, one model in memory: a mini PC shares its

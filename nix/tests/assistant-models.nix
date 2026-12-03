@@ -14,6 +14,9 @@
 #
 #   * lososd hands the assistant plugin Gemma and the builder the coder, and
 #     the model loader would pull both;
+#   * LosOS Tag, turned on with the coder as its model, asks the same
+#     Ollama (no other server, no second download), and that Ollama
+#     reports the tool calling the tag's built-in harness relies on;
 #   * a question through /api/assistant is answered by Gemma itself;
 #   * asking the coder afterwards unloads Gemma, so the two never hold
 #     memory together, and neither runs the box out of memory.
@@ -169,6 +172,7 @@ pkgs.testers.nixosTest {
       ../../modules/identity.nix
       ../../modules/cloud.nix
       ../../modules/builder.nix
+      ../../modules/tag.nix
     ];
     networking.hostName = "mattbox";
     losos = {
@@ -182,6 +186,9 @@ pkgs.testers.nixosTest {
       # The coder sized for a 4 GiB box, beside the assistant's Gemma.
       builder.model = builderModel;
       builder.contextTokens = 12288;
+      # LosOS Tag on the same coder: one model, one download.
+      tag.enable = true;
+      tag.model = builderModel;
     };
 
     services.ollama.modelsDir = modelsDir;
@@ -258,6 +265,22 @@ pkgs.testers.nixosTest {
           assert "OLLAMA_NO_CLOUD=1" in env, env
           box.succeed("journalctl -u ollama | grep -q 'Ollama cloud disabled: true'")
           box.fail("journalctl -u ollama | grep -q 'lookup ollama.com'")
+
+      with subtest("LosOS Tag asks the box's own Ollama"):
+          env = box.succeed("systemctl show lososd -p Environment --value")
+          assert "LOSOS_TAG=1" in env, env
+          assert "LOSOS_TAG_URL=http://127.0.0.1:11434" in env, env
+          assert f"LOSOS_TAG_MODEL={BUILDER}" in env, env
+          for gone in ("LOSOS_TAG_T3_BIN", "LOSOS_TAG_OPENCODE_BIN", "LOSOS_TAG_UNSLOTH_URL"):
+              assert gone not in env, env
+          after = box.succeed("systemctl show lososd -p After --value")
+          assert "ollama.service" in after, after
+          # The loader list already holds the tag's model, once.
+          assert LOAD.count(BUILDER) == 1, LOAD
+          show = json.loads(box.succeed(
+              f"curl -sf 127.0.0.1:11434/api/show -d '{json.dumps({"model": BUILDER})}'"
+          ))
+          assert "tools" in show.get("capabilities", []), show.get("capabilities")
 
       with subtest("claim the box"):
           out = box.succeed(
