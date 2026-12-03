@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use losos::app::{Answer, Client, Host, Probe, SignIn};
+use losos::discover::Found;
 use losos::problem::Problem;
 use serde::Serialize;
 use serde_json::Value;
@@ -56,6 +57,15 @@ async fn blocking<T: Send + 'static>(
 async fn hosts(state: State<'_, Shared>) -> Result<Vec<Host>, Failure> {
     let client = state.0.clone();
     blocking(move || client.hosts()).await
+}
+
+/// Boxes announcing themselves on this network that are not saved yet.
+/// Only a list: each still goes through probe, the certificate check and
+/// LosOS Login.
+#[tauri::command]
+async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
+    let client = state.0.clone();
+    blocking(move || client.discover(3_000)).await
 }
 
 #[tauri::command]
@@ -158,6 +168,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             hosts,
+            discover,
             probe,
             begin_sign_in,
             finish_sign_in,

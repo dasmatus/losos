@@ -32,6 +32,16 @@ export interface Host {
   pinned: string | null;
 }
 
+/** A box announcing `_losos._tcp` on this network, not saved yet. Found
+ *  is not trusted: it goes through probe, the certificate and LosOS Login
+ *  like a typed address. */
+export interface Found {
+  name: string;
+  url: string;
+  version: string | null;
+  addresses: string[];
+}
+
 export interface Probe {
   url: string;
   certificate: string | null;
@@ -76,6 +86,8 @@ async function run<T>(command: string, args?: Record<string, unknown>): Promise<
 
 export const glue = {
   hosts: () => run<Host[]>("hosts"),
+  /** Boxes on this network (mDNS, about three seconds). */
+  discover: () => run<Found[]>("discover"),
   probe: (url: string) => run<Probe>("probe", { url }),
   beginSignIn: (url: string, accepted: string | null) => run<SignIn>("begin_sign_in", { url, accepted }),
   /** Resolves once the person approves in their browser. */

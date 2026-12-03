@@ -121,6 +121,30 @@ checks in `src/mobile/` stay inert until then.
 
 [2]: https://github.com/react-native-tvos/react-native-tvos
 
+## The LosOS app (Tauri)
+
+`src/native` (frontend, Bun-bundled from `native.html` by
+`scripts/build-native.ts` into `dist-native/`) and `src-tauri` (the Tauri 2
+shell) are the LosOS app: a small companion for people who want their box
+to sync while they work in the app. People who only want offline use get
+the web UI as a PWA instead.
+
+Everything between the app and the box (finding boxes on the network,
+the certificate check, LosOS Login, calls, sign-out) is the `losos` crate's
+`losos::app` API, compiled into the app as a Rust library
+(`losos = { path = "../../tui" }`). The app never starts the `losos`
+binary or a shell, so it works where no separate process can be launched
+(iOS, Android, sandboxed macOS or Windows Store installs), and nobody
+needs a terminal. The crate builds as a `staticlib`/`cdylib` so Tauri's
+mobile targets can link it. The webview never holds a token.
+
+On Apple platforms the app draws Opaline components, styled with the web
+UI's own tokens (`src/styles/tokens.css`); elsewhere it draws the web UI's
+`components/ui` set. The Liquid Glass level is kept on the device. On
+Apple it follows the system: Apple publishes no API for its system-wide
+Liquid Glass level, so the app follows Reduce Transparency (no blur when
+it is on), and the in-app slider is an optional on-device override.
+
 ## Other native targets
 
 Two out-of-tree React Native ports ride in devDependencies so their

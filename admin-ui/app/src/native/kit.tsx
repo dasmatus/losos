@@ -45,7 +45,15 @@ export function Action({
   primary = false,
   ...props
 }: React.ComponentProps<"button"> & { primary?: boolean }) {
-  if (useApple()) return <GlassButton variant={primary ? "prominent" : "default"} {...props} />;
+  if (useApple()) {
+    return (
+      <GlassButton
+        variant={primary ? "prominent" : "default"}
+        tint={primary ? "rgb(var(--accent-rgb) / 0.88)" : undefined}
+        {...props}
+      />
+    );
+  }
   return <Button variant={primary ? "primary" : "secondary"} {...props} />;
 }
 

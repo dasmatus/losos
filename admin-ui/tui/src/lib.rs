@@ -19,6 +19,9 @@ pub mod box_session;
 pub mod cli;
 pub mod commands;
 pub mod computer;
+/// Boxes on the LAN by mDNS (`_losos._tcp`), for the app's Connect screen.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod discover;
 pub mod envelope;
 pub mod http;
 pub mod i18n;

@@ -12,6 +12,19 @@ export default defineMessages({
   "native.connect.address": { en: "Box address", sk: "Adresa zariadenia", de: "Adresse der Box" },
   "native.connect.go": { en: "Continue", sk: "Pokračovať", de: "Weiter" },
   "native.connect.asking": { en: "Asking the box…", sk: "Pýtam sa zariadenia…", de: "Frage die Box …" },
+  "native.connect.boxes": { en: "Your boxes", sk: "Vaše zariadenia", de: "Deine Boxen" },
+  "native.connect.saved": { en: "Signed in", sk: "Prihlásené", de: "Angemeldet" },
+  "native.connect.savedOut": { en: "Saved, signed out", sk: "Uložené, odhlásené", de: "Gespeichert, abgemeldet" },
+  "native.connect.nearby": { en: "On this network", sk: "V tejto sieti", de: "In diesem Netzwerk" },
+  "native.connect.looking": { en: "Looking for boxes…", sk: "Hľadám zariadenia…", de: "Suche nach Boxen …" },
+  "native.connect.none": {
+    en: "No box answered on this network. Type its address instead.",
+    sk: "V tejto sieti neodpovedalo žiadne zariadenie. Zadajte jeho adresu.",
+    de: "In diesem Netzwerk hat keine Box geantwortet. Gib stattdessen ihre Adresse ein.",
+  },
+  "native.connect.again": { en: "Look again", sk: "Hľadať znova", de: "Erneut suchen" },
+  "native.connect.found": { en: "Found on this network · {version}", sk: "Nájdené v tejto sieti · {version}", de: "In diesem Netzwerk gefunden · {version}" },
+  "native.connect.foundPlain": { en: "Found on this network", sk: "Nájdené v tejto sieti", de: "In diesem Netzwerk gefunden" },
   "native.cert.title": { en: "Check the certificate", sk: "Skontrolujte certifikát", de: "Zertifikat prüfen" },
   "native.cert.detail": {
     en: "{url} shows its own certificate. Compare this fingerprint with the one under Access on the box's web UI.",
@@ -46,6 +59,18 @@ export default defineMessages({
     de: "Wie stark das Glas verwischt, was dahinter liegt. Nur auf diesem Gerät gespeichert.",
   },
   "native.glass.label": { en: "Liquid Glass, {percent}%", sk: "Liquid Glass, {percent} %", de: "Liquid Glass, {percent} %" },
+  "native.glass.system": { en: "Follow the system", sk: "Podľa systému", de: "Systemeinstellung folgen" },
+  "native.glass.override": { en: "Set on this device", sk: "Nastaviť v tomto zariadení", de: "Auf diesem Gerät festlegen" },
+  "native.glass.following": {
+    en: "Following the system, at {percent}%. Apple offers no way for apps to read its Liquid Glass level, so this is the system's default. Reduce Transparency turns the blur off.",
+    sk: "Podľa systému, na {percent} %. Apple neponúka aplikáciám spôsob, ako prečítať úroveň Liquid Glass, preto sa používa predvolená hodnota systému. Zníženie priehľadnosti rozmazanie vypne.",
+    de: "Folgt dem System, bei {percent} %. Apple bietet Apps keinen Weg, die Liquid-Glass-Stufe zu lesen, daher gilt der Systemstandard. „Transparenz reduzieren“ schaltet die Unschärfe ab.",
+  },
+  "native.glass.reduced": {
+    en: "Reduce Transparency is on, so the glass has no blur.",
+    sk: "Zníženie priehľadnosti je zapnuté, preto sklo nemá rozmazanie.",
+    de: "„Transparenz reduzieren“ ist aktiv, daher hat das Glas keine Unschärfe.",
+  },
   "native.signOut": { en: "Sign out", sk: "Odhlásiť sa", de: "Abmelden" },
   "native.notApp": {
     en: "This page is the LosOS app's own and only works inside the app.",

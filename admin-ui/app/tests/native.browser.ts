@@ -34,8 +34,8 @@ interface Calls {
 }
 
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
-async function open(platform: string, signedIn: boolean): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme: 'light' });
+async function open(platform: string, signedIn: boolean, locale = 'en-GB', colorScheme: 'light' | 'dark' = 'light'): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme, locale });
   const page = await context.newPage();
   await page.route('**/native.html', async (route) => {
     const response = await route.fetch();
@@ -58,12 +58,19 @@ async function open(platform: string, signedIn: boolean): Promise<Page> {
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case 'hosts':
-            return signed ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }] : [];
+            return signed
+              ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
+              : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
+          case 'discover':
+            return [
+              { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
+              { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
+            ];
           case 'probe':
-            return { url: box, certificate: pin, pinned: null, changed: false };
+            return { url: String(args.url).startsWith('https://') ? String(args.url) : box, certificate: pin, pinned: null, changed: false };
           case 'begin_sign_in':
             if (args.accepted !== pin) throw { code: 'losos::certificate_unconfirmed', message: 'confirm it' };
-            return { url: box, link: `${box}/auth/consent/openid/device-authorization?user_code=WDJBMJHT`, userCode: 'WDJBMJHT', expiresIn: 600 };
+            return { url: String(args.url), link: `${box}/auth/consent/openid/device-authorization?user_code=WDJBMJHT`, userCode: 'WDJBMJHT', expiresIn: 600 };
           case 'finish_sign_in':
             return new Promise((resolve) => {
               (w as unknown as { __approve: () => void }).__approve = () => {
@@ -106,6 +113,7 @@ for (const platform of ['macos', 'windows']) {
 
   await check(`${platform}: a self-signed box shows its fingerprint before LosOS Login starts`, async () => {
     const page = await open(platform, false);
+    await page.getByText('Found on this network · 26.12').waitFor();
     await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
     await shoot(page, `${platform}-connect`);
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -121,6 +129,52 @@ for (const platform of ['macos', 'windows']) {
     await page.evaluate(() => (window as unknown as { __approve: () => void }).__approve());
     await page.getByText('Answering').waitFor();
     assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a box found on the network still needs its certificate confirmed and LosOS Login`, async () => {
+    const page = await open(platform, false);
+    await page.getByRole('button', { name: /officebox\.local/ }).click();
+    await page.getByText('Check the certificate').waitFor();
+    const made = await calls(page);
+    assert.ok(made.some((c) => c.command === 'discover'), 'the Connect screen looks on the network');
+    assert.equal(made.find((c) => c.command === 'probe')?.args.url, 'https://officebox.local');
+    assert.ok(!made.some((c) => c.command === 'begin_sign_in'), 'being found trusts nothing');
+    await page.getByRole('button', { name: 'They match' }).click();
+    await page.getByText('WDJBMJHT').first().waitFor();
+    assert.equal((await calls(page)).find((c) => c.command === 'begin_sign_in')?.args.url, 'https://officebox.local');
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  for (const [locale, nearby] of [['en-GB', 'On this network'], ['sk', 'V tejto sieti'], ['de', 'In diesem Netzwerk']]) {
+    await check(`${platform}: the Connect screen lists saved and found boxes in ${locale}`, async () => {
+      const page = await open(platform, false, locale);
+      await page.getByText(nearby, { exact: true }).waitFor();
+      await page.getByText('officebox.local').waitFor();
+      await page.getByText('homebox.local').waitFor();
+      await page.waitForTimeout(800); // let the SPA set's rise-in settle before the picture
+      await shoot(page, `${platform}-connect-${locale.slice(0, 2)}`);
+      await page.context().close();
+    });
+  }
+
+  for (const [locale, tab, follow] of [['en-GB', 'Appearance', 'Follow the system'], ['sk', 'Vzhľad', 'Podľa systému'], ['de', 'Darstellung', 'Systemeinstellung folgen']]) {
+    await check(`${platform}: Appearance follows the system until set here, in ${locale}`, async () => {
+      const page = await open(platform, true, locale);
+      await page.getByRole(apple ? 'button' : 'tab', { name: tab }).click();
+      if (apple) await page.getByRole('button', { name: follow }).waitFor();
+      await page.waitForTimeout(800);
+      await shoot(page, `${platform}-appearance-${locale.slice(0, 2)}`);
+      await page.context().close();
+    });
+  }
+
+  await check(`${platform}: dark follows the web UI's dark palette`, async () => {
+    const page = await open(platform, true, 'en-GB', 'dark');
+    await page.getByText('Answering').waitFor();
+    await page.waitForTimeout(800);
+    await shoot(page, `${platform}-overview-dark`);
     await page.context().close();
   });
 
