@@ -207,10 +207,8 @@ Ak chcete využiť zvyšok, stlačte **Použiť rezervu…** v **Nastavenia →
 Toto spustí `lvextend`, `cryptsetup resize` a `resize2fs`, v tomto poradí, s
 pripojeným `/persist`. `/persist` obsahuje `/nix`, takže sa časom zapĺňa.
 
-Keď sa rezerva minie, pridajte disk a zväčšite znova:
+Keď sa rezerva minie, pripojte prázdny disk a stlačte **Pridať disk…** v
+**Nastavenia → Úložisko**. Disk sa pridá do skupiny zväzkov a zariadenie sa
+doň zväčší.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
-
-`grow` zlyhá, ak už nie je čo zabrať.
+Zväčšenie zlyhá, ak už nie je čo zabrať.
