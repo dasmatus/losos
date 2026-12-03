@@ -1323,3 +1323,61 @@ html:has(#hb-nav) .hb-nav-open--away {
     animation: none !important;
   }
 }
+
+/* ── The admin UI's sidebar (html:has(.hb-unified)) ──────────────────────
+ * Once React runs, theme/DocSidebar replaces the Infima menu with the admin
+ * UI's own panel components. The rules below only shape the column they sit
+ * in; the panel itself is Tailwind, from admin-ui/app/src, brought in by
+ * src/components/UnifiedSidebar and src/css/ported.css.
+ *
+ * The admin UI switches from a sidebar to a bottom bar at 767px, but
+ * Docusaurus hides its sidebar column below 997px. The handbook keeps the
+ * panel down to 768px, where the bottom bar takes over. */
+
+/* 768–996px: the phone sheet's width, but the panel is a column again. */
+@media (min-width: 768px) and (max-width: 996px) {
+  html:has(.hb-unified) .theme-doc-sidebar-container {
+    display: block !important;
+    width: var(--doc-sidebar-width);
+    flex: 0 0 var(--doc-sidebar-width);
+  }
+  html:has(.hb-unified) main[class*='docMainContainer'] {
+    max-width: calc(100% - var(--doc-sidebar-width) - 1.5rem);
+    min-width: 0;
+  }
+}
+
+/* The top bar's menu button stays at every width: its sheet is still where
+ * the language picker and the outside links live on a phone or tablet. */
+
+@media (min-width: 768px) {
+  /* Docusaurus's old viewport rule would make the provider sticky as well;
+   * the panel is the thing that should stick. */
+  html:has(.hb-unified) .theme-doc-sidebar-container > .hb-unified {
+    position: static !important;
+    top: auto !important;
+    width: 100%;
+    height: auto;
+  }
+
+  /* The panel keeps the handbook's card look: sticky under the top bar and
+   * scrolling inside its own bounds, as the Infima menu did. */
+  html:has(.hb-unified) .hb-unified__panel {
+    position: sticky;
+    top: calc(var(--ifm-navbar-height) + 1.25rem);
+    height: auto;
+    max-height: calc(100dvh - var(--ifm-navbar-height) - 2.5rem);
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: var(--card-radius);
+    overflow-y: auto;
+  }
+}
+
+/* The bottom bar is fixed over the page; leave the last line of the page
+ * above it. */
+@media (max-width: 767px) {
+  html:has(.hb-unified) body {
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -1,0 +1,78 @@
+/* The Tailwind build the admin UI's sidebar components need.
+ *
+ * The handbook is styled by Infima and its own custom.css; the panel it now
+ * draws is built from the admin UI's React components, so it needs that
+ * project's theme keys and the utilities they use. No preflight: Infima owns
+ * the base elements, as it does for the rest of the handbook.
+ *
+ * Only the two Tailwind layers are imported, then the admin UI's theme file
+ * (it holds @theme and @keyframes, nothing else). The @source lines tell
+ * Tailwind where the class names live, because the components sit outside
+ * this project. */
+
+@layer theme, base, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '../../../admin-ui/app/src/styles/theme.css';
+@source '../../../admin-ui/app/src/components/ui';
+@source '../../../admin-ui/app/src/lib';
+@source '../components/UnifiedSidebar';
+
+/* Without Tailwind's preflight the browser's own styles reach the admin
+ * components: bullets on their lists, a grey bevel on every button. This is
+ * the part of preflight they rely on, scoped to the panel, the phone sheet
+ * and the bottom bar, and in the base layer so every utility still wins. */
+@layer base {
+  :is([data-slot='sidebar'], [data-slot='bottom-nav'], [data-slot='drawer-content'], .apple-bottom-nav) :is(ul, ol) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  :is([data-slot='sidebar'], [data-slot='bottom-nav'], [data-slot='drawer-content'], .apple-bottom-nav) button {
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+  :is([data-slot='sidebar'], [data-slot='bottom-nav'], [data-slot='drawer-content'], .apple-bottom-nav) a {
+    color: inherit;
+    text-decoration: none;
+  }
+  :is([data-slot='sidebar'], [data-slot='bottom-nav'], [data-slot='drawer-content'], .apple-bottom-nav) *,
+  :is([data-slot='sidebar'], [data-slot='bottom-nav'], [data-slot='drawer-content'], .apple-bottom-nav) {
+    box-sizing: border-box;
+  }
+}
+
+/* Glass tokens, made from the handbook palette rather than the admin UI's
+ * RGB triples: the desktop theme names colours as var() values, so
+ * color-mix is the way to give them an alpha. The rim and shadow are the
+ * admin UI's own values from styles/index.css (token values, not palette). */
+:root {
+  --glass-tint: color-mix(in srgb, var(--surface) 62%, transparent);
+  --glass-tint-frosted: color-mix(in srgb, var(--surface) 84%, transparent);
+  --glass-highlight: color-mix(in srgb, var(--accent) 18%, transparent);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  --glass-foreground: var(--ink);
+
+  /* The bottom bar is fixed to the viewport; the shell pads its foot by
+   * this. It stays zero until a bar is actually on the page, as in the
+   * admin UI (styles/index.css). */
+  --bottom-nav: 0px;
+}
+
+:root:has([data-slot='bottom-nav']) {
+  --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+}
+
+/* The handbook's tab names are longer than the admin UI's ("Getting
+ * started", "Owner's manual"). The Apple bar's label is a motion span that
+ * does not clip, so each tab clips its own label at its edge. */
+.apple-bottom-nav [data-slot='bottom-nav'] > a {
+  overflow: hidden;
+}

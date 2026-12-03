@@ -105,7 +105,10 @@ const config: Config = {
   ],
 
   // Every page's title and address for the search page without JavaScript.
-  plugins: ['./src/plugins/page-list.ts'],
+  // The second plugin lets the docs sidebar use the admin UI's own React
+  // components: it aliases into admin-ui/app/src and adds the Tailwind step
+  // their styles need.
+  plugins: ['./src/plugins/page-list.ts', './src/plugins/admin-ui.ts'],
 
   themes: [
     [

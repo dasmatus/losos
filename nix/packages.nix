@@ -604,7 +604,18 @@ images
   losos-handbook = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "losos-handbook";
     version = "0.1.0";
-    src = ./../handbook;
+    # The handbook's docs sidebar is drawn by the admin UI's own components
+    # (handbook/src/plugins/admin-ui.ts aliases "@" to admin-ui/app/src), so
+    # the source is the handbook plus the admin UI's src folder, laid out as
+    # in the repository so the relative paths hold.
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../handbook
+        ./../admin-ui/app/src
+      ];
+    };
+    sourceRoot = "source/handbook";
 
     nativeBuildInputs = [ pkgs.bun ];
     env.LOSOS_HANDBOOK_BASE = "/handbook/";
@@ -639,7 +650,7 @@ images
       pname = "losos-handbook";
       src = ./../handbook;
       local = [ "vendor/braces" ];
-      hash = "sha256-YRXOmYkE9v7PZH5yWnQ5Wrr/qeygE8uN60iqmvaofS8=";
+      hash = "sha256-m3wZgGCxNHunKuWZ6eyzIxyf+5yn4xGVl5A6voFJxag=";
     };
   });
 

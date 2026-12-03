@@ -6,7 +6,12 @@
   "compilerOptions": {
     "baseUrl": ".",
     "ignoreDeprecations": "6.0",
-    "strict": true
+    "strict": true,
+    "paths": {
+      "@site/*": ["./*"],
+      "@/lib/site": ["src/lib/site.tsx"],
+      "@/*": ["../admin-ui/app/src/*"]
+    }
   },
   "exclude": [".docusaurus", "build"]
 }
