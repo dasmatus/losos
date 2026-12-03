@@ -95,6 +95,17 @@ pub trait OfficeStore: Send + Sync {
     fn ids_follow_names(&self) -> bool {
         false
     }
+    /// A file in the folder of `beside`, named by a plain relative path (no
+    /// `..`, not absolute). Stores that cannot read siblings refuse with
+    /// [`StoreError::NotFound`].
+    fn read_beside(
+        &self,
+        _user: &str,
+        _beside: &str,
+        _relative: &str,
+    ) -> Result<Vec<u8>, StoreError> {
+        Err(StoreError::NotFound)
+    }
 }
 
 /// Whether `name` can be a file name: one path component, no control
@@ -293,6 +304,67 @@ impl OfficeStore for DirStore {
 
     fn read(&self, _user: &str, file_id: &str) -> Result<Vec<u8>, StoreError> {
         Ok(std::fs::read(self.path(file_id)?)?)
+    }
+
+    fn read_beside(
+        &self,
+        _user: &str,
+        beside: &str,
+        relative: &str,
+    ) -> Result<Vec<u8>, StoreError> {
+        // The relative name must stay a plain relative path: no backslash, no
+        // absolute root, no `..`, no `.`, nothing empty.
+        if relative.is_empty() || relative.contains('\\') {
+            return Err(StoreError::InvalidName);
+        }
+        let wanted = Path::new(relative);
+        if wanted.is_absolute() {
+            return Err(StoreError::InvalidName);
+        }
+        let mut parts: Vec<&std::ffi::OsStr> = Vec::new();
+        for component in wanted.components() {
+            match component {
+                Component::Normal(n) => {
+                    let Some(s) = n.to_str() else {
+                        return Err(StoreError::InvalidName);
+                    };
+                    if !valid_name(s) {
+                        return Err(StoreError::InvalidName);
+                    }
+                    parts.push(n);
+                }
+                Component::CurDir => {}
+                Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                    return Err(StoreError::InvalidName)
+                }
+            }
+        }
+        if parts.is_empty() {
+            return Err(StoreError::InvalidName);
+        }
+        // Same guarding as [`Self::path`]: a symlink could point anywhere, a
+        // folder on the way as much as the file itself, so every step must be
+        // a real folder and the last a plain file.
+        let beside_path = self.path(beside)?;
+        let dir = beside_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| self.root.clone());
+        let mut path = dir;
+        let mut iter = parts.iter().peekable();
+        while let Some(part) = iter.next() {
+            path.push(part);
+            let kind = std::fs::symlink_metadata(&path)?.file_type();
+            let fits = if iter.peek().is_some() {
+                kind.is_dir()
+            } else {
+                kind.is_file()
+            };
+            if !fits {
+                return Err(StoreError::NotFound);
+            }
+        }
+        Ok(std::fs::read(&path)?)
     }
 
     fn write(&self, _user: &str, file_id: &str, bytes: &[u8]) -> Result<FileInfo, StoreError> {
@@ -502,6 +574,36 @@ mod tests {
             s.create("u", &beside, "../x.docx", b"x", CreateMode::Unique),
             Err(StoreError::InvalidName)
         );
+    }
+
+    #[test]
+    fn read_beside_reads_a_plain_relative_sibling() {
+        let (dir, s) = store();
+        // `store()` makes Work/Plan.docx.
+        std::fs::write(dir.path().join("Work/tent.png"), b"PNG").unwrap();
+        std::fs::create_dir(dir.path().join("Work/images")).unwrap();
+        std::fs::write(dir.path().join("Work/images/tent.png"), b"nested").unwrap();
+        let beside = DirStore::id_for("Work/Plan.docx");
+        assert_eq!(s.read_beside("u", &beside, "tent.png").unwrap(), b"PNG");
+        assert_eq!(
+            s.read_beside("u", &beside, "images/tent.png").unwrap(),
+            b"nested"
+        );
+        // `..`, absolute, backslash and empty are refused.
+        for bad in [
+            "..",
+            "../Plan.docx",
+            "images/../tent.png",
+            "/etc/passwd",
+            "images\\tent.png",
+            "",
+            ".",
+        ] {
+            assert!(s.read_beside("u", &beside, bad).is_err(), "{bad:?}");
+        }
+        // A symlink out of the folder is not a way in.
+        std::os::unix::fs::symlink("/etc/passwd", dir.path().join("Work/link.png")).unwrap();
+        assert!(s.read_beside("u", &beside, "link.png").is_err());
     }
 
     #[test]

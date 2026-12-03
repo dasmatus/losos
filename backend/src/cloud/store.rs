@@ -226,6 +226,10 @@ pub fn mime_for(name: &str, dir: bool) -> String {
         Some("paper") => "text/vnd.losos.paper",
         Some("slides") => "text/vnd.losos.slides",
         Some("tmplt") => "text/vnd.losos.tmplt",
+        // Packed tar.xz variants of LosOS Office documents.
+        Some("paperx") => "application/vnd.losos.paper+tar+xz",
+        Some("slidesx") => "application/vnd.losos.slides+tar+xz",
+        Some("tmpltx") => "application/vnd.losos.tmplt+tar+xz",
         Some("html" | "htm") => "text/html",
         Some("css") => "text/css",
         Some("csv") => "text/csv",
@@ -1490,6 +1494,18 @@ mod tests {
         assert_eq!(mime_for("Plan.paper", false), "text/vnd.losos.paper");
         assert_eq!(mime_for("Talk.SLIDES", false), "text/vnd.losos.slides");
         assert_eq!(mime_for("Title.TMPLT", false), "text/vnd.losos.tmplt");
+        assert_eq!(
+            mime_for("Plan.paperx", false),
+            "application/vnd.losos.paper+tar+xz"
+        );
+        assert_eq!(
+            mime_for("Talk.SLIDESX", false),
+            "application/vnd.losos.slides+tar+xz"
+        );
+        assert_eq!(
+            mime_for("Title.tmpltx", false),
+            "application/vnd.losos.tmplt+tar+xz"
+        );
         assert_eq!(mime_for("Notes.md", false), "text/markdown");
     }
 

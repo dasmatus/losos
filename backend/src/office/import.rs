@@ -89,6 +89,8 @@ pub enum CreateError {
     Import(#[from] ImportError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Archive(#[from] crate::office::archive::ArchiveError),
 }
 
 /// Check the body before anything is written. The browser has already run
@@ -111,11 +113,11 @@ pub fn validate_body(body: &str) -> Result<(), ImportError> {
     Ok(())
 }
 
-/// Write the media, then create the native document. Nothing is overwritten:
-/// an import never replaces a file that is already there; a taken picture
-/// name is numbered by the store and the document points at the numbered
-/// copy. Returns the new file id and name, or an error; no `.paper`/`.slides`
-/// is created unless every media file was written first.
+/// Create a packed native document. The body is validated, the media map is
+/// decoded (names go in unchanged; every picture lives inside the archive),
+/// and a single `.paperx`/`.slidesx` file is created with
+/// [`CreateMode::Unique`]. No sibling picture files are written. Returns the
+/// new file id and name.
 pub fn create_imported(
     store: &dyn OfficeStore,
     user: &str,
@@ -125,39 +127,26 @@ pub fn create_imported(
     media: &BTreeMap<String, String>,
 ) -> Result<(String, String), CreateError> {
     validate_body(body)?;
-    let files = decode_media(media)?;
-    let mut renamed = BTreeMap::new();
-    for (name, bytes) in files {
-        let (_, info) = store.create(user, file_id, &name, &bytes, CreateMode::Unique)?;
-        if info.name != name {
-            renamed.insert(name, info.name);
-        }
-    }
-    // One pass over the body, so a numbered name is never renamed again.
-    let mut rewritten = String::with_capacity(body.len());
-    let mut rest = body;
-    while let Some(at) = rest.find("src=\"") {
-        let (head, tail) = rest.split_at(at + 5);
-        rewritten.push_str(head);
-        let end = tail.find('"').unwrap_or(tail.len());
-        let value = &tail[..end];
-        rewritten.push_str(renamed.get(value).map(String::as_str).unwrap_or(value));
-        rest = &tail[end..];
-    }
-    rewritten.push_str(rest);
-    validate_body(&rewritten)?;
+    let media_files = decode_media(media)?;
     let ext = crate::office::extension(source_name).unwrap_or_default();
     let target = Capabilities::native()
         .action(&ext)
         .and_then(|a| a.import_target)
         .unwrap_or("paper");
-    let (id, info) = store.create(
-        user,
-        file_id,
-        &native_name(source_name, target),
-        rewritten.as_bytes(),
-        CreateMode::Unique,
-    )?;
+    let kind = if target == "slides" {
+        crate::office::archive::Kind::Slides
+    } else {
+        crate::office::archive::Kind::Paper
+    };
+    let created_name = native_name(source_name, target);
+    let stem = stem_without_extension(&created_name);
+    let packed = crate::office::archive::pack(&crate::office::archive::Package {
+        kind,
+        name: stem.to_string(),
+        document: body.to_string(),
+        media: media_files,
+    })?;
+    let (id, info) = store.create(user, file_id, &created_name, &packed, CreateMode::Unique)?;
     Ok((id, info.name))
 }
 
@@ -238,16 +227,22 @@ pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice,
     })
 }
 
-/// The native name a converted document gets. A taken name is numbered by
+/// The packed name a converted document gets: `<stem>.paperx`, or
+/// `<stem>.slidesx` for `target == "slides"`. A taken name is numbered by
 /// the store's `CreateMode::Unique`.
 pub fn native_name(name: &str, target: &str) -> String {
     let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
     let ext = if target == "slides" {
-        "slides"
+        crate::office::archive::Kind::Slides.packed_ext()
     } else {
-        "paper"
+        crate::office::archive::Kind::Paper.packed_ext()
     };
     format!("{stem}.{ext}")
+}
+
+/// `name` without its last extension, if any.
+fn stem_without_extension(name: &str) -> &str {
+    name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name)
 }
 
 /// Decode and validate the media map the browser sends with a converted body.
@@ -1291,18 +1286,51 @@ mod tests {
     }
 
     #[test]
-    fn create_writes_media_beside_the_source_then_the_native_file() {
-        let (dir, store, id) = source_store();
-        let media = BTreeMap::from([("tent.png".to_string(), "aGVsbG8=".to_string())]);
-        let (new_id, name) =
-            create_imported(&store, "u", &id, "Trip.docx", "# Trip plan\n", &media).unwrap();
-        assert_eq!(name, "Trip.paper");
-        assert_eq!(new_id, DirStore::id_for("Trips/Trip.paper"));
+    fn an_import_packs_its_pictures_and_leaves_no_sibling_files() {
+        if std::process::Command::new("xz")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Trips")).unwrap();
+        std::fs::write(dir.path().join("Trips/Trip.pptx"), b"source").unwrap();
+        let store = DirStore::new(dir.path());
+        let id = DirStore::id_for("Trips/Trip.pptx");
+        let media = BTreeMap::from([("image1.png".to_string(), "aGVsbG8=".to_string())]);
+        let body = "# Trip\n\n<img src=\"image1.png\"/>\n";
+        // Two imports with the same picture name both succeed.
+        let first = create_imported(&store, "u", &id, "Trip.pptx", body, &media).unwrap();
+        let second = create_imported(&store, "u", &id, "Trip.pptx", body, &media).unwrap();
+        assert!(first.1.ends_with(".slidesx"), "{}", first.1);
+        assert!(second.1.ends_with(".slidesx"), "{}", second.1);
+        // The folder holds only the source and two `.slidesx` files; no
+        // sibling `image1.png`.
+        let mut names: Vec<String> = std::fs::read_dir(dir.path().join("Trips"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert!(names.contains(&"Trip.pptx".to_string()), "{names:?}");
         assert_eq!(
-            std::fs::read(dir.path().join("Trips/tent.png")).unwrap(),
-            b"hello"
+            names.iter().filter(|n| n.ends_with(".slidesx")).count(),
+            2,
+            "{names:?}"
         );
-        assert_eq!(store.read("u", &new_id).unwrap(), b"# Trip plan\n");
+        assert!(!names.iter().any(|n| n == "image1.png"), "{names:?}");
+        // Unpacking the second shows media `image1.png` and the document
+        // unchanged.
+        let packed = store.read("u", &second.0).unwrap();
+        let package = crate::office::archive::unpack(&packed).unwrap();
+        assert_eq!(
+            package.media,
+            vec![("image1.png".to_string(), b"hello".to_vec())],
+            "{package:?}"
+        );
+        assert_eq!(package.document, body);
     }
 
     #[test]
@@ -1313,7 +1341,7 @@ mod tests {
             create_imported(&store, "u", &id, "Trip.docx", "# Trip\n", &media),
             Err(CreateError::Import(ImportError::InvalidMediaName(_)))
         ));
-        assert!(!dir.path().join("Trips/Trip.paper").exists());
+        assert!(!dir.path().join("Trips/Trip.paperx").exists());
     }
 
     #[test]
@@ -1332,24 +1360,6 @@ mod tests {
             validate_body(&"x".repeat(MAX_MDX + 1)),
             Err(ImportError::BodyTooLarge)
         ));
-    }
-
-    #[test]
-    fn a_second_import_with_the_same_picture_names_gets_numbered_copies() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("Deck.pptx"), b"source").unwrap();
-        let store = DirStore::new(dir.path());
-        let id = DirStore::id_for("Deck.pptx");
-        let body = "<Slide layout=\"content\">\n\n<Figure src=\"image1.png\" />\n\n</Slide>\n";
-        let first_media = BTreeMap::from([("image1.png".to_string(), "b25l".to_string())]);
-        let second_media = BTreeMap::from([("image1.png".to_string(), "dHdv".to_string())]);
-        create_imported(&store, "u", &id, "Deck.pptx", body, &first_media).unwrap();
-        let (second_id, _) =
-            create_imported(&store, "u", &id, "Deck.pptx", body, &second_media).unwrap();
-        let second = String::from_utf8(store.read("u", &second_id).unwrap()).unwrap();
-        assert!(second.contains("src=\"image1 (2).png\""), "{second}");
-        assert!(dir.path().join("image1.png").exists());
-        assert!(dir.path().join("image1 (2).png").exists());
     }
 
     #[test]

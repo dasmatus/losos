@@ -67,6 +67,10 @@ pub(crate) fn create_error(e: CreateError) -> HttpResponse {
             tracing::warn!(error=%e, "office import create failed");
             HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
         }
+        CreateError::Archive(e) => {
+            tracing::warn!(error=%e, "office import pack failed");
+            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
+        }
     }
 }
 
@@ -175,6 +179,25 @@ impl OfficeStore for CloudFiles {
             .write_bytes(user, &path, bytes)
             .map_err(office_error)?;
         Ok(self.written(user, &w.entry))
+    }
+
+    /// A file in the folder of `beside`, named by a plain relative path (no
+    /// `..`, not absolute); `relative` is joined onto that folder with
+    /// [`store::join`].
+    fn read_beside(&self, user: &str, beside: &str, relative: &str) -> Result<Vec<u8>, StoreError> {
+        if relative.is_empty()
+            || relative.starts_with('/')
+            || relative.split('/').any(|component| component == "..")
+        {
+            return Err(StoreError::InvalidName);
+        }
+        let e = self.file(user, beside)?;
+        let dir = store::parent_of(&e.path).unwrap_or_default();
+        let path = store::join(dir, relative);
+        self.cloud
+            .store
+            .read_bytes(user, &path)
+            .map_err(office_error)
     }
 
     fn rename(
@@ -475,6 +498,259 @@ pub fn scope() -> Scope {
         .route("/import", web::post().to(import_legacy))
         .route("/import/prepare", web::post().to(prepare))
         .route("/import/create", web::post().to(create))
+        .route("/media/{id}/{name}", web::get().to(media_get))
+        .route("/media/{id}/{name}", web::put().to(media_put))
+        .route("/convert", web::post().to(convert))
+}
+
+/// 404 `{"error":"notFound"}`.
+fn not_found() -> HttpResponse {
+    HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
+}
+
+/// Store error mapping shared with `create_error`.
+fn store_error(e: StoreError) -> HttpResponse {
+    match e {
+        StoreError::NotFound | StoreError::Forbidden => not_found(),
+        e => {
+            tracing::warn!(error=%e, "office store failed");
+            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+        }
+    }
+}
+
+/// A picture pulled out of a packed document for `GET /media/...`.
+struct MediaAnswer {
+    bytes: Vec<u8>,
+    mime: String,
+}
+
+/// `GET /media/{id}/{name}`: a picture inside a packed document. 404 when the
+/// file, the picture, or packed-ness is missing; media is never executed.
+async fn media_get(
+    who: Who,
+    path: web::Path<(String, String)>,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    let (id, name) = path.into_inner();
+    let sessions = sessions.into_inner();
+    let login = who.login.clone();
+    let result = web::block(move || -> Result<Option<MediaAnswer>, StoreError> {
+        let info = sessions.store.stat(&login, &id)?;
+        if !crate::office::archive::is_packed(&info.name) {
+            return Ok(None);
+        }
+        let bytes = sessions.store.read(&login, &id)?;
+        // A packed file that does not unpack has no picture to answer.
+        let Ok((package, manifest)) = crate::office::archive::unpack_full(&bytes) else {
+            return Ok(None);
+        };
+        let Some((_, data)) = package.media.iter().find(|entry| entry.0 == name) else {
+            return Ok(None);
+        };
+        let mime = manifest
+            .media
+            .iter()
+            .find(|m| m.name == name)
+            .map(|m| m.mime.clone())
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+        Ok(Some(MediaAnswer {
+            bytes: data.clone(),
+            mime,
+        }))
+    })
+    .await;
+    match result {
+        Ok(Ok(Some(answer))) => HttpResponse::Ok()
+            .content_type(answer.mime)
+            .insert_header(("X-Content-Type-Options", "nosniff"))
+            .insert_header(("Content-Security-Policy", "sandbox"))
+            .insert_header(("Cache-Control", "private, max-age=0, must-revalidate"))
+            .body(answer.bytes),
+        Ok(Ok(None)) => not_found(),
+        Ok(Err(e)) => store_error(e),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+/// `PUT /media/{id}/{name}`: replace or add a picture inside a packed
+/// document; body at most `MAX_MEDIA`, name a valid media name. Answers
+/// `{ "name": name }`.
+async fn media_put(
+    req: HttpRequest,
+    who: Who,
+    path: web::Path<(String, String)>,
+    body: web::Payload,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    if crate::cloud::server::cross_site(&req) {
+        return crate::cloud::api::error(
+            StatusCode::FORBIDDEN,
+            "crossSite",
+            "a request from another site",
+        );
+    }
+    let (id, name) = path.into_inner();
+    if !crate::office::archive::valid_media_name(&name) {
+        return HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}));
+    }
+    let body =
+        match crate::cloud::dav::read_body(body, crate::office::archive::MAX_MEDIA as usize + 1)
+            .await
+        {
+            Ok(bytes) => bytes,
+            Err(response) => return response,
+        };
+    if body.len() as u64 > crate::office::archive::MAX_MEDIA {
+        return HttpResponse::PayloadTooLarge().json(serde_json::json!({"error":"tooLarge"}));
+    }
+    let sessions = sessions.into_inner();
+    let login = who.login.clone();
+    let json_name = name.clone();
+    let result = web::block(move || -> Result<(), MediaPutError> {
+        let info = sessions
+            .store
+            .stat(&login, &id)
+            .map_err(MediaPutError::Store)?;
+        if !crate::office::archive::is_packed(&info.name) {
+            return Err(MediaPutError::NotPacked);
+        }
+        let current = sessions
+            .store
+            .read(&login, &id)
+            .map_err(MediaPutError::Store)?;
+        let mut package =
+            crate::office::archive::unpack(&current).map_err(MediaPutError::Archive)?;
+        match package.media.iter().position(|entry| entry.0 == name) {
+            Some(index) => package.media[index].1 = body,
+            None => package.media.push((name.clone(), body)),
+        }
+        let packed = crate::office::archive::pack(&package).map_err(MediaPutError::Archive)?;
+        sessions
+            .store
+            .write(&login, &id, &packed)
+            .map_err(MediaPutError::Store)?;
+        Ok(())
+    })
+    .await;
+    match result {
+        Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "name": json_name })),
+        Ok(Err(MediaPutError::Store(e))) => store_error(e),
+        Ok(Err(MediaPutError::NotPacked)) => not_found(),
+        Ok(Err(MediaPutError::Archive(e))) => {
+            tracing::warn!(error=%e, "office media pack failed");
+            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
+        }
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+/// Why `PUT /media/...` failed.
+enum MediaPutError {
+    Store(StoreError),
+    NotPacked,
+    Archive(crate::office::archive::ArchiveError),
+}
+
+/// `POST /convert` body `{fileId}`: convert a plain `.paper`/`.slides`/
+/// `.tmplt` into a packed sibling; the original is untouched.
+async fn convert(
+    req: HttpRequest,
+    who: Who,
+    body: web::Json<OpenBody>,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
+    if crate::cloud::server::cross_site(&req) {
+        return crate::cloud::api::error(
+            StatusCode::FORBIDDEN,
+            "crossSite",
+            "a request from another site",
+        );
+    }
+    let sessions = sessions.into_inner();
+    let login = who.login.clone();
+    let file_id = body.into_inner().file_id;
+    let result = web::block(move || convert_plain(sessions.store.as_ref(), &login, &file_id)).await;
+    match result {
+        Ok(Ok((id, info))) => {
+            let kind = crate::office::archive::Kind::from_ext(
+                crate::office::extension(&info.name)
+                    .as_deref()
+                    .unwrap_or_default(),
+            )
+            .map(|k| k.as_str())
+            .unwrap_or("paper");
+            HttpResponse::Ok()
+                .json(serde_json::json!({ "id": id, "name": info.name, "kind": kind }))
+        }
+        Ok(Err(e)) => convert_error(e),
+        Err(_) => HttpResponse::InternalServerError().finish(),
+    }
+}
+
+/// Why `POST /convert` failed.
+#[derive(Debug, thiserror::Error)]
+pub enum ConvertError {
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error("not a plain LosOS Office document")]
+    Unsupported,
+    #[error("document is not valid UTF-8")]
+    NotUtf8,
+    #[error(transparent)]
+    Archive(#[from] crate::office::archive::ArchiveError),
+}
+
+/// Convert plain `.paper`/`.slides`/`.tmplt` `file_id` into a packed sibling
+/// with `CreateMode::Unique`, pulling in every referenced sibling picture;
+/// the original is unchanged. Returns the new id and [`FileInfo`].
+pub fn convert_plain(
+    store: &dyn OfficeStore,
+    user: &str,
+    file_id: &str,
+) -> Result<(String, FileInfo), ConvertError> {
+    let info = store.stat(user, file_id)?;
+    let ext = crate::office::extension(&info.name).unwrap_or_default();
+    let kind =
+        crate::office::archive::Kind::from_plain_ext(&ext).ok_or(ConvertError::Unsupported)?;
+    let bytes = store.read(user, file_id)?;
+    let document = String::from_utf8(bytes).map_err(|_| ConvertError::NotUtf8)?;
+    let stem = info
+        .name
+        .rsplit_once('.')
+        .map(|(s, _)| s)
+        .unwrap_or(&info.name)
+        .to_string();
+    let created_name = format!("{stem}.{}", kind.packed_ext());
+    let store_ref = store;
+    let file_id_owned = file_id.to_string();
+    let user_owned = user.to_string();
+    let mut read_picture = |relative: &str| {
+        store_ref
+            .read_beside(&user_owned, &file_id_owned, relative)
+            .ok()
+    };
+    let packed = crate::office::archive::pack_plain(kind, &stem, &document, &mut read_picture)?;
+    let (id, created) = store.create(user, file_id, &created_name, &packed, CreateMode::Unique)?;
+    Ok((id, created))
+}
+
+/// `ConvertError` to an HTTP response, reusing `create_error` for store
+/// failures.
+fn convert_error(e: ConvertError) -> HttpResponse {
+    match e {
+        ConvertError::Store(e) => create_error(CreateError::Store(e)),
+        ConvertError::Unsupported => {
+            HttpResponse::BadRequest().json(serde_json::json!({"error":"unsupported"}))
+        }
+        ConvertError::NotUtf8 => {
+            HttpResponse::BadRequest().json(serde_json::json!({"error":"notUtf8"}))
+        }
+        ConvertError::Archive(e) => {
+            tracing::warn!(error=%e, "office convert pack failed");
+            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -502,5 +778,62 @@ mod tests {
         let info = files.stat("matus", &id).unwrap();
         assert_eq!(info.name, "Plan.docx");
         assert_eq!(files.stat("eva", &id), Err(StoreError::NotFound));
+    }
+
+    fn xz_available() -> bool {
+        std::process::Command::new("xz")
+            .arg("--version")
+            .output()
+            .is_ok()
+    }
+
+    #[test]
+    fn convert_plain_pulls_in_sibling_image_and_leaves_original_untouched() {
+        if !xz_available() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let cloud = Arc::new(Cloud::open(dir.path(), Config::default()).unwrap());
+        cloud.store.ensure_home("matus").unwrap();
+        cloud.store.mkdir("matus", "Trips").unwrap();
+        let original = "# Trip\n\n<img src=\"tent.png\"/>\n";
+        let e = cloud
+            .store
+            .write_bytes("matus", "Trips/X.paper", original.as_bytes())
+            .unwrap()
+            .entry;
+        cloud
+            .store
+            .write_bytes("matus", "Trips/tent.png", b"PNGDATA")
+            .unwrap();
+        let files = CloudFiles { cloud };
+        let id = e.id.to_string();
+        let (new_id, info) = convert_plain(&files, "matus", &id).unwrap();
+        assert_eq!(info.name, "X.paperx");
+        // A sibling image is pulled in.
+        let created = files.read("matus", &new_id).unwrap();
+        let package = crate::office::archive::unpack(&created).unwrap();
+        assert!(
+            package
+                .media
+                .iter()
+                .any(|(n, d)| n == "tent.png" && d.as_slice() == b"PNGDATA"),
+            "{package:?}"
+        );
+        // The document is unchanged.
+        assert_eq!(package.document, original);
+        // The original is untouched.
+        assert_eq!(files.read("matus", &id).unwrap(), original.as_bytes());
+    }
+
+    #[test]
+    fn convert_plain_refuses_non_plain() {
+        let (_dir, files, e) = files();
+        // `Plan.docx` is not a plain `.paper`/`.slides`/`.tmplt`.
+        let id = e.id.to_string();
+        assert!(matches!(
+            convert_plain(&files, "matus", &id),
+            Err(ConvertError::Unsupported)
+        ));
     }
 }
