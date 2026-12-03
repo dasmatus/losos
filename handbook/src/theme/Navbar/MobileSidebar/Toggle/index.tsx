@@ -9,7 +9,10 @@ import {NAV_ID, useDocsHome} from '@site/src/lib/no-js-nav';
  * opens Docusaurus's own sheet. In the server HTML, which is all a reader
  * without JavaScript gets, it is a link to #hb-nav: the docs sidebar opens
  * as a sheet on this page, or on the Welcome page when this page has none.
- * custom.css shows whichever of the two links fits. */
+ * custom.css shows whichever of the two links fits. On a phone, once the
+ * unified sidebar is on the page (html:has(.hb-unified)), custom.css hides
+ * the hydrated hamburger below 768px; the server-rendered no-JS links are
+ * never hidden, because the server HTML has no .hb-unified. */
 export default function ToggleWrapper(): ReactNode {
   const isBrowser = useIsBrowser();
   const home = useDocsHome();

@@ -71,8 +71,31 @@
 }
 
 /* The handbook's tab names are longer than the admin UI's ("Getting
- * started", "Owner's manual"). The Apple bar's label is a motion span that
- * does not clip, so each tab clips its own label at its edge. */
+ * started", "Owner's manual"). Clip at the label itself and ellipsise
+ * rather than slice a letter in half: every tab label - the motion span
+ * the Apple bar renders, the span inside it, and the More button's label
+ * span - is a shrinkable block, one line, ending in an ellipsis. The
+ * bar sets inline styles on its label spans, so the overrides need
+ * !important. Icons stay visible; only the text ellipsises. The tab
+ * anchors and the More button get min-width: 0 so a flex or grid parent
+ * can actually shrink them. */
+.apple-bottom-nav [data-slot='bottom-nav'] > a,
+.apple-bottom-nav [data-slot='bottom-nav'] > button {
+  min-width: 0;
+}
+
 .apple-bottom-nav [data-slot='bottom-nav'] > a {
   overflow: hidden;
+}
+
+.apple-bottom-nav [data-slot='bottom-nav'] [data-slot='bottom-navigation-label'],
+.apple-bottom-nav [data-slot='bottom-nav'] [data-slot='bottom-navigation-label'] > span,
+.apple-bottom-nav [data-slot='bottom-nav'] > button > span {
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  min-width: 0;
+  flex-shrink: 1 !important;
 }

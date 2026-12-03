@@ -1,6 +1,10 @@
 import * as React from 'react';
 import {translate} from '@docusaurus/Translate';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
+import {useThemeConfig} from '@docusaurus/theme-common';
+import {useAlternatePageUtils} from '@docusaurus/theme-common/internal';
+import IconLanguage from '@theme/Icon/Language';
+import IconExternalLink from '@theme/Icon/ExternalLink';
 import type {
   PropSidebarItem,
   PropSidebarItemCategory,
@@ -8,7 +12,7 @@ import type {
 } from '@docusaurus/plugin-content-docs';
 import {ArrowRight, BookOpen, Compass, Grid2x2, Home, LibraryBig, TriangleAlert, Wrench} from '@keyline-icons/react';
 
-import {SidebarProvider, Sidebar, SidebarHeader, SidebarContent, useSidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarMenuIcon, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton} from '@/components/ui/sidebar';
+import {SidebarProvider, Sidebar, SidebarContent, SidebarFooter, useSidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarMenuIcon, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton} from '@/components/ui/sidebar';
 import {BottomNav, type BottomNavTab} from '@/components/ui/bottom-nav';
 import {AppleBottomNav} from '@/components/ui/bottom-nav-apple';
 import {Collapsible, CollapsibleTrigger, CollapsibleContent} from '@/components/ui/collapsible';
@@ -148,16 +152,80 @@ function bottomTabs(sidebar: readonly PropSidebarItem[], path: string): BottomNa
   return tabs.slice(0, 4);
 }
 
-/* The offline search sits at the head of the panel, where the admin UI keeps
- * its search field. Only on the panel: on a phone the top bar keeps its own
- * search button, and a second search box in the sheet would be a duplicate. */
+/* The offline search sits at the foot of the panel, under the navigation:
+ * one search entry point on every width. On a phone it renders inside the
+ * sheet, so opening More shows it, and the top bar needs no second search
+ * button. */
 function PanelSearch(): React.ReactNode {
-  const {isMobile} = useSidebar();
-  if (isMobile) return null;
   return (
-    <SidebarHeader className="hb-sidebar-search">
+    <div className="hb-sidebar-search">
       <SearchBar />
-    </SidebarHeader>
+    </div>
+  );
+}
+
+/* The foot of the phone sheet, and only the phone sheet: a reader on a
+ * phone has one way into the menu (the bottom bar's More), so the languages
+ * and the outside links the desktop keeps in the top bar, and the no-JS
+ * sheet lists, are gathered here. Renders null on the desktop panel, which
+ * has no second language list. Mirrors the no-JS Sheet in
+ * theme/DocSidebar/Desktop/Content: useDocusaurusContext().i18n,
+ * useAlternatePageUtils().createUrl({locale, fullyQualified: false}) for
+ * each language, the current language marked aria-current="page", and
+ * navbar items with href+label opened in a new tab. */
+function MoreFooter(): React.ReactNode {
+  const {isMobile} = useSidebar();
+  const {
+    i18n: {currentLocale, locales, localeConfigs},
+  } = useDocusaurusContext();
+  const alternate = useAlternatePageUtils();
+  const links = useThemeConfig().navbar.items.filter(
+    (item): item is {href: string; label: string} =>
+      typeof item['href'] === 'string' && typeof item['label'] === 'string',
+  );
+
+  if (!isMobile) return null;
+
+  const languagesLabel = translate({
+    id: 'theme.navbar.mobileLanguageDropdown.label',
+    message: 'Languages',
+    description: 'The label for the mobile language switcher dropdown',
+  });
+
+  return (
+    <SidebarFooter className="hb-unified__more">
+      <div className="hb-unified__more-group">
+        <h2 className="hb-unified__more-heading">
+          <IconLanguage width={16} height={16} />
+          {languagesLabel}
+        </h2>
+        <ul className="hb-unified__more-list">
+          {locales.map((locale) => (
+            <li key={locale}>
+              <a
+                href={alternate.createUrl({locale, fullyQualified: false})}
+                lang={localeConfigs[locale]?.htmlLang}
+                aria-current={locale === currentLocale ? 'page' : undefined}
+              >
+                {localeConfigs[locale]?.label ?? locale}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {links.length > 0 && (
+        <ul className="hb-unified__more-list hb-unified__more-links">
+          {links.map((link) => (
+            <li key={link.href}>
+              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                {link.label}
+                <IconExternalLink width={14} height={14} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SidebarFooter>
   );
 }
 
@@ -301,7 +369,6 @@ export default function UnifiedSidebar({sidebar, path}: {sidebar: readonly PropS
         closeLabel={t('ui.dismiss')}
         className="hb-unified__panel"
       >
-        <PanelSearch />
         <SidebarContent>
           <SidebarMenu>
             {sidebar.map((item, index) => (
@@ -315,6 +382,8 @@ export default function UnifiedSidebar({sidebar, path}: {sidebar: readonly PropS
             ))}
           </SidebarMenu>
         </SidebarContent>
+        <MoreFooter />
+        <PanelSearch />
       </Sidebar>
     </SidebarProvider>
   );
