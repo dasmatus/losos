@@ -13,13 +13,13 @@
  *
  * An action the box cannot do right now is `hidden`, never greyed. */
 
-import type { IconSvgElement } from "@hugeicons/react";
+import type { IconComponent } from "@/lib/icon";
 
 interface Base {
   id: string;
   /** The button's accessible name and its tooltip. */
   label: string;
-  icon: IconSvgElement;
+  icon: IconComponent;
   hidden?: boolean;
 }
 
@@ -40,7 +40,7 @@ export interface QuickChoice extends Base {
   options: readonly {
     value: string;
     label: string;
-    icon?: IconSvgElement;
+    icon?: IconComponent;
     /** A CSS colour drawn as a dot, for a colour picker. */
     swatch?: string;
   }[];
@@ -50,7 +50,7 @@ export interface QuickChoice extends Base {
 /** A button that opens a short list of commands (align lefts, centres…). */
 export interface QuickMenu extends Base {
   kind: "menu";
-  items: readonly { id: string; label: string; icon?: IconSvgElement; onSelect: () => void }[];
+  items: readonly { id: string; label: string; icon?: IconComponent; onSelect: () => void }[];
 }
 
 /** One line a prompt offers under its field. */
@@ -58,7 +58,7 @@ export interface QuickSuggestion {
   id: string;
   label: string;
   detail?: string;
-  icon?: IconSvgElement;
+  icon?: IconComponent;
 }
 
 export interface QuickPrompt extends Base {

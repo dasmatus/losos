@@ -18,8 +18,9 @@
  * VITE_LAB_HOSTED=1 adds the hosted Diagrams copy's page (nothing else
  * changes); LOSOS_LAB_MEME, LOSOS_SEGMENTER_MODEL and LOSOS_NUDITY_MODEL
  * come from nix/packages.nix in that build. In a checkout you must have run
- * `bun run lab:core`, `lab:virt`, `lab:render` and `mdx` first — the typecheck
- * and this build need src/lab/*-pkg and src/mdx/pkg, which those write. */
+ * `bun run lab:core`, `lab:virt`, `lab:render`, `mdx` and `sheets` first — the
+ * typecheck and this build need src/lab/*-pkg, src/mdx/pkg and src/sheets/pkg,
+ * which those write. */
 
 import {
   bundleAll,

@@ -71,6 +71,7 @@ jobs:
           bun run lab:core
           bun run lab:virt
           bun run mdx
+          bun run sheets
           mkdir -p src/lab/render-pkg/webgl2 src/lab/render-pkg/webgpu
           for api in webgl2 webgpu; do
             echo "export default {};" > "src/lab/render-pkg/$api/losos_lab_render.js"

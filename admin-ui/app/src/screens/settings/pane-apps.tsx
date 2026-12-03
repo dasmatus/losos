@@ -1,14 +1,7 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Alert01Icon,
-  InformationCircleIcon,
-  LinkSquare02Icon,
-  PinIcon,
-  PinOffIcon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,8 +38,26 @@ import { isPinned, toggled } from "@/lib/pins";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "./rows";
 import { hasSiteSettings, SiteSettings } from "./site-settings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import type { SettingsForm } from "./use-settings-form";
 import { YourApps } from "@/apps/your-apps";
+import { useMe } from "@/lib/api";
+import { StoreMcpsSection } from "@/store/mcps-section";
+import { StoreServicesSection } from "@/store/services-section";
+import { StoreSkillsSection } from "@/store/skills-section";
+import { StoreSharingSection } from "@/store/sharing-section";
+import {
+  canSeeStoreSection,
+  STORE_MCPS_SECTION,
+  STORE_SERVICES_SECTION,
+  STORE_SHARING_SECTION,
+  STORE_SKILLS_SECTION,
+  STORE_SYSTEM_SCOPE,
+  STORE_USER_SCOPE,
+  storeCategoryOptions,
+} from "@/store/sections";
+import { StoreCategorySwitcher } from "@/store/category-switcher";
+import { Alert as AlertIcon, Info, Pin, PinOff, Search, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* The apps this box runs, and where to look for more.
  *
@@ -60,6 +71,10 @@ import { YourApps } from "@/apps/your-apps";
 
 export function AppsPane({ form }: { form: SettingsForm }) {
   const t = useT();
+  const me = useMe();
+  /* Which store scope/category the switcher shows; sections below are
+   * gated independently by canSeeStoreSection. */
+  const [category, setCategory] = React.useState<string>(STORE_USER_SCOPE);
 
   const disabled = form.locked || !form.ready;
   const location = useLocation();
@@ -102,6 +117,57 @@ export function AppsPane({ form }: { form: SettingsForm }) {
       )}
 
       <YourApps active={!form.locked} disabled={form.locked} />
+
+      {/* The app store, beside the widget builder and the box-wide apps.
+          User scope for everyone who can open this pane; the system-scope
+          section needs an administrator. The same locks apply:
+          form.locked / form.ready still decide what inside is disabled. */}
+      <Tabs value={category} onValueChange={setCategory}>
+        <StoreCategorySwitcher
+          value={category}
+          me={me}
+          disabled={disabled}
+          categories={storeCategoryOptions(me)}
+        />
+
+        <TabsContent value={STORE_USER_SCOPE}>
+          {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
+            <StoreMcpsSection active={!form.locked} disabled={disabled} />
+          )}
+          {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
+            <StoreSkillsSection active={!form.locked} disabled={disabled} />
+          )}
+          {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
+            <StoreSharingSection active={!form.locked} disabled={disabled} />
+          )}
+        </TabsContent>
+
+        {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
+          <TabsContent value={STORE_MCPS_SECTION.id}>
+            <StoreMcpsSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+        {canSeeStoreSection(STORE_SERVICES_SECTION, me) && (
+          <>
+            <TabsContent value={STORE_SYSTEM_SCOPE}>
+              <StoreServicesSection active={!form.locked} disabled={disabled} />
+            </TabsContent>
+            <TabsContent value={STORE_SERVICES_SECTION.id}>
+              <StoreServicesSection active={!form.locked} disabled={disabled} />
+            </TabsContent>
+          </>
+        )}
+        {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
+          <TabsContent value={STORE_SKILLS_SECTION.id}>
+            <StoreSkillsSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+        {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
+          <TabsContent value={STORE_SHARING_SECTION.id}>
+            <StoreSharingSection active={!form.locked} disabled={disabled} />
+          </TabsContent>
+        )}
+      </Tabs>
 
       <BoxApps active={!form.locked} disabled={disabled} />
     </>
@@ -180,7 +246,7 @@ export function BoxApps({
             {installed.state.kind === "failed" ? (
               <StackRow last>
                 <Alert variant="crit">
-                  <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   <AlertDescription>{t("install.listFailed", { message: installed.state.message })}</AlertDescription>
                 </Alert>
               </StackRow>
@@ -229,8 +295,8 @@ export function BoxApps({
                 field's border, not an icon floated over a plain input. */}
             <InputGroup>
               <InputGroupAddon>
-                <HugeiconsIcon
-                  icon={Search01Icon}
+                <KeylineIcon
+                  icon={Search}
                   size={16}
                   strokeWidth={1.5}
                   color="currentColor"
@@ -333,7 +399,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
       return (
         <StackRow last>
           <Alert>
-            <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Info} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{t("panes.apps.unsupported")}</AlertDescription>
           </Alert>
         </StackRow>
@@ -343,7 +409,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
       return (
         <StackRow last>
           <Alert variant="crit">
-            <HugeiconsIcon icon={Alert01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>
               <p>{t("panes.apps.failed", { message: state.message })}</p>
               {/* The catalogue is fetched from the internet: the usual cause
@@ -362,7 +428,7 @@ function CatalogueBody({ state, install }: { state: CatalogueState; install: Ins
             <Empty className="border-0 p-4 md:p-6">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={Search} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyDescription>{t("panes.apps.empty")}</EmptyDescription>
               </EmptyHeader>
@@ -434,8 +500,8 @@ function ResultRow({ app, install }: { app: CatalogueApp; install: Installer | n
               )}
             >
               {t("panes.apps.lookAt")}
-              <HugeiconsIcon
-                icon={LinkSquare02Icon}
+              <KeylineIcon
+                icon={SquareArrowOutUpRight}
                 size={13}
                 strokeWidth={1.5}
                 color="currentColor"
@@ -531,7 +597,7 @@ function InstalledRow({
               )}
             >
               {t("install.open")}
-              <HugeiconsIcon icon={LinkSquare02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={SquareArrowOutUpRight} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </a>
           )}
           {onBox && <InstalledPin release={record.release} />}
@@ -568,7 +634,7 @@ function InstalledPin({ release }: { release: string }) {
       onClick={() => void save(toggled(state.pins, pin))}
       className={cn("gap-1.5", pinned && "text-accent")}
     >
-      <HugeiconsIcon icon={pinned ? PinOffIcon : PinIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={pinned ? PinOff : Pin} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t(pinned ? "pins.unpinShort" : "pins.pinShort")}
     </Button>
   );

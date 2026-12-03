@@ -67,6 +67,7 @@ Doppelpunkt, den du irgendwo außerhalb eines Textfelds tippst. Sie findet:
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
 - die Apps in LosOS Cloud und LosOS Git
 - Dateien und Ordner in LosOS Cloud, nach Namen
+- LosOS Sheets und deine Arbeitsbücher, nach Namen
 - Repositorys in LosOS Git
 - Issues in LosOS Git, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
   tippst du nichts, die offenen Issues, die dir zugewiesen sind

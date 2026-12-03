@@ -106,7 +106,7 @@ jobs:
       - name: install opencode
         run: |
           set -euo pipefail
-          npm install --global @opencode/cli
+          npm install --global @opencode/cli@2.4.3
           opencode --version | tee /tmp/oc-version.txt
           mkdir -p /tmp/oc-stress /tmp/oc-artifacts /tmp/oc-gateway
           printf '%s\n' \

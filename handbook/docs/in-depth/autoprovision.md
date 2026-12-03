@@ -87,13 +87,14 @@ and every other typed flag still outranks the prefill.
 
 ## How the boxes stay in step
 
-Enabling (`modules/autoprovision.nix`):
+With `mirror` set, this sync is on by default; the explicit `enable` line below
+can be left out (`modules/autoprovision.nix`):
 
 ```nix
 losos = {
   autoprovision = {
-    enable = true;
-    mirror = "https://git.home.example/mesh-config.git";
+    # enable = true;  # already the default once mirror is set
+    mirror = "<the mesh's git URL>";
     # box = "mattbox";  # defaults to losos.hostName
   };
 };
@@ -130,6 +131,6 @@ state lock, so they cannot write at the same time:
   never coming back from a `boxes/` record.
 
 Publishing to a mesh mirror that is public to strangers is exactly as
-deliberate as lending storage: `losos.autoprovision.enable` is off by
-default, and taking a mesh's configuration means running what the mesh
-commits.
+deliberate as lending storage: `losos.autoprovision.enable` is on by default
+once `losos.autoprovision.mirror` is configured, and off while it is not;
+taking a mesh's configuration means running what the mesh commits.

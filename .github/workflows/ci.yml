@@ -157,6 +157,8 @@ jobs:
   # ci.yml is there too because test_channels.py checks that the cut's job
   # names still match this workflow. Cone-mode sparse checkout takes
   # directories, and .github/workflows is the small one that holds ci.yml.
+  # The agent workflows' isolation test (that the agents never hold the write
+  # token) runs here too.
   bots:
     name: "bots: release channels"
     runs-on: ubuntu-latest
@@ -167,6 +169,7 @@ jobs:
             .github/scripts
             .github/workflows
       - run: python3 .github/scripts/test_channels.py -v
+      - run: python3 .github/scripts/test_agent_isolation.py -v
 
   # ── Which jobs a change needs ───────────────────────────────────────────────
   #
@@ -251,6 +254,7 @@ jobs:
           - backend/access
           - backend/edge-path
           - backend/mdx
+          - backend/sheets-core
           - backend/plugins
           - edge/registrar
           - edge/vercel
@@ -305,6 +309,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml --check
             cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
+            cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml --check
             cargo fmt --manifest-path edge/registrar/Cargo.toml --check
             cargo fmt --manifest-path edge/vercel/Cargo.toml --check
@@ -334,6 +339,9 @@ jobs:
             clippy_args: --target wasm32-unknown-unknown --all-targets
           - id: mdx
             manifest: backend/mdx/Cargo.toml
+            clippy_args: --target wasm32-unknown-unknown --features wasm
+          - id: sheets-core
+            manifest: backend/sheets-core/Cargo.toml
             clippy_args: --target wasm32-unknown-unknown --features wasm
           - id: lab-render-webgl2
             manifest: admin-ui/lab/render/Cargo.toml
@@ -376,6 +384,7 @@ jobs:
           - backend/access
           - backend/edge-path
           - backend/mdx
+          - backend/sheets-core
           - backend/plugins
           - edge/registrar
           - edge/vercel
@@ -1344,6 +1353,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml
             cargo fmt --manifest-path backend/edge-path/Cargo.toml
             cargo fmt --manifest-path backend/mdx/Cargo.toml
+            cargo fmt --manifest-path backend/sheets-core/Cargo.toml
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml

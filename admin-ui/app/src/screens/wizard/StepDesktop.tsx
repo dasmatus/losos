@@ -22,8 +22,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { InformationCircleIcon, Login01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -33,6 +33,7 @@ import { useWaitGame } from "@/components/play-while-waiting";
 import { adoptSession, isAbort, loadMe, signInPageReady, signInWithPassword } from "@/lib/api";
 import { Rich, useT } from "@/lib/i18n-react";
 import { StepText } from "./parts";
+import { Info, LogIn } from "@keyline-icons/react";
 
 /** A name and the password set for it in step 2. */
 export interface Credentials {
@@ -135,7 +136,7 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn }: StepDe
       </StepText>
     ) : (
       <Alert variant="default" data-testid="desktop-spare-key">
-        <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <AlertTitle>{t("wizard.desktop.spare.title")}</AlertTitle>
         <AlertDescription>
           <p>{t(SPARE_REASON[phase.how])}</p>
@@ -165,7 +166,7 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn }: StepDe
       </span>
       {phase.kind === "starting" && (
         <Alert variant="default" role="status">
-          <HugeiconsIcon icon={InformationCircleIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertTitle>{t("wizard.desktop.starting.title")}</AlertTitle>
           <AlertDescription>
             <p>{t("wizard.desktop.starting.body")}</p>
@@ -248,7 +249,7 @@ function PasswordAgain({
       </FieldGroup>
       <div>
         <Button type="submit" size="sm" disabled={name.trim() === "" || password === ""}>
-          <HugeiconsIcon icon={Login01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={LogIn} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("wizard.desktop.password.submit")}
         </Button>
       </div>

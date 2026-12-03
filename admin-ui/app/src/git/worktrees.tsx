@@ -2,6 +2,14 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockTitle,
+} from "@/components/ui/code-block";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
@@ -163,7 +171,15 @@ function HowTo({ repo }: { repo: Repo }) {
     <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4" data-worktree-howto>
       <h2 className="text-[14px] font-semibold">{t("git.worktrees.howTitle")}</h2>
       <p className="text-[13px] text-muted">{t("git.worktrees.howBody", { repo: repo.name })}</p>
-      <pre className="overflow-x-auto rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12.5px]">{commands}</pre>
+      <CodeBlock size="sm">
+        <CodeBlockHeader>
+          <CodeBlockTitle>shell</CodeBlockTitle>
+          <CodeBlockActions>
+            <CodeBlockCopyButton value={commands} size="icon-xs" className="[&_svg]:size-3.5" />
+          </CodeBlockActions>
+        </CodeBlockHeader>
+        <CodeBlockContent className="font-mono text-[12.5px] leading-snug">{commands}</CodeBlockContent>
+      </CodeBlock>
     </section>
   );
 }

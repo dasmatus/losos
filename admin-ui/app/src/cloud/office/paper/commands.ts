@@ -322,6 +322,107 @@ export function markdownRules() {
   });
 }
 
+/** Clear what a word or a paragraph is dressed in: marks off, headings
+ * back to body text. The words and the file's other parts stay as they
+ * were. */
+export const clearFormatting: Command = (state, dispatch) => {
+  const { from, to } = state.selection;
+  if (dispatch !== undefined) {
+    const tr = state.tr;
+    for (const type of Object.values(M)) tr.removeMark(from, to, type);
+    const blocks: { from: number; to: number }[] = [];
+    state.doc.nodesBetween(from, to, (n, pos) => {
+      if (n.isTextblock && n.type !== N["code_block"]) blocks.push({ from: pos, to: pos + n.nodeSize });
+    });
+    for (const block of blocks) {
+      if (tr.doc.nodeAt(block.from)?.type === N["heading"]) tr.setBlockType(block.from, block.to, node("paragraph"));
+    }
+    tr.setStoredMarks([]);
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};
+
+/** The slides in reading order, with the position each one starts at. */
+function slidesIn(doc: PMNode): { node: PMNode; pos: number }[] {
+  const out: { node: PMNode; pos: number }[] = [];
+  doc.forEach((child, offset) => {
+    if (child.type === N["slide"]) out.push({ node: child, pos: offset });
+  });
+  return out;
+}
+
+/** Which slide (0 based) the cursor is in, or -1 outside a presentation. */
+export function slideIndexAt(state: EditorState): number {
+  const slide = ancestor(state, (n) => n.type === N["slide"]);
+  return slide === null ? -1 : slidesIn(state.doc).findIndex((s) => s.pos === slide.pos);
+}
+
+export function slideLayoutAt(state: EditorState): string | null {
+  const slide = ancestor(state, (n) => n.type === N["slide"]);
+  return slide === null ? null : String(slide.node.attrs["layout"]);
+}
+
+export function setSlideLayout(layout: string): Command {
+  return (state, dispatch) => {
+    const slide = ancestor(state, (n) => n.type === N["slide"]);
+    if (slide === null) return false;
+    if (dispatch !== undefined) dispatch(state.tr.setNodeMarkup(slide.pos, undefined, { ...slide.node.attrs, layout }).scrollIntoView());
+    return true;
+  };
+}
+
+/** Slide management, as on a presentation's filmstrip. */
+export function insertSlideAfter(index: number): Command {
+  return (state, dispatch) => {
+    const target = slidesIn(state.doc)[index];
+    if (target === undefined) return false;
+    const made = node("slide").create({ layout: "content" }, node("heading").create({ level: 2 }));
+    const at = target.pos + target.node.nodeSize;
+    if (dispatch !== undefined) {
+      const tr = state.tr.insert(at, made);
+      tr.setSelection(TextSelection.create(tr.doc, at + 2));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  };
+}
+
+export function duplicateSlide(index: number): Command {
+  return (state, dispatch) => {
+    const target = slidesIn(state.doc)[index];
+    if (target === undefined) return false;
+    if (dispatch !== undefined) dispatch(state.tr.insert(target.pos + target.node.nodeSize, target.node.copy(target.node.content)).scrollIntoView());
+    return true;
+  };
+}
+
+export function deleteSlide(index: number): Command {
+  return (state, dispatch) => {
+    const all = slidesIn(state.doc);
+    const target = all[index];
+    if (target === undefined || all.length <= 1) return false;
+    if (dispatch !== undefined) dispatch(state.tr.delete(target.pos, target.pos + target.node.nodeSize).scrollIntoView());
+    return true;
+  };
+}
+
+export function moveSlide(index: number, by: number): Command {
+  return (state, dispatch) => {
+    const all = slidesIn(state.doc);
+    const target = all[index];
+    const other = all[index + by];
+    if (target === undefined || other === undefined) return false;
+    if (dispatch !== undefined) {
+      const tr = state.tr;
+      tr.delete(target.pos, target.pos + target.node.nodeSize);
+      const at = tr.mapping.map(by > 0 ? other.pos + other.node.nodeSize : other.pos);
+      dispatch(tr.insert(at, target.node.copy(target.node.content)).scrollIntoView());
+    }
+    return true;
+  };
+}
+
 /** Today as YYYY-MM-DD, in the reader's own day. */
 export function today(): string {
   const d = new Date();

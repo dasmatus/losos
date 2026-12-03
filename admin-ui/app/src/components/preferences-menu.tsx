@@ -1,16 +1,7 @@
 import type { ReactNode } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  ComputerIcon,
-  LanguageCircleIcon,
-  Moon02Icon,
-  PaintBoardIcon,
-  Sun03Icon,
-  Tick02Icon,
-  Tv01Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { popupMotion } from "@/components/ui/motion";
 import { TvLayoutPreview } from "@/components/tv-layout-preview";
 import { useTheme } from "@/components/ui/theme-toggle";
@@ -20,6 +11,7 @@ import { useLocaleChoice, useT } from "@/lib/i18n-react";
 import { isTheme, THEMES, type Theme } from "@/lib/theme";
 import { isTvLayout, TV_LAYOUTS, type TvLayout } from "@/lib/tv";
 import { cn } from "@/lib/utils";
+import { ArrowRight, Check, Language, Monitor, Moon, Palette, Sun, Tv } from "@keyline-icons/react";
 
 /* The theme, the language and the television, as rows of a menu: the
  * person menu at the foot of the sidebar (components/person-menu.tsx) holds
@@ -34,10 +26,10 @@ import { cn } from "@/lib/utils";
  * paint. The no-JavaScript pages draw the theme and the language as
  * disclosures (backend/plugins/page/src/shell.rs). */
 
-const THEME_OPTIONS: Record<Theme, { label: MessageKey; icon: IconSvgElement }> = {
-  auto: { label: "ui.theme.auto", icon: ComputerIcon },
-  light: { label: "ui.theme.light", icon: Sun03Icon },
-  dark: { label: "ui.theme.dark", icon: Moon02Icon },
+const THEME_OPTIONS: Record<Theme, { label: MessageKey; icon: IconComponent }> = {
+  auto: { label: "ui.theme.auto", icon: Monitor },
+  light: { label: "ui.theme.light", icon: Sun },
+  dark: { label: "ui.theme.dark", icon: Moon },
 };
 
 export const menuItemClass = cn(
@@ -50,9 +42,9 @@ const popupClass = cn(
   popupMotion,
 );
 
-function Glyph({ icon, className }: { icon: IconSvgElement; className?: string }) {
+function Glyph({ icon, className }: { icon: IconComponent; className?: string }) {
   return (
-    <HugeiconsIcon
+    <KeylineIcon
       icon={icon}
       size={14}
       strokeWidth={1.5}
@@ -75,11 +67,11 @@ function ChoiceRow<V extends string>({
   extra,
 }: {
   slot: string;
-  icon: IconSvgElement;
+  icon: IconComponent;
   label: string;
   current: string;
   value: V;
-  options: readonly { value: V; label: string; icon?: IconSvgElement; lang?: string }[];
+  options: readonly { value: V; label: string; icon?: IconComponent; lang?: string }[];
   onChange: (value: string) => void;
   extra?: ReactNode;
 }) {
@@ -89,7 +81,7 @@ function ChoiceRow<V extends string>({
         <Glyph icon={icon} />
         <span className="flex-1">{label}</span>
         <span className="max-w-[8rem] truncate text-[12px] text-muted">{current}</span>
-        <Glyph icon={ArrowRight01Icon} className="text-faint rtl:rotate-180" />
+        <Glyph icon={ArrowRight} className="text-faint rtl:rotate-180" />
       </Menu.SubmenuTrigger>
       <Menu.Portal>
         <Menu.Positioner alignOffset={-5} sideOffset={2} collisionPadding={8} className="isolate z-50 outline-none">
@@ -111,7 +103,7 @@ function ChoiceRow<V extends string>({
                   )}
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   <Menu.RadioItemIndicator className="text-accent">
-                    <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Check} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
                   </Menu.RadioItemIndicator>
                 </Menu.RadioItem>
               ))}
@@ -156,7 +148,7 @@ export function PreferenceItems() {
       />
       <ChoiceRow
         slot="language-menu"
-        icon={LanguageCircleIcon}
+        icon={Language}
         label={t("ui.language.label")}
         current={locale === "auto" ? t("ui.language.auto") : LOCALE_NAMES[locale]}
         value={locale}
@@ -167,7 +159,7 @@ export function PreferenceItems() {
        * tiles before On replaces this menu with them. */}
       <ChoiceRow
         slot="tv-menu"
-        icon={Tv01Icon}
+        icon={Tv}
         label={t("ui.tv.label")}
         current={t(TV_LABEL[television])}
         value={television}
@@ -198,7 +190,7 @@ export function DisplayMenu({ className }: { className?: string }) {
           className,
         )}
       >
-        <HugeiconsIcon icon={PaintBoardIcon} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={Palette} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="isolate z-50 outline-none">

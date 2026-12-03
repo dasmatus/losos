@@ -9,8 +9,8 @@
  * were not there, and the page offers to sign in. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { LibraryIcon, PencilEdit02Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -22,6 +22,7 @@ import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { pageAt, pageHref } from "./links";
 import { PageTree, useInPageLinks, WikiArticle } from "./parts";
+import { LibraryBig, PanelLeft, Pen, Search } from "@keyline-icons/react";
 
 const ROOT = "/wiki";
 
@@ -191,7 +192,7 @@ function Directory({ go }: { go: (url: string) => void }) {
                 data-wiki-space={s.full_name}
               >
                 <span className="flex items-center gap-2 text-[14px] font-medium">
-                  <HugeiconsIcon icon={LibraryIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={LibraryBig} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   {s.repo}
                 </span>
                 {s.description !== "" && <span className="line-clamp-2 text-[13px] text-muted">{s.description}</span>}
@@ -243,7 +244,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
         >
           <InputGroup>
             <InputGroupAddon>
-              <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </InputGroupAddon>
             <InputGroupInput
               type="search"
@@ -266,7 +267,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
       <main className="min-w-0 flex-1">
         <div className="mb-3 flex items-center gap-2 lg:hidden">
           <Button variant="secondary" size="sm" onClick={() => setTree(true)} aria-expanded={tree} data-wiki-site-pages>
-            <HugeiconsIcon icon={SidebarLeftIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={PanelLeft} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("wiki.site.pages")}
           </Button>
         </div>
@@ -277,7 +278,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
             <Empty className="m-4 border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <HugeiconsIcon icon={LibraryIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={LibraryBig} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>{t("wiki.empty.title")}</EmptyTitle>
                 <EmptyDescription>{t(wiki.writable ? "wiki.site.emptyWriter" : "wiki.empty.reader")}</EmptyDescription>
@@ -325,7 +326,7 @@ function EditLink({ owner, repo, page }: { owner: string; repo: string; page: Wi
       className={buttonVariants({ variant: "secondary", size: "sm" })}
       data-wiki-site-edit
     >
-      <HugeiconsIcon icon={PencilEdit02Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={Pen} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t("wiki.site.edit")}
     </a>
   );

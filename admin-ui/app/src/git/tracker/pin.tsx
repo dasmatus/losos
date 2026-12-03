@@ -1,5 +1,5 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon, Link01Icon, Mail01Icon, Message01Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { usePins, useSavePins } from "@/components/pins-dialog";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { copyText, menuItemsFor, type MenuBuilder } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo, chatShareHref, composeMailHref } from "@/lib/intents";
 import { isPinned, pinKey, toggled, type Pin } from "@/lib/pins";
+import { Copy, Link, Mail, Message, Pin as PinIcon, PinOff } from "@keyline-icons/react";
 
 /* An issue or a project on the admin page's sidebar (lib/pins.ts), and the
  * right-click menu of an issue wherever the tracker draws one: its row in
@@ -57,7 +58,7 @@ export function PinButton({ pin, name }: { pin: Pin; name: string }) {
       className={pinned ? "text-accent" : undefined}
       data-pin={pinKey(pin)}
     >
-      <HugeiconsIcon icon={pinned ? PinOffIcon : PinIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={pinned ? PinOff : PinIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
     </Button>
   );
 }
@@ -81,22 +82,22 @@ export function useIssueMenu(): (issue: { key: string; title: string }, open: ()
           items.newTab(() => openInNewTab(`/git/issues/${encodeURIComponent(issue.key)}`)),
         ],
         [
-          { id: "copy-link", label: t("tracker.reader.copyLink"), icon: Link01Icon, onSelect: () => copied(issueLink(issue.key)) },
-          { id: "copy-key", label: t("tracker.reader.copyKey"), icon: Copy01Icon, onSelect: () => copied(`${issue.key} ${issue.title}`) },
+          { id: "copy-link", label: t("tracker.reader.copyLink"), icon: Link, onSelect: () => copied(issueLink(issue.key)) },
+          { id: "copy-key", label: t("tracker.reader.copyKey"), icon: Copy, onSelect: () => copied(`${issue.key} ${issue.title}`) },
         ],
         [items.pin({ kind: "issue", key: issue.key }, issue.title)],
         [
           {
             id: "mail",
             label: t("tracker.hand.mail"),
-            icon: Mail01Icon,
+            icon: Mail,
             hidden: !canHandTo("mail"),
             onSelect: () => window.location.assign(hand.mail),
           },
           {
             id: "chat",
             label: t("tracker.hand.chat"),
-            icon: Message01Icon,
+            icon: Message,
             hidden: !canHandTo("chat"),
             onSelect: () => window.location.assign(hand.chat),
           },

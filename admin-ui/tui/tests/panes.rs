@@ -563,3 +563,24 @@ fn a_failed_request_shows_the_hosts_sentence() {
     let text = frame(&mut app);
     assert!(text.contains("restic is not installed"), "{text}");
 }
+
+#[test]
+fn update_now_on_the_history_pane_posts_the_update() {
+    i18n::set_locale(Locale::En);
+    let mut o = open(HostKind::Box, Some(PaneId::History));
+    assert!(frame(&mut o.app).contains("Update now"));
+    let model = o.app.model(80);
+    let at = model.rows().iter().position(|r| r.key == "report").unwrap();
+    for _ in 0..at {
+        press(&mut o.app, &[Key::Char('j')]);
+    }
+    press(&mut o.app, &[Key::Enter]);
+    let updated = o
+        .fixture
+        .calls()
+        .iter()
+        .any(|c| c.0 == "POST" && c.1 == "/api/config/update");
+    assert!(updated, "{:?}", o.fixture.calls());
+    let text = frame(&mut o.app);
+    assert!(text.contains("Installing the update"), "{text}");
+}

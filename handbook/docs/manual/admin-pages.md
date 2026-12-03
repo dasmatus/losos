@@ -64,6 +64,7 @@ field. It finds:
   "hostname", in the language on screen or in English
 - the apps in LosOS Cloud, and LosOS Git
 - files and folders in LosOS Cloud, by name
+- LosOS Sheets and your workbooks, by name
 - repositories in LosOS Git
 - issues in LosOS Git, by their words or their key such as `BT-12`; with
   nothing typed, the open issues given to you

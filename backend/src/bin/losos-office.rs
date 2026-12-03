@@ -21,21 +21,11 @@ struct Cli {
     /// The Unix socket nginx relays the Office page's calls to.
     #[arg(long)]
     socket: PathBuf,
-    /// Accepted for compatibility; unused since Collabora was removed.
-    #[arg(long, default_value = "127.0.0.1:8093")]
-    wopi: String,
-    /// Accepted for compatibility; unused.
-    #[arg(long, default_value = "http://127.0.0.1:9980")]
-    coolwsd: String,
-    /// Accepted for compatibility; unused.
-    #[arg(long)]
-    key_file: Option<PathBuf>,
 }
 
 fn main() -> anyhow::Result<()> {
     losos_ctl::trace::init("info");
     let cli = Cli::parse();
-    let _ = (&cli.wopi, &cli.coolwsd, &cli.key_file);
     let folder = Arc::new(DirStore::new(&cli.root));
     let sessions = Arc::new(Sessions::new(folder.clone()));
 

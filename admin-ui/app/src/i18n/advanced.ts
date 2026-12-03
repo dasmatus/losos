@@ -302,6 +302,18 @@ export default defineMessages({
     sk: "Najnovšia zverejnená verzia {sha}",
     de: "Neueste veröffentlichte Version {sha}",
   },
+  "history.update.now": { en: "Update now", sk: "Aktualizovať teraz", de: "Jetzt aktualisieren" },
+  "history.update.checking": { en: "Checking…", sk: "Kontroluje sa…", de: "Wird geprüft…" },
+  "history.update.building": {
+    en: "Installing the update",
+    sk: "Inštaluje sa aktualizácia",
+    de: "Das Update wird installiert",
+  },
+  "history.update.nothing": {
+    en: "Nothing to install now. The line above says why.",
+    sk: "Teraz nie je čo inštalovať. Riadok vyššie hovorí prečo.",
+    de: "Gerade gibt es nichts zu installieren. Die Zeile darüber sagt, warum.",
+  },
   "history.update.caption": {
     en: "Before the nightly update, the box takes the newest version of its channel as one change and keeps your settings, disks and unlock mode. After a move to a slower channel, it keeps the version it has until the channel passes it. If you change any file other than modules/overrides.nix, the box keeps your edit and stops updating until you put it back.",
     sk: "Pred nočnou aktualizáciou zariadenie prevezme najnovšiu verziu svojho kanála ako jednu zmenu a ponechá vaše nastavenia, disky a spôsob odomykania. Po prechode na pomalší kanál si ponechá verziu, ktorú má, kým ju kanál nedobehne. Ak zmeníte iný súbor než modules/overrides.nix, zariadenie vašu úpravu ponechá a prestane sa aktualizovať, kým ju nevrátite.",

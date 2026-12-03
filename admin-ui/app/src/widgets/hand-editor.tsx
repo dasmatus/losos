@@ -15,8 +15,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CodeEditor } from "@/components/code-editor";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ import {
 } from "./files";
 import { HandFrame } from "./hand-frame";
 import { METRIC_NAMES } from "./types";
+import { Alert as AlertIcon, Delete, Plus } from "@keyline-icons/react";
 
 /** What a new widget opens with: a figure, a caption, one reading, in the
  *  three files a widget usually has. The caption is in the language on
@@ -288,7 +289,7 @@ export function HandEditor({ open, onOpenChange, widget, onSaved }: HandEditorPr
                  * it: a widget is script the owner chose to run, and the
                  * sandbox limits what it can reach, not what it can say. */}
                 <Alert variant="warn" role="note" data-testid="hand-paste-note">
-                  <HugeiconsIcon icon={Alert02Icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   <AlertTitle>{t("look.editor.pasted.title")}</AlertTitle>
                   <AlertDescription>
                     <p>{t("look.editor.pasted.body")}</p>
@@ -322,7 +323,7 @@ export function HandEditor({ open, onOpenChange, widget, onSaved }: HandEditorPr
                         title={t("look.editor.removeFile", { name: shown.name })}
                         onClick={() => removeFile(shown.name)}
                       >
-                        <HugeiconsIcon icon={Delete02Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={Delete} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       </Button>
                     )}
                     {adding === null ? (
@@ -335,7 +336,7 @@ export function HandEditor({ open, onOpenChange, widget, onSaved }: HandEditorPr
                           setFileProblem(null);
                         }}
                       >
-                        <HugeiconsIcon icon={PlusSignIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={Plus} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                         {t("look.editor.addFile")}
                       </Button>
                     ) : (

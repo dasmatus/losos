@@ -1,9 +1,10 @@
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/components/ui/theme-toggle";
 import { useT } from "@/lib/i18n-react";
 import { useConfirmationsHeight } from "./corner";
+import { Info, X } from "@keyline-icons/react";
 
 /* shadcn's Sonner component, on LosOS tokens: the status stack.
  *
@@ -56,9 +57,9 @@ export function Toaster(props: ToasterProps) {
       className="toaster"
       icons={{
         info: (
-          <HugeiconsIcon icon={InformationCircleIcon} size={20} strokeWidth={1.5} color="currentColor" />
+          <KeylineIcon icon={Info} size={20} strokeWidth={1.5} color="currentColor" />
         ),
-        close: <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.5} color="currentColor" />,
+        close: <KeylineIcon icon={X} size={12} strokeWidth={1.5} color="currentColor" />,
       }}
       toastOptions={{
         closeButtonAriaLabel: t("ui.dismiss"),

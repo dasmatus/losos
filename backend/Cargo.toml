@@ -88,6 +88,10 @@ losos-names = { path = "plugins/names" }
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
 # plugin, so the page and its sidebar look alike while lososd is down.
 losos-page = { path = "plugins/page" }
+# LosOS Sheets: the MDX renderer is shared with Office and Notes (one
+# sanitizer), and the formula grammar is shared with the browser's wasm.
+losos-mdx = { path = "mdx" }
+losos-sheets-core = { path = "sheets-core" }
 # The log reader's redaction (src/logs/redact.rs). Already in the lock
 # file through other crates.
 regex = "1"
@@ -102,7 +106,7 @@ curve25519-dalek = "5"
 # file on disk, nothing resident between searches, and an update is a row
 # replaced in a transaction. Bundled so the index does not depend on the
 # system's sqlite build having FTS5 compiled in.
-rusqlite = { version = "0.42", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
@@ -115,7 +119,7 @@ argon2 = "0.6"
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.
-oxc = { version = "0.158", default-features = false, features = ["transformer", "codegen", "semantic"] }
+oxc = { version = "0.160", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Profile pictures and banners (src/profiles.rs): decoded, turned upright,
 # cropped, scaled and encoded again, so no camera tag (a photo's position
@@ -167,7 +171,7 @@ tract-onnx = "0.23"
 # sans-IO WebRTC stack, with its pure-Rust DTLS and SRTP so nothing links
 # OpenSSL. The browsers encrypt every frame end to end before it reaches
 # the SFU; str0m only ever sees that ciphertext inside SRTP.
-str0m = { version = "0.25", default-features = false, features = ["rust-crypto"] }
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
 # The call page's signalling socket is actix-ws, declared above.
 # Which addresses the SFU offers as ICE host candidates.
 if-addrs = "0.15"
@@ -181,7 +185,7 @@ quinn = { version = "0.11", default-features = false, features = ["runtime-tokio
 # imports and exports, Cranelift to compile them once at start. No WASI:
 # a plugin reaches the box only through the host functions in
 # src/plugin/host.rs, each checked against its manifest.
-wasmtime = { version = "50", default-features = false, features = ["anyhow", "runtime", "cranelift", "component-model", "std", "parallel-compilation"] }
+wasmtime = { version = "51", default-features = false, features = ["anyhow", "runtime", "cranelift", "component-model", "std", "parallel-compilation"] }
 
 # LosOS Git (src/forge/, the losos-git binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in
@@ -274,6 +278,10 @@ path = "src/bin/losos-logs.rs"
 [[bin]]
 name = "losos-mcp"
 path = "src/bin/losos-mcp.rs"
+
+[[bin]]
+name = "losos-sheets"
+path = "src/bin/losos-sheets.rs"
 
 # Test builds carry line tables alone: backtraces keep their file:line for
 # the daemon tests' panics, but full debug info was making every

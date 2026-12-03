@@ -19,14 +19,16 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
 import type { SetupInstallers } from "./api";
 import { copyText } from "./copy";
+import { Copy } from "@keyline-icons/react";
 
 export type Platform = "unix" | "windows";
 
@@ -80,7 +82,7 @@ export function TrustCommand({
   const [platform, setPlatform] = React.useState<Platform>(
     detected === "windows" ? "windows" : "unix",
   );
-  const lineRef = React.useRef<HTMLElement>(null);
+  const lineRef = React.useRef<HTMLPreElement>(null);
 
   const command = commandFor(platform, install, address);
   const scriptUrl =
@@ -132,16 +134,14 @@ export function TrustCommand({
       </p>
 
       <div className="flex items-center gap-2">
-        <code
-          ref={lineRef}
-          data-testid="trust-command-line"
-          className="numeric min-w-0 flex-1 rounded-control border border-line bg-surface px-3 py-2 text-[12.5px] leading-relaxed break-all text-ink select-all"
-        >
-          {command}
-        </code>
+        <CodeBlock size="sm" className="min-w-0 flex-1">
+          <CodeBlockContent ref={lineRef} data-testid="trust-command-line" wrap>
+            {command}
+          </CodeBlockContent>
+        </CodeBlock>
         <Button variant="secondary" size="sm" onClick={copy}>
-          <HugeiconsIcon
-            icon={Copy01Icon}
+          <KeylineIcon
+            icon={Copy}
             size={16}
             strokeWidth={1.5}
             color="currentColor"

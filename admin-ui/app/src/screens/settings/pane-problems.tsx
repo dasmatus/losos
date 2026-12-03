@@ -2,6 +2,13 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
+import {
   Dialog,
   DialogBody,
   DialogDescription,
@@ -309,13 +316,16 @@ function ReportDialog({
       )}
       {report.kind === "ready" && (
         <DialogBody className="flex flex-col gap-3">
-          <pre
-            className="max-h-[45vh] overflow-auto rounded-control border border-line bg-sunk p-3 font-mono text-[12px] leading-snug whitespace-pre-wrap break-words text-ink"
-            data-testid="problem-report-body"
-            tabIndex={0}
-          >
-            {report.report.body}
-          </pre>
+          <CodeBlock size="sm" className="max-h-[45vh]">
+            <CodeBlockHeader>
+              <CodeBlockActions>
+                <CodeBlockCopyButton value={report.report.body} className="size-5 [&_svg]:size-3.5" />
+              </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent wrap data-testid="problem-report-body">
+              {report.report.body}
+            </CodeBlockContent>
+          </CodeBlock>
           {canSend && sending.state === "idle" && report.report.problem.sent === null && (
             <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
               {t("problems.report.note")}

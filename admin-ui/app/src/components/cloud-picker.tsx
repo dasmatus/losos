@@ -11,8 +11,8 @@
  * narrows what can be ticked; folders are always there to walk into. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,6 +20,7 @@ import { formatBytes, iconFor } from "@/cloud/format";
 import { listCloudFolder, type CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { ArrowLeft, ArrowRight } from "@keyline-icons/react";
 
 export interface CloudPickerProps {
   open: boolean;
@@ -99,7 +100,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
               aria-label={t("together.picker.up")}
               onClick={() => setFolder(parts.slice(0, -1).join("/"))}
             >
-              <HugeiconsIcon icon={ArrowLeft01Icon} size={14} strokeWidth={1.5} color="currentColor" />
+              <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" />
             </button>
           )}
           <button type="button" className="hover:text-ink" onClick={() => setFolder("")}>
@@ -107,7 +108,7 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
           </button>
           {parts.map((part, i) => (
             <React.Fragment key={i}>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ArrowRight} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               <button type="button" className="truncate hover:text-ink" onClick={() => setFolder(parts.slice(0, i + 1).join("/"))}>
                 {part}
               </button>
@@ -150,10 +151,10 @@ export function CloudPicker({ open, onOpenChange, onPick, multiple = false, acce
                         }
                       }}
                     >
-                      <HugeiconsIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
+                      <KeylineIcon icon={iconFor(e)} size={18} strokeWidth={1.5} color="currentColor" className="shrink-0 text-muted" />
                       <span className="min-w-0 flex-1 truncate">{e.name}</span>
                       {!e.dir && <span className="shrink-0 text-faint tabular-nums">{formatBytes(e.size)}</span>}
-                      {e.dir && <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" />}
+                      {e.dir && <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" />}
                     </button>
                   </li>
                 );

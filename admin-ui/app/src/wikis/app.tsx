@@ -20,21 +20,8 @@
 
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  Add01Icon,
-  ArrowLeft01Icon,
-  BookOpen01Icon,
-  Delete02Icon,
-  Globe02Icon,
-  LibraryIcon,
-  LinkSquare02Icon,
-  Notebook01Icon,
-  PencilEdit02Icon,
-  Search01Icon,
-  SquareLock02Icon,
-  UserGroupIcon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -54,6 +41,7 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { pageAt, pageHref, titleOf } from "@/wiki/links";
 import { DeletePageDialog, PageTree, WikiArticle, WikiEditor } from "@/wiki/parts";
+import { ArrowLeft, BookOpen, Delete, Globe, LibraryBig, Lock, Notebook, Pen, Plus, Search, SquareArrowOutUpRight, Users } from "@keyline-icons/react";
 
 // ── What the other apps answer ─────────────────────────────────────────────
 
@@ -113,13 +101,13 @@ const CHAPTERS: { entry: HandbookEntry; label: MessageKey }[] = [
 ];
 
 /** Who may read a wiki, in the reader's words. */
-const AUDIENCE: Record<Visibility | "anyone" | "box" | "lan", { icon: IconSvgElement; label: MessageKey }> = {
-  public: { icon: Globe02Icon, label: "wiki.audience.anyone" },
-  anyone: { icon: Globe02Icon, label: "wiki.audience.anyone" },
-  internal: { icon: UserGroupIcon, label: "wiki.audience.box" },
-  box: { icon: UserGroupIcon, label: "wiki.audience.box" },
-  private: { icon: SquareLock02Icon, label: "wiki.audience.members" },
-  lan: { icon: UserGroupIcon, label: "wiki.audience.lan" },
+const AUDIENCE: Record<Visibility | "anyone" | "box" | "lan", { icon: IconComponent; label: MessageKey }> = {
+  public: { icon: Globe, label: "wiki.audience.anyone" },
+  anyone: { icon: Globe, label: "wiki.audience.anyone" },
+  internal: { icon: Users, label: "wiki.audience.box" },
+  box: { icon: Users, label: "wiki.audience.box" },
+  private: { icon: Lock, label: "wiki.audience.members" },
+  lan: { icon: Users, label: "wiki.audience.lan" },
 };
 
 function Audience({ who }: { who: keyof typeof AUDIENCE }) {
@@ -127,7 +115,7 @@ function Audience({ who }: { who: keyof typeof AUDIENCE }) {
   const a = AUDIENCE[who];
   return (
     <span className="inline-flex items-center gap-1 text-[12px] text-muted" data-audience={who}>
-      <HugeiconsIcon icon={a.icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={a.icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t(a.label)}
     </span>
   );
@@ -216,7 +204,7 @@ export default function WikisScreen() {
     setColumn("pages");
   };
 
-  const item = (key: string, current: boolean, icon: IconSvgElement, title: string, sub: React.ReactNode, onClick: () => void) => (
+  const item = (key: string, current: boolean, icon: IconComponent, title: string, sub: React.ReactNode, onClick: () => void) => (
     <li key={key}>
       <button
         type="button"
@@ -229,7 +217,7 @@ export default function WikisScreen() {
           current ? "bg-accent-wash text-ink" : "text-muted hover:bg-sunk hover:text-ink",
         )}
       >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="mt-0.5 shrink-0" />
+        <KeylineIcon icon={icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="mt-0.5 shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn("truncate text-[13px]", current && "font-medium")}>{title}</span>
           <span className="truncate">{sub}</span>
@@ -257,7 +245,7 @@ export default function WikisScreen() {
         </div>
         {!gitDown && (
           <Button onClick={() => setMaking(true)} className="shrink-0">
-            <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Plus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("wiki.space.new")}
           </Button>
         )}
@@ -274,7 +262,7 @@ export default function WikisScreen() {
       >
         <InputGroup>
           <InputGroupAddon>
-            <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
             type="search"
@@ -316,7 +304,7 @@ export default function WikisScreen() {
                     item(
                       `space:${s.full_name}`,
                       open.kind === "space" && open.owner.toLowerCase() === s.owner.toLowerCase() && open.repo.toLowerCase() === s.repo.toLowerCase(),
-                      LibraryIcon,
+                      LibraryBig,
                       s.repo,
                       <span className="flex items-center gap-2">
                         <span className="text-[12px] text-muted">{t("wiki.pages", { count: s.pages })}</span>
@@ -334,7 +322,7 @@ export default function WikisScreen() {
                         item(
                           `kb:${k.slug}`,
                           open.kind === "kb" && open.slug === k.slug,
-                          Notebook01Icon,
+                          Notebook,
                           k.title,
                           <span className="flex items-center gap-2">
                             <span className="text-[12px] text-muted">{t("wiki.notes", { count: k.notes })}</span>
@@ -353,7 +341,7 @@ export default function WikisScreen() {
                       {item(
                         "handbook",
                         open.kind === "handbook",
-                        BookOpen01Icon,
+                        BookOpen,
                         t("wiki.handbook.title"),
                         <Audience who="lan" />,
                         () => pick({ kind: "handbook" }),
@@ -399,7 +387,7 @@ export default function WikisScreen() {
           <Empty className="m-4 hidden border-0 lg:flex">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={LibraryIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={LibraryBig} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>{t("wiki.pick.title")}</EmptyTitle>
               <EmptyDescription>{t("wiki.pick.text")}</EmptyDescription>
@@ -450,7 +438,7 @@ function Results({
     <section aria-label={t("wiki.results", { query: q })} className={cn("min-w-0 flex-1 flex-col", className)} data-wiki-results>
       <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
         <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={onBack} aria-label={t("wiki.back")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("wiki.results", { query: q })}</h2>
         {found.data !== null && <span className="text-[13px] text-muted tabular-nums">{total}</span>}
@@ -500,7 +488,7 @@ function Results({
                 className="flex items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-accent hover:bg-sunk"
                 data-hit="handbook"
               >
-                <HugeiconsIcon icon={BookOpen01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={BookOpen} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("wiki.searchHandbook", { query: q })}
               </a>
             </li>
@@ -568,7 +556,7 @@ function Space({
         >
           <div className="flex items-center gap-1 border-b border-hair py-1.5 pr-1.5 pl-2 lg:pl-4">
             <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setColumn("list")} aria-label={t("wiki.back")}>
-              <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{repo}</h2>
             {w?.writable === true && (
@@ -582,7 +570,7 @@ function Space({
                   setColumn("page");
                 }}
               >
-                <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -610,7 +598,7 @@ function Space({
             <div className="flex flex-col gap-1.5 border-t border-hair px-4 py-3 text-[12.5px]">
               <span className="text-muted">{owner}</span>
               <a href={site} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-accent hover:underline" data-wiki-site>
-                <HugeiconsIcon icon={LinkSquare02Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={SquareArrowOutUpRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                 {t("wiki.space.site")}
               </a>
               <span className="truncate font-mono text-[11.5px] text-faint" title={w.clone_url}>
@@ -623,7 +611,7 @@ function Space({
       <article className={cn("min-w-0 flex-1 flex-col md:flex", column === "page" ? "flex" : "hidden")} aria-label={opened.data?.title}>
         <div className="flex items-center gap-1 border-b border-hair px-2 py-1.5 md:hidden">
           <Button variant="ghost" size="icon-sm" onClick={() => setColumn("pages")} aria-label={t("wiki.back")}>
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </Button>
         </div>
         {mode.kind === "new" ? (
@@ -642,7 +630,7 @@ function Space({
           <Empty className="m-4 border-0">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={LibraryIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={LibraryBig} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>{t("wiki.empty.title")}</EmptyTitle>
               <EmptyDescription>{w.writable ? t("wiki.empty.writer") : t("wiki.empty.reader")}</EmptyDescription>
@@ -677,7 +665,7 @@ function Space({
                 w?.writable === true ? (
                   <div className="flex items-center gap-1">
                     <Button variant="secondary" size="sm" onClick={() => setMode({ kind: "edit" })} data-wiki-edit>
-                      <HugeiconsIcon icon={PencilEdit02Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      <KeylineIcon icon={Pen} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                       {t("wiki.page.edit")}
                     </Button>
                     <Button
@@ -687,10 +675,10 @@ function Space({
                       title={t("wiki.page.child")}
                       onClick={() => setMode({ kind: "new", parent: opened.data?.name ?? "", title: "" })}
                     >
-                      <HugeiconsIcon icon={Add01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                     </Button>
                     <Button variant="ghost" size="icon-sm" aria-label={t("wiki.page.delete")} title={t("wiki.page.delete")} onClick={() => setDeleting(true)}>
-                      <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      <KeylineIcon icon={Delete} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                     </Button>
                   </div>
                 ) : undefined
@@ -726,7 +714,7 @@ function KnowledgeBase({ site, slug, hidden, onBack }: { site: KbSite | null; sl
   return (
     <section className={cn("min-w-0 flex-1 flex-col md:flex", hidden ? "hidden" : "flex")} aria-label={site?.title ?? slug} data-wiki-kb={slug}>
       <Overview
-        icon={Notebook01Icon}
+        icon={Notebook}
         title={site?.title ?? slug}
         kind={t("wiki.kb.kind")}
         audience={site?.audience ?? "box"}
@@ -763,7 +751,7 @@ function Handbook({ hidden, onBack }: { hidden: boolean; onBack: () => void }) {
   return (
     <section className={cn("min-w-0 flex-1 flex-col md:flex", hidden ? "hidden" : "flex")} aria-label={t("wiki.handbook.title")} data-wiki-handbook>
       <Overview
-        icon={BookOpen01Icon}
+        icon={BookOpen}
         title={t("wiki.handbook.title")}
         kind={t("wiki.handbook.kind")}
         audience="lan"
@@ -802,7 +790,7 @@ function Overview({
   onBack,
   children,
 }: {
-  icon: IconSvgElement;
+  icon: IconComponent;
   title: string;
   kind: string;
   audience: keyof typeof AUDIENCE;
@@ -817,13 +805,13 @@ function Overview({
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-center gap-1 border-b border-hair px-2 py-1.5 lg:hidden">
         <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label={t("wiki.back")}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </div>
       <div className="flex flex-col gap-4 px-5 py-4">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-control bg-accent-wash text-accent">
-            <HugeiconsIcon icon={icon} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={icon} size={20} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="text-[19px] leading-tight font-semibold tracking-tight">{title}</h2>
@@ -833,7 +821,7 @@ function Overview({
             </span>
           </div>
           <a href={href} target="_blank" rel="noopener" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            <HugeiconsIcon icon={LinkSquare02Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={SquareArrowOutUpRight} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {open}
           </a>
         </div>

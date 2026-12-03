@@ -48,9 +48,11 @@ it survives the nightly reboot). `scope` is `read` (GET only) or `full`.
 
 Each box makes its own OpenPGP key on first start
 (`/var/lib/losos/access/host-key.asc`, mode 0600): an Ed25519 primary that
-signs and a Curve25519 subkey that decrypts. Its public half is served
-without authentication, so the client can pin it the first time it
-connects, the way SSH pins a host key:
+signs and a Curve25519 subkey that decrypts. A box needs no GPG key for
+the terminal: `losos login` only probes the address and pins the
+certificate, while an edge device still uses its GPG host key. Its public
+half is served without authentication for callers using the sealed
+envelope, the way SSH pins a host key:
 
 ```
 GET /api/access/host-key

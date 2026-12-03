@@ -29,6 +29,14 @@ Clone-Adressen folgen der Adresse, über die du die Box erreicht hast.
 Schalte es im Bereich
 **Apps** ab, wenn die Box nicht für Code gedacht ist.
 
+## LosOS Sheets
+
+Eine Tabelle, die zugleich eine Datenbank ist, unter
+`https://<Adresse>/sheets`. Raster und lesende SQL-Ansicht nutzen dieselbe
+Arbeitsmappe; eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
+Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
+`.sheets`-Datei (tar.xz) übertragen. Details unter [LosOS Sheets](sheets).
+
 ## Der Bereich Apps \{#the-apps-pane}
 
 Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS

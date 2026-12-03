@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, PencilEdit02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import {
   ApiError,
   canUse,
@@ -24,6 +24,7 @@ import { toast } from "@/components/ui/toast";
 import { unslothModelsByTps, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Pen, Plus, X } from "@keyline-icons/react";
 
 /* LosOS Tag (backend/src/tag.rs): the bots people tag in LosOS Chat and the
  * visibility at which each may read. Visibility is Git's three-word scale —
@@ -144,7 +145,7 @@ function BotsSection({
       <div className="flex items-center justify-between gap-2 px-1.5">
         <GroupTitle className="pb-0">{t("tag.bots.title")}</GroupTitle>
         <Button size="sm" disabled={locked} onClick={() => onEdit("new")}>
-          <HugeiconsIcon icon={PlusSignIcon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("tag.bots.new")}
         </Button>
       </div>
@@ -199,7 +200,7 @@ function BotRow({
         </NativeSelect>
         <Badge variant={bot.enabled ? "outline" : "secondary"}>{t(bot.enabled ? "tag.assistants.on" : "tag.assistants.off")}</Badge>
         <Button size="sm" variant="ghost" disabled={!editable} onClick={() => onEdit(bot)}>
-          <HugeiconsIcon icon={PencilEdit02Icon} className="size-4" aria-hidden="true" />
+          <KeylineIcon icon={Pen} className="size-4" aria-hidden="true" />
           {t("tag.bots.edit")}
         </Button>
         {bot.enabled && (
@@ -209,7 +210,7 @@ function BotRow({
             disabled={!editable}
             onClick={() => void save(() => putTagAssistant({ ...bot, enabled: false }))}
           >
-            <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+            <KeylineIcon icon={X} className="size-4" aria-hidden="true" />
             {t("tag.assistants.disable")}
           </Button>
         )}
@@ -287,7 +288,7 @@ function SkillRow({ skill, last, save }: { skill: TagSkill; last: boolean; save:
       <RowValue>
         <Badge variant={skill.builtin ? "outline" : "secondary"}>{t(skill.builtin ? "tag.skills.builtin" : "tag.skills.own")}</Badge>
         <Button size="sm" variant="ghost" onClick={() => void save(() => deleteTagSkill(skill.slug))}>
-          <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
+          <KeylineIcon icon={X} className="size-4" aria-hidden="true" />
           {t("tag.delete")}
         </Button>
       </RowValue>

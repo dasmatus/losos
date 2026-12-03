@@ -1,12 +1,13 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { FieldError } from "@/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, type AgeMark, type PictureBlur } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { savePictureSettings, trustSender, usePictureSettings } from "@/lib/pictures";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
+import { X } from "@keyline-icons/react";
 
 /* Pictures and private details in Chat and Mail (lib/pictures.ts,
  * backend/src/pictures.rs): which pictures arrive blurred, the senders
@@ -125,7 +126,7 @@ export function PicturesSection({ disabled }: { disabled: boolean }) {
                     aria-label={t("pictures.settings.untrust", { name: id })}
                     className="rounded-full p-0.5 text-muted transition-colors hover:bg-sunk hover:text-ink disabled:opacity-45"
                   >
-                    <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
+                    <KeylineIcon icon={X} className="size-3" />
                   </button>
                 </li>
               ))}

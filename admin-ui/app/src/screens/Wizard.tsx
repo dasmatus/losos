@@ -26,8 +26,8 @@
  */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { LanguagePicker } from "@/components/ui/language-picker";
@@ -50,6 +50,7 @@ import {
   type StepId,
 } from "./wizard/steps";
 import "./wizard/wizard.css";
+import { ArrowLeft, ArrowRight, CircleCheck } from "@keyline-icons/react";
 
 export interface WizardProps {
   /** Called once, when the owner leaves the last step. The shell decides what
@@ -236,8 +237,8 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
           <div>
             {previous !== null && (
               <Button variant="ghost" onClick={goBack}>
-                <HugeiconsIcon
-                  icon={ArrowLeft01Icon}
+                <KeylineIcon
+                  icon={ArrowLeft}
                   size={18}
                   strokeWidth={1.5}
                   color="currentColor"
@@ -249,8 +250,8 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
           </div>
           <Button onClick={goForward} disabled={!gate.allowed}>
             {gate.label}
-            <HugeiconsIcon
-              icon={ArrowRight01Icon}
+            <KeylineIcon
+              icon={ArrowRight}
               size={18}
               strokeWidth={1.5}
               color="currentColor"
@@ -354,8 +355,8 @@ function Closing({ setup }: { setup: SetupQuery }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <HugeiconsIcon
-              icon={CheckmarkCircle02Icon}
+            <KeylineIcon
+              icon={CircleCheck}
               size={20}
               strokeWidth={1.5}
               color="currentColor"

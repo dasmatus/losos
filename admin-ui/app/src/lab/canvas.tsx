@@ -10,8 +10,8 @@
  * the SVG one leaves when the first GPU frame is drawn. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, MinusSignIcon, ArrowExpand01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { getResolvedTheme, subscribeTheme } from "@/lib/theme";
@@ -24,6 +24,7 @@ import { gpuDrew, gpuFailed } from "./render";
 import { zoomCam } from "./scene";
 import { store, useLab } from "./store";
 import { SvgCanvas } from "./svg-canvas";
+import { Maximize, Minus, Plus } from "@keyline-icons/react";
 
 /* The tokens a canvas draws with, resolved: a WebGL canvas cannot read CSS
  * variables, so it gets the values (the SVG one uses the variables). */
@@ -148,13 +149,13 @@ function Zoom() {
   return (
     <div className="absolute top-3 right-3 z-10 flex flex-col gap-1">
       <Button variant="secondary" size="icon-sm" aria-label={t("lab.zoom.in")} onClick={() => zoomBy(1.2)}>
-        <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={Plus} size={16} strokeWidth={1.8} color="currentColor" />
       </Button>
       <Button variant="secondary" size="icon-sm" aria-label={t("lab.zoom.out")} onClick={() => zoomBy(1 / 1.2)}>
-        <HugeiconsIcon icon={MinusSignIcon} size={16} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={Minus} size={16} strokeWidth={1.8} color="currentColor" />
       </Button>
       <Button variant="secondary" size="icon-sm" aria-label={t("lab.zoom.fit")} onClick={() => s.fit()}>
-        <HugeiconsIcon icon={ArrowExpand01Icon} size={15} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={Maximize} size={15} strokeWidth={1.8} color="currentColor" />
       </Button>
     </div>
   );

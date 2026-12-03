@@ -1,9 +1,17 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { toast } from "@/components/ui/toast";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+} from "@/components/ui/code-block";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getConfig,
@@ -21,6 +29,7 @@ import { nixUnquote } from "@/lib/option-value";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { SelectRow, slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
+import { Alert as AlertIcon } from "@keyline-icons/react";
 
 /* The configuration repository: where it is on LosOS Git, how the last sync
  * went, and the commits lososd made.
@@ -59,6 +68,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
   const [config, setConfig] = React.useState<ConfigResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
+  const [updating, setUpdating] = React.useState(false);
 
   const load = React.useCallback(async (signal?: AbortSignal) => {
     try {
@@ -95,11 +105,30 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
     }
   };
 
+  /* Update now: the nightly update's first step, then the rebuild that
+   * installs what it took, followed by the form's rebuild banner like an
+   * Apply. When nothing was taken the report row says why. */
+  const updateNow = async () => {
+    setUpdating(true);
+    try {
+      const answer = await form.updateNow();
+      setConfig(normalize(answer));
+      setError(null);
+      if (answer.job === null || answer.job === undefined) toast.done(t("history.update.nothing"));
+    } catch (fault) {
+      if (!isUnauthorized(fault)) {
+        setError(fault instanceof Error && fault.message.length > 0 ? fault.message : "?");
+      }
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   if (error !== null) {
     return (
       <>
         <Alert variant="crit">
-          <HugeiconsIcon icon={Alert02Icon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={AlertIcon} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>{t("history.loadError", { message: error })}</AlertDescription>
         </Alert>
         <div className="mt-3">
@@ -162,9 +191,14 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
           {cloneAddress !== null && (
             <StackRow last>
               <p className="text-sm leading-snug text-ink">{t("history.repo.clone")}</p>
-              <code className="numeric block rounded-control bg-sunk px-2.5 py-1.5 text-[12.5px] break-all select-all">
-                {cloneAddress}
-              </code>
+              <CodeBlock size="sm" className="w-full">
+                <CodeBlockHeader>
+                  <CodeBlockActions>
+                    <CodeBlockCopyButton value={cloneAddress} className="size-5 [&_svg]:size-3.5" />
+                  </CodeBlockActions>
+                </CodeBlockHeader>
+                <CodeBlockContent wrap>{cloneAddress}</CodeBlockContent>
+              </CodeBlock>
             </StackRow>
           )}
         </Group>
@@ -251,6 +285,17 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
                 </>
               }
             />
+            {config.upstream.url !== null && (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="history-update-now"
+                disabled={locked || updating || form.applying}
+                onClick={() => void updateNow()}
+              >
+                {updating ? t("history.update.checking") : t("history.update.now")}
+              </Button>
+            )}
           </Row>
         </Group>
         <GroupCaption>{config.upstream.url === null ? t("history.update.off") : t("history.update.caption")}</GroupCaption>

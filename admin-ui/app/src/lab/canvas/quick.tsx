@@ -9,22 +9,7 @@
  * actions to "diagram.selection". */
 
 import * as React from "react";
-import {
-  AlignBottomIcon,
-  AlignHorizontalCenterIcon,
-  AlignLeftIcon,
-  AlignRightIcon,
-  AlignTopIcon,
-  AlignVerticalCenterIcon,
-  ArrowRight02Icon,
-  Copy01Icon,
-  Delete02Icon,
-  DistributeHorizontalCenterIcon,
-  DistributeVerticalCenterIcon,
-  GroupItemsIcon,
-  PaintBoardIcon,
-  PencilEdit02Icon,
-} from "@hugeicons/core-free-icons";
+
 import { QuickActions } from "@/components/quick-actions";
 import { useT } from "@/lib/i18n-react";
 import { quickActionsFor, type QuickSection } from "@/lib/quick-actions";
@@ -32,6 +17,7 @@ import type { CanvasEdge, CanvasNode, Side } from "../core";
 import { useLab } from "../store";
 import { colorValue, PRESETS } from "./colors";
 import { canvasOps } from "./ops-hook";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndVertical, AlignHorizontalDistributeCenter, AlignLeftIcon, AlignRightIcon, AlignStartVertical, AlignVerticalDistributeCenter, ArrowRight, Copy, Delete, Group, Palette, Pen } from "@keyline-icons/react";
 
 declare module "@/lib/quick-actions" {
   interface QuickSubjects {
@@ -131,7 +117,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
         kind: "choice",
         id: "color",
         label: t("quick.dg.color"),
-        icon: PaintBoardIcon,
+        icon: Palette,
         value: color,
         options: [
           { value: "", label: t("dg.color.none"), swatch: undefined },
@@ -142,7 +128,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
       {
         id: "edit",
         label: t("quick.dg.edit"),
-        icon: PencilEdit02Icon,
+        icon: Pen,
         keys: ["Enter"],
         hidden: one === undefined || !(one.type === "text" || one.type === "group") || one.dev !== undefined,
         onSelect: () => one !== undefined && ops.edit("node", one.id),
@@ -157,15 +143,15 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
         hidden: ids.length < 2,
         items: [
           align("left", t("dg.align.lefts"), AlignLeftIcon),
-          align("center", t("dg.align.centres"), AlignHorizontalCenterIcon),
+          align("center", t("dg.align.centres"), AlignCenterHorizontal),
           align("right", t("dg.align.rights"), AlignRightIcon),
-          align("top", t("dg.align.tops"), AlignTopIcon),
-          align("middle", t("dg.align.middles"), AlignVerticalCenterIcon),
-          align("bottom", t("dg.align.bottoms"), AlignBottomIcon),
+          align("top", t("dg.align.tops"), AlignStartVertical),
+          align("middle", t("dg.align.middles"), AlignCenterVertical),
+          align("bottom", t("dg.align.bottoms"), AlignEndVertical),
           ...(ids.length > 2
             ? [
-                align("horizontal", t("dg.align.spreadH"), DistributeHorizontalCenterIcon),
-                align("vertical", t("dg.align.spreadV"), DistributeVerticalCenterIcon),
+                align("horizontal", t("dg.align.spreadH"), AlignHorizontalDistributeCenter),
+                align("vertical", t("dg.align.spreadV"), AlignVerticalDistributeCenter),
               ]
             : []),
         ],
@@ -173,7 +159,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
       {
         id: "connect",
         label: t("quick.dg.connect"),
-        icon: ArrowRight02Icon,
+        icon: ArrowRight,
         hidden: pair === null,
         onSelect: () => {
           if (pair === null) return;
@@ -184,7 +170,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
       {
         id: "group",
         label: t("quick.dg.group"),
-        icon: GroupItemsIcon,
+        icon: Group,
         keys: ["Mod", "G"],
         hidden: ids.length === 0 || (one !== undefined && one.type === "group"),
         onSelect: () => ops.group(ids),
@@ -192,7 +178,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
       {
         id: "duplicate",
         label: t("quick.dg.duplicate"),
-        icon: Copy01Icon,
+        icon: Copy,
         keys: ["Mod", "D"],
         hidden: nodes.length === 0,
         onSelect: () => ops.duplicate(),
@@ -203,7 +189,7 @@ export function DiagramQuickActions({ svg, busy }: { svg: React.RefObject<SVGSVG
       {
         id: "delete",
         label: t("quick.dg.delete"),
-        icon: Delete02Icon,
+        icon: Delete,
         keys: ["Delete"],
         danger: true,
         onSelect: () => ops.remove(csel),

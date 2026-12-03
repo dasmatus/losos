@@ -1,126 +1,130 @@
-/* Writes backend/plugins/page/src/icons.rs: the Hugeicons the pages for a
- * browser without JavaScript draw (the `basic` plugin), as the same SVG the
- * script pages get from @hugeicons/react. Run after adding a name below:
+/* Writes backend/plugins/page/src/icons.rs: the Keyline Icons the pages for a
+ * browser without JavaScript draw (the `basic` plugin), as the same drawings
+ * the script pages get from @keyline-icons/react. Run after adding a name
+ * below:
  *
  *   bun scripts/basic-icons.ts
  *
- * The output is committed; the plugin build has no JavaScript toolchain. */
+ * The output is committed; the plugin build has no JavaScript toolchain.
+ * Rust const names stay the old Hugeicons names so backend/plugins/page
+ * keeps compiling. */
 
-import * as icons from '@hugeicons/core-free-icons';
+import { createElement, type ComponentType } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { IconProps } from "@keyline-icons/react";
+import * as icons from "@keyline-icons/react";
 
-const NAMES = [
-  'Alert02Icon',
-  'ArrowDown01Icon',
-  'ArrowLeft01Icon',
-  'ArrowReloadHorizontalIcon',
-  'ArrowRight01Icon',
-  'ArrowUp01Icon',
-  'BookOpen01Icon',
-  'BubbleChatIcon',
-  'Calendar03Icon',
-  'Cancel01Icon',
-  'CancelCircleIcon',
-  'ChartLineData01Icon',
-  'CheckmarkCircle02Icon',
-  'Clock01Icon',
-  'CloudUploadIcon',
-  'Compass01Icon',
-  'ComputerCloudIcon',
-  'ComputerIcon',
-  'ComputerTerminal01Icon',
-  'ContactBookIcon',
-  'CpuIcon',
-  'DashboardSquare01Icon',
-  'Doc01Icon',
-  'Download04Icon',
-  'Flag02Icon',
-  'FlowchartIcon',
-  'Folder01Icon',
-  'GitBranchIcon',
-  'GitCommitIcon',
-  'Globe02Icon',
-  'HardDriveIcon',
-  'Home01Icon',
-  'Image01Icon',
-  'Image02Icon',
-  'InformationCircleIcon',
-  'Key01Icon',
-  'LanguageCircleIcon',
-  'LanguageSquareIcon',
-  'LayoutGridIcon',
-  'LinkSquare02Icon',
-  'Loading03Icon',
-  'SquareLock01Icon',
-  'LockPasswordIcon',
-  'Logout01Icon',
-  'Mail01Icon',
-  'Menu01Icon',
-  'Moon02Icon',
-  'PaintBoardIcon',
-  'PauseIcon',
-  'PasswordValidationIcon',
-  'PencilEdit02Icon',
-  'PackageIcon',
-  'File01Icon',
-  'TaskDaily01Icon',
-  'PinIcon',
-  'PlayIcon',
-  'PlusSignIcon',
-  'Rocket01Icon',
-  'Search01Icon',
-  'SecurityLockIcon',
-  'Settings01Icon',
-  'Share08Icon',
-  'Shield01Icon',
-  'ShoppingCart01Icon',
-  'SidebarLeftIcon',
-  'SlidersHorizontalIcon',
-  'SmartPhone01Icon',
-  'Sun03Icon',
-  'TaskDone01Icon',
-  'Tick02Icon',
-  'UserCircleIcon',
-  'UserMultipleIcon',
-  'WorkflowSquare01Icon',
-];
-
-const ATTRS: Record<string, string> = {
-  strokeLinecap: 'stroke-linecap',
-  strokeLinejoin: 'stroke-linejoin',
-  strokeWidth: 'stroke-width',
-  fillRule: 'fill-rule',
-  clipRule: 'clip-rule',
+/* The name the no-JS pages already use, and the Keyline component that
+ * draws it. */
+const NAMES: Record<string, string> = {
+  Alert02Icon: "Alert",
+  ArrowDown01Icon: "ArrowDown",
+  ArrowLeft01Icon: "ArrowLeft",
+  ArrowReloadHorizontalIcon: "RefreshCcw",
+  ArrowRight01Icon: "ArrowRight",
+  ArrowUp01Icon: "ArrowUp",
+  BookOpen01Icon: "BookOpen",
+  BubbleChatIcon: "Message",
+  Calendar03Icon: "Calendar",
+  Cancel01Icon: "X",
+  CancelCircleIcon: "CircleX",
+  ChartLineData01Icon: "ChartLine",
+  CheckmarkCircle02Icon: "CircleCheck",
+  Clock01Icon: "Clock",
+  CloudUploadIcon: "CloudUpload",
+  Compass01Icon: "Compass",
+  ComputerCloudIcon: "CloudCog",
+  ComputerIcon: "Monitor",
+  ComputerTerminal01Icon: "SquareTerminal",
+  ContactBookIcon: "Contacts",
+  CpuIcon: "Cpu",
+  DashboardSquare01Icon: "LayoutDashboard",
+  Doc01Icon: "FileText",
+  Download04Icon: "Download",
+  Flag02Icon: "Flag",
+  FlowchartIcon: "Workflow",
+  Folder01Icon: "Folder",
+  GitBranchIcon: "GitBranch",
+  GitCommitIcon: "GitCommitHorizontal",
+  Globe02Icon: "Globe",
+  HardDriveIcon: "HardDrive",
+  Home01Icon: "Home",
+  Image01Icon: "Image",
+  Image02Icon: "Image",
+  InformationCircleIcon: "Info",
+  Key01Icon: "Key",
+  LanguageCircleIcon: "Language",
+  LanguageSquareIcon: "Language",
+  LayoutGridIcon: "Grid2x2",
+  LinkSquare02Icon: "SquareArrowOutUpRight",
+  Loading03Icon: "LoaderCircle",
+  SquareLock01Icon: "Lock",
+  LockPasswordIcon: "Lock",
+  Logout01Icon: "LogOut",
+  Mail01Icon: "Mail",
+  Menu01Icon: "Menu",
+  Moon02Icon: "Moon",
+  PaintBoardIcon: "Palette",
+  PauseIcon: "Pause",
+  PasswordValidationIcon: "KeyRound",
+  PencilEdit02Icon: "Pen",
+  PackageIcon: "Package",
+  File01Icon: "File",
+  TaskDaily01Icon: "CalendarCheck",
+  PinIcon: "Pin",
+  PlayIcon: "Play",
+  PlusSignIcon: "Plus",
+  Rocket01Icon: "Rocket",
+  Search01Icon: "Search",
+  SecurityLockIcon: "ShieldLock",
+  Settings01Icon: "Settings",
+  Share08Icon: "Share",
+  Shield01Icon: "Shield",
+  ShoppingCart01Icon: "ShoppingCart",
+  SidebarLeftIcon: "PanelLeft",
+  SlidersHorizontalIcon: "SlidersHorizontal",
+  SmartPhone01Icon: "Smartphone",
+  Sun03Icon: "Sun",
+  TaskDone01Icon: "CircleCheck",
+  Tick02Icon: "Check",
+  UserCircleIcon: "CircleUser",
+  UserMultipleIcon: "Users",
+  WorkflowSquare01Icon: "Workflow",
 };
 
 const constName = (name: string): string =>
   name
-    .replace(/Icon$/, '')
-    .replace(/([a-z])([A-Z0-9])/g, '$1_$2')
-    .replace(/([0-9])([A-Z])/g, '$1_$2')
+    .replace(/Icon$/, "")
+    .replace(/([a-z])([A-Z0-9])/g, "$1_$2")
+    .replace(/([0-9])([A-Z])/g, "$1_$2")
     .toUpperCase();
 
+const bag = icons as unknown as Record<string, ComponentType<IconProps> | undefined>;
+
+function innerOf(keyline: string): string {
+  const Icon = bag[keyline];
+  if (Icon === undefined) throw new Error(`no Keyline icon called ${keyline}`);
+  const html = renderToStaticMarkup(createElement(Icon, { strokeWidth: 1.5 }));
+  const open = html.indexOf(">");
+  const close = html.lastIndexOf("</svg>");
+  if (open < 0 || close < 0) throw new Error(`${keyline} did not render an svg`);
+  // Caps live on Keyline's root <svg>. The Rust wrapper sets stroke and
+  // stroke-width but not the caps, so they ride on a group.
+  return `<g stroke-linecap="round" stroke-linejoin="round">${html.slice(open + 1, close)}</g>`;
+}
+
 let out = `//! Generated by admin-ui/app/scripts/basic-icons.ts from
-//! @hugeicons/core-free-icons. Do not edit; add a name there and run it.
+//! @keyline-icons/react. Do not edit; add a name there and run it.
 //!
 //! Each constant is the inside of a 24x24 \`<svg>\`; [\`crate::ui::icon\`]
-//! wraps it the way @hugeicons/react does.
+//! wraps it. Const names are the old Hugeicons names, so existing callers
+//! keep compiling.
 
 `;
-type IconShape = [tag: string, attrs: Record<string, unknown>];
-type Icon = IconShape[];
-const bag = icons as unknown as Record<string, Icon | undefined>;
-for (const name of [...NAMES].sort()) {
-  const shapes = bag[name];
-  if (shapes === undefined) throw new Error(`no icon called ${name}`);
-  const inner = shapes
-    .map(([tag, attrs]) => {
-      const list = Object.entries(attrs)
-        .filter(([k]) => k !== 'key')
-        .map(([k, v]) => `${ATTRS[k] ?? k}="${String(v).replace(/"/g, '&quot;')}"`)
-        .join(' ');
-      return `<${tag} ${list}></${tag}>`;
-    })
-    .join('');
-  out += `pub const ${constName(name)}: &str = r#"${inner}"#;\n`;
+for (const name of Object.keys(NAMES).sort()) {
+  const keyline = NAMES[name];
+  if (keyline === undefined) throw new Error(`no mapping for ${name}`);
+  out += `pub const ${constName(name)}: &str = r#"${innerOf(keyline)}"#;\n`;
 }
 await Bun.write(`${import.meta.dir}/../../../backend/plugins/page/src/icons.rs`, out);
+console.log(`wrote ${Object.keys(NAMES).length} icons`);

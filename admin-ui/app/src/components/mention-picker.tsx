@@ -1,11 +1,12 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { File02Icon, Folder01Icon, TaskDone01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+
+import { KeylineIcon } from "@/lib/icon";
 import { PersonAvatar } from "@/components/person";
 import { useT } from "@/lib/i18n-react";
 import { mentionText, queryAt, searchMentions, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
+import { CircleCheck, File, Folder } from "@keyline-icons/react";
 
 /* Typing @ in a text box offers people on this box and files in LosOS
  * Cloud (lib/mentions.ts). The list is drawn on <body> under the box, so a
@@ -162,7 +163,7 @@ export function useMentions(
             <PersonAvatar person={m.person} size="xs" />
           ) : (
             <span className="flex size-6 shrink-0 items-center justify-center rounded-control border border-line bg-sunk text-muted">
-              <HugeiconsIcon icon={m.kind === "issue" ? TaskDone01Icon : m.dir ? Folder01Icon : File02Icon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={m.kind === "issue" ? CircleCheck : m.dir ? Folder : File} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </span>
           )}
           <span className="min-w-0 flex-1">

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -14,6 +14,7 @@ import { CommitTable } from "./history";
 import { BranchPicker, ErrorAlert, explain, Loading, RepoHeader, WithRepo } from "./parts";
 import { useLoad } from "./store";
 import { gp } from "./paths";
+import { ArrowLeft } from "@keyline-icons/react";
 
 /* What a branch would bring into another, and the form that opens a pull
  * request for it. */
@@ -55,7 +56,7 @@ function Compare({ repo }: { repo: Repo }) {
       <RepoHeader repo={repo} />
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={() => navigate(gp(`/${o}/${repo.name}/pulls`))}>
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={ArrowLeft} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("git.nav.pulls")}
         </Button>
       </div>
@@ -63,7 +64,7 @@ function Compare({ repo }: { repo: Repo }) {
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
         <span>{t("git.compare.into")}</span>
         <BranchPicker branches={branches.data ?? []} value={base} label={t("git.compare.base")} onChange={(b) => set({ base: b })} />
-        <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+        <KeylineIcon icon={ArrowLeft} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         <span>{t("git.compare.from")}</span>
         <BranchPicker branches={branches.data ?? []} value={head} label={t("git.compare.head")} onChange={(b) => set({ head: b })} />
       </div>

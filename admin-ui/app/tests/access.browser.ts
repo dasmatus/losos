@@ -222,7 +222,8 @@ await check('a new token goes out as the contract says and is shown once', async
   assert.equal(await page.getByTestId('access-created-token').innerText(), NEW_SECRET);
   assert.equal(await page.getByTestId('access-created-command').innerText(), `losos login ${origin}`);
   assert.ok((await callout.innerText()).includes('will not show it again'));
-  await callout.getByRole('button', { name: 'Copy' }).waitFor();
+  await callout.getByTestId('access-created-token-copy').waitFor();
+  await callout.getByRole('button', { name: 'Copy', exact: true }).last().waitFor();
   // The list is read again and holds the new one; the name field is clear.
   await page.getByTestId('access-token').nth(2).waitFor();
   assert.ok((await page.getByTestId('access-token').nth(2).innerText()).includes('desktop'));

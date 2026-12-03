@@ -82,7 +82,7 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
       if (text === undefined) return json(route, 404, { code: 'notFound', error: 'no such file' });
       return route.fulfill({ status: 200, contentType: 'text/markdown', headers: { etag: '"e1"' }, body: text });
     }
-    if (p === '/office/open') return json(route, 500, { error: 'not Collabora' });
+    if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
   await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));

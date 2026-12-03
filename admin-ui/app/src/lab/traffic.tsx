@@ -4,8 +4,8 @@
  * list, which folds away. Ported from side.js's renderSimBar / renderEvents. */
 
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowRight01Icon, ArrowUp01Icon, NextIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { actions } from "./actions";
 import { useLab } from "./store";
+import { ArrowDown, ArrowRight, ArrowUp, Pause, Play, SkipForward } from "@keyline-icons/react";
 
 /** A protocol's colour: the house palette, picked in lab.css by data-proto. */
 function Swatch({ proto, className }: { proto: string; className?: string }) {
@@ -71,7 +72,7 @@ export function SimBar() {
           requestAnimationFrame(() => s.fit());
         }}
       >
-        <HugeiconsIcon icon={folded ? ArrowUp01Icon : ArrowDown01Icon} size={14} strokeWidth={1.8} color="currentColor" />
+        <KeylineIcon icon={folded ? ArrowUp : ArrowDown} size={14} strokeWidth={1.8} color="currentColor" />
       </Button>
       <span className="mr-1.5 text-[13px] font-semibold">{sim ? t("lab.mode.simulation") : t("lab.mode.realtime")}</span>
       <span title={t("lab.sim.clockTip")}>
@@ -80,12 +81,12 @@ export function SimBar() {
       {sim ? (
         <>
           <Button variant="secondary" size="xs" onClick={() => a.play(!s.snap.sim.playing)} data-testid="sim-play">
-            <HugeiconsIcon icon={s.snap.sim.playing ? PauseIcon : PlayIcon} size={13} strokeWidth={1.8} color="currentColor" />
+            <KeylineIcon icon={s.snap.sim.playing ? Pause : Play} size={13} strokeWidth={1.8} color="currentColor" />
             {s.snap.sim.playing ? t("lab.sim.pause") : t("lab.sim.play")}
           </Button>
           <Button variant="secondary" size="xs" onClick={() => a.step()} data-testid="sim-step">
             {t("lab.sim.step")}
-            <HugeiconsIcon icon={ArrowRight01Icon} size={13} strokeWidth={1.8} color="currentColor" />
+            <KeylineIcon icon={ArrowRight} size={13} strokeWidth={1.8} color="currentColor" />
           </Button>
           <Button variant="secondary" size="xs" onClick={() => a.clear()}>
             {t("lab.sim.reset")}
@@ -118,7 +119,7 @@ export function SimBar() {
             ))}
           </ToggleGroup>
           <Button variant="secondary" size="xs" title={t("lab.sim.skipTip", { title: next.title, at: next.at })} onClick={() => a.skip()}>
-            <HugeiconsIcon icon={NextIcon} size={13} strokeWidth={1.8} color="currentColor" />
+            <KeylineIcon icon={SkipForward} size={13} strokeWidth={1.8} color="currentColor" />
             {next.at}
           </Button>
           <Button variant="secondary" size="xs" onClick={() => a.clear()}>

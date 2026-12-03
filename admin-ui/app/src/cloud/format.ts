@@ -1,18 +1,7 @@
-import {
-  Archive01Icon,
-  Doc01Icon,
-  File01Icon,
-  Folder01Icon,
-  Image01Icon,
-  MusicNote01Icon,
-  Pdf01Icon,
-  Ppt01Icon,
-  Txt01Icon,
-  Video01Icon,
-  Xls01Icon,
-} from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
+
+import type { IconComponent } from "@/lib/icon";
 import { intlTag, t } from "@/lib/i18n";
+import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, Video } from "@keyline-icons/react";
 export { formatBytes } from "@/lib/apps";
 
 /* Figures and pictures for a row. Translated: call during a subscribed render. */
@@ -41,17 +30,17 @@ export function formatMonth(seconds: number): string {
   return new Date(seconds * 1000).toLocaleDateString(intlTag(), { month: "long", year: "numeric" });
 }
 
-export function iconFor(entry: { dir: boolean; mime: string; name: string }): IconSvgElement {
-  if (entry.dir) return Folder01Icon;
+export function iconFor(entry: { dir: boolean; mime: string; name: string }): IconComponent {
+  if (entry.dir) return Folder;
   const m = entry.mime;
-  if (m.startsWith("image/")) return Image01Icon;
-  if (m.startsWith("video/")) return Video01Icon;
-  if (m.startsWith("audio/")) return MusicNote01Icon;
-  if (m === "application/pdf") return Pdf01Icon;
-  if (m.includes("zip") || m.includes("tar") || m.includes("compressed") || m.includes("7z")) return Archive01Icon;
-  if (m.includes("spreadsheet") || m.includes("excel") || m === "text/csv") return Xls01Icon;
-  if (m.includes("presentation") || m.includes("powerpoint")) return Ppt01Icon;
-  if (m.includes("wordprocessing") || m.includes("msword") || m.includes("opendocument.text")) return Doc01Icon;
-  if (m.startsWith("text/")) return Txt01Icon;
-  return File01Icon;
+  if (m.startsWith("image/")) return Image;
+  if (m.startsWith("video/")) return Video;
+  if (m.startsWith("audio/")) return MusicNote;
+  if (m === "application/pdf") return FileText;
+  if (m.includes("zip") || m.includes("tar") || m.includes("compressed") || m.includes("7z")) return Archive;
+  if (m.includes("spreadsheet") || m.includes("excel") || m === "text/csv") return FileSpreadsheet;
+  if (m.includes("presentation") || m.includes("powerpoint")) return FileText;
+  if (m.includes("wordprocessing") || m.includes("msword") || m.includes("opendocument.text")) return FileText;
+  if (m.startsWith("text/")) return FileText;
+  return File;
 }

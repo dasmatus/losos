@@ -15,8 +15,8 @@
 
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { CodeEditor } from "@/components/code-editor";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ import { loadMdx, renderPage, type Problem } from "@/mdx/wasm";
 import blocks from "./blocks.json";
 import type { PageId } from "./page";
 import { closePageEditor, setDraft, setStyleDraft, takePages, type EditorTarget } from "./store";
+import { X } from "@keyline-icons/react";
 
 const REGISTRY = JSON.stringify(blocks);
 
@@ -95,7 +96,7 @@ function Dock({
           title={t("pages.editor.close")}
           onClick={() => closePageEditor()}
         >
-          <HugeiconsIcon icon={Cancel01Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={X} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>

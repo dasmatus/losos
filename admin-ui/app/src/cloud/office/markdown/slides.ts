@@ -1,4 +1,5 @@
 import { sanitize, splitFrontMatter } from "@/notes/markdown";
+import type { EditorView } from "@codemirror/view";
 
 /* A presentation in Markdown: one file, its slides apart by a line of
  * `---`, as Obsidian's Slides and Advanced Slides read it. The file says
@@ -55,6 +56,59 @@ export function slideAt(slides: readonly Slide[], line: number): number {
   let at = 0;
   for (let i = 0; i < slides.length; i++) if ((slides[i]?.line ?? 0) <= line) at = i;
   return at;
+}
+
+/** The file with its slides replaced by `next`, keeping the properties. */
+export function slidesText(text: string, next: readonly Slide[]): string {
+  const { body } = splitFrontMatter(text);
+  const prefix = text.slice(0, text.length - body.length);
+  return prefix + next.map((s) => s.source).join("\n---\n");
+}
+
+/** Replace the slides in `view` with `next`, as one change one undo takes back. */
+export function replaceSlides(view: EditorView, next: readonly Slide[]): void {
+  const text = view.state.doc.toString();
+  view.dispatch({ changes: { from: 0, to: text.length, insert: slidesText(text, next) }, userEvent: "input.slide" });
+  view.focus();
+}
+
+/** The slide the cursor is in (from 0). */
+export function slideAtCursor(view: EditorView): number {
+  const text = view.state.doc.toString();
+  const line = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
+  return slideAt(splitSlides(text), line);
+}
+
+/** A copy of the slide after it; the original selection's place kept. */
+export function duplicateSlideAt(view: EditorView, at = slideAtCursor(view)): boolean {
+  const slides = splitSlides(view.state.doc.toString());
+  const slide = slides[at];
+  if (slide === undefined) return false;
+  const next = [...slides];
+  next.splice(at + 1, 0, { ...slide });
+  replaceSlides(view, next);
+  return true;
+}
+
+/** The slide removed; never the last one. */
+export function deleteSlideAt(view: EditorView, at = slideAtCursor(view)): boolean {
+  const slides = splitSlides(view.state.doc.toString());
+  if (slides.length <= 1 || slides[at] === undefined) return false;
+  const next = [...slides];
+  next.splice(at, 1);
+  replaceSlides(view, next);
+  return true;
+}
+
+/** The slide swapped with its neighbour `by` places away. */
+export function moveSlideAt(view: EditorView, by: number, at = slideAtCursor(view)): boolean {
+  const slides = splitSlides(view.state.doc.toString());
+  const other = at + by;
+  if (slides[at] === undefined || slides[other] === undefined) return false;
+  const next = [...slides];
+  [next[at]!, next[other]!] = [next[other]!, next[at]!];
+  replaceSlides(view, next);
+  return true;
 }
 
 export interface Laid {

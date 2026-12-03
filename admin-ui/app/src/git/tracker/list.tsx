@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowDown01Icon, Comment01Icon, GitPullRequestIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { staggerClass } from "@/components/AppTile";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
@@ -10,6 +10,7 @@ import { closed, priorityRank, type GroupBy, type Home, type Issue, type Priorit
 import { Assignee, CATEGORY_NAME, DueDate, LabelChip, PRIORITY_NAME, PriorityIcon, StateIcon, cycleName } from "./parts";
 import { useIssueMenu } from "./pin";
 import { useTracker } from "./store";
+import { ArrowDown, GitPullRequest, MessageSquare, Plus } from "@keyline-icons/react";
 
 /* Issues in groups, one row each: priority, key, state, title, labels, what
  * is under it, the due day and who has it. A row is a button that opens the
@@ -126,8 +127,8 @@ export function IssueList({
                   className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-medium text-ink"
                   aria-expanded={!isFolded}
                 >
-                  <HugeiconsIcon
-                    icon={ArrowDown01Icon}
+                  <KeylineIcon
+                    icon={ArrowDown}
                     size={13}
                     strokeWidth={1.8}
                     color="currentColor"
@@ -146,7 +147,7 @@ export function IssueList({
                     aria-label={t("tracker.newIn", { state: g.title })}
                     title={t("tracker.newIn", { state: g.title })}
                   >
-                    <HugeiconsIcon icon={Add01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
                   </Button>
                 )}
               </div>
@@ -237,13 +238,13 @@ function IssueRow({
         )}
         {i.comments > 0 && (
           <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-muted tabular-nums max-md:hidden">
-            <HugeiconsIcon icon={Comment01Icon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <KeylineIcon icon={MessageSquare} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {i.comments}
           </span>
         )}
         {i.repo !== null && i.repo.number !== i.number && (
           <span className="flex shrink-0 items-center gap-0.5 text-[12px] text-muted max-lg:hidden">
-            <HugeiconsIcon icon={GitPullRequestIcon} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />#{i.repo.number}
+            <KeylineIcon icon={GitPullRequest} size={12} strokeWidth={1.5} color="currentColor" aria-hidden="true" />#{i.repo.number}
           </span>
         )}
         {i.due !== null && <DueDate due={i.due} today={today} open={!closed(i.state.category)} />}

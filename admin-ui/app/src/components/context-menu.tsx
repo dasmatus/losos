@@ -1,19 +1,7 @@
 import * as React from "react";
 import { ContextMenu } from "@base-ui/react/context-menu";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  BookOpen01Icon,
-  ComputerIcon,
-  Copy01Icon,
-  LinkSquare02Icon,
-  Moon02Icon,
-  RefreshIcon,
-  Search01Icon,
-  Sun03Icon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { useTheme } from "@/components/ui/theme-toggle";
 import { popupMotion } from "@/components/ui/motion";
 import { toast } from "@/components/ui/toast";
@@ -36,6 +24,7 @@ import { HANDBOOK_BASE } from "@/lib/handbook";
 import { useT } from "@/lib/i18n-react";
 import { isTheme, THEMES } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Monitor, Moon, RefreshCw, Search, SquareArrowOutUpRight, Sun } from "@keyline-icons/react";
 
 /* The one right-click menu of a page, in place of the browser's.
  *
@@ -121,14 +110,14 @@ export function ContextMenuHost({
               {
                 id: "copy-text",
                 label: t("menu.copy"),
-                icon: Copy01Icon,
+                icon: Copy,
                 keys: ["Mod", "C"],
                 onSelect: () => void copied(text),
               },
               {
                 id: "search-text",
                 label: t("menu.searchFor", { text: text.length > 24 ? `${text.slice(0, 23)}…` : text }),
-                icon: Search01Icon,
+                icon: Search,
                 hidden: search === undefined,
                 onSelect: () => search?.(text),
               },
@@ -148,10 +137,10 @@ export function ContextMenuHost({
                 {
                   id: "link-tab",
                   label: t("menu.newTab"),
-                  icon: LinkSquare02Icon,
+                  icon: SquareArrowOutUpRight,
                   onSelect: () => window.open(link.href, "_blank", "noopener"),
                 },
-                { id: "link-copy", label: t("menu.copyLink"), icon: Copy01Icon, onSelect: () => void copied(link.href) },
+                { id: "link-copy", label: t("menu.copyLink"), icon: Copy, onSelect: () => void copied(link.href) },
               ];
         const own = page?.(hit);
         sections = [picked, linked, ...(own?.sections ?? [])];
@@ -371,7 +360,7 @@ function Sections({ sections }: { sections: readonly MenuSection[] }) {
 
 function Icon({ item }: { item: MenuItem }) {
   return item.icon !== undefined ? (
-    <HugeiconsIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+    <KeylineIcon icon={item.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
   ) : (
     <span aria-hidden="true" className="size-[15px] shrink-0" />
   );
@@ -387,7 +376,7 @@ function Item({ item }: { item: MenuItem }) {
         <ContextMenu.SubmenuTrigger className={ITEM} label={item.label} data-item={item.id}>
           <Icon item={item} />
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="text-faint rtl:rotate-180" />
+          <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="text-faint rtl:rotate-180" />
         </ContextMenu.SubmenuTrigger>
         <ContextMenu.Portal container={container}>
           <ContextMenu.Positioner alignOffset={-5} sideOffset={2} collisionPadding={8} className="isolate z-50 outline-none">
@@ -399,13 +388,13 @@ function Item({ item }: { item: MenuItem }) {
                   {item.options.map((option) => (
                     <ContextMenu.RadioItem key={option.value} value={option.value} closeOnClick className={ITEM} label={option.label}>
                       {option.icon !== undefined ? (
-                        <HugeiconsIcon icon={option.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
+                        <KeylineIcon icon={option.icon} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" className="shrink-0" />
                       ) : (
                         <span aria-hidden="true" className="size-[15px] shrink-0" />
                       )}
                       <span className="min-w-0 flex-1 truncate">{option.label}</span>
                       <ContextMenu.RadioItemIndicator className="text-accent">
-                        <HugeiconsIcon icon={Tick02Icon} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
+                        <KeylineIcon icon={Check} size={14} strokeWidth={2} color="currentColor" aria-hidden="true" />
                       </ContextMenu.RadioItemIndicator>
                     </ContextMenu.RadioItem>
                   ))}
@@ -462,9 +451,9 @@ export function usePageMenu(extra: () => MenuSection = () => []): MenuBuilder {
     sections: [
       extra(),
       [
-        { id: "back", label: t("menu.back"), icon: ArrowLeft01Icon, keys: mac ? ["Mod", "["] : ["Alt", "Left"], onSelect: () => history.back() },
-        { id: "forward", label: t("menu.forward"), icon: ArrowRight01Icon, keys: mac ? ["Mod", "]"] : ["Alt", "Right"], onSelect: () => history.forward() },
-        { id: "reload", label: t("menu.reload"), icon: RefreshIcon, keys: ["Mod", "R"], onSelect: () => location.reload() },
+        { id: "back", label: t("menu.back"), icon: ArrowLeft, keys: mac ? ["Mod", "["] : ["Alt", "Left"], onSelect: () => history.back() },
+        { id: "forward", label: t("menu.forward"), icon: ArrowRight, keys: mac ? ["Mod", "]"] : ["Alt", "Right"], onSelect: () => history.forward() },
+        { id: "reload", label: t("menu.reload"), icon: RefreshCw, keys: ["Mod", "R"], onSelect: () => location.reload() },
       ],
       [
         {
@@ -478,10 +467,10 @@ export function usePageMenu(extra: () => MenuSection = () => []): MenuBuilder {
             if (isTheme(value)) choose(value);
           },
         },
-        { id: "handbook", label: t("menu.handbook"), icon: BookOpen01Icon, onSelect: () => window.open(HANDBOOK_BASE, "_blank", "noopener") },
+        { id: "handbook", label: t("menu.handbook"), icon: BookOpen, onSelect: () => window.open(HANDBOOK_BASE, "_blank", "noopener") },
       ],
     ],
   });
 }
 
-const THEME_ICONS = { auto: ComputerIcon, light: Sun03Icon, dark: Moon02Icon } as const;
+const THEME_ICONS = { auto: Monitor, light: Sun, dark: Moon } as const;

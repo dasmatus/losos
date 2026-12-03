@@ -77,6 +77,7 @@
 //! harness's own tools sit beside it; web search and browser go through the
 //! [`web_browse`]), the box's read and write tools with it.
 
+pub mod mcps;
 pub mod queue;
 pub mod unsloth;
 
@@ -201,6 +202,11 @@ pub struct Assistant {
     /// (`Chat::agent_message`'s account call, once per slug).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub minted: bool,
+    /// The slugs of the MCP servers this bot may call. Empty means none:
+    /// a registered server is an allowlist an assistant opts into, never
+    /// something a model reaches by naming it. See [`mcps`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mcps: Vec<String>,
     /// This bot's own model on the self-hosted Unsloth endpoint.
     /// Empty falls back to the box-wide `losos.tag.model`, then the
     /// best-TPS default (`unsloth::DEFAULT_MODEL`). Per-bot model choice
@@ -221,6 +227,8 @@ pub struct Assistant {
 
 /// The longest a per-bot model id may be.
 pub const MAX_MODEL_CHARS: usize = 200;
+/// How many MCP servers one bot may name.
+pub const MAX_MCPS: usize = 32;
 
 /// The bot accent colours a Create Bot dialog offers, in order; the
 /// default (empty) is purple. Hex-free names; the UI maps them to
@@ -369,6 +377,9 @@ impl State {
                 owner: EVERYONE.into(),
                 enabled: true,
                 minted: false,
+                // The built-in bot opts into no MCP until someone grants
+                // them by slug in `tag.json`.
+                mcps: Vec::new(),
                 // The built-in `@LosOS` bot defaults to the best-TPS
                 // self-hosted Unsloth model; empty defers to box default.
                 model: String::new(),
@@ -547,6 +558,16 @@ impl Assistant {
         if self.owner.is_empty() {
             return Err("an assistant has a maker".into());
         }
+        if self.mcps.len() > MAX_MCPS {
+            return Err(format!("a bot names at most {MAX_MCPS} MCPs"));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for slug in &self.mcps {
+            validate_slug(slug, "an MCP's slug")?;
+            if !seen.insert(slug) {
+                return Err(format!("an MCP is named once: {slug}"));
+            }
+        }
         if self.model.chars().count() > MAX_MODEL_CHARS {
             return Err(format!(
                 "a model id is at most {MAX_MODEL_CHARS} characters"
@@ -581,7 +602,7 @@ impl Skill {
     }
 }
 
-fn validate_slug(name: &str, what: &str) -> Result<(), String> {
+pub(crate) fn validate_slug(name: &str, what: &str) -> Result<(), String> {
     let ok = !name.is_empty()
         && name.len() <= 48
         && name
@@ -751,7 +772,7 @@ impl Tag {
                 .map(|a| json!({
                     "slug": a.slug, "display": a.display, "prompt": a.prompt,
                     "clearance": a.clearance, "owner": a.owner, "enabled": a.enabled,
-                    "model": a.model, "color": a.color, "icon": a.icon,
+                    "model": a.model, "color": a.color, "icon": a.icon, "mcps": a.mcps,
                 }))
                 .collect::<Vec<_>>(),
             "skills": state.skills.iter().filter(|s| admin || s.owner == person || s.owner == EVERYONE)
@@ -1474,6 +1495,7 @@ mod tests {
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            mcps: Vec::new(),
             model: String::new(),
             color: String::new(),
             icon: String::new(),
@@ -1502,6 +1524,7 @@ mod tests {
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            mcps: Vec::new(),
             model: String::new(),
             color: "teal".into(),
             icon: "leaf".into(),
@@ -1530,6 +1553,7 @@ mod tests {
             owner: "eva".into(),
             enabled: true,
             minted: false,
+            mcps: Vec::new(),
             model: String::new(),
             color: String::new(),
             icon: String::new(),

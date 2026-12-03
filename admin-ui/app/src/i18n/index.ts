@@ -38,6 +38,7 @@ import manage from "./manage";
 import menu from "./menu";
 import moderation from "./moderation";
 import notes from "./notes";
+import notifications from "./notifications";
 import office from "./office";
 import paper from "./paper";
 import pages from "./pages";
@@ -50,7 +51,13 @@ import profile from "./profile";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
+import sheets from "./sheets";
 import statistics from "./statistics";
+import store from "./store";
+import storeMcps from "./store-mcps";
+import storeServices from "./store-services";
+import storeSkills from "./store-skills";
+import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
@@ -70,6 +77,7 @@ export const MESSAGES = {
   ...home,
   ...wizard,
   ...settings,
+  ...sheets,
   ...panes,
   ...inference,
   ...widgets,
@@ -79,6 +87,7 @@ export const MESSAGES = {
   ...cloud,
   ...collab,
   ...notes,
+  ...notifications,
   ...git,
   ...tracker,
   ...gitReview,
@@ -120,6 +129,11 @@ export const MESSAGES = {
   ...quick,
   ...wiki,
   ...statistics,
+  ...store,
+  ...storeMcps,
+  ...storeServices,
+  ...storeSkills,
+  ...storeSharing,
   ...tag,
   ...basic,
 };

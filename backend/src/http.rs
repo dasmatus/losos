@@ -90,6 +90,9 @@ struct Api {
     /// The chat rooms lososd made for LosOS Git repositories
     /// (`crate::git_rooms`).
     git_rooms: crate::git_rooms::Rooms,
+    /// The chat rooms lososd made for LosOS Office documents
+    /// (`crate::office_rooms`).
+    office_rooms: crate::office_rooms::Rooms,
     /// LosOS Cloud runs here, and with it LosOS Contacts' address books
     /// and LosOS Calendar (`LOSOS_CLOUD_CONTACTS`, `modules/cloud.nix`).
     contacts: bool,
@@ -225,6 +228,19 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_REQUEST),
             &r.message,
         );
+    }
+    // Store requests the caller can fix, and ids/tokens that are not here.
+    if let Some(why) = e
+        .downcast_ref::<crate::store::Invalid>()
+        .map(ToString::to_string)
+    {
+        return err(StatusCode::BAD_REQUEST, &why);
+    }
+    if let Some(why) = e
+        .downcast_ref::<crate::store::Missing>()
+        .map(ToString::to_string)
+    {
+        return err(StatusCode::NOT_FOUND, &why);
     }
     // Sentences the owner can act on, as 400s: an apply the option document
     // turned down (the pane puts it beside the field), a look request that is
@@ -1069,6 +1085,101 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
     })
 }
 
+/// The body of `POST /api/people/vouch`: one signed assertion, typed so the
+/// request cannot bring in an arbitrary JSON value.
+#[derive(serde::Deserialize)]
+struct PeopleVouchInput {
+    assertion: String,
+}
+
+/// `POST /api/people/vouch`: apply a signed identity fact from a home box.
+/// The assertion carries no password; the account gets one nobody knows. The
+/// route is admin-only in `sections.json` and audited by `guarded_as`.
+async fn post_people_vouch(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    const SHAPE: &str = r#"body must be JSON: {"assertion": "signed assertion"}"#;
+    guarded_as(&api, &req, "/api/people/vouch", true, |who| {
+        if !api.people.headers {
+            return not_standalone();
+        }
+        let Ok(input) = serde_json::from_slice::<PeopleVouchInput>(&body) else {
+            return err(StatusCode::BAD_REQUEST, SHAPE);
+        };
+        let wire = input.assertion.as_str();
+        if wire.trim().is_empty() {
+            return err(StatusCode::BAD_REQUEST, SHAPE);
+        }
+        let refused = |why: crate::vouched::Refusal| {
+            let status = match why {
+                crate::vouched::Refusal::Format | crate::vouched::Refusal::Expired => {
+                    StatusCode::BAD_REQUEST
+                }
+                _ => StatusCode::FORBIDDEN,
+            };
+            err(status, why.detail())
+        };
+        let raw_keys = match std::env::var(crate::vouched::KEYS_ENV) {
+            Ok(keys) => keys,
+            Err(_) => {
+                return err(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "this box accepts no vouched issuers",
+                )
+            }
+        };
+        let keys = match crate::vouched::keys_from_json(&raw_keys) {
+            Ok(keys) => keys,
+            Err(why) => return refused(why),
+        };
+        let issuer = match crate::vouched::issuer(wire) {
+            Ok(issuer) => issuer,
+            Err(why) => return refused(why),
+        };
+        let Some(key) = keys.get(&issuer) else {
+            return err(
+                StatusCode::FORBIDDEN,
+                "this box does not accept assertions from that issuer",
+            );
+        };
+        let existing = match api.people.vouched() {
+            Ok(existing) => existing,
+            Err(e) => return error_response(e),
+        };
+        let now = crate::login::now();
+        let checked = match crate::vouched::verify_with_existing(wire, key, now, &existing) {
+            Ok(checked) => checked,
+            Err(why) => return refused(why),
+        };
+        let by = who.person().map(|p| p.name.as_str());
+        if let Err(e) = api.people.vouch(
+            &checked.name,
+            &checked.claims.display_name,
+            &checked.claims.email,
+            &checked.claims.groups,
+            checked.claims.sequence,
+            by,
+        ) {
+            return error_response(e);
+        }
+        api.moderation.note(
+            now,
+            who.audit_name(),
+            "role",
+            Some(&checked.name),
+            &role_words(&api, &checked.claims.groups),
+        );
+        HttpResponse::Ok().json(serde_json::json!({
+            "name": checked.name,
+            "issuer": issuer,
+            "groups": checked.claims.groups,
+            "sequence": checked.claims.sequence,
+        }))
+    })
+}
+
 /// The `name` in a request body.
 fn named(body: &[u8]) -> Option<(String, serde_json::Value)> {
     let doc = serde_json::from_slice::<serde_json::Value>(body).ok()?;
@@ -1201,6 +1312,16 @@ async fn post_person_remove(
                     Err(e) => {
                         tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in")
                     }
+                }
+                // Their access to shared documents is gone too, so they
+                // lose the document rooms that mirrored it (`office_rooms`).
+                if let Err((status, message)) = office_sync_all(&api) {
+                    tracing::warn!(status = %status, error = %message, person = %name, "a removed person's document rooms stayed as they were");
+                }
+                // A stale mesh share may still name them; their chat access
+                // ends with the account, whether or not that share is kept.
+                if let Err((status, message)) = office_remove_person(&api, &name) {
+                    tracing::warn!(status = %status, error = %message, person = %name, "a removed person stayed in a document room");
                 }
                 if let Err(e) = api.moderation.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's mutes stayed");
@@ -3171,6 +3292,338 @@ fn git_room(
     }
 }
 
+// ── Chat rooms of LosOS Office documents (`crate::office_rooms`) ───────────
+
+fn office_error(e: crate::chat::ChatError) -> (StatusCode, String) {
+    (
+        StatusCode::from_u16(e.status()).unwrap_or(StatusCode::BAD_GATEWAY),
+        e.to_string(),
+    )
+}
+
+/// The Matrix ID of the box owner, who makes a document's room and can
+/// change its membership. A box without an owner yet is `notshared`.
+fn office_owner_id(api: &Api) -> Result<String, (StatusCode, String)> {
+    use crate::losos::Losos;
+    let owner = api
+        .backend
+        .serialized(|l| l.load_state())
+        .ok()
+        .and_then(|state| state.owner)
+        .unwrap_or_else(|| crate::app_names::OWNER_ACCOUNT.to_string());
+    api.chat.user_id(&owner).map_err(office_error)
+}
+
+/// Keep a stale mesh share from bringing back someone who was removed from
+/// this box. Remote people on other boxes stay: only LosOS Login knows who
+/// still exists here. A failed people read changes nothing.
+fn office_want(
+    api: &Api,
+    owner: &str,
+    members: &std::collections::BTreeSet<String>,
+) -> std::collections::BTreeSet<String> {
+    let server = api.chat.server_name().unwrap_or_default();
+    let bot = api
+        .chat
+        .user_id(crate::office_rooms::OFFICE_BOT)
+        .unwrap_or_default();
+    let locals = api.people.list().ok().map(|all| {
+        all.into_iter()
+            .map(|p| p.name)
+            .collect::<std::collections::BTreeSet<_>>()
+    });
+    members
+        .iter()
+        .filter(|id| {
+            if id.as_str() == owner || id.as_str() == bot.as_str() {
+                return true;
+            }
+            let Some((local, host)) = id
+                .as_str()
+                .strip_prefix('@')
+                .and_then(|id| id.split_once(':'))
+            else {
+                return true;
+            };
+            if host != server {
+                return true;
+            }
+            locals.as_ref().is_none_or(|names| names.contains(local))
+        })
+        .cloned()
+        .collect()
+}
+
+fn office_access(
+    api: &Api,
+    file_id: i64,
+) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+    let owner = office_owner_id(api)?;
+    let server = api.chat.server_name().unwrap_or_default();
+    crate::office_rooms::access(&crate::office_rooms::cloud_root(), file_id, &owner, server)
+        .map_err(|e| {
+            tracing::warn!(error = ?e, file_id, "a document's access could not be read");
+            (
+                StatusCode::NOT_FOUND,
+                "No such document is kept on this box.".to_string(),
+            )
+        })
+}
+
+/// Make the room of a document the caller may see, or give back the one
+/// lososd made before. Its members are the people with access right now.
+fn office_room_for(
+    api: &Api,
+    person: &crate::people::Person,
+    file_id: i64,
+) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let (name, _path, members) = office_access(api, file_id)?;
+    let want = office_want(api, &owner, &members);
+    let caller = api.chat.user_id(&person.name).map_err(office_error)?;
+    if !members.contains(&caller) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "You do not have access to this document.".to_string(),
+        ));
+    }
+    let room = match api.office_rooms.get(file_id) {
+        Some(room) => room,
+        None => {
+            let invite = want
+                .iter()
+                .filter(|id| *id != &owner)
+                .cloned()
+                .collect::<Vec<_>>();
+            let made = api
+                .chat
+                .office_room(&owner, &name, &format!("LosOS Office: {name}"), &invite)
+                .map_err(office_error)?;
+            api.office_rooms.set(file_id, &made).map_err(|e| {
+                tracing::warn!(error = ?e, "the chat room of a document was not kept");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "The room was made but could not be kept.".to_string(),
+                )
+            })?;
+            made
+        }
+    };
+    office_sync_room(api, &room, &owner, &want)?;
+    Ok((room, name, want))
+}
+
+/// Invite whoever has gained access and kick whoever has lost it. LosOS
+/// Office's account and the room's maker stay: they are not document access.
+fn office_sync_room(
+    api: &Api,
+    room: &str,
+    owner: &str,
+    want: &std::collections::BTreeSet<String>,
+) -> Result<(), (StatusCode, String)> {
+    let bot = api
+        .chat
+        .user_id(crate::office_rooms::OFFICE_BOT)
+        .unwrap_or_default();
+    let have = api.chat.office_members(room, owner).map_err(office_error)?;
+    for member in want.difference(&have) {
+        api.chat
+            .office_member(room, owner, member, false)
+            .map_err(office_error)?;
+    }
+    for member in have.difference(want) {
+        if member == owner || member == &bot {
+            continue;
+        }
+        api.chat
+            .office_member(room, owner, member, true)
+            .map_err(office_error)?;
+    }
+    Ok(())
+}
+
+/// Every document room follows its document's access again, after a share
+/// changes or a person is removed. A document that has gone from the store
+/// is left alone: its room stays for the messages already in it.
+fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let server = api.chat.server_name().unwrap_or_default();
+    let mut synced = 0;
+    for (file_id, room) in api.office_rooms.all() {
+        let Ok((_, _, members)) = crate::office_rooms::access(
+            &crate::office_rooms::cloud_root(),
+            file_id,
+            &owner,
+            server,
+        ) else {
+            tracing::warn!(file_id, "a document's room was left as it was");
+            continue;
+        };
+        let want = office_want(api, &owner, &members);
+        office_sync_room(api, &room, &owner, &want)?;
+        synced += 1;
+    }
+    Ok(synced)
+}
+
+/// A person is being removed from this box: take them out of every document
+/// room too, even if a stale share still names them. Their chat devices are
+/// signed out just before this runs (`post_person_remove`).
+fn office_remove_person(api: &Api, name: &str) -> Result<usize, (StatusCode, String)> {
+    if !api.chat.live() {
+        return Err(office_error(crate::chat::ChatError::Off));
+    }
+    let owner = office_owner_id(api)?;
+    let who = api.chat.user_id(name).map_err(office_error)?;
+    let mut kicked = 0;
+    for (_, room) in api.office_rooms.all() {
+        let have = api
+            .chat
+            .office_members(&room, &owner)
+            .map_err(office_error)?;
+        if have.contains(&who) {
+            api.chat
+                .office_member(&room, &owner, &who, true)
+                .map_err(office_error)?;
+            kicked += 1;
+        }
+    }
+    Ok(kicked)
+}
+
+/// `POST /api/chat/office-room` `{"fileId": 42}`: the document's room, made
+/// if this is the first comment in it. Anyone with access to the document
+/// gets the same room back.
+async fn post_chat_office_room(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/office-room", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"fileId": 42}"#,
+        );
+    };
+    let api = api.clone();
+    match web::block(move || office_room_for(&api, &person, file_id)).await {
+        Ok(Ok((room, name, _))) => {
+            HttpResponse::Ok().json(serde_json::json!({ "room": room, "name": name }))
+        }
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+/// `POST /api/chat/office-room/sync`: follow up a share being granted,
+/// revoked or changed, or a person being removed, in every document room.
+async fn post_chat_office_room_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    if let Err(refused) = chat_person(&api, &req, "/api/chat/office-room/sync", true) {
+        return *refused;
+    }
+    let api = api.clone();
+    match web::block(move || office_sync_all(&api)).await {
+        Ok(Ok(synced)) => HttpResponse::Ok().json(serde_json::json!({ "synced": synced })),
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+/// `POST /api/chat/office-comment`: post a comment on a marked sentence as
+/// LosOS Office's account. The mark's id travels with the event as its
+/// anchor, so a link opens the sentence even after other edits.
+async fn post_chat_office_comment(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/office-comment", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    let field = |k: &str| {
+        doc.get(k)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    let (anchor, quote) = (field("anchor"), field("quote"));
+    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "..."}"#,
+        );
+    };
+    if !crate::office_rooms::plain_anchor(&anchor) || quote.trim().is_empty() {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "a comment needs a mark id and the text it is on",
+        );
+    }
+    let author = {
+        let shown = field("author");
+        let shown = if shown.trim().is_empty() {
+            person.display_name.trim()
+        } else {
+            shown.trim()
+        };
+        if shown.is_empty() {
+            person.name.clone()
+        } else {
+            shown.to_string()
+        }
+    };
+    let api = api.clone();
+    match web::block(move || office_comment(&api, &person, file_id, anchor, quote, author)).await {
+        Ok(Ok(posted)) => HttpResponse::Ok().json(posted),
+        Ok(Err((status, message))) => err(status, &message),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+fn office_comment(
+    api: &Api,
+    person: &crate::people::Person,
+    file_id: i64,
+    anchor: String,
+    quote: String,
+    author: String,
+) -> Result<serde_json::Value, (StatusCode, String)> {
+    let (room, name, _) = office_room_for(api, person, file_id)?;
+    let comment = crate::office_rooms::Comment {
+        file_id,
+        name,
+        anchor,
+        quote,
+        author,
+    };
+    let server = api.chat.server_name().unwrap_or_default();
+    let link =
+        crate::office_rooms::permalink(&format!("https://{server}"), file_id, &comment.fragment());
+    let content = crate::office_rooms::event_content(&comment, &link);
+    let event = api
+        .chat
+        .office_event(&room, crate::office_rooms::COMMENT_EVENT, &content)
+        .map_err(office_error)?;
+    Ok(serde_json::json!({
+        "room": room,
+        "eventId": event,
+        "permalink": link,
+    }))
+}
+
 /// Take LosOS Git's events and post those of a repository with a room
 /// there (`crate::git_rooms`). Only where chat runs and `modules/chat.nix`
 /// names the socket.
@@ -3248,18 +3701,19 @@ impl TagPost {
 }
 
 impl TagPost {
-    /// Post the final answer plus a thinking trace as a fresh message.
+    /// Post the final answer plus its traces as a fresh message.
     fn post_thinking(
         &self,
         room: &str,
         assistant: &str,
         text: &str,
         thinking: &str,
+        tool_calls: &[crate::chat::AgentToolCall],
     ) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
         self.api
             .chat
-            .agent_message_thinking(room, &slug, &display, text, thinking)
+            .agent_message_thinking(room, &slug, &display, text, thinking, tool_calls)
             .map(|_| ())
             .map_err(|e| format!("{e:#}"))
     }
@@ -3301,21 +3755,28 @@ impl crate::tag::queue::Post for TagPost {
         text: &str,
         message: Option<&str>,
         thinking: &str,
+        tool_calls: &[crate::chat::AgentToolCall],
     ) -> Result<(), String> {
         let (slug, display) = self.names(assistant);
         let _ = self.api.chat.agent_typing(room, &slug, &display, false);
         let Some(message) = message else {
-            return self.post_thinking(room, assistant, text, thinking);
+            return self.post_thinking(room, assistant, text, thinking, tool_calls);
         };
-        match self
-            .api
-            .chat
-            .agent_edit_thinking(room, &slug, &display, message, text, thinking)
-        {
+        match self.api.chat.agent_edit_thinking(
+            room,
+            &slug,
+            &display,
+            crate::chat::ThinkingEdit {
+                event_id: message,
+                text,
+                thinking,
+                tool_calls,
+            },
+        ) {
             // An edit that the homeserver refuses must not swallow the
             // answer: post it as its own message instead.
             Ok(()) => Ok(()),
-            Err(_) => self.post_thinking(room, assistant, text, thinking),
+            Err(_) => self.post_thinking(room, assistant, text, thinking, tool_calls),
         }
     }
 }
@@ -7240,6 +7701,16 @@ async fn post_config_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
     })
 }
 
+/// `POST /api/config/update` — **Update now** on the History pane: take the
+/// published branch's newest tree, as the nightly update does, and rebuild
+/// when that took something new (`crate::losos::cmd_config_update_now`).
+/// Mutating (it commits to /etc/nixos and can queue a rebuild), so audited.
+async fn post_config_update(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/config/update", true, || {
+        run(&api, crate::losos::cmd_config_update_now)
+    })
+}
+
 // ── Terminal access (crate::access, docs/terminal-access.md) ─────────────────
 
 /// The access state, or the sentence that says why there is none.
@@ -7618,6 +8089,134 @@ fn owner_in_owner_group(api: &Api) {
     }
 }
 
+// ── The app store ──────────────────────────────────────────────────────────
+// The SPA's typed client (`admin-ui/app/src/store/api.ts`) talks to these ten
+// routes. Every answer is the exact shape of `store/types.ts`; the UI still
+// reads its fixtures, so this boundary is not swapped over in this phase.
+
+/// A command answer as the JSON `run` reports it.
+fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<serde_json::Value> {
+    value.and_then(|v| serde_json::to_value(v).context("encoding the store answer"))
+}
+
+/// `GET /api/store/mcps` — external MCP servers, with the ones this box
+/// already implements filtered out.
+async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/mcps", false, || {
+        run(&api, |b| {
+            store_value(Ok(crate::store::mcps(&mut crate::store::LososWire(b))))
+        })
+    })
+}
+
+/// `GET /api/store/services` — Docker Hub, an administrator's whole-box
+/// catalogue (sections.json keeps it admin-only).
+async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/services", false, || {
+        run(&api, |b| {
+            store_value(Ok(crate::store::services(&mut crate::store::LososWire(b))))
+        })
+    })
+}
+
+/// `GET /api/store/skills` — `?sources=owner/repo[subpath][#ref],…` adds
+/// custom repositories; each is validated before it becomes a URL.
+async fn get_store_skills(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/skills", false, || {
+        let sources = web::Query::<std::collections::BTreeMap<String, String>>::from_query(
+            req.query_string(),
+        )
+        .ok()
+        .and_then(|q| q.get("sources").cloned())
+        .unwrap_or_default();
+        run(&api, |b| {
+            store_value(Ok(crate::store::skills(
+                &mut crate::store::LososWire(b),
+                &sources,
+            )))
+        })
+    })
+}
+
+/// `GET /api/store/installed`.
+async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/installed", false, || {
+        run(&api, |b| store_value(crate::store::installed(b)))
+    })
+}
+
+/// `POST /api/store/install`. A Docker service is a whole-box change, so it
+/// needs an administrator even though the route is signed-in.
+async fn post_store_install(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    guarded_as(&api, &req, "/api/store/install", true, |who| {
+        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+        match crate::store::InstallRequest::parse(&doc) {
+            Ok(request) => {
+                let admin = who.is_admin();
+                run(&api, |b| {
+                    store_value(crate::store::cmd_install(b, &request, admin))
+                })
+            }
+            Err(e) => error_response(e.into()),
+        }
+    })
+}
+
+/// `DELETE /api/store/installed/{id}`.
+async fn delete_store_installed(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    id: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/installed/{id}", true, || {
+        run(&api, |b| store_value(crate::store::cmd_remove(b, &id)))
+    })
+}
+
+/// `POST /api/store/share`.
+async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share", true, || {
+        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+        match crate::store::ShareRequest::parse(&doc) {
+            Ok(request) => run(&api, |b| store_value(crate::store::cmd_share(b, &request))),
+            Err(e) => error_response(e.into()),
+        }
+    })
+}
+
+/// `GET /api/store/share/{token}` — the opaque token is the whole check.
+async fn get_store_share(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    token: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share/{token}", false, || {
+        run(&api, |b| store_value(crate::store::get_share(b, &token)))
+    })
+}
+
+/// `GET /api/store/shares` — everything this box has shared.
+async fn get_store_shares(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/shares", false, || {
+        run(&api, |b| store_value(crate::store::shares(b)))
+    })
+}
+
+/// `DELETE /api/store/share/{token}`.
+async fn delete_store_share(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    token: web::Path<String>,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/store/share/{token}", true, || {
+        run(&api, |b| store_value(crate::store::remove_share(b, &token)))
+    })
+}
+
 /// Serve the API. Blocking: runs its own actix `System` on the calling thread.
 ///
 /// Returns only on failure or on the server stopping, and the caller is
@@ -7655,6 +8254,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
             git_rooms: crate::git_rooms::Rooms::from_env(),
+            office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
             contacts: std::env::var("LOSOS_CLOUD_CONTACTS").is_ok_and(|v| v == "1"),
             mail: crate::mail::Mail::from_env(),
@@ -7695,6 +8295,22 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // picture over its limit with a sentence.
                 .app_data(web::PayloadConfig::new(payload_cap))
                 .route("/api/health", web::get().to(health))
+                .route("/api/store/mcps", web::get().to(get_store_mcps))
+                .route("/api/store/services", web::get().to(get_store_services))
+                .route("/api/store/skills", web::get().to(get_store_skills))
+                .route("/api/store/installed", web::get().to(get_store_installed))
+                .route("/api/store/install", web::post().to(post_store_install))
+                .route(
+                    "/api/store/installed/{id}",
+                    web::delete().to(delete_store_installed),
+                )
+                .route("/api/store/share", web::post().to(post_store_share))
+                .route("/api/store/shares", web::get().to(get_store_shares))
+                .route("/api/store/share/{token}", web::get().to(get_store_share))
+                .route(
+                    "/api/store/share/{token}",
+                    web::delete().to(delete_store_share),
+                )
                 .route("/api/mail", web::get().to(get_mail))
                 // A message carries its attachments, so this one route takes
                 // more than the cap above.
@@ -7751,6 +8367,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/set-password", web::post().to(post_set_password))
                 .route("/api/people", web::get().to(get_people))
                 .route("/api/people", web::post().to(post_person))
+                .route("/api/people/vouch", web::post().to(post_people_vouch))
                 .route("/api/people/access", web::post().to(post_person_access))
                 .route("/api/people/password", web::post().to(post_person_password))
                 .route("/api/people/remove", web::post().to(post_person_remove))
@@ -7947,6 +8564,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/site", web::post().to(post_site))
                 .route("/api/config", web::get().to(get_config))
                 .route("/api/config/sync", web::post().to(post_config_sync))
+                .route("/api/config/update", web::post().to(post_config_update))
                 .route("/api/cloud/files", web::get().to(get_cloud_files))
                 .route("/api/git/repos", web::get().to(get_git_repos))
                 // The web UI's side of terminal access (crate::access):
@@ -7975,6 +8593,18 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
+                .route(
+                    "/api/chat/office-room",
+                    web::post().to(post_chat_office_room),
+                )
+                .route(
+                    "/api/chat/office-room/sync",
+                    web::post().to(post_chat_office_room_sync),
+                )
+                .route(
+                    "/api/chat/office-comment",
+                    web::post().to(post_chat_office_comment),
+                )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
                 .route("/api/tag", web::get().to(get_tag))

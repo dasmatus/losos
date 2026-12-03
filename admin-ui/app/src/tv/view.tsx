@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { KeylineIcon } from "@/lib/icon";
 import {
   getHealth,
   getSettings,
@@ -212,7 +212,7 @@ function HomeScreen({
               key={tile.app.id}
               id={`app-${tile.app.id}`}
               icon={
-                <HugeiconsIcon icon={tile.app.icon} size={48} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                <KeylineIcon icon={tile.app.icon} size={48} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               }
               name={t(tile.app.name)}
               note={tile.detail ?? t(tile.app.note)}

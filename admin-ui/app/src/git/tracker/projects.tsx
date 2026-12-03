@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { gp } from "../paths";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { RepeatIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import { useLoad } from "../store";
 import { closed, tracker, type Project } from "./api";
 import { addDays, cycleName, shortDay } from "./parts";
 import { useTracker } from "./store";
+import { Repeat } from "@keyline-icons/react";
 
 /* Making a project, and a project's cycles: stretches of time with the
  * issues meant for each and how far along they are. */
@@ -196,7 +197,7 @@ export function CyclesView({ project }: { project: Project }) {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={RepeatIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <KeylineIcon icon={Repeat} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{t("tracker.cycle.emptyTitle")}</EmptyTitle>
             <EmptyDescription>{t("tracker.cycle.emptyBody")}</EmptyDescription>

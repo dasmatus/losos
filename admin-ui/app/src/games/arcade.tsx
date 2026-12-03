@@ -1,6 +1,6 @@
 import * as React from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, CheckmarkCircle02Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
+import { KeylineIcon } from "@/lib/icon";
+
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -12,6 +12,7 @@ import { merge } from "./merge";
 import { pairs } from "./pairs";
 import type { BoardView, CardView, GameId, GameSpec, Phase, ShapeName } from "./types";
 import { upstream } from "./upstream";
+import { CircleCheck, Shuffle, X } from "@keyline-icons/react";
 
 /* The game a long wait offers (components/play-while-waiting.tsx), in its
  * own chunk: nothing here is in the bundle until someone presses Play.
@@ -168,7 +169,7 @@ export default function Arcade({ waiting, onClose }: ArcadeProps) {
         className="flex items-center gap-3 rounded-control border border-line bg-surface px-3 py-2 animate-fade-in"
       >
         <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-ok">
-          <HugeiconsIcon icon={CheckmarkCircle02Icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={CircleCheck} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("games.ready")}
         </p>
         <Button size="sm" variant="secondary" onClick={onClose}>
@@ -255,11 +256,11 @@ function Screen({ spec, onAnother, onClose }: { spec: GameSpec; onAnother: () =>
           </p>
         </div>
         <Button size="xs" variant="ghost" onClick={onAnother}>
-          <HugeiconsIcon icon={ShuffleIcon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={Shuffle} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("games.another")}
         </Button>
         <Button size="icon-xs" variant="ghost" onClick={onClose} aria-label={t("games.close")}>
-          <HugeiconsIcon icon={Cancel01Icon} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <KeylineIcon icon={X} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
       </header>
 
