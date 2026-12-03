@@ -7,10 +7,20 @@ sidebar_position: 3
 
 Jedes Feld in den Einstellungsbereichen schreibt eine Option in die
 Nix-Beschreibung der Box (`losos.*`). Nimm diese Tabelle, wenn du etwas
-willst, das die Bereiche nicht anbieten. Ein Maintainer setzt diese Optionen
-in `modules/overrides.nix`, und
-[Administration](/in-depth/administration.md#settings) beschreibt sie
-vollständig.
+willst, das die Bereiche nicht anbieten. Jede Option darin steht unter
+**Einstellungen → Erweitert**, das den Wert vor dem Anwenden prüft. Im
+Terminal ändert der Client `losos` dieselben Optionen über die Box, mit
+denselben Prüfungen:
+
+```sh
+losos options get cache.local.maxSize
+losos options set cache.local.maxSize 16g
+losos options unset cache.local.maxSize   # zurück auf den Standard
+```
+
+Dafür bearbeitet niemand eine Nix-Datei.
+[Administration](/in-depth/administration.md#settings) beschreibt die
+Optionen vollständig.
 
 ## In den Bereichen \{#on-the-panes}
 
@@ -23,7 +33,7 @@ vollständig.
 | Apps      | LosOS Git                   | `losos.git.enable`                                  | an                      |
 | Apps      | LosOS Cloud, Tage im Papierkorb | `losos.cloud.trashDays`                         | 30                      |
 | Apps      | LosOS Git, Einstellungen für alle | `losos.git.site.*` | wie LosOS Git ausgeliefert wird |
-| Speicher  | Reserve nutzen              | führt `losos-ctl grow` aus, und die Reserve ist `losos.storage.fillPercent` | 90 % |
+| Speicher  | Reserve nutzen              | vergrößert die Platte in die Reserve, und die Reserve ist `losos.storage.fillPercent` | 90 % |
 | Mesh      | Dem Mesh beitreten          | `losos.cluster.enable`                              | aus                     |
 | Mesh      | Meine freie Zeit teilen     | `losos.cluster.shareCompute`                        | aus                     |
 | Mesh      | Stunden                     | `losos.cluster.computeWindow.{start,end}`           | nicht gesetzt           |

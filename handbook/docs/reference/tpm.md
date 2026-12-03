@@ -41,7 +41,8 @@ The box seals smaller secrets to the chip as well:
 
 :::note[The recovery copy of the key]
 A copy of the disk key also stays inside the encrypted volume at
-`/etc/keys/persist-keyfile`. `losos-ctl grow` uses it to resize the volume.
+`/etc/keys/persist-keyfile`. **Use the reserve** on the Storage pane uses it
+to resize the volume.
 It cannot open the volume from outside, because it is inside it.
 :::
 
