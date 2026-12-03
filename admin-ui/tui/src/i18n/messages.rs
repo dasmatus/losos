@@ -1893,6 +1893,91 @@ messages! {
         sk: "{tool} už má MCP server s názvom losos, ktorý nezapísal LosOS, v {path}. Zostal bez zmeny.",
         de: "{tool} hat in {path} schon einen MCP-Server namens losos, den nicht LosOS geschrieben hat. Er bleibt unverändert.",
     },
+    "tui.bfs.help" => {
+        en: "Build the LosOS installer from source, with or without the edge. Needs Nix; no box or sign-in.",
+        sk: "Zostaví inštalátor LosOS zo zdrojového kódu, s edgeom alebo bez neho. Potrebuje Nix, nie zariadenie ani prihlásenie.",
+        de: "Baut den LosOS-Installer aus dem Quellcode, mit oder ohne Edge. Braucht Nix, aber keine Box und keine Anmeldung.",
+    },
+    "tui.bfs.argEdge" => {
+        en: "true: the installer whose boxes can use an edge; false: the edgeless one (default: true)",
+        sk: "true: inštalátor, ktorého zariadenia môžu používať edge; false: inštalátor bez edgeu (predvolené: true)",
+        de: "true: der Installer, dessen Boxen eine Edge nutzen können; false: der ohne Edge (Standard: true)",
+    },
+    "tui.bfs.argFlake" => {
+        en: "The source to build (default: github:dasmatus/losos, or LOSOS_BFS_FLAKE)",
+        sk: "Zdroj na zostavenie (predvolené: github:dasmatus/losos alebo LOSOS_BFS_FLAKE)",
+        de: "Die Quelle, aus der gebaut wird (Standard: github:dasmatus/losos oder LOSOS_BFS_FLAKE)",
+    },
+    "tui.bfs.argOutLink" => {
+        en: "Leave a link to the built installer at this path",
+        sk: "Ponechá odkaz na zostavený inštalátor na tejto ceste",
+        de: "Legt unter diesem Pfad einen Link auf den gebauten Installer an",
+    },
+    "tui.bfs.argDryRun" => {
+        en: "Print the build command and stop",
+        sk: "Vypíše príkaz na zostavenie a skončí",
+        de: "Gibt den Build-Befehl aus und hört auf",
+    },
+    "tui.bfs.badEdge" => {
+        en: "'{value}' is not a boolean: --edge takes true or false",
+        sk: "'{value}' nie je logická hodnota: --edge berie true alebo false",
+        de: "'{value}' ist kein Wahrheitswert: --edge nimmt true oder false",
+    },
+    "tui.bfs.building" => {
+        en: "Building the {which} LosOS installer from {flake}",
+        sk: "Zostavuje sa inštalátor LosOS {which} z {flake}",
+        de: "Der {which} LosOS-Installer wird aus {flake} gebaut",
+    },
+    "tui.bfs.withEdge" => {
+        en: "edge-capable",
+        sk: "s edgeom",
+        de: "Edge-fähige",
+    },
+    "tui.bfs.edgeless" => {
+        en: "edgeless",
+        sk: "bez edgeu",
+        de: "edgelose",
+    },
+    "tui.bfs.noNix" => {
+        en: "{nix} could not be started ({why}). bfs needs Nix: https://nixos.org/download",
+        sk: "{nix} sa nepodarilo spustiť ({why}). bfs potrebuje Nix: https://nixos.org/download",
+        de: "{nix} konnte nicht gestartet werden ({why}). bfs braucht Nix: https://nixos.org/download",
+    },
+    "tui.bfs.failed" => {
+        en: "nix build failed (exit {code}).",
+        sk: "nix build zlyhal (kód {code}).",
+        de: "nix build ist fehlgeschlagen (Exit-Code {code}).",
+    },
+    "tui.bfs.noPath" => {
+        en: "nix build finished but named no store path.",
+        sk: "nix build skončil, ale neuviedol žiadnu cestu v úložisku.",
+        de: "nix build ist fertig, hat aber keinen Store-Pfad genannt.",
+    },
+    "tui.bfs.done" => {
+        en: "ISO: {path}",
+        sk: "ISO: {path}",
+        de: "ISO: {path}",
+    },
+    "tui.bfs.argOutDir" => {
+        en: "Where the container build puts the ISO (default: this directory)",
+        sk: "Kam zostavenie v kontajneri uloží ISO (predvolené: tento priečinok)",
+        de: "Wohin der Container-Build das ISO legt (Standard: dieses Verzeichnis)",
+    },
+    "tui.bfs.argNoContainer" => {
+        en: "Build with this machine's own nix instead of a container",
+        sk: "Zostaví pomocou vlastného nix tohto počítača namiesto kontajnera",
+        de: "Baut mit dem eigenen nix dieses Rechners statt in einem Container",
+    },
+    "tui.bfs.noEngine" => {
+        en: "Neither podman nor docker was found, and bfs builds in a container by default.",
+        sk: "Nenašiel sa podman ani docker a bfs predvolene zostavuje v kontajneri.",
+        de: "Weder podman noch docker wurde gefunden, und bfs baut standardmäßig in einem Container.",
+    },
+    "tui.bfs.noEngineHelp" => {
+        en: "Install podman (or docker), or build with this machine's own Nix: bfs --no-container",
+        sk: "Nainštalujte podman (alebo docker), alebo zostavte vlastným Nixom tohto počítača: bfs --no-container",
+        de: "Installiere podman (oder docker) oder baue mit dem eigenen Nix dieses Rechners: bfs --no-container",
+    },
     "tui.options.applied" => {
         en: "Applying {name}: the box is rebuilding (job {job}).",
         sk: "Používa sa {name}: zariadenie sa znovu zostavuje (úloha {job}).",
