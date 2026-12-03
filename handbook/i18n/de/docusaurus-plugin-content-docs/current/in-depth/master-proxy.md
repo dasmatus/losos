@@ -218,7 +218,7 @@ Netzwerk", sobald die Edge antwortet,
 und das Teilen lässt sich einschalten.
 
 So bündelt auch ein LAN ohne Internet seinen Speicher. Eine Box vergrößert
-ihre eigene Festplatte ganz ohne Edge (`losos-ctl grow`, Modus Local). Das
+ihre eigene Festplatte ganz ohne Edge (**Reserve nutzen** im Bereich Speicher, Modus Local). Das
 Bündeln über mehrere Boxen hinweg ist jedoch das Mesh, und die Control Plane
 des Mesh (rke2-Server, Longhorn, der Registrar) läuft auf dem Edge-Rechner.
 Eine Edge auf einem PC im LAN ist also das, was einen Offline-Standort zum
@@ -416,7 +416,9 @@ deren Name einen HTTPS-Eintrag hat, der sich per DNSSEC prüfen lässt und einen
 ECH-Schlüssel trägt. lososd fragt bei jeder Suche `delv`, das selbst vom
 Schlüssel der DNS-Wurzel aus prüft, und führt eine Edge, die durchfällt, als
 abgelehnt (`domainNotHttps`, `domainUnsigned` oder `domainNoEch`), bis sie
-besteht. `losos-ctl edge-domain <url>` führt dieselbe Prüfung von Hand aus.
+besteht. Unter **Einstellungen → Mesh** sagt das Zeichen neben einer solchen
+Edge, welche Prüfung fehlschlug, und es wird bei der nächsten Suche nach der
+Korrektur der Zone zum Haken.
 Die URL ist die, die der Pass der Edge nennt, also gehört dieser Name in die
 Zone: Eine Edge, deren Zone ihre ganze `publicDomain` ist, hat dort auch
 `register.<publicDomain>`. `losos.proxy.gateways.domain` schaltet die Prüfung

@@ -50,7 +50,8 @@ does not update. The History pane says so. Put those files back to follow
 the project again.
 :::
 
-Three Nix settings control this, and the Advanced pane shows them:
+Three settings control this. Change them on **Settings → Advanced**, or
+with `losos options set` from a terminal:
 
 | Option                                | Default                                 |
 | ------------------------------------- | --------------------------------------- |
@@ -79,6 +80,8 @@ what it already fetched once.
 Nothing in the copy is trusted for being there. Every piece of software in
 it carries the signature of the cache it came from, and the box checks that
 signature each time it installs it.
+
+These are on **Settings → Advanced** too:
 
 | Option                          | Default | What                                            |
 | ------------------------------- | ------- | ----------------------------------------------- |

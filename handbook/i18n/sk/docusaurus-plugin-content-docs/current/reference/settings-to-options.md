@@ -7,8 +7,18 @@ sidebar_position: 3
 
 Každé pole na paneloch nastavení zapisuje jednu voľbu v Nix opise
 zariadenia (`losos.*`). Túto tabuľku použite, keď chcete niečo, čo panely
-neponúkajú. Správca tieto voľby nastavuje v `modules/overrides.nix`
-a [Správa](/in-depth/administration.md#settings) ich opisuje úplne.
+neponúkajú. Každá voľba z nej je v **Nastavenia → Rozšírené**, ktoré hodnotu
+skontroluje pred použitím. Z terminálu tie isté voľby mení klient `losos`
+cez zariadenie, s tými istými kontrolami:
+
+```sh
+losos options get cache.local.maxSize
+losos options set cache.local.maxSize 16g
+losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
+```
+
+Žiadny súbor Nixu sa pre to needituje.
+[Správa](/in-depth/administration.md#settings) ich opisuje úplne.
 
 ## Na paneloch \{#on-the-panes}
 
@@ -21,7 +31,7 @@ a [Správa](/in-depth/administration.md#settings) ich opisuje úplne.
 | Aplikácie    | LosOS Git                   | `losos.git.enable`                                  | zapnuté                 |
 | Aplikácie    | LosOS Cloud, dni v koši     | `losos.cloud.trashDays`                             | 30                      |
 | Aplikácie    | LosOS Git, nastavenia pre všetkých | `losos.git.site.*` | ako ho dodáva LosOS Git |
-| Úložisko     | Použiť rezervu…             | spustí `losos-ctl grow`, rezerva je `losos.storage.fillPercent` | 90 %  |
+| Úložisko     | Použiť rezervu…             | zväčší disk do rezervy, rezerva je `losos.storage.fillPercent` | 90 %  |
 | Mesh         | Pripojiť sa k sieti mesh    | `losos.cluster.enable`                              | vypnuté                 |
 | Mesh         | Požičiavať toto zariadenie, kým spím | `losos.cluster.shareCompute`               | vypnuté                 |
 | Mesh         | Hodiny                      | `losos.cluster.computeWindow.{start,end}`           | nenastavené             |

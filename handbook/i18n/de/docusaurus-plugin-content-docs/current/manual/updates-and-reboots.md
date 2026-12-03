@@ -52,7 +52,8 @@ Box deine Änderung und aktualisiert sich nicht. Der Bereich Historie sagt
 das. Setze diese Dateien zurück, um dem Projekt wieder zu folgen.
 :::
 
-Drei Nix-Einstellungen steuern das, und der Bereich Erweitert zeigt sie:
+Drei Einstellungen steuern das. Ändere sie unter **Einstellungen →
+Erweitert** oder im Terminal mit `losos options set`:
 
 | Option                                | Standard                                |
 | ------------------------------------- | --------------------------------------- |
@@ -82,6 +83,8 @@ geholt hat.
 Nichts in der Kopie gilt als vertrauenswürdig, nur weil es dort liegt. Jede
 Software darin trägt die Signatur des Caches, aus dem sie stammt, und die Box
 prüft diese Signatur bei jeder Installation.
+
+Auch diese stehen unter **Einstellungen → Erweitert**:
 
 | Option                          | Standard | Was                                                   |
 | ------------------------------- | -------- | ----------------------------------------------------- |

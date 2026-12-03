@@ -280,6 +280,14 @@ Liste.
   `check_body`). Es prüft jede Zeile eines Apply gegen das Dokument:
   deklariert, nicht schreibgeschützt, ein Wert der richtigen Art, kein `${`.
 
+Der Terminal-Client `losos` bearbeitet dasselbe Dokument ohne Browser:
+`losos options` listet die Optionen, `losos options get <Name>` zeigt eine
+mit Standard und erlaubten Werten, `losos options set <Name> <Wert>` ändert
+sie, und `losos options unset <Name>` geht zurück zum Standard. Er lehnt vor
+dem Senden ab, was der Bereich ablehnt, und fragt bei einer **heiklen**
+Option einmal nach, wenn nicht `--yes` gegeben ist. lososd prüft das Ergebnis
+noch einmal.
+
 Alles, was hier geschrieben wird, durchläuft dasselbe Apply und denselben
 Rebuild wie die anderen Bereiche. `losos.edge.*` ist ausgelassen, weil die
 Appliance es nie liest.
@@ -310,9 +318,8 @@ von LosOS Git angelegt. Ein Reconciler in lososd läuft alle 30 s:
   nichts und sagt das. Bereinige es von einem Klon aus;
 - während ein Rebuild läuft, wartet der Push auf den nächsten Tick.
 
-**Jetzt abgleichen** im Bereich Historie führt sofort einen Tick aus. `losos-ctl
-config` gibt dasselbe Dokument aus, und `losos-ctl config --sync` führt
-einen Tick aus. Geheimnisse gelangen nie in das Repository. `overrides.nix`
+**Jetzt abgleichen** im Bereich Historie führt sofort einen Tick aus, in der
+Weboberfläche wie im Terminal-Client `losos`. Geheimnisse gelangen nie in das Repository. `overrides.nix`
 enthält nur Optionswerte, und das Token, mit dem sich lososd bei LosOS Git
 authentifiziert, ist das Admin-Token, das LosOS Git beim ersten Start
 schreibt, `/var/lib/losos-git/admin-token`, außerhalb von `/etc/nixos`.
@@ -499,8 +506,9 @@ das.
   `git+file:///etc/nixos#install`. Behalte das Fragment `#install`; ohne es
   schlägt der Rebuild fehl. Wurde seit dem letzten Update eine andere Datei
   in `/etc/nixos` geändert, behält die Box sie und aktualisiert nicht; der
-  Verlauf-Bereich sagt es. `losos-ctl config --update` führt den ersten
-  Schritt von Hand aus.
+  Verlauf-Bereich sagt es. **Jetzt aktualisieren** im Bereich Historie, in der Weboberfläche oder im
+  Terminal-Client `losos`, führt diesen Schritt sofort aus und danach den
+  Rebuild, wenn er eine neuere Version geholt hat.
 - **00:07.** `midnight-reboot.timer` startet bedingungslos neu
   (`Persistent=true`, sodass eine Box, die aus war, das nachholt). Da die
   Wurzel beim Booten neu aufgebaut wird, ist der Neustart der Weg, auf dem

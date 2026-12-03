@@ -95,19 +95,17 @@ Platte öffnen; `--tpm`, `--tang-edge` und jedes andere getippte Flag
 
 ## Wie die Boxen im Schritt bleiben
 
-Mit gesetztem `mirror` ist diese Synchronisation standardmäßig an; die
-ausdrückliche Zeile `enable` unten kann weggelassen werden
-(`modules/autoprovision.nix`):
+Gib jeder Box den Spiegel unter **Einstellungen → Erweitert**
+(`losos.autoprovision.mirror`) oder im Terminal:
 
-```nix
-losos = {
-  autoprovision = {
-    # enable = true;  # bereits Vorgabe, sobald mirror gesetzt ist
-    mirror = "<die Git-URL, die das Mesh ohne Abfrage erreicht>";
-    # box = "mattbox";  # defaults to losos.hostName
-  };
-};
+```sh
+losos options set autoprovision.mirror '<die Git-URL, die das Mesh ohne Abfrage erreicht>'
+# optional: der eigene Name der Box auf dem Spiegel, sonst ihr Hostname
+losos options set autoprovision.box mattbox
 ```
+
+Mit gesetztem `mirror` ist die Synchronisation standardmäßig an, also muss
+`autoprovision.enable` nicht geändert werden (`modules/autoprovision.nix`).
 
 lososds Konfigurations-Reconciler — derselbe Thread, der das
 Konfigurations-Repository auf der eigenen LosOS Git der Box hält — schaut
@@ -128,7 +126,7 @@ provisionierte Box eine Konfiguration installiert hat, die sich später
 bewegt, pusht sie sie beim nächsten Sync zurück und das ganze Mesh baut
 nach; genau das ist der Punkt.
 
-`losos-ctl config` — das History-Panel — trägt die Antwort des Spiegels
+Das History-Panel trägt die Antwort des Spiegels
 neben die des LosOS Git-Syncs und des veröffentlichten Branches
 (`mesh.sync.state`).
 

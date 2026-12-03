@@ -253,6 +253,14 @@ riadok pre zoznam.
   `check_body`). Kontroluje každý riadok apply voči dokumentu: deklarovaný,
   nie len na čítanie, hodnota správneho druhu, žiadne `${`.
 
+Klient `losos` v termináli upravuje ten istý dokument bez prehliadača:
+`losos options` vypíše voľby, `losos options get <názov>` ukáže jednu s
+predvolenou hodnotou a prípustnými hodnotami, `losos options set <názov>
+<hodnota>` ju zmení a `losos options unset <názov>` ju vráti na predvolenú.
+Odmietne to, čo odmietne panel, ešte pred odoslaním, a pri voľbe
+**Opatrne** sa raz opýta, ak nie je zadané `--yes`. lososd výsledok skontroluje
+znova.
+
 Všetko, čo sa tu zapíše, ide cez to isté Použiť a tú istú prestavbu ako
 ostatné panely. `losos.edge.*` je vynechané, pretože ho zariadenie nikdy
 nečíta.
@@ -282,8 +290,8 @@ každých 30 s:
   to z klonu;
 - kým beží prestavba, push čaká na ďalší tik.
 
-**Synchronizovať teraz** na paneli História spustí jeden tik okamžite. `losos-ctl
-config` vypíše ten istý dokument a `losos-ctl config --sync` spustí tik.
+**Synchronizovať teraz** na paneli História spustí jeden tik okamžite, vo
+webovom rozhraní aj v termináli klientom `losos`.
 Tajomstvá sa do repozitára nikdy nedostanú. `overrides.nix` nesie iba
 hodnoty volieb a token, ktorým sa lososd autentifikuje voči LosOS Git, je
 admin token, ktorý LosOS Git zapíše pri prvom štarte,
@@ -452,7 +460,9 @@ nemôže čítať súbory toho druhého. `nix/tests/impermanence.nix` to kontrol
   `git+file:///etc/nixos#install`. Fragment `#install` ponechajte; bez neho
   prestavba zlyhá. Ak sa od poslednej aktualizácie zmenil iný súbor v
   `/etc/nixos`, zariadenie ho ponechá a neaktualizuje; panel História to
-  povie. `losos-ctl config --update` spustí prvý krok ručne.
+  povie. **Aktualizovať teraz** na paneli História, vo webe aj v termináli klientom
+  `losos`, spustí tento krok hneď a potom prestavbu, ak krok priniesol novšiu
+  verziu.
 - **00:07.** `midnight-reboot.timer` reštartuje bezpodmienečne
   (`Persistent=true`, takže zariadenie, ktoré bolo vypnuté, to dobehne).
   Keďže sa koreň pri štarte zostavuje nanovo, reštart je spôsob, akým sa

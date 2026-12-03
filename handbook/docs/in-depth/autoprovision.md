@@ -87,18 +87,17 @@ and every other typed flag still outranks the prefill.
 
 ## How the boxes stay in step
 
-With `mirror` set, this sync is on by default; the explicit `enable` line below
-can be left out (`modules/autoprovision.nix`):
+Give each box the mirror on **Settings → Advanced**
+(`losos.autoprovision.mirror`), or from a terminal:
 
-```nix
-losos = {
-  autoprovision = {
-    # enable = true;  # already the default once mirror is set
-    mirror = "<the mesh's git URL>";
-    # box = "mattbox";  # defaults to losos.hostName
-  };
-};
+```sh
+losos options set autoprovision.mirror '<the mesh's git URL>'
+# optional: the box's own name on the mirror, otherwise its host name
+losos options set autoprovision.box mattbox
 ```
+
+With `mirror` set, the sync is on by default, so `autoprovision.enable`
+needs no change (`modules/autoprovision.nix`).
 
 lososd's configuration reconciler — the same thread that keeps the
 configuration repository on the box's own LosOS Git — then also looks at the
@@ -116,7 +115,7 @@ first box to check pushes its own configuration to seed it. And when a
 provisioned box installs a configuration that later moves on, the next sync
 pushes it back and every box rebuilds with it; that is precisely the point.
 
-`losos-ctl config` — the History pane — carries the mirror's answer beside
+The History pane carries the mirror's answer beside
 the LosOS Git sync's and the published branch's (`mesh.sync.state`).
 
 ## The interplay

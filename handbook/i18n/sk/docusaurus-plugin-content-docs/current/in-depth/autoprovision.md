@@ -89,18 +89,17 @@ každa iná rukou napísaná voľka stále prevažuje nad predpísanou.
 
 ## Ako boxy zostávajú v kroku
 
-So nastaveným `mirror` je táto synchronizácia predvolene zapnutá; explicitný
-riadok `enable` nižšie možno vynechať (`modules/autoprovision.nix`):
+Každému zariadeniu dajte zrkadlo v **Nastavenia → Rozšírené**
+(`losos.autoprovision.mirror`) alebo z terminálu:
 
-```nix
-losos = {
-  autoprovision = {
-    # enable = true;  # už predvolené, keď je nastavený mirror
-    mirror = "<git URL, ktorú mesh dosiahne bez výzvy>";
-    # box = "mattbox";  # defaults to losos.hostName
-  };
-};
+```sh
+losos options set autoprovision.mirror '<git URL, ktorú mesh dosiahne bez výzvy>'
+# voliteľne: vlastný názov zariadenia na zrkadle, inak jeho názov hostiteľa
+losos options set autoprovision.box mattbox
 ```
+
+So nastaveným `mirror` je synchronizácia predvolene zapnutá, takže
+`autoprovision.enable` netreba meniť (`modules/autoprovision.nix`).
 
 Rekonziliátor konfigurácie lososd — to isté vlákno, ktoré vedie repozitár
 konfigurácie na vlastnom LosOS Gite boxu — pozrie tiež každú pol minútu do
@@ -119,7 +118,7 @@ keď provisionovaný box nainštaluje konfiguráciu, ktorá sa potom posunie,
 ďalšia sync ju pushne späť a celý mesh comes prestavia s ňou; to je presne
 bod celého systému.
 
-`losos-ctl config` — History panel — nesie odpoveď zrkadla vedľa odpovede
+Panel História nesie odpoveď zrkadla vedľa odpovede
 LosOS Git sync a zavedenej vetvy (`mesh.sync.state`).
 
 ## Spolužitie

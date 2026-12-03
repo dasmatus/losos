@@ -200,7 +200,7 @@ configuration, the Mesh pane shows "Edge proxy found: … On this network" once
 the edge answers, and sharing can be switched on.
 
 This is also how a LAN with no internet pools storage. A box grows its own
-disk without any edge (`losos-ctl grow`, Local mode). Pooling across boxes is
+disk without any edge (**Use the reserve** on the Storage pane, Local mode). Pooling across boxes is
 the mesh, though, and the mesh's control plane (rke2 server, Longhorn, the
 registrar) lives on the edge machine. So an edge on a LAN PC is what makes an
 offline site work. The WAN can be unplugged, since mDNS is all the boxes use
@@ -381,7 +381,9 @@ check stays trusted only at an `https://` URL whose name has an HTTPS record
 that validates under DNSSEC and carries an ECH key. lososd asks `delv` on
 every scan, which validates from the DNS root's key itself, and lists an edge
 that fails as refused (`domainNotHttps`, `domainUnsigned` or `domainNoEch`)
-until it passes. `losos-ctl edge-domain <url>` runs the same check by hand.
+until it passes. On **Settings → Mesh**, the sign next to such an edge says
+which check failed, and it turns into a check mark on the next scan after
+the zone is fixed.
 The URL is the one the edge's passport names, so that name belongs in the
 zone: an edge whose zone is its whole `publicDomain` gets
 `register.<publicDomain>` there with the rest. `losos.proxy.gateways.domain`
