@@ -1,7 +1,8 @@
 # REUSE compliance metadata (https://reuse.software, spec 3.3).
-# The entire tree is AGPL-3.0-or-later; the license text lives in
-# LICENSES/AGPL-3.0-or-later.txt. `precedence = "closest"` means any
-# per-file SPDX header added later wins over this blanket annotation.
+# The tree is AGPL-3.0-or-later except where an annotation below says
+# otherwise. Licence texts live in LICENSES/. `precedence = "closest"`
+# means any per-file SPDX header added later wins over the blanket
+# annotation; `precedence = "override"` wins over a closer header too.
 version = 1
 SPDX-PackageName = "losos"
 SPDX-PackageDownloadLocation = "https://github.com/dasmatus/losos"
@@ -19,3 +20,13 @@ path = "admin-ui/lab/render/assets/fonts/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2017 IBM Corp."
 SPDX-License-Identifier = "OFL-1.1"
+
+# losos-ds, the admin UI design system. Offered under AGPL-3.0-or-later
+# or, at the licensee's choice, GPL-3.0-only, so a GPL-3.0-only work
+# (for example losos-project/derisk) can embed it without taking on
+# the AGPL network clause.
+[[annotations]]
+path = "admin-ui/design-system/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Matus Mastena"
+SPDX-License-Identifier = "AGPL-3.0-or-later OR GPL-3.0-only"
