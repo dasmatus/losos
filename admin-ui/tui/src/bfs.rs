@@ -244,7 +244,11 @@ pub fn run(io: &mut Io, req: &Request) -> Result<u8> {
         (engine, args, Some(out_dir))
     };
     if req.dry_run {
-        let _ = writeln!(io.out, "{} {}", short(&program), args.join(" "));
+        let shown: Vec<String> = std::iter::once(short(&program))
+            .chain(args.iter().map(String::as_str))
+            .map(quote)
+            .collect();
+        let _ = writeln!(io.out, "{}", shown.join(" "));
         return Ok(0);
     }
     if let Some(dir) = &out_dir {
@@ -309,6 +313,16 @@ fn short(program: &str) -> &str {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(program)
+}
+
+/// `s` as one word of a shell command line, single-quoted when it needs it.
+fn quote(s: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_./:=@#+,{}".contains(c);
+    if !s.is_empty() && s.chars().all(plain) {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace(''', "'\''"))
+    }
 }
 
 /// `p` from the current directory, so the engine mounts what was meant.

@@ -1899,9 +1899,9 @@ messages! {
         de: "Baut den LosOS-Installer aus dem Quellcode, mit oder ohne Edge. Braucht Nix, aber keine Box und keine Anmeldung.",
     },
     "tui.bfs.argEdge" => {
-        en: "true: the installer whose boxes can use an edge; false: the edgeless one (default: true)",
-        sk: "true: inštalátor, ktorého zariadenia môžu používať edge; false: inštalátor bez edgeu (predvolené: true)",
-        de: "true: der Installer, dessen Boxen eine Edge nutzen können; false: der ohne Edge (Standard: true)",
+        en: "true: the installer whose boxes can use an edge; false: the edgeless one",
+        sk: "true: inštalátor, ktorého zariadenia môžu používať edge; false: inštalátor bez edgeu",
+        de: "true: der Installer, dessen Boxen eine Edge nutzen können; false: der ohne Edge",
     },
     "tui.bfs.argFlake" => {
         en: "The source to build (default: github:dasmatus/losos, or LOSOS_BFS_FLAKE)",
