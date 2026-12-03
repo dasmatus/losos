@@ -201,11 +201,8 @@ takže ho používajte iba na demá a vývoj.
 ## Zväčšenie disku {#growing-the-disk}
 
 Logický zväzok používa 90 % skupiny zväzkov (`losos.storage.fillPercent`).
-Ak chcete využiť zvyšok:
-
-```sh
-losos-ctl grow
-```
+Ak chcete využiť zvyšok, stlačte **Použiť rezervu…** v **Nastavenia →
+Úložisko**, vo webovom rozhraní alebo v termináli klientom `losos`.
 
 Toto spustí `lvextend`, `cryptsetup resize` a `resize2fs`, v tomto poradí, s
 pripojeným `/persist`. `/persist` obsahuje `/nix`, takže sa časom zapĺňa.

@@ -44,7 +44,7 @@ Zariadenie do čipu zapečatí aj menšie tajomstvá:
 
 :::note[Záložná kópia kľúča]
 Kópia diskového kľúča zostáva aj vnútri šifrovaného zväzku na
-`/etc/keys/persist-keyfile`. `losos-ctl grow` ju používa na zmenu veľkosti
+`/etc/keys/persist-keyfile`. **Použiť rezervu…** na paneli Úložisko ju používa na zmenu veľkosti
 zväzku. Zvonku zväzok otvoriť nedokáže, pretože je v ňom.
 :::
 
