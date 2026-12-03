@@ -742,6 +742,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         };
         let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
         let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
+        let chip = tpm_present();
         let (mode, why) = match preset.fixed {
             Some(install_unlock::Mode::TangEdge) if args.edgeless => {
                 return install_failed(
@@ -751,15 +752,17 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
             }
             Some(mode) => (Some(mode), "preset on this medium"),
             None if args.edgeless => (
-                install_unlock::automatic(true, false),
+                install_unlock::automatic(true, false, chip),
                 "edgeless install, so never the edge",
             ),
             None => {
-                let answers = edge_named && edge_answers(&registrar);
+                let answers = edge_named && chip && edge_answers(&registrar);
                 (
-                    install_unlock::automatic(false, answers),
+                    install_unlock::automatic(false, answers, chip),
                     if answers {
                         "the edge answered /health"
+                    } else if !chip {
+                        "no TPM2 chip, so never the edge"
                     } else {
                         "no edge answered"
                     },

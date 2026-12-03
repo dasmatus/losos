@@ -118,8 +118,10 @@ pub fn plan(mode: Mode, preset: &Preset, edge: bool) -> Result<Plan, String> {
 /// probe and the install is not edgeless, otherwise nothing, which leaves
 /// the installer's own default (the TPM2 where a chip is visible, else the
 /// keyfile). Nobody is asked, and nothing about it goes on the screen.
-pub fn automatic(edgeless: bool, edge_answers: bool) -> Option<Mode> {
-    if edge_answers && !edgeless {
+/// `chip` says a TPM2 is visible: the edge's Tang key is sealed together
+/// with the chip, so without one the installer's own default stays.
+pub fn automatic(edgeless: bool, edge_answers: bool, chip: bool) -> Option<Mode> {
+    if edge_answers && !edgeless && chip {
         Some(Mode::TangEdge)
     } else {
         None
@@ -205,10 +207,11 @@ mod tests {
 
     #[test]
     fn auto_takes_the_edge_only_when_it_answers_and_never_when_edgeless() {
-        assert_eq!(automatic(false, true), Some(Mode::TangEdge));
-        assert_eq!(automatic(false, false), None);
-        assert_eq!(automatic(true, true), None);
-        assert_eq!(automatic(true, false), None);
+        assert_eq!(automatic(false, true, true), Some(Mode::TangEdge));
+        assert_eq!(automatic(false, false, true), None);
+        assert_eq!(automatic(true, true, true), None);
+        assert_eq!(automatic(true, false, true), None);
+        assert_eq!(automatic(false, true, false), None);
     }
 
     #[test]
