@@ -89,18 +89,17 @@ its own network to open the disk (next section). The
 
 ## Choosing how the disk unlocks \{#choosing-at-install}
 
-The installer asks before it erases anything. Its screen offers **TPM**
-(recommended), **Keyfile** (the key stays on the boot partition, so anyone
-holding the disk can open it), and, when the medium has them, **TPM and Tang
-server** and **TPM and edge**. If you press nothing for 30 seconds, it uses
-the TPM where a chip is visible and the keyfile where none is.
+The installer does not ask. It decides by itself, silently, before it
+erases anything: when the medium's edge answers `/health`, the disk key is
+sealed to the TPM2 and the edge's Tang key, unless the install is edgeless
+(`--edgeless`), which never uses an edge. Otherwise the key is sealed to the
+TPM2, or kept in the keyfile on the boot partition where no chip is visible.
+The choice is written to the install log only; there is no screen for it.
 
-You can answer in advance when you build the medium. In the ISO Builder,
-under **How the installed disk is unlocked**, pick a way and the installer
-screen is skipped, or leave **Ask** and write a Tang server (`URL#THUMBPRINT`)
-to have it offered as a choice. The server's address goes only into the ISO you
-build, never into the published image. A flag typed on the installer's command
-line still wins over both.
+To fix the way in advance, set `losos.installer.unlock` on the medium to
+`tpm`, `keyfile`, `tang` (with the server in `losos.installer.unlockTang`) or
+`tang-edge`, or type `--tpm`, `--no-tpm`, `--tang` or `--tang-edge` on the
+installer's command line. A flag typed there wins over the option.
 
 ## Opening the disk only at home
 

@@ -452,7 +452,6 @@ fn edge_answers(url: &str) -> bool {
     std::process::Command::new("curl")
         .args([
             "--silent",
-            "--show-error",
             "--fail",
             "--output",
             "/dev/null",
@@ -463,6 +462,7 @@ fn edge_answers(url: &str) -> bool {
         ])
         .arg(format!("{base}/health"))
         .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .output()
         .is_ok_and(|out| out.status.success())
 }

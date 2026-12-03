@@ -102,19 +102,20 @@ führt das als bekannte Einschränkung.
 
 ## Wählen, wie die Festplatte entsperrt wird \{#choosing-at-install}
 
-Der Installer fragt, bevor er etwas löscht. Sein Bildschirm bietet **TPM**
-(empfohlen), **Schlüsseldatei** (der Schlüssel bleibt auf der Boot-Partition,
-sodass jeder mit der Festplatte sie öffnen kann) und, wenn das Medium sie hat,
-**TPM und Tang-Server** sowie **TPM und Edge**. Drückst du 30 Sekunden lang
-nichts, nimmt er das TPM, wo ein Chip sichtbar ist, und sonst die
-Schlüsseldatei.
+Der Installer fragt nicht. Er entscheidet selbst, still, bevor er etwas
+löscht: Antwortet die Edge des Mediums auf `/health`, wird der
+Festplattenschlüssel an das TPM2 und den Tang-Schlüssel dieser Edge
+gesiegelt, außer bei einer Installation ohne Edge (`--edgeless`), die nie
+eine Edge verwendet. Sonst wird der Schlüssel an das TPM2 gesiegelt oder
+bleibt in der Schlüsseldatei auf der Boot-Partition, wo kein Chip sichtbar
+ist. Die Wahl steht nur im Installationsprotokoll; einen Bildschirm dafür
+gibt es nicht.
 
-Du kannst im Voraus antworten, wenn du das Medium baust. Wähle im ISO Builder
-unter **How the installed disk is unlocked** einen Weg, dann entfällt der
-Installer-Bildschirm, oder lass **Ask** stehen und trage einen Tang-Server
-(`URL#THUMBPRINT`) ein, damit er als Wahl angeboten wird. Die Adresse des
-Servers landet nur in dem ISO, das du baust, nie im veröffentlichten Image. Ein
-Schalter in der Befehlszeile des Installers hat weiterhin Vorrang vor beidem.
+Um den Weg vorab festzulegen, setze `losos.installer.unlock` auf dem Medium
+auf `tpm`, `keyfile`, `tang` (mit dem Server in
+`losos.installer.unlockTang`) oder `tang-edge`, oder gib in der Befehlszeile
+des Installers `--tpm`, `--no-tpm`, `--tang` oder `--tang-edge` an. Ein dort
+angegebener Schalter hat Vorrang vor der Option.
 
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
