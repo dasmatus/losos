@@ -74,9 +74,9 @@ function piecesInOrder(text: string, pieces: readonly string[]): void {
 
 async function importNow(page: Page): Promise<void> {
   const created = page.waitForResponse((r) => r.url().includes('/import/create') && r.request().method() === 'POST');
-  const failed = page.getByRole('alert').waitFor().then(async () => {
+  const failed = page.getByRole('dialog').waitFor().then(async () => {
     const detail = await page.locator('[data-import-detail]').textContent().catch(() => '');
-    throw new Error(`${await page.getByRole('alert').innerText()} ${detail ?? ''}`.trim());
+    throw new Error(`${await page.getByRole('dialog').innerText()} ${detail ?? ''}`.trim());
   });
   await page.getByRole('button', { name: 'Import to LosOS Office' }).click();
   await Promise.race([created, failed]);
@@ -110,7 +110,7 @@ async function openImport(
   await page.route('**/office/open', (route) => json(route, 200, { kind: 'import', fileId: '42', name: opts.name ?? 'Trip.docx', extension: (opts.name ?? 'Trip.docx').split('.').pop(), importTarget: opts.target ?? 'paper' }));
   await page.route('**/import/prepare', (route) => {
     calls.prepare += 1;
-    if (opts.prepareStatus && opts.prepareStatus !== 200) return json(route, opts.prepareStatus, { error: 'prepare' });
+    if (opts.prepareStatus && opts.prepareStatus !== 200) return json(route, opts.prepareStatus, { error: opts.prepareStatus === 413 ? 'office package is over the 64 MiB limit' : 'prepare' });
     return json(route, 200, { html, name: opts.name ?? 'Trip.docx', target: opts.target ?? 'paper' });
   });
   await page.route('**/import/create', (route) => {
@@ -191,21 +191,40 @@ await check('a Documents-folder import uses the folder prepare and create endpoi
 await check('a failed prepare shows an error and never creates a file', async () => {
   const { page, context, calls } = await openImport(DOCX, { prepareStatus: 500 });
   await page.getByRole('button', { name: 'Import to LosOS Office' }).click();
-  const alert = page.getByRole('alert');
-  await alert.waitFor();
-  const text = await alert.innerText();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  const text = await dialog.innerText();
   assert.ok(!/prepare failed/i.test(text), text);
   assert.ok(text.includes('did not open'), text);
-  await page.getByRole('button', { name: 'Try again' }).waitFor();
+  await dialog.getByRole('button', { name: 'Try again' }).waitFor();
+  await dialog.getByRole('button', { name: 'Back to files' }).waitFor();
   assert.equal(calls.create, 0);
   assert.ok(!page.url().endsWith('/office/999'), page.url());
   await context.close();
 });
 
+for (const lang of ['en', 'sk', 'de'] as const) {
+  await check(`a file over the size limit says so in a dialog in ${lang}, with the box's words one click away`, async () => {
+    const { page, context } = await openImport(DOCX, { prepareStatus: 413, lang });
+    await page.getByRole('button').filter({ hasText: /^(Import to LosOS Office|Importovať do LosOS Office|In LosOS Office übernehmen)$/ }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    const title = { en: 'too big to import', sk: 'príliš veľký', de: 'zu groß' }[lang];
+    assert.ok((await dialog.innerText()).includes(title), await dialog.innerText());
+    assert.ok(!(await dialog.locator('[data-import-detail]').isVisible()), 'details start closed');
+    await dialog.locator('summary').click();
+    assert.ok((await dialog.locator('[data-import-detail]').innerText()).includes('64 MiB'));
+    await dialog.locator('summary').click();
+    await page.waitForTimeout(2500);
+    if (process.env['LB12_SHOT']) await page.screenshot({ path: `${process.env['LB12_SHOT']}/${process.env['LB12_TAG'] ?? 'after'}-${lang}.png` });
+    await context.close();
+  });
+}
+
 await check('a failed create shows an error and never navigates', async () => {
   const { page, context, calls } = await openImport(DOCX, { createStatus: 500 });
   await page.getByRole('button', { name: 'Import to LosOS Office' }).click();
-  await page.getByRole('alert').waitFor();
+  await page.getByRole('dialog').waitFor();
   assert.equal(calls.create, 1);
   assert.ok(!page.url().endsWith('/office/999'), page.url());
   await context.close();
