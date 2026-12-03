@@ -283,7 +283,8 @@ impl Git {
     /// Point `origin` at `url`, replacing one already there.
     pub fn set_origin(&self, repo: &Path, url: &str) -> anyhow::Result<()> {
         let _ = self.run(repo, &["remote", "remove", "origin"]);
-        self.run(repo, &["remote", "add", "origin", url]).map(|_| ())
+        self.run(repo, &["remote", "add", "origin", url])
+            .map(|_| ())
     }
 
     /// `git remote get-url origin`, if that remote is there.

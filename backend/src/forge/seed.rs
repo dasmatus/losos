@@ -69,18 +69,30 @@ pub struct Status {
 /// when they exist. Failures are recorded, never fatal: the box still
 /// serves. Idempotent.
 pub fn ensure(state: &State) {
-    if let Err(e) = ensure_inner(state) {
+    ensure_from(state, &upstream());
+}
+
+/// Whether this service was asked to seed the box. The unit sets
+/// `LOSOS_GIT_SEED_URL`; a test that starts `losos-git` does not, so it never
+/// fetches the upstream repository.
+pub fn configured() -> bool {
+    std::env::var("LOSOS_GIT_SEED_URL")
+        .ok()
+        .is_some_and(|url| !url.trim().is_empty())
+}
+
+fn ensure_from(state: &State, url: &str) {
+    if let Err(e) = ensure_inner(state, url) {
         tracing::warn!(error = %e, "could not seed dasmatus/losos");
-        let mut rec = load(state).unwrap_or_else(|| Record::fresh(&upstream()));
+        let mut rec = load(state).unwrap_or_else(|| Record::fresh(url));
         rec.error = Some(e.to_string());
         let _ = save(state, &rec);
     }
 }
 
-fn ensure_inner(state: &State) -> anyhow::Result<()> {
-    let url = upstream();
-    let mut rec = load(state).unwrap_or_else(|| Record::fresh(&url));
-    rec.url = url.clone();
+fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
+    let mut rec = load(state).unwrap_or_else(|| Record::fresh(url));
+    rec.url = url.to_string();
     rec.name = REPO_NAME.to_string();
 
     if rec.assigned {
@@ -103,14 +115,14 @@ fn ensure_inner(state: &State) -> anyhow::Result<()> {
 
     if !cloned(&pending) && dest.as_ref().is_none_or(|p| !cloned(p)) {
         let target = dest.clone().unwrap_or(pending.clone());
-        tracing::info!(from = url.as_str(), to = %target.display(), "cloning dasmatus/losos");
+        tracing::info!(from = url, to = %target.display(), "cloning dasmatus/losos");
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)?;
         }
         if target.exists() {
             let _ = std::fs::remove_dir_all(&target);
         }
-        state.git.clone_bare_from(&url, &target)?;
+        state.git.clone_bare_from(url, &target)?;
         rec.cloned = true;
         rec.error = None;
         save(state, &rec)?;
@@ -154,7 +166,7 @@ fn ensure_inner(state: &State) -> anyhow::Result<()> {
             repo
         }
     };
-    let _ = state.git.set_origin(&dest, &url);
+    let _ = state.git.set_origin(&dest, url);
     rec.owner = Some(user.login.clone());
     rec.assigned = true;
     rec.cloned = true;
@@ -251,10 +263,13 @@ fn default_branch(state: &State, repo: &Path) -> String {
 
 fn fetched_at(repo: &Path) -> Option<String> {
     let meta = std::fs::metadata(repo.join("FETCH_HEAD")).ok()?;
-    let secs = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-    Some(
-        chrono_like(secs),
-    )
+    let secs = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    Some(chrono_like(secs))
 }
 
 fn chrono_like(secs: u64) -> String {
@@ -302,8 +317,8 @@ mod tests {
     use super::*;
     use crate::forge::db::Store;
     use crate::forge::gitcmd::{Git, Signature};
-    use crate::forge::{matrix, Config};
     use crate::forge::reviewer::worker::Handle;
+    use crate::forge::{matrix, Config};
 
     fn box_at(dir: &Path) -> State {
         std::fs::create_dir_all(dir).unwrap();
@@ -347,10 +362,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = source_repo(&dir);
-        unsafe { std::env::set_var("LOSOS_GIT_SEED_URL", src.to_string_lossy().as_ref()) };
+        let url = src.to_string_lossy().into_owned();
         let state = box_at(&dir.join("box"));
 
-        ensure(&state);
+        ensure_from(&state, &url);
         let st = status(&state);
         assert!(st.cloned, "{st:?}");
         assert!(!st.assigned);
@@ -360,7 +375,7 @@ mod tests {
         assert!(cloned(&pending_path(&state)));
 
         state.store.ensure_user("eva", "Eva Novak", "").unwrap();
-        ensure(&state);
+        ensure_from(&state, &url);
         let st = status(&state);
         assert_eq!(st.owner.as_deref(), Some("eva"));
         assert!(st.assigned);
@@ -378,11 +393,10 @@ mod tests {
             Some(src.to_string_lossy().as_ref())
         );
 
-        ensure(&state);
+        ensure_from(&state, &url);
         assert_eq!(status(&state).owner.as_deref(), Some("eva"));
         assert_eq!(state.store.repos_of(user.id).unwrap().len(), 1);
 
-        unsafe { std::env::remove_var("LOSOS_GIT_SEED_URL") };
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -392,23 +406,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = source_repo(&dir);
-        unsafe { std::env::set_var("LOSOS_GIT_SEED_URL", src.to_string_lossy().as_ref()) };
+        let url = src.to_string_lossy().into_owned();
         let state = box_at(&dir.join("box"));
         state.store.ensure_user("matus", "Matus", "").unwrap();
-        ensure(&state);
+        ensure_from(&state, &url);
         let st = status(&state);
         assert_eq!(st.owner.as_deref(), Some("matus"));
         assert!(st.assigned && st.cloned);
         assert_eq!(st.sync, "ready");
         assert!(cloned(&state.config.repo_path("matus", "losos")));
-        unsafe { std::env::remove_var("LOSOS_GIT_SEED_URL") };
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_remote_person_is_not_the_owner() {
         let s = Store::in_memory().unwrap();
-        s.ensure_remote_user("@eva:kitchenbox.local", "Eva").unwrap();
+        s.ensure_remote_user("@eva:kitchenbox.local", "Eva")
+            .unwrap();
         assert!(s.first_local_user().unwrap().is_none());
         s.ensure_user("jana", "Jana", "").unwrap();
         assert_eq!(s.first_local_user().unwrap().unwrap().login, "jana");
