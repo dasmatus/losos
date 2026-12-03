@@ -119,6 +119,8 @@ ktorom súbor je. Písanie je spoločné ako v každom textovom súbore LosOS
 Cloud: všetci v súbore píšu naraz a box uloží text chvíľu po tom, ako
 písanie prestane.
 
+![Editor Markdownu s otvorenou poznámkou Garden notes: hore panel formátovania, vľavo napísaný text v Markdowne a vpravo tá istá poznámka tak, ako sa bude čítať, nad nimi tlačidlá Písať, Oboje a Čítať.](@site/docs/img/office-markdown-sk.png)
+
 Prezentácia je súbor Markdown s `slides: true` vo vlastnostiach. Každý
 riadok `---` začína novú snímku. Každá snímka má rovnaké rozloženie: text v
 strede, vycentrovaný, a obrázky vpravo. Snímky sú vypísané vľavo a snímka,
@@ -126,6 +128,8 @@ v ktorej je kurzor, sa vpravo ukazuje tak, ako bude vyzerať. **Prezentovať**
 ju prehrá na celú obrazovku; šípky, medzerník a Page Down ňou posúvajú a
 Escape ju ukončí. Tlačidlo PDF vytlačí dokument ako strany a prezentáciu po
 jednej snímke na stranu.
+
+![Prezentácia Garden plan so štyrmi snímkami v zozname vľavo, Markdownom snímok v strede, štvrtou snímkou Thanks vpravo tak, ako bude vyzerať, a tlačidlom Prezentovať hore.](@site/docs/img/office-slides-sk.png)
 
 ## Čo zostáva súkromné \{#what-stays-private}
 

@@ -128,6 +128,8 @@ Obsidian-Vault, in dem die Datei liegt. Geschrieben wird gemeinsam wie in
 jeder Textdatei von LosOS Cloud: alle in der Datei tippen zusammen, und die
 Box speichert kurz nachdem das Tippen aufhört.
 
+![Der Markdown-Editor mit der geöffneten Notiz Garden notes: oben die Formatierungsleiste, links der Markdown-Text, rechts dieselbe Notiz so dargestellt, wie sie gelesen wird, darüber die Schaltflächen Schreiben, Beides und Lesen.](@site/docs/img/office-markdown-de.png)
+
 Eine Präsentation ist eine Markdown-Datei mit `slides: true` in den
 Eigenschaften. Jede Zeile `---` beginnt eine neue Folie. Jede Folie ist
 gleich aufgebaut: der Text in der Mitte, zentriert, und die Bilder rechts.
@@ -136,6 +138,8 @@ der Cursor steht, so wie sie aussehen wird. **Präsentieren** spielt sie im
 Vollbild ab; die Pfeiltasten, die Leertaste und Bild ab gehen weiter, Escape
 beendet sie. Der PDF-Knopf druckt ein Dokument als Seiten und eine
 Präsentation mit einer Folie pro Seite.
+
+![Eine Präsentation namens Garden plan mit vier Folien in der Liste links, dem Markdown der Folien in der Mitte, der vierten Folie Thanks rechts so, wie sie aussehen wird, und einer Schaltfläche Präsentieren oben.](@site/docs/img/office-slides-de.png)
 
 ## Was privat bleibt \{#what-stays-private}
 
