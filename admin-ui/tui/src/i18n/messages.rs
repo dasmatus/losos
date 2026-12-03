@@ -2116,5 +2116,34 @@ messages! {
         en: "A value cannot contain a line break or other control character.",
         sk: "Hodnota nesmie obsahovať zalomenie riadka ani iný riadiaci znak.",
         de: "Ein Wert darf keinen Zeilenumbruch und kein anderes Steuerzeichen enthalten.",
+    "tui.app.confirmCertificate" => {
+        en: "{url} shows its own certificate. Compare its fingerprint with the one on the box's web UI, then confirm it to sign in.",
+        sk: "{url} ukazuje vlastný certifikát. Porovnajte jeho odtlačok s tým vo webovom rozhraní zariadenia a potvrďte ho, aby ste sa prihlásili.",
+        de: "{url} zeigt ein eigenes Zertifikat. Vergleiche seinen Fingerabdruck mit dem in der Weboberfläche der Box und bestätige ihn, um dich anzumelden.",
+    },
+    "tui.app.noSignIn" => {
+        en: "No sign-in to {url} is waiting. Start it again.",
+        sk: "Na {url} nečaká žiadne prihlásenie. Začnite ho znova.",
+        de: "Für {url} wartet keine Anmeldung. Starte sie neu.",
+    },
+    "tui.app.badPath" => {
+        en: "{path} is not a path on the box. It has to start with one / and hold no spaces.",
+        sk: "{path} nie je cesta na zariadení. Musí začínať jedným / a nesmie obsahovať medzery.",
+        de: "{path} ist kein Pfad auf der Box. Er muss mit genau einem / beginnen und darf keine Leerzeichen enthalten.",
+    },
+    "tui.app.badMethod" => {
+        en: "{method} is not a request the box answers.",
+        sk: "{method} nie je požiadavka, na ktorú zariadenie odpovedá.",
+        de: "{method} ist keine Anfrage, auf die die Box antwortet.",
+    },
+    "tui.app.badUrl" => {
+        en: "That is not a box address: {detail}",
+        sk: "To nie je adresa zariadenia: {detail}",
+        de: "Das ist keine Adresse einer Box: {detail}",
+    },
+    "tui.app.loginFailed" => {
+        en: "LosOS Login did not sign you in: {detail}",
+        sk: "LosOS Login vás neprihlásil: {detail}",
+        de: "LosOS Login hat dich nicht angemeldet: {detail}",
     },
 }

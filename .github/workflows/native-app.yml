@@ -1,0 +1,142 @@
+name: native-app
+
+# The LosOS app (admin-ui/app/src-tauri + src/native): the Tauri 2 shell
+# over the terminal client's losos::app API, with the Bun-bundled TSX
+# embedded in one executable per desktop platform.
+#
+# Its own workflow, off ci.yml's lanes: it links WebKitGTK / WebKit /
+# WebView2, which the nix devenv and the clippy lane do not carry, and it
+# needs a macOS and a Windows runner besides. A pull request runs it only
+# when the app, the losos crate it calls or this file changes.
+#
+# What each platform produces (PLAN: "single-file executables"):
+#   linux    losos-app, one binary with the frontend inside; it links the
+#            system's WebKitGTK 4.1 at run time
+#   windows  losos-app.exe, one portable executable (WebView2 ships with
+#            Windows 10 and 11)
+#   macos    LosOS.app in a .dmg: the native title bar, vibrancy and, later,
+#            the Keychain want a bundle, so the .dmg is the one file
+# iOS and Android (Tauri 2 mobile) are the next stage; they install as an
+# .ipa or .apk, which are app bundles by design.
+
+on:
+  pull_request:
+    paths:
+      - "admin-ui/app/src-tauri/**"
+      - "admin-ui/app/src/native/**"
+      - "admin-ui/app/src/components/ui/opaline/**"
+      - "admin-ui/app/src/i18n/native.ts"
+      - "admin-ui/app/native.html"
+      - "admin-ui/app/scripts/build-native.ts"
+      - "admin-ui/app/tests/native.browser.ts"
+      - "admin-ui/tui/src/**"
+      - "admin-ui/tui/Cargo.*"
+      - "backend/access/**"
+      - ".github/workflows/native-app.yml"
+  push:
+    branches: [main]
+    paths:
+      - "admin-ui/app/src-tauri/**"
+      - "admin-ui/app/src/native/**"
+      - "admin-ui/tui/src/**"
+      - ".github/workflows/native-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: "LosOS app: ${{ matrix.platform }}"
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: windows
+            runner: windows-latest
+          - platform: macos
+            runner: macos-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      MANIFEST: admin-ui/app/src-tauri/Cargo.toml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: admin-ui/app/package.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: WebKitGTK and the libraries Tauri links on Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev patchelf
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            admin-ui/app/src-tauri/target
+          key: native-app-${{ matrix.platform }}-${{ hashFiles('admin-ui/app/src-tauri/Cargo.lock') }}
+          restore-keys: native-app-${{ matrix.platform }}-
+      - name: the frontend (scripts/build-native.ts -> dist-native/)
+        working-directory: admin-ui/app
+        run: |
+          bun install --frozen-lockfile
+          bun scripts/build-native.ts
+      - name: the frontend in Chromium, under the app's CSP (tests/native.browser.ts)
+        if: matrix.platform == 'linux'
+        working-directory: admin-ui/app
+        run: |
+          bunx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/shots"
+          LOSOS_SHOTS="$RUNNER_TEMP/shots" bun tests/native.browser.ts
+      - name: rustfmt
+        run: cargo fmt --manifest-path "$MANIFEST" -- --check
+      - name: clippy
+        run: cargo clippy --manifest-path "$MANIFEST" --locked --all-targets -- -D warnings
+      - name: tests
+        run: cargo test --manifest-path "$MANIFEST" --locked
+      - name: the single-file executable
+        if: matrix.platform != 'macos'
+        run: cargo build --manifest-path "$MANIFEST" --locked --release --features tauri/custom-protocol
+      - name: the .app and its .dmg
+        if: matrix.platform == 'macos'
+        # From admin-ui/app, so tauri.conf.json's beforeBuildCommand
+        # (bun scripts/build-native.ts) runs where it is written for.
+        working-directory: admin-ui/app
+        run: bunx @tauri-apps/cli@2.13.0 build --bundles app,dmg -- --locked
+      - name: stage the artefact
+        run: |
+          set -euo pipefail
+          mkdir out
+          case "${{ matrix.platform }}" in
+            linux) cp admin-ui/app/src-tauri/target/release/losos-app out/ ;;
+            windows) cp admin-ui/app/src-tauri/target/release/losos-app.exe out/ ;;
+            macos) cp admin-ui/app/src-tauri/target/release/bundle/dmg/*.dmg out/ ;;
+          esac
+          ls -la out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-${{ matrix.platform }}
+          path: out
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: matrix.platform == 'linux'
+        with:
+          name: losos-app-screens
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
