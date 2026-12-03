@@ -1,8 +1,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "../paths";
-import { KeylineIcon } from "@/lib/icon";
-
+import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
@@ -44,6 +42,7 @@ import {
 import { canHandTo, contactHref } from "@/lib/intents";
 import { issueHandOvers, issueLink, PinButton } from "./pin";
 import { useIssueKeys, useNameOf, useTracker } from "./store";
+import { KeylineIcon } from "@/lib/icon";
 import { ArrowLeft, Bell, BellOff, Calendar, CircleUser, Copy, Delete, GitCommitHorizontal, GitPullRequest, Link as LinkIcon, Mail, Message, MoreHorizontal, Pen, WandSparkles } from "@keyline-icons/react";
 
 /* The open issue: its title and description, everything one can set on it
@@ -540,20 +539,19 @@ function MentionBox({
   rows?: number;
   autoFocus?: boolean;
 }) {
-  const area = React.useRef<HTMLTextAreaElement>(null);
+  const area = React.useRef<MentionFieldHandle>(null);
   const mentions = useMentions(area, onChange);
   return (
     <>
-      <Textarea
+      <MentionField
         ref={area}
         value={value}
         rows={rows}
         autoFocus={autoFocus}
         placeholder={placeholder}
         aria-label={label}
-        aria-autocomplete="list"
-        onChange={(e) => {
-          onChange(e.target.value);
+        onChange={(next) => {
+          onChange(next);
           mentions.sync();
         }}
         onSelect={mentions.sync}

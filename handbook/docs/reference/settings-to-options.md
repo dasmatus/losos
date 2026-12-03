@@ -7,9 +7,19 @@ sidebar_position: 3
 
 Every field on the settings panes writes one option in the box's Nix
 description (`losos.*`). Use this table when you want something the panes
-do not offer. A maintainer sets these options in `modules/overrides.nix`,
-and [Administration](/in-depth/administration.md#settings) documents
-them in full.
+do not offer. Every option in it is on **Settings → Advanced**, which checks
+the value before Apply. From a terminal, the `losos` client changes the same
+options through the box, with the same checks:
+
+```sh
+losos options get cache.local.maxSize
+losos options set cache.local.maxSize 16g
+losos options unset cache.local.maxSize   # back to the default
+```
+
+Nobody edits a Nix file for any of this.
+[Administration](/in-depth/administration.md#settings) documents the
+options in full.
 
 ## On the panes
 
@@ -22,7 +32,7 @@ them in full.
 | Apps     | LosOS Git                   | `losos.git.enable`                                  | on                      |
 | Apps     | LosOS Cloud, days in the trash | `losos.cloud.trashDays` | 30 |
 | Apps     | LosOS Git, settings for everyone | `losos.git.site.*` | as LosOS Git ships |
-| Storage  | Use the reserve             | runs `losos-ctl grow`, and the reserve is `losos.storage.fillPercent` | 90 %  |
+| Storage  | Use the reserve             | grows the disk into the reserve, which is `losos.storage.fillPercent` | 90 %  |
 | Mesh     | Join the mesh               | `losos.cluster.enable`                              | off                     |
 | Mesh     | Share my spare time         | `losos.cluster.shareCompute`                        | off                     |
 | Mesh     | Hours                       | `losos.cluster.computeWindow.{start,end}`           | unset                   |

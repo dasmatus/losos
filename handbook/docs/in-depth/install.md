@@ -200,11 +200,8 @@ for demos and development only.
 ## Growing the disk
 
 The logical volume uses 90% of the volume group (`losos.storage.fillPercent`).
-To use the rest:
-
-```sh
-losos-ctl grow
-```
+To use the rest, press **Use the reserve** on **Settings → Storage**, in the
+web UI or in the `losos` terminal client.
 
 This runs `lvextend`, `cryptsetup resize` and `resize2fs`, in that order, with
 `/persist` mounted. `/persist` holds `/nix`, so it fills up over time.

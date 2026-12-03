@@ -1,7 +1,5 @@
 import * as React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { KeylineIcon } from "@/lib/icon";
-
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,26 +36,12 @@ import { isPinned, toggled } from "@/lib/pins";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "./rows";
 import { hasSiteSettings, SiteSettings } from "./site-settings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import type { SettingsForm } from "./use-settings-form";
 import { YourApps } from "@/apps/your-apps";
-import { useMe } from "@/lib/api";
-import { StoreMcpsSection } from "@/store/mcps-section";
-import { StoreServicesSection } from "@/store/services-section";
-import { StoreSkillsSection } from "@/store/skills-section";
-import { StoreSharingSection } from "@/store/sharing-section";
-import {
-  canSeeStoreSection,
-  STORE_MCPS_SECTION,
-  STORE_SERVICES_SECTION,
-  STORE_SHARING_SECTION,
-  STORE_SKILLS_SECTION,
-  STORE_SYSTEM_SCOPE,
-  STORE_USER_SCOPE,
-  storeCategoryOptions,
-} from "@/store/sections";
-import { StoreCategorySwitcher } from "@/store/category-switcher";
-import { Alert as AlertIcon, Info, Pin, PinOff, Search, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { StoreShelf } from "@/store/shelf";
+import { parseStoreView } from "@/store/views";
+import { KeylineIcon } from "@/lib/icon";
+import { Alert as AlertIcon, Info, Pin as PinIcon, PinOff, Search, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* The apps this box runs, and where to look for more.
  *
@@ -71,13 +55,10 @@ import { Alert as AlertIcon, Info, Pin, PinOff, Search, SquareArrowOutUpRight } 
 
 export function AppsPane({ form }: { form: SettingsForm }) {
   const t = useT();
-  const me = useMe();
-  /* Which store scope/category the switcher shows; sections below are
-   * gated independently by canSeeStoreSection. */
-  const [category, setCategory] = React.useState<string>(STORE_USER_SCOPE);
-
   const disabled = form.locked || !form.ready;
   const location = useLocation();
+  const [params] = useSearchParams();
+  const view = parseStoreView(params.get("view"));
   const showCloud = hasSiteSettings(form, "cloud");
   const showGit = hasSiteSettings(form, "git");
   /* A link from the Advanced pane names the fold to open: /apps#git. */
@@ -116,60 +97,16 @@ export function AppsPane({ form }: { form: SettingsForm }) {
         </Accordion>
       )}
 
-      <YourApps active={!form.locked} disabled={form.locked} />
-
-      {/* The app store, beside the widget builder and the box-wide apps.
-          User scope for everyone who can open this pane; the system-scope
-          section needs an administrator. The same locks apply:
-          form.locked / form.ready still decide what inside is disabled. */}
-      <Tabs value={category} onValueChange={setCategory}>
-        <StoreCategorySwitcher
-          value={category}
-          me={me}
-          disabled={disabled}
-          categories={storeCategoryOptions(me)}
-        />
-
-        <TabsContent value={STORE_USER_SCOPE}>
-          {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
-            <StoreMcpsSection active={!form.locked} disabled={disabled} />
-          )}
-          {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
-            <StoreSkillsSection active={!form.locked} disabled={disabled} />
-          )}
-          {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
-            <StoreSharingSection active={!form.locked} disabled={disabled} />
-          )}
-        </TabsContent>
-
-        {canSeeStoreSection(STORE_MCPS_SECTION, me) && (
-          <TabsContent value={STORE_MCPS_SECTION.id}>
-            <StoreMcpsSection active={!form.locked} disabled={disabled} />
-          </TabsContent>
-        )}
-        {canSeeStoreSection(STORE_SERVICES_SECTION, me) && (
-          <>
-            <TabsContent value={STORE_SYSTEM_SCOPE}>
-              <StoreServicesSection active={!form.locked} disabled={disabled} />
-            </TabsContent>
-            <TabsContent value={STORE_SERVICES_SECTION.id}>
-              <StoreServicesSection active={!form.locked} disabled={disabled} />
-            </TabsContent>
-          </>
-        )}
-        {canSeeStoreSection(STORE_SKILLS_SECTION, me) && (
-          <TabsContent value={STORE_SKILLS_SECTION.id}>
-            <StoreSkillsSection active={!form.locked} disabled={disabled} />
-          </TabsContent>
-        )}
-        {canSeeStoreSection(STORE_SHARING_SECTION, me) && (
-          <TabsContent value={STORE_SHARING_SECTION.id}>
-            <StoreSharingSection active={!form.locked} disabled={disabled} />
-          </TabsContent>
-        )}
-      </Tabs>
-
-      <BoxApps active={!form.locked} disabled={disabled} />
+      {/* Compact store first: categories live in the sidebar, so this pane
+          is a short shelf rather than a stacked catalogue. Your apps and
+          the helm search stay below, after the things people came here for. */}
+      <StoreShelf active={!form.locked} disabled={disabled} />
+      {view === "all" && (
+        <>
+          <YourApps active={!form.locked} disabled={form.locked} />
+          <BoxApps active={!form.locked} disabled={disabled} />
+        </>
+      )}
     </>
   );
 }
@@ -634,7 +571,7 @@ function InstalledPin({ release }: { release: string }) {
       onClick={() => void save(toggled(state.pins, pin))}
       className={cn("gap-1.5", pinned && "text-accent")}
     >
-      <KeylineIcon icon={pinned ? PinOff : Pin} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <KeylineIcon icon={pinned ? PinOff : PinIcon} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       {t(pinned ? "pins.unpinShort" : "pins.pinShort")}
     </Button>
   );

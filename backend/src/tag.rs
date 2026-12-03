@@ -104,6 +104,16 @@ pub const BUILTIN_NAME: &str = "LosOS Tag";
 pub const BUILTIN_HANDLE: &str = "losos";
 /// The `@tag-` prefix of every assistant's Matrix localpart.
 pub const TAG_PREFIX: &str = "tag-";
+
+/// Matrix localpart (`tag-<slug>`) for an assistant slug or an already
+/// prefixed id. Join, typing and replies must all use this same user.
+pub fn matrix_localpart(assistant: &str) -> String {
+    if assistant.starts_with(TAG_PREFIX) {
+        assistant.to_string()
+    } else {
+        format!("{TAG_PREFIX}{assistant}")
+    }
+}
 /// The clearance a reader has when nothing says otherwise: everything on
 /// the box, nothing held back. LosOS Tag reads; it is never a publisher.
 pub const DEFAULT_CLEARANCE: Visibility = Visibility::Internal;
@@ -1332,6 +1342,12 @@ mod tests {
     }
 
     static TAGS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    #[test]
+    fn matrix_localpart_keeps_the_tag_prefix() {
+        assert_eq!(super::matrix_localpart("losos-tag"), "tag-losos-tag");
+        assert_eq!(super::matrix_localpart("tag-losos-tag"), "tag-losos-tag");
+    }
 
     #[test]
     fn a_fresh_state_carries_the_builtin_and_the_seeds() {

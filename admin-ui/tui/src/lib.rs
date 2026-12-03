@@ -22,6 +22,8 @@ pub mod i18n;
 pub mod keychain;
 pub mod logging;
 pub mod oidc;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod options_cli;
 pub mod problem;
 pub mod prompt;
 pub mod theme;

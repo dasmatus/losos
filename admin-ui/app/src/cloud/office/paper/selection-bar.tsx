@@ -128,7 +128,7 @@ export function SelectionBar({
         suggest: async (q, signal) => {
           const list = await searchMentions(q, signal);
           picked.current = new Map(list.map((m) => [m.id, m]));
-          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.dir ? Folder : File }));
+          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.kind === "file" && m.dir ? Folder : File }));
         },
         onSubmit: (_value, choice) => {
           const m = choice === undefined ? undefined : picked.current.get(choice.id);

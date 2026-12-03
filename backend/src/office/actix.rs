@@ -109,7 +109,7 @@ pub async fn open_answer(person: Person, file_id: String, sessions: Arc<Sessions
             tracing::warn!(error = %e, "office open failed");
             HttpResponse::InternalServerError().json(serde_json::json!({ "error": "store" }))
         }
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 
@@ -158,7 +158,7 @@ async fn prepare_handler(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => crate::cloud::office::create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 
@@ -206,7 +206,7 @@ async fn create_handler(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => crate::cloud::office::create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 
@@ -267,6 +267,6 @@ async fn files_handler(
             tracing::warn!(error = %e, "office list failed");
             HttpResponse::InternalServerError().json(serde_json::json!({ "error": "store" }))
         }
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }

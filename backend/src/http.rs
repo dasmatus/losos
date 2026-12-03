@@ -231,6 +231,12 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
     }
     // Store requests the caller can fix, and ids/tokens that are not here.
     if let Some(why) = e
+        .downcast_ref::<crate::store::Forbidden>()
+        .map(ToString::to_string)
+    {
+        return err(StatusCode::FORBIDDEN, &why);
+    }
+    if let Some(why) = e
         .downcast_ref::<crate::store::Invalid>()
         .map(ToString::to_string)
     {
@@ -3692,7 +3698,7 @@ impl TagPost {
             .find(|a| a.slug == slug)
             .map(|a| a.display.clone())
             .unwrap_or_else(|| slug.to_string());
-        (slug.to_string(), display)
+        (crate::tag::matrix_localpart(slug), display)
     }
 
     fn line(&self, assistant: &str, step: &str) -> String {
@@ -5454,8 +5460,18 @@ async fn post_tag_assistant(
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an assistant: {e}")),
         };
-        match api.tag.put_assistant(&person, admin, next) {
-            Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
+        match api.tag.put_assistant(&person, admin, next.clone()) {
+            Ok(()) => {
+                let localpart = crate::tag::matrix_localpart(&next.slug);
+                if let Err(e) = api.chat.ensure_agent(&localpart, &next.display) {
+                    tracing::warn!(
+                        error = %e,
+                        slug = %next.slug,
+                        "could not mint the assistant's Matrix user"
+                    );
+                }
+                HttpResponse::Ok().json(serde_json::json!({ "ok": true }))
+            }
             Err(e) => err(StatusCode::BAD_REQUEST, &e),
         }
     })
@@ -8166,23 +8182,33 @@ async fn post_store_install(
     })
 }
 
-/// `DELETE /api/store/installed/{id}`.
+/// `DELETE /api/store/installed/{id}`. Removing a service is a whole-box
+/// change, so it needs an administrator even though the route is signed-in.
 async fn delete_store_installed(
     api: web::Data<Api>,
     req: HttpRequest,
     id: web::Path<String>,
 ) -> HttpResponse {
-    guarded(&api, &req, "/api/store/installed/{id}", true, || {
-        run(&api, |b| store_value(crate::store::cmd_remove(b, &id)))
+    guarded_as(&api, &req, "/api/store/installed/{id}", true, |who| {
+        let admin = who.is_admin();
+        run(&api, |b| {
+            store_value(crate::store::cmd_remove(b, &id, admin))
+        })
     })
 }
 
-/// `POST /api/store/share`.
+/// `POST /api/store/share`. A share is recorded on the box, so it needs
+/// an administrator (the route is `admin` in sections.json).
 async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/store/share", true, || {
+    guarded_as(&api, &req, "/api/store/share", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::store::ShareRequest::parse(&doc) {
-            Ok(request) => run(&api, |b| store_value(crate::store::cmd_share(b, &request))),
+            Ok(request) => {
+                let admin = who.is_admin();
+                run(&api, |b| {
+                    store_value(crate::store::cmd_share(b, &request, admin))
+                })
+            }
             Err(e) => error_response(e.into()),
         }
     })
@@ -8206,14 +8232,18 @@ async fn get_store_shares(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
     })
 }
 
-/// `DELETE /api/store/share/{token}`.
+/// `DELETE /api/store/share/{token}`. Revoking a share is the same
+/// box-wide change as making one.
 async fn delete_store_share(
     api: web::Data<Api>,
     req: HttpRequest,
     token: web::Path<String>,
 ) -> HttpResponse {
-    guarded(&api, &req, "/api/store/share/{token}", true, || {
-        run(&api, |b| store_value(crate::store::remove_share(b, &token)))
+    guarded_as(&api, &req, "/api/store/share/{token}", true, |who| {
+        let admin = who.is_admin();
+        run(&api, |b| {
+            store_value(crate::store::remove_share(b, &token, admin))
+        })
     })
 }
 

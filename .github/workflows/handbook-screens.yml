@@ -198,6 +198,20 @@ jobs:
           fi
           # Fork PRs / protected refs may refuse pushes; degrade gracefully.
           git fetch origin "$PR_HEAD_REF" || true
+          # A GITHUB_TOKEN push is authored by github-actions[bot]. GitHub
+          # then records the required `ci` / `result` workflow as
+          # action_required with no jobs, so auto-merge stays BLOCKED and a
+          # retrigger commit is needed. If that retrigger is itself followed
+          # by another bot push, the loop never ends. Skip the branch push
+          # when HEAD is already the retrigger; artifacts and the PR comment
+          # still land.
+          HEAD_MSG=$(git log -1 --format=%s "origin/$PR_HEAD_REF" 2>/dev/null || true)
+          if [[ "${HEAD_MSG:-}" == "ci: retrigger"* ]]; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            echo "head_sha=$(git rev-parse "origin/$PR_HEAD_REF")" >> "$GITHUB_OUTPUT"
+            echo "Skipping screenshot push: HEAD is a CI retrigger (GITHUB_TOKEN pushes cannot start required checks)"
+            exit 0
+          fi
           git checkout -B "$PR_HEAD_REF" "origin/$PR_HEAD_REF" 2>/dev/null || git checkout "$PR_HEAD_REF"
           mkdir -p "handbook/docs/img/$PLATFORM"
           cp /tmp/handbook-screens/"$PLATFORM"/*.png "handbook/docs/img/$PLATFORM"/

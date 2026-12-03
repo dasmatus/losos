@@ -1,7 +1,5 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { KeylineIcon } from "@/lib/icon";
-
 import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { contextMenu } from "@/lib/context-menu";
 import { Dialog } from "@/components/ui/dialog";
@@ -9,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { getPinsState, getServerPinsState, subscribePins, viewPin } from "@/lib/pins";
+import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
@@ -29,11 +28,12 @@ import {
   useRemote,
   type Remote,
 } from "./sources";
-import { routeIn, useSiteBase } from "@/lib/site";
+import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
-import { CircleCheck, Code, File, FileSearch, FileSpreadsheet, Folder, Message, Package, Search } from "@keyline-icons/react";
+import { KeylineIcon } from "@/lib/icon";
+import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
  * in LosOS Cloud, a repository in LosOS Git, one of the owner's pins or an
@@ -224,7 +224,7 @@ function PaletteBody({ initial }: { initial: string }) {
       group: "files",
       title: file.name,
       detail: parentOf(file.path),
-      icon: file.folder ? Folder : File,
+      icon: fileTypeIcon(file.name, file.folder),
       target: { kind: "href", href: fileHref(file) },
       pin: { kind: "file", id: file.id, path: file.path, folder: file.folder },
     })),
@@ -561,10 +561,11 @@ function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavi
       }
       // `/git` is folded into this document (lib/site.tsx routeIn): a
       // LosOS Git address navigates in-app; anything else still loads.
-      const route = routeIn(base, target.href);
+      const { path, search, hash } = hrefParts(target.href);
+      const route = routeIn(base, path);
       if (route === null) window.location.assign(target.href);
-      else if (base === "" && route === target.href && !isGitAddress(route)) window.location.assign(target.href);
-      else navigate(route);
+      else if (base === "" && route === path && !isGitAddress(path)) window.location.assign(target.href);
+      else navigate({ pathname: route, search, hash });
       return;
     }
     case "run":

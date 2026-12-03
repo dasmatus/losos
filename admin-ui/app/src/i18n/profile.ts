@@ -21,6 +21,31 @@ export default defineMessages({
   "profile.choose": { en: "Choose…", sk: "Vybrať…", de: "Auswählen…" },
   "profile.replace": { en: "Replace…", sk: "Nahradiť…", de: "Ersetzen…" },
   "profile.remove": { en: "Remove", sk: "Odstrániť", de: "Entfernen" },
+  "profile.fromCloud": {
+    en: "Choose from LosOS Cloud",
+    sk: "Vybrať z LosOS Cloud",
+    de: "Aus LosOS Cloud wählen",
+  },
+  "profile.fromCloud.tooLarge": {
+    en: "That photo is too large. Choose one under 32 MB.",
+    sk: "Tá fotka je príliš veľká. Vyberte jednu do 32 MB.",
+    de: "Dieses Foto ist zu groß. Wähle eines unter 32 MB.",
+  },
+  "profile.fromCloud.notImage": {
+    en: "That file is not a picture. Choose a PNG, JPEG, GIF or WebP.",
+    sk: "Tento súbor nie je obrázok. Vyberte PNG, JPEG, GIF alebo WebP.",
+    de: "Diese Datei ist kein Bild. Wähle ein PNG, JPEG, GIF oder WebP.",
+  },
+  "profile.fromCloud.forbidden": {
+    en: "You may not read that file in LosOS Cloud.",
+    sk: "Tento súbor v LosOS Cloud nemôžete čítať.",
+    de: "Du darfst diese Datei in LosOS Cloud nicht lesen.",
+  },
+  "profile.fromCloud.failed": {
+    en: "That photo could not be read from LosOS Cloud.",
+    sk: "Tú fotku sa z LosOS Cloud nepodarilo načítať.",
+    de: "Dieses Foto ließ sich nicht aus LosOS Cloud laden.",
+  },
 
   "profile.picture.title": { en: "Picture", sk: "Fotka", de: "Bild" },
   "profile.picture.detail": {
