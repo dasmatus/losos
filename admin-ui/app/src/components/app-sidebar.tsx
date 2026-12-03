@@ -87,8 +87,9 @@ import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, De
  *
  * A folded entry opens by itself when the page is on one of its
  * sub-entries. The magnifier at the top opens the command palette
- * (src/palette/), as Ctrl/Cmd+Shift+P does, which finds every entry here and
- * also the pins, apps, files in LosOS Cloud and repositories in LosOS Git.
+ * (src/palette/), as Ctrl/Cmd+Shift+P and Ctrl/Cmd+K do, which finds every
+ * entry here and also the pins, apps, files in LosOS Cloud and repositories
+ * in LosOS Git.
  *
  * On a wide screen the trigger (or Ctrl/Cmd+B) narrows the panel to a rail of
  * icons — the compact rail is the intended collapsed shape. Icons share one
