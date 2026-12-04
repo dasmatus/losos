@@ -207,7 +207,10 @@ impl Unsloth {
         let body = json!({ "model": self.model, "stream": false });
         match self.api("/api/pull", Some(&body), 3600) {
             Some(v) if v.get("error").is_none() => Ok(()),
-            Some(v) => Err(format!("the box could not fetch {}: {}", self.model, v["error"])),
+            Some(v) => Err(format!(
+                "the box could not fetch {}: {}",
+                self.model, v["error"]
+            )),
             None => Err(format!("the box could not fetch {}", self.model)),
         }
     }
@@ -411,7 +414,10 @@ const LEGACY_MODELS: &[(&str, &str)] = &[
     ("unsloth/Qwen3.5-0.8B-GGUF", "qwen3.5:0.8b"),
     ("unsloth/Qwen3.5-2B-GGUF", "qwen3.5:2b"),
     ("unsloth/gemma-3-1b-it-GGUF", "gemma3:1b"),
-    ("unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF", "deepseek-r1:1.5b"),
+    (
+        "unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF",
+        "deepseek-r1:1.5b",
+    ),
     ("unsloth/Qwen3.5-4B-GGUF", "qwen3.5:4b"),
 ];
 
@@ -428,7 +434,13 @@ pub fn ollama_model(saved: &str) -> String {
 
 /// Whether two Ollama names are one model: `name` and `name:latest` are.
 fn same_model(a: &str, b: &str) -> bool {
-    let norm = |n: &str| if n.contains(':') { n.to_string() } else { format!("{n}:latest") };
+    let norm = |n: &str| {
+        if n.contains(':') {
+            n.to_string()
+        } else {
+            format!("{n}:latest")
+        }
+    };
     norm(a) == norm(b)
 }
 
@@ -629,8 +641,14 @@ mod tests {
     fn the_request_carries_only_what_the_model_has() {
         let messages = [json!({"role":"user","content":"hi"})];
         let tools = [json!({"type":"function"})];
-        let both = Capabilities { tools: true, thinking: true };
-        let none = Capabilities { tools: false, thinking: false };
+        let both = Capabilities {
+            tools: true,
+            thinking: true,
+        };
+        let none = Capabilities {
+            tools: false,
+            thinking: false,
+        };
         let full = request_body("m", &messages, &tools, true, both);
         assert_eq!(full["tool_choice"], "auto");
         assert_eq!(full["reasoning_effort"], "medium");
@@ -666,7 +684,9 @@ mod tests {
 
     /// A fake Ollama on loopback: answers each request from `routes`
     /// (path -> JSON) and records the paths it was asked.
-    fn fake_ollama(routes: Vec<(&'static str, String)>) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    fn fake_ollama(
+        routes: Vec<(&'static str, String)>,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -680,7 +700,10 @@ mod tests {
                 let head = String::from_utf8_lossy(&buf[..n]).to_string();
                 let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
                 log.lock().unwrap().push(path.clone());
-                let body = routes.iter().find(|(p, _)| *p == path).map_or("{}".to_string(), |(_, b)| b.clone());
+                let body = routes
+                    .iter()
+                    .find(|(p, _)| *p == path)
+                    .map_or("{}".to_string(), |(_, b)| b.clone());
                 let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             }
         });
@@ -700,8 +723,17 @@ mod tests {
         let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
         assert_eq!(missing.has_model(), Some(false));
         let said = std::cell::RefCell::new(Vec::new());
-        missing.ensure_model(&|s| said.borrow_mut().push(s.to_string())).unwrap();
-        assert_eq!(seen.lock().unwrap().iter().filter(|p| *p == "/api/pull").count(), 1);
+        missing
+            .ensure_model(&|s| said.borrow_mut().push(s.to_string()))
+            .unwrap();
+        assert_eq!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .filter(|p| *p == "/api/pull")
+                .count(),
+            1
+        );
         assert_eq!(said.borrow().len(), 1);
     }
 
@@ -709,9 +741,15 @@ mod tests {
     fn a_refused_pull_is_the_asks_error() {
         let (base, _) = fake_ollama(vec![
             ("/api/tags", r#"{"models":[]}"#.into()),
-            ("/api/pull", r#"{"error":"pull model manifest: file does not exist"}"#.into()),
+            (
+                "/api/pull",
+                r#"{"error":"pull model manifest: file does not exist"}"#.into(),
+            ),
         ]);
-        let err = Unsloth::new(&base, "nope:1b").unwrap().ensure_model(&|_| {}).unwrap_err();
+        let err = Unsloth::new(&base, "nope:1b")
+            .unwrap()
+            .ensure_model(&|_| {})
+            .unwrap_err();
         assert!(err.contains("nope:1b"), "{err}");
     }
 
@@ -722,9 +760,18 @@ mod tests {
             r#"{"capabilities":["completion","tools","thinking"]}"#.into(),
         )]);
         let u = Unsloth::new(&base, "qwen3.5:0.8b").unwrap();
-        assert_eq!(u.capabilities(), Capabilities { tools: true, thinking: true });
+        assert_eq!(
+            u.capabilities(),
+            Capabilities {
+                tools: true,
+                thinking: true
+            }
+        );
         assert!(u.supports_tools());
-        let (base, _) = fake_ollama(vec![("/api/show", r#"{"capabilities":["completion"]}"#.into())]);
+        let (base, _) = fake_ollama(vec![(
+            "/api/show",
+            r#"{"capabilities":["completion"]}"#.into(),
+        )]);
         let u = Unsloth::new(&base, "gemma3:1b").unwrap();
         assert!(!u.supports_tools());
     }
