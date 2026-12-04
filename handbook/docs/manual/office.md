@@ -126,7 +126,7 @@ the right as it will look. **Present** plays it full screen; the arrow
 keys, Space and Page Down move through it and Escape ends it. The PDF
 button prints a document as pages, or a presentation one slide a page.
 
-## Packed documents {#packed-documents}
+## Packed documents \{#packed-documents}
 
 A document, a presentation or a template can also be kept as **one packed
 file**: `.paperx`, `.slidesx` or `.tmpltx`. It is the same document as the
