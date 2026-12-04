@@ -687,7 +687,10 @@ mod tests {
         // This line assigns gpu.enable; it merely *mentions* hostName.
         let s = parse_settings("{\n  losos.gpu.enable = true; # see losos.hostName\n}\n");
         assert_eq!(s.host_name, Settings::default().host_name);
-        assert!(s.gpu_enable, "the line assigns true and must be read as such");
+        assert!(
+            s.gpu_enable,
+            "the line assigns true and must be read as such"
+        );
     }
 
     #[test]

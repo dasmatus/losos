@@ -1771,7 +1771,9 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         );
         // No hostName line at all is the stock name too.
         assert_eq!(
-            check_mesh(&body("  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n")),
+            check_mesh(&body(
+                "  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+            )),
             Err(MeshNotReady::StockName)
         );
         assert_eq!(
