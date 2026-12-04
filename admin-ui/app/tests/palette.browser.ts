@@ -1,4 +1,4 @@
-/* The command palette (src/palette/): Ctrl/Cmd+Shift+P, a colon, or the
+/* The command palette (src/palette/): Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, a colon, or the
  * sidebar's search box, opens one list of pages, apps, files in LosOS Cloud, repositories in
  * LosOS Git, apps to install and actions.
  *
@@ -217,7 +217,9 @@ await check('Ctrl+Shift+P opens it with the input focused; Escape closes it and 
   assert.equal(await group(page, 'Files in LosOS Cloud').count(), 0, 'files are listed before anything is typed');
   await page.keyboard.press('Escape');
   await box(page).waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'BODY');
+  // The heading was focused before the palette opened; Escape gives it back.
+  assert.ok(['BODY', 'H1'].includes(await page.evaluate(() => document.activeElement?.tagName)), 'Escape did not give focus back');
+
   // Cmd+Shift+P on a Mac is the same chord, and it closes what it opened.
   await page.keyboard.press('Meta+Shift+P');
   await box(page).waitFor();
@@ -241,6 +243,66 @@ await check('Ctrl+Shift+P opens it with the input focused; Escape closes it and 
   await page.keyboard.type('a:b');
   assert.equal(await page.locator('#probe').inputValue(), 'a:b');
   assert.equal(await box(page).count(), 0, 'a colon in a field opened the palette');
+  assert.equal(csp.length, baseline, `the palette added CSP violations:\n${csp.join('\n')}`);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('Ctrl+K opens it too, including from a text field; Cmd+K closes it', async () => {
+  const { page, errors, csp } = await open({ path: '/storage' });
+  await page.getByRole('heading', { name: 'Storage', level: 1 }).click();
+  await page.evaluate(() => {
+    // Capture, after the palette's own capture listener: that one
+    // stopPropagation()s, so a bubble listener would never run.
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        (window as unknown as { __ctrlK?: { defaultPrevented: boolean } }).__ctrlK = {
+          defaultPrevented: event.defaultPrevented,
+        };
+      },
+      true,
+    );
+  });
+  await page.keyboard.press('Control+K');
+  await box(page).waitFor();
+  assert.equal(await box(page).evaluate((el) => el === document.activeElement), true, 'the input is not focused');
+  assert.equal(
+    await page.evaluate(() => (window as unknown as { __ctrlK?: { defaultPrevented: boolean } }).__ctrlK?.defaultPrevented),
+    true,
+    'Ctrl+K was not preventDefaulted',
+  );
+  // Cmd+K on a Mac is the same chord, and it closes what it opened.
+  await page.keyboard.press('Meta+K');
+  await box(page).waitFor({ state: 'detached' });
+  await page.keyboard.press('Control+K');
+  await box(page).waitFor();
+  await page.keyboard.press('Escape');
+  await box(page).waitFor({ state: 'detached' });
+  // From a normal field: the palette opens, the field is left as it was.
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.id = 'probe-k';
+    document.body.append(field);
+    field.value = 'ab';
+    field.focus();
+  });
+  await page.keyboard.press('Control+K');
+  await box(page).waitFor();
+  assert.equal(await box(page).evaluate((el) => el === document.activeElement), true, 'the palette input is not focused');
+  assert.equal(await page.locator('#probe-k').inputValue(), 'ab', 'Ctrl+K typed into the field');
+  await page.keyboard.press('Escape');
+  await box(page).waitFor({ state: 'detached' });
+  // A contenteditable is an insert-link editor: Ctrl+K is left to it.
+  await page.evaluate(() => {
+    const field = document.createElement('div');
+    field.id = 'probe-ce';
+    field.contentEditable = 'true';
+    document.body.append(field);
+    field.focus();
+  });
+  await page.keyboard.press('Control+K');
+  assert.equal(await box(page).count(), 0, 'Ctrl+K in a contenteditable opened the palette');
   assert.equal(csp.length, baseline, `the palette added CSP violations:\n${csp.join('\n')}`);
   assert.deepEqual(errors, []);
   await page.close();

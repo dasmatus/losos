@@ -177,6 +177,11 @@ struct InstallArgs {
     /// needs the TPM2, a home server and the edge.
     #[arg(long = "tang-edge", value_name = "URL", num_args = 0..=1, default_missing_value = "", conflicts_with = "no_tpm")]
     tang_edge: Option<String>,
+    /// Install the box with no edge at all (losos.edgeless): no tunnel, no
+    /// mesh cluster, and boxes find each other by mDNS on their own network.
+    /// The edgeless medium passes it for you. Never with --tang-edge.
+    #[arg(long, conflicts_with = "tang_edge")]
+    edgeless: bool,
     /// Install for legacy BIOS (GRUB). Default: whatever firmware booted this
     /// medium.
     #[arg(long, conflicts_with = "uefi")]
@@ -701,6 +706,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         args.emit_target.clone(),
         gpg_keys,
     );
+    opts.edgeless = args.edgeless;
     if let Some(edge) = &args.tang_edge {
         if !opts.tpm {
             return install_failed(
