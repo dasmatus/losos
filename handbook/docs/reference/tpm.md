@@ -87,6 +87,20 @@ its own network to open the disk (next section). The
 [security model](security-model.md) lists this as a known limitation.
 :::
 
+## Choosing how the disk unlocks \{#choosing-at-install}
+
+The installer does not ask. It decides by itself, silently, before it
+erases anything: when the medium's edge answers `/health`, the disk key is
+sealed to the TPM2 and the edge's Tang key, unless the install is edgeless
+(`--edgeless`), which never uses an edge. Otherwise the key is sealed to the
+TPM2, or kept in the keyfile on the boot partition where no chip is visible.
+The choice is written to the install log only; there is no screen for it.
+
+To fix the way in advance, set `losos.installer.unlock` on the medium to
+`tpm`, `keyfile`, `tang` (with the server in `losos.installer.unlockTang`) or
+`tang-edge`, or type `--tpm`, `--no-tpm`, `--tang` or `--tang-edge` on the
+installer's command line. A flag typed there wins over the option.
+
 ## Opening the disk only at home
 
 A box can be set up so that the chip alone is not enough. Give the installer

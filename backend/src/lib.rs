@@ -61,6 +61,7 @@ pub mod http;
 pub mod ical;
 pub mod install_report;
 pub mod install_screen;
+pub mod install_unlock;
 pub mod installer;
 pub mod installer_io;
 pub mod io_backend;
