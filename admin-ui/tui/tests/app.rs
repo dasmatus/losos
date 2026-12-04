@@ -1,3 +1,7 @@
+// Gated: the app API is the desktop client, gated out on wasm32; the
+// wasm32 build compiles the rest of the suite (--all-targets) without it.
+#![cfg(not(target_arch = "wasm32"))]
+
 //! The API the LosOS app drives (losos::app): the same LosOS Login, pin
 //! and keychain as `losos login`, with every refusal a Problem and no
 //! prompt.
