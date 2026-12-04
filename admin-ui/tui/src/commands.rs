@@ -1547,15 +1547,14 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
         OptionsCommand::Set { name, value, yes } => {
             let view = session.get("/api/options")?;
             let settings = read_settings(&session)?;
-            let plan = options_cli::plan_set(&view, &settings, &name, &value)
-                .map_err(|r| r.problem())?;
+            let plan =
+                options_cli::plan_set(&view, &settings, &name, &value).map_err(|r| r.problem())?;
             apply_change(io, &session, plan, yes)?;
         }
         OptionsCommand::Unset { name, yes } => {
             let view = session.get("/api/options")?;
             let settings = read_settings(&session)?;
-            let plan = options_cli::plan_unset(&view, &settings, &name)
-                .map_err(|r| r.problem())?;
+            let plan = options_cli::plan_unset(&view, &settings, &name).map_err(|r| r.problem())?;
             apply_change(io, &session, plan, yes)?;
         }
     }
@@ -1569,7 +1568,10 @@ fn read_settings(
 ) -> Result<crate::tui::form::Settings> {
     let raw = session.get("/api/settings")?;
     serde_json::from_value(raw).map_err(|e| {
-        Problem::new("losos::settings", tr!("tui.options.badSettings", detail = e.to_string()))
+        Problem::new(
+            "losos::settings",
+            tr!("tui.options.badSettings", detail = e.to_string()),
+        )
     })
 }
 
@@ -1600,8 +1602,15 @@ fn apply_change(
             .help(tr!("tui.options.dangerNeedsYesHelp")));
         }
     }
-    let ack = session.post("/api/apply", serde_json::Value::String(change.new_body.clone()))?;
-    let job = ack.get("job").and_then(Value::as_str).unwrap_or("").to_string();
+    let ack = session.post(
+        "/api/apply",
+        serde_json::Value::String(change.new_body.clone()),
+    )?;
+    let job = ack
+        .get("job")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     io.line(tr!("tui.options.applied", job = job, name = &change.name));
     Ok(())
 }
