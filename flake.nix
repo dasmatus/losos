@@ -358,6 +358,26 @@
             )
           ];
         };
+        # Edgeless installer medium: `iso` whose autorun install runs with
+        # `--edgeless`, so the box it installs carries `losos.edgeless = true`
+        # in its install-target.nix and never needs an edge, to unlock or to
+        # run (modules/edgeless.nix, handbook/docs/in-depth/edgeless.md). The
+        # fallback for a mesh that must work before the edge does: boxes find
+        # each other by mDNS on their own network. The firmware menu and its
+        # 30 s stay; `--tang-edge` is refused (modules/installer.nix). A
+        # distinct label and file name, like `iso-edge`.
+        iso-edgeless = self.nixosConfigurations.iso.extendModules {
+          modules = [
+            (
+              { lib, ... }:
+              {
+                losos.installer.edgeless = true;
+                image.baseName = lib.mkForce "losos-installer-edgeless";
+                isoImage.volumeID = lib.mkForce "LOSOS_EDGELESS";
+              }
+            )
+          ];
+        };
         # autoprovision: the install medium over the network, for the machine
         # with no stick. The same module set as `iso` above, PXE/iPXE boot
         # shape (kernel + initrd + squashfs store) instead of an El Torito
@@ -597,6 +617,8 @@
             ./modules/log-reader.nix
             ./modules/defaults.nix
             ./modules/proxy.nix
+            # losos.edgeless: the box with no edge at all (install-edgeless below).
+            ./modules/edgeless.nix
             # The box on Tor and I2P (losos.hidden.*).
             ./modules/hidden-services.nix
           ]
@@ -622,6 +644,14 @@
           ++ onBox "install-target.nix";
         };
 
+      };
+
+      # The box with no edge (losos.edgeless, modules/edgeless.nix): what
+      # an `iso-edgeless` install becomes, and what `losos bfs --edge false`
+      # and the checks evaluate. On a box the rebuilds still go through
+      # `#install`; the switch rides in install-target.nix.
+      nixosConfigurations.install-edgeless = self.nixosConfigurations.install.extendModules {
+        modules = [ { losos.edgeless = true; } ];
       };
 
       # The master-proxy edge: Traefik (master), the QUIC tunnel server, and
@@ -991,6 +1021,32 @@
           inherit pkgs;
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
+        };
+        # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
+        # unlock or to run, and the stock box is untouched
+        # (nix/tests/edgeless-eval.nix).
+        losos-edgeless-eval = import ./nix/tests/edgeless-eval.nix {
+          inherit pkgs;
+          inherit (nixpkgs) lib;
+          edgeless = self.nixosConfigurations.install-edgeless.config;
+          stock = self.nixosConfigurations.install.config;
+          iso = self.nixosConfigurations.iso-edgeless.config;
+          stockIso = self.nixosConfigurations.iso.config;
+          edgeTang =
+            (self.nixosConfigurations.install-edgeless.extendModules {
+              modules = [
+                {
+                  losos.tpm.enable = nixpkgs.lib.mkForce true;
+                  losos.tpm.tang = [
+                    {
+                      url = "https://register.example/tang/box";
+                      thumbprint = "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk";
+                      edge = true;
+                    }
+                  ];
+                }
+              ];
+            }).config;
         };
         # Not a VM: evaluates the install configuration and asserts on the
         # merged option values, so `nix flake check --no-build` turns red the

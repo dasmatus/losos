@@ -210,6 +210,20 @@ pub fn render_target(
     s
 }
 
+/// Refused: an edgeless box would need the edge at every boot.
+pub const EDGELESS_TANG_EDGE: &str =
+    "--edgeless and --tang-edge contradict each other: an edgeless box cannot seal its disk to an edge";
+
+/// The target with `losos.edgeless = true;` as its last setting. A separate
+/// step rather than another [`render_target`] argument, so the file a stock
+/// medium writes stays byte for byte the one the installer VM test asserts.
+pub fn mark_edgeless(target: &str) -> String {
+    let body = target.strip_suffix("}\n").unwrap_or(target);
+    format!(
+        "{body}  # Installed from the edgeless medium (modules/edgeless.nix).\n  losos.edgeless = true;\n}}\n"
+    )
+}
+
 /// Why an armoured key cannot go into a Nix indented string, if it cannot.
 /// Armour is base64 and header lines, so neither ever appears in a real one.
 pub fn gpg_key_fault(armored: &str) -> Option<&'static str> {
@@ -376,6 +390,10 @@ pub struct Options {
     pub mirror: Option<String>,
     /// The name this provisioned box takes on the mirror.
     pub box_name: Option<String>,
+    /// Install the box with no edge (`--edgeless`, `losos.edgeless`,
+    /// modules/edgeless.nix): written into install-target.nix so every later
+    /// rebuild of `#install` keeps it. Never with an edge's Tang key.
+    pub edgeless: bool,
 }
 
 /// Where the installer leaves the report client ID for the installed box:
@@ -471,8 +489,16 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallActi
             return Err("provision cannot write a target file and stop; it installs the mesh's configuration".to_string());
         }
     }
+    if opts.edgeless && opts.tang.iter().any(|t| t.edge) {
+        return Err(EDGELESS_TANG_EDGE.to_string());
+    }
     let drives = resolve_drives(opts, devs)?;
     let target = render_target(&drives, opts.tpm, &opts.tang, opts.bios, &opts.gpg_keys);
+    let target = if opts.edgeless {
+        mark_edgeless(&target)
+    } else {
+        target
+    };
     let mut acts = vec![InstallAction::Log(format!(
         "losos-install: target drives: {}",
         drives.join(" ")
@@ -772,7 +798,59 @@ mod tests {
             provision_stage: None,
             mirror: None,
             box_name: None,
+            edgeless: false,
         }
+    }
+
+    #[test]
+    fn an_edgeless_install_writes_the_switch_and_a_stock_one_does_not() {
+        let stock = plan_install(&opts(), &targets()).unwrap();
+        let o = Options {
+            edgeless: true,
+            ..opts()
+        };
+        let edgeless = plan_install(&o, &targets()).unwrap();
+        let target = |acts: &[InstallAction]| {
+            acts.iter()
+                .find_map(|a| match a {
+                    InstallAction::WriteTarget(p, body) if p.ends_with("install-target.nix") => {
+                        Some(body.clone())
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!(!target(&stock).contains("edgeless"));
+        let t = target(&edgeless);
+        assert!(t.ends_with("  losos.edgeless = true;\n}\n"), "{t}");
+        assert_eq!(t.matches('{').count(), t.matches('}').count());
+    }
+
+    #[test]
+    fn mark_edgeless_keeps_the_rest_of_the_file() {
+        let t = render_target(&["/dev/vdb".into()], true, &[], false, &[]);
+        let m = mark_edgeless(&t);
+        assert!(m.starts_with(t.strip_suffix("}\n").unwrap()));
+        assert!(m.contains("  losos.tpm.enable = true;\n"));
+        assert!(m.ends_with("losos.edgeless = true;\n}\n"));
+    }
+
+    #[test]
+    fn an_edgeless_install_refuses_an_edge_tang_key() {
+        let o = Options {
+            edgeless: true,
+            tpm: true,
+            tang: vec![Tang {
+                url: "https://register.example/tang/box".into(),
+                thumbprint: "x3ZDsT7uAzTcJiJ9qZ7f0wJ8Kq0pEJ2O5b5b7l7XyZk".into(),
+                edge: true,
+            }],
+            ..opts()
+        };
+        assert_eq!(
+            plan_install(&o, &targets()).unwrap_err(),
+            EDGELESS_TANG_EDGE
+        );
     }
 
     #[test]

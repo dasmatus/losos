@@ -587,6 +587,27 @@ in
     # and the tunnel's services there. See docs/superpowers/specs/2026-08-17-master-proxy-design.md
     # and modules/proxy.nix. The edge side of the contract is losos.edge.*
     # (below). The on-box Nginx stays the slave proxy on :80.
+    # The fallback that needs no edge at all (modules/edgeless.nix,
+    # handbook/docs/in-depth/edgeless.md). Built as
+    # nixosConfigurations.install-edgeless and installed from the
+    # iso-edgeless medium, which writes it into install-target.nix.
+    edgeless = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Run this box with no edge of any kind: no tunnel, no registrar, no
+        mesh cluster, and no edge probing by lososd. Boxes still find and
+        talk to each other on their own network: each answers other boxes
+        at `<name>.local/mesh/v1/link` (mDNS), with its own key, so sharing
+        files and editing together across boxes keeps working
+        (losos.cloud.mesh.enable is on by default here). Settings that only
+        an edge can serve (losos.proxy.enable, losos.cluster.enable,
+        losos.sharingMyStorage, losos.sharingLocally,
+        losos.inference.lend.enable) are held off, and the disk key may not
+        be sealed to an edge's Tang server.
+      '';
+    };
+
     proxy.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -2843,6 +2864,18 @@ in
         module asserts it: the flavor is the autorun's default, nothing
         else's. Set on `nixosConfigurations.iso-edge` (flake.nix), built
         with `LOSOS_EDGE_URL` naming the medium's edge.
+      '';
+    };
+
+    installer.edgeless = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        The edgeless medium: the autorun install runs with `--edgeless`, so
+        the installed box carries `losos.edgeless = true` in its
+        install-target.nix and never needs an edge, to unlock or to run.
+        Cannot be combined with losos.installer.tangEdge, and the module
+        asserts it. Set on `nixosConfigurations.iso-edgeless` (flake.nix).
       '';
     };
 

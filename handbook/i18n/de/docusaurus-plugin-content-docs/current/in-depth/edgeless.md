@@ -1,0 +1,84 @@
+---
+title: LosOS ohne Edge
+sidebar_position: 4
+mdx:
+  format: md
+---
+
+# LosOS ohne Edge
+
+Eine edgelose Box betreibt LosOS ganz ohne Edge: kein Tunnel zu einer Edge,
+kein Edge-Registrar, kein Mesh-Cluster, dessen Server die Edge ist, und kein
+Tang-Server der Edge, der den Festplattenschlüssel hält. Sie ist die
+Rückfalllösung für ein Mesh, das funktionieren muss, bevor die Edge fertig
+ist. Alles, was die Box selbst erledigt, funktioniert weiter, und Boxen im
+selben Netz finden und erreichen einander weiterhin.
+
+## Was funktioniert und was nicht
+
+| | Edgelose Box |
+| --- | --- |
+| Eigene Dateien, Apps, LosOS Cloud, LosOS Git, Chat und Anrufe im LAN | funktioniert |
+| Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen im eigenen Netz | funktioniert, über `<name>.local` |
+| Entsperren der Festplatte beim Start | funktioniert: TPM2, TPM2 und ein eigener Tang-Server, oder die Schlüsseldatei |
+| Die Box über eine Edge im Internet veröffentlichen (der Tunnel) | nicht verfügbar |
+| Gemeinsamer Speicher und Rechenleistung im Mesh-Cluster (Longhorn, der Market) | nicht verfügbar: dessen Server ist die Edge |
+| Die Festplatte an einen Tang-Server der Edge binden (`--tang-edge`) | abgelehnt |
+
+## Wie Boxen einander ohne Edge finden
+
+Jede Box veröffentlicht ihren Namen, `<hostName>.local`, und den Dienst
+`_losos._tcp` per mDNS auf jeder ihrer Netzwerkschnittstellen. Auf einer
+edgelosen Box ist mDNS immer an, sodass eine Box im selben Netz immer über
+ihren Namen gefunden werden kann. Boxen erreichen einander unter
+`https://<name>.local/mesh/v1/link`. Jede Box hat einen eigenen Schlüssel:
+Beim ersten Gespräch merkt sich jede den Schlüssel der anderen und weist
+danach eine Box ab, die unter demselben Namen mit einem anderen Schlüssel
+kommt. Das ist dieselbe Verbindung, die LosOS Cloud mit einer Edge nutzt,
+also funktionieren Dateifreigabe und gemeinsames Bearbeiten genauso. Auf
+einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
+
+## Der Schalter
+
+Eine Option schaltet die Edge ab: `losos.edgeless`. Sie ist standardmäßig
+aus. Eingeschaltet hält sie alles ab, was nur eine Edge leisten kann, egal
+was die anderen Einstellungen sagen: `losos.proxy.enable`,
+`losos.cluster.enable`, `losos.cluster.shareCompute`,
+`losos.sharingMyStorage`, `losos.sharingLocally` und
+`losos.inference.lend.enable`. Eine Konfiguration, die die Festplatte an
+einen Tang-Server der Edge bindet, wird schon beim Auswerten abgelehnt,
+nicht erst beim ersten Start, der die Edge nicht erreicht.
+
+`lososd` erfährt es über `LOSOS_EDGELESS=1`. Es prüft dann keinen Registrar
+und sucht im Netz nach keiner Edge, `GET /api/edge` meldet
+`edgeless: true`, und das Einschalten einer Einstellung, die nur eine Edge
+leisten kann, wird mit einem Satz abgelehnt, der den Grund nennt.
+
+## Bauen
+
+Zwei Flake-Ausgaben:
+
+```console
+nix build .#nixosConfigurations.iso-edgeless.config.system.build.isoImage
+nix build .#nixosConfigurations.install-edgeless.config.system.build.toplevel
+```
+
+Die erste ist der edgelose Installationsstick mit der Bezeichnung
+`LOSOS_EDGELESS`. Seine Installation läuft mit `--edgeless`, sodass die
+installierte Box `losos.edgeless = true;` in
+`modules/install-target.nix` trägt und jeder spätere Neuaufbau der Box das
+behält. `--edgeless` kannst du `losos-install` auch selbst auf jedem
+Installationsstick mitgeben. Es lässt sich nicht mit `--tang-edge`
+kombinieren.
+
+Die zweite ist die Box selbst, um eine Konfiguration zu prüfen oder eine
+Demo zu bauen. Die Neuaufbauten auf einer Box laufen über `#install`;
+edgelos macht sie die Zeile in `install-target.nix`.
+
+## Prüfen
+
+`nix build .#checks.x86_64-linux.losos-edgeless-eval` wertet beide edgelosen
+Ausgaben aus und prüft, dass nichts eingeschaltet ist, was eine Edge
+leistet, dass die Verbindung zwischen Boxen und mDNS an sind, dass die
+normale Box unverändert ist und dass ein Tang-Schlüssel der Edge abgelehnt
+wird.
