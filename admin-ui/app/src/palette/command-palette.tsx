@@ -37,9 +37,11 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Searc
 
 /* The command palette: one box that finds a page, a setting, an app, a file
  * in LosOS Cloud, a repository in LosOS Git, one of the owner's pins or an
- * app to install, and opens it. Ctrl/Cmd+Shift+P opens it from anywhere on the page, a colon typed
- * outside a text field does too, and so does the search button at the top of
- * the sidebar.
+ * app to install, and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
+ * from anywhere on the page (Ctrl+K yields to a rich-text/code editor
+ * binding it for links, and on the LosOS Git issues tracker to its own
+ * Ctrl/Cmd+K palette; host.tsx), a colon typed outside a text field does
+ * too, and so does the search button at the top of the sidebar.
  *
  * Text inside files is its own group: LosOS Cloud's files through the box's
  * index, LosOS Git's default branches through `git grep`, cloud first.
