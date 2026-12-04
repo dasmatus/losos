@@ -3548,6 +3548,25 @@ fn df_persist(column: &str) -> anyhow::Result<u64> {
         .with_context(|| format!("no {column} in df output: {text:?}"))
 }
 
+/// Run a read-only tool and return its stdout, failing on a non-zero exit.
+fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
+    let out = std::process::Command::new(cmd)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .with_context(|| format!("running {cmd}"))?;
+    if !out.status.success() {
+        anyhow::bail!("{cmd} failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Whether `dev` is `device` or holds it somewhere below (a partition, or a
+/// mapping on one).
+fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
+    dev.path == device || dev.children.iter().any(|c| holds(c, device))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3810,23 +3829,4 @@ mod tests {
         assert_eq!(read_state(&p), s);
         std::fs::remove_file(&p).ok();
     }
-}
-
-/// Run a read-only tool and return its stdout, failing on a non-zero exit.
-fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
-    let out = std::process::Command::new(cmd)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .with_context(|| format!("running {cmd}"))?;
-    if !out.status.success() {
-        anyhow::bail!("{cmd} failed: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// Whether `dev` is `device` or holds it somewhere below (a partition, or a
-/// mapping on one).
-fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
-    dev.path == device || dev.children.iter().any(|c| holds(c, device))
 }
