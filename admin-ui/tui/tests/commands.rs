@@ -632,7 +632,11 @@ fn options_handler(applied: Arc<std::sync::Mutex<Vec<String>>>) -> Box<common::H
 fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
     let applied = Arc::new(std::sync::Mutex::new(Vec::new()));
     let me = owner();
-    let host = mock(false, me.key.armored_public(), options_handler(applied.clone()));
+    let host = mock(
+        false,
+        me.key.armored_public(),
+        options_handler(applied.clone()),
+    );
     let client = Client::new();
     let r = login_box(&client, &host.url);
     assert_eq!(r.code, 0, "{}", r.err);
@@ -642,8 +646,15 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
     {
         let bodies = applied.lock().unwrap();
         assert_eq!(bodies.len(), 1);
-        assert!(bodies[0].contains("losos.cloud.trashDays = 14;"), "{}", bodies[0]);
-        assert!(bodies[0].contains("losos.hostName = \"mattbox\";"), "owned lines kept");
+        assert!(
+            bodies[0].contains("losos.cloud.trashDays = 14;"),
+            "{}",
+            bodies[0]
+        );
+        assert!(
+            bodies[0].contains("losos.hostName = \"mattbox\";"),
+            "owned lines kept"
+        );
     }
 
     let r = client.run(&["options", "unset", "cloud.trashDays"], "");
@@ -656,19 +667,46 @@ fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
         vec!["options", "set", "cloud.trashDays", "9999"],
         vec!["options", "set", "cloud.enable", "maybe"],
         vec!["options", "set", "no.such", "1"],
-        vec!["options", "set", "upgradeFlakeUri", "${builtins.getEnv \"X\"}", "--yes"],
+        vec![
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "${builtins.getEnv \"X\"}",
+            "--yes",
+        ],
         vec!["options", "set", "upgradeFlakeUri", "a\nb", "--yes"],
     ] {
         let r = client.run(&args, "");
         assert_eq!(r.code, 1, "{args:?}: {}", r.out);
     }
-    assert_eq!(applied.lock().unwrap().len(), 2, "nothing was posted by a refusal");
+    assert_eq!(
+        applied.lock().unwrap().len(),
+        2,
+        "nothing was posted by a refusal"
+    );
 
     // A careful option needs --yes when nobody can be asked.
-    let r = client.run(&["options", "set", "upgradeFlakeUri", "git+file:///etc/nixos#install"], "");
+    let r = client.run(
+        &[
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "git+file:///etc/nixos#install",
+        ],
+        "",
+    );
     assert_eq!(r.code, 1);
     assert_eq!(applied.lock().unwrap().len(), 2);
-    let r = client.run(&["options", "set", "upgradeFlakeUri", "git+file:///etc/nixos#install", "--yes"], "");
+    let r = client.run(
+        &[
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "git+file:///etc/nixos#install",
+            "--yes",
+        ],
+        "",
+    );
     assert_eq!(r.code, 0, "{}", r.err);
     assert_eq!(applied.lock().unwrap().len(), 3);
 
