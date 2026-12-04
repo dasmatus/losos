@@ -329,6 +329,15 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             "setting": why.setting,
         }));
     }
+    // A setting only an edge serves, on a box built edgeless.
+    if let Some(why) = e.downcast_ref::<crate::edge::EdgelessRefusal>() {
+        tracing::warn!(setting = why.setting, "refused: this box is edgeless");
+        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
+            "error": why.to_string(),
+            "edgeless": true,
+            "setting": why.setting,
+        }));
+    }
     // Sharing with this network turned on with no local gateway in reach.
     if let Some(why) = e.downcast_ref::<crate::edge::LocalGatewayRequired>() {
         tracing::warn!("refused: no local gateway reachable");
