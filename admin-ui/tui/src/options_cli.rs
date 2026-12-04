@@ -62,7 +62,11 @@ impl Editor {
     pub fn from_json(v: &Value) -> Editor {
         let strings = |v: Option<&Value>| -> Vec<String> {
             v.and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|s| s.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_default()
         };
         match v.get("kind").and_then(Value::as_str) {
@@ -80,13 +84,21 @@ impl Editor {
                 values: strings(v.get("values")),
             },
             Some("list") => Editor::List,
-            Some("nullable") => Editor::Nullable {
-                inner: Box::new(v.get("inner").map(Editor::from_json).unwrap_or(Editor::Opaque {
-                    reason: "unknown".into(),
-                })),
-            },
+            Some("nullable") => {
+                Editor::Nullable {
+                    inner: Box::new(v.get("inner").map(Editor::from_json).unwrap_or(
+                        Editor::Opaque {
+                            reason: "unknown".into(),
+                        },
+                    )),
+                }
+            }
             Some("opaque") => Editor::Opaque {
-                reason: v.get("reason").and_then(Value::as_str).unwrap_or("").to_string(),
+                reason: v
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             },
             _ => Editor::Opaque {
                 reason: "unknown editor".into(),
@@ -150,7 +162,9 @@ impl ValueError {
             ValueError::Int => tr!("tui.options.badInt"),
             ValueError::IntAtLeast(min) => tr!("tui.options.intAtLeast", min = *min),
             ValueError::IntAtMost(max) => tr!("tui.options.intAtMost", max = *max),
-            ValueError::IntBetween(min, max) => tr!("tui.options.intBetween", min = *min, max = *max),
+            ValueError::IntBetween(min, max) => {
+                tr!("tui.options.intBetween", min = *min, max = *max)
+            }
             ValueError::Float => tr!("tui.options.badFloat"),
             ValueError::NotOneOf(values) => tr!("tui.options.notOneOf", values = values.join(", ")),
             ValueError::HostName => tr!("tui.options.badHostName"),
@@ -228,7 +242,11 @@ pub fn list_literal(items: &[String]) -> String {
     } else {
         format!(
             "[ {} ]",
-            items.iter().map(|i| nix_string(i)).collect::<Vec<_>>().join(" ")
+            items
+                .iter()
+                .map(|i| nix_string(i))
+                .collect::<Vec<_>>()
+                .join(" ")
         )
     }
 }
@@ -302,15 +320,26 @@ impl OptionDoc {
         Some(OptionDoc {
             name: v.get("name")?.as_str()?.to_string(),
             editor: Editor::from_json(v.get("editor").unwrap_or(&Value::Null)),
-            description: v.get("description").and_then(Value::as_str).unwrap_or("").to_string(),
-            default_text: v.get("defaultText").and_then(Value::as_str).map(str::to_string),
+            description: v
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            default_text: v
+                .get("defaultText")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             current: v.get("current").cloned().unwrap_or(Value::Null),
             danger: v.get("danger").and_then(Value::as_bool).unwrap_or(false),
             fixed: v.get("fixed").and_then(Value::as_str).map(str::to_string),
             read_only: v.get("readOnly").and_then(Value::as_bool).unwrap_or(false),
             hidden: v.get("hidden").and_then(Value::as_bool).unwrap_or(false),
             set: v.get("set").and_then(Value::as_str).map(str::to_string),
-            nix_type: v.get("nixType").and_then(Value::as_str).unwrap_or("").to_string(),
+            nix_type: v
+                .get("nixType")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
         })
     }
 }
@@ -325,7 +354,10 @@ pub fn stray_of(options: &Value) -> Vec<(String, String)> {
         .filter_map(|s| {
             Some((
                 s.get("key")?.as_str()?.to_string(),
-                s.get("value").and_then(Value::as_str).unwrap_or("").to_string(),
+                s.get("value")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             ))
         })
         .collect()
@@ -333,7 +365,10 @@ pub fn stray_of(options: &Value) -> Vec<(String, String)> {
 
 /// `GET /api/options` says the document is available.
 pub fn available(options: &Value) -> bool {
-    options.get("available").and_then(Value::as_bool).unwrap_or(false)
+    options
+        .get("available")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 pub fn find_option(options: &Value, name: &str) -> Option<OptionDoc> {
@@ -404,10 +439,13 @@ impl Refusal {
             Refusal::Fixed { name, owner } => {
                 Problem::new(code, tr!("tui.options.fixed", name = name, owner = owner))
             }
-            Refusal::ReadOnly { name } => Problem::new(code, tr!("tui.options.readOnly", name = name)),
-            Refusal::Opaque { name, reason } => {
-                Problem::new(code, tr!("tui.options.opaque", name = name, reason = reason))
+            Refusal::ReadOnly { name } => {
+                Problem::new(code, tr!("tui.options.readOnly", name = name))
             }
+            Refusal::Opaque { name, reason } => Problem::new(
+                code,
+                tr!("tui.options.opaque", name = name, reason = reason),
+            ),
             Refusal::StrayPresent { key } => {
                 Problem::new(code, tr!("tui.options.strayPresent", key = key))
             }
@@ -651,8 +689,15 @@ fn matches_filter(name: &str, filter: Option<&str>) -> bool {
 pub fn list_lines(options: &Value, filter: Option<&str>) -> Vec<String> {
     let mut out = Vec::new();
     if available(options) {
-        for v in options.get("options").and_then(Value::as_array).into_iter().flatten() {
-            let Some(doc) = OptionDoc::from_json(v) else { continue };
+        for v in options
+            .get("options")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let Some(doc) = OptionDoc::from_json(v) else {
+                continue;
+            };
             if doc.hidden {
                 continue;
             }
@@ -677,7 +722,12 @@ pub fn list_lines(options: &Value, filter: Option<&str>) -> Vec<String> {
 pub fn stray_lines(options: &Value) -> Vec<String> {
     stray_of(options)
         .iter()
-        .map(|(key, value)| format!("losos.{key} = {value}  [{}]", tr!("tui.options.markerStray")))
+        .map(|(key, value)| {
+            format!(
+                "losos.{key} = {value}  [{}]",
+                tr!("tui.options.markerStray")
+            )
+        })
         .collect()
 }
 
@@ -694,10 +744,12 @@ pub fn get_lines(options: &Value, name: &str) -> Result<Vec<String>, Refusal> {
         .flatten()
         .find(|v| v.get("name").and_then(Value::as_str) == Some(name))
         .cloned();
-    let doc = raw
-        .as_ref()
-        .and_then(OptionDoc::from_json)
-        .ok_or_else(|| Refusal::UnknownOption { name: name.to_string() })?;
+    let doc =
+        raw.as_ref()
+            .and_then(OptionDoc::from_json)
+            .ok_or_else(|| Refusal::UnknownOption {
+                name: name.to_string(),
+            })?;
     let editor_json = raw
         .as_ref()
         .and_then(|v| v.get("editor").cloned())
@@ -712,11 +764,21 @@ pub fn get_lines(options: &Value, name: &str) -> Result<Vec<String>, Refusal> {
         format!(
             "{} {}",
             tr!("tui.options.labelDefault"),
-            doc.default_text.clone().unwrap_or_else(|| tr!("tui.options.noDefault"))
+            doc.default_text
+                .clone()
+                .unwrap_or_else(|| tr!("tui.options.noDefault"))
         ),
-        format!("{} {}", tr!("tui.options.labelKind"), doc.editor.kind_word()),
+        format!(
+            "{} {}",
+            tr!("tui.options.labelKind"),
+            doc.editor.kind_word()
+        ),
         format!("{} {}", tr!("tui.options.labelType"), doc.nix_type),
-        format!("{} {}", tr!("tui.options.labelDescription"), doc.description),
+        format!(
+            "{} {}",
+            tr!("tui.options.labelDescription"),
+            doc.description
+        ),
         format!(
             "{} {}",
             tr!("tui.options.labelSet"),
@@ -727,13 +789,21 @@ pub fn get_lines(options: &Value, name: &str) -> Result<Vec<String>, Refusal> {
         ),
     ];
     if doc.danger {
-        lines.push(format!("{} {}", tr!("tui.options.labelCareful"), tr!("tui.options.yes")));
+        lines.push(format!(
+            "{} {}",
+            tr!("tui.options.labelCareful"),
+            tr!("tui.options.yes")
+        ));
     }
     if let Some(owner) = &doc.fixed {
         lines.push(format!("{} {}", tr!("tui.options.labelFixed"), owner));
     }
     if doc.read_only {
-        lines.push(format!("{} {}", tr!("tui.options.labelReadOnly"), tr!("tui.options.yes")));
+        lines.push(format!(
+            "{} {}",
+            tr!("tui.options.labelReadOnly"),
+            tr!("tui.options.yes")
+        ));
     }
     // The exact usage hint.
     lines.push(format!(
@@ -817,29 +887,88 @@ mod tests {
     #[test]
     fn bool_accepts_true_false_on_off_yes_no() {
         for yes in ["true", "on", "yes", "TRUE", "On", "YES"] {
-            assert_eq!(value_to_literal(&Editor::Bool, yes).unwrap(), "true", "{yes}");
+            assert_eq!(
+                value_to_literal(&Editor::Bool, yes).unwrap(),
+                "true",
+                "{yes}"
+            );
         }
         for no in ["false", "off", "no", "FALSE", "Off", "NO"] {
-            assert_eq!(value_to_literal(&Editor::Bool, no).unwrap(), "false", "{no}");
+            assert_eq!(
+                value_to_literal(&Editor::Bool, no).unwrap(),
+                "false",
+                "{no}"
+            );
         }
-        assert_eq!(value_to_literal(&Editor::Bool, "1").unwrap_err(), ValueError::Bool);
-        assert_eq!(value_to_literal(&Editor::Bool, "").unwrap_err(), ValueError::Bool);
-        assert_eq!(value_to_literal(&Editor::Bool, "y").unwrap_err(), ValueError::Bool);
+        assert_eq!(
+            value_to_literal(&Editor::Bool, "1").unwrap_err(),
+            ValueError::Bool
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Bool, "").unwrap_err(),
+            ValueError::Bool
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Bool, "y").unwrap_err(),
+            ValueError::Bool
+        );
     }
 
     #[test]
     fn int_must_be_an_integer_within_min_max() {
-        let editor = Editor::Int { min: Some(1), max: Some(100) };
+        let editor = Editor::Int {
+            min: Some(1),
+            max: Some(100),
+        };
         assert_eq!(value_to_literal(&editor, "14").unwrap(), "14");
         assert_eq!(value_to_literal(&editor, " 14 ").unwrap(), "14");
-        assert_eq!(value_to_literal(&editor, "-3").unwrap_err(), ValueError::IntBetween(1, 100));
-        assert_eq!(value_to_literal(&editor, "101").unwrap_err(), ValueError::IntBetween(1, 100));
-        assert_eq!(value_to_literal(&editor, "1.5").unwrap_err(), ValueError::Int);
+        assert_eq!(
+            value_to_literal(&editor, "-3").unwrap_err(),
+            ValueError::IntBetween(1, 100)
+        );
+        assert_eq!(
+            value_to_literal(&editor, "101").unwrap_err(),
+            ValueError::IntBetween(1, 100)
+        );
+        assert_eq!(
+            value_to_literal(&editor, "1.5").unwrap_err(),
+            ValueError::Int
+        );
         assert_eq!(value_to_literal(&editor, "x").unwrap_err(), ValueError::Int);
         assert_eq!(value_to_literal(&editor, "").unwrap_err(), ValueError::Int);
-        assert_eq!(value_to_literal(&Editor::Int { min: Some(50), max: None }, "10").unwrap_err(), ValueError::IntAtLeast(50));
-        assert_eq!(value_to_literal(&Editor::Int { min: None, max: Some(100) }, "1000").unwrap_err(), ValueError::IntAtMost(100));
-        assert_eq!(value_to_literal(&Editor::Int { min: None, max: None }, "-5").unwrap(), "-5");
+        assert_eq!(
+            value_to_literal(
+                &Editor::Int {
+                    min: Some(50),
+                    max: None
+                },
+                "10"
+            )
+            .unwrap_err(),
+            ValueError::IntAtLeast(50)
+        );
+        assert_eq!(
+            value_to_literal(
+                &Editor::Int {
+                    min: None,
+                    max: Some(100)
+                },
+                "1000"
+            )
+            .unwrap_err(),
+            ValueError::IntAtMost(100)
+        );
+        assert_eq!(
+            value_to_literal(
+                &Editor::Int {
+                    min: None,
+                    max: None
+                },
+                "-5"
+            )
+            .unwrap(),
+            "-5"
+        );
     }
 
     #[test]
@@ -849,17 +978,38 @@ mod tests {
         assert_eq!(value_to_literal(&Editor::Float, "0.25").unwrap(), "0.25");
         assert_eq!(value_to_literal(&Editor::Float, "-2.5").unwrap(), "-2.5");
         assert_eq!(value_to_literal(&Editor::Float, "-1").unwrap(), "-1.0");
-        assert_eq!(value_to_literal(&Editor::Float, "1.").unwrap_err(), ValueError::Float);
-        assert_eq!(value_to_literal(&Editor::Float, ".5").unwrap_err(), ValueError::Float);
-        assert_eq!(value_to_literal(&Editor::Float, "1e3").unwrap_err(), ValueError::Float);
-        assert_eq!(value_to_literal(&Editor::Float, "nan").unwrap_err(), ValueError::Float);
-        assert_eq!(value_to_literal(&Editor::Float, "inf").unwrap_err(), ValueError::Float);
-        assert_eq!(value_to_literal(&Editor::Float, "x").unwrap_err(), ValueError::Float);
+        assert_eq!(
+            value_to_literal(&Editor::Float, "1.").unwrap_err(),
+            ValueError::Float
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Float, ".5").unwrap_err(),
+            ValueError::Float
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Float, "1e3").unwrap_err(),
+            ValueError::Float
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Float, "nan").unwrap_err(),
+            ValueError::Float
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Float, "inf").unwrap_err(),
+            ValueError::Float
+        );
+        assert_eq!(
+            value_to_literal(&Editor::Float, "x").unwrap_err(),
+            ValueError::Float
+        );
     }
 
     #[test]
     fn str_is_plain_text_quoted_with_nix_string() {
-        let editor = Editor::Str { pattern: None, form: None };
+        let editor = Editor::Str {
+            pattern: None,
+            form: None,
+        };
         assert_eq!(value_to_literal(&editor, "hello").unwrap(), "\"hello\"");
         assert_eq!(value_to_literal(&editor, "a\"b").unwrap(), "\"a\\\"b\"");
         assert_eq!(value_to_literal(&editor, "a\\b").unwrap(), "\"a\\\\b\"");
@@ -869,7 +1019,9 @@ mod tests {
 
     #[test]
     fn enum_must_be_one_of_values() {
-        let editor = Editor::Enum { values: vec!["last".into(), "private".into(), "public".into()] };
+        let editor = Editor::Enum {
+            values: vec!["last".into(), "private".into(), "public".into()],
+        };
         assert_eq!(value_to_literal(&editor, "private").unwrap(), "\"private\"");
         assert_eq!(
             value_to_literal(&editor, "open").unwrap_err(),
@@ -881,21 +1033,40 @@ mod tests {
     fn list_is_comma_separated_items_quoted_and_empty_is_empty_list() {
         let editor = Editor::List;
         assert_eq!(value_to_literal(&editor, "a,b").unwrap(), "[ \"a\" \"b\" ]");
-        assert_eq!(value_to_literal(&editor, "a, b").unwrap(), "[ \"a\" \"b\" ]");
+        assert_eq!(
+            value_to_literal(&editor, "a, b").unwrap(),
+            "[ \"a\" \"b\" ]"
+        );
         assert_eq!(value_to_literal(&editor, "a b").unwrap(), "[ \"a b\" ]");
         assert_eq!(value_to_literal(&editor, "").unwrap(), "[ ]");
         assert_eq!(value_to_literal(&editor, "   ").unwrap(), "[ ]");
         assert_eq!(list_literal(&[]), "[ ]");
-        assert_eq!(list_literal(&["a".into(), "b c".into()]), "[ \"a\" \"b c\" ]");
-        assert_eq!(value_to_literal(&editor, "a\"b,c").unwrap(), "[ \"a\\\"b\" \"c\" ]");
+        assert_eq!(
+            list_literal(&["a".into(), "b c".into()]),
+            "[ \"a\" \"b c\" ]"
+        );
+        assert_eq!(
+            value_to_literal(&editor, "a\"b,c").unwrap(),
+            "[ \"a\\\"b\" \"c\" ]"
+        );
     }
 
     #[test]
     fn nullable_accepts_null_or_the_inner_kind() {
-        let editor = Editor::Nullable { inner: Box::new(Editor::Str { pattern: None, form: None }) };
+        let editor = Editor::Nullable {
+            inner: Box::new(Editor::Str {
+                pattern: None,
+                form: None,
+            }),
+        };
         assert_eq!(value_to_literal(&editor, "null").unwrap(), "null");
         assert_eq!(value_to_literal(&editor, "hello").unwrap(), "\"hello\"");
-        let editor = Editor::Nullable { inner: Box::new(Editor::Int { min: None, max: None }) };
+        let editor = Editor::Nullable {
+            inner: Box::new(Editor::Int {
+                min: None,
+                max: None,
+            }),
+        };
         assert_eq!(value_to_literal(&editor, "null").unwrap(), "null");
         assert_eq!(value_to_literal(&editor, "3").unwrap(), "3");
         assert_eq!(value_to_literal(&editor, "x").unwrap_err(), ValueError::Int);
@@ -903,30 +1074,54 @@ mod tests {
 
     #[test]
     fn opaque_is_refused_with_its_reason() {
-        let editor = Editor::Opaque { reason: "package".into() };
-        assert_eq!(value_to_literal(&editor, "anything").unwrap_err(), ValueError::Opaque("package".into()));
+        let editor = Editor::Opaque {
+            reason: "package".into(),
+        };
+        assert_eq!(
+            value_to_literal(&editor, "anything").unwrap_err(),
+            ValueError::Opaque("package".into())
+        );
     }
 
     #[test]
     fn a_line_break_in_a_value_is_refused() {
-        let str_kind = Editor::Str { pattern: None, form: None };
+        let str_kind = Editor::Str {
+            pattern: None,
+            form: None,
+        };
         assert_eq!(
             value_to_literal(&str_kind, "a\nlosos.admin.x = true;").unwrap_err(),
             ValueError::Control
         );
-        assert_eq!(value_to_literal(&Editor::List, "a,b\r").unwrap_err(), ValueError::Control);
+        assert_eq!(
+            value_to_literal(&Editor::List, "a,b\r").unwrap_err(),
+            ValueError::Control
+        );
     }
 
     #[test]
     fn dollar_brace_is_always_refused() {
         let kinds = [
             Editor::Bool,
-            Editor::Str { pattern: None, form: None },
-            Editor::Int { min: None, max: None },
+            Editor::Str {
+                pattern: None,
+                form: None,
+            },
+            Editor::Int {
+                min: None,
+                max: None,
+            },
             Editor::Float,
-            Editor::Enum { values: vec!["a".into()] },
+            Editor::Enum {
+                values: vec!["a".into()],
+            },
             Editor::List,
-            Editor::Nullable { inner: Box::new(Editor::Str { pattern: None, form: None }) },
+            Editor::Nullable {
+                inner: Box::new(Editor::Str {
+                    pattern: None,
+                    form: None,
+                }),
+            },
         ];
         for kind in kinds {
             assert_eq!(
@@ -936,10 +1131,22 @@ mod tests {
             );
         }
         // Even inside a list item.
-        assert_eq!(value_to_literal(&Editor::List, "a,${x}").unwrap_err(), ValueError::Interpolation);
+        assert_eq!(
+            value_to_literal(&Editor::List, "a,${x}").unwrap_err(),
+            ValueError::Interpolation
+        );
         // Even on a nullable inner value.
         assert_eq!(
-            value_to_literal(&Editor::Nullable { inner: Box::new(Editor::Str { pattern: None, form: None }) }, "${x}").unwrap_err(),
+            value_to_literal(
+                &Editor::Nullable {
+                    inner: Box::new(Editor::Str {
+                        pattern: None,
+                        form: None
+                    })
+                },
+                "${x}"
+            )
+            .unwrap_err(),
             ValueError::Interpolation
         );
     }
@@ -965,22 +1172,36 @@ mod tests {
         // and validators refuse.
         assert!(matches!(
             plan_set(&opts, &s, "hostName", "-bad").unwrap_err(),
-            Refusal::Value { error: ValueError::HostName, .. }
+            Refusal::Value {
+                error: ValueError::HostName,
+                ..
+            }
         ));
         assert!(matches!(
             plan_set(&opts, &s, "hostName", "a b").unwrap_err(),
-            Refusal::Value { error: ValueError::HostName, .. }
+            Refusal::Value {
+                error: ValueError::HostName,
+                ..
+            }
         ));
         // compute window times with is_valid_time.
         let plan = plan_set(&opts, &s, "cluster.computeWindow.start", "05:30").unwrap();
-        assert!(plan.new_body.contains("losos.cluster.computeWindow.start = \"05:30\";"));
+        assert!(plan
+            .new_body
+            .contains("losos.cluster.computeWindow.start = \"05:30\";"));
         assert!(matches!(
             plan_set(&opts, &s, "cluster.computeWindow.start", "25:00").unwrap_err(),
-            Refusal::Value { error: ValueError::Time, .. }
+            Refusal::Value {
+                error: ValueError::Time,
+                ..
+            }
         ));
         assert!(matches!(
             plan_set(&opts, &s, "cluster.computeWindow.end", "7:00").unwrap_err(),
-            Refusal::Value { error: ValueError::Time, .. }
+            Refusal::Value {
+                error: ValueError::Time,
+                ..
+            }
         ));
         // owned names are still always written (the 12 lines stay).
         let n = plan.new_body.matches("losos.").count();
@@ -992,10 +1213,13 @@ mod tests {
         let opts = options();
         let s = settings();
         for name in OWNED_NAMES {
-            assert!(matches!(
-                plan_unset(&opts, &s, name).unwrap_err(),
-                Refusal::UnsetOwned { .. }
-            ), "{name}");
+            assert!(
+                matches!(
+                    plan_unset(&opts, &s, name).unwrap_err(),
+                    Refusal::UnsetOwned { .. }
+                ),
+                "{name}"
+            );
         }
     }
 
@@ -1032,7 +1256,9 @@ mod tests {
         // a hidden option that is set still isn't listed.
         let plan = plan_set(&opts, &s, "secretThing", "y").unwrap();
         assert!(plan.new_body.contains("losos.secretThing = \"y\";"));
-        assert!(!list_lines(&opts, None).iter().any(|l| l.contains("secretThing")));
+        assert!(!list_lines(&opts, None)
+            .iter()
+            .any(|l| l.contains("secretThing")));
     }
 
     #[test]
@@ -1051,7 +1277,10 @@ mod tests {
             plan_unset(&opts, &s, "nope").unwrap_err(),
             Refusal::UnknownOption { .. }
         ));
-        assert!(matches!(get_lines(&opts, "nope").unwrap_err(), Refusal::UnknownOption { .. }));
+        assert!(matches!(
+            get_lines(&opts, "nope").unwrap_err(),
+            Refusal::UnknownOption { .. }
+        ));
     }
 
     #[test]
@@ -1081,9 +1310,18 @@ mod tests {
     fn unavailable_options_are_refused() {
         let opts = json!({ "available": false, "options": [], "stray": [] });
         let s = settings();
-        assert!(matches!(plan_set(&opts, &s, "cloud.trashDays", "14").unwrap_err(), Refusal::Unavailable));
-        assert!(matches!(plan_unset(&opts, &s, "cloud.trashDays").unwrap_err(), Refusal::Unavailable));
-        assert!(matches!(get_lines(&opts, "cloud.trashDays").unwrap_err(), Refusal::Unavailable));
+        assert!(matches!(
+            plan_set(&opts, &s, "cloud.trashDays", "14").unwrap_err(),
+            Refusal::Unavailable
+        ));
+        assert!(matches!(
+            plan_unset(&opts, &s, "cloud.trashDays").unwrap_err(),
+            Refusal::Unavailable
+        ));
+        assert!(matches!(
+            get_lines(&opts, "cloud.trashDays").unwrap_err(),
+            Refusal::Unavailable
+        ));
     }
 
     // ── stray lines ──
@@ -1108,7 +1346,9 @@ mod tests {
         assert!(!plan.new_body.contains("losos.ghost"));
         assert!(plan.new_body.contains("losos.hostName = \"mattbox\";"));
         // list still prints the stray line.
-        assert!(list_lines(&opts, None).iter().any(|l| l.contains("losos.ghost = 1")));
+        assert!(list_lines(&opts, None)
+            .iter()
+            .any(|l| l.contains("losos.ghost = 1")));
     }
 
     // ── unchanged-body detection ──
@@ -1143,15 +1383,26 @@ mod tests {
         opts["options"][0]["current"] = json!(14);
         opts["stray"] = json!([{ "key": "ghost", "value": "1" }]);
         let lines = list_lines(&opts, None);
-        let line = lines.iter().find(|l| l.starts_with("losos.cloud.trashDays")).unwrap();
+        let line = lines
+            .iter()
+            .find(|l| l.starts_with("losos.cloud.trashDays"))
+            .unwrap();
         assert!(line.contains("= 14"), "{line}");
         assert!(line.contains("set"), "{line}");
         // careful (danger) marker.
-        assert!(lines.iter().any(|l| l.starts_with("losos.hostName") && l.contains("careful")));
+        assert!(lines
+            .iter()
+            .any(|l| l.starts_with("losos.hostName") && l.contains("careful")));
         // fixed marker.
-        assert!(lines.iter().any(|l| l.starts_with("losos.tpm.enable") && l.contains("fixed")));
+        assert!(lines
+            .iter()
+            .any(|l| l.starts_with("losos.tpm.enable") && l.contains("fixed")));
         // stray last.
-        assert!(lines.last().unwrap().contains("losos.ghost = 1"), "{:?}", lines.last());
+        assert!(
+            lines.last().unwrap().contains("losos.ghost = 1"),
+            "{:?}",
+            lines.last()
+        );
         // filtered by substring.
         let lines = list_lines(&opts, Some("trash"));
         assert!(lines.iter().any(|l| l.starts_with("losos.cloud.trashDays")));
