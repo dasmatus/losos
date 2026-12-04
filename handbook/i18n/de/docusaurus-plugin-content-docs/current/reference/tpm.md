@@ -100,6 +100,23 @@ Netz (nächster Abschnitt). Das [Sicherheitsmodell](/reference/security-model.md
 führt das als bekannte Einschränkung.
 :::
 
+## Wählen, wie die Festplatte entsperrt wird \{#choosing-at-install}
+
+Der Installer fragt nicht. Er entscheidet selbst, still, bevor er etwas
+löscht: Antwortet die Edge des Mediums auf `/health`, wird der
+Festplattenschlüssel an das TPM2 und den Tang-Schlüssel dieser Edge
+gesiegelt, außer bei einer Installation ohne Edge (`--edgeless`), die nie
+eine Edge verwendet. Sonst wird der Schlüssel an das TPM2 gesiegelt oder
+bleibt in der Schlüsseldatei auf der Boot-Partition, wo kein Chip sichtbar
+ist. Die Wahl steht nur im Installationsprotokoll; einen Bildschirm dafür
+gibt es nicht.
+
+Um den Weg vorab festzulegen, setze `losos.installer.unlock` auf dem Medium
+auf `tpm`, `keyfile`, `tang` (mit dem Server in
+`losos.installer.unlockTang`) oder `tang-edge`, oder gib in der Befehlszeile
+des Installers `--tpm`, `--no-tpm`, `--tang` oder `--tang-edge` an. Ein dort
+angegebener Schalter hat Vorrang vor der Option.
+
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
 Du kannst eine Box so einrichten, dass der Chip allein nicht reicht. Gib dem
