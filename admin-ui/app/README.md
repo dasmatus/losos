@@ -112,41 +112,38 @@ margins, large type, and a focus ring the arrow keys move. Auto is the
 usual choice. The first-run wizard is unchanged. The native targets
 below are the phone app built for a television, a separate tree.
 
-The native targets build for Apple TV and Android TV too, "for lols
-sake" and because the panes are genuinely usable from a couch: the
-`react-native` dependency is the [React Native TV fork][2]
-(`react-native-tvos@0.81.5-2`, the 0.81-stable release matching this
-Expo SDK 54's RN 0.81), which still ships the TV support core React
-Native dropped, and `@react-native-tvos/config-tv` (app.config.ts's
-plugins list) rewrites the native projects when prebuild runs with
-`EXPO_TV=1` — the Android manifest loses its portrait lock and gains
-the leanback launcher intent, and the iOS project targets tvOS instead
-of iOS. Phone prebuilds are untouched: without `EXPO_TV` the plugin is
-inert and everything is the Build section's flow, except the fork swap,
-which is source-compatible (same version, TV additions; `Platform.isTV`
-/ `isTVOS`, `TVFocusGuideView`, focus-carrying `Pressable` all exist
-for when a TV layout wants them).
-
-```sh
-export EXPO_TV=1
-npx expo prebuild --clean   # android/ and ios/ now carry the TV rewrite
-bun run android             # on an Android TV emulator, or:
-bun run ios                 # on an Apple TV simulator (Xcode 16+,
-                            # `xcodebuild -downloadAllPlatforms` for the
-                            # tvOS SDK)
-unset EXPO_TV
-```
-
-`eas.json` carries the matching cloud profiles
-(`eas build --profile development_tv`, `preview_tv`), which extend the
-phone ones with `EXPO_TV=1`; the tvOS signing caveats in Expo's [TV
-guide][3] (a tvOS provisioning profile the CLI cannot mint) are the
-only extra step a store-shaped TV build adds. Android TV needs no
-separate credential path: the same keystore, the leanback manifest is
-the only difference.
+The phone app is no longer built for Apple TV or Android TV: the
+10-foot view above is the television. The `react-native` dependency is
+still the [React Native TV fork][2] (`react-native-tvos@0.81.5-2`, which
+is source-compatible with core 0.81) until the Expo app itself goes, in
+favour of the Tauri app (`src-tauri/`, `src/native/`); `Platform.isTV`
+checks in `src/mobile/` stay inert until then.
 
 [2]: https://github.com/react-native-tvos/react-native-tvos
-[3]: https://docs.expo.dev/guides/building-for-tv/
+
+## The LosOS app (Tauri)
+
+`src/native` (frontend, Bun-bundled from `native.html` by
+`scripts/build-native.ts` into `dist-native/`) and `src-tauri` (the Tauri 2
+shell) are the LosOS app: a small companion for people who want their box
+to sync while they work in the app. People who only want offline use get
+the web UI as a PWA instead.
+
+Everything between the app and the box (finding boxes on the network,
+the certificate check, LosOS Login, calls, sign-out) is the `losos` crate's
+`losos::app` API, compiled into the app as a Rust library
+(`losos = { path = "../../tui" }`). The app never starts the `losos`
+binary or a shell, so it works where no separate process can be launched
+(iOS, Android, sandboxed macOS or Windows Store installs), and nobody
+needs a terminal. The crate builds as a `staticlib`/`cdylib` so Tauri's
+mobile targets can link it. The webview never holds a token.
+
+On Apple platforms the app draws Opaline components, styled with the web
+UI's own tokens (`src/styles/tokens.css`); elsewhere it draws the web UI's
+`components/ui` set. The Liquid Glass level is kept on the device. On
+Apple it follows the system: Apple publishes no API for its system-wide
+Liquid Glass level, so the app follows Reduce Transparency (no blur when
+it is on), and the in-app slider is an optional on-device override.
 
 ## Other native targets
 
@@ -159,47 +156,7 @@ app's default `react-native` dependency:
   (`npx react-native-windows-init` on a Windows machine). In this repo it
   remains an eject-time/native-shell target: no Windows desktop build can
   be compiled or run on Linux CI/runners without Windows tooling.
-- **visionOS** — `@callstack/react-native-visionos@0.79.6` (RN 0.79
-  fork). This cannot replace the app's default `react-native` alias to
-  `react-native-tvos@0.81.5-2` in-place, because both are full React
-  Native forks for different target/version lines. Treat visionOS as a
-  **separate, generatable dependency set/prebuild path**:
-  - Config: `eas.json` includes `development_visionos` and
-    `preview_visionos` profiles (with `EXPO_VISIONOS=1`) as named build
-    entry points for a visionOS-prepared install.
-  - Reproducible generation: `scripts/visionos-prebuild.sh` documents the
-    generation flow. Native `ios`/visionOS project outputs are gitignored
-    in this repo (CNG/EAS convention), so reproducibility is provided via
-    committed config/scripts/docs rather than checked-in generated native
-    projects.
-  - Compilation/run: requires macOS + Xcode + visionOS SDK/simulator or
-    EAS cloud macOS builders with appropriate Apple signing. This cannot
-    be built or run on Linux; CI verification here is limited to
-    dependency/config wiring, typecheck, and web/Playwright checks where
-    applicable.
-
-### visionOS UI adaptation (this tree)
-
-The mobile shell includes visionOS-aware layout (`src/mobile/platform.ts`,
-platform guards/files): roomier centred content, larger touch/selection
-targets, and a **Living room** dashboard presentation
-(`src/mobile/components/LivingRoomDashboard.tsx`) that reuses the same
-box reads/data layer as the normal panes to show big, glanceable status
-tiles with coarse previous/next navigation and an explicit return to
-normal mode (no dense editing/forms in living-room mode). A Skia-backed
-visual is used where `@shopify/react-native-skia` is available on native
-targets, with a plain RN fallback.
-
-**Persona / spatial APIs:** `@callstack/react-native-visionos@0.79.6`
-exposes JS modules such as `WindowManager` (open/close/update windows,
-`supportsMultipleScenes`) and `XR` request/end session in this package
-version, but it does **not** expose an ARKit/visionOS Persona /
-FaceTime-style shared-space avatar presentation API that this app can
-wire from JS. Persona is therefore **not implemented/faked** here; it is
-a follow-up that likely requires upstream fork support or a small native
-patch in the generated visionOS app. Any richer ornaments/volumes/glass
-treatments beyond what the fork's JS and generated Swift app provide are
-also follow-ups unless added as reproducible native config.
+visionOS is no longer a target.
 
 [4]: https://microsoft.github.io/react-native-windows/
 

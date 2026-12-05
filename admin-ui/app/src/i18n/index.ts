@@ -61,6 +61,7 @@ import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
 import tv from "./tv";
+import native from "./native";
 import together from "./together";
 import tour from "./tour";
 import userApps from "./user-apps";
@@ -135,6 +136,7 @@ export const MESSAGES = {
   ...storeSkills,
   ...storeSharing,
   ...tag,
+  ...native,
   ...basic,
 };
 
