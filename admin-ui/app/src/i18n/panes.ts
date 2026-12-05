@@ -745,9 +745,9 @@ export default defineMessages({
     de: "Schalte zuerst unter Netzwerk „Auch von außerhalb erreichbar“ ein. Die Box meldet sich mit demselben Schlüssel beim Edge an.",
   },
   "panes.mesh.needsName": {
-    en: "Give this box a name of its own in Network first. Every box starts as \"mattbox\", and the edge turns away a second one by that name.",
-    sk: "Najprv v Sieti dajte zariadeniu vlastný názov. Každé zariadenie začína ako „mattbox“ a okrajový server druhé s rovnakým názvom odmietne.",
-    de: "Gib der Box zuerst unter Netzwerk einen eigenen Namen. Jede Box heißt anfangs „mattbox“, und der Edge weist eine zweite mit demselben Namen ab.",
+    en: "Give this box a name of its own in Network first. Every box starts as \"losos\", and the edge turns away a second one by that name.",
+    sk: "Najprv v Sieti dajte zariadeniu vlastný názov. Každé zariadenie začína ako „losos“ a okrajový server druhé s rovnakým názvom odmietne.",
+    de: "Gib der Box zuerst unter Netzwerk einen eigenen Namen. Jede Box heißt anfangs „losos“, und der Edge weist eine zweite mit demselben Namen ab.",
   },
   "panes.mesh.join": {
     en: "Join the mesh",

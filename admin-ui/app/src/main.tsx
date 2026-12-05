@@ -2,6 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "@/App";
 import { applyFavicon } from "@/lib/logo";
+import { registerServiceWorker } from "@/offline/register";
+import { watchInstallPrompt } from "@/offline/install";
+import { warmOfflineCache } from "@/offline/warm";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
 /* Sonner's stylesheet, as a file in the bundle: the library would inject it
@@ -20,11 +23,9 @@ applyStoredTheme();
 applyStoredTvLayout();
 applyFavicon();
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
-}
+registerServiceWorker();
+watchInstallPrompt();
+warmOfflineCache();
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root is missing from index.html");

@@ -2632,8 +2632,8 @@ mod tests {
     fn settings_reports_the_committed_defaults() {
         let mut f = FakeLosos::new();
         let out = cmd_settings(&mut f).unwrap();
-        assert_eq!(out["sharingMyStorage"], true);
-        assert_eq!(out["hostName"], "mattbox");
+        assert_eq!(out["sharingMyStorage"], false);
+        assert_eq!(out["hostName"], "losos");
         assert!(out.get("nextcloudMode").is_none());
         assert_eq!(out["proxyEnable"], false);
     }
@@ -2697,7 +2697,7 @@ mod tests {
         assert!(f
             .config
             .iter()
-            .any(|l| l.contains("losos.hostName = \"mattbox\";")));
+            .any(|l| l.contains("losos.hostName = \"losos\";")));
         assert!(!f.config.iter().any(|l| l.contains("box2")));
         assert_eq!(f.state.mode, Mode::Local);
         assert!(!f.state.sharing);
@@ -3281,10 +3281,12 @@ mod tests {
     #[test]
     fn an_unclaimed_box_that_sees_an_edge_writes_no_state() {
         use crate::edge::{OutageClock, SharingStep};
-        // A fresh box: sharing on by default, no state file yet. A state
-        // file is what marks a box claimed, so writing one here would shut
-        // the claim route on its owner.
+        // A fresh box whose overrides turn sharing on (the factory default
+        // is off), no state file yet. A state file is what marks a box
+        // claimed, so writing one here would shut the claim route on its
+        // owner.
         let mut fake = FakeLosos::new();
+        fake.config = crate::overrides::inject_bool("sharingMyStorage", true, &fake.config);
         assert!(!fake.state.claimed && sharing_line(&fake));
         let mut clock = OutageClock::default();
         clock.observe(true, 100);
@@ -3470,7 +3472,7 @@ mod tests {
         );
         assert!(!fake.spawned);
         let named = proxied.replace(
-            "losos.hostName = \"mattbox\";",
+            "losos.hostName = \"losos\";",
             "losos.hostName = \"kitchen\";",
         );
         assert!(cmd_apply(&mut fake, &named).unwrap()["job"].is_string());
@@ -3479,11 +3481,11 @@ mod tests {
 
     #[test]
     fn an_apply_that_leaves_sharing_on_passes_while_the_edge_is_away() {
-        // The default body has sharingMyStorage = true already: a hostname
+        // The default body has sharingMyStorage = false already: a hostname
         // change during an edge outage is not a sharing decision.
         let mut fake = FakeLosos::new().without_edge();
         let body = DEFAULT_OVERRIDES_NIX.replace(
-            "losos.hostName = \"mattbox\";",
+            "losos.hostName = \"losos\";",
             "losos.hostName = \"salmon\";",
         );
         let out = cmd_apply(&mut fake, &body).unwrap();
@@ -4534,7 +4536,7 @@ mod tests {
         );
         assert_eq!(
             crate::overrides::lookup_nix("hostName", &body).as_deref(),
-            Some("\"mattbox\"")
+            Some("\"losos\"")
         );
         assert!(f.commits.last().unwrap().subject.contains("trashDays"));
 
@@ -4565,7 +4567,7 @@ mod tests {
         let mut f = FakeLosos::new();
         let out = cmd_apply(
             &mut f,
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.hostName = \"box2\";\n}\n",
+            "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n}\n",
         )
         .unwrap();
         assert_eq!(f.commits.len(), 2, "{:?}", f.commits);
@@ -4577,7 +4579,7 @@ mod tests {
             c.subject
         );
         assert!(
-            c.body.contains("losos.hostName: \"mattbox\" -> \"box2\""),
+            c.body.contains("losos.hostName: \"losos\" -> \"box2\""),
             "{}",
             c.body
         );
@@ -4587,7 +4589,7 @@ mod tests {
     #[test]
     fn change_and_reset_commit_too() {
         let mut f = FakeLosos::new();
-        cmd_change(&mut f, Mode::Local).unwrap();
+        cmd_change(&mut f, Mode::Mesh).unwrap();
         assert_eq!(f.commits.last().unwrap().subject, "Change sharingMyStorage");
         let out = cmd_factory_reset(&mut f).unwrap();
         assert_eq!(f.commits.last().unwrap().subject, "Reset sharingMyStorage");

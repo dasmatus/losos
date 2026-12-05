@@ -67,6 +67,7 @@ import userApps from "./user-apps";
 import users from "./users";
 import widgets from "./widgets";
 import wiki from "./wiki";
+import offline from "./offline";
 import wizard from "./wizard";
 
 export type { Entry, Plural, Text } from "./define";
@@ -75,6 +76,7 @@ export const MESSAGES = {
   ...shell,
   ...tv,
   ...home,
+  ...offline,
   ...wizard,
   ...settings,
   ...sheets,

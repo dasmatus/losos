@@ -29,6 +29,9 @@ import "sonner/dist/styles.css";
 import "@/styles/index.css";
 import App from "@/App";
 import { applyFavicon } from "@/lib/logo";
+import { registerServiceWorker } from "@/offline/register";
+import { watchInstallPrompt } from "@/offline/install";
+import { warmOfflineCache } from "@/offline/warm";
 import { applyStoredTheme } from "@/lib/theme";
 
 export default function AdminWebIndex(): React.JSX.Element {
@@ -49,11 +52,9 @@ export default function AdminWebIndex(): React.JSX.Element {
         <App />
       </StrictMode>,
     );
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      });
-    }
+    registerServiceWorker();
+    watchInstallPrompt();
+    warmOfflineCache();
     setBooted(true);
     return () => {
       mount.remove();
