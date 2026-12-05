@@ -7,6 +7,12 @@
     <meta name="referrer" content="no-referrer" />
     <title>LosOS Cloud</title>
     <link rel="icon" type="image/png" href="/src/assets/losos.png" />
+    <!-- Installable as an app (PWA): the manifest, the browser's title-bar
+         colour in each theme (tokens.css --ground), and the iOS home-screen
+         icon. manifest-src 'self' in the admin CSP lets the manifest load. -->
+    <meta name="losos:pwa-links" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f5f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0e12" />
     <!-- The same blocking classic script as the admin page (see
          build.ts): the stored theme is on <html> before the first paint. -->
     <meta name="losos:classic-script" content="/theme-boot.js" />
