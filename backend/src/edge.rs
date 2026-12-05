@@ -365,7 +365,8 @@ pub enum MeshNotReady {
          the box signs in to the edge with the same key as the tunnel"
     )]
     ProxyOff,
-    /// The node name is empty or the stock `mattbox` every box ships with,
+    /// The node name is empty or the stock `losos` every box ships with (or the
+    /// `mattbox` older boxes did),
     /// which the edge refuses for the second box that joins.
     #[error(
         "joining the mesh needs a name of this box's own: every box starts as \
@@ -376,7 +377,12 @@ pub enum MeshNotReady {
 }
 
 /// The host name every box ships with (`losos.hostName`'s default).
-pub const STOCK_NAME: &str = "mattbox";
+pub const STOCK_NAME: &str = "losos";
+
+/// The name boxes shipped with before the default became [`STOCK_NAME`]. Many
+/// of them still carry it in their `overrides.nix`, so the mesh refuses it
+/// the same way.
+pub const LEGACY_STOCK_NAME: &str = "mattbox";
 
 /// The name this box joins the mesh under, as `modules/options.nix` derives
 /// it: `losos.cluster.nodeName`, else `losos.proxy.applianceId`, else
@@ -406,7 +412,7 @@ pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
         return Err(MeshNotReady::ProxyOff);
     }
     let name = mesh_node_name(overrides);
-    if name.is_empty() || name == STOCK_NAME {
+    if name.is_empty() || name == STOCK_NAME || name == LEGACY_STOCK_NAME {
         return Err(MeshNotReady::StockName);
     }
     Ok(())
@@ -1754,6 +1760,19 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         assert_eq!(
             check_mesh(&body(
                 "  losos.hostName = \"mattbox\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+            )),
+            Err(MeshNotReady::StockName)
+        );
+        assert_eq!(
+            check_mesh(&body(
+                "  losos.hostName = \"losos\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+            )),
+            Err(MeshNotReady::StockName)
+        );
+        // No hostName line at all is the stock name too.
+        assert_eq!(
+            check_mesh(&body(
+                "  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
