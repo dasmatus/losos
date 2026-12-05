@@ -138,13 +138,18 @@ function convert(node: RawNode, map: Uint32Array): MdNode {
   } as MdNode;
   // An ordered list's first number shares the name `start`.
   if (typeof start === "number") out.start_ = start;
-  if (children !== undefined) out.children = children.map((c) => convert(c, map));
+  if (children !== undefined) {
+    out.children = children.filter((c): c is RawNode => c != null).map((c) => convert(c, map));
+  }
   return out;
 }
 
 /** The parse of `source`: the tree, and what was refused. Throws, with the
  * line and column in the message, on a document that does not parse. */
 export function parseMdx(source: string, flavour: Flavour): { tree: MdNode; problems: Problem[] } {
-  const raw = JSON.parse(treeJson(source, flavour)) as { tree: RawNode; problems: Problem[] };
-  return { tree: convert(raw.tree, offsets(source)), problems: raw.problems };
+  const raw = JSON.parse(treeJson(source, flavour)) as { tree: RawNode | null; problems: Problem[] };
+  if (raw.tree == null) {
+    return { tree: { type: "root", start: 0, end: 0 }, problems: raw.problems ?? [] };
+  }
+  return { tree: convert(raw.tree, offsets(source)), problems: raw.problems ?? [] };
 }

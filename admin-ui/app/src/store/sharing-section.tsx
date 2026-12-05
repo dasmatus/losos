@@ -3,18 +3,15 @@
  * Tag/Assistant config sharing: pick an assistant, a skill or an area from
  * this box (GET /api/tag), then share it either through a private Git
  * repository of the owner's or as a signed link with an expiry
- * (POST /api/store/share, store/api.ts). A share someone handed over is read
- * back (GET /api/store/share/{token}), shown as a readable preview and only
- * then applied.
+ * (POST /api/store/share, store/api.ts). Creating and revoking a share is
+ * administrators-only, matching the backend. A share someone handed over is
+ * read back (GET /api/store/share/{token}), shown as a readable preview and
+ * only then applied; anyone signed in may do that.
  *
- * Two things are honest about what this phase can do, and both are said on
- * screen rather than swallowed:
- *
- *   - The store has no list of shares and no revoke endpoint yet, so the
- *     list below is the shares this visit made or imported, and revoking
- *     takes a row off this screen only (the caption says so).
- *   - When this box's configs cannot be read, the catalogue's own shared
- *     configs stand in, and the row says that is what is on screen.
+ * Shares are listed from GET /api/store/shares and revoked with
+ * DELETE /api/store/share/{token}. When this box's configs cannot be read,
+ * the catalogue's own shared configs stand in, and the row says that is
+ * what is on screen.
  *
  * Nothing here names a container runtime, an orchestrator or any of their
  * nouns: a config is shared, a repository is the owner's Git repository.
@@ -36,14 +33,15 @@ import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   getTag,
+  useMe,
   type TagView,
   type Visibility,
 } from "@/lib/api";
 import { intlTag, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "@/screens/settings/rows";
-import { createStoreShare, getStoreShare } from "./api";
-import { FIXTURE_CATALOGUE, FIXTURE_STORE_ITEMS } from "./fixtures";
+import { createStoreShare, deleteStoreShare, getStoreShare, listStoreShares } from "./api";
+import { FIXTURE_STORE_ITEMS } from "./fixtures";
 import { STORE_SHARING_SECTION } from "./sections";
 import type { StoreItem, StoreSectionProps, StoreShare, StoreShareMode, StoreShareRequest } from "./types";
 import { Alert as AlertIcon, Copy, Share, SquareArrowOutUpRight } from "@keyline-icons/react";
@@ -163,28 +161,6 @@ function configsFromCatalogue(): ConfigOption[] {
   }));
 }
 
-/* The shared fixture transport resolves a share's itemId through
- * FIXTURE_CATALOGUE in fixtures.ts. That file belongs to the foundation and
- * stays untouched, so the configs this box offers register themselves into
- * the same array: a share request then carries a real StoreItem, exactly as
- * a catalogue entry does, and the answer's item is the one that was picked. */
-function registerConfigs(configs: readonly ConfigOption[]): void {
-  const catalogue = FIXTURE_CATALOGUE as StoreItem[];
-  for (const config of configs) {
-    if (catalogue.some((item) => item.id === config.id)) continue;
-    catalogue.push({
-      id: config.id,
-      kind: "config",
-      name: config.name,
-      summary: config.detail,
-      source: config.origin === "tag" ? "This box" : "LosOS",
-      publisher: config.origin === "tag" ? "this box" : "LosOS",
-      category: config.kind,
-      installRef: config.id,
-    });
-  }
-}
-
 function categoryKind(item: StoreItem): ConfigKind {
   return item.category === "skill" || item.category === "area" ? item.category : "assistant";
 }
@@ -247,10 +223,12 @@ function isStoreShare(value: unknown): value is StoreShare {
 
 // ── Reading what was pasted ────────────────────────────────────────────────
 
-/** A token out of a share link: /share/<token>, or ?token=<token>. */
+/** A token out of a share link: /share/<token>, /api/store/share/<token>,
+ *  or ?token=<token>. Relative paths are read against a dummy origin so a
+ *  signed link the box hands back still names its token. */
 function tokenFromUrl(raw: string): string | null {
   try {
-    const url = new URL(raw);
+    const url = new URL(raw, "https://store.local");
     const segments = url.pathname.split("/").filter((segment) => segment !== "");
     const at = segments.lastIndexOf("share");
     const fromPath = at >= 0 ? segments[at + 1] : undefined;
@@ -287,7 +265,7 @@ function tokenFromInput(raw: string): { token: string } | { error: "empty" | "in
       return { error: "invalid" };
     }
   }
-  if (/^https?:\/\//i.test(text)) {
+  if (/^https?:\/\//i.test(text) || text.startsWith("/") || text.includes("/share/")) {
     const candidate = tokenFromUrl(text);
     return usableToken(candidate) ? { token: candidate } : { error: "invalid" };
   }
@@ -303,6 +281,8 @@ type ConfigState =
 
 export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
   const t = useT();
+  const me = useMe();
+  const admin = me?.admin === true;
   const configId = React.useId();
   const repoId = React.useId();
   const expiryId = React.useId();
@@ -331,14 +311,12 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
       const view = await getTag();
       if (!isTagView(view)) throw new Error("no tag view");
       const fromTag = configsFromTag(view);
-      registerConfigs(fromTag);
       setConfigs({ state: "ready", configs: fromTag, fallback: false });
       return;
     } catch {
       /* Falls through to the catalogue below. */
     }
     const fallback = configsFromCatalogue();
-    registerConfigs(fallback);
     setConfigs(
       fallback.length === 0
         ? { state: "failed" }
@@ -346,9 +324,21 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
     );
   }, []);
 
+  const loadShares = React.useCallback(async (): Promise<void> => {
+    try {
+      const list = await listStoreShares();
+      const rows = Array.isArray(list.shares) ? list.shares : [];
+      setShares(rows.map((share) => ({ share, imported: false })));
+    } catch {
+      setShares([]);
+    }
+  }, []);
+
   React.useEffect(() => {
-    if (active) void load();
-  }, [active, load]);
+    if (!active) return;
+    void load();
+    void loadShares();
+  }, [active, load, loadShares]);
 
   const all = configs.state === "ready" ? configs.configs : [];
   const kinds = KIND_ORDER.filter((kind) => all.some((config) => config.kind === kind));
@@ -372,10 +362,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
       if (mode === "link") request.expiresAt = expiryAt(expiry);
       const share = await createStoreShare(request);
       setCreated(share);
-      setShares((previous) => [
-        { share, imported: false },
-        ...previous.filter((entry) => entry.share.token !== share.token),
-      ]);
+      await loadShares();
       toast.success(t("storeSharing.created.title"), shareName(share));
     } catch (error) {
       const message = messageOf(error);
@@ -421,13 +408,15 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
     setImportError(null);
   };
 
-  /* No DELETE /api/store/share/{token} exists yet (store/api.ts carries
-   * none), so this takes the row off this screen and says it did only that.
-   * The moment the route lands, this becomes the call plus the same toast. */
-  const revoke = (share: StoreShare): void => {
-    setShares((previous) => previous.filter((entry) => entry.share.token !== share.token));
-    setCreated((current) => (current?.token === share.token ? null : current));
-    toast.success(t("storeSharing.revoked", { name: share.item.name }), t("storeSharing.list.revokeLocal"));
+  const revoke = async (share: StoreShare): Promise<void> => {
+    try {
+      await deleteStoreShare(share.token);
+      setCreated((current) => (current?.token === share.token ? null : current));
+      await loadShares();
+      toast.success(t("storeSharing.revoked", { name: share.item.name }));
+    } catch (error) {
+      toast.error(t("storeSharing.revoke"), messageOf(error), { help: "apps" });
+    }
   };
 
   const summaryFor = (config: ConfigOption): string => {
@@ -440,13 +429,17 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
   return (
     <PaneSection data-testid={STORE_SHARING_SECTION.testId} data-scope={STORE_SHARING_SECTION.scope}>
       <div className="flex flex-wrap items-center gap-2 pb-1.5">
-        <GroupTitle className="pb-0">{t("storeSharing.title")}</GroupTitle>
+        <GroupTitle className="pb-0" hint={t("storeSharing.intro")}>
+          {t("storeSharing.title")}
+        </GroupTitle>
         <Badge variant="neutral">{t("store.scope.user")}</Badge>
       </div>
-      <p className="px-1.5 pb-2 text-[12.5px] leading-snug text-muted">{t("storeSharing.intro")}</p>
+      <p className="sr-only">{t("storeSharing.intro")}</p>
 
-      {/* ── Share a config ─────────────────────────────────────────────── */}
-      <GroupTitle>{t("storeSharing.shareTitle")}</GroupTitle>
+      {/* ── Share a config: administrators only; anyone may still import. */}
+      {admin ? (
+        <>
+      <GroupTitle hint={t("storeSharing.shareCaption")}>{t("storeSharing.shareTitle")}</GroupTitle>
       <Group data-testid="store-sharing-compose">
         {/* Kind, on the shared ToggleGroup primitive. */}
         <StackRow>
@@ -638,6 +631,12 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
         </StackRow>
       </Group>
       <GroupCaption>{t("storeSharing.shareCaption")}</GroupCaption>
+        </>
+      ) : (
+        <p className="mt-2 text-[12.5px] leading-snug text-muted" data-testid="store-sharing-admin-only">
+          {t("storeSharing.adminOnly")}
+        </p>
+      )}
 
       {/* ── What came back ─────────────────────────────────────────────── */}
       {created !== null && (
@@ -782,7 +781,9 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
 
       {/* ── Shares made or imported in this visit ──────────────────────── */}
       <div className="pt-4">
-        <GroupTitle>{t("storeSharing.list.title")}</GroupTitle>
+        <GroupTitle hint={`${t("storeSharing.list.localOnly")} ${t("storeSharing.list.revokeLocal")}`}>
+          {t("storeSharing.list.title")}
+        </GroupTitle>
         {shares.length === 0 ? (
           <Empty className="bg-surface" data-testid="store-sharing-list-empty">
             <EmptyHeader>
@@ -835,15 +836,17 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                         what={share.mode === "git" ? t("storeSharing.row.repo", { name: repoName(share.repoUrl ?? "") }) : t("storeSharing.created.link")}
                         disabled={disabled}
                       />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={disabled}
-                        onClick={() => revoke(share)}
-                        data-testid="store-sharing-revoke"
-                      >
-                        {t("storeSharing.revoke")}
-                      </Button>
+                      {admin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={disabled}
+                          onClick={() => void revoke(share)}
+                          data-testid="store-sharing-revoke"
+                        >
+                          {t("storeSharing.revoke")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </StackRow>

@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { gp } from "./paths";
+import { MentionChip } from "@/components/mention-chip";
+import { isMentionHref, type Mention } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import {
@@ -132,6 +134,17 @@ const ATTRIBUTES: Record<string, string> = {
 
 const OTHER_DOCUMENTS = ["/api/", "/auth/", "/basic/", "/chat/", "/cloud/", "/git/", "/handbook/", "/kb/", "/manage/", "/wiki/"];
 
+function mentionFromHref(href: string, label: string): Mention {
+  if (href.startsWith("/git/issues/")) {
+    const key = href.slice("/git/issues/".length).split(/[/?#]/)[0] ?? label;
+    return { kind: "issue", id: `md:${href}`, label, detail: key, href, key };
+  }
+  if (href.startsWith("/mail")) return { kind: "mail", id: `md:${href}`, label, detail: "", href };
+  if (href.startsWith("/chat")) return { kind: "chat", id: `md:${href}`, label, detail: "", href };
+  if (href.startsWith("/git/")) return { kind: "git", id: `md:${href}`, label, detail: "", href };
+  return { kind: "file", id: `md:${href}`, label, detail: "", href, dir: false };
+}
+
 function inApp(href: string): boolean {
   return href.startsWith("/") && !href.startsWith("//") && !OTHER_DOCUMENTS.some((p) => href === p.slice(0, -1) || href.startsWith(p));
 }
@@ -175,9 +188,26 @@ export function refs(text: string, key: string, ctx: Ctx): React.ReactNode[] {
       const at = m.index + (m[3]?.length ?? 0);
       if (at > last) out.push(text.slice(last, at));
       out.push(
-        <span key={k} className="rounded-control bg-accent-wash px-1 font-medium text-accent" data-mention>
-          @{m[4]}
-        </span>,
+        <MentionChip
+          key={k}
+          mention={{
+            kind: "person",
+            id: `person:${m[4]}`,
+            label: m[4]!,
+            detail: `@${m[4]}`,
+            person: {
+              name: m[4]!,
+              displayName: m[4]!,
+              pronouns: "",
+              about: "",
+              accent: "teal",
+              accentChosen: false,
+              picture: null,
+              banner: null,
+            },
+          }}
+          interactive={false}
+        />,
       );
       last = at + 1 + m[4].length;
     }
@@ -296,6 +326,11 @@ export function draw(nodes: readonly ChildNode[], ctx: Ctx, top = false): React.
         return;
       }
       props.href = safe;
+      if (isMentionHref(safe)) {
+        const label = (el.textContent ?? "").replace(/^@/, "").trim() || safe;
+        out.push(<MentionChip key={key} mention={mentionFromHref(safe, label)} href={safe} />);
+        return;
+      }
       if (/^https?:/iu.test(safe) || /^mailto:/iu.test(safe)) {
         props.className = cn("text-accent underline underline-offset-2", props.className as string | undefined);
         props.rel = "noreferrer noopener";

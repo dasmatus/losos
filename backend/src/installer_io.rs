@@ -943,6 +943,8 @@ pub fn options_from_env(
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
+        // Set by the CLI from --edgeless.
+        edgeless: false,
     }
 }
 

@@ -10,6 +10,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { stubStoreApi } from './store-stub.ts';
 
 declare global {
   interface Window {
@@ -101,8 +102,9 @@ async function openSkills(): Promise<Page> {
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );
   await page.route('**/api/tag', (route) => json(route, 200, TAG));
+  await stubStoreApi(page);
 
-  await page.goto(origin + '/apps', { waitUntil: 'networkidle' });
+  await page.goto(origin + '/apps?view=skills', { waitUntil: 'networkidle' });
 
   (page as Page & { __errors?: string[] }).__errors = errors;
   return page;

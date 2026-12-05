@@ -105,7 +105,8 @@ export function FieldLabel({ className, ...props }: React.ComponentPropsWithoutR
   );
 }
 
-/** The explanatory line of a field. Not a placeholder, not a tooltip. */
+/** The explanatory line of a field. Settings rows hide it with `sr-only` and
+ *  surface the same words in a hover/focus tooltip (components/hint.tsx). */
 export function FieldDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
   return (
     <p

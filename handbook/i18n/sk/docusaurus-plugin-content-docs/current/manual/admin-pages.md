@@ -57,8 +57,8 @@ zariadenie, ktoré samo prihlasuje ľudí.
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
 aplikácie, súbory, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
-otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P) a tiež dvojbodka napísaná
-kdekoľvek mimo textového poľa. Nájde:
+otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
+a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
 - sekcie a panely nastavení, podľa mena alebo podľa slova ako „gpu“ či
   „hostname“, v jazyku na obrazovke alebo v angličtine

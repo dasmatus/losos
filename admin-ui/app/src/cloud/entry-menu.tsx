@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-
 import { toast } from "@/components/ui/toast";
 import {
   copyText,
@@ -13,11 +12,11 @@ import {
 import { useT } from "@/lib/i18n-react";
 import { cloud, contentUrl, joinPath, parentOf, type Entry } from "./api";
 import { MoveDialog, NameDialog, VersionsDialog, failed } from "./dialogs";
-import { entryHref } from "./entries";
+import { cloudTo, entryHref, opensInApp } from "./entries";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
-import { Copy, Delete, Download, FolderArrowUp, FolderOpen, History, Link, Pen, Share, SquareArrowOutUpRight, Star, StarOff } from "@keyline-icons/react";
+import { Copy, Delete, Download, FolderArrowUp, FolderOpen, History, Link as LinkIcon, Pen, Share, SquareArrowOutUpRight, Star, StarOff } from "@keyline-icons/react";
 
 /* The right-click menu of a row in LosOS Cloud's lists (components/
  * context-menu.tsx draws it). A right click on a row that is not picked
@@ -113,13 +112,17 @@ export function useEntryMenu({
               id: "open",
               label: t("menu.open"),
               icon: one.dir ? FolderOpen : SquareArrowOutUpRight,
-              onSelect: () => (one.dir ? navigate(href) : window.open(href, "_blank", "noopener")),
+              onSelect: () => (opensInApp(one) ? navigate(cloudTo(href)) : window.open(href, "_blank", "noopener")),
             },
             ...(file === undefined ? [] : openersFor(file).slice(1)).map((o) => ({
               id: `opener-${o.id}`,
               label: t(o.label),
               icon: o.icon,
-              onSelect: () => window.open(o.href(file as Entry), "_blank", "noopener"),
+              onSelect: () => {
+                const next = o.href(file as Entry);
+                if (next.startsWith("/cloud/")) navigate(cloudTo(next));
+                else window.open(next, "_blank", "noopener");
+              },
             })),
             {
               id: "new-tab",
@@ -188,7 +191,7 @@ export function useEntryMenu({
             {
               id: "copy-link",
               label: t("menu.copyLink"),
-              icon: Link,
+              icon: LinkIcon,
               onSelect: () =>
                 void copyText(`${window.location.origin}/cloud/files?fileid=${one.id}`).then((ok) =>
                   ok ? toast.done(t("menu.copied")) : toast.error(t("menu.copyFailed"), undefined, { help: "index" }),

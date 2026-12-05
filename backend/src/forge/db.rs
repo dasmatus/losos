@@ -609,6 +609,23 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// The first person of this box, by account id: not a bot, not someone
+    /// from another box. None while nobody has signed in yet.
+    pub fn first_local_user(&self) -> anyhow::Result<Option<User>> {
+        Ok(self
+            .conn()
+            .query_row(
+                &format!(
+                    "SELECT {USER_COLS} FROM users
+                     WHERE matrix_id IS NULL AND is_bot = 0
+                     ORDER BY id ASC LIMIT 1"
+                ),
+                [],
+                user_row,
+            )
+            .optional()?)
+    }
+
     /// The account `login`, made if it is not there. A name or address
     /// given replaces the one on record; an empty one leaves it.
     pub fn ensure_user(&self, login: &str, full_name: &str, email: &str) -> anyhow::Result<User> {

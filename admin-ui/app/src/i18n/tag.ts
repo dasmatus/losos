@@ -5,14 +5,14 @@ import { defineMessages } from "./define";
  * that decides what a bot may read. Visibility words come from git.ts. */
 export default defineMessages({
   "tag.loading": {
-    en: "Reading the box's tag",
-    sk: "Načítava sa značka tohto boxu",
-    de: "Die Box-Einblendungen werden gelesen",
+    en: "Reading LosOS Tag",
+    sk: "Načítava sa LosOS Tag",
+    de: "LosOS Tag wird gelesen",
   },
   "tag.failed": {
-    en: "The tag could not be read just now",
-    sk: "Značku sa teraz nepodarilo prečítať",
-    de: "Die Einblendung konnte gerade nicht gelesen werden",
+    en: "LosOS Tag could not be read just now",
+    sk: "LosOS Tag sa teraz nepodarilo prečítať",
+    de: "LosOS Tag konnte gerade nicht gelesen werden",
   },
   "tag.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
 
@@ -30,7 +30,12 @@ export default defineMessages({
     de: "Was die Tag in deinem Namen liest, auch der Begleiter in deinen KI-Werkzeugen. Privat sind deine Daten und Bots, intern diese Box, öffentlich das, was die Box über den Rand hinaus zeigen darf.",
   },
 
-  // Git's three labels stay in git.ts; only the explanation is for a reader.
+  // Git's three labels stay in git.ts; Tag asks what the bot may read.
+  "tag.visibility.label": {
+    en: "What it may read",
+    sk: "Čo smie čítať",
+    de: "Was es lesen darf",
+  },
   "tag.visibility.privateHint": {
     en: "Only your own data, your bots and the people you add.",
     sk: "Len tvoje vlastné dáta, tvoji boti a ľudia, ktorých pridáš.",
@@ -59,7 +64,30 @@ export default defineMessages({
   "tag.bots.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
   "tag.bots.name": { en: "Name", sk: "Názov", de: "Name" },
   "tag.bots.color": { en: "Colour", sk: "Farba", de: "Farbe" },
+  "tag.bots.color.black": { en: "Black", sk: "Čierna", de: "Schwarz" },
+  "tag.bots.color.brown": { en: "Brown", sk: "Hnedá", de: "Braun" },
+  "tag.bots.color.red": { en: "Red", sk: "Červená", de: "Rot" },
+  "tag.bots.color.orange": { en: "Orange", sk: "Oranžová", de: "Orange" },
+  "tag.bots.color.amber": { en: "Amber", sk: "Jantárová", de: "Bernstein" },
+  "tag.bots.color.green": { en: "Green", sk: "Zelená", de: "Grün" },
+  "tag.bots.color.teal": { en: "Teal", sk: "Modrozelená", de: "Petrol" },
+  "tag.bots.color.blue": { en: "Blue", sk: "Modrá", de: "Blau" },
+  "tag.bots.color.purple": { en: "Purple", sk: "Fialová", de: "Violett" },
+  "tag.bots.color.pink": { en: "Pink", sk: "Ružová", de: "Rosa" },
+  "tag.bots.color.grey": { en: "Grey", sk: "Sivá", de: "Grau" },
   "tag.bots.icon": { en: "Mascot", sk: "Maskot", de: "Maskottchen" },
+  "tag.bots.icon.star": { en: "Star", sk: "Hviezda", de: "Stern" },
+  "tag.bots.icon.sparkles": { en: "Sparkles", sk: "Iskry", de: "Funkeln" },
+  "tag.bots.icon.bot": { en: "Bot", sk: "Bot", de: "Bot" },
+  "tag.bots.icon.brain": { en: "Brain", sk: "Mozog", de: "Gehirn" },
+  "tag.bots.icon.robot": { en: "Robot", sk: "Robot", de: "Roboter" },
+  "tag.bots.icon.heart": { en: "Heart", sk: "Srdce", de: "Herz" },
+  "tag.bots.icon.leaf": { en: "Leaf", sk: "List", de: "Blatt" },
+  "tag.bots.icon.sun": { en: "Sun", sk: "Slnko", de: "Sonne" },
+  "tag.bots.icon.moon": { en: "Moon", sk: "Mesiac", de: "Mond" },
+  "tag.bots.icon.bolt": { en: "Bolt", sk: "Blesk", de: "Blitz" },
+  "tag.bots.icon.book": { en: "Book", sk: "Kniha", de: "Buch" },
+  "tag.bots.icon.shield": { en: "Shield", sk: "Štít", de: "Schild" },
   "tag.bots.create": { en: "Create Bot", sk: "Vytvoriť bota", de: "Bot erstellen" },
   "tag.bots.save": { en: "Save Bot", sk: "Uložiť bota", de: "Bot speichern" },
   "tag.bots.newTitle": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },

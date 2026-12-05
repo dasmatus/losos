@@ -154,6 +154,70 @@ pub fn check_gate(
     }
 }
 
+/// The environment variable modules/edgeless.nix sets on lososd for a box
+/// built with `losos.edgeless`.
+pub const EDGELESS_ENV: &str = "LOSOS_EDGELESS";
+
+/// Whether a value of [`EDGELESS_ENV`] means edgeless: exactly `1`.
+#[must_use]
+pub fn edgeless_from(value: Option<&str>) -> bool {
+    value.map(str::trim) == Some("1")
+}
+
+/// Whether this daemon runs on an edgeless box. Such a box looks for no
+/// edge at all: no registrar probe, no LAN browse, no path files.
+#[must_use]
+pub fn edgeless() -> bool {
+    edgeless_from(std::env::var(EDGELESS_ENV).ok().as_deref())
+}
+
+/// What `GET /api/edge` reports on an edgeless box: nothing in reach,
+/// nothing searched, and `edgeless: true` beside it (`cmd_edge`).
+#[must_use]
+pub fn edgeless_status() -> EdgeStatus {
+    serde_json::from_value(json!({ "reachable": false, "edges": [], "lan_searched": false }))
+        .expect("the empty edge status deserialises")
+}
+
+/// Refused: a setting only an edge can serve was being turned on on a box
+/// built edgeless. Rendered as a 409 by the HTTP layer, like
+/// [`EdgeRequired`], with `edgeless: true`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "this box runs without an edge (losos.edgeless), so {setting} cannot be turned on: \
+     it only works through an edge. Boxes on this network still share files and edit \
+     together."
+)]
+pub struct EdgelessRefusal {
+    /// The setting that was refused, in its `losos.*` spelling.
+    pub setting: &'static str,
+}
+
+/// The edgeless gate: on an edgeless box, nothing an edge serves may be
+/// turned on. Settings already on pass (modules/edgeless.nix holds them off
+/// anyway), so turning things off always works.
+///
+/// # Errors
+/// Names the first setting that cannot be turned on.
+pub fn check_edgeless(
+    current: &Settings,
+    desired: &Settings,
+    edgeless: bool,
+) -> Result<(), EdgelessRefusal> {
+    if !edgeless {
+        return Ok(());
+    }
+    if let Some(setting) = turning_on(current, desired) {
+        return Err(EdgelessRefusal { setting });
+    }
+    if desired.sharing_locally && !current.sharing_locally {
+        return Err(EdgelessRefusal {
+            setting: "losos.sharingLocally",
+        });
+    }
+    Ok(())
+}
+
 /// Refused: `losos.sharingLocally` was being turned on with no local gateway
 /// in reach. Sharing as `kindashared` goes to the gateways of the box's own
 /// network and nowhere else, so an official edge does not open it. Rendered
@@ -1254,6 +1318,71 @@ pub fn manager_active(managed_by: Option<&str>, status: &EdgeStatus) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn edgeless_is_exactly_one() {
+        assert!(super::edgeless_from(Some("1")));
+        assert!(super::edgeless_from(Some(" 1\n")));
+        for v in [None, Some(""), Some("0"), Some("true"), Some("yes")] {
+            assert!(!super::edgeless_from(v), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn the_edgeless_status_has_nothing_in_reach() {
+        let s = super::edgeless_status();
+        assert!(!s.reachable && !s.official && s.edges.is_empty() && !s.lan_searched);
+        assert!(s.path.is_none() && s.configured_url.is_none());
+    }
+
+    #[test]
+    fn the_edgeless_gate_refuses_turning_on_and_never_off() {
+        use crate::model::Settings;
+        // Settings::default() mirrors the committed overrides.nix, so say
+        // every switch the gate reads.
+        let off = Settings {
+            sharing_my_storage: false,
+            cluster_enable: false,
+            sharing_locally: false,
+            ..Settings::default()
+        };
+        let share = Settings {
+            sharing_my_storage: true,
+            ..off.clone()
+        };
+        let cluster = Settings {
+            cluster_enable: true,
+            ..off.clone()
+        };
+        let local = Settings {
+            sharing_locally: true,
+            ..off.clone()
+        };
+        assert_eq!(
+            super::check_edgeless(&off, &share, true)
+                .unwrap_err()
+                .setting,
+            "losos.sharingMyStorage"
+        );
+        assert_eq!(
+            super::check_edgeless(&off, &cluster, true)
+                .unwrap_err()
+                .setting,
+            "losos.cluster.enable"
+        );
+        assert_eq!(
+            super::check_edgeless(&off, &local, true)
+                .unwrap_err()
+                .setting,
+            "losos.sharingLocally"
+        );
+        assert!(super::check_edgeless(&share, &off, true).is_ok());
+        assert!(super::check_edgeless(&off, &off, true).is_ok());
+        assert!(super::check_edgeless(&off, &share, false).is_ok());
+        let msg = super::check_edgeless(&off, &share, true)
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("without an edge"), "{msg}");
+    }
 
     // ── public_tls_from ─────────────────────────────────────────────────
 

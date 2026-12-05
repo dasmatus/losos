@@ -712,15 +712,27 @@ article {
   font-size: 12px;
   color: var(--muted);
 }
-.markdown table {
+/* Tables sit in a .hb-table box (src/components/Table.tsx, wired in by
+ * src/theme/MDXComponents): the box owns the border and the radius and
+ * scrolls sideways when the table is wider than the card, so a wide table
+ * can never spill over the "On this page" column or past the screen's edge.
+ * The table inside keeps its natural width, at least the card's. */
+.hb-table {
+  max-width: 100%;
+  margin-bottom: var(--ifm-spacing-vertical);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.hb-table table {
   display: table;
   width: 100%;
+  margin: 0;
   font-size: 13px;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  overflow: hidden;
+  border: 0;
 }
 .markdown table th,
 .markdown table td {
@@ -742,16 +754,24 @@ article {
 .markdown table tr:nth-child(2n) {
   background: transparent;
 }
-/* On a phone a five-column table is wider than the card. Infima's default
- * (a scrolling block) comes back at that width: the table takes its natural
- * width, is capped at the card's, and scrolls sideways inside its border. */
-@media (max-width: 996px) {
-  .markdown table {
-    display: block;
-    width: max-content;
-    max-width: 100%;
-    overflow-x: auto;
-  }
+/* Seven columns or more (the comparison of alternatives) do not fit a card
+ * at any width: give them room to breathe, scroll inside the box, and keep
+ * the first column (what is being compared) in view while they do. */
+.hb-table table:has(thead th:nth-child(7)) {
+  min-width: 64rem;
+}
+.hb-table table:has(thead th:nth-child(7)) :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 8.5rem;
+  border-right: 1px solid var(--hair);
+}
+.hb-table table:has(thead th:nth-child(7)) td:first-child {
+  background: var(--surface);
+}
+.hb-table table:has(thead th:nth-child(7)) th:first-child {
+  background: var(--sunk);
 }
 .markdown blockquote {
   border-left: 3px solid var(--line);

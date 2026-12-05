@@ -46,15 +46,17 @@ weiterhin finden.
 ## Optional {#opt-in}
 
 Jede dieser Optionen kann etwas kaputt machen, deshalb ist jede standardmäßig
-aus. Schalte sie im Bereich Sicherheit der Einstellungsseite ein oder in
-Nix:
+aus. Schalte sie im Bereich Sicherheit der Einstellungsseite ein oder im
+Terminal mit dem Client `losos`:
 
-```nix
-losos.hardening.apparmor = true;   # mandatory access control
-losos.hardening.malloc   = true;   # GrapheneOS hardened_malloc
-losos.hardening.nosmt    = true;   # disable SMT; about half the cores
-losos.hardening.usbguard = true;   # block USB devices not present at boot
+```sh
+losos options set hardening.apparmor true   # mandatory access control
+losos options set hardening.malloc true     # GrapheneOS hardened_malloc
+losos options set hardening.nosmt true      # disable SMT; about half the cores
+losos options set hardening.usbguard true   # block USB devices not present at boot
 ```
+
+Jeder Befehl ist ein eigenes Apply mit eigenem Rebuild.
 
 :::note[Was hardened_malloc nicht erreicht]
 `hardened_malloc` arbeitet per Preloading und erreicht deshalb weder k3s,

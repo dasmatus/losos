@@ -23,8 +23,8 @@ import {
   SyncState,
 } from "matrix-js-sdk";
 import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
-import { signInUrl } from "@/lib/api";
-import { boxNames } from "./model";
+import { getTag, signInUrl } from "@/lib/api";
+import { boxNames, rememberBots } from "./model";
 
 export interface ChatView {
   available: boolean;
@@ -265,6 +265,12 @@ export async function signIn(): Promise<Signed> {
   await boxPeople()
     .then((people) => {
       for (const p of people) boxNames.set(p.userId, p.displayName);
+    })
+    .catch(() => undefined);
+  await getTag()
+    .then((view) => {
+      const domain = client.getDomain();
+      if (domain) rememberBots(view.assistants, domain);
     })
     .catch(() => undefined);
   await client.initRustCrypto({

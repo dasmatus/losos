@@ -196,7 +196,7 @@ panel Mesh ukáže "Okrajový proxy server nájdený: … V tejto sieti", len č
 odpovie, a zdieľanie sa dá zapnúť.
 
 Takto si úložisko spája aj LAN bez internetu. Zariadenie si zväčší vlastný disk aj
-bez akéhokoľvek edge (`losos-ctl grow`, režim Local). Spájanie naprieč
+bez akéhokoľvek edge (**Použiť rezervu…** na paneli Úložisko, režim Local). Spájanie naprieč
 zariadeniami je však mesh a riadiaca vrstva meshu (server rke2, Longhorn,
 registrar) beží na stroji s edge. Edge na PC v LAN je teda to, vďaka čomu
 funguje lokalita offline. WAN môžete odpojiť, keďže zariadenia ho hľadajú výlučne
@@ -377,8 +377,9 @@ kontrolami brány, zostane dôveryhodný iba na URL `https://`, ktorej názov m�
 záznam HTTPS overiteľný cez DNSSEC a s kľúčom ECH. lososd sa pri každom
 hľadaní pýta `delv`, ktorý overuje sám od kľúča koreňa DNS, a edge, ktorý
 neprejde, uvádza ako odmietnutý (`domainNotHttps`, `domainUnsigned` alebo
-`domainNoEch`), kým neprejde. `losos-ctl edge-domain <url>` spustí tú istú
-kontrolu ručne. URL je tá, ktorú menuje pas edge, takže tento názov patrí do
+`domainNoEch`), kým neprejde. V **Nastavenia → Mesh** znak vedľa takého edge
+hovorí, ktorá kontrola zlyhala, a po oprave zóny sa pri ďalšom hľadaní zmení
+na zelenú fajku. URL je tá, ktorú menuje pas edge, takže tento názov patrí do
 zóny: edge, ktorého zóna je celá `publicDomain`, v nej má aj
 `register.<publicDomain>`. `losos.proxy.gateways.domain` kontrolu vypne
 alebo ju nasmeruje na iný resolver a kotvu dôvery.

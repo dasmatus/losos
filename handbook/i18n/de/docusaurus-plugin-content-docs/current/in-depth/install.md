@@ -224,11 +224,8 @@ Entwicklung.
 ## Die Festplatte vergrößern {#growing-the-disk}
 
 Das Logical Volume belegt 90 % der Volume Group (`losos.storage.fillPercent`).
-Um den Rest zu nutzen:
-
-```sh
-losos-ctl grow
-```
+Um den Rest zu nutzen, drücke **Reserve nutzen** unter **Einstellungen →
+Speicher**, in der Weboberfläche oder im Terminal-Client `losos`.
 
 Das führt `lvextend`, `cryptsetup resize` und `resize2fs` aus, in dieser
 Reihenfolge, bei eingehängtem `/persist`. `/persist` enthält `/nix` und füllt

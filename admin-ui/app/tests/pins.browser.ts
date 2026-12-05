@@ -114,6 +114,7 @@ interface OpenOptions {
   colorScheme?: 'light' | 'dark';
   csp?: string | null;
   tracker?: boolean;
+  rail?: boolean;
 }
 
 async function open({
@@ -124,6 +125,7 @@ async function open({
   colorScheme = 'light',
   csp = null,
   tracker = false,
+  rail = false,
 }: OpenOptions = {}) {
   const page = await browser.newPage({ viewport, locale: 'en-US', colorScheme });
   const errors: string[] = [];
@@ -144,6 +146,7 @@ async function open({
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
+  await page.route('**/api/health', (route) => json(route, 200, { ok: true }));
   await page.route('**/api/settings', (route) =>
     authed(route) ? json(route, 200, SETTINGS) : json(route, 401, { error: 'unauthorized' }),
   );
@@ -194,6 +197,9 @@ async function open({
     });
   }
   await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
+  if (rail) {
+    await page.addInitScript(() => window.localStorage.setItem('losos-sidebar', 'collapsed'));
+  }
   await page.goto((csp ?? origin) + path, { waitUntil: 'networkidle' });
   return { page, errors, box };
 }
@@ -215,6 +221,31 @@ await check('the pins the box keeps sit under the sections, each opening in its 
   assert.equal(await href('jellyfin'), 'http://127.0.0.1:30001/');
   assert.equal(await group.getByRole('link', { name: 'jellyfin' }).getAttribute('target'), '_blank');
   assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('on the compact rail a pin still has a tooltip with its name', async () => {
+  const { page } = await open({ rail: true });
+  const pdf = pinned(page).getByRole('link', { name: 'plan.pdf', exact: true });
+  await pdf.waitFor();
+  await pdf.hover();
+  await page.getByRole('tooltip', { name: /plan\.pdf/ }).waitFor();
+  await page.close();
+});
+
+await check('pinned files use a file-type icon, so a PDF, a note and a folder are distinguishable', async () => {
+  const { page } = await open({
+    pins: [
+      { kind: 'file', id: 42, path: '/Documents/plan.pdf', folder: false },
+      { kind: 'file', id: 12, path: '/notes.md', folder: false },
+      { kind: 'file', id: 10, path: '/Documents', folder: true },
+    ],
+  });
+  const group = pinned(page);
+  await group.waitFor();
+  assert.equal(await group.getByRole('link', { name: 'plan.pdf', exact: true }).getAttribute('data-file-type'), 'pdf');
+  assert.equal(await group.getByRole('link', { name: 'notes.md', exact: true }).getAttribute('data-file-type'), 'text');
+  assert.equal(await group.getByRole('link', { name: 'Documents', exact: true }).getAttribute('data-file-type'), 'folder');
   await page.close();
 });
 

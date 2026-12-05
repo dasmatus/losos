@@ -15,7 +15,7 @@ use crate::agents::{self, Desk, Found, Launch};
 use crate::box_session::{refresh_lock, BoxLink};
 use crate::cli::{
     self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, CredentialsCommand, EdgeCommand,
-    EscrowCommand, GitCommand, KeyCommand, SecretCommand,
+    EscrowCommand, GitCommand, KeyCommand, OptionsCommand, SecretCommand,
 };
 use crate::computer::{Computer, Service};
 #[cfg(not(target_arch = "wasm32"))]
@@ -225,6 +225,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     command: GitCommand::Credential { action },
                 }) => git_credential(io, &action),
                 Some(Command::Credentials { command }) => credentials(io, host.as_deref(), command),
+                Some(Command::Options { command }) => options(io, host.as_deref(), command),
                 Some(Command::Agents {
                     command: Some(AgentsCommand::Install { tools, yes }),
                 }) => agents_install(io, host.as_deref(), &tools, yes),
@@ -1507,6 +1508,120 @@ fn git_credential(io: &mut Io, action: &str) -> Result<u8> {
     let answer = io.computer().git_credential(action, &input)?;
     let _ = write!(io.out, "{answer}");
     Ok(0)
+}
+
+// ── `losos options`: every `losos.*`, headless ────────────────────────────
+
+/// `losos options`: read and change any `losos.*` through lososd, no Nix.
+#[cfg(not(target_arch = "wasm32"))]
+fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> Result<u8> {
+    use crate::options_cli;
+
+    let record = pick_host(&io.vault(), host, Some(HostKind::Box))?;
+    if record.kind != HostKind::Box {
+        return Err(Problem::new(
+            "losos::host",
+            tr!("tui.options.notBox", url = &record.url),
+        ));
+    }
+    let session = transport_for(io, &record)?;
+    let command = command.unwrap_or(OptionsCommand::List { filter: None });
+    match command {
+        OptionsCommand::List { filter } => {
+            let view = session.get("/api/options")?;
+            for line in options_cli::list_lines(&view, filter.as_deref()) {
+                io.line(line);
+            }
+        }
+        OptionsCommand::Get { name } => {
+            let view = session.get("/api/options")?;
+            match options_cli::get_lines(&view, &name) {
+                Ok(lines) => {
+                    for line in lines {
+                        io.line(line);
+                    }
+                }
+                Err(refusal) => return Err(refusal.problem()),
+            }
+        }
+        OptionsCommand::Set { name, value, yes } => {
+            let view = session.get("/api/options")?;
+            let settings = read_settings(&session)?;
+            let plan =
+                options_cli::plan_set(&view, &settings, &name, &value).map_err(|r| r.problem())?;
+            apply_change(io, &session, plan, yes)?;
+        }
+        OptionsCommand::Unset { name, yes } => {
+            let view = session.get("/api/options")?;
+            let settings = read_settings(&session)?;
+            let plan = options_cli::plan_unset(&view, &settings, &name).map_err(|r| r.problem())?;
+            apply_change(io, &session, plan, yes)?;
+        }
+    }
+    Ok(0)
+}
+
+/// GET /api/settings, the twelve owned settings; no unwrapping.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_settings(
+    session: &std::sync::Arc<dyn crate::envelope::Transport>,
+) -> Result<crate::tui::form::Settings> {
+    let raw = session.get("/api/settings")?;
+    serde_json::from_value(raw).map_err(|e| {
+        Problem::new(
+            "losos::settings",
+            tr!("tui.options.badSettings", detail = e.to_string()),
+        )
+    })
+}
+
+/// POST /api/apply with the whole new `overrides.nix`, once confirmed.
+#[cfg(not(target_arch = "wasm32"))]
+fn apply_change(
+    io: &mut Io,
+    session: &std::sync::Arc<dyn crate::envelope::Transport>,
+    change: crate::options_cli::Change,
+    yes: bool,
+) -> Result<()> {
+    // Nothing to send: say so, exit 0.
+    if change.unchanged() {
+        io.line(tr!("tui.options.nothingChanged"));
+        return Ok(());
+    }
+    if change.danger && !yes {
+        let question = tr!("tui.options.dangerAsk", name = &change.name);
+        if io.stdin_tty {
+            if !io.ask(&question)? {
+                return Err(Problem::cancelled());
+            }
+        } else {
+            return Err(Problem::new(
+                "losos::options",
+                tr!("tui.options.dangerNeedsYes", name = &change.name),
+            )
+            .help(tr!("tui.options.dangerNeedsYesHelp")));
+        }
+    }
+    let ack = session.post(
+        "/api/apply",
+        serde_json::Value::String(change.new_body.clone()),
+    )?;
+    let job = ack
+        .get("job")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    io.line(tr!("tui.options.applied", job = job, name = &change.name));
+    Ok(())
+}
+
+/// Under wasm32 there is no box session to drive.
+#[cfg(target_arch = "wasm32")]
+fn options(_io: &mut Io, _host: Option<&str>, _command: Option<OptionsCommand>) -> Result<u8> {
+    Err(Problem::new(
+        "losos::terminal",
+        tr!("tui.open.needsTerminal"),
+    ))
 }
 
 // ── CI setup ─────────────────────────────────────────────────────────────

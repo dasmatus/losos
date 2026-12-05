@@ -291,7 +291,7 @@ export function EditorQuickActions({
         suggest: async (q, signal) => {
           const list = await searchMentions(q, signal);
           picks.current = new Map(list.map((m) => [m.id, m]));
-          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.dir ? Folder : File }));
+          return list.map((m) => ({ id: m.id, label: m.label, detail: m.detail, icon: m.kind === "person" ? User : m.kind === "issue" ? CircleCheck : m.kind === "file" && m.dir ? Folder : File }));
         },
         onSubmit: (_value, picked) => {
           const m = picked === undefined ? undefined : picks.current.get(picked.id);

@@ -3,14 +3,21 @@ import { defineMessages } from "./define";
 /* @ tags (components/mention-picker.tsx): people on this box and files in
  * LosOS Cloud, offered while typing @ in a text box. */
 export default defineMessages({
-  "mention.label": { en: "People and files", sk: "Ľudia a súbory", de: "Personen und Dateien" },
+  "mention.label": { en: "People, files and more", sk: "Ľudia, súbory a ďalšie", de: "Personen, Dateien und mehr" },
   "mention.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "mention.files": { en: "Files", sk: "Súbory", de: "Dateien" },
   "mention.issues": { en: "Issues", sk: "Úlohy", de: "Issues" },
+  "mention.git": { en: "Git", sk: "Git", de: "Git" },
+  "mention.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
+  "mention.chat": { en: "Chat", sk: "Chat", de: "Chat" },
+  "mention.source.cloud": { en: "Cloud", sk: "Cloud", de: "Cloud" },
+  "mention.source.git": { en: "Git", sk: "Git", de: "Git" },
+  "mention.source.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
+  "mention.source.chat": { en: "Chat", sk: "Chat", de: "Chat" },
   "mention.start": {
-    en: "Type a name or a file name",
-    sk: "Napíšte meno alebo názov súboru",
-    de: "Tippe einen Namen oder Dateinamen",
+    en: "Type a name, a file or anything on this box",
+    sk: "Napíšte meno, súbor alebo čokoľvek na tomto boxe",
+    de: "Tippe einen Namen, eine Datei oder etwas auf dieser Box",
   },
-  "mention.none": { en: "No people or files match", sk: "Nezhodujú sa žiadni ľudia ani súbory", de: "Keine passenden Personen oder Dateien" },
+  "mention.none": { en: "Nothing matches", sk: "Nič sa nezhoduje", de: "Nichts passt" },
 });
