@@ -2375,9 +2375,17 @@ await check('a box without the tunnel or with the stock name cannot join, and th
   const named = await open({ path: '/mesh', stored: true, settings: { ...SETTINGS, proxyEnable: true } });
   await named.page.locator('[data-edge="found"]').waitFor();
   assert.equal(await join(named.page).isDisabled(), true, 'a box still called mattbox can join');
-  assert.match(await body(named.page), /Every box starts as "mattbox"/);
+  assert.match(await body(named.page), /Every box starts as "losos"/);
   assert.deepEqual(named.errors, []);
   await named.page.close();
+
+  // A fresh box is called losos now; it is a stock name too.
+  const fresh = await open({ path: '/mesh', stored: true, settings: { ...SETTINGS, proxyEnable: true, hostName: 'losos' } });
+  await fresh.page.locator('[data-edge="found"]').waitFor();
+  assert.equal(await join(fresh.page).isDisabled(), true, 'a box still called losos can join');
+  assert.match(await body(fresh.page), /Every box starts as "losos"/);
+  assert.deepEqual(fresh.errors, []);
+  await fresh.page.close();
 });
 
 await check('a box already joined keeps its join switch live while the edge is away, so it can leave', async () => {

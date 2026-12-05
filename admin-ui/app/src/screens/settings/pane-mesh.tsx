@@ -19,9 +19,10 @@ import { useEdge, type EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert, BadgeCheck, X } from "@keyline-icons/react";
 
-/* The name every box ships with (losos.hostName's default). The edge turns
- * away a second mesh node by the same name. */
-const STOCK_NAME = "mattbox";
+/* The names every box ships with: losos.hostName's default, and the one
+ * older boxes shipped with. The edge turns away a second mesh node by the
+ * same name (backend/src/edge.rs, STOCK_NAME and LEGACY_STOCK_NAME). */
+const STOCK_NAMES = ["losos", "mattbox"];
 
 /* Joining the mesh, and the hours this box lends while nobody is using it.
  *
@@ -575,7 +576,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       ? null
       : !(draft?.proxyEnable ?? false)
         ? t("panes.mesh.needsProxy")
-        : (draft?.hostName ?? "") === STOCK_NAME
+        : STOCK_NAMES.includes(draft?.hostName ?? "")
           ? t("panes.mesh.needsName")
           : null;
   const joinDisabled = disabled || joinRefused || needs !== null;

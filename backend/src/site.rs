@@ -216,7 +216,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lookup_nix("cloud.trashDays", &one).as_deref(), Some("30"));
-        assert_eq!(lookup_nix("hostName", &one).as_deref(), Some("\"mattbox\""));
+        assert_eq!(lookup_nix("hostName", &one).as_deref(), Some("\"losos\""));
         assert!(one.trim_end().ends_with('}'));
         assert_eq!(
             crate::overrides::assignments(&one).len(),

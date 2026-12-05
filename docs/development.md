@@ -401,7 +401,7 @@ this is the reasoning behind it.
   it refuses to turn `sharingMyStorage` or `cluster.enable` on (409
   `edgeRequired`). The refusal applies only to turning things on, so a box
   can always leave. Joining the mesh also needs the tunnel on and a name
-  other than the stock `mattbox`, the two things `modules/cluster.nix`
+  other than the stock `losos` (or the `mattbox` older boxes shipped), the two things `modules/cluster.nix`
   asserts; lososd refuses the apply first (409 `meshNotReady`) and the Mesh
   pane greys the switch with the reason.
   - On top of that, lososd checks each answering edge as an open gateway

@@ -29,7 +29,7 @@
   networking.hostName = config.losos.hostName;
   networking.networkmanager.enable = true;
 
-  # Publish `mattbox.local` and resolve other `.local` names on the LAN, so
+  # Publish `losos.local` and resolve other `.local` names on the LAN, so
   # the appliance is reachable by name without a local DNS server, on every
   # physical interface (modules/mdns.nix says why there is no interface list).
   losos.mdns = {

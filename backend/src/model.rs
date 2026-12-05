@@ -268,10 +268,10 @@ impl Default for Settings {
     /// fallback whenever a key is missing from the file being parsed.
     fn default() -> Self {
         Settings {
-            sharing_my_storage: true,
+            sharing_my_storage: false,
             sharing_locally: false,
-            host_name: "mattbox".to_string(),
-            gpu_enable: true,
+            host_name: "losos".to_string(),
+            gpu_enable: false,
             proxy_enable: false,
             cluster_enable: false,
             share_compute: false,

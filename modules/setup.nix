@@ -122,7 +122,7 @@ let
   # The wizard's one-line installer has to name an address that works from a
   # terminal — on this computer, and on the next one the owner reads the
   # line to. The page's own location is `localhost:8080` behind a port
-  # forward and `mattbox.local` on a machine whose neighbour cannot resolve
+  # forward and `losos.local` on a machine whose neighbour cannot resolve
   # it; the box's DHCP address is the one every machine on the LAN reaches.
   #
   # The unit that writes state.json runs once at boot, before nginx and
@@ -349,7 +349,7 @@ in
           # What it would have bought is a nicer saved filename. Without it the
           # browser names the download after the last path segment, which is
           # already `losos-ca.crt` — and `losos.hostName` defaults to the same
-          # "mattbox" on every appliance, so a host-derived name would not even
+          # "losos" on every appliance, so a host-derived name would not even
           # have distinguished two boxes. Not a trade worth a hole in the front
           # door's headers.
         '';
