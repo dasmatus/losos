@@ -830,7 +830,10 @@ pub fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let system = l.system_disks()?;
     let mut rows = Vec::new();
     for disk in l.block_devices()?.into_iter().filter(|d| d.kind == "disk") {
-        rows.push(crate::add_disk::Candidate::of(&disk, assess_now(l, &disk, &system)?));
+        rows.push(crate::add_disk::Candidate::of(
+            &disk,
+            assess_now(l, &disk, &system)?,
+        ));
     }
     Ok(json!({ "disks": rows }))
 }
@@ -2832,7 +2835,8 @@ mod tests {
         let mut sdc = disk("/dev/sdc");
         sdc.fstype = Some("ext4".into());
         f.disks = vec![sda, disk("/dev/sdb"), sdc, disk("/dev/sdd")];
-        f.disk_sigs.insert("/dev/sdd".into(), vec!["zfs_member".into()]);
+        f.disk_sigs
+            .insert("/dev/sdd".into(), vec!["zfs_member".into()]);
         f.system = crate::add_disk::System {
             disks: vec!["/dev/sda".into()],
             transports: vec![Some("sata".into())],
@@ -2845,11 +2849,18 @@ mod tests {
         let mut f = with_disks();
         let out = cmd_disks(&mut f).unwrap();
         let rows = out["disks"].as_array().unwrap();
-        let blank: Vec<_> = rows.iter().filter(|r| r["blank"] == true).map(|r| r["path"].clone()).collect();
+        let blank: Vec<_> = rows
+            .iter()
+            .filter(|r| r["blank"] == true)
+            .map(|r| r["path"].clone())
+            .collect();
         assert_eq!(blank, vec![json!("/dev/sdb")]);
         assert_eq!(rows[0]["refusal"]["code"], "systemDisk");
         assert_eq!(rows[2]["refusal"]["code"], "signature");
-        assert_eq!(rows[3]["refusal"]["code"], "signature", "wipefs's finding counts");
+        assert_eq!(
+            rows[3]["refusal"]["code"], "signature",
+            "wipefs's finding counts"
+        );
         assert!(rows[3]["reason"].as_str().unwrap().contains("zfs_member"));
         assert!(f.add_disk_ran.is_empty(), "listing writes nothing");
     }
@@ -2863,7 +2874,11 @@ mod tests {
             f.add_disk_ran,
             vec![
                 vec!["pvcreate".to_string(), "/dev/sdb".to_string()],
-                vec!["vgextend".to_string(), "persist-vg".to_string(), "/dev/sdb".to_string()],
+                vec![
+                    "vgextend".to_string(),
+                    "persist-vg".to_string(),
+                    "/dev/sdb".to_string()
+                ],
             ]
         );
         assert_eq!(f.grow_ran.len(), 3, "the ordinary grow follows");

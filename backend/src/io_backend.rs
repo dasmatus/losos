@@ -2625,7 +2625,13 @@ impl Losos for IoLosos {
         // is a whole disk already.
         let pvs = command_out(
             "pvs",
-            &["--noheadings", "-o", "pv_name", "--select", &format!("vg_name={}", crate::grow::VG)],
+            &[
+                "--noheadings",
+                "-o",
+                "pv_name",
+                "--select",
+                &format!("vg_name={}", crate::grow::VG),
+            ],
         )?;
         let mut parts: Vec<String> = pvs.split_whitespace().map(str::to_string).collect();
         if let Ok(boot) = command_out("findmnt", &["--noheadings", "--output", "SOURCE", "/boot"]) {
@@ -2641,7 +2647,11 @@ impl Losos for IoLosos {
                 }
             }
         }
-        anyhow::ensure!(!system.disks.is_empty(), "could not find the disk {} lives on", crate::grow::VG);
+        anyhow::ensure!(
+            !system.disks.is_empty(),
+            "could not find the disk {} lives on",
+            crate::grow::VG
+        );
         Ok(system)
     }
 
@@ -3556,7 +3566,10 @@ fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
         .output()
         .with_context(|| format!("running {cmd}"))?;
     if !out.status.success() {
-        anyhow::bail!("{cmd} failed: {}", String::from_utf8_lossy(&out.stderr).trim());
+        anyhow::bail!(
+            "{cmd} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }

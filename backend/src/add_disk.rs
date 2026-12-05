@@ -337,7 +337,9 @@ mod tests {
         d.pttype = Some("gpt".into());
         assert_eq!(
             assess(&d, &[], &system()),
-            Some(Refusal::PartitionTable { table: "gpt".into() })
+            Some(Refusal::PartitionTable {
+                table: "gpt".into()
+            })
         );
 
         for fs in ["ext4", "LVM2_member", "crypto_LUKS", "linux_raid_member"] {
@@ -406,7 +408,11 @@ mod tests {
         for kind in ["loop", "rom", "part", "crypt", "lvm"] {
             let mut d = disk("/dev/x");
             d.kind = kind.into();
-            assert_eq!(assess(&d, &[], &system()), Some(Refusal::NotADisk), "{kind}");
+            assert_eq!(
+                assess(&d, &[], &system()),
+                Some(Refusal::NotADisk),
+                "{kind}"
+            );
         }
     }
 
@@ -447,7 +453,10 @@ mod tests {
                 vec!["vgextend", "persist-vg", "/dev/sdb"],
             ]
         );
-        assert!(plan.iter().flatten().all(|a| a != "--yes" && a != "-y" && a != "-ff"));
+        assert!(plan
+            .iter()
+            .flatten()
+            .all(|a| a != "--yes" && a != "-y" && a != "-ff"));
     }
 
     #[test]
@@ -460,15 +469,22 @@ mod tests {
         ]}"#;
         let disks = parse_lsblk(json).unwrap();
         assert_eq!(disks.len(), 2);
-        assert_eq!(disks[0].children[0].mountpoints, vec![Some("/boot".to_string())]);
+        assert_eq!(
+            disks[0].children[0].mountpoints,
+            vec![Some("/boot".to_string())]
+        );
         assert_eq!(disks[1].size, 1_000_204_886_016);
         assert!(!disks[1].rm);
         assert_eq!(assess(&disks[1], &[], &system()), None);
-        assert_eq!(Candidate::of(&disks[1], None).model.as_deref(), Some("WD Blue"));
+        assert_eq!(
+            Candidate::of(&disks[1], None).model.as_deref(),
+            Some("WD Blue")
+        );
 
         assert_eq!(parse_wipefs("").unwrap(), Vec::<String>::new());
         assert_eq!(
-            parse_wipefs(r#"{"signatures":[{"device":"sdb","offset":"0x438","type":"ext4"}]}"#).unwrap(),
+            parse_wipefs(r#"{"signatures":[{"device":"sdb","offset":"0x438","type":"ext4"}]}"#)
+                .unwrap(),
             vec!["ext4".to_string()]
         );
     }

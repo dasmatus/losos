@@ -26,6 +26,7 @@
 //! document, D-Bus method and HTTP route here.
 
 pub mod access;
+pub mod add_disk;
 pub mod app_names;
 pub mod app_repo;
 pub mod apps;
@@ -56,7 +57,6 @@ pub mod fleet;
 pub mod forge;
 pub mod git_rooms;
 pub mod grow;
-pub mod add_disk;
 pub mod guard;
 pub mod http;
 pub mod ical;
