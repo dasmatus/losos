@@ -334,6 +334,13 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     if adopted > 0 {
         tracing::info!(adopted, "repositories taken in from disk");
     }
+    if super::seed::configured() {
+        // A clone of the upstream can be large and the network slow: the
+        // listeners come up without waiting for it, and the record says
+        // whether it has landed.
+        let seeding = state.clone();
+        std::thread::spawn(move || super::seed::ensure(&seeding));
+    }
     // Repository issues from before the tracker, or from a Forgejo import.
     super::tracker::adopt::adopt_repo_issues(&state.store)?;
     super::tracker::hooks::start(state.clone())?;

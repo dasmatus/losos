@@ -100,6 +100,11 @@ impl InstallTarget {
 #[error("{0}")]
 pub struct Invalid(pub String);
 
+/// The caller is signed in but may not do this: 403.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct Forbidden(pub String);
+
 /// An id or token that is not on this box: 404.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
@@ -1630,8 +1635,8 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
 
 /// `POST /api/store/install`. One call is one record: every accepted call
 /// appends its own id, and the per-item file is written beside the aggregate.
-/// `admin` is checked by the HTTP layer for Docker services, whose install
-/// is a whole-box change.
+/// `admin` is checked here for Docker services, whose install is a whole-box
+/// change: a signed-in person who is not an administrator is refused.
 pub fn cmd_install<L: Losos + ?Sized>(
     l: &mut L,
     request: &InstallRequest,
@@ -1639,7 +1644,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
 ) -> anyhow::Result<StoreInstalled> {
     if request.item_id.starts_with("service:") && !admin {
         return Err(
-            Invalid("only an administrator can install a service on this box".into()).into(),
+            Forbidden("only an administrator can install a service on this box".into()).into(),
         );
     }
     let item = find_item(l, &request.item_id).map_err(anyhow::Error::new)?;
@@ -1674,13 +1679,23 @@ pub fn cmd_install<L: Losos + ?Sized>(
     Ok(record)
 }
 
-/// `DELETE /api/store/installed/{id}`.
-pub fn cmd_remove<L: Losos + ?Sized>(l: &mut L, id: &str) -> anyhow::Result<StoreRemoval> {
+/// `DELETE /api/store/installed/{id}`. Removing a service is the same
+/// whole-box change as installing one, so it needs an administrator.
+pub fn cmd_remove<L: Losos + ?Sized>(
+    l: &mut L,
+    id: &str,
+    admin: bool,
+) -> anyhow::Result<StoreRemoval> {
     let id = validate_id(id).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.installed.iter().position(|r| r.id == id) else {
         return Err(Missing("no installed item has that id".into()).into());
     };
+    if state.installed[at].kind == StoreKind::Service && !admin {
+        return Err(
+            Forbidden("only an administrator can remove a service from this box".into()).into(),
+        );
+    }
     state.installed.remove(at);
     l.save_store(&state)?;
     l.remove_installed(&id)?;
@@ -1719,11 +1734,18 @@ fn signature(token: &str, item: &StoreItem, expires_at: &str) -> String {
     )
 }
 
-/// `POST /api/store/share`.
+/// `POST /api/store/share`. A share is recorded on the box, so it needs
+/// an administrator, matching a service install.
 pub fn cmd_share<L: Losos + ?Sized>(
     l: &mut L,
     request: &ShareRequest,
+    admin: bool,
 ) -> anyhow::Result<StoreShare> {
+    if !admin {
+        return Err(
+            Forbidden("only an administrator can share a store item from this box".into()).into(),
+        );
+    }
     let item = find_item(l, &request.item_id).map_err(anyhow::Error::new)?;
     let token = l.store_token()?;
     let signature = match request.mode {
@@ -1789,8 +1811,18 @@ pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<St
         })
 }
 
-/// `DELETE /api/store/share/{token}`.
-pub fn remove_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<StoreRemoval> {
+/// `DELETE /api/store/share/{token}`. Revoking a share is the same
+/// box-wide change as making one.
+pub fn remove_share<L: Losos + ?Sized>(
+    l: &mut L,
+    token: &str,
+    admin: bool,
+) -> anyhow::Result<StoreRemoval> {
+    if !admin {
+        return Err(
+            Forbidden("only an administrator can revoke a store share on this box".into()).into(),
+        );
+    }
     let token = validate_id(token).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
     let Some(at) = state.shares.iter().position(|s| s.token == token) else {

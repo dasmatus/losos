@@ -122,6 +122,11 @@ pub trait Losos {
     /// daemon answers from its scanner's cache; the fake answers what a test
     /// put there. Never an error for "nothing found": that is a status.
     fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus>;
+    /// Whether this box was built edgeless (`losos.edgeless`,
+    /// modules/edgeless.nix): then nothing an edge serves may be turned on.
+    fn edgeless(&self) -> bool {
+        crate::edge::edgeless()
+    }
     /// Make `cluster` the secondary cluster this box belongs to, or (`None`)
     /// let it settle anew, and choose its path again. Returns the status
     /// with the new path.
@@ -422,6 +427,12 @@ pub fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Value> {
     // reason, before anything is written. Unconditional, unlike `apply`'s
     // transition rule: `change --mode mesh` *is* the request to share, not a
     // document that happens to carry the setting. Going local is never gated.
+    if sharing && l.edgeless() {
+        return Err(crate::edge::EdgelessRefusal {
+            setting: "losos.sharingMyStorage",
+        }
+        .into());
+    }
     if sharing && !l.edge_status()?.reachable {
         return Err(crate::edge::EdgeRequired {
             setting: "losos.sharingMyStorage",
@@ -700,6 +711,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     // that is not sharing, pass whatever the network looks like.
     let now = parse_settings(&before);
     let want = parse_settings(nix_code);
+    crate::edge::check_edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::check_gate(&now, &want, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local gateway.
@@ -1655,6 +1667,9 @@ pub fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     out["localSharingPausedAt"] = json!(state.local_sharing_paused_at);
     // Whether the edge can read what passes through it.
     out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
+    // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
+    // so instead of "no edge proxy found".
+    out["edgeless"] = json!(l.edgeless());
     Ok(out)
 }
 
@@ -2031,6 +2046,8 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
     let now = parse_settings(&l.read_overrides().map_err(|e| e.to_string())?);
+    crate::edge::check_edgeless(&now, &parse_settings(body), l.edgeless())
+        .map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
     crate::edge::check_gate(&now, &parse_settings(body), &edge).map_err(|e| e.to_string())?;
     crate::edge::check_mesh(body).map_err(|e| e.to_string())

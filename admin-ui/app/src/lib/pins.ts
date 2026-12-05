@@ -21,8 +21,7 @@
  * dropped with it, and every change written to the box first and shown
  * second, so the sidebar never shows a pin the box refused. */
 
-import type { IconComponent } from "@/lib/icon";
-
+import { fileTypeIcon, fileTypeKind, type FileTypeKind } from "./file-icons";
 import {
   getApps,
   getPins,
@@ -35,7 +34,8 @@ import {
 } from "./api";
 import { CATALOGUE, CODE_BASE, FILES_BASE, type AppDefinition } from "./apps";
 import type { MessageKey } from "./i18n";
-import { CalendarCheck, CircleCheck, File, Folder, GitBranch, Package } from "@keyline-icons/react";
+import type { IconComponent } from "@/lib/icon";
+import { CalendarCheck, CircleCheck, GitBranch, Package } from "@keyline-icons/react";
 
 export type { Pin };
 
@@ -72,6 +72,9 @@ export interface PinView {
    *  in, the owner of a repository. */
   detail: string | null;
   icon: IconComponent;
+  /** For a Cloud file: the kind of file, so the compact rail can tell a PDF
+   *  from a note from a folder. */
+  fileType?: FileTypeKind;
   href: string;
   /** A page of this app (a router link) rather than another app. */
   inApp: boolean;
@@ -150,7 +153,8 @@ export function viewPin(
         label: baseName(pin.path),
         labelKey: null,
         detail: parentOf(pin.path),
-        icon: pin.folder ? Folder : File,
+        icon: fileTypeIcon(baseName(pin.path), pin.folder),
+        fileType: fileTypeKind(baseName(pin.path), pin.folder),
         // LosOS Cloud's link by id: it opens the file's folder with the file
         // marked, or the folder, wherever it has been moved to since.
         href: `${FILES_BASE}/files?fileid=${String(pin.id)}`,

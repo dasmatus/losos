@@ -21,16 +21,22 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-/// A create request carries up to four megabytes of base64 media. The normal
-/// cloud JSON limit is one megabyte, so this route reads its own body with a
-/// bound that matches the import caps instead of loosening the whole API.
-const MAX_CREATE_JSON: usize = 16 * 1024 * 1024;
+/// A create request carries up to 64 MiB of pictures, about 86 MiB of base64,
+/// plus the 1 MiB body. The normal cloud JSON limit is one megabyte, so this
+/// route reads its own body with a bound that matches the import caps instead
+/// of loosening the whole API.
+const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
 
 pub(crate) fn import_error(e: ImportError) -> HttpResponse {
     let status = match e {
         ImportError::PackageTooLarge
-        | ImportError::HtmlTooLarge
+        | ImportError::TooManyEntries
+        | ImportError::PartTooLarge(_)
         | ImportError::MediaTooLarge(_)
+        | ImportError::MediaTotalTooLarge
+        | ImportError::ExpandsTooFar
+        | ImportError::SuspiciousRatio(_)
+        | ImportError::HtmlTooLarge
         | ImportError::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         ImportError::Unsupported(_)
         | ImportError::InvalidMediaName(_)
@@ -403,7 +409,7 @@ async fn prepare(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 
@@ -457,7 +463,7 @@ async fn create(
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
         Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().finish(),
+        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
     }
 }
 

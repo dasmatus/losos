@@ -589,3 +589,128 @@ fn a_box_does_not_send_its_sign_in_through_the_edge() {
     assert_ne!(r.code, 0, "{}", r.out);
     assert_eq!(host.calls.lock().unwrap().len(), before);
 }
+
+/// A box that lists three options (one careful) and records every apply.
+fn options_handler(applied: Arc<std::sync::Mutex<Vec<String>>>) -> Box<common::Handler> {
+    let opt = |name: &str, editor: Value, set: Value, danger: bool| {
+        json!({
+            "name": name, "group": name.split('.').next().unwrap(), "editor": editor,
+            "nixType": "x", "description": "d", "default": null, "defaultText": null,
+            "current": null, "danger": danger, "fixed": null, "readOnly": false, "set": set,
+        })
+    };
+    Box::new(move |method, path, body| match (method, path) {
+        ("GET", "/api/me") => (
+            200,
+            json!({ "name": "matus", "admin": true, "role": "owner",
+                    "sections": [], "locked": [], "spareKey": false }),
+        ),
+        ("GET", "/api/settings") => (200, common::fixtures::settings()),
+        ("GET", "/api/options") => (
+            200,
+            json!({
+                "available": true, "version": 1, "stray": [],
+                "options": [
+                    opt("cloud.trashDays", json!({"kind": "int", "min": 1, "max": 365}), json!("30"), false),
+                    opt("cloud.enable", json!({"kind": "bool"}), Value::Null, false),
+                    opt("upgradeFlakeUri", json!({"kind": "str"}), Value::Null, true),
+                ],
+            }),
+        ),
+        ("POST", "/api/apply") => {
+            applied
+                .lock()
+                .unwrap()
+                .push(body.as_str().unwrap_or_default().to_string());
+            (202, json!({ "job": "job-1", "state": "building" }))
+        }
+        _ => (404, json!({ "error": "no such route" })),
+    })
+}
+
+#[test]
+fn options_set_and_unset_write_one_line_and_refuse_bad_values() {
+    let applied = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let me = owner();
+    let host = mock(
+        false,
+        me.key.armored_public(),
+        options_handler(applied.clone()),
+    );
+    let client = Client::new();
+    let r = login_box(&client, &host.url);
+    assert_eq!(r.code, 0, "{}", r.err);
+
+    let r = client.run(&["options", "set", "cloud.trashDays", "14"], "");
+    assert_eq!(r.code, 0, "{}", r.err);
+    {
+        let bodies = applied.lock().unwrap();
+        assert_eq!(bodies.len(), 1);
+        assert!(
+            bodies[0].contains("losos.cloud.trashDays = 14;"),
+            "{}",
+            bodies[0]
+        );
+        assert!(
+            bodies[0].contains("losos.hostName = \"mattbox\";"),
+            "owned lines kept"
+        );
+    }
+
+    let r = client.run(&["options", "unset", "cloud.trashDays"], "");
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(!applied.lock().unwrap()[1].contains("trashDays"));
+
+    // Refused before anything is sent: out of range, wrong kind, unknown,
+    // interpolation, and a line break.
+    for args in [
+        vec!["options", "set", "cloud.trashDays", "9999"],
+        vec!["options", "set", "cloud.enable", "maybe"],
+        vec!["options", "set", "no.such", "1"],
+        vec![
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "${builtins.getEnv \"X\"}",
+            "--yes",
+        ],
+        vec!["options", "set", "upgradeFlakeUri", "a\nb", "--yes"],
+    ] {
+        let r = client.run(&args, "");
+        assert_eq!(r.code, 1, "{args:?}: {}", r.out);
+    }
+    assert_eq!(
+        applied.lock().unwrap().len(),
+        2,
+        "nothing was posted by a refusal"
+    );
+
+    // A careful option needs --yes when nobody can be asked.
+    let r = client.run(
+        &[
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "git+file:///etc/nixos#install",
+        ],
+        "",
+    );
+    assert_eq!(r.code, 1);
+    assert_eq!(applied.lock().unwrap().len(), 2);
+    let r = client.run(
+        &[
+            "options",
+            "set",
+            "upgradeFlakeUri",
+            "git+file:///etc/nixos#install",
+            "--yes",
+        ],
+        "",
+    );
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert_eq!(applied.lock().unwrap().len(), 3);
+
+    let r = client.run(&["options", "list", "cloud"], "");
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.out.contains("losos.cloud.trashDays"), "{}", r.out);
+}

@@ -50,6 +50,9 @@ let
   ctl = config.losos.installer.package;
   autorun = config.losos.installer.autorun;
   tangEdge = config.losos.installer.tangEdge;
+  # The edgeless medium (nixosConfigurations.iso-edgeless): the box it
+  # installs needs no edge, so it never seals to one (modules/edgeless.nix).
+  edgeless = config.losos.installer.edgeless;
   bundledFlakeUrl = config.losos.installer.bundledFlakeUrl;
 
   # Provision flavor: the autorun ends in `losos-ctl provision` (the mirror
@@ -72,6 +75,7 @@ let
   # disk key is sealed to the TPM2 AND a Tang server nobody types in.
   prefillArgs = lib.escapeShellArgs (
     lib.optionals (autorun && tangEdge) [ "--tang-edge" ]
+    ++ lib.optionals (autorun && edgeless) [ "--edgeless" ]
     ++ lib.concatMap (t: [
       "--tang"
       t
@@ -235,6 +239,18 @@ in
         message =
           "losos.installer.tangEdge needs the medium's edge as an http(s)"
           + " address in losos.proxy.registrarUrl, not ${registrarUrl}";
+      }
+      {
+        assertion = edgeless -> autorun;
+        message =
+          "losos.installer.edgeless prefills the autorun install with"
+          + " --edgeless; set losos.installer.autorun too";
+      }
+      {
+        assertion = !(edgeless && tangEdge);
+        message =
+          "losos.installer.edgeless and losos.installer.tangEdge contradict"
+          + " each other: an edgeless box cannot seal its disk to an edge";
       }
       {
         assertion = provision -> autorun;

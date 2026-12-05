@@ -48,7 +48,7 @@ Die Box versiegelt außerdem kleinere Geheimnisse im Chip:
 
 :::note[Die Wiederherstellungskopie des Schlüssels]
 Eine Kopie des Festplattenschlüssels bleibt außerdem im verschlüsselten
-Volume unter `/etc/keys/persist-keyfile`. `losos-ctl grow` verwendet sie, um
+Volume unter `/etc/keys/persist-keyfile`. **Reserve nutzen** im Bereich Speicher verwendet sie, um
 das Volume zu vergrößern. Von außen kann sie das Volume nicht öffnen, weil
 sie darin liegt.
 :::

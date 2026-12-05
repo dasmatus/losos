@@ -1,6 +1,4 @@
 import * as React from "react";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
-
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -32,8 +30,10 @@ import {
   type Pin,
   type PinView,
 } from "@/lib/pins";
+import { fileTypeIcon } from "@/lib/file-icons";
 import { cn } from "@/lib/utils";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, File, Folder, GitBranch, Package, Pin as PinIcon, PinOff } from "@keyline-icons/react";
+import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, GitBranch, Package, Pin as PinIcon, PinOff } from "@keyline-icons/react";
 
 /* Where the owner edits the sidebar's pins: the list in order, with up,
  * down and unpin on each, and below it the three places to pin from. The
@@ -448,7 +448,7 @@ function FilesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
           <Rows label={parts.at(-1) ?? t("pins.files.top")}>
             {load.reply.entries.map((entry) => (
               <Row key={entry.id}>
-                <Glyph icon={entry.folder ? Folder : File} />
+                <Glyph icon={fileTypeIcon(entry.name, entry.folder)} />
                 {entry.folder ? (
                   <button
                     type="button"

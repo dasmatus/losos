@@ -20,6 +20,7 @@ import { useTracker } from "./tracker/store";
 import { WorktreesView } from "./worktrees";
 import { gp, gitPathname } from "./paths";
 import { useGitSignedOut } from "./session";
+import { GitRepoNav } from "./nav";
 
 /* LosOS Git at /git/: the person's repositories in the browser. The list
  * of repositories, and per repository its code, pull requests with their
@@ -55,6 +56,7 @@ function GitShell() {
   if (signedOut) return <SignedOut />;
   return (
     <div className={cn("mx-auto w-full px-4 pt-5 pb-12 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl")}>
+      <GitRepoNav />
       <main className="min-w-0">
         <Routes>
           <Route path="/" element={<RepoList />} />
