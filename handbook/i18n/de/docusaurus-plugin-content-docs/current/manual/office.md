@@ -137,6 +137,36 @@ Vollbild ab; die Pfeiltasten, die Leertaste und Bild ab gehen weiter, Escape
 beendet sie. Der PDF-Knopf druckt ein Dokument als Seiten und eine
 Präsentation mit einer Folie pro Seite.
 
+## Gepackte Dokumente \{#packed-documents}
+
+Ein Dokument, eine Präsentation oder eine Vorlage lässt sich auch als **eine
+gepackte Datei** halten: `.paperx`, `.slidesx` oder `.tmpltx`. Es ist dasselbe
+Dokument wie das einfache `.paper`, `.slides` oder `.tmplt`, mit `xz` in einem
+`tar`-Archiv komprimiert, und es trägt alles mit sich: den Text
+(`document.mdx`), `manifest.json` und `mimetype`, die sagen, was es ist, und
+jedes Bild unter `media/`. Wer die Datei verschiebt, teilt oder sichert,
+nimmt die Bilder mit.
+
+- **Importieren** einer PowerPoint-, Word- oder OpenDocument-Datei aus LosOS
+  Cloud erzeugt eine gepackte Datei. Daneben wird nichts geschrieben, zwei
+  Importe mit je einem `image1.png` kommen sich also nicht in die Quere.
+- **Öffnen** geht wie bei einer einfachen Datei: derselbe Editor, dieselbe
+  Präsentation und derselbe PDF-Knopf, und wer zusammen bearbeitet, schreibt
+  gemeinsam.
+- **Umwandeln**: Im Seitenmenü eines einfachen Dokuments legt **Gepackte
+  Kopie speichern** daneben eine gepackte Datei an und holt die Bilder aus
+  demselben Ordner hinein. Das Original bleibt unverändert. Auf der Box tut
+  `losos-office --pack Trip.paper` dasselbe, und `losos-office --unpack
+  Trip.paperx` macht aus einer gepackten Datei wieder eine einfache mit ihren
+  Bildern daneben. Keines von beiden überschreibt eine Datei.
+- **Sicherheit**: Eine gepackte Datei wird nur geöffnet, wenn sie nichts
+  außer diesen Bestandteilen als einfache Dateien mit sicheren Namen enthält
+  und die Grenzen einhält (64 MiB gepackt, 160 MiB entpackt, 32 MiB je Bild).
+  Alles andere wird ganz abgelehnt.
+
+Die einfachen Formate funktionieren weiter; nichts wird umgewandelt, solange
+Sie es nicht verlangen.
+
 ## Was privat bleibt \{#what-stays-private}
 
 Der Editor läuft auf der Box und liest das Dokument direkt von ihrer

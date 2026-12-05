@@ -16,6 +16,7 @@
  * header, footer and page numbers in the margins. */
 
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
@@ -76,7 +77,7 @@ import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withP
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
-import { kindOf } from "./new";
+import { isPacked, kindOf } from "./new";
 import { Ribbon, type RibbonTab } from "./ribbon";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
@@ -202,8 +203,10 @@ function edgesOf(state: EditorState): { header: string | null; footer: (string |
 /** The address of a picture beside the document, by the name it is
  * written with. Other sites' pictures are not fetched from the box's
  * pages. */
-function pictureUrl(folder: string, src: string): string | null {
+function pictureUrl(folder: string, src: string, packed?: string): string | null {
   if (src === "" || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("//")) return null;
+  /* A packed document keeps its pictures inside the file: the box serves them by name. */
+  if (packed !== undefined) return `/cloud/api/office/media/${encodeURIComponent(packed)}/${encodeURIComponent(src.replace(/^\.\//, ""))}`;
   const parts = joinPath(folder, src.replace(/^\.\//, "")).split("/");
   const out: string[] = [];
   for (const p of parts) {
@@ -217,8 +220,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const t = useT();
   const locale = useLocale();
   const [entry, setEntry] = React.useState(first);
+  const navigate = useNavigate();
   const kind = kindOf(entry.name);
   const folder = parentOf(entry.path);
+  const packedId = isPacked(entry.name) ? String(entry.id) : undefined;
   const [meta, setMeta] = React.useState<DocMeta | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [ready, setReady] = React.useState(false);
@@ -359,6 +364,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             { id: "deleteSlide", label: t("paper.slide.delete"), danger: true, hidden: kind !== "slides", onSelect: () => run(deleteSlide(slide)) },
             { id: "pageSetup", label: t("paper.pageSetup"), hidden: kind !== "paper", onSelect: () => setSetup(true) },
             { id: "print", label: t("paper.print"), keys: ["Ctrl P"], onSelect: () => printPage() },
+            ...(packedId === undefined ? [{ id: "pack", label: t("paper.pack"), onSelect: () => void packDocument() }] : []),
           ],
         ],
       };
@@ -366,8 +372,8 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const shownMenu = pageMenu === null ? null : menuSpec();
 
   const resolver: Resolver = React.useMemo(
-    () => ({ file: (target: string) => pictureUrl(folder, target), href: (path: string, sub: string) => (sub ? `${path}#${sub}` : path) }),
-    [folder],
+    () => ({ file: (target: string) => pictureUrl(folder, target, packedId), href: (path: string, sub: string) => (sub ? `${path}#${sub}` : path) }),
+    [folder, packedId],
   );
 
   const labelsRef = React.useRef(t);
@@ -415,7 +421,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     const sync = paperSync(ytext, awareness);
     history.current = sync;
     const label = (key: ViewLabel) => labelsRef.current(key.startsWith("callout.") ? (`office.md.${key}` as never) : key.startsWith("layout.") ? (`paper.${key}` as never) : (`paper.view.${key}` as never));
-    const ctx = { picture: (src: string) => pictureUrl(folder, src), locale: intlTag(), label };
+    const ctx = { picture: (src: string) => pictureUrl(folder, src, packedId), locale: intlTag(), label };
     const undoKey = () => sync.undo();
     const redoKey = () => sync.redo();
     const editorState = EditorState.create({
@@ -678,6 +684,25 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     }
   };
 
+  /* A copy as one packed file, the pictures beside this one pulled in. The
+   * original stays where it is. */
+  const packDocument = async () => {
+    setPictureError(null);
+    try {
+      const res = await fetch("/cloud/api/office/convert", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileId: String(entry.id) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const made = (await res.json()) as { id?: string | number };
+      if (made.id !== undefined) navigate(`/office/${made.id}`);
+    } catch (err) {
+      setPictureError(`${t("paper.packFailed")}: ${explain(err)}`);
+    }
+  };
+
   const addPicture = async (file: File) => {
     setPictureError(null);
     const dot = file.name.lastIndexOf(".");
@@ -686,7 +711,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     for (let n = 1; n < 100; n++) {
       const name = n === 1 ? file.name : `${base} ${n}${ext}`;
       try {
-        await upload(joinPath(folder, name), file, { ifNew: true }).done;
+        if (packedId !== undefined) {
+          const res = await fetch(`/cloud/api/office/media/${encodeURIComponent(packedId)}/${encodeURIComponent(name)}`, { method: "PUT", credentials: "same-origin", body: file });
+          if (!res.ok) throw new Error(String(res.status));
+        } else await upload(joinPath(folder, name), file, { ifNew: true }).done;
         if (view !== null) {
           insertBlock(schema.nodes["figure"]!.create({ src: name, alt: base, caption: "" }))(view.state, view.dispatch, view);
           view.focus();
