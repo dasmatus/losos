@@ -77,8 +77,8 @@ fn safe_member(name: &str) -> Result<&str, String> {
         .ok_or_else(|| format!("unexpected archive member {name:?}"))
 }
 
-fn xz_compress(data: &[u8]) -> Result<Vec<u8>, String> {
-    if data.len() > MAX_EXTRACT {
+pub(crate) fn xz_compress(data: &[u8], max_in: usize, max_out: u64) -> Result<Vec<u8>, String> {
+    if data.len() > max_in {
         return Err("workbook is too large to export".to_string());
     }
     let mut file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
@@ -97,13 +97,20 @@ fn xz_compress(data: &[u8]) -> Result<Vec<u8>, String> {
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
-    if out.stdout.len() as u64 > MAX_INPUT {
+    if out.stdout.len() as u64 > max_out {
         return Err("compressed workbook is too large".to_string());
     }
     Ok(out.stdout)
 }
 
-fn xz_decompress(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn xz_decompress_bytes(data: &[u8], cap: usize) -> Result<Vec<u8>, String> {
+    let mut file = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+    file.write_all(data).map_err(|e| e.to_string())?;
+    file.flush().map_err(|e| e.to_string())?;
+    xz_decompress(file.path(), cap)
+}
+
+pub(crate) fn xz_decompress(path: &Path, cap: usize) -> Result<Vec<u8>, String> {
     let mut child = Command::new("xz")
         .arg("--decompress")
         .arg("--stdout")
@@ -185,7 +192,7 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
     tar_member("workbook.db", &db, &mut builder)?;
     tar_member("document.mdx", document.as_bytes(), &mut builder)?;
     let tar = builder.into_inner().map_err(|e| e.to_string())?;
-    let xz = xz_compress(&tar)?;
+    let xz = xz_compress(&tar, MAX_EXTRACT, MAX_INPUT)?;
     fs::write(out, xz).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {

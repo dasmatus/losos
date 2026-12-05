@@ -79,7 +79,15 @@ impl CollabStore for CloudStore {
     fn read(&self, file: FileId) -> io::Result<Vec<u8>> {
         let cloud = self.cloud()?;
         let e = cloud.store.by_id_any(file).map_err(io_err)?;
-        cloud.store.read_bytes(&e.owner, &e.path).map_err(io_err)
+        let raw = cloud.store.read_bytes(&e.owner, &e.path).map_err(io_err)?;
+        // A packed LosOS Office document opens as its plain document; live
+        // editing never sees the archive container.
+        if crate::office::archive::is_packed(&e.name) {
+            let package = crate::office::archive::unpack(&raw).map_err(io::Error::other)?;
+            Ok(package.document.into_bytes())
+        } else {
+            Ok(raw)
+        }
     }
 
     fn write(
@@ -94,9 +102,23 @@ impl CollabStore for CloudStore {
         if e.dir {
             return Err(io::Error::other("a folder").into());
         }
+        // A packed LosOS Office document keeps its archive: only the document
+        // member is swapped, media and manifest are preserved.
+        let committed: Vec<u8>;
+        let commit_bytes: &[u8] = if crate::office::archive::is_packed(&e.name) {
+            let current = cloud.store.read_bytes(&e.owner, &e.path).map_err(io_err)?;
+            let text = std::str::from_utf8(bytes)
+                .map_err(|e| io::Error::other(format!("document is not UTF-8: {e}")))?;
+            committed = crate::office::archive::replace_document(&current, text)
+                .map_err(io::Error::other)?;
+            &committed
+        } else {
+            bytes
+        };
         let mut temp = cloud.store.temp_file(&e.owner).map_err(io_err)?;
-        temp.write_all(bytes)?;
-        let sum = crate::cloud::util::sha1_hex(bytes);
+        temp.write_all(commit_bytes)?;
+        // The checksum is over what is actually committed.
+        let sum = crate::cloud::util::sha1_hex(commit_bytes);
         match cloud.store.commit_file(
             &e.owner,
             &e.path,

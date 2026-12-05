@@ -15,12 +15,19 @@ export type Kind = "paper" | "slides" | "tmplt";
 
 /** Whether a file is one of LosOS Office's own documents. */
 export function isPaper(name: string): boolean {
-  return /\.(paper|slides|tmplt)$/i.test(name);
+  return /\.(paper|slides|tmplt)x?$/i.test(name);
+}
+
+/** Whether a file is one of the packed (tar.xz) variants: `.paperx`,
+ * `.slidesx` or `.tmpltx`. The box unpacks them for the editor; the pictures
+ * live inside the file. */
+export function isPacked(name: string): boolean {
+  return /\.(paper|slides|tmplt)x$/i.test(name);
 }
 
 export function kindOf(name: string): Kind {
-  if (/\.slides$/i.test(name)) return "slides";
-  return /\.tmplt$/i.test(name) ? "tmplt" : "paper";
+  if (/\.slidesx?$/i.test(name)) return "slides";
+  return /\.tmpltx?$/i.test(name) ? "tmplt" : "paper";
 }
 
 export interface Starter {
