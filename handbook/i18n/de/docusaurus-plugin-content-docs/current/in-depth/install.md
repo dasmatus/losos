@@ -231,11 +231,8 @@ Das führt `lvextend`, `cryptsetup resize` und `resize2fs` aus, in dieser
 Reihenfolge, bei eingehängtem `/persist`. `/persist` enthält `/nix` und füllt
 sich daher mit der Zeit.
 
-Wenn die Reserve aufgebraucht ist, füge eine Festplatte hinzu und
-vergrößere erneut:
+Wenn die Reserve aufgebraucht ist, schließe eine leere Festplatte an und
+drücke **Festplatte hinzufügen…** unter **Einstellungen → Speicher**. Sie wird
+in die Volume Group aufgenommen, und die Box wächst in sie hinein.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
-
-`grow` schlägt fehl, wenn nichts mehr zu holen ist.
+Das Vergrößern schlägt fehl, wenn nichts mehr zu holen ist.

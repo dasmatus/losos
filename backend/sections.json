@@ -123,6 +123,8 @@
 
     "GET /api/storage": "storage",
     "POST /api/grow": "storage",
+    "GET /api/storage/disks": "storage",
+    "POST /api/storage/disks": "admin",
     "POST /api/change": "storage",
 
     "GET /api/backup": "backup",

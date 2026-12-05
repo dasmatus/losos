@@ -30,19 +30,22 @@ Box meldet die Reserve selbst.
 ## Eine Festplatte hinzufügen \{#adding-a-disk}
 
 Eine Box ist eine Volume Group über alle fest eingebauten Festplatten, die
-der Installer gefunden hat. Um später eine Festplatte hinzuzufügen, nimmst
-du sie in diese Gruppe auf und vergrößerst erneut. Dafür braucht es die
-Kommandozeile der Box, und die gibt es nur auf dem Installationsmedium:
+der Installer gefunden hat. Um später eine Festplatte hinzuzufügen, schließe sie an die Box an und
+drücke **Festplatte hinzufügen…** unter **Einstellungen → Speicher**, in der
+Weboberfläche oder im Terminal-Client `losos`. Das kann nur ein Administrator.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
+Die Box listet jede Festplatte, die sie sieht, und bietet nur leere an:
+ganze, fest verbaute Festplatten ab 1 GiB ohne Partitionen, Dateisystem oder
+andere Signatur, nichts eingehängt, am selben Anschlusstyp wie die
+Festplatte, von der die Box startet. Jede andere Festplatte erscheint mit dem
+Grund, warum sie nicht angeboten wird. Gib zur Bestätigung den Namen der
+Festplatte ein; die Box prüft ihn vor dem Schreiben noch einmal. Danach nimmt
+sie die Festplatte in die Volume Group auf und wächst in sie hinein.
 
-:::danger[Eine Neuinstallation löscht alles]
-Das ist eine Aufgabe für die Person, die die Box wartet, keine Schaltfläche
-für Besitzer. Für die meisten ist eine vollständige Neuinstallation mit der
-neuen Festplatte im Rechner einfacher. Sichere vorher, denn der Installer
-löscht alles.
+:::danger[Die Festplatte wird gelöscht, und die Box braucht sie danach]
+Alles auf der gewählten Festplatte geht verloren. Danach ist sie Teil des
+Speichers der Box: Trenne oder entferne sie nicht, denn ohne sie kann die
+Box ihren Speicher beim Start nicht öffnen. Sichere vorher.
 :::
 
 ## Wenn der Platz ausgeht \{#running-out-of-room}

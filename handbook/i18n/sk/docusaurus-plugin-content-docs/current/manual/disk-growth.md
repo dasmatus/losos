@@ -28,18 +28,21 @@ zariadenie.
 ## Pridanie disku \{#adding-a-disk}
 
 Zariadenie je jedna skupina zväzkov cez všetky pevné disky, ktoré inštalátor
-našiel. Ak chcete neskôr pridať disk, pridáte ho do tejto skupiny a zväzok
-znova zväčšíte. Na to treba príkazový riadok zariadenia, ktorý existuje iba
-na inštalačnom médiu:
+našiel. Ak chcete neskôr pridať disk, pripojte ho k zariadeniu a stlačte **Pridať
+disk…** v **Nastavenia → Úložisko**, vo webovom rozhraní alebo v termináli
+klientom `losos`. Môže to len správca.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
+Zariadenie vypíše každý disk, ktorý vidí, a ponúkne iba prázdne: celé, pevné
+disky s aspoň 1 GiB, bez oddielov, súborového systému či inej signatúry,
+nič pripojené, na rovnakom type pripojenia ako disk, z ktorého zariadenie
+štartuje. Ostatné disky sa zobrazia s dôvodom, prečo sa neponúkajú. Na
+potvrdenie napíšte názov disku a zariadenie ho pred zápisom znova overí.
+Potom disk pridá do skupiny zväzkov a zväčší sa doň.
 
-:::danger[Preinštalovanie zmaže všetko]
-Je to práca pre toho, kto zariadenie spravuje, nie tlačidlo pre vlastníka.
-Pre väčšinu ľudí je jednoduchšie celé zariadenie preinštalovať s novým
-diskom na mieste. Najprv zálohujte, pretože inštalátor zmaže všetko.
+:::danger[Disk sa vymaže a zariadenie ho potom potrebuje]
+Všetko na vybranom disku sa stratí. Po pridaní je disk súčasťou úložiska
+zariadenia: neodpájajte ho ani nevyberajte, pretože bez neho zariadenie pri
+štarte úložisko neotvorí. Najprv zálohujte.
 :::
 
 ## Keď dochádza miesto \{#running-out-of-room}
