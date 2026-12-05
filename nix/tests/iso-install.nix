@@ -209,7 +209,13 @@ pkgs.testers.runNixOSTest {
         assert state["claimed"] is False, state
 
     with subtest("the installed disk boots and the box answers on its front door"):
-        box.start()
+        # The installed system is the real appliance, midnight-reboot.timer
+        # included (modules/updates.nix). A run that happens to cross 00:07
+        # Europe/Berlin reboots the guest under us; the driver's default
+        # -no-reboot would exit QEMU there and the answer loop would never
+        # see a reply. Let the guest take that reboot and come back. A
+        # genuine crash loop still misses the deadline.
+        box.start(allow_reboot=True)
         answer("/", front_door, 3600)
         box.screenshot("installed")
 
