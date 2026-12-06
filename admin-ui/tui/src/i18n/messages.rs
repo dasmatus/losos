@@ -417,6 +417,37 @@ messages! {
         sk: "Iný losos ešte obnovuje prihlásenie. Chvíľu počkajte a skúste to znova.",
         de: "Ein anderes losos erneuert die Anmeldung noch. Warte einen Moment und versuche es erneut.",
     },
+    // ── The app (losos::app) ────────────────────────────────────────────────
+    "tui.app.confirmCertificate" => {
+        en: "Confirm the certificate {url} shows before signing in.",
+        sk: "Pred prihlásením potvrďte certifikát, ktorý ukazuje {url}.",
+        de: "Bestätige das Zertifikat, das {url} zeigt, bevor du dich anmeldest.",
+    },
+    "tui.app.noSignIn" => {
+        en: "No sign-in to {url} has been started. Begin one first.",
+        sk: "Pre {url} sa nezačalo žiadne prihlásenie. Najprv ho začnite.",
+        de: "Für {url} wurde keine Anmeldung begonnen. Beginne zuerst eine.",
+    },
+    "tui.app.badPath" => {
+        en: "{path} is not a path on the box. It must start with one / and name nothing but the box.",
+        sk: "{path} nie je cesta na zariadení. Musí začínať jedným / a nesmie menovať nič iné než zariadenie.",
+        de: "{path} ist kein Pfad auf der Box. Er muss mit einem einzelnen / beginnen und nichts außer der Box benennen.",
+    },
+    "tui.app.badMethod" => {
+        en: "{method} is not a method the box takes. Use GET, POST, PUT, PATCH or DELETE.",
+        sk: "{method} nie je metóda, ktorú zariadenie prijíma. Použite GET, POST, PUT, PATCH alebo DELETE.",
+        de: "{method} ist keine Methode, die die Box annimmt. Verwende GET, POST, PUT, PATCH oder DELETE.",
+    },
+    "tui.app.badUrl" => {
+        en: "That is not an address losos can use: {detail}",
+        sk: "To nie je adresa, ktorú losos vie použiť: {detail}",
+        de: "Das ist keine Adresse, die losos verwenden kann: {detail}",
+    },
+    "tui.app.loginFailed" => {
+        en: "The sign-in did not finish: {detail}",
+        sk: "Prihlásenie sa nedokončilo: {detail}",
+        de: "Die Anmeldung wurde nicht abgeschlossen: {detail}",
+    },
     "tui.logout.login" => {
         en: "Signed out of {url}. Both tokens were handed back to LosOS Login and forgotten.",
         sk: "Odhlásené z {url}. Oba tokeny boli vrátené do LosOS Login a zabudnuté.",
