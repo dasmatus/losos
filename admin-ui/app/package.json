@@ -10,6 +10,7 @@
     "dev": "bun dev.ts",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
     "build:web": "expo export --platform web --output-dir dist",
+    "build:native": "bun scripts/build-native.ts",
     "tokens": "bun scripts/gen-tokens.ts",
     "virtuals": "bun scripts/gen-virtuals.ts",
     "start": "expo start --dev-client",
@@ -102,8 +103,6 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@callstack/react-native-visionos": "0.79.6",
-    "@react-native-tvos/config-tv": "0.1.7",
     "react-native-windows": "0.85.2",
     "@types/bun": "1.4.5",
     "@types/d3-force": "3.0.10",
