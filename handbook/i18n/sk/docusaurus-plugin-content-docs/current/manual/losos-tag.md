@@ -82,9 +82,12 @@ neodchádza k hostovanej službe.
 
 ## Väčšie modely, cez mesh
 
-Model značky je jeden zjednotený model boxu (predvolene Bonsai 27B —
-1-bitový záznam Qwen3.6-27B: 4,4 GB, nástroje, premýšľanie, videnie).
-Box, ktorý ho neudrží, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
+Asistenti predvolene používajú Qwen 3.5 0.8B (`tag.model` —
+`unsloth/Qwen3.5-0.8B-GGUF`: malý model s videním, nástrojmi a
+premýšľaním, licencia Apache 2.0). Asistent, ktorý má vlastný model, si
+ho nechá, a box s väčšou pamäťou môže nastaviť `tag.model` na väčší.
+Opýtať sa AI a Vytvoriť s AI majú vlastné predvolené modely. Box, ktorý
+neudrží ani tento, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
 pre každú skupinu modelov a boxy jej požičiavajú pamäť
 ([mesh](../in-depth/mesh), [AI modely](../in-depth/ai-models)), takže
 4 GiB box sa môže opýtať Qwen 3.8 Max alebo DeepSeek R1 — hlava
