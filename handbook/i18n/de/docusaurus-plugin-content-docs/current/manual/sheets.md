@@ -16,6 +16,8 @@ derselben Datei: eine Rasteränderung ist ein Datenbankschreibvorgang, und
 eine Änderung über SQL oder die Datei erscheint beim nächsten Laden im
 Raster.
 
+![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
+
 ## Arbeitsmappen, Blätter und Felder
 
 Eine Arbeitsmappe ist eine SQLite-Datenbank (von libSQL lesbar) unter

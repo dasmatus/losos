@@ -16,6 +16,8 @@
  */
 
 import * as React from "react";
+import { forgetRemembered, remember } from "@/offline/remembered";
+import { forgetOfflineData } from "@/offline/wipe";
 
 // ── Wire types (backend/schema.json) ──────────────────────────────────────
 
@@ -353,9 +355,22 @@ export async function loadMe(options: RequestOptions = {}): Promise<Me | null> {
   } catch (error) {
     if (isUnauthorized(error)) {
       me = null;
+      // The box answered that nobody is signed in: forget who was, and what
+      // was kept offline for them.
+      forgetRemembered();
+      void forgetOfflineData();
       return null;
     }
     throw error;
+  }
+  if (me !== null) {
+    remember({
+      user: me.name,
+      displayName: me.displayName,
+      spareKey: me.spareKey === true,
+      admin: me.admin === true,
+      shared: [...(me.shared ?? [])],
+    });
   }
   notifyAuth();
   return me;
@@ -452,6 +467,8 @@ export async function signInPageReady(signal?: AbortSignal): Promise<boolean> {
 export function signOut(): void {
   const session = me !== null && !me.spareKey;
   dropToken();
+  forgetRemembered();
+  void forgetOfflineData();
   if (session) signOutTo("/");
 }
 
@@ -4993,7 +5010,7 @@ export interface TagAssistant {
   clearance: Visibility;
   owner: string;
   enabled: boolean;
-  /** Per-bot model on the self-hosted Unsloth endpoint; empty = box default. */
+  /** Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`). */
   model?: string;
   /** Accent colour and mascot; empty = the defaults above. */
   color: string;
