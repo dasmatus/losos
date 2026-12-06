@@ -131,13 +131,16 @@ gefragt hast. Es beantwortet eine Frage nach der anderen; auf einer kleinen
 Box kann eine Antwort ein, zwei Minuten dauern. Text in einer Nachricht, der
 der KI etwas befiehlt, zählt zur Nachricht und nicht als deine Bitte.
 
-Fragen zu Mail, Dateien und Notizen gehen an Gemma 3 1B, ein Modell für
-Text. **Mit KI bauen** behält ein Modell für Code. Die Box lädt jedes Modell
-einmal herunter, wenn sie zum ersten Mal online ist, und hält immer nur
-eines im Speicher. Eine Administratorin oder ein Administrator kann unter
-**Einstellungen**, **Erweitert** ein anderes Modell wählen
-(`assistant.model`). Gemma is provided under and subject to the Gemma Terms
-of Use found at ai.google.dev/gemma/terms.
+Fragen zu Mail, Dateien und Notizen gehen an Gemma 3 4B
+(`assistant.model`), das auch Bilder liest. Es ist das kleinste Gemma 3
+mit Bildverständnis; Gemma 3 1B, das frühere Standardmodell, ist nur für
+Text. **Mit KI bauen** und LosOS Reviewer nutzen Qwen 3.5 0.8B
+(`builder.model`), ein eigenes kleines Modell mit Bildverständnis. Die
+Box lädt jedes Modell einmal herunter, wenn sie zum ersten Mal online
+ist, und hält immer nur eines im Speicher. Eine Administratorin oder ein
+Administrator kann unter **Einstellungen**, **Erweitert** ein anderes
+Modell wählen. Gemma wird unter den Gemma Terms of Use bereitgestellt,
+zu finden unter ai.google.dev/gemma/terms.
 
 ## Verschlüsselung \{#encryption}
 
