@@ -95,6 +95,8 @@ The first explains how to reach the police or a hotline. The second sends a
 report to the box's moderators. Moderators get a reference to the message,
 never its text or pictures, and can hide it or stop the sender.
 
+![The Report this message dialog: a grey box on how to reach the police or a hotline for a sexual picture of a child, below it Tell this box's moderators with a reason list and an optional note, and Close and Send to moderators at the bottom.](../img/chat-report-message.png)
+
 LosOS never reports anything by itself. Nothing on the box looks inside
 your messages or your pictures.
 

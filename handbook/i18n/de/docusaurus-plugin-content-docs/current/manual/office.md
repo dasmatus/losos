@@ -128,6 +128,8 @@ Obsidian-Vault, in dem die Datei liegt. Geschrieben wird gemeinsam wie in
 jeder Textdatei von LosOS Cloud: alle in der Datei tippen zusammen, und die
 Box speichert kurz nachdem das Tippen aufhört.
 
+![Der Markdown-Editor mit der geöffneten Notiz Garden notes: oben die Formatierungsleiste, links der Markdown-Text, rechts dieselbe Notiz so dargestellt, wie sie gelesen wird, darüber die Schaltflächen Schreiben, Beides und Lesen.](@site/docs/img/office-markdown-de.png)
+
 Eine Präsentation ist eine Markdown-Datei mit `slides: true` in den
 Eigenschaften. Jede Zeile `---` beginnt eine neue Folie. Jede Folie ist
 gleich aufgebaut: der Text in der Mitte, zentriert, und die Bilder rechts.

@@ -68,8 +68,8 @@
 //! The agentic part of a turn runs on a harness ([`harness`]): T3 Code
 //! when the box ships it (`LOSOS_TAG_T3_BIN`, the default), OpenCode else
 //! (`LOSOS_TAG_OPENCODE_BIN`), and when neither is configured the built-in
-//! path: Ollama on loopback with the box's unified model
-//! (`LOSOS_TAG_MODEL`). T3 Code has no Ollama provider of its own — its
+//! path: Ollama on loopback with the tag's model
+//! (`LOSOS_TAG_MODEL`, from `losos.tag.model`). T3 Code has no Ollama provider of its own — its
 //! turns take their model from its own provider settings — which is why
 //! the built-in path exists beside the two harnesses, not instead of
 //! them. The search ([`Tag::search`]) front-loads its hits into a turn's
@@ -569,7 +569,7 @@ impl Assistant {
             return Err("an assistant has a maker".into());
         }
         if self.mcps.len() > MAX_MCPS {
-            return Err(format!("a bot names at most {MAX_MCPS} MCPs"));
+            return Err(format!("an assistant names at most {MAX_MCPS} MCPs"));
         }
         let mut seen = std::collections::BTreeSet::new();
         for slug in &self.mcps {
@@ -1218,7 +1218,7 @@ pub fn system_prompt(assistant: Option<&Assistant>, skills: &[&Skill], lang: &st
     let persona = assistant.map(|a| a.prompt.as_str()).unwrap_or("");
     let language = lang_name(lang);
     let mut out = format!(
-        "{who} is the tag on the person's own LosOS box. It runs on the box; nothing a \
+        "{who} is the assistant on the person's own LosOS box. It runs on the box; nothing a \
 search of the box's files found leaves it.\n\
 The person tagged it in a chat thread. Between <material> tags is what the search of the \
 box's files, repositories, mail and rooms found; answer from the material, or say the box \
@@ -1628,7 +1628,7 @@ mod tests {
         assert!(out.contains("Write in Slovak"));
         assert!(out.contains("<skill title=\"Find where I wrote it\">"));
         let plain = system_prompt(None, &[], "en");
-        assert!(plain.contains("LosOS Tag is the tag"));
+        assert!(plain.contains("LosOS Tag is the assistant"));
     }
 
     #[test]

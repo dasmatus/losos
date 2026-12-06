@@ -51,12 +51,14 @@ and the steps say the app was not tried.
 
 ## It runs on the box
 
-The model is Qwen2.5-Coder 1.5B Instruct, from the Qwen team at Alibaba
-Cloud, served by [Ollama](https://ollama.com) on the box itself. What you
+The model is Qwen 3.5 0.8B (`builder.model`), from the Qwen team at
+Alibaba Cloud, served by [Ollama](https://ollama.com) on the box itself.
+It also sees pictures. It is the smallest vision-capable Qwen model the
+box can run, in place of the older text-only Qwen2.5-Coder 1.5B. What you
 type and the widget or app you ask to change never leave the box, and a
 build costs nothing.
 
-The box downloads the model, about 1 GB, once, the first time it is online
+The box downloads the model, about 1.2 GB, once, the first time it is online
 after the install. Until then the tab says the model is still downloading.
 The model is kept on the encrypted disk, so a reboot does not download it
 again.
@@ -72,9 +74,9 @@ A small model makes more mistakes, and that is what the loop is for. Most
 of what it gets wrong is caught by the check or the try and fixed in the
 next turn.
 
-On a box with 8 GiB of memory or more to spare, a larger Qwen2.5-Coder
-writes better apps on the first try. Set `losos.builder.model` to
-`qwen2.5-coder:7b` in **Settings, Advanced**. It needs about 5 GiB while it
+On a box with 8 GiB of memory or more to spare, a larger coder such as
+Qwen2.5-Coder writes better apps on the first try. Set `losos.builder.model`
+to `qwen2.5-coder:7b` in **Settings, Advanced**. It needs about 5 GiB while it
 writes and takes several times as long.
 
 ## What to expect
@@ -105,10 +107,11 @@ neither downloads nor runs the model, and the tab says the builder is off.
 
 ## Qwen's terms
 
-Qwen2.5-Coder 1.5B Instruct is licensed under the
-[Apache License 2.0](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/blob/main/LICENSE).
+Qwen 3.5 0.8B is licensed under the
+[Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 The tab names the model under the Build button and links its licence and
-its page.
+its page. A coder override such as Qwen2.5-Coder keeps its own licence
+links.
 
 ## Good to know
 
