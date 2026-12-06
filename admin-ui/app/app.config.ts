@@ -153,16 +153,6 @@ const config: ExpoConfig = {
     // the environment (plugins/with-release-signing.js), a no-op on every
     // local build — only mobile-release.yml's prebuild carries one.
     "./plugins/with-release-signing.js",
-    // TV support: react-native (aliased to react-native-tvos, the RN core
-    // fork that still ships Apple TV / Android TV) plus this plugin, which
-    // rewrites the native projects for TV — the Android manifest loses its
-    // portrait lock and gains the leanback launcher intent, and the iOS
-    // project's Podfile and .pbxproj target tvOS instead of iOS. The plugin
-    // is inert unless EXPO_TV=1 (or its isTV parameter is true), so the
-    // phone/tablet prebuild stays exactly the one it was; README's "TV"
-    // section is the how-to. Expo's guide is
-    // https://docs.expo.dev/guides/building-for-tv/.
-    "@react-native-tvos/config-tv",
     // Hermes' Maven tarballs, mirrored locally at prebuild time so
     // `pod install` never depends on repo.reactnative.dev answering
     // (plugins/with-hermes-cache.js has the failure that motivated it).
