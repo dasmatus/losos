@@ -12,6 +12,8 @@ für das Projekt, schreibt sie einen Bericht, den du ganz lesen und als
 GitHub-Issue an die Entwickler schicken kannst. Nichts verlässt die Box,
 bevor du es abschickst.
 
+![Einstellungen, Probleme: der Hinweis, dass Berichte an dasmatus/losos auf GitHub gehen und die Box zuerst fragt; unter Was schiefging ein Absturz von eva-sync.service, markiert Absturz, mit Lesen und senden und Ausblenden, und ein filler.service, das mit einem Fehler endete, markiert Im Handbuch: Kein Platz mehr, mit Was tun; unter Ausgeblendet wurde ollama beendet, weil der Box der Speicher ausging.](@site/docs/img/settings-problems-de.png)
+
 ## Was die Box bemerkt \{#what-the-box-notices}
 
 Einmal pro Minute liest die Box ihr Protokoll und sucht drei Arten von
@@ -42,7 +44,7 @@ schon.
 
 ## Einen Bericht lesen \{#reading-a-report}
 
-**Bericht lesen** öffnet den ganzen Text, genau so, wie GitHub ihn
+**Lesen und senden** öffnet den ganzen Text, genau so, wie GitHub ihn
 bekäme:
 
 - was passiert ist, wann und wie oft;
@@ -51,11 +53,15 @@ bekäme:
   des Kernels bei einem Absturz oder einem Speichermangel;
 - die Maschine: Release, Firmware, Prozessor, Speicher und Kernel.
 
+Gesendet wird mit dem eigenen Knopf **Auf GitHub senden** darin.
+
 Bevor du ihn siehst, entfernt die Box, was dich erkennbar machen könnte:
 IP- und MAC-Adressen, E-Mail-Adressen, lange Schlüssel und Tokens, Tor- und
 I2P-Namen, den eigenen Namen der Box und die Namen der Leute, die sie
 nutzen. Lies ihn trotzdem. Ein Dateiname oder eine Meldung im Protokoll
 kann mehr verraten, als du öffentlich haben willst.
+
+![Der Berichtsdialog zum Absturz von eva-sync.service (SIGSEGV): der ganze Text, den GitHub bekäme, in einem Codeblock, darunter ein Notizfeld sowie Schließen und Auf GitHub senden.](@site/docs/img/settings-problems-report-de.png)
 
 ## Einen senden \{#sending-one}
 
@@ -79,6 +85,8 @@ gesendet.
 
 **Ausblenden** nimmt einen Eintrag von der Liste. Er kommt zurück, wenn
 das Problem wieder auftritt.
+
+![Derselbe Berichtsdialog wartet auf GitHub (Warte auf die Eingabe des Codes…): der Code WDJB-MJHT, der Knopf zum Öffnen von github.com/login/device und Abbrechen.](@site/docs/img/settings-problems-code-de.png)
 
 ## Aus dem Installer \{#from-the-installer}
 

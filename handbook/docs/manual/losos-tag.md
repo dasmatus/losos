@@ -81,9 +81,12 @@ service.
 
 ## Bigger models, over the mesh
 
-The tag's model is the box's one unified model (Bonsai 27B by default —
-a 1-bit recording of Qwen3.6-27B: 4.4 GB, tools, thinking, vision). A
-box too small to hold it asks over the network instead: in a mesh, the
+The model Assistants use is Qwen 3.5 0.8B by default (`tag.model` —
+`unsloth/Qwen3.5-0.8B-GGUF`: a small model with vision, tools and
+thinking, Apache License 2.0). An assistant that names a model of its
+own keeps it, and a box with more memory can set `tag.model` to a larger
+one. Ask AI and Build with AI have defaults of their own. A box too
+small to hold even that asks over the network instead: in a mesh, the
 edge runs a head per model group and the boxes lend their memory to it
 ([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a
 4 GiB box can ask Qwen 3.8 Max or DeepSeek R1 — the head answers, the

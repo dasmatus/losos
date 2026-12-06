@@ -118,6 +118,8 @@ vault the file is in. Typing is shared like any LosOS Cloud text file:
 everyone in the file types together and the box saves a moment after the
 typing stops.
 
+![The Markdown editor with the note Garden notes open: the formatting bar on top, the Markdown text written on the left and the same note drawn as it will read on the right, with Write, Both and Read above.](../img/office-markdown.png)
+
 A presentation is a Markdown file with `slides: true` in its properties.
 Each line of `---` starts a new slide. Every slide is laid out the same
 way: the text in the middle, centred, and the pictures on the right. The
