@@ -28,6 +28,10 @@ dodáva LosOS** alebo **Zmenená**. Ceruzka vedľa nej otvorí stránku s
 editorom vedľa (na telefóne pod ňou). Náhľadom je samotná stránka: čo
 píšete, sa na nej hneď ukáže, a nič sa neuloží, kým nestlačíte **Uložiť**.
 
+![Nastavenia → Vzhľad → Stránky: Prehľad označený Zmenená, Úložisko a O zariadení označené Ako ju dodáva LosOS a riadok Štýly, každý s tlačidlom s ceruzkou.](@site/docs/img/settings-look-pages-sk.png)
+
+![Zmenená stránka Prehľad s privítaním a tlačidlom "Open the apps"; vpravo je doknutý editor s MDX zdrojom, zoznamom "Bloky tejto stránky", História, Späť na predvolenú a Uložiť.](@site/docs/img/pages-editor-sk.png)
+
 Stránka sa skladá z troch druhov vecí v poradí, v akom ich napíšete:
 
 - **Text**: nadpisy, odseky, zoznamy, odkazy a ostatný Markdown.
