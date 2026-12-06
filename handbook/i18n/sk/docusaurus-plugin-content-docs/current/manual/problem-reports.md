@@ -11,6 +11,8 @@ zoznam toho, čo sa pokazilo. Keď je niečo v tom zozname pre projekt nové,
 napíše hlásenie, ktoré si môžete celé prečítať a poslať vývojárom ako
 issue na GitHube. Nič neopustí zariadenie, kým to neodošlete.
 
+![Nastavenia, Problémy: oznámenie, že Hlásenia idú na dasmatus/losos na GitHub a že Spýta sa najprv; pod Čo sa pokazilo pád eva-sync.service označený Pád s Prečítať a odoslať a Skryť a filler.service, ktoré skončilo chybou, označené V príručke: Nedostatok miesta s Čo robiť; pod Skryté ollama bol zastavený, lebo zariadeniu došla pamäť.](@site/docs/img/settings-problems-sk.png)
+
 ## Čo si zariadenie všíma \{#what-the-box-notices}
 
 Raz za minútu zariadenie prečíta svoj záznam a hľadá tri druhy problémov:
@@ -37,7 +39,7 @@ neponúkne: stránka povie, čo robiť, a vývojári to už vedia.
 
 ## Čítanie hlásenia \{#reading-a-report}
 
-**Prečítať hlásenie** otvorí celý text presne tak, ako by ho dostal GitHub:
+**Prečítať a odoslať** otvorí celý text presne tak, ako by ho dostal GitHub:
 
 - čo sa stalo, kedy a koľkokrát;
 - stav služby;
@@ -45,11 +47,15 @@ neponúkne: stránka povie, čo robiť, a vývojári to už vedia.
   zastavení pre pamäť;
 - stroj: vydanie, firmvér, procesor, pamäť a jadro.
 
+Odoslanie má vlastné tlačidlo **Odoslať na GitHub** vo vnútri.
+
 Skôr ako ho uvidíte, zariadenie z neho odstráni to, čo by vás mohlo
 identifikovať: IP a MAC adresy, e-mailové adresy, dlhé kľúče a tokeny,
 mená Tor a I2P, vlastný názov zariadenia a mená ľudí, ktorí ho používajú.
 Aj tak si ho prečítajte. Názov súboru alebo správa v zázname môže
 prezradiť viac, než chcete mať verejne.
+
+![Dialóg hlásenia o páde služby eva-sync.service (SIGSEGV): celý text, ktorý by dostal GitHub, v bloku kódu, pod ním pole s poznámkou a tlačidlá Zavrieť a Odoslať na GitHub.](@site/docs/img/settings-problems-report-sk.png)
 
 ## Odoslanie \{#sending-one}
 
@@ -70,6 +76,8 @@ považujú za rovnaké.
 **Zastaviť** kedykoľvek ukončí čakanie na kód. Nič sa neodošle.
 
 **Skryť** odstráni položku zo zoznamu. Vráti sa, ak sa problém zopakuje.
+
+![Ten istý dialóg hlásenia čaká na GitHub (Čakám na zadanie kódu…): kód WDJB-MJHT, tlačidlo Otvoriť github.com/login/device a Zastaviť.](@site/docs/img/settings-problems-code-sk.png)
 
 ## Z inštalátora \{#from-the-installer}
 

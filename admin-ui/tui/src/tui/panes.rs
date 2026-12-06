@@ -195,7 +195,7 @@ impl PaneId {
                 "/api/storage",
                 "/api/apps",
             ],
-            PaneId::Storage => &["/api/storage"],
+            PaneId::Storage => &["/api/storage", "/api/storage/disks"],
             PaneId::Mesh => &["/api/edge"],
             PaneId::Apps => &["/api/apps"],
             PaneId::History => &["/api/config"],
@@ -677,7 +677,7 @@ fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
         None => t("panes.storage.dialogUnknown"),
         Some(r) => tr!("panes.storage.dialogAdds", size = format_bytes(Some(r))),
     };
-    base.with(vec![Section::new("disk")
+    let mut sections = vec![Section::new("disk")
         .title(t("panes.storage.disk"))
         .rows(vec![
             Row::new(
@@ -717,7 +717,51 @@ fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
                     job: Some(Job::Grow),
                 }),
         ])
-        .caption(t("panes.storage.diskCaption"))])
+        .caption(t("panes.storage.diskCaption"))];
+    sections.push(add_disk_section(ctx));
+    base.with(sections)
+}
+
+/// One row per disk: a blank one takes its name typed back (the box checks
+/// it again and re-reads the disk); any other says why it is not offered.
+fn add_disk_section(ctx: &Ctx<'_>) -> Section {
+    let disks = ctx.res.get("/api/storage/disks").data().cloned().unwrap_or_default();
+    let rows: Vec<Row> = disks["disks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|d| {
+            let name = d["name"].as_str().unwrap_or("-").to_string();
+            let path = d["path"].as_str().unwrap_or("").to_string();
+            let blank = d["blank"] == Value::Bool(true);
+            let size = format_bytes(d["sizeBytes"].as_f64());
+            let row = Row::new(format!("disk-{name}"), format!("{name} · {size}"));
+            if blank {
+                row.detail(t("panes.storage.addDisk.warning.body"))
+                    .control(Control::Edit {
+                        value: String::new(),
+                        prompt: tr!("panes.storage.addDisk.type", name = name.clone()),
+                        masked: false,
+                        disabled: false,
+                        target: EditTarget::AddDisk(path),
+                    })
+            } else {
+                row.detail(
+                    d["reason"]
+                        .as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| t("panes.storage.addDisk.notBlank")),
+                )
+            }
+        })
+        .collect();
+    let title = t("panes.storage.addDisk.title");
+    let rows = if rows.is_empty() {
+        vec![Row::new("disk-none", t("panes.storage.addDisk.none"))]
+    } else {
+        rows
+    };
+    Section::new("add-disk").title(title).rows(rows)
 }
 
 // ── Mesh ─────────────────────────────────────────────────────────────────

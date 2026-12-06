@@ -94,6 +94,8 @@ Prvá vysvetľuje, ako sa obrátiť na políciu alebo na linku na nahlasovanie.
 Druhá pošle hlásenie moderátorom boxu. Moderátori dostanú odkaz na správu,
 nikdy jej text ani obrázky, a môžu ju skryť alebo odosielateľa zastaviť.
 
+![Dialóg Nahlásiť túto správu: sivý rámček o tom, ako osloviť políciu alebo linku pomoci pri sexuálnom obrázku dieťaťa, pod ním časť Povedať moderátorom tohto boxu so zoznamom dôvodov a voliteľnou poznámkou, dole tlačidlá Zavrieť a Poslať moderátorom.](@site/docs/img/chat-report-message-sk.png)
+
 LosOS nikdy nič nenahlasuje sám. Nič na boxe sa nepozerá do vašich správ
 ani obrázkov.
 

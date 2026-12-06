@@ -206,10 +206,7 @@ web UI or in the `losos` terminal client.
 This runs `lvextend`, `cryptsetup resize` and `resize2fs`, in that order, with
 `/persist` mounted. `/persist` holds `/nix`, so it fills up over time.
 
-When the reserve is used up, add a disk and grow again:
+When the reserve is used up, connect a blank disk and press **Add a disk…** on
+**Settings → Storage**. It adds the disk to the volume group and grows into it.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
-
-`grow` fails if there is nothing left to claim.
+Growing fails if there is nothing left to claim.
