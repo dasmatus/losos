@@ -41,6 +41,22 @@ pub trait Losos {
     fn vg_free(&mut self) -> anyhow::Result<crate::grow::VgFree>;
     /// Execute one planned step.
     fn run_grow(&mut self, action: &crate::grow::GrowAction) -> anyhow::Result<()>;
+    /// Every block device, as `lsblk` sees it now (`crate::add_disk`).
+    fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
+        anyhow::bail!("this box cannot list its disks")
+    }
+    /// The signatures `wipefs --no-act` finds on one disk.
+    fn disk_signatures(&mut self, _path: &str) -> anyhow::Result<Vec<String>> {
+        anyhow::bail!("this box cannot read disk signatures")
+    }
+    /// The whole disks the system lives on, and their transports.
+    fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
+        anyhow::bail!("this box cannot tell which disks it runs from")
+    }
+    /// Run one command of [`crate::add_disk::plan`].
+    fn run_add_disk(&mut self, _argv: &[String]) -> anyhow::Result<()> {
+        anyhow::bail!("this box cannot add a disk")
+    }
     /// Total bytes of the `/persist` filesystem, for before/after reporting.
     fn persist_bytes(&mut self) -> anyhow::Result<u64>;
     /// Bytes of the `/persist` filesystem in use, for the Storage pane.
@@ -805,6 +821,68 @@ pub fn cmd_grow<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         "afterBytes": after,
         "claimedBytes": vg.free_bytes(),
     }))
+}
+
+/// The disks on the box, each with whether it may be added
+/// (`GET /api/storage/disks`). Read-only: it runs lsblk, wipefs per disk and
+/// pvs, and changes nothing.
+pub fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+    let system = l.system_disks()?;
+    let mut rows = Vec::new();
+    for disk in l.block_devices()?.into_iter().filter(|d| d.kind == "disk") {
+        rows.push(crate::add_disk::Candidate::of(
+            &disk,
+            assess_now(l, &disk, &system)?,
+        ));
+    }
+    Ok(json!({ "disks": rows }))
+}
+
+/// [`crate::add_disk::assess`], asking wipefs only about a disk that passed
+/// everything lsblk can tell (wipefs on a disk with partitions says nothing
+/// new).
+fn assess_now<L: Losos>(
+    l: &mut L,
+    disk: &crate::add_disk::Probe,
+    system: &crate::add_disk::System,
+) -> anyhow::Result<Option<crate::add_disk::Refusal>> {
+    if let Some(refusal) = crate::add_disk::assess(disk, &[], system) {
+        return Ok(Some(refusal));
+    }
+    let signatures = l.disk_signatures(&disk.path)?;
+    Ok(crate::add_disk::assess(disk, &signatures, system))
+}
+
+/// Add one blank disk to `persist-vg` and grow `/persist` into it
+/// (`POST /api/storage/disks`). `confirm` is the disk's name as the owner
+/// typed it. Everything is checked again here, against a fresh look at the
+/// disks, because the list the owner chose from may be minutes old.
+pub fn cmd_add_disk<L: Losos>(l: &mut L, path: &str, confirm: &str) -> anyhow::Result<Value> {
+    use crate::add_disk::{confirmed, plan, valid_path, Invalid};
+    if !valid_path(path) {
+        return Err(Invalid("that is not a disk's device path".into()).into());
+    }
+    if !confirmed(path, confirm) {
+        return Err(Invalid("type the disk's name exactly as shown to add it".into()).into());
+    }
+    let s = l.load_state()?;
+    if s.erase.is_some() {
+        return Err(crate::backup::Busy("the box is being erased").into());
+    }
+    let system = l.system_disks()?;
+    let disk = l
+        .block_devices()?
+        .into_iter()
+        .find(|d| d.path == path)
+        .ok_or_else(|| Invalid("that disk is not connected any more".into()))?;
+    if let Some(refusal) = assess_now(l, &disk, &system)? {
+        return Err(Invalid(refusal.sentence()).into());
+    }
+    for argv in plan(path) {
+        l.run_add_disk(&argv)?;
+    }
+    let grown = cmd_grow(l)?;
+    Ok(json!({ "added": path, "grow": grown }))
 }
 
 /// What the Storage pane shows: the size of `/persist`, how much of it is in
@@ -2741,6 +2819,121 @@ mod tests {
         let out = cmd_storage(&mut f).unwrap();
         assert_eq!(out["reserveBytes"], 0);
         assert_eq!(out["totalBytes"], f.persist_bytes);
+    }
+
+    fn with_disks() -> FakeLosos {
+        let mut f = FakeLosos::new();
+        let disk = |path: &str| crate::add_disk::Probe {
+            path: path.into(),
+            kind: "disk".into(),
+            size: 500 << 30,
+            tran: Some("sata".into()),
+            ..Default::default()
+        };
+        let mut sda = disk("/dev/sda");
+        sda.pttype = Some("gpt".into());
+        let mut sdc = disk("/dev/sdc");
+        sdc.fstype = Some("ext4".into());
+        f.disks = vec![sda, disk("/dev/sdb"), sdc, disk("/dev/sdd")];
+        f.disk_sigs
+            .insert("/dev/sdd".into(), vec!["zfs_member".into()]);
+        f.system = crate::add_disk::System {
+            disks: vec!["/dev/sda".into()],
+            transports: vec![Some("sata".into())],
+        };
+        f
+    }
+
+    #[test]
+    fn disks_lists_every_disk_and_offers_only_the_blank_one() {
+        let mut f = with_disks();
+        let out = cmd_disks(&mut f).unwrap();
+        let rows = out["disks"].as_array().unwrap();
+        let blank: Vec<_> = rows
+            .iter()
+            .filter(|r| r["blank"] == true)
+            .map(|r| r["path"].clone())
+            .collect();
+        assert_eq!(blank, vec![json!("/dev/sdb")]);
+        assert_eq!(rows[0]["refusal"]["code"], "systemDisk");
+        assert_eq!(rows[2]["refusal"]["code"], "signature");
+        assert_eq!(
+            rows[3]["refusal"]["code"], "signature",
+            "wipefs's finding counts"
+        );
+        assert!(rows[3]["reason"].as_str().unwrap().contains("zfs_member"));
+        assert!(f.add_disk_ran.is_empty(), "listing writes nothing");
+    }
+
+    #[test]
+    fn add_disk_runs_pvcreate_then_vgextend_then_grows() {
+        let mut f = with_disks();
+        let out = cmd_add_disk(&mut f, "/dev/sdb", "sdb").unwrap();
+        assert_eq!(out["added"], "/dev/sdb");
+        assert_eq!(
+            f.add_disk_ran,
+            vec![
+                vec!["pvcreate".to_string(), "/dev/sdb".to_string()],
+                vec![
+                    "vgextend".to_string(),
+                    "persist-vg".to_string(),
+                    "/dev/sdb".to_string()
+                ],
+            ]
+        );
+        assert_eq!(f.grow_ran.len(), 3, "the ordinary grow follows");
+    }
+
+    #[test]
+    fn add_disk_refuses_without_writing_anything() {
+        let cases: &[(&str, &str, &str)] = &[
+            ("/dev/sda", "sda", "already runs from"),
+            ("/dev/sdc", "sdc", "ext4"),
+            ("/dev/sdd", "sdd", "zfs_member"),
+            ("/dev/sdb", "sda", "type the disk's name"),
+            ("/dev/sdb", "", "type the disk's name"),
+            ("/dev/sdb", "/dev/sdb", "type the disk's name"),
+            ("/dev/sde", "sde", "not connected"),
+            ("/dev/../sdb", "sdb", "not a disk's device path"),
+            ("/dev/mapper/persist", "persist", "not a disk's device path"),
+        ];
+        for (path, typed, says) in cases {
+            let mut f = with_disks();
+            let err = cmd_add_disk(&mut f, path, typed).unwrap_err();
+            assert!(
+                err.downcast_ref::<crate::add_disk::Invalid>().is_some(),
+                "{path}: a 400, not a 500: {err:#}"
+            );
+            assert!(err.to_string().contains(says), "{path} {typed}: {err}");
+            assert!(f.add_disk_ran.is_empty(), "{path}: nothing ran");
+            assert!(f.grow_ran.is_empty(), "{path}: no grow");
+        }
+    }
+
+    #[test]
+    fn add_disk_rechecks_a_disk_that_changed_since_the_list() {
+        let mut f = with_disks();
+        assert_eq!(cmd_disks(&mut f).unwrap()["disks"][1]["blank"], true);
+        // Someone formatted it in the meantime.
+        f.disk_sigs.insert("/dev/sdb".into(), vec!["ntfs".into()]);
+        assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
+        assert!(f.add_disk_ran.is_empty());
+    }
+
+    #[test]
+    fn add_disk_refuses_during_an_erase() {
+        let mut f = with_disks();
+        f.state.erase = Some(crate::erase::Erase {
+            phase: crate::erase::Phase::Waiting,
+            backup: false,
+            started_at: 0,
+            deadline: None,
+            job: None,
+            message: String::new(),
+            outside: Default::default(),
+        });
+        assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
+        assert!(f.add_disk_ran.is_empty());
     }
 
     #[test]
