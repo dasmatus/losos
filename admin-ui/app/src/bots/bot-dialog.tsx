@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { Bolt, BookOpen, Bot, Brain, Heart, Leaf, Moon, Shield, Sparkles, Star, Sun, X } from "@keyline-icons/react";
 
-/* The one New Bot / Edit Bot dialog. Settings > LosOS Tag and the "Message
+/* The one New Assistant / Edit Assistant dialog. Settings > Assistants and the "Message
  * someone" picker in LosOS Chat both open it: no second form, no terms notice.
  * A null `bot` is a create, an existing one is an edit. Visibility is Git's
  * three-word scale, shared through components/visibility.tsx, never a
@@ -82,7 +82,7 @@ export function iconOf(value: string | undefined): TagBotIcon {
   return TAG_BOT_ICONS.find((icon) => icon === value) ?? DEFAULT_TAG_BOT_ICON;
 }
 
-/** A bot's mascot on its colour, as a compact avatar. */
+/** An assistant's mascot on its colour, as a compact avatar. */
 export function BotAvatar({ bot, className }: { bot: TagAssistant; className?: string }) {
   const color = colorOf(bot.color);
   const icon = iconOf(bot.icon);
@@ -127,7 +127,7 @@ export interface BotDialogProps {
   onSaved: () => void;
 }
 
-/** New bot and edit bot: one dialog, no inline form, no terms notice. */
+/** New assistant and edit assistant: one dialog, no inline form, no terms notice. */
 export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDialogProps) {
   const t = useT();
   const titleId = React.useId();
