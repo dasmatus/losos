@@ -596,7 +596,10 @@ fn add_disk_offers_only_blank_disks_and_posts_the_typed_name() {
     let rows = model.rows();
     let blank = rows.iter().position(|r| r.key == "disk-vdb").unwrap();
     let other = rows.iter().find(|r| r.key == "disk-vdc").unwrap();
-    assert!(other.control.is_none(), "a disk that is not blank has no control");
+    assert!(
+        other.control.is_none(),
+        "a disk that is not blank has no control"
+    );
     for _ in 0..blank {
         press(&mut o.app, &[Key::Char('j')]);
     }
