@@ -2607,6 +2607,75 @@ impl Losos for IoLosos {
         })
     }
 
+    // ── Adding a disk (crate::add_disk) ─────────────────────────────────
+    fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
+        let out = command_out("lsblk", crate::add_disk::LSBLK_ARGS)?;
+        crate::add_disk::parse_lsblk(&out).context("reading lsblk's answer")
+    }
+
+    fn disk_signatures(&mut self, path: &str) -> anyhow::Result<Vec<String>> {
+        anyhow::ensure!(crate::add_disk::valid_path(path), "not a disk path: {path}");
+        let out = command_out("wipefs", &["--no-act", "--json", path])?;
+        crate::add_disk::parse_wipefs(&out).context("reading wipefs's answer")
+    }
+
+    fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
+        // The physical volumes of persist-vg, and whatever holds /boot: lsblk
+        // names each one's whole disk (PKNAME), or the device itself when it
+        // is a whole disk already.
+        let pvs = command_out(
+            "pvs",
+            &[
+                "--noheadings",
+                "-o",
+                "pv_name",
+                "--select",
+                &format!("vg_name={}", crate::grow::VG),
+            ],
+        )?;
+        let mut parts: Vec<String> = pvs.split_whitespace().map(str::to_string).collect();
+        if let Ok(boot) = command_out("findmnt", &["--noheadings", "--output", "SOURCE", "/boot"]) {
+            parts.extend(boot.split_whitespace().map(str::to_string));
+        }
+        let devices = self.block_devices()?;
+        let mut system = crate::add_disk::System::default();
+        for part in parts {
+            if let Some(disk) = devices.iter().find(|d| holds(d, &part)) {
+                if !system.disks.contains(&disk.path) {
+                    system.disks.push(disk.path.clone());
+                    system.transports.push(disk.tran.clone());
+                }
+            }
+        }
+        anyhow::ensure!(
+            !system.disks.is_empty(),
+            "could not find the disk {} lives on",
+            crate::grow::VG
+        );
+        Ok(system)
+    }
+
+    fn run_add_disk(&mut self, argv: &[String]) -> anyhow::Result<()> {
+        let (cmd, args) = argv.split_first().context("an empty command")?;
+        anyhow::ensure!(
+            cmd == "pvcreate" || cmd == "vgextend",
+            "add-disk runs only pvcreate and vgextend, not {cmd}"
+        );
+        let out = std::process::Command::new(cmd)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .with_context(|| format!("running {}", argv.join(" ")))?;
+        if !out.status.success() {
+            anyhow::bail!(
+                "{} failed: {}",
+                argv.join(" "),
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+        Ok(())
+    }
+
     fn luks_key_file(&mut self) -> anyhow::Result<Option<String>> {
         // `$LOSOS_LUKS_KEYFILE`, set by modules/daemon.nix in both unlock
         // modes (the TPM path keeps the keyfile inside /persist as its
@@ -3487,6 +3556,28 @@ fn df_persist(column: &str) -> anyhow::Result<u64> {
         .nth(1)
         .and_then(|l| l.trim().parse().ok())
         .with_context(|| format!("no {column} in df output: {text:?}"))
+}
+
+/// Run a read-only tool and return its stdout, failing on a non-zero exit.
+fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
+    let out = std::process::Command::new(cmd)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .with_context(|| format!("running {cmd}"))?;
+    if !out.status.success() {
+        anyhow::bail!(
+            "{cmd} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Whether `dev` is `device` or holds it somewhere below (a partition, or a
+/// mapping on one).
+fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
+    dev.path == device || dev.children.iter().any(|c| holds(c, device))
 }
 
 #[cfg(test)]

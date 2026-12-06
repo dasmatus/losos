@@ -968,6 +968,37 @@ export function postGrow(options: RequestOptions = {}): Promise<GrowResponse> {
   return call<GrowResponse>("/api/grow", { ...options, method: "POST" });
 }
 
+/** One whole disk, as GET /api/storage/disks reports it. */
+export interface DiskRow {
+  path: string;
+  name: string;
+  sizeBytes: number;
+  model: string | null;
+  serial: string | null;
+  /** Blank, fixed and safe to add. Anything else carries a sentence in `reason`. */
+  blank: boolean;
+  reason: string | null;
+}
+
+/** GET /api/storage/disks: every disk, and whether Add disk may use it. */
+export function getStorageDisks(options: RequestOptions = {}): Promise<{ disks: DiskRow[] }> {
+  return call<{ disks: DiskRow[] }>("/api/storage/disks", options);
+}
+
+/** POST /api/storage/disks: add one blank disk and grow into it. Admin only;
+ *  `confirm` is the disk's name typed back exactly. */
+export function postStorageDisk(
+  path: string,
+  confirm: string,
+  options: RequestOptions = {},
+): Promise<{ added: string; grow: GrowResponse }> {
+  return call<{ added: string; grow: GrowResponse }>("/api/storage/disks", {
+    ...options,
+    method: "POST",
+    body: JSON.stringify({ path, confirm }),
+  });
+}
+
 // ── Market ────────────────────────────────────────────────────────────────
 
 /* The optional storage/compute market, relayed by lososd to the edge (the
