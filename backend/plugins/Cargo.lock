@@ -326,6 +326,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-anchor"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-plugin-assistant"
 version = "0.1.0"
 dependencies = [

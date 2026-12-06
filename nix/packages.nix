@@ -380,6 +380,7 @@ let
       pname ? "losos-plugins",
       names ? [
         "assistant"
+        "anchor"
         "look"
         "pins"
         "mail"
