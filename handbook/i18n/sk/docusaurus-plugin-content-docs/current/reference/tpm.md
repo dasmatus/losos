@@ -89,6 +89,21 @@ nepotrebuje aj server vo vlastnej sieti (ďalšia časť).
 obmedzenie.
 :::
 
+## Voľba, ako sa disk odomyká \{#choosing-at-install}
+
+Inštalátor sa nepýta. Rozhodne sa sám, potichu, skôr než čokoľvek
+zmaže: keď edge média odpovie na `/health`, kľúč disku sa zapečatí na
+TPM2 a kľúč Tang tohto edge, okrem inštalácie bez edge (`--edgeless`),
+ktorá edge nikdy nepoužije. Inak sa kľúč zapečatí na TPM2, alebo zostane
+v súbore kľúča na štartovacom oddieli tam, kde nie je viditeľný žiadny
+čip. Voľba sa zapíše iba do inštalačného denníka; obrazovka na ňu nie je.
+
+Ak chcete spôsob určiť vopred, nastavte na médiu
+`losos.installer.unlock` na `tpm`, `keyfile`, `tang` (so serverom v
+`losos.installer.unlockTang`) alebo `tang-edge`, alebo zadajte v príkazovom
+riadku inštalátora `--tpm`, `--no-tpm`, `--tang` či `--tang-edge`. Prepínač
+zadaný tam má prednosť pred voľbou.
+
 ## Disk sa otvorí iba doma \{#opening-the-disk-only-at-home}
 
 Zariadenie sa dá nastaviť tak, aby samotný čip nestačil. Dajte inštalátoru
