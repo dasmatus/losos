@@ -5,9 +5,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Empty,
@@ -18,13 +16,14 @@ import {
 } from "@/components/ui/empty";
 import { SkeletonLine } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { OfficeErrorDialog } from "@/cloud/office/error-dialog";
 import { LegacyImportView } from "@/cloud/office/import";
 import { openOffice, OfficeFailure } from "@/cloud/office/api";
 import { formatBytes } from "@/lib/apps";
 import { INTL_TAG } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { PaneHeader } from "@/screens/settings/rows";
-import { Alert as AlertIcon, File, FileSpreadsheet, FileText } from "@keyline-icons/react";
+import { File, FileSpreadsheet, FileText } from "@keyline-icons/react";
 
 export const FOLDER_API = "/office/api";
 
@@ -83,6 +82,7 @@ function OfficeFiles() {
   const locale = useLocale();
   const [state, setState] = React.useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = React.useState(0);
+  const navigate = useNavigate();
 
   React.useEffect(() => {
     let live = true;
@@ -107,13 +107,7 @@ function OfficeFiles() {
         </Card>
       )}
       {state.kind === "failed" && (
-        <Alert variant="crit">
-          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} aria-hidden="true" />
-          <AlertDescription className="flex flex-wrap items-center gap-3">
-            <span>{t(`office.error.${state.error.reason}`)}</span>
-            <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("office.retry")}</Button>
-          </AlertDescription>
-        </Alert>
+        <OfficeErrorDialog error={state.error} onRetry={() => setAttempt((n) => n + 1)} onBack={() => navigate("/")} />
       )}
       {state.kind === "ready" && state.files.length === 0 && (
         <Card>
