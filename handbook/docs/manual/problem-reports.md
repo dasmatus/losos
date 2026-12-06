@@ -11,6 +11,8 @@ of what went wrong. When something on that list is new to the project, it
 writes a report you can read in full and send to the developers as a
 GitHub issue. Nothing leaves the box until you send it.
 
+![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room with What to do; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
+
 ## What the box notices
 
 Once a minute the box reads its log for three kinds of problem:
@@ -37,7 +39,7 @@ the page says what to do, and the developers already know.
 
 ## Reading a report
 
-**Read the report** opens the whole text, exactly as GitHub would get it:
+**Read and send** opens the whole text, exactly as GitHub would get it:
 
 - what happened, when and how many times;
 - the service's state;
@@ -45,10 +47,14 @@ the page says what to do, and the developers already know.
   lines for a crash or a memory kill;
 - the machine: release, firmware, processor, memory and kernel.
 
+Sending it is the separate **Send on GitHub** button inside.
+
 Before you see it, the box takes out what could identify you: IP and MAC
 addresses, e-mail addresses, long keys and tokens, Tor and I2P names, the
 box's own name and the names of the people who use it. Read it anyway. A
 file name or a message in a log can still say more than you want public.
+
+![The report dialog for eva-sync.service crashed (SIGSEGV): the whole text GitHub would get, in a code block, a note box, Close and Send on GitHub.](../img/settings-problems-report.png)
 
 ## Sending one
 
@@ -70,6 +76,8 @@ makes two reports the same.
 
 **Dismiss** takes an entry off the list. It comes back if the problem
 happens again.
+
+![The same report dialog waiting for GitHub: the code WDJB-MJHT, the button Open github.com/login/device, and Stop.](../img/settings-problems-code.png)
 
 ## From the installer
 

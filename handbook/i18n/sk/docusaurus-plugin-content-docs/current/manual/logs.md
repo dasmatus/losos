@@ -15,6 +15,8 @@ Nikto sa nemusí prihlasovať priamo do zariadenia.
 Panel môže otvoriť iba správca alebo ten, kto má náhradný kľúč správcu.
 Riadky prezrádzajú veľa o každom, kto zariadenie používa.
 
+![Nastavenia, Záznamy: riadok filtrov Služba, Závažnosť, Od a Obsahuje, tlačidlá Zobraziť a Sledovať a Stiahnuť, potom riadky riadiacej služby z 8. októbra 2026, každý s časom, odznakom závažnosti (Info, Upozornenie alebo Chyba), službou a správou. Jeden riadok s upozornením už ukazuje heslo ako [hidden].](@site/docs/img/settings-logs-sk.png)
+
 ## Čítanie riadkov
 
 Panel sa otvorí na riadkoch riadiacej služby od posledného spustenia

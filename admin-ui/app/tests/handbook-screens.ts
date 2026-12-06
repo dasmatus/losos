@@ -17,6 +17,16 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
+import { initSync as initMdx, page as renderMdxPage } from "../src/mdx/pkg/losos_mdx.js";
+
+/* The same wasm renderer the box uses for a changed page's HTML, and the
+ * registry of each page's blocks, for shots that stub the pages plugin. */
+initMdx({
+  module: await Bun.file(new URL("../src/mdx/pkg/losos_mdx_bg.wasm", import.meta.url)).bytes(),
+});
+const PAGES_REGISTRY = await Bun.file(new URL("../src/pages/blocks.json", import.meta.url)).text();
+const renderedPage = (source: string, id: string): string =>
+  (JSON.parse(renderMdxPage(source, PAGES_REGISTRY, id)) as { html: string }).html;
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -1193,6 +1203,9 @@ interface OpenOptions {
   tag?: Record<string, unknown> | null;
   /** Stamped on the page as __LOSOS_FORCE_PLATFORM__ before first paint. */
   forcePlatform?: string;
+  /** More answers for the page before it loads: a pane's own API, which the
+   * catch-all would otherwise answer with `{}`. Registered last, so they win. */
+  stub?: (page: Page) => Promise<void>;
   /** deviceScaleFactor. The desk shots are 2x; the television is 1x at 1080p. */
   scale?: number;
   timezoneId?: string;
@@ -1235,6 +1248,7 @@ async function open({
   chat = null,
   tag = null,
   forcePlatform,
+  stub,
   scale = 2,
   timezoneId,
 }: OpenOptions) {
@@ -1456,6 +1470,7 @@ async function open({
 
   if (chat) await chatRoutes(page, chat);
   if (tag) await page.route("**/api/tag", (route) => json(route, 200, tag));
+  if (stub) await stub(page);
 
   // The homeserver's long poll never lets the network go idle.
   await page.goto(at + path, { waitUntil: chat ? "load" : "networkidle" });
@@ -1577,6 +1592,489 @@ const tvReady = async (page: Page, t: Translator) => {
   await page.locator("[data-tv-initial]").focus();
   await settle(page, 200);
 };
+/* Settings > Logs: the control service's journal on the shots' day, as the
+ * log reader answers it. A warning and an error sit among the notices, and
+ * the one line that carried a password reads as the reader leaves it. */
+const LOG_SOURCES = ["lososd", "rebuilds", "login", "web", "cloud", "git", "kernel", "losos", "everything"];
+const logLine = (
+  n: number,
+  time: string,
+  message: string,
+  extra: { priority?: number; unit?: string; pid?: number } = {},
+) => ({
+  cursor: `s=handbook;i=${n.toString(16)}`,
+  date: "2026-10-08",
+  time,
+  stamp: `2026-10-08T${time}+02:00`,
+  unit: "lososd.service",
+  pid: 612,
+  priority: 6,
+  message,
+  ...extra,
+});
+const LOG_LINES = [
+  logLine(1, "08:02:11", "lososd 0.9.4 started on mattbox.local"),
+  logLine(2, "08:02:12", "loaded settings from /var/lib/losos/settings.json"),
+  logLine(3, "08:02:14", "LosOS Login answered; 2 people, 1 spare key"),
+  logLine(4, "08:02:19", "LosOS Cloud is up (status.php answered in 41 ms)"),
+  logLine(5, "08:15:40", "Matus signed in from 192.168.1.20"),
+  logLine(6, "08:41:03", "sign-in refused for eva: wrong password=[hidden]", { priority: 4 }),
+  logLine(7, "08:41:09", "Eva signed in from 192.168.1.31"),
+  logLine(8, "09:02:55", "backup to s3://mattbox-backup/ finished, 3.1 GiB sent"),
+  logLine(9, "09:11:27", "storage pool is 91% full; the box will stop sharing at 95%", { priority: 4 }),
+  logLine(10, "09:12:02", "could not reach edge.local:8443: connection timed out", {
+    priority: 3,
+    unit: "losos-tunnel.service",
+    pid: 1187,
+  }),
+  logLine(11, "09:12:32", "edge.local:8443 answered again; tunnel restored", { unit: "losos-tunnel.service", pid: 1187 }),
+];
+const stubLogs = (lines = LOG_LINES) => async (page: Page) => {
+  await page.route("**/api/logs?*", (route) =>
+    json(route, 200, {
+      sources: LOG_SOURCES,
+      unit: new URL(route.request().url()).searchParams.get("unit"),
+      error: null,
+      lines,
+      older: lines[0]!.cursor,
+      newer: lines.at(-1)!.cursor,
+    }),
+  );
+};
+
+/* Settings > Problems: what the box noticed going wrong. One crash with no
+ * page of its own, one the handbook explains, and one already dismissed. */
+const PROBLEM_CRASH = {
+  id: "0badc0de",
+  kind: "crashed",
+  unit: "eva-sync.service",
+  process: "eva-sync",
+  signal: "SEGV",
+  result: null,
+  title: "eva-sync.service crashed (SIGSEGV)",
+  first: 1791446400,
+  last: 1791450000,
+  count: 3,
+  dismissed: false,
+  documented: null,
+  sent: null,
+};
+const PROBLEM_FULL = {
+  id: "5ca1ab1e",
+  kind: "failed",
+  unit: "filler.service",
+  process: null,
+  signal: null,
+  result: "exit-code",
+  title: "filler.service failed (exit-code)",
+  first: 1791440000,
+  last: 1791440000,
+  count: 1,
+  dismissed: false,
+  sent: null,
+  documented: {
+    id: "out-of-room",
+    page: "troubleshooting/out-of-room",
+    title: { en: "Out of room", sk: "Nedostatok miesta", de: "Kein Platz mehr" },
+  },
+};
+const PROBLEM_OOM = {
+  id: "feedface",
+  kind: "out-of-memory",
+  unit: null,
+  process: "ollama",
+  signal: null,
+  result: null,
+  title: "ollama was stopped: out of memory",
+  first: 1791400000,
+  last: 1791400000,
+  count: 1,
+  dismissed: true,
+  documented: null,
+  sent: null,
+};
+/* `sending` is what GET .../send answers once the owner presses Send. */
+const stubProblems =
+  (sending: Record<string, unknown> = { state: "idle" }) =>
+  async (page: Page) => {
+    let sent = false;
+    await page.route("**/api/problems", (route) =>
+      json(route, 200, {
+        reporting: { repository: "dasmatus/losos" },
+        problems: [PROBLEM_CRASH, PROBLEM_FULL, PROBLEM_OOM],
+      }),
+    );
+    await page.route("**/api/problems/*", (route) =>
+      json(route, 200, {
+        title: `${PROBLEM_CRASH.title} [${PROBLEM_CRASH.id}]`,
+        body: [
+          PROBLEM_CRASH.title,
+          "",
+          "### What happened",
+          "",
+          "eva-sync.service crashed 3 times in the last hour.",
+          "",
+          "### Journal",
+          "",
+          "eva-sync: the calendar answered with something it cannot read",
+          "eva-sync: segmentation fault in the iCalendar reader",
+          "",
+          "### Machine",
+          "",
+          "LosOS 0.9.4 on x86_64, 15.5 GiB of memory, kernel 6.12",
+          "",
+        ].join("\n"),
+        problem: PROBLEM_CRASH,
+      }),
+    );
+    await page.route("**/api/problems/*/*", (route) => {
+      if (route.request().method() === "POST") {
+        sent = true;
+        return json(route, 202, { state: "starting", repository: "dasmatus/losos" });
+      }
+      return json(route, 200, sent ? sending : { state: "idle" });
+    });
+  };
+const openReport = async (page: Page, t: Translator) => {
+  await page
+    .getByRole("button", { name: t("problems.readAndSend") })
+    .first()
+    .click();
+  await page.getByTestId("problem-report-body").waitFor();
+  await settle(page);
+};
+
+/* ── Sheets: a household-budget workbook, one sheet of costs. ──────────
+ * A Subtotal formula per row (=Qty*Price) and a total row summing it;
+ * stubbed the way tests/sheets.browser.ts stubs /sheets/api/, the same
+ * shapes losos-sheets answers: fields {id,sheet,name,kind,position,column},
+ * rows {_row, cells:{cN:{raw,value}}}, charts [], cells {ok}. */
+const SHEET_ID = "sheet01";
+const SHEET_FIELDS = [
+  { id: "f1", sheet: SHEET_ID, name: "Item", kind: "text", position: 0, column: "c0" },
+  { id: "f2", sheet: SHEET_ID, name: "Qty", kind: "number", position: 1, column: "c1" },
+  { id: "f3", sheet: SHEET_ID, name: "Price", kind: "number", position: 2, column: "c2" },
+  { id: "f4", sheet: SHEET_ID, name: "Subtotal", kind: "formula", position: 3, column: "c3" },
+];
+/* Six realistic costs, then a total. Subtotal = Qty*Price; the total sums
+ * the Subtotal column. */
+const COSTS: [string, number, number][] = [
+  ["Rent", 1, 850],
+  ["Groceries", 4, 55.5],
+  ["Electricity", 1, 68.4],
+  ["Water", 1, 41.2],
+  ["Internet", 1, 29.9],
+  ["Transport", 2, 45],
+];
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const COST_ROWS = COSTS.map(([item, qty, price], i) => ({
+  _row: i + 2,
+  cells: {
+    c0: { raw: item, value: item },
+    c1: { raw: qty, value: qty },
+    c2: { raw: price, value: price },
+    c3: { raw: "=Qty*Price", value: round2(qty * price) },
+  },
+}));
+const TOTAL_ROW = COSTS.reduce((sum, [, qty, price]) => sum + round2(qty * price), 0);
+const SHEET_ROWS = [
+  ...COST_ROWS,
+  {
+    _row: COST_ROWS.length + 2,
+    cells: {
+      c0: { raw: "Total", value: "Total" },
+      c3: { raw: `=SUM(Subtotal2:Subtotal${COST_ROWS.length + 1})`, value: round2(TOTAL_ROW) },
+    },
+  },
+];
+const stubSheets = async (page: Page): Promise<void> => {
+  const base = `**/sheets/api/workbooks/demo01/sheets/${SHEET_ID}`;
+  await page.route("**/sheets/api/workbooks", (route) =>
+    json(route, 200, [{ id: "demo01", name: "Household budget" }]),
+  );
+  await page.route("**/sheets/api/workbooks/demo01/sheets", (route) =>
+    json(route, 200, [{ id: SHEET_ID, name: "Costs", fields: SHEET_FIELDS }]),
+  );
+  await page.route(`${base}/rows`, (route) => json(route, 200, SHEET_ROWS));
+  await page.route(`${base}/charts`, (route) => json(route, 200, []));
+  await page.route(`${base}/charts/*`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/cells`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/styles`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/merges/set`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/merges/clear`, (route) => json(route, 200, { ok: true }));
+  await page.route(`${base}/rows/shift`, (route) => json(route, 200, { ok: true, row: 2 }));
+};
+
+/* ── Pages (src/pages/): the Overview changed, Storage and About shipped;
+ * the changed Overview, edited, docked beside it. ─────────────────────── */
+const PAGE_AT = "2026-10-08T09:30:00Z";
+const PAGE_BY = "matus";
+const PAGES_SHIPPED_STYLE = null;
+/* A changed Overview: a welcome heading, a paragraph, a button and Apps. */
+const OVERVIEW_SOURCE = [
+  "# Welcome to mattbox",
+  "",
+  "Everything on this box lives here. Install an app whenever you need one.",
+  "",
+  '<Button href="/apps" variant="secondary">Open the apps</Button>',
+  "",
+  "<Apps hideStorage />",
+  "",
+].join("\n");
+const OVERVIEW_DEFAULT = "<BoxName />\n\n<Applying />\n\n<Apps />\n\n<Glance />\n";
+/* What tests/pages.browser.ts calls list(): rendered HTML per changed page. */
+const pagesList = () => ({
+  pages: {
+    overview: { html: renderedPage(OVERVIEW_SOURCE, "overview"), at: PAGE_AT, by: PAGE_BY },
+  },
+  style: PAGES_SHIPPED_STYLE,
+});
+/* The Look pane's Pages section: Overview Changed, Storage/About As shipped. */
+const PAGES_LIST = {
+  pages: {
+    overview: { html: "<p>Welcome back to mattbox.</p>", at: PAGE_AT, by: PAGE_BY },
+  },
+  style: null,
+};
+const stubLookPages = async (page: Page): Promise<void> => {
+  await page.route("**/api/pages", (route) => json(route, 200, PAGES_LIST));
+};
+const stubPagesEditor = async (page: Page): Promise<void> => {
+  await page.route("**/api/pages", (route) => json(route, 200, pagesList()));
+  await page.route("**/api/pages/**", (route) => {
+    const method = route.request().method();
+    const url = new URL(route.request().url());
+    const id = decodeURIComponent(url.pathname.split("/").pop()!);
+    if (id === "style.css") {
+      if (method === "GET") return json(route, 404, { error: "no stylesheet" });
+      return json(route, 200, pagesList());
+    }
+    if (method === "GET") {
+      return json(route, 200, {
+        id,
+        source: id === "overview" ? OVERVIEW_SOURCE : OVERVIEW_DEFAULT,
+        default: id === "overview" ? OVERVIEW_DEFAULT : OVERVIEW_DEFAULT,
+        custom: id === "overview",
+        defaultChanged: false,
+        history:
+          id === "overview"
+            ? [{ commit: "c1", at: PAGE_AT, by: PAGE_BY, message: "Welcome on the Overview" }]
+            : [],
+      });
+    }
+    return json(route, 200, pagesList());
+  });
+};
+
+/* ── Notes (src/cloud/notes/, src/notes/): one note open in LosOS Cloud's
+ * Notes view, on the kitchen-garden vault in tests/fixtures/vault. ──────
+ * The index is made here the way tests/notes.browser.ts makes it. */
+const NOTES_FIXTURE = "tests/fixtures/vault";
+const NOTES_ROOT = "Notes";
+function scanNote(text: string): { title: string | null; aliases: string[]; tags: string[]; links: { target: string; embed: boolean }[]; private: boolean } {
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  const yaml = front?.[1] ?? "";
+  const body = front === null ? text : text.slice(front[0].length);
+  const list = (key: string): string[] => {
+    const m = new RegExp(`^${key}:\\s*(.*)$`, "m").exec(yaml);
+    if (m === null) return [];
+    return m[1]!.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim()).filter(Boolean);
+  };
+  const tags = new Set(list("tags"));
+  const prose = body.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, "");
+  for (const m of prose.matchAll(/(?:^|\s)#([\p{L}_\-/][\p{L}\p{N}_\-/]*)/gu)) tags.add(m[1]!);
+  const links = [...prose.matchAll(/(!?)\[\[([^\]|#]+)/g)].map((m) => ({ target: m[2]!, embed: m[1] === "!" }));
+  return { title: null, aliases: list("aliases"), tags: [...tags], links, private: /^private:\s*true\s*$/m.test(yaml) };
+}
+const stubNotes = async (page: Page): Promise<void> => {
+  const files = new Map<string, string>();
+  for await (const rel of new Bun.Glob("**/*").scan({ cwd: NOTES_FIXTURE, dot: true }))
+    files.set(rel, await Bun.file(`${NOTES_FIXTURE}/${rel}`).text());
+  let nextId = 100;
+  const ids = new Map<string, number>();
+  const idOf = (p: string): number => {
+    if (!ids.has(p)) ids.set(p, nextId++);
+    return ids.get(p)!;
+  };
+  const vaultIndex = () => {
+    const notes: unknown[] = [];
+    const canvases: unknown[] = [];
+    const attachments: unknown[] = [];
+    const folders = new Set<string>();
+    for (const [p, text] of files) {
+      if (p.includes("/")) folders.add(p.slice(0, p.lastIndexOf("/")));
+      const row = { id: idOf(p), path: p, size: text.length, mtime: 1, etag: "e1" };
+      if (p.endsWith(".md") || p.endsWith(".note")) notes.push({ ...row, ...scanNote(text) });
+      else if (p.endsWith(".canvas")) canvases.push({ ...row, ...scanNote(text) });
+      else attachments.push({ id: idOf(p), path: p, mime: "image/svg+xml", size: text.length });
+    }
+    return { root: NOTES_ROOT, name: NOTES_ROOT, folderId: 7, notes, canvases, files: attachments, folders: [...folders].sort() };
+  };
+  await page.route("**/cloud/api/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const p = url.pathname.slice("/cloud/api".length);
+    if (p === "/me") return json(route, 200, { login: "matus", name: "Matus", email: "", used: 1e9, free: 9e9, product: "LosOS Cloud" });
+    if (p === "/notes/vault") {
+      if (url.searchParams.get("path") !== NOTES_ROOT) return json(route, 404, { code: "notFound", error: "no such folder" });
+      return json(route, 200, vaultIndex());
+    }
+    if (p === "/notes/search") return json(route, 200, { hits: [] });
+    if (p === "/notes/root") return json(route, 200, { root: NOTES_ROOT });
+    if (p === "/files/folder" && req.method() === "POST") {
+      return json(route, 201, { id: 7, path: NOTES_ROOT, name: NOTES_ROOT, dir: true, size: 0, mtime: 1, etag: "x", mime: "", favorite: false });
+    }
+    if (p === "/files/content") {
+      const rel = (url.searchParams.get("path") ?? "").replace(new RegExp(`^${NOTES_ROOT}/`), "");
+      const text = files.get(rel);
+      if (text === undefined) return json(route, 404, { code: "notFound", error: "no such file" });
+      return route.fulfill({ status: 200, contentType: rel.endsWith(".svg") ? "image/svg+xml" : "text/markdown", headers: { etag: `"e1"` }, body: text });
+    }
+    if (p === "/kb" && req.method() === "GET") return json(route, 200, { available: true, sites: [] });
+    if (p === "/trash") return json(route, 200, { entries: [], days: 30 });
+    if (p === "/files") {
+      const entry = (name: string, dir: boolean) => ({ id: dir ? 7 : 8, path: name, name, dir, size: 0, mtime: 1, etag: "x", mime: dir ? "" : "text/plain", favorite: false });
+      return json(route, 200, { folder: entry("", true), entries: [entry(NOTES_ROOT, true)] });
+    }
+    return json(route, 200, {});
+  });
+  await page.route("**/kb/api/**", (route) => json(route, 404, { code: "notFound", error: "no such site" }));
+  await page.route("**/auth/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }));
+};
+
+/* ── LosOS Office, Markdown (src/cloud/office/markdown/): a note and a
+ * presentation inside LosOS Cloud, the shared editor offline over a stubbed
+ * cloud, routes and entry shapes as tests/office-markdown.browser.ts. ── */
+const OFFICE_ME = {
+  login: "matus",
+  name: "Matus",
+  email: "matus@mattbox.local",
+  used: 1e9,
+  free: 9e9,
+  product: "LosOS Cloud",
+};
+const officeEntry = (id: number, path: string, mime = "text/markdown") => ({
+  id,
+  path,
+  name: path.split("/").pop(),
+  dir: false,
+  size: 1,
+  mtime: 1,
+  etag: "x",
+  mime,
+  favorite: false,
+});
+/* A short note: a heading, a paragraph, a list, a link. */
+const OFFICE_NOTES_MD = [
+  "# Garden plan",
+  "",
+  "Notes from Matus and Eva for the plot, written on mattbox on 2026-10-08.",
+  "",
+  "- Compost the raised beds before winter",
+  "- Order seed potatoes from the co-op",
+  "- Fix the vent in the greenhouse",
+  "",
+  "More in the [seed catalogue](https://example.org/seeds).",
+  "",
+].join("\n");
+/* A four-slide presentation in Markdown: `slides: true`, `---` separators. */
+const OFFICE_DECK_MD = [
+  "---",
+  "slides: true",
+  "---",
+  "",
+  "# Garden plan",
+  "",
+  "Matus and Eva · mattbox · 2026-10-08",
+  "",
+  "---",
+  "",
+  "## Beds and water",
+  "",
+  "- Four raised beds, composted",
+  "- Water early, twice a week",
+  "- Drip line along the south side",
+  "",
+  "---",
+  "",
+  "## Budget",
+  "",
+  "- Seeds: 48 EUR",
+  "- Compost: 30 EUR",
+  "- Drip line: 62 EUR",
+  "- Total: 140 EUR",
+  "",
+  "---",
+  "",
+  "## Thanks",
+  "",
+  "Questions? Eva and Matus.",
+  "",
+].join("\n");
+const OFFICE_NOTES = officeEntry(77, "Garden notes.md");
+const OFFICE_DECK = officeEntry(78, "Garden plan.md");
+const stubOfficeMarkdown =
+  (opened: ReturnType<typeof officeEntry>, listed: unknown[]) =>
+  async (page: Page): Promise<void> => {
+    await page.route("**/cloud/api/**", async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const p = url.pathname.slice("/cloud/api".length);
+      if (p === "/me") return json(route, 200, OFFICE_ME);
+      if (p === "/files")
+        return json(route, 200, { folder: { ...officeEntry(1, ""), dir: true }, entries: listed });
+      if (p === "/files/content" && req.method() === "PUT") {
+        const at = url.searchParams.get("path") ?? "";
+        return json(route, 201, officeEntry(500, at));
+      }
+      if (p === "/files/content")
+        return route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          body: Buffer.from(await Bun.file(SALMON).arrayBuffer()),
+        });
+      const byId = /^\/files\/by-id\/(\d+)$/.exec(p);
+      if (byId)
+        return Number(byId[1]) === opened.id
+          ? json(route, 200, opened)
+          : json(route, 404, { code: "notFound", error: "no" });
+      if (p === "/collab/doc")
+        return json(route, 200, {
+          name: opened.name,
+          owner: "matus",
+          box: "mattbox.local",
+          perm: "edit",
+          remote: false,
+          me: { name: "Matus", address: "matus@mattbox.local" },
+        });
+      if (p === "/notes/root") return json(route, 200, { root: null });
+      if (p === "/notes/vault")
+        return json(route, 200, { root: "", name: "Files", folderId: 1, notes: [], canvases: [], files: [], folders: [] });
+      if (p === "/office/open") return json(route, 500, { error: "no embedded editor" });
+      return json(route, 200, {});
+    });
+    await page.route("**/auth/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }),
+    );
+    // The shared editor's socket meets no box here; it stays offline.
+    await page.routeWebSocket("**/cloud/api/collab/**", (ws) => {
+      void ws.close({ code: 4499 });
+    });
+  };
+/* Offline the editor takes typing; a fresh page starts empty. */
+const openOfficeMarkdown = async (page: Page, text: string) => {
+  await page.locator("[data-markdown-office]").waitFor();
+  const editor = page.locator(".cm-content");
+  await editor.waitFor();
+  await page.locator('[data-testid="office-saved"]').waitFor();
+  await editor.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.insertText(text);
+  await settle(page, 800);
+  await page.evaluate(() => window.scrollTo(0, 0));
+};
+
 const SHOTS: Shot[] = [
   // ── The television, at 1080p. The desk shots below are not retaken. ──
   {
@@ -2069,6 +2567,149 @@ const SHOTS: Shot[] = [
         .first()
         .click();
       await settle(page, 1200);
+    },
+  },
+  /* The panes the handbook describes in prose and that had no picture. */
+  {
+    name: "settings-logs",
+    path: "/settings/logs",
+    stub: stubLogs(),
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "settings-problems",
+    path: "/settings/problems",
+    stub: stubProblems(),
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "settings-problems-report",
+    path: "/settings/problems",
+    stub: stubProblems(),
+    crop: "dialog",
+    langs: true,
+    act: openReport,
+  },
+  {
+    name: "settings-problems-code",
+    path: "/settings/problems",
+    stub: stubProblems({
+      state: "sign-in",
+      uri: "https://github.com/login/device",
+      code: "WDJB-MJHT",
+      expires: 900,
+    }),
+    crop: "dialog",
+    langs: true,
+    act: async (page, t) => {
+      await openReport(page, t);
+      await page.getByTestId("problem-note").fill("After a phone sync.");
+      await page.getByTestId("problem-send").click();
+      await page.getByTestId("problem-code").waitFor({ timeout: 8000 });
+      await settle(page);
+    },
+  },
+  /* LosOS Sheets: the household-budget workbook's Costs sheet, ribbon up,
+   * a Subtotal formula cell clicked so the formula bar shows =Qty*Price. */
+  {
+    name: "sheets-grid",
+    path: "/sheets",
+    stub: stubSheets,
+    viewport: { width: 1280, height: 900 },
+    crop: "fit",
+    langs: true,
+    act: async (page) => {
+      await page.getByLabel("Subtotal 2", { exact: true }).click();
+      await settle(page);
+    },
+  },
+  /* Settings > Look, Pages section (administrators): Overview Changed,
+   * Storage and About As shipped, the stylesheet row under them. */
+  {
+    name: "settings-look-pages",
+    path: "/settings/look",
+    stub: stubLookPages,
+    crop: { selector: '[data-testid="pages-section"]', pad: 24 },
+    langs: true,
+  },
+  /* The changed Overview opened in the editor docked beside the page. */
+  {
+    name: "pages-editor",
+    path: "/settings/look",
+    stub: stubPagesEditor,
+    langs: true,
+    act: async (page, t) => {
+      await page
+        .getByRole("button", { name: t("pages.edit", { name: t("pages.page.overview") }) })
+        .click();
+      await page.waitForURL(/\/$/);
+      await page.getByTestId("page-editor").waitFor();
+      await settle(page, 800);
+    },
+  },
+  /* LosOS Cloud Notes: one note open, with a checklist, a wikilink and the
+   * backlinks panel beside it. */
+  {
+    name: "notes-open",
+    path: `/cloud/notes?vault=${NOTES_ROOT}&note=Home.md`,
+    stub: stubNotes,
+    langs: true,
+    act: async (page) => {
+      await page.waitForSelector('[data-note="Home.md"] .note-body h1');
+      await page.waitForSelector('[data-side="backlinks"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page, 800);
+    },
+  },
+  /* LosOS Office, Markdown: a short note, written beside its reading. */
+  {
+    name: "office-markdown",
+    path: `/cloud/office/${OFFICE_NOTES.id}`,
+    stub: stubOfficeMarkdown(OFFICE_NOTES, [OFFICE_NOTES]),
+    langs: true,
+    crop: "fit",
+    act: async (page, _t) => {
+      await openOfficeMarkdown(page, OFFICE_NOTES_MD);
+    },
+  },
+  /* LosOS Office, a Markdown presentation: four slides, the strip, the
+   * current slide beside the text. */
+  {
+    name: "office-slides",
+    path: `/cloud/office/${OFFICE_DECK.id}`,
+    stub: stubOfficeMarkdown(OFFICE_DECK, [OFFICE_DECK]),
+    langs: true,
+    crop: "fit",
+    act: async (page, _t) => {
+      await openOfficeMarkdown(page, OFFICE_DECK_MD);
+      await page.locator("[data-markdown-office][data-deck]").waitFor();
+      await page.getByTestId("md-strip").waitFor();
+      await settle(page, 500);
+    },
+  },
+  /* Reporting a message: Eva's message's menu, Report, the dialog that
+   * points first at police and hotlines, then tells the box's moderators
+   * with a reference, never the text. */
+  {
+    name: "chat-report-message",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    langs: true,
+    crop: "dialog",
+    stub: async (page) => {
+      await page.route("**/api/reports", (route) => json(route, 200, { id: "rep_2026_10_08" }));
+    },
+    act: async (page, t) => {
+      await openRoom(page, t, "Eva");
+      const message = page.locator('[data-event-id="$plan"]').first();
+      await message.waitFor();
+      await message.click({ button: "right" });
+      await page.getByRole("menuitem", { name: t("report.action"), exact: true }).click();
+      await page.getByTestId("report-dialog").waitFor();
+      await settle(page, 500);
     },
   },
   /* Pins: the sidebar with six, and the list open on a LosOS Cloud folder. */

@@ -29,6 +29,10 @@ beside it (below it on a phone). The page itself is the preview: what you
 type shows on it as you type, and nothing is saved until you press
 **Save**.
 
+![Settings → Look → Pages: Overview marked Changed, Storage and About marked As shipped, and a Stylesheet row, each with a pencil button.](../img/settings-look-pages.png)
+
+![The changed Overview page with a welcome heading and an "Open the apps" button; the editor is docked on the right showing the MDX source, a "Blocks of this page" list, History, "Back to the default" and Save.](../img/pages-editor.png)
+
 A page is made of three kinds of thing, in the order you write them:
 
 - **Text**: headings, paragraphs, lists, links and the rest of Markdown.

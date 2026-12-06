@@ -7,6 +7,8 @@ mdx:
 
 # Marktplatz
 
+![Der Bereich Markt, wenn eine offizielle Edge erreichbar ist.](@site/docs/img/market-open-de.png)
+
 Ein optionaler Marktplatz, auf dem eine Box freien Speicher oder Rechenleistung
 verkauft und eine andere sie kauft. Käufer zahlen per Karte über **Stripe
 Connect**, wo die Edge Karten annimmt, oder in USDC auf Solana, Base,

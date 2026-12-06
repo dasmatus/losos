@@ -119,6 +119,8 @@ ktorom súbor je. Písanie je spoločné ako v každom textovom súbore LosOS
 Cloud: všetci v súbore píšu naraz a box uloží text chvíľu po tom, ako
 písanie prestane.
 
+![Editor Markdownu s otvorenou poznámkou Garden notes: hore panel formátovania, vľavo napísaný text v Markdowne a vpravo tá istá poznámka tak, ako sa bude čítať, nad nimi tlačidlá Písať, Oboje a Čítať.](@site/docs/img/office-markdown-sk.png)
+
 Prezentácia je súbor Markdown s `slides: true` vo vlastnostiach. Každý
 riadok `---` začína novú snímku. Každá snímka má rovnaké rozloženie: text v
 strede, vycentrovaný, a obrázky vpravo. Snímky sú vypísané vľavo a snímka,
