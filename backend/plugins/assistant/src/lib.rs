@@ -6,8 +6,7 @@
 //! session, so the model sees nothing the person could not open, and sends
 //! it here with the question. This plugin asks Ollama on loopback, the
 //! model for everything that is not code (`modules/builder.nix`,
-//! `losos.assistant.model`, the box's one unified model — Bonsai 27B by
-//! default, shared with the builder and the tag):
+//! `losos.assistant.model`, Gemma 3 4B by default, which sees pictures):
 //! the question and the material never leave the box, and nothing is kept
 //! but the answer, in lososd's memory, for an hour.
 //!
@@ -39,7 +38,7 @@ fn base_url() -> Option<String> {
 }
 
 fn model_name() -> String {
-    config::get_or("model", "MichelRosselli/bonsai-27b")
+    config::get_or("model", "gemma3:4b") // must match losos.assistant.model
 }
 
 fn context() -> u32 {

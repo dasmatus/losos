@@ -50,12 +50,14 @@ a kroky uvedú, že aplikácia nebola vyskúšaná.
 
 ## Beží na zariadení {#it-runs-on-the-box}
 
-Model je Qwen2.5-Coder 1.5B Instruct od tímu Qwen v Alibaba Cloud a
-poskytuje ho [Ollama](https://ollama.com) priamo na zariadení. To, čo
+Model je Qwen 3.5 0.8B (`builder.model`) od tímu Qwen v Alibaba Cloud a
+poskytuje ho [Ollama](https://ollama.com) priamo na zariadení. Vie aj čítať
+obrázky. Je to najmenší model Qwen s videním, ktorý zariadenie vie spustiť,
+namiesto staršieho Qwen2.5-Coder 1.5B, ktorý je len na text. To, čo
 napíšete, a widget či aplikácia, ktoré chcete upraviť, zariadenie nikdy
 neopustia a tvorba nič nestojí.
 
-Zariadenie si model, asi 1 GB, stiahne raz, keď je po inštalácii prvýkrát
+Zariadenie si model, asi 1,2 GB, stiahne raz, keď je po inštalácii prvýkrát
 online. Dovtedy karta oznamuje, že sa model ešte sťahuje. Model zostáva na
 šifrovanom disku, takže reštart ho znova nesťahuje.
 
@@ -69,10 +71,11 @@ aplikáciu takmer hodinu.
 Malý model robí viac chýb a na to je cyklus. Väčšinu toho, čo pokazí,
 zachytí kontrola alebo vyskúšanie a opraví sa v ďalšom kole.
 
-Na zariadení, ktorému zostáva 8 GiB pamäte alebo viac, píše väčší
-Qwen2.5-Coder lepšie aplikácie hneď na prvý raz. V **Nastavenia, Pokročilé**
-nastavte `losos.builder.model` na `qwen2.5-coder:7b`. Kým píše, potrebuje
-asi 5 GiB a trvá niekoľkonásobne dlhšie.
+Na zariadení, ktorému zostáva 8 GiB pamäte alebo viac, píše väčší kódovací
+model, napríklad Qwen2.5-Coder, lepšie aplikácie hneď na prvý raz. V
+**Nastavenia, Pokročilé** nastavte `losos.builder.model` na
+`qwen2.5-coder:7b`. Kým píše, potrebuje asi 5 GiB a trvá niekoľkonásobne
+dlhšie.
 
 ## Čo čakať {#what-to-expect}
 
@@ -101,10 +104,11 @@ vypnutá.
 
 ## Podmienky Qwenu {#qwens-terms}
 
-Qwen2.5-Coder 1.5B Instruct je licencovaný pod
-[Apache License 2.0](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/blob/main/LICENSE).
+Qwen 3.5 0.8B je licencovaný pod
+[Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 Karta uvádza model pod tlačidlom Vytvoriť a odkazuje na jeho licenciu a
-stránku.
+stránku. Kódovací model, ktorý nastavíte namiesto neho, napríklad
+Qwen2.5-Coder, si ponechá vlastné odkazy na licenciu.
 
 ## Dobré vedieť {#good-to-know}
 

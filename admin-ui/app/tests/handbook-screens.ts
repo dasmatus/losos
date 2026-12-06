@@ -893,13 +893,13 @@ const HS = "mattbox.local";
 const MATUS = `@matus:${HS}`;
 const EVA = `@eva:${HS}`;
 const TAG_BOT = `@losos-tag:${HS}`;
-/* Settings > LosOS Tag: two of the owner's bots, one on a chosen Unsloth
+/* Settings > LosOS Tag: two of the owner's bots, one on a chosen Ollama
  * model and one on the box default, each with a Git visibility. */
 const TAG_VIEW = {
   levels: ["private", "internal", "public"],
   areas: [],
   assistants: [
-    { slug: "losos-tag", display: "LosOS Tag", prompt: "Answers about this box", clearance: "private", owner: "matus", enabled: true, model: "unsloth/Qwen3.5-2B-GGUF", color: "teal", icon: "star" },
+    { slug: "losos-tag", display: "LosOS Tag", prompt: "Answers about this box", clearance: "private", owner: "matus", enabled: true, model: "qwen3.5:2b", color: "teal", icon: "star" },
     { slug: "holiday", display: "Holiday", prompt: "Plans trips", clearance: "internal", owner: "matus", enabled: true, model: "", color: "purple", icon: "sparkles" },
   ],
   skills: [],
@@ -2290,7 +2290,7 @@ const SHOTS: Shot[] = [
       await settle(page, 800);
     },
   },
-  /* Each bot's own Unsloth model, highest TPS first, in Settings. */
+  /* Each bot's own Ollama model, highest TPS first, in Settings. */
   {
     name: "settings-tag-model",
     path: "/settings/tag",
