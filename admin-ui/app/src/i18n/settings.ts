@@ -196,19 +196,19 @@ export default defineMessages({
     de: "Token Tokens Zugriff Zugang persönlich Schlüssel Terminal Kommandozeile Konsole",
   },
   "settings.panes.tag.label": {
-    en: "LosOS Tag",
-    sk: "LosOS značka",
-    de: "LosOS Tag",
+    en: "Assistants",
+    sk: "Asistenti",
+    de: "Assistenten",
   },
   "settings.panes.tag.summary": {
-    en: "The assistants people tag in chat: your bots, the visibility that says what they may read, and the skills they answer by.",
-    sk: "Asistenti, ktorých si v chate označíte: vaši boti, viditeľnosť hovoriaca, čo môžu čítať, a zručnosti, ktorými odpovedajú.",
-    de: "Die Assistenten, die Leute im Chat ansprechen: deine Bots, die Sichtbarkeit, die sagt, was sie lesen dürfen, und die Fähigkeiten, nach denen sie antworten.",
+    en: "The assistants people tag in chat: your assistants, the visibility that says what they may read, and the skills they answer by.",
+    sk: "Asistenti, ktorých si v chate označíte: vaši asistenti, viditeľnosť hovoriaca, čo môžu čítať, a zručnosti, ktorými odpovedajú.",
+    de: "Die Assistenten, die Leute im Chat ansprechen: deine Assistenten, die Sichtbarkeit, die sagt, was sie lesen dürfen, und die Fähigkeiten, nach denen sie antworten.",
   },
   "settings.panes.tag.keywords": {
-    en: "assistant ai bots visibility confidentiality privacy clearance skills",
-    sk: "asistent boti viditeľnosť oprávnenie zručnosti",
-    de: "Bots Sichtbarkeit Vertraulichkeit Freigabe Fähigkeiten KI Assistent",
+    en: "assistants ai bots visibility confidentiality privacy clearance skills",
+    sk: "asistenti asistent boti viditeľnosť oprávnenie zručnosti",
+    de: "Assistenten Assistent Bots Sichtbarkeit Vertraulichkeit Freigabe Fähigkeiten KI",
   },
   "settings.panes.features.label": {
     en: "Features",

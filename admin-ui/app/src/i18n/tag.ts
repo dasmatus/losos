@@ -1,18 +1,19 @@
 import { defineMessages } from "./define";
 
-/* LosOS Tag (src/screens/settings/pane-tag.tsx, src/chat/): the bots people
+/* Assistants (src/screens/settings/pane-tag.tsx, src/chat/): the assistants people
  * tag in LosOS Chat, the skills anyone makes, and the shared Git visibility
- * that decides what a bot may read. Visibility words come from git.ts. */
+ * that decides what an assistant may read. Visibility words come from git.ts.
+ * Message keys stay tag.* / tag.bots.* so callers need not change. */
 export default defineMessages({
   "tag.loading": {
-    en: "Reading LosOS Tag",
-    sk: "Načítava sa LosOS Tag",
-    de: "LosOS Tag wird gelesen",
+    en: "Reading assistants",
+    sk: "Načítavajú sa asistenti",
+    de: "Assistenten werden gelesen",
   },
   "tag.failed": {
-    en: "LosOS Tag could not be read just now",
-    sk: "LosOS Tag sa teraz nepodarilo prečítať",
-    de: "LosOS Tag konnte gerade nicht gelesen werden",
+    en: "The assistants could not be read just now",
+    sk: "Asistentov sa teraz nepodarilo prečítať",
+    de: "Die Assistenten konnten gerade nicht gelesen werden",
   },
   "tag.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
 
@@ -25,21 +26,21 @@ export default defineMessages({
     de: "Deine eigene Freigabe",
   },
   "tag.clearance.summary": {
-    en: "What the tag reads as you, including the companion in your AI tools. Private is your own data and bots, internal is this box, public is what the box may show over the edge.",
-    sk: "Čo značka číta vo vašom mene, vrátane spoločníka vo vašich AI nástrojoch. Súkromné sú tvoje dáta a boti, interné je tento box, verejné je to, čo môže box ukázať cez okraj.",
-    de: "Was die Tag in deinem Namen liest, auch der Begleiter in deinen KI-Werkzeugen. Privat sind deine Daten und Bots, intern diese Box, öffentlich das, was die Box über den Rand hinaus zeigen darf.",
+    en: "What the assistants read as you, including the companion in your AI tools. Private is your own data and assistants, internal is this box, public is what the box may show over the edge.",
+    sk: "Čo asistenti čítajú vo vašom mene, vrátane spoločníka vo vašich AI nástrojoch. Súkromné sú tvoje dáta a asistenti, interné je tento box, verejné je to, čo môže box ukázať cez okraj.",
+    de: "Was die Assistenten in deinem Namen lesen, auch der Begleiter in deinen KI-Werkzeugen. Privat sind deine Daten und Assistenten, intern diese Box, öffentlich das, was die Box über den Rand hinaus zeigen darf.",
   },
 
-  // Git's three labels stay in git.ts; Tag asks what the bot may read.
+  // Git's three labels stay in git.ts; this pane asks what the assistant may read.
   "tag.visibility.label": {
     en: "What it may read",
     sk: "Čo smie čítať",
     de: "Was es lesen darf",
   },
   "tag.visibility.privateHint": {
-    en: "Only your own data, your bots and the people you add.",
-    sk: "Len tvoje vlastné dáta, tvoji boti a ľudia, ktorých pridáš.",
-    de: "Nur deine eigenen Daten, deine Bots und die Leute, die du hinzufügst.",
+    en: "Only your own data, your assistants and the people you add.",
+    sk: "Len tvoje vlastné dáta, tvoji asistenti a ľudia, ktorých pridáš.",
+    de: "Nur deine eigenen Daten, deine Assistenten und die Leute, die du hinzufügst.",
   },
   "tag.visibility.internalHint": {
     en: "Anything on this box, once you are signed in.",
@@ -47,19 +48,19 @@ export default defineMessages({
     de: "Alles auf dieser Box, sobald du angemeldet bist.",
   },
   "tag.visibility.publicHint": {
-    en: "Anything the box may show over the edge, without signing in. A tag reads; it never publishes.",
-    sk: "Čokoľvek, čo môže box ukázať cez okraj, bez prihlásenia. Značka číta, nikdy nepublikuje.",
-    de: "Alles, was die Box über den Rand hinaus zeigen darf, ohne Anmeldung. Eine Tag liest; sie veröffentlicht nie.",
+    en: "Anything the box may show over the edge, without signing in. An assistant reads; it never publishes.",
+    sk: "Čokoľvek, čo môže box ukázať cez okraj, bez prihlásenia. Asistent číta, nikdy nepublikuje.",
+    de: "Alles, was die Box über den Rand hinaus zeigen darf, ohne Anmeldung. Ein Assistent liest; er veröffentlicht nie.",
   },
 
-  "tag.bots.title": { en: "Bots", sk: "Boty", de: "Bots" },
+  "tag.bots.title": { en: "Assistants", sk: "Asistenti", de: "Assistenten" },
   "tag.bots.summary": {
-    en: "The assistants you tag in chat. A bot reads only up to its visibility: private is your own data and bots, internal anything on this box, public anything the box may show over the edge. A bot reads; it never publishes.",
-    sk: "Asistenti, ktorých v chate označíš. Bot číta len do svojej viditeľnosti: súkromné sú tvoje dáta a boti, interné čokoľvek na tomto boxe, verejné čokoľvek, čo môže box ukázať cez okraj. Bot číta, nikdy nepublikuje.",
-    de: "Die Assistenten, die du im Chat ansprichst. Ein Bot liest nur bis zu seiner Sichtbarkeit: privat deine eigenen Daten und Bots, intern alles auf dieser Box, öffentlich alles, was die Box über den Rand hinaus zeigen darf. Ein Bot liest; er veröffentlicht nie.",
+    en: "The assistants you tag in chat. An assistant reads only up to its visibility: private is your own data and assistants, internal anything on this box, public anything the box may show over the edge. An assistant reads; it never publishes.",
+    sk: "Asistenti, ktorých v chate označíš. Asistent číta len do svojej viditeľnosti: súkromné sú tvoje dáta a asistenti, interné čokoľvek na tomto boxe, verejné čokoľvek, čo môže box ukázať cez okraj. Asistent číta, nikdy nepublikuje.",
+    de: "Die Assistenten, die du im Chat ansprichst. Ein Assistent liest nur bis zu seiner Sichtbarkeit: privat deine eigenen Daten und Assistenten, intern alles auf dieser Box, öffentlich alles, was die Box über den Rand hinaus zeigen darf. Ein Assistent liest; er veröffentlicht nie.",
   },
-  "tag.bots.new": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
-  "tag.bots.empty": { en: "No bots yet.", sk: "Zatiaľ žiadne boty.", de: "Noch keine Bots." },
+  "tag.bots.new": { en: "New Assistant", sk: "Nový asistent", de: "Neuer Assistent" },
+  "tag.bots.empty": { en: "No assistants yet.", sk: "Zatiaľ žiadni asistenti.", de: "Noch keine Assistenten." },
   "tag.bots.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
   "tag.bots.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
   "tag.bots.name": { en: "Name", sk: "Názov", de: "Name" },
@@ -88,15 +89,15 @@ export default defineMessages({
   "tag.bots.icon.bolt": { en: "Bolt", sk: "Blesk", de: "Blitz" },
   "tag.bots.icon.book": { en: "Book", sk: "Kniha", de: "Buch" },
   "tag.bots.icon.shield": { en: "Shield", sk: "Štít", de: "Schild" },
-  "tag.bots.create": { en: "Create Bot", sk: "Vytvoriť bota", de: "Bot erstellen" },
-  "tag.bots.save": { en: "Save Bot", sk: "Uložiť bota", de: "Bot speichern" },
-  "tag.bots.newTitle": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
+  "tag.bots.create": { en: "Create Assistant", sk: "Vytvoriť asistenta", de: "Assistenten erstellen" },
+  "tag.bots.save": { en: "Save Assistant", sk: "Uložiť asistenta", de: "Assistenten speichern" },
+  "tag.bots.newTitle": { en: "New Assistant", sk: "Nový asistent", de: "Neuer Assistent" },
   "tag.bots.newBody": {
-    en: "A bot reads the box at its visibility. It never publishes.",
-    sk: "Bot číta box podľa svojej viditeľnosti. Nikdy nepublikuje.",
-    de: "Ein Bot liest die Box gemäß seiner Sichtbarkeit. Er veröffentlicht nie.",
+    en: "An assistant reads the box at its visibility. It never publishes.",
+    sk: "Asistent číta box podľa svojej viditeľnosti. Nikdy nepublikuje.",
+    de: "Ein Assistent liest die Box gemäß seiner Sichtbarkeit. Er veröffentlicht nie.",
   },
-  "tag.bots.editTitle": { en: "Edit Bot", sk: "Upraviť bota", de: "Bot bearbeiten" },
+  "tag.bots.editTitle": { en: "Edit Assistant", sk: "Upraviť asistenta", de: "Assistenten bearbeiten" },
 
   "tag.assistants.model": { en: "Model", sk: "Model", de: "Modell" },
   "tag.assistants.modelDefault": { en: "Box default ({model})", sk: "Predvolené boxu ({model})", de: "Box-Standard ({model})" },
@@ -137,9 +138,9 @@ export default defineMessages({
 
   // In the chat room, above the composer.
   "chat.suggest.title": {
-    en: "Unanswered questions here — ask the tag?",
-    sk: "Nezodpovedané otázky — opýtať sa značky?",
-    de: "Offene Fragen hier — die Tag fragen?",
+    en: "Unanswered questions here — ask the assistant?",
+    sk: "Nezodpovedané otázky — opýtať sa asistenta?",
+    de: "Offene Fragen hier — den Assistenten fragen?",
   },
   "chat.suggest.ask": {
     en: "Ask {name}",

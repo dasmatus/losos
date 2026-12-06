@@ -79,8 +79,8 @@ export default defineMessages({
   "chat.list.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "chat.list.rooms": { en: "Rooms", sk: "Miestnosti", de: "Räume" },
   "chat.list.newChat": { en: "Message someone", sk: "Napísať niekomu", de: "Jemandem schreiben" },
-  // The entry point in that picker to the shared New Bot dialog.
-  "chat.bots.new": { en: "New Bot", sk: "Nový bot", de: "Neuer Bot" },
+  // The entry point in that picker to the shared New Assistant dialog.
+  "chat.bots.new": { en: "New Assistant", sk: "Nový asistent", de: "Neuer Assistent" },
   "chat.list.newRoom": { en: "New room", sk: "Nová miestnosť", de: "Neuer Raum" },
   "chat.list.join": { en: "Find rooms to join", sk: "Nájsť miestnosti", de: "Räume zum Beitreten finden" },
   "chat.list.noPeople": { en: "No conversations yet.", sk: "Zatiaľ žiadne konverzácie.", de: "Noch keine Unterhaltungen." },

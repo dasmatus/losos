@@ -26,11 +26,11 @@ import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
 
-/* LosOS Tag (backend/src/tag.rs): the bots people tag in LosOS Chat and the
+/* Assistants (backend/src/tag.rs): the assistants people tag in LosOS Chat and the
  * visibility at which each may read. Visibility is Git's three-word scale —
  * private, internal, public — shared through components/visibility.tsx, never
- * a free-text level. The pane is a list of bots; the shared compact dialog in
- * bots/bot-dialog.tsx makes a new bot or edits an existing one (Chat opens the
+ * a free-text level. The pane is a list of assistants; the shared compact dialog in
+ * bots/bot-dialog.tsx makes a new assistant or edits an existing one (Chat opens the
  * same one). Skills and asks stay where they were. */
 
 type Loading = { kind: "loading" } | { kind: "ready"; view: TagView } | { kind: "failed"; message: string };
@@ -127,7 +127,7 @@ function TagEditor({ view, onSaved, locked }: TagEditorProps) {
   );
 }
 
-/** The bot list. Creating and editing both open the same compact dialog. */
+/** The assistants list. Creating and editing both open the same compact dialog. */
 function BotsSection({
   view,
   locked,
