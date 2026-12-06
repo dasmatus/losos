@@ -7,6 +7,8 @@ import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/git/session";
 import { MeshNotice } from "@/components/mesh-notice";
+import { remembered, subscribeRemembered } from "@/offline/remembered";
+import { InstallOffer, OfflineBanner } from "@/offline/notices";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -178,6 +180,9 @@ function useGate(): Gate {
   // An Authelia session is a cookie the page cannot see; GET /api/me is how
   // it finds out. Until that answers, the page does not know who is here.
   const [asked, setAsked] = React.useState(false);
+  /* GET /api/me got no answer at all (not a 401): the box is out of reach. */
+  const [unreachable, setUnreachable] = React.useState(false);
+  const who = React.useSyncExternalStore(subscribeRemembered, remembered, () => null);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -186,7 +191,9 @@ function useGate(): Gate {
       try {
         await loadMe({ signal: controller.signal });
       } catch {
-        /* no answer: the claim state below decides what to show */
+        /* no answer: the claim state below decides what to show, unless
+         * someone was signed in here before (offline mode). */
+        if (live) setUnreachable(true);
       }
       if (live) setAsked(true);
     })();
@@ -213,6 +220,10 @@ function useGate(): Gate {
 
   if (signedIn) return "open";
   if (claimed === null || (claimed && !asked)) return "unknown";
+  // Offline mode: the box cannot be reached, and this browser remembers who
+  // was signed in on it. The shell opens for them instead of a sign-in
+  // dialog that cannot reach LosOS Login; the offline banner says so.
+  if (unreachable && who !== null) return "open";
   return claimed ? "signin" : "setup";
 }
 
@@ -427,6 +438,8 @@ function Shell() {
       ) : (
       <ShellBody sidebar={<AppSidebar />}>
           {signedIn && !held && <MeshNotice />}
+          <OfflineBanner />
+          <InstallOffer />
           <React.Suspense fallback={<ScreenFallback />}>
           <CallsHolder>
           {held && !gitScreen ? (

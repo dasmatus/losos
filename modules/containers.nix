@@ -244,6 +244,10 @@ let
     # child-src and then to default-src, which is 'none' above, so an absent
     # frame-src is a *block*, not an inherit. 'self' and nothing wider.
     "frame-src 'self'"
+    # The web app manifest (admin-ui/app/public/manifest.webmanifest), which
+    # makes the web app installable as a PWA. manifest-src falls back to
+    # default-src, 'none' here, so without this the browser refuses it.
+    "manifest-src 'self'"
     "form-action 'none'"
     # Unchanged, and it governs the OTHER direction: who may frame the admin
     # page. Nothing about embedding a frame needs this loosened, and
@@ -608,6 +612,16 @@ in
             extraConfig = ''
               ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInGit)) lanOnly}
               expires 1y;
+            '';
+          };
+          # The web app manifest. nginx's mime.types has no .webmanifest, and
+          # with nosniff a browser does not read a manifest served as
+          # application/octet-stream. The same reach as /assets/: it is the
+          # app's own file and holds nothing of the owner's.
+          "= /manifest.webmanifest" = {
+            extraConfig = ''
+              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInGit)) lanOnly}
+              default_type application/manifest+json;
             '';
           };
           # Fail closed rather than handing the SPA's index.html to a client

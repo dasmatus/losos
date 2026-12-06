@@ -326,6 +326,12 @@ pkgs.testers.nixosTest {
         # framing any other origin, and this appliance publishes only two
         # routes besides the admin surface.
         assert "frame-src 'self'" in csp, f"the board cannot embed its widget frame: {csp}"
+
+        # manifest-src 'self': the web app manifest makes the web app
+        # installable as a PWA, and manifest-src falls back to default-src,
+        # 'none' here, so it has to be explicit and no wider than 'self'.
+        assert "manifest-src 'self'" in csp, f"the browser refuses the web app manifest: {csp}"
+        assert "manifest-src *" not in csp, f"manifest-src is wider than 'self': {csp}"
         assert "frame-src *" not in csp and "frame-src 'unsafe" not in csp, \
             f"frame-src is wider than 'self': {csp}"
         # X-Frame-Options governs who may frame US, not whom we may frame, so

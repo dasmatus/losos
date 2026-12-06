@@ -5,12 +5,7 @@
  * than a thumb's width holds at once.
  *
  * On TV the bar is a D-pad focus lane (react-native-tvos reports focus on
- * Pressable) and the panes sit in a wider, roomier layout; on visionOS
- * the content is centred in a generous reading column so a window has
- * space to breathe instead of stretching phone-width rows across the
- * canvas. visionOS also exposes a "Living room" presentation: a
- * glance-across-the-room dashboard that reuses the same pane data with
- * bigger tiles and coarse navigation.
+ * Pressable) and the panes sit in a wider, roomier layout.
  */
 
 import * as React from "react";
@@ -25,9 +20,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTokens } from "../theme/useTokens";
 import { LOSOS_RADIUS, LOSOS_TYPE, type LososTokens } from "../theme/tokens";
-import { isTV, isVisionOS, tvFocusable, useNativeLook } from "../platform";
+import { isTV, tvFocusable, useNativeLook } from "../platform";
 import { TvPressable } from "../components/TvPressable";
-import { LivingRoomDashboard } from "../components/LivingRoomDashboard";
 import { SettingsTab } from "../panes/SettingsTab";
 import { CloudTab } from "../panes/CloudTab";
 import { AppsPane, MeshPane, OverviewPane, StoragePane } from "../panes/Panes";
@@ -64,53 +58,10 @@ export function DashboardScreen({
   const tokens = useTokens();
   const look = useNativeLook();
   const [current, setCurrent] = React.useState<Tab>(initialTab ?? "Dashboard");
-  const [livingRoom, setLivingRoom] = React.useState(false);
   useWindowDimensions(); // keep hook available for future spatial/layout tuning
 
-  // visionOS living room is a presentation of the same dashboard data, not a
-  // separate app. Anything that needs precise editing routes back to normal.
-  if (isVisionOS && livingRoom) {
-    return (
-      <View style={{ flex: 1, backgroundColor: tokens.palette.background }}>
-        <LivingRoomDashboard
-          tokens={tokens}
-          onExit={() => setLivingRoom(false)}
-        />
-      </View>
-    );
-  }
-
-  const showVisionToggle = isVisionOS && current === "Dashboard";
   return (
     <View style={{ flex: 1, backgroundColor: tokens.palette.background, ...look.shadow, elevation: look.elevation }}>
-      {showVisionToggle ? (
-        <View
-          style={{
-            paddingHorizontal: isVisionOS ? 28 : 16,
-            paddingTop: 10,
-            alignItems: "flex-end",
-          }}
-        >
-          <TvPressable
-            onPress={() => setLivingRoom(true)}
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: LOSOS_RADIUS.large,
-              backgroundColor: tokens.palette.secondaryContainer,
-            }}
-          >
-            <Text
-              style={{
-                ...LOSOS_TYPE.labelSmall,
-                color: tokens.palette.onSecondaryContainer,
-              }}
-            >
-              Living room
-            </Text>
-          </TvPressable>
-        </View>
-      ) : null}
       <KeyboardAwarePanes tokens={tokens} tab={current} />
       <PaneBar tokens={tokens} current={current} pick={setCurrent} />
     </View>
@@ -120,7 +71,7 @@ export function DashboardScreen({
 /* Eleven on the left, and a scroll to move between them: the panes live
  * in one column and the bar sits at the phone's bottom, the Compose
  * Scaffold's only two children. TV uses a wider, leanback-friendly canvas
- * with larger gutters; visionOS centres a roomy reading column. */
+ * with larger gutters. */
 function KeyboardAwarePanes({
   tokens,
   tab,
@@ -129,9 +80,8 @@ function KeyboardAwarePanes({
   tab: Tab;
 }) {
   const leanback = isTV;
-  const spatial = isVisionOS;
-  const contentMaxWidth = leanback ? 1100 : spatial ? 920 : undefined;
-  const horizontal = leanback ? 48 : spatial ? 32 : 16;
+  const contentMaxWidth = leanback ? 1100 : undefined;
+  const horizontal = leanback ? 48 : 16;
   return (
     <ScrollView
       contentContainerStyle={{

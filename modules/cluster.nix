@@ -167,7 +167,7 @@ let
   applianceId = config.losos.proxy.applianceId;
 
   # A literal, never derived from losos.hostName: every appliance ships the
-  # stock "mattbox", and this name is only ever seen by this box's own
+  # stock "losos", and this name is only ever seen by this box's own
   # single-node cluster, where a stable value is worth more than a unique one.
   # The MESH node name is the one that has to be unique (asserted below).
   localNodeName = "losos-local";
@@ -581,10 +581,11 @@ in
           '';
         }
         {
-          assertion = cfg.nodeName != "" && cfg.nodeName != "mattbox";
+          assertion = cfg.nodeName != "" && cfg.nodeName != "losos" && cfg.nodeName != "mattbox";
           message = ''
-            losos.cluster.nodeName must not be empty or the stock "mattbox":
-            every appliance ships losos.hostName = "mattbox", so the second box
+            losos.cluster.nodeName must not be empty or a stock name ("losos",
+            or "mattbox" which older appliances shipped): every appliance
+            ships losos.hostName = "losos", so the second box
             to join collides and the edge rejects it permanently as a duplicate.
             Set losos.proxy.applianceId (or losos.cluster.nodeName) to something
             unique.
