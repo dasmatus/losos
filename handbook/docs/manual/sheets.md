@@ -14,6 +14,8 @@ query are two views of the same file: a grid edit is a database write, and a
 change made through the query view or the file shows up in the grid on the
 next load.
 
+![LosOS Sheets with the workbook "Household budget" open on its sheet "Costs"; ribbon tabs File, Home, Edit, Insert, Format, Data, View and Help sit above a grid of columns Item (text), Qty (number), Price (number) and Subtotal (formula) with six cost rows and a Total row. The Subtotal cell of the first row is selected and the Formula bar shows =Qty*Price.](../img/sheets-grid.png)
+
 ## Workbooks, sheets and fields
 
 A workbook is one SQLite (libSQL-readable) database under

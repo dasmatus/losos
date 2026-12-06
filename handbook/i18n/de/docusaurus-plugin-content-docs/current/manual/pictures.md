@@ -103,6 +103,8 @@ zweite schickt eine Meldung an die Moderatoren der Box. Sie bekommen einen
 Verweis auf die Nachricht, nie ihren Text oder ihre Bilder, und können sie
 verbergen oder den Absender stoppen.
 
+![Der Dialog Diese Nachricht melden: ein graues Feld dazu, wie man Polizei oder Meldestelle bei einem sexuellen Bild eines Kindes erreicht, darunter der Abschnitt Den Moderatoren dieser Box Bescheid geben mit Gründenliste und optionaler Notiz, unten Schließen und An Moderatoren senden.](@site/docs/img/chat-report-message-de.png)
+
 LosOS meldet nie etwas von selbst. Nichts auf der Box schaut in deine
 Nachrichten oder Bilder.
 
