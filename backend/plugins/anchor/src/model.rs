@@ -433,14 +433,8 @@ mod tests {
         assert_eq!(body["options"]["num_predict"], MAX_ANSWER_TOKENS);
         assert!(valid_id(&"0f".repeat(12)));
         assert!(!valid_id("../x"));
-        assert_eq!(
-            has_model(&json!({ "models": [{ "name": "gemma3:4b" }] }), "gemma3:4b"),
-            true
-        );
+        assert!(has_model(&json!({ "models": [{ "name": "gemma3:4b" }] }), "gemma3:4b"));
         // A differently tagged model alone is not the anchor's model.
-        assert_eq!(
-            has_model(&json!({ "models": [{ "name": "gemma3:1b" }] }), "gemma3"),
-            false
-        );
+        assert!(!has_model(&json!({ "models": [{ "name": "gemma3:1b" }] }), "gemma3"));
     }
 }
