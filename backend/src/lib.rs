@@ -26,6 +26,7 @@
 //! document, D-Bus method and HTTP route here.
 
 pub mod access;
+pub mod add_disk;
 pub mod app_names;
 pub mod app_repo;
 pub mod apps;

@@ -4,6 +4,7 @@ import {
   isAbort,
   isUnauthorized,
   postGrow,
+  postStorageDisk,
   subscribeAuth,
   type GrowResponse,
 } from "@/lib/api";
@@ -67,6 +68,8 @@ export interface Storage {
   /** A grow is in flight. It is slow and it cannot be cancelled. */
   growing: boolean;
   grow: () => void;
+  /** Add a blank disk (Add disk dialog). Rejects with the box's refusal. */
+  addDisk: (path: string, confirm: string) => Promise<void>;
 }
 
 function parseFacts(body: unknown): StorageFacts {
@@ -176,5 +179,19 @@ export function useStorage(): Storage {
     })();
   }, [growing, record]);
 
-  return { facts, source, growing, grow };
+  /* Add disk: pvcreate, vgextend and the grow, in one admin call. The box
+   * re-checks that the disk is blank and that `confirm` is its exact name;
+   * its refusal comes back as the error and the dialog shows it. */
+  const addDisk = React.useCallback(async (path: string, confirm: string) => {
+    setGrowing(true);
+    try {
+      const done = await postStorageDisk(path, confirm);
+      record(done.grow);
+    } finally {
+      setGrowing(false);
+      setGeneration((n) => n + 1);
+    }
+  }, [record]);
+
+  return { facts, source, growing, grow, addDisk };
 }

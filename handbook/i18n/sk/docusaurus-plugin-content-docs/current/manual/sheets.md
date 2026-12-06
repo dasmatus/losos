@@ -13,6 +13,8 @@ vaše zošity podľa mena. Tabuľka, ktorú upravujete, a SQL, ktorý dopytujete
 dva pohľady na ten istý súbor: úprava v tabuľke je zápis
 do databázy a zmena cez SQL alebo súbor sa v tabuľke ukáže pri ďalšom načítaní.
 
+![LosOS Sheets s otvoreným zošitom "Household budget" na liste "Costs"; karty pásu Súbor, Domov, Upraviť, Vložiť, Formát, Dáta, Zobrazenie a Pomoc sú nad mriežkou so stĺpcami Item (text), Qty (number), Price (number) a Subtotal (formula), šiestimi riadkami nákladov a riadkom Total. Vybraná je bunka Subtotal prvého riadku a Formulačný riadok ukazuje =Qty*Price.](@site/docs/img/sheets-grid-sk.png)
+
 ## Zošity, listy a stĺpce
 
 Zošit je databáza SQLite (čitateľná pre libSQL) v

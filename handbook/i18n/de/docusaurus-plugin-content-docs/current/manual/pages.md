@@ -30,6 +30,10 @@ Editor daneben (auf dem Telefon darunter). Die Vorschau ist die Seite
 selbst: was du tippst, erscheint sofort darauf, und gespeichert wird erst,
 wenn du **Speichern** drückst.
 
+![Einstellungen → Aussehen → Seiten: Übersicht markiert Geändert, Speicher und Über markiert Wie ausgeliefert, und eine Zeile Stylesheet, jeweils mit einem Stift-Knopf.](@site/docs/img/settings-look-pages-de.png)
+
+![Die geänderte Übersicht-Seite mit Begrüßung und einer Schaltfläche "Open the apps"; der Editor ist rechts angedockt und zeigt den MDX-Quelltext, eine Liste "Blöcke dieser Seite", Verlauf, Zurück zum Standard und Speichern.](@site/docs/img/pages-editor-de.png)
+
 Eine Seite besteht aus drei Arten von Dingen, in der Reihenfolge, in der du
 sie schreibst:
 
