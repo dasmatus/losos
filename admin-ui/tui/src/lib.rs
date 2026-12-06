@@ -12,10 +12,16 @@ pub const VERSION: &str = match option_env!("LOSOS_VERSION") {
 };
 
 pub mod agents;
+/// The API the LosOS app (admin-ui/app/src-tauri) drives.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod app;
 pub mod box_session;
 pub mod cli;
 pub mod commands;
 pub mod computer;
+/// Boxes on the LAN by mDNS (`_losos._tcp`), for the app's Connect screen.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod discover;
 pub mod envelope;
 pub mod http;
 pub mod i18n;

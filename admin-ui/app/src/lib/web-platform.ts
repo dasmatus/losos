@@ -12,8 +12,7 @@ export type WebPlatform =
   | "web"
   | "windows"
   | "macos"
-  | "tv"
-  | "visionos";
+  | "tv";
 
 const PLATFORMS: readonly string[] = [
   "ios",
@@ -22,7 +21,6 @@ const PLATFORMS: readonly string[] = [
   "windows",
   "macos",
   "tv",
-  "visionos",
 ];
 
 function forcedPlatform(): string | undefined {
@@ -60,7 +58,6 @@ function fromUserAgent(): WebPlatform | undefined {
   if (typeof navigator === "undefined") return undefined;
   const ua = navigator.userAgent || "";
   if (/TV|AndroidTV|AppleTV/i.test(ua)) return "tv";
-  if (/Vision/i.test(ua)) return "visionos";
   if (/Windows/i.test(ua)) return "windows";
   if (/Android/i.test(ua)) return "android";
   if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
@@ -76,7 +73,7 @@ function resolve(): WebPlatform {
 
 /** Apple platforms wear one bottom bar; other platforms keep their own. */
 export function isApplePlatform(platform: WebPlatform): boolean {
-  return platform === "ios" || platform === "macos" || platform === "visionos" || platform === "tv";
+  return platform === "ios" || platform === "macos" || platform === "tv";
 }
 
 export function useWebPlatform(): WebPlatform {

@@ -1,0 +1,30 @@
+/* The LosOS app's frontend, on Bun's bundler: native.html and src/native/
+ * into dist-native/, the directory src-tauri/tauri.conf.json embeds
+ * (build.frontendDist). Same Tailwind plugin and defines as build.ts.
+ *
+ *   bun scripts/build-native.ts [--dev]
+ */
+import { rmSync } from "node:fs";
+import tailwind from "bun-plugin-tailwind";
+
+const root = `${import.meta.dirname}/..`;
+const out = `${root}/dist-native`;
+const dev = Bun.argv.includes("--dev");
+
+rmSync(out, { recursive: true, force: true });
+const result = await Bun.build({
+  entrypoints: [`${root}/native.html`],
+  outdir: out,
+  target: "browser",
+  minify: !dev,
+  sourcemap: dev ? "linked" : "none",
+  plugins: [tailwind],
+  define: { "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production") },
+  naming: { entry: "[name].[ext]", chunk: "assets/[name]-[hash].[ext]", asset: "assets/[name]-[hash].[ext]" },
+  throw: false,
+});
+if (!result.success) {
+  for (const log of result.logs) console.error(log);
+  process.exit(1);
+}
+for (const output of result.outputs) console.log(output.path, output.size);
