@@ -78,6 +78,15 @@
     "GET /api/assistant/asks/{id}": "signed-in",
     "DELETE /api/assistant/asks/{id}": "signed-in",
 
+    "GET /api/anchor/agents": "signed-in",
+    "POST /api/anchor/agents": "signed-in",
+    "GET /api/anchor/sessions": "signed-in",
+    "POST /api/anchor/sessions": "signed-in",
+    "GET /api/anchor/sessions/{id}": "signed-in",
+    "POST /api/anchor/sessions/{id}/messages": "signed-in",
+    "GET /api/anchor/sessions/{id}/turns/{turnId}": "signed-in",
+    "DELETE /api/anchor/sessions/{id}/turns/{turnId}": "signed-in",
+
     "GET /api/store/mcps": "signed-in",
     "GET /api/store/services": "admin",
     "GET /api/store/skills": "signed-in",
