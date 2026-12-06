@@ -14,6 +14,7 @@ use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
 use losos_ctl::install_report;
 use losos_ctl::install_screen;
+use losos_ctl::install_unlock;
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
     booted_in_bios, load_gpg_keys, options_from_env, request_edge_tang, run_install,
@@ -179,7 +180,8 @@ struct InstallArgs {
     tang_edge: Option<String>,
     /// Install the box with no edge at all (losos.edgeless): no tunnel, no
     /// mesh cluster, and boxes find each other by mDNS on their own network.
-    /// The edgeless medium passes it for you. Never with --tang-edge.
+    /// The edgeless medium passes it for you. Never with --tang-edge. Here it
+    /// only keeps the automatic disk unlock off the edge's Tang key.
     #[arg(long, conflicts_with = "tang_edge")]
     edgeless: bool,
     /// Install for legacy BIOS (GRUB). Default: whatever firmware booted this
@@ -428,6 +430,41 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Keep a line in the install log (`/run/losos-install/output.log`) and on
+/// the tty2 log console, never on tty1, where the boot screen is: used for
+/// the disk unlock choice, which is not shown to the person installing.
+fn log_only(message: &str) {
+    install_report::keep_line(message);
+    if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
+        let _ = writeln!(tty, "{message}");
+    }
+}
+
+/// Whether the edge at `url` answers `GET /health` with 2xx inside 5 s, the
+/// probe lososd uses to decide that an edge is reachable
+/// (`io_backend::edge_answers`).
+fn edge_answers(url: &str) -> bool {
+    let Ok(base) = losos_ctl::installer::edge_base(url) else {
+        return false;
+    };
+    std::process::Command::new("curl")
+        .args([
+            "--silent",
+            "--fail",
+            "--output",
+            "/dev/null",
+            "--max-time",
+            "5",
+            "--max-redirs",
+            "0",
+        ])
+        .arg(format!("{base}/health"))
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|out| out.status.success())
 }
 
 /// The firmware menu on the splash's panel: the same three choices and the
@@ -683,7 +720,69 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    let explicit_tpm = match (args.tpm, args.no_tpm) {
+    // How the disk is unlocked, decided silently: a flag typed on the
+    // command line wins, then a fixed preset baked into the medium, then
+    // the installer decides by itself (the edge's Tang key when the
+    // medium's edge answers /health and the install is not edgeless,
+    // otherwise the TPM2, or the keyfile where no chip is visible). The
+    // choice goes to the install log and tty2 only.
+    let mut want_tpm = args.tpm;
+    let mut want_no_tpm = args.no_tpm;
+    let mut want_tang = args.tang.clone();
+    let mut want_tang_edge = args.tang_edge.clone();
+    let flags_given = want_tpm || want_no_tpm || !want_tang.is_empty() || want_tang_edge.is_some();
+    if on_installer_iso && !flags_given && args.emit_target.is_none() {
+        let env = |k: &str| std::env::var(k).ok();
+        let preset = match install_unlock::preset(
+            env("LOSOS_UNLOCK").as_deref(),
+            env("LOSOS_UNLOCK_TANG").as_deref(),
+        ) {
+            Ok(p) => p,
+            Err(e) => return install_failed(splash, &e),
+        };
+        let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
+        let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
+        let chip = tpm_present();
+        let (mode, why) = match preset.fixed {
+            Some(install_unlock::Mode::TangEdge) if args.edgeless => {
+                return install_failed(
+                    splash,
+                    "--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge",
+                );
+            }
+            Some(mode) => (Some(mode), "preset on this medium"),
+            None if args.edgeless => (
+                install_unlock::automatic(true, false, chip),
+                "edgeless install, so never the edge",
+            ),
+            None => {
+                let answers = edge_named && chip && edge_answers(&registrar);
+                (
+                    install_unlock::automatic(false, answers, chip),
+                    if answers {
+                        "the edge answered /health"
+                    } else if !chip {
+                        "no TPM2 chip, so never the edge"
+                    } else {
+                        "no edge answered"
+                    },
+                )
+            }
+        };
+        if let Some(mode) = mode {
+            match install_unlock::plan(mode, &preset, edge_named) {
+                Ok(plan) => {
+                    want_tpm = plan.explicit_tpm == Some(true);
+                    want_no_tpm = plan.explicit_tpm == Some(false);
+                    want_tang = plan.tang;
+                    want_tang_edge = plan.tang_edge.then(String::new);
+                }
+                Err(e) => return install_failed(splash, &e),
+            }
+        }
+        log_only(&install_unlock::log_line(mode, why));
+    }
+    let explicit_tpm = match (want_tpm, want_no_tpm) {
         (true, _) => Some(true),
         (_, true) => Some(false),
         _ => None,
@@ -698,7 +797,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     };
     let mut opts = options_from_env(
         tpm,
-        args.tang.clone(),
+        want_tang,
         bios,
         args.drives.clone().map(|d| d.0),
         args.no_install,
@@ -707,7 +806,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         gpg_keys,
     );
     opts.edgeless = args.edgeless;
-    if let Some(edge) = &args.tang_edge {
+    if let Some(edge) = &want_tang_edge {
         if !opts.tpm {
             return install_failed(
                 splash,
