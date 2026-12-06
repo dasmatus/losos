@@ -163,6 +163,10 @@ const config: ExpoConfig = {
     // section is the how-to. Expo's guide is
     // https://docs.expo.dev/guides/building-for-tv/.
     "@react-native-tvos/config-tv",
+    // Hermes' Maven tarballs, mirrored locally at prebuild time so
+    // `pod install` never depends on repo.reactnative.dev answering
+    // (plugins/with-hermes-cache.js has the failure that motivated it).
+    "./plugins/with-hermes-cache.js",
   ],
   // The EAS project slug links the development-client cloud builds
   // (extra.eas.projectId); `eas init --id` writes it here.
