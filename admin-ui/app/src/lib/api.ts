@@ -5010,7 +5010,7 @@ export interface TagAssistant {
   clearance: Visibility;
   owner: string;
   enabled: boolean;
-  /** Per-bot model on the self-hosted Unsloth endpoint; empty = box default. */
+  /** Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`). */
   model?: string;
   /** Accent colour and mascot; empty = the defaults above. */
   color: string;

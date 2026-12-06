@@ -756,7 +756,10 @@ pub fn turn(
                 .map(str::to_string)
                 .or_else(|| config.model.clone());
             let unsloth = crate::tag::unsloth::Unsloth::from_env(model.as_deref())?;
-            match unsloth_turn(&unsloth, &prompt, say, &dispatch) {
+            match unsloth
+                .ensure_model(say)
+                .and_then(|()| unsloth_turn(&unsloth, &prompt, say, &dispatch))
+            {
                 // Our built-in dispatcher consumes model tool calls internally
                 // (bounded, local-only); chat-facing `tool_calls` stays empty
                 // for Unsloth, while `turn_result` keeps main's wire type.

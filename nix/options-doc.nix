@@ -60,6 +60,9 @@ let
     "proxy.noisePublicKeyFile" =
       "retired with rathole; the edge's certificate is pinned in proxy.tunnelPinFile";
     "proxy.rathole" = "retired with rathole; accepted and ignored";
+    "tag.t3Bin" = "retired: assistants run on the box's own model; accepted and ignored";
+    "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
+    "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
   };
 
   # Options another file on the box sets at normal priority: a line in

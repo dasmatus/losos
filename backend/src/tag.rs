@@ -68,8 +68,8 @@
 //! The agentic part of a turn runs on a harness ([`harness`]): T3 Code
 //! when the box ships it (`LOSOS_TAG_T3_BIN`, the default), OpenCode else
 //! (`LOSOS_TAG_OPENCODE_BIN`), and when neither is configured the built-in
-//! path: Ollama on loopback with the box's unified model
-//! (`LOSOS_TAG_MODEL`). T3 Code has no Ollama provider of its own — its
+//! path: Ollama on loopback with the tag's model
+//! (`LOSOS_TAG_MODEL`, from `losos.tag.model`). T3 Code has no Ollama provider of its own — its
 //! turns take their model from its own provider settings — which is why
 //! the built-in path exists beside the two harnesses, not instead of
 //! them. The search ([`Tag::search`]) front-loads its hits into a turn's

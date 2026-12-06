@@ -1560,17 +1560,24 @@ async fn the_edge_probes_a_bought_volume_and_refunds_a_silent_one() {
     let _ = stop.send(());
     let account = wait_for_volume_ok(&edge, false).await;
     assert_eq!(account["purchases"][0]["volume_ok"], false);
+    // The refund is decided as `refund` and settled later in the same
+    // reconcile pass, so an account read can land on the pending step.
+    // Wait for the settled one the assertions below are about.
     let purchase = wait_for(
         &edge,
-        |p| p["card"]["reason"].as_str() == Some("volumeDown"),
-        "the volume refund was never decided",
+        |p| {
+            p["card"]["reason"].as_str() == Some("volumeDown")
+                && p["card"]["step"]
+                    .as_str()
+                    .is_some_and(|step| step == "refunded" || step == "settled")
+        },
+        "the volume refund was never settled",
     )
     .await;
     let purchase = &purchase["purchases"][0];
     // The volume went silent at the slot's start, so the whole period comes
     // back (step `refunded`); a partial window keeps a split amount (step
-    // `settled`). The reconcile pass settles the card in the same pass that
-    // decides the refund, so the observed step is the settled one.
+    // `settled`).
     let step = purchase["card"]["step"].as_str().expect("a step");
     assert!(
         step == "refunded" || step == "settled",

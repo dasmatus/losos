@@ -121,11 +121,23 @@ export const QWEN_TERMS = [
   { key: "look.builder.terms.model", href: "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct" },
 ] as const;
 
+/** The box default, Qwen 3.5 0.8B, under the same Apache License 2.0. */
+export const QWEN35_TERMS = [
+  { key: "look.builder.terms.license", href: "https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE" },
+  { key: "look.builder.terms.model", href: "https://huggingface.co/Qwen/Qwen3.5-0.8B" },
+] as const;
+
 /** The Qwen2.5-Coder sizes under the Apache License 2.0, the ones the
  *  notice is written for. The 3B one has a research licence of its own. */
 export function isQwenCoder(model: string): boolean {
   const [name, tag = "latest"] = model.split(":");
   return name === "qwen2.5-coder" && !tag.startsWith("3b");
+}
+
+/** Qwen 3.5, including the box default `qwen3.5:0.8b`. */
+export function isQwen35(model: string): boolean {
+  const [name] = model.split(":");
+  return name === "qwen3.5";
 }
 
 /** A widget goes back to the hand editor as files, an app to the app
@@ -424,10 +436,10 @@ export function BuilderPanel(props: BuilderPanelProps) {
         </Alert>
       )}
 
-      {isQwenCoder(view.model) && (
+      {(isQwenCoder(view.model) || isQwen35(view.model)) && (
         <p className="text-[12.5px] leading-relaxed text-muted" data-testid="builder-terms">
-          {t("look.builder.terms")}{" "}
-          {QWEN_TERMS.map((term, i) => (
+          {t(isQwen35(view.model) ? "look.builder.terms.qwen35" : "look.builder.terms")}{" "}
+          {(isQwen35(view.model) ? QWEN35_TERMS : QWEN_TERMS).map((term, i) => (
             <React.Fragment key={term.href}>
               {i > 0 && " · "}
               <a href={term.href} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">

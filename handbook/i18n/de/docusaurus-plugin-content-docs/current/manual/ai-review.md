@@ -73,12 +73,13 @@ jedes Stück passieren zwei Dinge:
   was es sagt, wird verworfen.
 
 Wie viel das Modell beiträgt, hängt von seiner Größe ab. Das
-Standardmodell, Qwen2.5-Coder 1.5B, passt auf eine Box mit 4 GiB
-Arbeitsspeicher. Es beschreibt Änderungen gut, findet aber selten selbst
-einen Fehler, also kommen auf so einer Box die meisten Kommentare aus den
-Prüfungen der Box. Qwen2.5-Coder 7B findet auch eigene Fehler und braucht
-etwa 8 GiB. Um es zu nutzen, setze `losos.builder.model` im Bereich
-Erweitert auf `qwen2.5-coder:7b`. Mit KI bauen nutzt es dann auch.
+Standardmodell ist Qwen 3.5 0.8B (`losos.builder.model`), ein kleines
+Modell mit Bildverständnis von etwa 1,2 GB, das auf eine Box mit 4 GiB
+Arbeitsspeicher passt, anstelle des älteren, nur-textlichen
+Qwen2.5-Coder 1.5B. Ein größerer Coder wie Qwen2.5-Coder 7B findet auch
+eigene Fehler und braucht etwa 8 GiB. Um es zu nutzen, setze
+`losos.builder.model` im Bereich Erweitert auf `qwen2.5-coder:7b`. Mit
+KI bauen nutzt es dann auch.
 
 Ein Review beweist nicht, dass der Code stimmt. Lies den Code selbst,
 bevor du zusammenführst.

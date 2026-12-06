@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
-import { unslothModelsByTps, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
+import { unslothModelsByTps, ollamaModelId, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
@@ -187,7 +187,7 @@ function BotRow({
         <VisibilityBadge visibility={bot.clearance} hint={TAG_VISIBILITY_HINTS[bot.clearance]} />
         <NativeSelect
           aria-label={t("tag.assistants.model")}
-          value={bot.model ?? ""}
+          value={ollamaModelId(bot.model)}
           disabled={!editable}
           onChange={(event) => void save(() => putTagAssistant({ ...bot, model: event.target.value }))}
         >
