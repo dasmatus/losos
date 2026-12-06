@@ -34,12 +34,14 @@ export interface OpenView {
 
 export type OpenResponse = OpenNative | OpenImport | OpenView;
 
-export type OfficeError = "notFound" | "unsupported" | "starting" | "signedOut" | "other";
+export type OfficeError = "notFound" | "unsupported" | "starting" | "signedOut" | "tooLarge" | "badFile" | "other";
 
 export class OfficeFailure extends Error {
   constructor(
     readonly reason: OfficeError,
     readonly extension = "",
+    /** What the box said, for the details a person can open. */
+    readonly detail = "",
   ) {
     super(reason);
   }
@@ -58,7 +60,8 @@ async function failure(res: Response): Promise<OfficeFailure> {
   if (res.status === 404) return new OfficeFailure("notFound");
   if (res.status === 422) return new OfficeFailure("unsupported", body.extension ?? "");
   if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
-  return new OfficeFailure("other");
+  if (res.status === 413) return new OfficeFailure("tooLarge", "", body.error ?? "");
+  return new OfficeFailure("other", "", body.error ?? "");
 }
 
 export async function openOffice(fileId: string, base = CLOUD_OFFICE_API): Promise<OpenResponse> {

@@ -28,17 +28,21 @@ reports the reserve.
 ## Adding a disk
 
 A box is one volume group across every fixed disk the installer found. To add
-a disk later, you add it to that group and grow again. That needs the
-box's command line, which only exists on the installer medium:
+a disk later, connect it to the box and press **Add a disk…** on **Settings →
+Storage**, in the web UI or in the `losos` terminal client. Only an
+administrator can do it.
 
-```sh
-pvcreate /dev/sdX && vgextend persist-vg /dev/sdX && losos-ctl grow
-```
+The box lists every disk it can see and offers only the blank ones: whole,
+fixed disks of at least 1 GiB with no partitions, no filesystem and no other
+signature, nothing mounted, on the same kind of connection as the disk the box
+starts from. Any other disk is shown with the reason it is not offered. Type
+the disk's name to confirm, and the box checks it again before it writes
+anything. It then adds the disk to the volume group and grows into it.
 
-:::danger[A reinstall wipes everything]
-It is a job for whoever maintains the box, not an owner's button. For most
-people a full reinstall with the new disk in place is simpler. Back up first,
-because the installer wipes everything.
+:::danger[The disk is erased, and the box needs it afterwards]
+Everything on the chosen disk is lost. Once added, the disk is part of the
+box's storage: do not unplug or remove it, because the box cannot open its
+storage at start-up without it. Take a backup first.
 :::
 
 ## Running out of room

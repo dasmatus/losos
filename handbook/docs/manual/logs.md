@@ -15,6 +15,8 @@ to sign in to the box itself.
 Only an administrator, or whoever holds the spare admin key, can open the
 pane. The lines say a lot about everyone who uses the box.
 
+![Settings, Logs: the filter row with Service, Severity, Since and Containing, the Show and Follow buttons and Download, then the control service's lines for 8 October 2026, each with the time, a severity badge (Info, Warning or Error), the service and the message. One warning line already shows a password as [hidden].](../img/settings-logs.png)
+
 ## Reading the lines
 
 The pane opens on the control service's lines since the box last started,
