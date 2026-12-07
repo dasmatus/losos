@@ -8,6 +8,14 @@ describes what the model already accepts is not a vulnerability. But the
 model is prose, not proof: if you can show a real person crossing a
 boundary the doc promises, that is exactly what we want to hear.
 
+The one opt-in exception to "no SSH": a box that seals its own edge
+credentials (`losos.edge.credentials.deployKey`, set by the
+edge-credentials workflow) turns sshd on with a single authorized key
+restricted to `command="losos-seal-credential"` — no shell, no port
+forwarding, no terminal; the key can only seal one of the secrets
+`losos.edge.credentials.secrets` names. It is off unless that option is
+set.
+
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting on this repository

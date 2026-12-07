@@ -66,26 +66,64 @@ fn move_tree(from: &Path, to: &Path, rel: &str) -> Result<(), StoreError> {
         let child = join(rel, &name);
         let src = from.join(&child);
         let dst = to.join(&child);
-        let meta = fs::symlink_metadata(&src)?;
+        // Every name is looked at without following links, and again after
+        // the move: between a check and the rename, the source can be
+        // swapped for a link (the Nextcloud data folder is not ours to
+        // trust), and a link must never land in someone's home.
+        let meta = match fs::symlink_metadata(&src) {
+            Ok(m) => m,
+            // Gone between the listing and now: nothing to move.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
         if meta.file_type().is_symlink() {
             continue;
         }
-        if !dst.exists() {
-            fs::rename(&src, &dst)?;
-        } else if meta.is_dir() && dst.is_dir() {
+        // The destination is looked at without following links: a link
+        // already at the name counts as taken, whatever it points to, and
+        // the Nextcloud file lands beside it instead of through it.
+        let dst_meta = fs::symlink_metadata(&dst).ok();
+        let both_dirs = dst_meta.as_ref().is_some_and(|m| m.is_dir()) && meta.is_dir();
+        if both_dirs {
             move_tree(from, to, &child)?;
-        } else {
-            let (stem, ext) = match name.rsplit_once('.') {
-                Some((s, x)) if !s.is_empty() && !meta.is_dir() => (s.to_owned(), format!(".{x}")),
-                _ => (name.clone(), String::new()),
-            };
-            let mut alt = dst.with_file_name(format!("{stem} (from Nextcloud){ext}"));
-            let mut n = 2;
-            while alt.exists() {
-                alt = dst.with_file_name(format!("{stem} (from Nextcloud {n}){ext}"));
-                n += 1;
+            continue;
+        }
+        if dst_meta.is_none() {
+            match fs::rename(&src, &dst) {
+                Ok(()) => {
+                    verify_moved(&dst)?;
+                    continue;
+                }
+                // The source was taken away just now: nothing to move.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                // Something else took the name just now: the clash path.
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
             }
-            fs::rename(&src, &alt)?;
+        }
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((s, x)) if !s.is_empty() && !meta.is_dir() => (s.to_owned(), format!(".{x}")),
+            _ => (name.clone(), String::new()),
+        };
+        let mut alt = dst.with_file_name(format!("{stem} (from Nextcloud){ext}"));
+        let mut n = 2;
+        while fs::symlink_metadata(&alt).is_ok() {
+            alt = dst.with_file_name(format!("{stem} (from Nextcloud {n}){ext}"));
+            n += 1;
+        }
+        fs::rename(&src, &alt)?;
+        verify_moved(&alt)?;
+    }
+    Ok(())
+}
+
+/// A name just moved into a home must be a plain file or directory, not a
+/// link: if it came across as a symlink (swapped in during the move), it
+/// goes and the entry is skipped, so nothing but what we saw moves in.
+fn verify_moved(landed: &Path) -> Result<(), StoreError> {
+    if let Ok(m) = fs::symlink_metadata(landed) {
+        if m.file_type().is_symlink() {
+            fs::remove_file(landed)?;
         }
     }
     Ok(())
@@ -757,6 +795,47 @@ mod tests {
             4
         );
         assert!(!nc.join("Photos/a.jpg").exists(), "moved, not copied");
+    }
+
+    #[test]
+    fn links_move_in_never_and_a_link_at_the_name_is_not_gone_through() {
+        let data = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let nc = data.path().join("notshared/files");
+        fs::create_dir_all(&nc).unwrap();
+        std::os::unix::fs::symlink("/etc/hostname", nc.join("link.txt")).unwrap();
+        // A link at a name in the home: the Nextcloud file goes beside it.
+        let home = root.path().join("notshared/files");
+        fs::create_dir_all(&home).unwrap();
+        std::os::unix::fs::symlink("/etc/hostname", home.join("taken.txt")).unwrap();
+        fs::write(nc.join("taken.txt"), b"from nc").unwrap();
+        let cloud = Cloud::open(root.path(), Config::default()).unwrap();
+        let r = nextcloud(&cloud, data.path()).unwrap();
+        assert_eq!(r.len(), 1);
+        // The home's link still is a link to where it pointed.
+        let taken = home.join("taken.txt");
+        assert!(
+            fs::symlink_metadata(&taken)
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "the home's link was not replaced"
+        );
+        // The Nextcloud link did not move in at all.
+        assert!(
+            fs::symlink_metadata(nc.join("link.txt"))
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "the Nextcloud link was left where it was"
+        );
+        // The clash landed beside the link, as a plain file.
+        let beside = home.join("taken (from Nextcloud).txt");
+        assert_eq!(fs::read(&beside).unwrap(), b"from nc");
+        assert!(!fs::symlink_metadata(&beside)
+            .unwrap()
+            .file_type()
+            .is_symlink());
     }
 
     fn hex(t: &str) -> String {

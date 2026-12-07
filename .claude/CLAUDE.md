@@ -36,17 +36,20 @@ bun run dev | typecheck | test:browser              # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
-Twelve Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
+Fourteen Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
 (the terminal envelope, its own workspace, a path dependency of lososd, the
 registrar and the client), `backend/edge-path` (lososd's edge path rule, its
 own workspace, also read by LosOS Desktop's network machine), `backend/mdx` (`losos-mdx`, MDX and Markdown to
 sanitized HTML for Office and Notes, its own workspace, also built for the
 browser with its `wasm` feature), `backend/plugins` (lososd's WebAssembly plugins,
-their SDK and WIT, its own workspace, linted for the host and wasm32), `edge/registrar/`, `edge/vercel/` (outside the
+their SDK and WIT, its own workspace, linted for the host and wasm32), `backend/sheets-core` (the Sheets
+formula grammar, its own workspace, also built to wasm), `edge/registrar/`, `edge/vercel/` (outside the
 flake), the terminal client `admin-ui/tui`, and Diagrams' `admin-ui/lab/core`,
 `admin-ui/lab/virt-rpc` and `admin-ui/lab/render` (built for wasm32), and
 the Solana escrow program `edge/contracts/solana` (`cargo build-sbf`, outside
-the flake). All twelve must pass clippy with `-D warnings` and rustfmt; the git hooks
+the flake), and the LosOS app's Tauri 2 shell `admin-ui/app/src-tauri`
+(formatted, linted, tested and built by `.github/workflows/native-app.yml`,
+whose runners carry the WebKitGTK the devenv does not). All fourteen must pass clippy with `-D warnings` and rustfmt; the git hooks
 in `nix/hooks`, `lint` and CI each check it. Bevy is a wasm32-only dependency of
 `render`, so `lint-wasm` and CI's `clippy-wasm` lint its WebGL2 and WebGPU
 builds too, one after the other. `nix develop` is a toolchain-only shell for people without devenv.
@@ -59,7 +62,10 @@ check under `.git/losos-hooks/logs/`. devenv, `nix develop` and a Claude
 Code session (`.claude/settings.json`) set `core.hooksPath`; elsewhere run
 `bun nix/hooks/install.ts`. Never commit or push with `--no-verify` or
 `LOSOS_HOOKS_SKIP` to get past a red check you caused; skip only a check
-that is red on `main` too, and say which in the PR.
+that is red on `main` too, and say which in the PR. Bend for the law gate
+(`LAWS.bend`, `PROOF.bend`) is not installed by hand: the devenv/flake
+environment pins it at 2.0.40 (`nix/bend.nix`), and a locally installed
+newer bend can pass locally and fail the pinned gate.
 Inside the shell `bcd` and `rcd` cd into the two in-flake crates.
 `admin-ui/design-system/react` has its own `bun run typecheck` and `bun run test`
 and is never served or built by nix.
