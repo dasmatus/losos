@@ -7,6 +7,7 @@
 //! by an embedded legacy engine.
 
 pub mod actix;
+pub mod archive;
 pub mod capabilities;
 pub mod discovery;
 pub mod import;

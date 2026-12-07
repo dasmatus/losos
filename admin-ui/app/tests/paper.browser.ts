@@ -900,6 +900,24 @@ await check('the hover bar and the page menu act on the selected words', async (
   room.close();
 });
 
+await check('a plain document offers a packed copy, a packed one opens like any other and does not', async () => {
+  const plain = await openPaper('Trip.paper', `Words here.\n\n${SAMPLE}`);
+  await text(plain.page).getByText('Words here.').click({ button: 'right' });
+  await plain.page.getByTestId('paper-page-menu').getByRole('menuitem', { name: 'Save a packed copy (one file with its pictures)' }).waitFor();
+  if (process.env['LB12_SHOT']) await plain.page.screenshot({ path: `${process.env['LB12_SHOT']}/pack-menu.png` });
+  assert.deepEqual(plain.errors, []);
+  await plain.context.close();
+  plain.room.close();
+
+  const packed = await openPaper('Trip.paperx', `Words here.\n\n${SAMPLE}`);
+  await text(packed.page).getByText('Words here.').click({ button: 'right' });
+  await packed.page.getByTestId('paper-page-menu').waitFor();
+  assert.equal(await packed.page.getByRole('menuitem', { name: /packed copy/ }).count(), 0, (await packed.page.getByRole('menuitem').allTextContents()).join('|'));
+  assert.deepEqual(packed.errors, []);
+  await packed.context.close();
+  packed.room.close();
+});
+
 await check('the page menu offers what fits the link or the table under the pointer', async () => {
   const { page, context, errors, room } = await openPaper('Trip.paper', `See [the guide](https://example.com/guide) first.\n\n${SAMPLE}`);
   const menu = page.getByTestId('paper-page-menu');

@@ -10,6 +10,7 @@ import tailwind from "bun-plugin-tailwind";
 import { losos, settings, workers } from "./bundler";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { compilePages } from "./pages";
+import { shellPrecache, stampServiceWorker } from "./precache";
 
 const root = import.meta.dirname;
 /* `--outdir DIR` writes the build there instead of dist/ (the hosted copy
@@ -83,6 +84,17 @@ export function classicScripts(html: Response | string): Response {
       element(el) {
         const src = el.getAttribute("content") ?? "";
         el.replace(`<script src="${src}"></script>`, { html: true });
+      },
+    })
+    .on('meta[name="losos:pwa-links"]', {
+      element(el) {
+        // The manifest and the iOS home-screen icon, from public/. Written
+        // here rather than in the HTML source because the bundler resolves
+        // every <link href> in a page as a file to bundle.
+        el.replace(
+          '<link rel="manifest" href="/manifest.webmanifest" />\n    <link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png" />',
+          { html: true },
+        );
       },
     })
     .transform(typeof html === "string" ? new Response(html) : html);
@@ -234,6 +246,11 @@ async function main() {
   await basicMessages();
   await pageSources();
   for (const [path, src] of copiedFiles()) await Bun.write(`${dist}/${path}`, Bun.file(src));
+
+  // The service worker's precache list: the files the admin and LosOS Cloud
+  // shells load before they draw, and a version hashed from them (precache.ts).
+  const precache = await shellPrecache(dist);
+  await Bun.write(`${dist}/sw.js`, stampServiceWorker(await Bun.file(`${dist}/sw.js`).text(), precache));
 }
 
 if (import.meta.main) await main();

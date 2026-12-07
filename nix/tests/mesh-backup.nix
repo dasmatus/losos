@@ -285,7 +285,7 @@ pkgs.testers.nixosTest {
         directories = persistedDirs;
       };
 
-      networking.hostName = "mattbox";
+      losos.hostName = "mattbox";
       losos.backend.package = lososPkgs.losos-ctl;
       losos.sharingMyStorage = true;
       losos.tpm.enable = false;

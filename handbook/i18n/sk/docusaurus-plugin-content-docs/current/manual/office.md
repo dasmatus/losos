@@ -127,6 +127,31 @@ ju prehrá na celú obrazovku; šípky, medzerník a Page Down ňou posúvajú a
 Escape ju ukončí. Tlačidlo PDF vytlačí dokument ako strany a prezentáciu po
 jednej snímke na stranu.
 
+## Zbalené dokumenty \{#packed-documents}
+
+Dokument, prezentáciu alebo šablónu možno uložiť aj ako **jeden zbalený
+súbor**: `.paperx`, `.slidesx` alebo `.tmpltx`. Je to ten istý dokument ako
+obyčajný `.paper`, `.slides` alebo `.tmplt`, skomprimovaný pomocou `xz`
+v archíve `tar`, a nesie so sebou všetko: text (`document.mdx`), súbory
+`manifest.json` a `mimetype`, ktoré hovoria, o čo ide, a každý obrázok
+v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky idú s ním.
+
+- **Import** súboru PowerPoint, Word alebo OpenDocument z LosOS Cloud
+  vytvorí zbalený súbor. Vedľa neho sa nezapíše nič ďalšie, takže dva
+  importy s rovnakým `image1.png` si neprekážajú.
+- **Otvorenie** zbaleného súboru funguje ako pri obyčajnom: rovnaký editor,
+  Prezentovať aj tlačidlo PDF a ľudia spolu píšu naraz.
+- **Prevod**: v ponuke stránky obyčajného dokumentu **Uložiť zbalenú kópiu**
+  vytvorí vedľa neho zbalený súbor a pritiahne obrázky z rovnakého
+  priečinka. Originál ostane nezmenený. Na zariadení to isté urobí
+  `losos-office --pack Trip.paper` a `losos-office --unpack Trip.paperx`
+  zbalený súbor vráti na obyčajný aj s obrázkami vedľa. Nič neprepíšu.
+- **Bezpečnosť**: zbalený súbor sa otvorí, len ak obsahuje iba tieto členy
+  ako obyčajné súbory s bezpečnými názvami a vojde sa do limitov (64 MiB
+  zbalený, 160 MiB rozbalený, 32 MiB obrázok). Všetko ostatné sa odmietne.
+
+Obyčajné formáty fungujú ďalej; nič sa nepreberá, kým o to nepožiadate.
+
 ## Čo zostáva súkromné \{#what-stays-private}
 
 Editor beží na zariadení a dokument číta priamo z jeho disku. Nič sa

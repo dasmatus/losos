@@ -929,7 +929,7 @@ in
       description = ''
         This box's node name in the mesh cluster. Defaults to the appliance id
         rather than losos.hostName, because every appliance ships the same
-        stock hostName ("mattbox") and the second box to join would collide —
+        stock hostName ("losos") and the second box to join would collide —
         the edge rejects a duplicate node name permanently. The appliance id is
         already required to be unique: it is the registrar's registry key.
       '';
@@ -1466,7 +1466,7 @@ in
 
     hostName = lib.mkOption {
       type = lib.types.str;
-      default = "mattbox";
+      default = "losos";
       description = "System hostname. systemd-resolved publishes <hostName>.local via mDNS.";
     };
 
@@ -2349,10 +2349,11 @@ in
     # ── GPU hardware acceleration ──────────────────────────────────────────
     gpu.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
         Enable host graphics (VA-API/Mesa) for the services on the box that
-        can use them (modules/configuration.nix).
+        can use them (modules/configuration.nix). Off on a fresh box: the
+        graphics stack is large, and a box with no GPU gains nothing from it.
       '';
     };
 

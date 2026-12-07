@@ -48,7 +48,7 @@ const REBUILD_STATUS = "rebuild";
 
 /** What lososd falls back to, and what an unusable field is replaced with. */
 export const DEFAULTS = {
-  hostName: "mattbox",
+  hostName: "losos",
   windowStart: "23:00",
   windowEnd: "07:00",
 } as const;

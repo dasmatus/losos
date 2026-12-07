@@ -5,5 +5,5 @@
     "types": ["bun"],
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "include": ["build.ts", "bundler.ts", "dev.ts", "pages.ts", "src/env.d.ts"]
+  "include": ["build.ts", "precache.ts", "bundler.ts", "dev.ts", "pages.ts", "src/env.d.ts"]
 }

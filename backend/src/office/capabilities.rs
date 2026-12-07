@@ -65,6 +65,10 @@ impl Capabilities {
         add("paper", OfficeMode::Native, true, None);
         add("slides", OfficeMode::Native, true, None);
         add("tmplt", OfficeMode::Native, true, None);
+        // Packed tar.xz variants of the native formats.
+        add("paperx", OfficeMode::Native, true, None);
+        add("slidesx", OfficeMode::Native, true, None);
+        add("tmpltx", OfficeMode::Native, true, None);
 
         // Legacy document formats: import to native (target chosen by client/importer).
         for ext in ["doc", "docx", "docm", "dotx", "odt", "rtf", "txt"] {
@@ -104,7 +108,9 @@ mod tests {
     #[test]
     fn native_formats_are_editable() {
         let c = Capabilities::native();
-        for ext in ["md", "paper", "slides", "tmplt"] {
+        for ext in [
+            "md", "paper", "slides", "tmplt", "paperx", "slidesx", "tmpltx",
+        ] {
             let t = c.action(ext).unwrap();
             assert_eq!(t.mode, OfficeMode::Native);
             assert!(t.edit);

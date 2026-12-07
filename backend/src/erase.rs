@@ -854,7 +854,7 @@ mod tests {
         assert_eq!(f.restore_code.as_deref(), Some(CODE));
         assert_eq!(f.units_started, vec!["losos-restore-job-0".to_string()]);
         f.restored_overrides = Some(crate::overrides::DEFAULT_OVERRIDES_NIX.replace(
-            "losos.hostName = \"mattbox\";",
+            "losos.hostName = \"losos\";",
             "losos.hostName = \"kitchen\";",
         ));
         f.unit_poll = Poll::Done(0);

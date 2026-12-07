@@ -29,10 +29,10 @@
 _:
 
 {
-  losos.sharingMyStorage = true;
+  losos.sharingMyStorage = false;
   losos.sharingLocally = false;
-  losos.hostName = "mattbox";
-  losos.gpu.enable = true;
+  losos.hostName = "losos";
+  losos.gpu.enable = false;
   losos.proxy.enable = false;
   losos.cluster.enable = false;
   losos.cluster.shareCompute = false;
