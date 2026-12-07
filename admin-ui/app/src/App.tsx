@@ -63,7 +63,12 @@ import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
 import { chatDocument } from "@/chat/document";
+import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { Compass, Search } from "@keyline-icons/react";
+import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
+import { GlassButton } from "@/components/ui/opaline/glass-button";
+import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
+import { GlassInput } from "@/components/ui/opaline/glass-input";
 
 /* Screens load on demand.
  *
@@ -231,11 +236,100 @@ function CallsHolder({ children }: { children: React.ReactNode }) {
   return chatDocument() ? <CallsShell>{children}</CallsShell> : <>{children}</>;
 }
 
+/** The shell's page area: an open document fills the width, the routed
+ *  screens take the rest. Split out of `Shell` so the Apple glass
+ *  provider can wrap it without wrapping the dialogs and portals
+ *  beside it, and so the provider is the only conditional. */
+function ShellInner({
+  editing,
+  hash,
+  signedIn,
+  held,
+  gitScreen,
+}: {
+  editing: boolean;
+  hash: string;
+  signedIn: boolean;
+  held: boolean;
+  gitScreen: boolean;
+}) {
+  return editing ? (
+    <ShellDocument>
+      <React.Suspense fallback={<ScreenFallback />}>
+        <Office hash={hash} />
+      </React.Suspense>
+    </ShellDocument>
+  ) : (
+    <>
+      {signedIn && !held && <MeshNotice />}
+      <OfflineBanner />
+      <InstallOffer />
+      <React.Suspense fallback={<ScreenFallback />}>
+        <CallsHolder>
+          {held && !gitScreen ? (
+            <Settings pane="account" />
+          ) : (
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <Home
+                    widgets={
+                      <React.Suspense fallback={null}>
+                        <WidgetBoard />
+                      </React.Suspense>
+                    }
+                    showThemeSwitch={false}
+                  />
+                }
+              />
+              <Route path="/storage" element={<SettingsRoute pane="storage" />} />
+              <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
+              <Route path="/machines" element={<SettingsRoute pane="machines" />} />
+              <Route path="/apps" element={<SettingsRoute pane="apps" />} />
+              <Route path="/office" element={<Office hash={hash} />} />
+              <Route path="/sheets" element={<Sheets />} />
+              <Route path="/apps/new" element={<AppEditorScreen />} />
+              <Route path="/apps/:id" element={<AppScreen />} />
+              <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
+              {/* nginx answers /mail with 404 off the shared side
+                  (modules/containers.nix); the screen says so too if the box
+                  leaves it while the page is open. */}
+              <Route path="/mail" element={<Mail />} />
+              {/* nginx answers /contacts with 404 off the shared side too. */}
+              <Route path="/contacts" element={<Contacts />} />
+              {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
+              <Route path="/calendar" element={<Calendar />} />
+              {/* nginx serves /chat/ only on the shared side, under chat's
+                  own policy (modules/chat.nix); off it, /chat/ goes home. */}
+              <Route path="/chat/vouch" element={<ChatVouch />} />
+              <Route path="/chat/*" element={<Chat />} />
+              {/* The same for Mesh CI. LosOS Git's checks link a run's job as
+                  /ci/runs/<id>#job-<job>. */}
+              <Route path="/ci" element={<Ci />} />
+              <Route path="/ci/runs/:id" element={<Ci />} />
+              {/* LosOS Git folded into this shell at /git. Public URLs are
+                  unchanged; deep links under /git/* land here. */}
+              <Route path="/git/*" element={<Git />} />
+              <Route path="/diagrams/*" element={<Diagrams />} />
+              <Route path="/wikis/*" element={<Wikis />} />
+              <Route path="/settings" element={<SettingsRoute />} />
+              <Route path="/settings/:pane" element={<SettingsRoute />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          )}
+        </CallsHolder>
+      </React.Suspense>
+    </>
+  );
+}
+
 function Shell() {
   const gate = useGate();
   const t = useT();
   const location = useLocation();
   const { active: television } = useTvLayout();
+  const apple = isApplePlatform(useWebPlatform());
 
   /* The look — the wallpaper and the hand-written widgets — follows the
    * token: loaded on sign-in, dropped on sign-out. Once, for the page. */
@@ -427,76 +521,16 @@ function Shell() {
     >
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
-      {editing ? (
-        <ShellBody sidebar={<AppSidebar />} fill>
-          <ShellDocument>
-            <React.Suspense fallback={<ScreenFallback />}>
-              <Office hash={location.hash} />
-            </React.Suspense>
-          </ShellDocument>
-        </ShellBody>
+      {apple ? (
+        <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
+          <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+            <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+          </ShellBody>
+        </LiquidGlassProvider>
       ) : (
-      <ShellBody sidebar={<AppSidebar />}>
-          {signedIn && !held && <MeshNotice />}
-          <OfflineBanner />
-          <InstallOffer />
-          <React.Suspense fallback={<ScreenFallback />}>
-          <CallsHolder>
-          {held && !gitScreen ? (
-            <Settings pane="account" />
-          ) : (
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Home
-                  widgets={
-                    <React.Suspense fallback={null}>
-                      <WidgetBoard />
-                    </React.Suspense>
-                  }
-                  showThemeSwitch={false}
-                />
-              }
-            />
-            <Route path="/storage" element={<SettingsRoute pane="storage" />} />
-            <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
-            <Route path="/machines" element={<SettingsRoute pane="machines" />} />
-            <Route path="/apps" element={<SettingsRoute pane="apps" />} />
-            <Route path="/office" element={<Office hash={location.hash} />} />
-            <Route path="/sheets" element={<Sheets />} />
-            <Route path="/apps/new" element={<AppEditorScreen />} />
-            <Route path="/apps/:id" element={<AppScreen />} />
-            <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
-            {/* nginx answers /mail with 404 off the shared side
-                (modules/containers.nix); the screen says so too if the box
-                leaves it while the page is open. */}
-            <Route path="/mail" element={<Mail />} />
-            {/* nginx answers /contacts with 404 off the shared side too. */}
-            <Route path="/contacts" element={<Contacts />} />
-            {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
-            <Route path="/calendar" element={<Calendar />} />
-            {/* nginx serves /chat/ only on the shared side, under chat's
-                own policy (modules/chat.nix); off it, /chat/ goes home. */}
-            <Route path="/chat/vouch" element={<ChatVouch />} />
-            <Route path="/chat/*" element={<Chat />} />
-            {/* The same for Mesh CI. LosOS Git's checks link a run's job as
-                /ci/runs/<id>#job-<job>. */}
-            <Route path="/ci" element={<Ci />} />
-            <Route path="/ci/runs/:id" element={<Ci />} />
-            {/* LosOS Git folded into this shell at /git. Public URLs are
-                unchanged; deep links under /git/* land here. */}
-            <Route path="/git/*" element={<Git />} />
-            <Route path="/diagrams/*" element={<Diagrams />} />
-            <Route path="/wikis/*" element={<Wikis />} />
-            <Route path="/settings" element={<SettingsRoute />} />
-            <Route path="/settings/:pane" element={<SettingsRoute />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          )}
-          </CallsHolder>
-          </React.Suspense>
-      </ShellBody>
+        <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+          <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+        </ShellBody>
       )}
 
       <SignInDialog open={!signedIn && !gitScreen} />
@@ -600,6 +634,7 @@ const FACTS = seededShuffle(
 
 function SignInDialog({ open }: { open: boolean }) {
   const t = useT();
+  const apple = isApplePlatform(useWebPlatform());
   const [mode, setMode] = React.useState<"signin" | "key" | "first">(
     peopleOnBox ? "signin" : "first",
   );
@@ -706,21 +741,43 @@ function SignInDialog({ open }: { open: boolean }) {
   const keyField = (
     <>
       <FieldLabel htmlFor="admin-key">{t("shell.signIn.label")}</FieldLabel>
-      <MonoInput
-        id="admin-key"
-        name="admin-key"
-        autoComplete="off"
-        autoFocus={mode === "key"}
-        pattern={TOKEN_PATTERN.source}
-        value={value}
-        disabled={busy}
-        aria-invalid={problem !== null}
-        aria-describedby={problem !== null ? errorId : undefined}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setProblem(null);
-        }}
-      />
+      {apple ? (
+        <GlassInput
+          id="admin-key"
+          name="admin-key"
+          autoComplete="off"
+          autoFocus={mode === "key"}
+          pattern={TOKEN_PATTERN.source}
+          value={value}
+          disabled={busy}
+          aria-invalid={problem !== null}
+          aria-describedby={problem !== null ? errorId : undefined}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          inputClassName="numeric tracking-[0.01em]"
+          onChange={(event) => {
+            setValue(event.target.value);
+            setProblem(null);
+          }}
+        />
+      ) : (
+        <MonoInput
+          id="admin-key"
+          name="admin-key"
+          autoComplete="off"
+          autoFocus={mode === "key"}
+          pattern={TOKEN_PATTERN.source}
+          value={value}
+          disabled={busy}
+          aria-invalid={problem !== null}
+          aria-describedby={problem !== null ? errorId : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setProblem(null);
+          }}
+        />
+      )}
     </>
   );
 
@@ -729,7 +786,25 @@ function SignInDialog({ open }: { open: boolean }) {
     (mode === "key" && value.trim().length > 0) ||
     (mode === "first" && value.trim().length > 0 && name.trim().length > 0 && password.length > 0);
 
-  return (
+  /* The sign-in page is still starting: a spinner and a fact about LosOS.
+   * Glass-wrapped on Apple (#1142), the plain sunk panel elsewhere. */
+  const startingFacts = (
+    <>
+      <div className="flex items-center gap-2 text-[13px] text-muted">
+        <Spinner />
+        <p aria-live="polite" className="flex-1">{t("shell.signIn.starting")}</p>
+        {game.offer}
+      </div>
+      {game.panel ?? (
+        <p className="text-[13px] text-ink">
+          <span className="font-medium">{t("shell.facts.title")}. </span>
+          {t(FACTS[fact] ?? "shell.facts.1")}
+        </p>
+      )}
+    </>
+  );
+
+  const dialog = (
     <Dialog
       open={open}
       onOpenChange={() => undefined}
@@ -761,45 +836,64 @@ function SignInDialog({ open }: { open: boolean }) {
             <>
               <Field disabled={busy}>
                 <FieldLabel htmlFor="first-name">{t("shell.signIn.nameLabel")}</FieldLabel>
-                <Input
-                  id="first-name"
-                  name="username"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value.toLowerCase())}
-                />
+                {apple ? (
+                  <GlassInput
+                    id="first-name"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={name}
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value.toLowerCase())}
+                  />
+                ) : (
+                  <Input
+                    id="first-name"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={name}
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value.toLowerCase())}
+                  />
+                )}
               </Field>
               <Field disabled={busy}>
                 <FieldLabel htmlFor="first-password">{t("shell.signIn.newPassword")}</FieldLabel>
-                <Input
-                  id="first-password"
-                  name="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  disabled={busy}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
+                {apple ? (
+                  <GlassInput
+                    id="first-password"
+                    name="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    disabled={busy}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                ) : (
+                  <Input
+                    id="first-password"
+                    name="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    disabled={busy}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                )}
               </Field>
             </>
           )}
           {mode === "signin" && portal === "starting" && (
-            <div className="flex flex-col gap-3 rounded-card border border-line bg-sunk p-3">
-              <div className="flex items-center gap-2 text-[13px] text-muted">
-                <Spinner />
-                <p aria-live="polite" className="flex-1">{t("shell.signIn.starting")}</p>
-                {game.offer}
-              </div>
-              {game.panel ?? (
-                <p className="text-[13px] text-ink">
-                  <span className="font-medium">{t("shell.facts.title")}. </span>
-                  {t(FACTS[fact] ?? "shell.facts.1")}
-                </p>
-              )}
-            </div>
+            apple ? (
+              <GlassCard>
+                <GlassCardContent className="flex flex-col gap-3">{startingFacts}</GlassCardContent>
+              </GlassCard>
+            ) : (
+              <div className="flex flex-col gap-3 rounded-card border border-line bg-sunk p-3">{startingFacts}</div>
+            )
           )}
           {mode === "signin" && portal !== "starting" && game.panel}
           {mode !== "signin" && (
@@ -822,21 +916,48 @@ function SignInDialog({ open }: { open: boolean }) {
         </DialogBody>
         <DialogFooter>
           {busy && <Spinner label={t("shell.signIn.checking")} className="mr-auto text-muted" />}
-          <Button
-            type="submit"
-            disabled={busy || !ready || (mode === "signin" && wanted)}
-            autoFocus={mode === "signin"}
-          >
-            {t(
-              mode === "signin"
-                ? "shell.signIn.go"
-                : mode === "first"
-                  ? "shell.signIn.make"
-                  : "shell.signIn.unlock",
-            )}
-          </Button>
+          {apple ? (
+            <GlassButton
+              type="submit"
+              variant="prominent"
+              disabled={busy || !ready || (mode === "signin" && wanted)}
+              autoFocus={mode === "signin"}
+            >
+              {t(
+                mode === "signin"
+                  ? "shell.signIn.go"
+                  : mode === "first"
+                    ? "shell.signIn.make"
+                    : "shell.signIn.unlock",
+              )}
+            </GlassButton>
+          ) : (
+            <Button
+              type="submit"
+              disabled={busy || !ready || (mode === "signin" && wanted)}
+              autoFocus={mode === "signin"}
+            >
+              {t(
+                mode === "signin"
+                  ? "shell.signIn.go"
+                  : mode === "first"
+                    ? "shell.signIn.make"
+                    : "shell.signIn.unlock",
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </form>
     </Dialog>
+  );
+  /* The dialog sits outside the shell's provider (App.tsx wraps only
+   * ShellBody), so on Apple it brings the same frosted glass defaults
+   * for its own controls, as the Apple phone bar does for its portal. */
+  return apple ? (
+    <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
+      {dialog}
+    </LiquidGlassProvider>
+  ) : (
+    dialog
   );
 }

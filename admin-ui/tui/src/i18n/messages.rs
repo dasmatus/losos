@@ -417,6 +417,37 @@ messages! {
         sk: "Iný losos ešte obnovuje prihlásenie. Chvíľu počkajte a skúste to znova.",
         de: "Ein anderes losos erneuert die Anmeldung noch. Warte einen Moment und versuche es erneut.",
     },
+    // ── The app's API ───────────────────────────────────────────────────────
+    "tui.app.badUrl" => {
+        en: "That is not an address losos can use: {detail}",
+        sk: "To nie je adresa, ktorú losos vie použiť: {detail}",
+        de: "Das ist keine Adresse, die losos verwenden kann: {detail}",
+    },
+    "tui.app.badPath" => {
+        en: "{path} is not a plain path on the box.",
+        sk: "{path} nie je obyčajná cesta na zariadení.",
+        de: "{path} ist kein einfacher Pfad auf der Box.",
+    },
+    "tui.app.badMethod" => {
+        en: "losos sends only GET, POST, PUT, PATCH and DELETE, not {method}.",
+        sk: "losos posiela iba GET, POST, PUT, PATCH a DELETE, nie {method}.",
+        de: "losos sendet nur GET, POST, PUT, PATCH und DELETE, nicht {method}.",
+    },
+    "tui.app.confirmCertificate" => {
+        en: "{url} shows a certificate losos has not seen before. Confirm it before signing in.",
+        sk: "{url} ukazuje certifikát, ktorý losos ešte nevidel. Potvrďte ho pred prihlásením.",
+        de: "{url} zeigt ein Zertifikat, das losos noch nicht gesehen hat. Bestätige es vor der Anmeldung.",
+    },
+    "tui.app.noSignIn" => {
+        en: "No sign-in is waiting for {url}. Start it again.",
+        sk: "Na {url} nečaká žiadne prihlásenie. Spustite ho znova.",
+        de: "Für {url} wartet keine Anmeldung. Starte sie erneut.",
+    },
+    "tui.app.loginFailed" => {
+        en: "The sign-in to the box failed: {detail}",
+        sk: "Prihlásenie do zariadenia zlyhalo: {detail}",
+        de: "Die Anmeldung bei der Box ist fehlgeschlagen: {detail}",
+    },
     "tui.logout.login" => {
         en: "Signed out of {url}. Both tokens were handed back to LosOS Login and forgotten.",
         sk: "Odhlásené z {url}. Oba tokeny boli vrátené do LosOS Login a zabudnuté.",
