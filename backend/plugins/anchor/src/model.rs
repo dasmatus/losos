@@ -340,7 +340,10 @@ pub fn loopback_url(url: &str) -> bool {
     } else {
         // Split on the last colon to separate host from port (e.g., "127.0.0.1:11434")
         // rather than the first colon, which would only extract "127" from "127.0.0.1:11434"
-        host_port.rsplit_once(':').map(|(h, _)| h).unwrap_or(host_port)
+        host_port
+            .rsplit_once(':')
+            .map(|(h, _)| h)
+            .unwrap_or(host_port)
     };
     if host == "localhost" || host == "::1" {
         return true;
