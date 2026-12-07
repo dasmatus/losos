@@ -725,7 +725,12 @@ fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
 /// One row per disk: a blank one takes its name typed back (the box checks
 /// it again and re-reads the disk); any other says why it is not offered.
 fn add_disk_section(ctx: &Ctx<'_>) -> Section {
-    let disks = ctx.res.get("/api/storage/disks").data().cloned().unwrap_or_default();
+    let disks = ctx
+        .res
+        .get("/api/storage/disks")
+        .data()
+        .cloned()
+        .unwrap_or_default();
     let rows: Vec<Row> = disks["disks"]
         .as_array()
         .into_iter()

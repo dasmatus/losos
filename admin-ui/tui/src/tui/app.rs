@@ -1013,7 +1013,10 @@ pub fn run_job(
             (Some(said), vec!["/api/storage"])
         }
         Job::AddDisk { path, confirm } => {
-            let added = post("/api/storage/disks", json!({ "path": path, "confirm": confirm }))?;
+            let added = post(
+                "/api/storage/disks",
+                json!({ "path": path, "confirm": confirm }),
+            )?;
             let said = if added["grow"]["grew"] == Value::Bool(true) {
                 tr!(
                     "tui.storage.grew",

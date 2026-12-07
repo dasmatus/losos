@@ -61,9 +61,11 @@ import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
 import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
+import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { cn } from "@/lib/utils";
 import { chatDocument } from "@/chat/document";
 import { Compass, Search } from "@keyline-icons/react";
+import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 
 /* Screens load on demand.
  *
@@ -236,6 +238,7 @@ function Shell() {
   const t = useT();
   const location = useLocation();
   const { active: television } = useTvLayout();
+  const apple = isApplePlatform(useWebPlatform());
 
   /* The look — the wallpaper and the hand-written widgets — follows the
    * token: loaded on sign-in, dropped on sign-out. Once, for the page. */
@@ -425,6 +428,12 @@ function Shell() {
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
+      {apple && (
+        <LiquidGlassProvider
+          blur={20}
+          variant="frosted"
+          refraction={0}
+        >
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {editing ? (
@@ -497,6 +506,8 @@ function Shell() {
           </CallsHolder>
           </React.Suspense>
       </ShellBody>
+      )}
+        </LiquidGlassProvider>
       )}
 
       <SignInDialog open={!signedIn && !gitScreen} />
