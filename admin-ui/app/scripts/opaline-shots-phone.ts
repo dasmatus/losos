@@ -1,18 +1,27 @@
-import { launch, serve } from "/tmp/opencode/opaline-webui/admin-ui/app/tests/harness.ts";
+// Phone-width before/after screenshots of the web shell on iOS
+// (LOSOS_FORCE_PLATFORM=ios), same window size and state both times.
+// Usage: bun scripts/opaline-shots-phone.ts <dist-before> <dist-after>
+// Writes opaline-phone-before.png / opaline-phone-after.png to the current
+// directory.
+import { launch, serve } from "../tests/harness.ts";
+
+const [distBefore, distAfter] = Bun.argv.slice(2);
+if (!distBefore || !distAfter) {
+  console.error("usage: bun scripts/opaline-shots-phone.ts <dist-before> <dist-after>");
+  process.exit(2);
+}
+
 for (const { dist, out } of [
-  { dist: "/tmp/opencode/dist-before", out: "before" },
-  { dist: "/tmp/opencode/dist-after", out: "after" },
+  { dist: distBefore, out: "before" },
+  { dist: distAfter, out: "after" },
 ]) {
   const app = await serve({ dist });
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await page.goto(`${app.origin}/?LOSOS_FORCE_PLATFORM=ios`, { waitUntil: "networkidle" });
   await page.waitForTimeout(3000);
-  const bar = await page.evaluate(() => {
-    const bar = document.querySelector('[data-slot="bottom-nav"]');
-    return bar ? { present: true, glass: !!bar.querySelector('[data-slot="liquid-glass"]') } : { present: false };
-  });
-  await page.screenshot({ path: `/tmp/opencode/opaline-phone-${out}.png` });
-  console.log(out, JSON.stringify(bar));
-  await browser.close(); await app.close();
+  await page.screenshot({ path: `opaline-phone-${out}.png`, animations: "disabled" });
+  console.log(`wrote opaline-phone-${out}.png from ${dist}`);
+  await browser.close();
+  await app.close();
 }
