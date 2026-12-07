@@ -61,6 +61,7 @@ export default defineMessages({
   "chat.anchor.agentFailed": { en: "The roster refused that agent.", sk: "Zoznam agenta odmietol.", de: "Die Liste hat den Agenten abgelehnt." },
   "chat.anchor.sessionFailed": { en: "The session could not be opened.", sk: "Reláciu sa nepodarilo otvoriť.", de: "Die Sitzung konnte nicht geöffnet werden." },
   "chat.anchor.answering": { en: "Answering agent", sk: "Agent, ktorý odpovedá", de: "Antwortender Agent" },
+  "chat.anchor.delete": { en: "Delete this session", sk: "Odstrániť túto reláciu", de: "Diese Sitzung löschen" },
   "chat.anchor.thinking": { en: "Thinking…", sk: "Premýšľa…", de: "Denkt nach…" },
   "chat.anchor.stop": { en: "Stop", sk: "Zastaviť", de: "Stoppen" },
   "chat.anchor.placeholder": { en: "Write to your agents…", sk: "Napíšte agentom…", de: "Schreib deinen Agenten…" },

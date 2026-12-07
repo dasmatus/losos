@@ -4801,6 +4801,14 @@ export function getAnchorSession(
   );
 }
 
+/** DELETE /api/anchor/sessions/{id}: drop the chat and free its slot. */
+export function deleteAnchorSession(id: string, options: RequestOptions = {}): Promise<{ ok: true }> {
+  return call<{ ok: true }>(`/api/anchor/sessions/${encodeURIComponent(id)}`, {
+    ...options,
+    method: "DELETE",
+  });
+}
+
 /** POST /api/anchor/sessions/{id}/messages. A 429 means the model is busy
  *  with another turn; `agent` is optional when the session has one member. */
 export function postAnchorMessage(
