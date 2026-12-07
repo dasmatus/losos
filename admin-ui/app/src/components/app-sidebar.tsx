@@ -517,6 +517,9 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         mobileTitle={t("shell.nav.label")}
         mobileActions={search}
         closeLabel={t("ui.dismiss")}
+        // The Apple shell's provider (App.tsx) supplies the frosted glass
+        // settings; the nav renders as their surface. Phones keep the sheet.
+        glass={isApplePlatform(webPlatform) && !isMobile}
       >
         {!isMobile && (
           <SidebarHeader>
