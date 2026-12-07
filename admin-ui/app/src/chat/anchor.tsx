@@ -48,13 +48,16 @@ export function useHashAnchor(): [string | null, (id: string | null) => void] {
 }
 
 /** Poll a turn while it is queued or running, then hand the answer's
- *  session back once. */
+ *  session back once. The error is cleared only when a new turn starts,
+ *  not when the poll ends: the failed or lost turn's reason must stay on
+ *  the page after the composer comes back. */
 function useTurnPoll(turnId: string | null, session: string | null, onDone: () => void): string | null {
   const t = useT();
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
+    if (turnId === null) return;
     setError(null);
-    if (turnId === null || session === null) return;
+    if (session === null) return;
     let live = true;
     const tick = (): void => {
       getAnchorTurn(session, turnId)

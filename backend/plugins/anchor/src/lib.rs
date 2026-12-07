@@ -38,6 +38,9 @@ const TURN_SECS: u32 = 3600;
 const MAX_SESSION_MESSAGES: usize = 200;
 /// The shared roster's size.
 const MAX_AGENTS: usize = 16;
+/// Agents one person may hold of the shared roster: one person cannot
+/// claim every slot.
+const MAX_AGENTS_PER_PERSON: usize = 8;
 /// Sessions one person keeps: a flood must not fill the box's disk or the
 /// shared cache out from under everyone else.
 const MAX_SESSIONS: usize = 16;
@@ -252,6 +255,9 @@ fn put_agent(req: &Request) -> Response {
             if existing.owner != who {
                 return Response::error(403, "that agent belongs to someone else");
             }
+        } else if list.iter().filter(|a| a.owner == who).count() >= MAX_AGENTS_PER_PERSON {
+            // The roster is shared: one person cannot hold every slot.
+            return Response::error(400, "a person keeps at most 8 agents");
         }
         list.retain(|a| a.agent.slug != agent.slug);
         list.push(OwnedAgent {
@@ -266,6 +272,80 @@ fn put_agent(req: &Request) -> Response {
             Ok(()) => Response::ok(&json!({ "ok": true })),
             Err(why) => busy(&why),
         }
+    }) {
+        Ok(r) => r,
+        Err(e) => busy(&format!("the anchor store is busy: {e}")),
+    }
+}
+
+/// DELETE /api/anchor/agents/{slug}: the owner frees the slot. Sessions
+/// that had the agent as a member lose it; a session left with no
+/// members is removed, since no turn could answer there.
+fn delete_agent(req: &Request) -> Response {
+    let Some(who) = owner(&req.caller) else {
+        return Response::error(403, "sign in first");
+    };
+    let slug = req.param("slug").unwrap_or("").trim().to_string();
+    match lock::with(STORE_LOCK, || {
+        let mut list = agents();
+        let Some(owned) = list.iter().find(|a| a.agent.slug == slug) else {
+            return Response::error(404, "no agent called that");
+        };
+        if owned.owner != who {
+            return Response::error(403, "that agent belongs to someone else");
+        }
+        list.retain(|a| a.agent.slug != slug);
+        if let Err(why) = write_json("agents.json", &list) {
+            return busy(&why);
+        }
+        // Every session naming the agent loses the member; the message
+        // files of dropped sessions go too, so no litter is left behind.
+        for person in list
+            .iter()
+            .map(|a| a.owner.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let mut ids = index_of(&person);
+            let mut changed = false;
+            ids.retain(|id| {
+                let Some(session) = read_session(id) else {
+                    return true;
+                };
+                let members: Vec<String> = session
+                    .session
+                    .members
+                    .iter()
+                    .filter(|m| m.as_str() != slug)
+                    .cloned()
+                    .collect();
+                if members.len() == session.session.members.len() {
+                    return true;
+                }
+                if members.is_empty() {
+                    changed = true;
+                    let _ = fs::remove_if_present(&path(&session_file(id)));
+                    let _ = fs::remove_if_present(&path(&messages_file(id)));
+                    return false;
+                }
+                let _ = write_json(
+                    &session_file(id),
+                    &OwnedSession {
+                        owner: session.owner.clone(),
+                        session: Session {
+                            id: session.session.id.clone(),
+                            name: session.session.name.clone(),
+                            members,
+                            created: session.session.created,
+                        },
+                    },
+                );
+                true
+            });
+            if changed {
+                let _ = write_json(&index_file(&person), &ids);
+            }
+        }
+        Response::ok(&json!({ "ok": true }))
     }) {
         Ok(r) => r,
         Err(e) => busy(&format!("the anchor store is busy: {e}")),
@@ -318,6 +398,41 @@ fn open_session(req: &Request) -> Response {
         ids.push(session.id.clone());
         match write_json(&index_file(&who), &ids) {
             Ok(()) => Response::json(201, &serde_json::to_value(&session).unwrap_or_default()),
+            Err(why) => busy(&why),
+        }
+    }) {
+        Ok(r) => r,
+        Err(e) => busy(&format!("the anchor store is busy: {e}")),
+    }
+}
+
+/// DELETE /api/anchor/sessions/{id}: the owner frees the slot, and the
+/// session's files go so no litter is left behind.
+fn delete_session(req: &Request) -> Response {
+    let Some(who) = owner(&req.caller) else {
+        return Response::error(403, "sign in first");
+    };
+    let id = req.param("id").unwrap_or("");
+    if !model::valid_id(id) {
+        return Response::error(404, "no such session");
+    }
+    match lock::with(STORE_LOCK, || {
+        let Some(owned) = read_session(id) else {
+            return Response::error(404, "no such session");
+        };
+        if owned.owner != who {
+            return Response::error(404, "no such session");
+        }
+        if let Err(why) = fs::remove_if_present(&path(&session_file(id))) {
+            return busy(&why.to_string());
+        }
+        if let Err(why) = fs::remove_if_present(&path(&messages_file(id))) {
+            return busy(&why.to_string());
+        }
+        let mut ids = index_of(&who);
+        ids.retain(|other| other != id);
+        match write_json(&index_file(&who), &ids) {
+            Ok(()) => Response::ok(&json!({ "ok": true })),
             Err(why) => busy(&why),
         }
     }) {
@@ -562,9 +677,11 @@ impl Plugin for AnchorPlugin {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/anchor/agents") => list_agents(),
             ("POST", "/api/anchor/agents") => put_agent(&req),
+            ("DELETE", "/api/anchor/agents/{slug}") => delete_agent(&req),
             ("GET", "/api/anchor/sessions") => list_sessions(&req),
             ("POST", "/api/anchor/sessions") => open_session(&req),
             ("GET", "/api/anchor/sessions/{id}") => show_session(&req),
+            ("DELETE", "/api/anchor/sessions/{id}") => delete_session(&req),
             ("POST", "/api/anchor/sessions/{id}/messages") => post_message(&req),
             ("GET", "/api/anchor/sessions/{id}/turns/{turn}") => show_turn(&req),
             ("DELETE", "/api/anchor/sessions/{id}/turns/{turn}") => stop_turn(&req),
