@@ -66,6 +66,9 @@ import { chatDocument } from "@/chat/document";
 import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { Compass, Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
+import { GlassButton } from "@/components/ui/opaline/glass-button";
+import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
+import { GlassInput } from "@/components/ui/opaline/glass-input";
 
 /* Screens load on demand.
  *
@@ -631,6 +634,7 @@ const FACTS = seededShuffle(
 
 function SignInDialog({ open }: { open: boolean }) {
   const t = useT();
+  const apple = isApplePlatform(useWebPlatform());
   const [mode, setMode] = React.useState<"signin" | "key" | "first">(
     peopleOnBox ? "signin" : "first",
   );
@@ -737,21 +741,43 @@ function SignInDialog({ open }: { open: boolean }) {
   const keyField = (
     <>
       <FieldLabel htmlFor="admin-key">{t("shell.signIn.label")}</FieldLabel>
-      <MonoInput
-        id="admin-key"
-        name="admin-key"
-        autoComplete="off"
-        autoFocus={mode === "key"}
-        pattern={TOKEN_PATTERN.source}
-        value={value}
-        disabled={busy}
-        aria-invalid={problem !== null}
-        aria-describedby={problem !== null ? errorId : undefined}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setProblem(null);
-        }}
-      />
+      {apple ? (
+        <GlassInput
+          id="admin-key"
+          name="admin-key"
+          autoComplete="off"
+          autoFocus={mode === "key"}
+          pattern={TOKEN_PATTERN.source}
+          value={value}
+          disabled={busy}
+          aria-invalid={problem !== null}
+          aria-describedby={problem !== null ? errorId : undefined}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          inputClassName="numeric tracking-[0.01em]"
+          onChange={(event) => {
+            setValue(event.target.value);
+            setProblem(null);
+          }}
+        />
+      ) : (
+        <MonoInput
+          id="admin-key"
+          name="admin-key"
+          autoComplete="off"
+          autoFocus={mode === "key"}
+          pattern={TOKEN_PATTERN.source}
+          value={value}
+          disabled={busy}
+          aria-invalid={problem !== null}
+          aria-describedby={problem !== null ? errorId : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setProblem(null);
+          }}
+        />
+      )}
     </>
   );
 
@@ -760,7 +786,25 @@ function SignInDialog({ open }: { open: boolean }) {
     (mode === "key" && value.trim().length > 0) ||
     (mode === "first" && value.trim().length > 0 && name.trim().length > 0 && password.length > 0);
 
-  return (
+  /* The sign-in page is still starting: a spinner and a fact about LosOS.
+   * Glass-wrapped on Apple (#1142), the plain sunk panel elsewhere. */
+  const startingFacts = (
+    <>
+      <div className="flex items-center gap-2 text-[13px] text-muted">
+        <Spinner />
+        <p aria-live="polite" className="flex-1">{t("shell.signIn.starting")}</p>
+        {game.offer}
+      </div>
+      {game.panel ?? (
+        <p className="text-[13px] text-ink">
+          <span className="font-medium">{t("shell.facts.title")}. </span>
+          {t(FACTS[fact] ?? "shell.facts.1")}
+        </p>
+      )}
+    </>
+  );
+
+  const dialog = (
     <Dialog
       open={open}
       onOpenChange={() => undefined}
@@ -792,45 +836,64 @@ function SignInDialog({ open }: { open: boolean }) {
             <>
               <Field disabled={busy}>
                 <FieldLabel htmlFor="first-name">{t("shell.signIn.nameLabel")}</FieldLabel>
-                <Input
-                  id="first-name"
-                  name="username"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value.toLowerCase())}
-                />
+                {apple ? (
+                  <GlassInput
+                    id="first-name"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={name}
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value.toLowerCase())}
+                  />
+                ) : (
+                  <Input
+                    id="first-name"
+                    name="username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={name}
+                    disabled={busy}
+                    onChange={(event) => setName(event.target.value.toLowerCase())}
+                  />
+                )}
               </Field>
               <Field disabled={busy}>
                 <FieldLabel htmlFor="first-password">{t("shell.signIn.newPassword")}</FieldLabel>
-                <Input
-                  id="first-password"
-                  name="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  disabled={busy}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
+                {apple ? (
+                  <GlassInput
+                    id="first-password"
+                    name="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    disabled={busy}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                ) : (
+                  <Input
+                    id="first-password"
+                    name="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    disabled={busy}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                )}
               </Field>
             </>
           )}
           {mode === "signin" && portal === "starting" && (
-            <div className="flex flex-col gap-3 rounded-card border border-line bg-sunk p-3">
-              <div className="flex items-center gap-2 text-[13px] text-muted">
-                <Spinner />
-                <p aria-live="polite" className="flex-1">{t("shell.signIn.starting")}</p>
-                {game.offer}
-              </div>
-              {game.panel ?? (
-                <p className="text-[13px] text-ink">
-                  <span className="font-medium">{t("shell.facts.title")}. </span>
-                  {t(FACTS[fact] ?? "shell.facts.1")}
-                </p>
-              )}
-            </div>
+            apple ? (
+              <GlassCard>
+                <GlassCardContent className="flex flex-col gap-3">{startingFacts}</GlassCardContent>
+              </GlassCard>
+            ) : (
+              <div className="flex flex-col gap-3 rounded-card border border-line bg-sunk p-3">{startingFacts}</div>
+            )
           )}
           {mode === "signin" && portal !== "starting" && game.panel}
           {mode !== "signin" && (
@@ -853,21 +916,48 @@ function SignInDialog({ open }: { open: boolean }) {
         </DialogBody>
         <DialogFooter>
           {busy && <Spinner label={t("shell.signIn.checking")} className="mr-auto text-muted" />}
-          <Button
-            type="submit"
-            disabled={busy || !ready || (mode === "signin" && wanted)}
-            autoFocus={mode === "signin"}
-          >
-            {t(
-              mode === "signin"
-                ? "shell.signIn.go"
-                : mode === "first"
-                  ? "shell.signIn.make"
-                  : "shell.signIn.unlock",
-            )}
-          </Button>
+          {apple ? (
+            <GlassButton
+              type="submit"
+              variant="prominent"
+              disabled={busy || !ready || (mode === "signin" && wanted)}
+              autoFocus={mode === "signin"}
+            >
+              {t(
+                mode === "signin"
+                  ? "shell.signIn.go"
+                  : mode === "first"
+                    ? "shell.signIn.make"
+                    : "shell.signIn.unlock",
+              )}
+            </GlassButton>
+          ) : (
+            <Button
+              type="submit"
+              disabled={busy || !ready || (mode === "signin" && wanted)}
+              autoFocus={mode === "signin"}
+            >
+              {t(
+                mode === "signin"
+                  ? "shell.signIn.go"
+                  : mode === "first"
+                    ? "shell.signIn.make"
+                    : "shell.signIn.unlock",
+              )}
+            </Button>
+          )}
         </DialogFooter>
       </form>
     </Dialog>
+  );
+  /* The dialog sits outside the shell's provider (App.tsx wraps only
+   * ShellBody), so on Apple it brings the same frosted glass defaults
+   * for its own controls, as the Apple phone bar does for its portal. */
+  return apple ? (
+    <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
+      {dialog}
+    </LiquidGlassProvider>
+  ) : (
+    dialog
   );
 }
