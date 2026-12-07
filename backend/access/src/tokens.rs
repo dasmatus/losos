@@ -289,6 +289,10 @@ impl Tokens {
 /// Is `path` one a token may reach? It must be under one of `allowed`
 /// (`/api/` on a box), carry no `..`, no fragment and no whitespace, and not
 /// be under one of `forbidden` (`/api/access`, the token routes themselves).
+/// A percent escape is refused in the path: actix decodes `%61` when it
+/// matches routes, so a filtered path such as `/api/%61ccess/tokens` would
+/// otherwise reach the token routes in the inner call. Query strings may
+/// still carry escapes, since they are values, not route segments.
 pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
     let route = path.split('?').next().unwrap_or(path);
     if path.contains("..")
@@ -296,6 +300,7 @@ pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
         || path.contains('\\')
         || path.chars().any(|c| c.is_whitespace() || c.is_control())
         || route.contains("//")
+        || route.contains('%')
     {
         return false;
     }
@@ -510,6 +515,13 @@ mod tests {
         assert!(!ok("/handbook/"));
         assert!(!ok("/api//access"));
         assert!(!ok("/api/state #"));
+        // actix decodes escapes when matching routes: the filter must see
+        // the same path the inner call will.
+        assert!(!ok("/api/%61ccess/tokens"));
+        assert!(!ok("/api/%61ccess"));
+        assert!(!ok("/api/%73etup/claim"));
+        assert!(!ok("/api/%2e%2e/access"));
+        assert!(ok("/api/apps/search?q=nextcloud%20server"));
         assert!(ok("/api/accessibility"));
     }
 }
