@@ -193,6 +193,9 @@ fn sessions_of(who: &str) -> Vec<Session> {
     index_of(who)
         .iter()
         .filter_map(|id| read_session(id))
+        // An index can be stale or restored from elsewhere: the session's
+        // own owner is the authority, not the id list.
+        .filter(|owned| owned.owner == who)
         .map(|owned| owned.session)
         .collect()
 }

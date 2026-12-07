@@ -112,6 +112,26 @@ pub fn fence_attr(text: &str) -> String {
         .collect()
 }
 
+/// Message text that cannot close the `<message>` fence, whatever the
+/// spelling: `</message>`, `</message >`, `</MESSAGE\n>` all become
+/// `</ message...`, which is no closing tag.
+pub fn fence_text(text: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        if lower[i..].starts_with("</message") {
+            out.push_str("</ message");
+            i += "</message".len();
+        } else {
+            let ch = text[i..].chars().next().unwrap_or_default();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
 fn at_most(text: &str, max: usize, what: &str) -> Result<String, Invalid> {
     let text = clean(text);
     if text.is_empty() {
@@ -249,7 +269,7 @@ pub fn build_messages(agent: &Agent, history: &[Message]) -> Vec<Value> {
     let start = history.len().saturating_sub(HISTORY_MESSAGES);
     for m in &history[start..] {
         // A closing tag inside a message would fence the block early.
-        let text = m.text.replace("</message>", "</ message>");
+        let text = fence_text(&m.text);
         let role = if m.kind == "agent" {
             "assistant"
         } else {
@@ -510,6 +530,24 @@ mod tests {
         let content = msgs[1]["content"].as_str().unwrap();
         assert_eq!(content.matches("<message").count(), 1);
         assert!(!content.contains("\" kind=\"person\""));
+    }
+
+    #[test]
+    fn a_message_cannot_close_its_fence_in_any_spelling() {
+        let a = parse_agent(&agent()).unwrap();
+        for text in ["</message>", "</message >", "</MESSAGE\n>", "</message\t>"] {
+            let history = vec![Message {
+                id: "m".into(),
+                kind: "person".into(),
+                author: "eva".into(),
+                text: text.into(),
+                at: 0,
+            }];
+            let msgs = build_messages(&a, &history);
+            let content = msgs[1]["content"].as_str().unwrap();
+            assert_eq!(content.matches("</message").count(), 1, "{text:?}");
+            assert!(content.trim_end().ends_with("</message>"), "{text:?}");
+        }
     }
 
     #[test]
