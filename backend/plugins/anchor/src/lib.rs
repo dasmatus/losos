@@ -156,6 +156,18 @@ fn agents() -> Vec<OwnedAgent> {
     read_json("agents.json").unwrap_or_default()
 }
 
+/// The roster, but a damaged file is an error, not an empty list: a
+/// corrupt `agents.json` read as empty would drop every owner record and
+/// let anyone overwrite another person's agent.
+fn agents_strict() -> Result<Vec<OwnedAgent>, String> {
+    let bytes = match fs::read_optional(&path("agents.json")) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return Ok(Vec::new()),
+        Err(e) => return Err(format!("the anchor roster cannot be read: {e}")),
+    };
+    serde_json::from_slice(&bytes).map_err(|e| format!("the anchor roster is damaged: {e}"))
+}
+
 fn agent_of(slug: &str) -> Option<OwnedAgent> {
     agents().into_iter().find(|a| a.agent.slug == slug)
 }
@@ -250,7 +262,12 @@ fn put_agent(req: &Request) -> Response {
         Err(model::Invalid(why)) => return Response::error(400, &why),
     };
     match lock::with(STORE_LOCK, || {
-        let mut list = agents();
+        // Fail closed on a damaged roster: an empty list would drop every
+        // owner record and let anyone overwrite another person's agent.
+        let mut list = match agents_strict() {
+            Ok(list) => list,
+            Err(why) => return Response::error(503, &why),
+        };
         if let Some(existing) = list.iter().find(|a| a.agent.slug == agent.slug) {
             if existing.owner != who {
                 return Response::error(403, "that agent belongs to someone else");
@@ -373,7 +390,12 @@ fn open_session(req: &Request) -> Response {
     let Some(who) = owner(&req.caller) else {
         return Response::error(403, "sign in first");
     };
-    let known: Vec<Agent> = agents().into_iter().map(|a| a.agent).collect();
+    let known: Vec<Agent> = match agents_strict() {
+        // A damaged roster refuses new sessions too: its membership check
+        // would be reading half a file.
+        Ok(list) => list.into_iter().map(|a| a.agent).collect(),
+        Err(why) => return Response::error(503, &why),
+    };
     let mut session = match model::parse_session(&req.json_value(), &known) {
         Ok(s) => s,
         Err(model::Invalid(why)) => return Response::error(400, &why),
