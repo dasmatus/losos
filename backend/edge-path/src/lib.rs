@@ -10,6 +10,8 @@
 //! path ([`choose_path`]). The handbook's In depth chapter,
 //! `edge-federation.md`, is the long form of the rule.
 
+pub mod edgeless;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::{Deserialize, Serialize};

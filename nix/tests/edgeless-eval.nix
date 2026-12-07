@@ -48,6 +48,15 @@ assert must (lib.any (lib.hasInfix "_losos._tcp") (
 assert must (
   (env.LOSOS_EDGELESS or null) == "1"
 ) "lososd on install-edgeless is not told LOSOS_EDGELESS=1, so it would probe the edge";
+# The overlays are strictly opt-in: a box built edgeless has neither enabled
+# until the owner asks for them, and the stock box has no peer entries.
+assert must (!l.edgelessOverlays.tor && !l.edgelessOverlays.i2p)
+  "install-edgeless turns on an overlay the owner did not opt into";
+assert must (l.cloud.mesh.peers == [ ]) "install-edgeless has peer addresses by default";
+assert must (
+  !(services.losos-cloud.environment ? LOSOS_EDGELESS_TOR)
+  && !(services.losos-cloud.environment ? LOSOS_EDGELESS_I2P)
+) "losos-cloud is told to allow an overlay the owner did not opt into";
 assert must (
   !(services ? losos-tunnel-client)
   && !(services ? losos-registrar-announce)

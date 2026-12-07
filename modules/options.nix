@@ -610,6 +610,55 @@ in
       '';
     };
 
+    # Onion and I2P peers of an edgeless box. Both overlays are opt-in, even
+    # on a box already built edgeless: publishing a hidden service is a
+    # separate decision from not having an edge. One switch is all the owner
+    # sets: the box starts the daemon, publishes its front door on that
+    # network and gives losos-cloud the local proxy to dial peers through
+    # (modules/edgeless.nix, modules/hidden-lib.nix). The person never
+    # configures Tor or I2P themselves.
+    edgelessOverlays.tor = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Reach `.onion` mesh peers and let them reach this box over Tor. The
+        box runs Tor itself, publishes its front door as an onion service
+        and points losos-cloud at the local SOCKS proxy. Off by default.
+      '';
+    };
+
+    edgelessOverlays.i2p = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Reach `.i2p` mesh peers and let them reach this box over I2P. The
+        box runs i2pd itself, publishes its front door as an I2P destination
+        and gives losos-cloud the local HTTP CONNECT proxy. Off by default.
+      '';
+    };
+
+    # Where the local overlay daemons listen. Null means Tor's 127.0.0.1:9050
+    # and I2P's 127.0.0.1:4444. These are the daemons' own layout, not a step
+    # the owner takes: the overlay switch above starts them.
+    edgelessOverlays.socks = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        SOCKS5 proxy `host:port` used for `.onion` mesh peers. Defaults to
+        `127.0.0.1:9050` when null. The peer hostname is sent to the proxy
+        for remote DNS resolution, so no onion name reaches local DNS.
+      '';
+    };
+
+    edgelessOverlays.i2pProxy = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        HTTP CONNECT proxy `host:port` used for `.i2p` mesh peers. Defaults to
+        `127.0.0.1:4444` when null. The .i2p hostname is sent in CONNECT.
+      '';
+    };
+
     proxy.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -1624,7 +1673,19 @@ in
         share with this box start over.
       '';
     };
-
+ 
+    cloud.mesh.peers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        Other boxes this one dials without an edge, as `<name>=<url>`, for
+        example `kitchenbox.local=https://kitchenbox.local` or an onion
+        address. Only names that match their URL and transports the owner has
+        enabled are used; bad entries are ignored. A peer still proves itself
+        with its Ed25519 key, pinned on first contact, whatever the transport.
+      '';
+    };
+ 
     cloud.mesh.selfSigned = lib.mkOption {
       type = lib.types.bool;
       default = !config.losos.proxy.enable;

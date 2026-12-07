@@ -17,6 +17,7 @@ pub mod db;
 pub mod dial;
 pub mod identity;
 pub mod link;
+pub mod proxy;
 pub mod routes;
 #[cfg(test)]
 mod tests;
@@ -64,6 +65,8 @@ pub enum MeshError {
     Remote(String),
     #[error("{0} could not be reached")]
     Unreachable(String),
+    #[error("the proxy for {0} failed: {1}")]
+    Proxy(String, String),
     #[error("the box's records could not be read or written")]
     Store,
     #[error("no such share or file")]
@@ -89,7 +92,7 @@ impl MeshError {
             MeshError::KeyChanged(_) => "key-changed",
             MeshError::Refused(_) => "refused",
             MeshError::Remote(_) => "remote",
-            MeshError::Unreachable(_) => "unreachable",
+            MeshError::Unreachable(_) | MeshError::Proxy(_, _) => "unreachable",
             MeshError::Store => "store",
             MeshError::NotFound => "not-found",
             MeshError::Forbidden => "forbidden",
