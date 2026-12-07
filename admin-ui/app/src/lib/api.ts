@@ -4816,7 +4816,7 @@ export function postAnchorMessage(
   });
 }
 
-/** GET /api/anchor/sessions/{id}/turns/{turnId}. */
+/** GET /api/anchor/sessions/{id}/turns/{turn}. */
 export function getAnchorTurn(session: string, turnId: string, options: RequestOptions = {}): Promise<AnchorTurn> {
   return call<AnchorTurn>(
     `/api/anchor/sessions/${encodeURIComponent(session)}/turns/${encodeURIComponent(turnId)}`,
@@ -4824,7 +4824,7 @@ export function getAnchorTurn(session: string, turnId: string, options: RequestO
   );
 }
 
-/** DELETE /api/anchor/sessions/{id}/turns/{turnId}: stop it. */
+/** DELETE /api/anchor/sessions/{id}/turns/{turn}: stop it. */
 export function stopAnchorTurn(session: string, turnId: string): Promise<AnchorTurn> {
   return call<AnchorTurn>(
     `/api/anchor/sessions/${encodeURIComponent(session)}/turns/${encodeURIComponent(turnId)}`,

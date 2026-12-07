@@ -22,7 +22,7 @@
 //!
 //! A turn is a job: `POST .../messages` answers at once with a turn id,
 //! the job runs the loop, and the page polls
-//! `GET .../turns/{turnId}`.
+//! `GET .../turns/{turn}`.
 
 pub mod model;
 
@@ -201,7 +201,7 @@ fn sessions_of(who: &str) -> Vec<Session> {
 }
 
 fn turn(req: &Request) -> Result<Kept, Response> {
-    let turn_id = req.param("turnId").unwrap_or("");
+    let turn_id = req.param("turn").unwrap_or("");
     let session_id = req.param("id").unwrap_or("");
     let who = owner(&req.caller).ok_or_else(|| Response::error(403, "sign in first"))?;
     if !model::valid_id(turn_id) {
@@ -566,8 +566,8 @@ impl Plugin for AnchorPlugin {
             ("POST", "/api/anchor/sessions") => open_session(&req),
             ("GET", "/api/anchor/sessions/{id}") => show_session(&req),
             ("POST", "/api/anchor/sessions/{id}/messages") => post_message(&req),
-            ("GET", "/api/anchor/sessions/{id}/turns/{turnId}") => show_turn(&req),
-            ("DELETE", "/api/anchor/sessions/{id}/turns/{turnId}") => stop_turn(&req),
+            ("GET", "/api/anchor/sessions/{id}/turns/{turn}") => show_turn(&req),
+            ("DELETE", "/api/anchor/sessions/{id}/turns/{turn}") => stop_turn(&req),
             _ => Response::error(404, "not found"),
         }
     }

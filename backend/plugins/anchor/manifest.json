@@ -8,8 +8,8 @@
     { "method": "POST", "path": "/api/anchor/sessions", "maxBody": 65536 },
     { "method": "GET", "path": "/api/anchor/sessions/{id}" },
     { "method": "POST", "path": "/api/anchor/sessions/{id}/messages", "maxBody": 65536 },
-    { "method": "GET", "path": "/api/anchor/sessions/{id}/turns/{turnId}" },
-    { "method": "DELETE", "path": "/api/anchor/sessions/{id}/turns/{turnId}" }
+    { "method": "GET", "path": "/api/anchor/sessions/{id}/turns/{turn}" },
+    { "method": "DELETE", "path": "/api/anchor/sessions/{id}/turns/{turn}" }
   ],
   "http": ["${LOSOS_ASSISTANT_URL:-http://127.0.0.1:11434}"],
   "files": [

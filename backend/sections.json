@@ -84,8 +84,8 @@
     "POST /api/anchor/sessions": "signed-in",
     "GET /api/anchor/sessions/{id}": "signed-in",
     "POST /api/anchor/sessions/{id}/messages": "signed-in",
-    "GET /api/anchor/sessions/{id}/turns/{turnId}": "signed-in",
-    "DELETE /api/anchor/sessions/{id}/turns/{turnId}": "signed-in",
+    "GET /api/anchor/sessions/{id}/turns/{turn}": "signed-in",
+    "DELETE /api/anchor/sessions/{id}/turns/{turn}": "signed-in",
 
     "GET /api/store/mcps": "signed-in",
     "GET /api/store/services": "admin",
