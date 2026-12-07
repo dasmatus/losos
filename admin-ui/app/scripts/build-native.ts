@@ -4,14 +4,13 @@
  *
  *   bun scripts/build-native.ts [--dev]
  */
-import { rmSync } from "node:fs";
 import tailwind from "bun-plugin-tailwind";
 
 const root = `${import.meta.dirname}/..`;
 const out = `${root}/dist-native`;
 const dev = Bun.argv.includes("--dev");
 
-rmSync(out, { recursive: true, force: true });
+await Bun.$`rm -rf ${out}`;
 const result = await Bun.build({
   entrypoints: [`${root}/native.html`],
   outdir: out,
