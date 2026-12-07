@@ -374,7 +374,7 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-YL0Z+1BolahsEP92ThlCgEgHfPHKqdMCrKwxTKuqNeU=";
+  pluginsCargoHash = "sha256-jneuQASmOBrFjpOUZX4yTMaPl728l6YpxBKpmMocQys=";
   lososPlugins =
     {
       pname ? "losos-plugins",
