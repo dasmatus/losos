@@ -494,6 +494,7 @@ fn run_tool(
     name: &str,
     args: &Value,
     here: &str,
+    turn_id: &str,
 ) -> Result<String, String> {
     match name {
         "now" => Ok(iso_now()),
@@ -523,6 +524,10 @@ fn run_tool(
             }
             if text.is_empty() {
                 return Err("send_message needs a text".into());
+            }
+            // A Stop can land while the tool round runs: write nothing after it.
+            if stopped(turn_id) {
+                return Err("the turn was stopped".into());
             }
             append_message(
                 &target,
@@ -621,7 +626,14 @@ fn run_turn(kept: &mut Kept) -> Result<(), String> {
             Some((name, args)) => {
                 kept.turn.tool = Some(name.clone());
                 cache::set_json(&turn_key(&kept.turn.id), kept, TURN_SECS);
-                let result = run_tool(&agent, &kept.owner, &name, &args, &session_id)?;
+                let result = run_tool(
+                    &agent,
+                    &kept.owner,
+                    &name,
+                    &args,
+                    &session_id,
+                    &kept.turn.id,
+                )?;
                 messages.push(json!({ "role": "assistant", "content": reply }));
                 messages.push(json!({
                     "role": "tool",
