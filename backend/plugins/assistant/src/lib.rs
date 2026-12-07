@@ -34,7 +34,7 @@ fn base_url() -> Option<String> {
     let url = config::get_or("url", "");
     let url = url.trim().trim_end_matches('/');
     // Loopback only: the material is the person's.
-    (url.starts_with("http://127.") || url.starts_with("http://localhost")).then(|| url.to_string())
+    model::loopback_url(url).then(|| url.to_string())
 }
 
 fn model_name() -> String {
