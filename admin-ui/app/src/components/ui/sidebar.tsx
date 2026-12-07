@@ -7,6 +7,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { LiquidGlass } from "@/components/ui/opaline/liquid-glass";
 import { PanelLeft } from "@keyline-icons/react";
 
 /* shadcn/ui's Sidebar from its base registry (Base UI), on the LosOS tokens
@@ -174,6 +175,7 @@ function Sidebar({
   mobileDescription,
   mobileActions,
   closeLabel,
+  glass = false,
   className,
   children,
   ...props
@@ -184,6 +186,9 @@ function Sidebar({
   /** Buttons on the phone sheet's title row, before its close button. */
   mobileActions?: React.ReactNode;
   closeLabel: string;
+  /** An Opaline glass surface instead of the recessed box (desktop only;
+   *  the mobile sheet keeps its own look). */
+  glass?: boolean;
 }) {
   const { state, isMobile, openMobile, setOpenMobile } = useSidebar();
 
@@ -220,13 +225,17 @@ function Sidebar({
       data-collapsible={rail ? "icon" : ""}
       className={cn(
         "group/sidebar sticky top-0 flex h-dvh w-(--sidebar-width) shrink-0 flex-col self-start",
-        "border-r border-line bg-sunk/90 backdrop-blur-sm",
+        // `glass` swaps the recessed box for an Opaline liquid-glass surface
+        // (components/ui/opaline): the provider's frosted settings render
+        // behind the nav, and the entries keep their own contrast.
+        glass ? "relative border-r border-line" : "border-r border-line bg-sunk/90 backdrop-blur-sm",
         "overflow-hidden transition-[width] duration-200 ease-out",
         "data-[collapsible=icon]:w-(--sidebar-width-icon)",
         className,
       )}
       {...props}
     >
+      {glass && <LiquidGlass className="absolute inset-0 rounded-none" />}
       {children}
     </nav>
   );
