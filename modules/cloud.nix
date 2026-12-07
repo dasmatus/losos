@@ -54,6 +54,12 @@
 let
   cfg = config.losos.cloud;
   inherit (cfg) mesh;
+  # The edgeless box's opt-in Tor/I2P overlays (modules/options.nix). On,
+  # losos-cloud may dial `.onion`/`.i2p` peers through the local proxy, so
+  # its sandbox has to reach that proxy on loopback even though it trusts
+  # nothing else there.
+  overlays = config.losos.edgelessOverlays;
+  overlayOn = overlays.tor || overlays.i2p;
   enabled = config.lososInternal.appSignIn.cloud;
   pkg = config.losos.backend.package;
   # The same gate as the shared side's chat, mail and calls.
@@ -333,6 +339,9 @@ in
           + lib.optionalString mesh.enable (
             " --mesh" + lib.optionalString mesh.selfSigned " --mesh-self-signed"
           )
+          + lib.optionalString mesh.enable (
+            lib.concatMapStrings (p: " --mesh-peer ${lib.escapeShellArg p}") mesh.peers
+          )
           + lib.optionalString knowledgeBases " --knowledge-bases"
           # Files the Windows share writes, into the table as they land
           # (modules/windows.nix).
@@ -348,11 +357,11 @@ in
         UMask = "0077";
         NoNewPrivileges = true;
         CapabilityBoundingSet = "";
-        PrivateNetwork = !mesh.enable;
+        PrivateNetwork = !(mesh.enable || overlayOn);
         RestrictAddressFamilies = [
           "AF_UNIX"
         ]
-        ++ lib.optionals mesh.enable [
+        ++ lib.optionals (mesh.enable || overlayOn) [
           "AF_INET"
           "AF_INET6"
           "AF_NETLINK"
@@ -362,6 +371,10 @@ in
           "link-local"
           "multicast"
         ];
+        # The one loopback exception: the Tor SOCKS and I2P HTTP proxies
+        # the owner's overlay switch started (modules/edgeless.nix). A more
+        # specific allow wins over the localhost deny above.
+        IPAddressAllow = lib.mkIf overlayOn [ "127.0.0.1" "::1" ];
         PrivateTmp = true;
         PrivateDevices = true;
         ProtectSystem = "strict";
@@ -384,6 +397,14 @@ in
           "@system-service"
           "~@privileged"
         ];
+      };
+      # Opt-in overlays are read by the peer parser in edgeless_peers.rs.
+      # mkIf keeps an unset overlay out of the unit entirely.
+      environment = {
+        LOSOS_EDGELESS_TOR = lib.mkIf overlays.tor "1";
+        LOSOS_EDGELESS_I2P = lib.mkIf overlays.i2p "1";
+        LOSOS_EDGELESS_SOCKS = lib.mkIf (overlays.socks != null) overlays.socks;
+        LOSOS_EDGELESS_I2P_PROXY = lib.mkIf (overlays.i2pProxy != null) overlays.i2pProxy;
       };
     };
 

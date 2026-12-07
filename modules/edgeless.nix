@@ -56,6 +56,20 @@ in
 
     systemd.services.lososd.environment.LOSOS_EDGELESS = "1";
 
+    # The overlays are one switch each, and the box provisions everything
+    # behind it: the daemon (modules/hidden-lib.nix), the published front
+    # door (modules/hidden-services.nix) and the local proxy losos-cloud
+    # dials through. The person never configures or reaches Tor or I2P.
+    losos.hidden.tor.enable = lib.mkIf config.losos.edgelessOverlays.tor true;
+    losos.hidden.i2p.enable = lib.mkIf config.losos.edgelessOverlays.i2p true;
+    # nixpkgs' Tor module leaves the SOCKS port off (SOCKSPort 0) for a
+    # hidden-service-only box; the `.onion` dialer needs it, on loopback.
+    # `client.enable` is the module's supported switch for that.
+    services.tor.client.enable = lib.mkIf config.losos.edgelessOverlays.tor true;
+    # i2pd's HTTP CONNECT proxy, off on a hidden-service-only box: the
+    # `.i2p` dialer needs it, and nothing outside loopback may use it.
+    services.i2pd.settings.httpproxy.enabled = lib.mkIf config.losos.edgelessOverlays.i2p (lib.mkForce true);
+
     assertions = [
       {
         assertion = edgeTang == [ ];

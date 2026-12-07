@@ -49,6 +49,7 @@ pub mod dbus;
 pub mod devices;
 pub mod directory;
 pub mod edge;
+pub mod edgeless_peers;
 pub mod erase;
 pub mod escrow_key;
 pub mod facade;

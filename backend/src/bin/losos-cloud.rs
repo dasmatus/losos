@@ -180,11 +180,12 @@ fn main() -> anyhow::Result<()> {
                         dir: mesh_dir,
                         dialer: cloud::mesh::dial::Dialer {
                             self_signed: mesh_self_signed,
-                            urls: mesh_peer
-                                .iter()
-                                .filter_map(|p| p.split_once('='))
-                                .map(|(n, u)| (n.to_string(), u.to_string()))
-                                .collect(),
+                            urls: losos_ctl::edgeless_peers::parse_entries(
+                                &mesh_peer,
+                                losos_ctl::edgeless_peers::options_from_env(),
+                            ),
+                            socks: std::env::var(losos_ctl::edgeless_peers::SOCKS_ENV).ok(),
+                            i2p_proxy: std::env::var(losos_ctl::edgeless_peers::I2P_PROXY_ENV).ok(),
                         },
                         networked: mesh,
                     },
