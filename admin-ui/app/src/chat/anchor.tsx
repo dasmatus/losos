@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import {
+  deleteAnchorSession,
   getAnchorAgents,
   getAnchorSession,
   getAnchorSessions,
@@ -392,6 +393,16 @@ export function AnchorView({ onBack }: { onBack: () => void }) {
                 >
                   <p className="truncate text-[13.5px] font-medium">{session.name}</p>
                   <p className="truncate text-[12px] text-muted">{session.members.join(", ")}</p>
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("chat.anchor.delete")}
+                  onClick={() => {
+                    void deleteAnchorSession(session.id).then(refresh).catch(() => {});
+                  }}
+                  className="w-full px-4 pb-2 text-left text-[12px] text-muted hover:text-warn"
+                >
+                  {t("chat.anchor.delete")}
                 </button>
               </li>
             ))}

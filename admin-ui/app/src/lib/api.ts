@@ -4832,6 +4832,11 @@ export function stopAnchorTurn(session: string, turnId: string): Promise<AnchorT
   );
 }
 
+/** DELETE /api/anchor/sessions/{id}: the person frees the session's slot. */
+export function deleteAnchorSession(id: string): Promise<void> {
+  return call<void>(`/api/anchor/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 /* A person's own folders and filters: the mail plugin
  * (backend/plugins/mail). LosOS Mail's own folders, the ones with a role,
  * keep their names and places. */
