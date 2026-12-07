@@ -101,7 +101,10 @@ pub struct InstallPlan {
 pub enum Job {
     Grow,
     /// Add one blank disk; `confirm` is the name the owner typed back.
-    AddDisk { path: String, confirm: String },
+    AddDisk {
+        path: String,
+        confirm: String,
+    },
     RemoveApp(String),
     InstallApp(InstallPlan),
     SyncConfig,

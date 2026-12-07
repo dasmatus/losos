@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { PaneHeader } from "@/screens/settings/rows";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
+import { AnchorView, useHashAnchor } from "./anchor";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
 import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
@@ -41,7 +42,7 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
-import { ArrowLeft, Bell, Home, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Bell, Bot, Home, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
  * bar and sidebar like Mail: a header, a row of spaces and a search, then
@@ -299,6 +300,7 @@ function ChatHome({ signed }: { signed: Signed }) {
   const { client } = signed;
   const me = client.getSafeUserId();
   const [current, setCurrent] = useHashRoom();
+  const [anchorId, setAnchorId] = useHashAnchor();
   const [space, setSpace] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState("");
   const [dialog, setDialog] = React.useState<"room" | "space" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
@@ -411,6 +413,12 @@ function ChatHome({ signed }: { signed: Signed }) {
             <span className="max-sm:hidden">{t("chat.security.title")}</span>
             {unsafe && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-warn" />}
           </Button>
+          {anchorId === null && (
+            <Button variant="secondary" onClick={() => setAnchorId("")}>
+              <KeylineIcon icon={Bot} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <span className="max-sm:hidden">{t("chat.anchor.open")}</span>
+            </Button>
+          )}
           <Button onClick={() => setDialog("chat")}>
             <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.list.newChat")}
@@ -443,10 +451,14 @@ function ChatHome({ signed }: { signed: Signed }) {
       )}
 
       <Card className="flex h-[min(46rem,calc(100dvh-15rem))] min-h-[26rem] overflow-hidden">
-        <section
-          aria-label={t("chat.list.label")}
-          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", room !== null ? "hidden" : "flex")}
-        >
+        {anchorId !== null ? (
+          <AnchorView onBack={() => setAnchorId(null)} />
+        ) : (
+          <>
+            <section
+              aria-label={t("chat.list.label")}
+              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", room !== null ? "hidden" : "flex")}
+            >
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
           </div>
@@ -486,6 +498,8 @@ function ChatHome({ signed }: { signed: Signed }) {
               </EmptyContent>
             </Empty>
           </section>
+        )}
+          </>
         )}
       </Card>
 
