@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import {
+  deleteAnchorSession,
   getAnchorAgents,
   getAnchorSession,
   getAnchorSessions,
@@ -18,7 +19,7 @@ import {
   type AnchorMessage,
   type AnchorSession,
 } from "@/lib/api";
-import { Bot, Plus, Send } from "@keyline-icons/react";
+import { Bot, Plus, Send, X } from "@keyline-icons/react";
 
 /* The anchor bots panel, LosOS Chat's teammate agents at #/anchor and
  * #/anchor/<session id>. The roster, the sessions and the turns all live
@@ -52,8 +53,16 @@ export function useHashAnchor(): [string | null, (id: string | null) => void] {
 function useTurnPoll(turnId: string | null, session: string | null, onDone: () => void): string | null {
   const t = useT();
   const [error, setError] = React.useState<string | null>(null);
+  const lastTurn = React.useRef<string | null>(null);
   React.useEffect(() => {
-    setError(null);
+    // A new turn clears the old error. A finished or lost one must keep
+    // it: clearing whenever `turnId` becomes null would erase the reason
+    // the moment the turn is released, leaving an unanswered message and
+    // no explanation.
+    if (turnId !== null && turnId !== lastTurn.current) {
+      setError(null);
+      lastTurn.current = turnId;
+    }
     if (turnId === null || session === null) return;
     let live = true;
     const tick = (): void => {
@@ -381,15 +390,31 @@ export function AnchorView({ onBack }: { onBack: () => void }) {
               <li className="px-4 py-3 text-[13.5px] text-muted">{t("chat.anchor.empty")}</li>
             )}
             {sessions.map((session) => (
-              <li key={session.id}>
+              <li key={session.id} className="flex items-stretch border-b border-hair">
                 <button
                   type="button"
                   onClick={() => setOpen(session.id)}
-                  className="w-full border-b border-hair px-4 py-2.5 text-left hover:bg-sunk"
+                  className="min-w-0 flex-1 px-4 py-2.5 text-left hover:bg-sunk"
                 >
                   <p className="truncate text-[13.5px] font-medium">{session.name}</p>
                   <p className="truncate text-[12px] text-muted">{session.members.join(", ")}</p>
                 </button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("chat.anchor.delete")}
+                  title={t("chat.anchor.delete")}
+                  onClick={() => {
+                    deleteAnchorSession(session.id)
+                      .then(() => {
+                        setSessions((list) => list.filter((s) => s.id !== session.id));
+                        if (openId === session.id) setOpen("");
+                      })
+                      .catch(() => {});
+                  }}
+                >
+                  <KeylineIcon icon={X} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                </Button>
               </li>
             ))}
           </ul>

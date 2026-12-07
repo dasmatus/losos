@@ -7,6 +7,7 @@
     { "method": "GET", "path": "/api/anchor/sessions" },
     { "method": "POST", "path": "/api/anchor/sessions", "maxBody": 65536 },
     { "method": "GET", "path": "/api/anchor/sessions/{id}" },
+    { "method": "DELETE", "path": "/api/anchor/sessions/{id}" },
     { "method": "POST", "path": "/api/anchor/sessions/{id}/messages", "maxBody": 65536 },
     { "method": "GET", "path": "/api/anchor/sessions/{id}/turns/{turnId}" },
     { "method": "DELETE", "path": "/api/anchor/sessions/{id}/turns/{turnId}" }

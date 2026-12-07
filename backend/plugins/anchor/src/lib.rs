@@ -41,6 +41,9 @@ const MAX_AGENTS: usize = 16;
 /// Sessions one person keeps: a flood must not fill the box's disk or the
 /// shared cache out from under everyone else.
 const MAX_SESSIONS: usize = 16;
+/// Agents one person keeps on the shared roster: the roster is 16
+/// box-wide, so one person must never be able to claim all of it.
+const MAX_OWN_AGENTS: usize = 8;
 /// The whole turn's budget, under the manifest's `jobSecs` (1800 s) so the
 /// turn saves a terminal state before the host's hard deadline kills it.
 const TURN_BUDGET_MS: u64 = 1_700_000;
@@ -153,6 +156,18 @@ fn agents() -> Vec<OwnedAgent> {
     read_json("agents.json").unwrap_or_default()
 }
 
+/// The roster, but a damaged file is an error, not an empty list: a
+/// corrupt `agents.json` read as empty would drop every owner record and
+/// let anyone overwrite another person's agent.
+fn agents_strict() -> Result<Vec<OwnedAgent>, String> {
+    let bytes = match fs::read_optional(&path("agents.json")) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return Ok(Vec::new()),
+        Err(e) => return Err(format!("the anchor roster cannot be read: {e}")),
+    };
+    serde_json::from_slice(&bytes).map_err(|e| format!("the anchor roster is damaged: {e}"))
+}
+
 fn agent_of(slug: &str) -> Option<OwnedAgent> {
     agents().into_iter().find(|a| a.agent.slug == slug)
 }
@@ -247,11 +262,22 @@ fn put_agent(req: &Request) -> Response {
         Err(model::Invalid(why)) => return Response::error(400, &why),
     };
     match lock::with(STORE_LOCK, || {
-        let mut list = agents();
-        if let Some(existing) = list.iter().find(|a| a.agent.slug == agent.slug) {
+        // Fail closed on a damaged roster: an empty list would drop every
+        // owner record and let anyone overwrite another person's agent.
+        let mut list = match agents_strict() {
+            Ok(list) => list,
+            Err(why) => return Response::error(503, &why),
+        };
+        let existing = list.iter().find(|a| a.agent.slug == agent.slug);
+        if let Some(existing) = existing {
             if existing.owner != who {
                 return Response::error(403, "that agent belongs to someone else");
             }
+        }
+        // A new agent needs a free slot of the person's own: the roster is
+        // shared, so one person must not be able to claim all of it.
+        if existing.is_none() && list.iter().filter(|a| a.owner == who).count() >= MAX_OWN_AGENTS {
+            return Response::error(400, "you keep at most 8 agents on the roster");
         }
         list.retain(|a| a.agent.slug != agent.slug);
         list.push(OwnedAgent {
@@ -293,7 +319,12 @@ fn open_session(req: &Request) -> Response {
     let Some(who) = owner(&req.caller) else {
         return Response::error(403, "sign in first");
     };
-    let known: Vec<Agent> = agents().into_iter().map(|a| a.agent).collect();
+    let known: Vec<Agent> = match agents_strict() {
+        // A damaged roster refuses new sessions too: its membership check
+        // would be reading half a file.
+        Ok(list) => list.into_iter().map(|a| a.agent).collect(),
+        Err(why) => return Response::error(503, &why),
+    };
     let mut session = match model::parse_session(&req.json_value(), &known) {
         Ok(s) => s,
         Err(model::Invalid(why)) => return Response::error(400, &why),
@@ -320,6 +351,39 @@ fn open_session(req: &Request) -> Response {
             Ok(()) => Response::json(201, &serde_json::to_value(&session).unwrap_or_default()),
             Err(why) => busy(&why),
         }
+    }) {
+        Ok(r) => r,
+        Err(e) => busy(&format!("the anchor store is busy: {e}")),
+    }
+}
+
+/// `DELETE /api/anchor/sessions/{id}`: the owner frees their slot. The
+/// session, its messages and its index entry all go; nothing else can
+/// free one, so 16 chats must not be a lifetime allowance.
+fn delete_session(req: &Request) -> Response {
+    let Some(who) = owner(&req.caller) else {
+        return Response::error(403, "sign in first");
+    };
+    let id = req.param("id").unwrap_or("");
+    match lock::with(STORE_LOCK, || {
+        let Some(owned) = read_session(id) else {
+            return Response::error(404, "no such session");
+        };
+        if owned.owner != who {
+            return Response::error(404, "no such session");
+        }
+        let mut ids = index_of(&who);
+        ids.retain(|kept| kept != id);
+        if let Err(why) = write_json(&index_file(&who), &ids) {
+            return busy(&why);
+        }
+        if let Err(why) = fs::remove_if_present(&path(&messages_file(id))) {
+            return busy(&format!("the session's messages cannot be dropped: {why}"));
+        }
+        if let Err(why) = fs::remove_if_present(&path(&session_file(id))) {
+            return busy(&format!("the session cannot be dropped: {why}"));
+        }
+        Response::ok(&json!({ "ok": true }))
     }) {
         Ok(r) => r,
         Err(e) => busy(&format!("the anchor store is busy: {e}")),
@@ -565,6 +629,7 @@ impl Plugin for AnchorPlugin {
             ("GET", "/api/anchor/sessions") => list_sessions(&req),
             ("POST", "/api/anchor/sessions") => open_session(&req),
             ("GET", "/api/anchor/sessions/{id}") => show_session(&req),
+            ("DELETE", "/api/anchor/sessions/{id}") => delete_session(&req),
             ("POST", "/api/anchor/sessions/{id}/messages") => post_message(&req),
             ("GET", "/api/anchor/sessions/{id}/turns/{turnId}") => show_turn(&req),
             ("DELETE", "/api/anchor/sessions/{id}/turns/{turnId}") => stop_turn(&req),
