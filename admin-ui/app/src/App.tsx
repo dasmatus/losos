@@ -61,9 +61,9 @@ import { paneFromPath } from "@/lib/routes";
 import { useT } from "@/lib/i18n-react";
 import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
-import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { cn } from "@/lib/utils";
 import { chatDocument } from "@/chat/document";
+import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { Compass, Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 
@@ -231,6 +231,94 @@ function useGate(): Gate {
 
 function CallsHolder({ children }: { children: React.ReactNode }) {
   return chatDocument() ? <CallsShell>{children}</CallsShell> : <>{children}</>;
+}
+
+/** The shell's page area: an open document fills the width, the routed
+ *  screens take the rest. Split out of `Shell` so the Apple glass
+ *  provider can wrap it without wrapping the dialogs and portals
+ *  beside it, and so the provider is the only conditional. */
+function ShellInner({
+  editing,
+  hash,
+  signedIn,
+  held,
+  gitScreen,
+}: {
+  editing: boolean;
+  hash: string;
+  signedIn: boolean;
+  held: boolean;
+  gitScreen: boolean;
+}) {
+  return editing ? (
+    <ShellDocument>
+      <React.Suspense fallback={<ScreenFallback />}>
+        <Office hash={hash} />
+      </React.Suspense>
+    </ShellDocument>
+  ) : (
+    <>
+      {signedIn && !held && <MeshNotice />}
+      <OfflineBanner />
+      <InstallOffer />
+      <React.Suspense fallback={<ScreenFallback />}>
+        <CallsHolder>
+          {held && !gitScreen ? (
+            <Settings pane="account" />
+          ) : (
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <Home
+                    widgets={
+                      <React.Suspense fallback={null}>
+                        <WidgetBoard />
+                      </React.Suspense>
+                    }
+                    showThemeSwitch={false}
+                  />
+                }
+              />
+              <Route path="/storage" element={<SettingsRoute pane="storage" />} />
+              <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
+              <Route path="/machines" element={<SettingsRoute pane="machines" />} />
+              <Route path="/apps" element={<SettingsRoute pane="apps" />} />
+              <Route path="/office" element={<Office hash={hash} />} />
+              <Route path="/sheets" element={<Sheets />} />
+              <Route path="/apps/new" element={<AppEditorScreen />} />
+              <Route path="/apps/:id" element={<AppScreen />} />
+              <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
+              {/* nginx answers /mail with 404 off the shared side
+                  (modules/containers.nix); the screen says so too if the box
+                  leaves it while the page is open. */}
+              <Route path="/mail" element={<Mail />} />
+              {/* nginx answers /contacts with 404 off the shared side too. */}
+              <Route path="/contacts" element={<Contacts />} />
+              {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
+              <Route path="/calendar" element={<Calendar />} />
+              {/* nginx serves /chat/ only on the shared side, under chat's
+                  own policy (modules/chat.nix); off it, /chat/ goes home. */}
+              <Route path="/chat/vouch" element={<ChatVouch />} />
+              <Route path="/chat/*" element={<Chat />} />
+              {/* The same for Mesh CI. LosOS Git's checks link a run's job as
+                  /ci/runs/<id>#job-<job>. */}
+              <Route path="/ci" element={<Ci />} />
+              <Route path="/ci/runs/:id" element={<Ci />} />
+              {/* LosOS Git folded into this shell at /git. Public URLs are
+                  unchanged; deep links under /git/* land here. */}
+              <Route path="/git/*" element={<Git />} />
+              <Route path="/diagrams/*" element={<Diagrams />} />
+              <Route path="/wikis/*" element={<Wikis />} />
+              <Route path="/settings" element={<SettingsRoute />} />
+              <Route path="/settings/:pane" element={<SettingsRoute />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          )}
+        </CallsHolder>
+      </React.Suspense>
+    </>
+  );
 }
 
 function Shell() {
@@ -428,86 +516,18 @@ function Shell() {
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
-      {apple && (
-        <LiquidGlassProvider
-          blur={20}
-          variant="frosted"
-          refraction={0}
-        >
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
-      {editing ? (
-        <ShellBody sidebar={<AppSidebar />} fill>
-          <ShellDocument>
-            <React.Suspense fallback={<ScreenFallback />}>
-              <Office hash={location.hash} />
-            </React.Suspense>
-          </ShellDocument>
-        </ShellBody>
-      ) : (
-      <ShellBody sidebar={<AppSidebar />}>
-          {signedIn && !held && <MeshNotice />}
-          <OfflineBanner />
-          <InstallOffer />
-          <React.Suspense fallback={<ScreenFallback />}>
-          <CallsHolder>
-          {held && !gitScreen ? (
-            <Settings pane="account" />
-          ) : (
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Home
-                  widgets={
-                    <React.Suspense fallback={null}>
-                      <WidgetBoard />
-                    </React.Suspense>
-                  }
-                  showThemeSwitch={false}
-                />
-              }
-            />
-            <Route path="/storage" element={<SettingsRoute pane="storage" />} />
-            <Route path="/mesh" element={<SettingsRoute pane="mesh" />} />
-            <Route path="/machines" element={<SettingsRoute pane="machines" />} />
-            <Route path="/apps" element={<SettingsRoute pane="apps" />} />
-            <Route path="/office" element={<Office hash={location.hash} />} />
-            <Route path="/sheets" element={<Sheets />} />
-            <Route path="/apps/new" element={<AppEditorScreen />} />
-            <Route path="/apps/:id" element={<AppScreen />} />
-            <Route path="/apps/:id/edit" element={<AppEditorScreen />} />
-            {/* nginx answers /mail with 404 off the shared side
-                (modules/containers.nix); the screen says so too if the box
-                leaves it while the page is open. */}
-            <Route path="/mail" element={<Mail />} />
-            {/* nginx answers /contacts with 404 off the shared side too. */}
-            <Route path="/contacts" element={<Contacts />} />
-            {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
-            <Route path="/calendar" element={<Calendar />} />
-            {/* nginx serves /chat/ only on the shared side, under chat's
-                own policy (modules/chat.nix); off it, /chat/ goes home. */}
-            <Route path="/chat/vouch" element={<ChatVouch />} />
-            <Route path="/chat/*" element={<Chat />} />
-            {/* The same for Mesh CI. LosOS Git's checks link a run's job as
-                /ci/runs/<id>#job-<job>. */}
-            <Route path="/ci" element={<Ci />} />
-            <Route path="/ci/runs/:id" element={<Ci />} />
-            {/* LosOS Git folded into this shell at /git. Public URLs are
-                unchanged; deep links under /git/* land here. */}
-            <Route path="/git/*" element={<Git />} />
-            <Route path="/diagrams/*" element={<Diagrams />} />
-            <Route path="/wikis/*" element={<Wikis />} />
-            <Route path="/settings" element={<SettingsRoute />} />
-            <Route path="/settings/:pane" element={<SettingsRoute />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          )}
-          </CallsHolder>
-          </React.Suspense>
-      </ShellBody>
-      )}
+      {apple ? (
+        <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
+          <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+            <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+          </ShellBody>
         </LiquidGlassProvider>
+      ) : (
+        <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+          <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
+        </ShellBody>
       )}
 
       <SignInDialog open={!signedIn && !gitScreen} />
