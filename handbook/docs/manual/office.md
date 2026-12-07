@@ -126,6 +126,34 @@ the right as it will look. **Present** plays it full screen; the arrow
 keys, Space and Page Down move through it and Escape ends it. The PDF
 button prints a document as pages, or a presentation one slide a page.
 
+## Packed documents \{#packed-documents}
+
+A document, a presentation or a template can also be kept as **one packed
+file**: `.paperx`, `.slidesx` or `.tmpltx`. It is the same document as the
+plain `.paper`, `.slides` or `.tmplt`, compressed with `xz` inside a `tar`
+archive, and it carries everything with it: the text (`document.mdx`), a
+`manifest.json` and a `mimetype` file that say what it is, and every
+picture under `media/`. Move it, share it or back it up and the pictures
+come along.
+
+- **Importing** a PowerPoint, Word or OpenDocument file from LosOS Cloud
+  makes a packed file. Nothing else is written next to it, so two imports
+  that both have an `image1.png` cannot get in each other's way.
+- **Opening** a packed file works as for a plain one: the editor, Present and
+  the PDF button are the same, and people editing together type together.
+- **Converting**: in a plain document's page menu, **Save a packed copy**
+  makes a packed file beside it and pulls in the pictures it uses from the
+  same folder. The original stays as it is. On the box,
+  `losos-office --pack Trip.paper` does the same and
+  `losos-office --unpack Trip.paperx` turns a packed file back into a plain
+  one with its pictures beside it. Neither overwrites a file.
+- **Safety**: a packed file is opened only if it holds nothing but those
+  members, as plain files, with safe names, and stays under the size limits
+  (64 MiB packed, 160 MiB unpacked, 32 MiB a picture). Anything else is
+  refused whole.
+
+The plain formats keep working; nothing is converted unless you ask.
+
 ## What stays private
 
 The editor runs on the box and reads the document straight from the box's
