@@ -53,6 +53,7 @@ function useTurnPoll(turnId: string | null, session: string | null, onDone: () =
   const t = useT();
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
+    setError(null);
     if (turnId === null || session === null) return;
     let live = true;
     const tick = (): void => {
@@ -65,7 +66,11 @@ function useTurnPoll(turnId: string | null, session: string | null, onDone: () =
           }
         })
         .catch(() => {
-          if (live) setError(t("chat.anchor.turnLost"));
+          if (!live) return;
+          // A turn that is gone (expired, evicted) will never answer:
+          // release the composer instead of polling a 404 forever.
+          setError(t("chat.anchor.turnLost"));
+          onDone();
         });
     };
     const handle = setInterval(tick, 1200);
@@ -84,13 +89,19 @@ function AgentForm({ onDone }: { onDone: (agent: AnchorAgent) => void }) {
   const [title, setTitle] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const ready = display.trim() !== "" && title.trim() !== "" && description.trim() !== "";
   const submit = (): void => {
     const slug = display.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
-    if (slug === "") return;
+    if (slug === "" || !ready) return;
     setBusy(true);
+    setError(null);
     putAnchorAgent({ slug, display: display.trim(), title: title.trim(), description: description.trim() })
       .then(() => onDone({ slug, display: display.trim(), title: title.trim(), description: description.trim() }))
-      .catch(() => setBusy(false));
+      .catch((e) => {
+        setBusy(false);
+        setError(e instanceof Error && e.message !== "" ? e.message : t("chat.anchor.agentFailed"));
+      });
   };
   return (
     <div className="flex flex-col gap-2 p-4">
@@ -98,7 +109,8 @@ function AgentForm({ onDone }: { onDone: (agent: AnchorAgent) => void }) {
       <Input value={display} onChange={(e) => setDisplay(e.target.value)} placeholder={t("chat.anchor.agentName")} />
       <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("chat.anchor.agentTitle")} />
       <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("chat.anchor.agentWhat")} />
-      <Button size="sm" disabled={busy || display.trim() === ""} onClick={submit}>
+      {error !== null && <p className="text-[12.5px] text-warn">{error}</p>}
+      <Button size="sm" disabled={busy || !ready} onClick={submit}>
         {busy ? <Spinner size={14} /> : t("chat.anchor.agentMake")}
       </Button>
     </div>
@@ -119,14 +131,25 @@ function SessionForm({
   const [members, setMembers] = React.useState<string[]>([]);
   const [making, setMaking] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const toggle = (slug: string): void =>
-    setMembers((list) => (list.includes(slug) ? list.filter((s) => s !== slug) : [...list, slug]));
+  const [error, setError] = React.useState<string | null>(null);
+  // The server takes one to eight members; the form must not offer more.
+  const MAX_MEMBERS = 8;
+  const toggle = (slug: string): void => {
+    setError(null);
+    setMembers((list) =>
+      list.includes(slug) ? list.filter((s) => s !== slug) : list.length < MAX_MEMBERS ? [...list, slug] : list,
+    );
+  };
   const submit = (): void => {
     if (members.length === 0) return;
     setBusy(true);
+    setError(null);
     openAnchorSession({ name: name.trim() || members.join(", "), members })
       .then((session) => onDone(session))
-      .catch(() => setBusy(false));
+      .catch((e) => {
+        setBusy(false);
+        setError(e instanceof Error && e.message !== "" ? e.message : t("chat.anchor.sessionFailed"));
+      });
   };
   if (making) return <AgentForm onDone={(agent) => { setMaking(false); onAgent(agent); }} />;
   return (
@@ -148,6 +171,7 @@ function SessionForm({
           </button>
         ))}
       </div>
+      {error !== null && <p className="text-[12.5px] text-warn">{error}</p>}
       <div className="flex gap-2">
         <Button size="sm" variant="secondary" onClick={() => setMaking(true)}>
           <KeylineIcon icon={Plus} size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -165,7 +189,7 @@ function Message({ message }: { message: AnchorMessage }) {
   const mine = message.kind === "person";
   return (
     <li className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
-      <p className="text-[12px] text-muted">{message.author}</p>
+      {message.author !== "" && <p className="text-[12px] text-muted">{message.author}</p>}
       <div
         className={cn(
           "max-w-[46rem] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[13.5px]",
@@ -185,6 +209,11 @@ export function AnchorRoom({ id, onBack }: { id: string; onBack: () => void }) {
   const [text, setText] = React.useState("");
   const [turnId, setTurnId] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [agent, setAgent] = React.useState<string | null>(null);
+  const [sendError, setSendError] = React.useState<string | null>(null);
+  const members = state?.session.members ?? [];
+  // The agent that answers: the picked one while it is a member, else the first.
+  const answering = agent !== null && members.includes(agent) ? agent : (members[0] ?? null);
   const refresh = React.useCallback(() => {
     getAnchorSession(id)
       .then(setState)
@@ -200,15 +229,25 @@ export function AnchorRoom({ id, onBack }: { id: string; onBack: () => void }) {
     getAnchorSession(id)
       .then((s) => live && setState(s))
       .catch(() => live && setState(null));
+    // Keep the room fresh: a turn started before this room opened, or a
+    // message another agent sent, lands here without a reload.
+    const tick = (): void => {
+      getAnchorSession(id)
+        .then((s) => live && setState(s))
+        .catch(() => {});
+    };
+    const handle = setInterval(tick, 2500);
     return () => {
       live = false;
+      clearInterval(handle);
     };
   }, [id, refresh]);
   const send = (): void => {
     const body = text.trim();
     if (body === "") return;
     setBusy(true);
-    postAnchorMessage(id, { text: body })
+    setSendError(null);
+    postAnchorMessage(id, { text: body, agent: answering ?? undefined })
       .then((turn) => {
         setText("");
         setState((s) =>
@@ -224,7 +263,10 @@ export function AnchorRoom({ id, onBack }: { id: string; onBack: () => void }) {
         );
         setTurnId(turn.id);
       })
-      .catch(() => setBusy(false));
+      .catch((e) => {
+        setBusy(false);
+        setSendError(e instanceof Error && e.message !== "" ? e.message : t("chat.anchor.turnFailed"));
+      });
   };
   const stop = (): void => {
     if (turnId !== null) void stopAnchorTurn(id, turnId);
@@ -232,7 +274,7 @@ export function AnchorRoom({ id, onBack }: { id: string; onBack: () => void }) {
   return (
     <section className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
-        <Button variant="ghost" size="icon" aria-label={t("chat.back")} onClick={onBack} className="md:hidden">
+        <Button variant="ghost" size="icon" aria-label={t("chat.back")} onClick={onBack}>
           <KeylineIcon icon={Bot} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
@@ -252,10 +294,25 @@ export function AnchorRoom({ id, onBack }: { id: string; onBack: () => void }) {
           </li>
         )}
       </ol>
-      {(turnError !== null || state === null) && (
-        <p className="px-4 pb-1 text-[12.5px] text-warn">{turnError ?? t("chat.anchor.closed")}</p>
+      {(turnError !== null || sendError !== null || state === null) && (
+        <p className="px-4 pb-1 text-[12.5px] text-warn">{turnError ?? sendError ?? t("chat.anchor.closed")}</p>
       )}
       <div className="flex items-center gap-2 border-t border-hair p-3">
+        {members.length > 1 && (
+          <select
+            aria-label={t("chat.anchor.answering")}
+            value={answering ?? ""}
+            onChange={(e) => setAgent(e.target.value)}
+            disabled={busy || turnId !== null}
+            className="h-8 rounded-md border border-line bg-surface px-1.5 text-[12.5px]"
+          >
+            {members.map((slug) => (
+              <option key={slug} value={slug}>
+                {slug}
+              </option>
+            ))}
+          </select>
+        )}
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -300,7 +357,7 @@ export function AnchorView({ onBack }: { onBack: () => void }) {
         className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", openId !== null ? "hidden" : "flex")}
       >
         <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
-          <Button variant="ghost" size="icon" aria-label={t("chat.back")} onClick={onBack} className="md:hidden">
+          <Button variant="ghost" size="icon" aria-label={t("chat.back")} onClick={onBack}>
             <KeylineIcon icon={Bot} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           </Button>
           <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("chat.anchor.list")}</h2>
@@ -339,7 +396,7 @@ export function AnchorView({ onBack }: { onBack: () => void }) {
         )}
       </section>
       {openId !== null ? (
-        <AnchorRoom key={openId} id={openId} onBack={() => setOpen(null)} />
+        <AnchorRoom key={openId} id={openId} onBack={() => setOpen("")} />
       ) : (
         <section className="hidden min-w-0 flex-1 items-center justify-center p-6 md:flex">
           <p className="max-w-sm text-center text-[13.5px] text-muted">{t("chat.anchor.pick")}</p>

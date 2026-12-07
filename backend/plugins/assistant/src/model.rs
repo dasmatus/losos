@@ -239,6 +239,28 @@ pub fn valid_id(id: &str) -> bool {
     id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Whether a model URL really points at this box: the host is `localhost`,
+/// a `127.0.0.0/8` address, or `[::1]`. A prefix test would also accept
+/// `localhost.example.com` and `127.0.0.1.evil.com`, which can resolve
+/// anywhere, and the material must never leave the box.
+pub fn loopback_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    let host = if let Some(v6) = host_port.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        host_port.split(':').next().unwrap_or("")
+    };
+    if host == "localhost" || host == "::1" {
+        return true;
+    }
+    host.parse::<std::net::Ipv4Addr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,5 +374,17 @@ mod tests {
         assert_eq!(v["state"], "done");
         assert!(valid_id(&"0f".repeat(12)));
         assert!(!valid_id("../x"));
+    }
+
+    #[test]
+    fn only_a_loopback_model_url_is_used() {
+        assert!(loopback_url("http://localhost:11434"));
+        assert!(loopback_url("http://127.0.0.1:11434"));
+        assert!(loopback_url("http://127.8.9.10"));
+        assert!(loopback_url("http://[::1]:11434"));
+        assert!(!loopback_url("http://localhost.example.com:11434"));
+        assert!(!loopback_url("http://127.0.0.1.evil.com"));
+        assert!(!loopback_url("http://10.0.0.1:11434"));
+        assert!(!loopback_url("https://127.0.0.1"));
     }
 }
