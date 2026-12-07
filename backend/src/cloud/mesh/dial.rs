@@ -20,6 +20,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::Connector;
 
 use super::link::{Frame, Wire};
+use super::proxy::{self, Proxy, DEFAULT_I2P, DEFAULT_SOCKS};
 use super::{DialFn, MeshError};
 
 /// The largest frame a link carries: a 16 MiB file read, in base64.
@@ -35,6 +36,10 @@ pub struct Dialer {
     /// Where to dial a name instead of `wss://<name>/mesh/v1/link`, for
     /// tests.
     pub urls: HashMap<String, String>,
+    /// SOCKS5 proxy for `.onion` peers; defaults to Tor's `127.0.0.1:9050`.
+    pub socks: Option<String>,
+    /// HTTP CONNECT proxy for `.i2p` peers; defaults to `127.0.0.1:4444`.
+    pub i2p_proxy: Option<String>,
 }
 
 impl Dialer {
@@ -46,33 +51,71 @@ impl Dialer {
         })
     }
 
-    async fn dial(&self, name: &str) -> Result<Wire, MeshError> {
+    /// Dial one peer. Exposed for the proxy integration tests, which check
+    /// the handshake on a real socket the way the mesh itself does.
+    pub async fn dial(&self, name: &str) -> Result<Wire, MeshError> {
         let url = self
             .urls
             .get(name)
             .cloned()
             .unwrap_or_else(|| format!("wss://{name}/mesh/v1/link"));
-        let connector = if url.starts_with("wss://") {
-            Some(Connector::Rustls(Arc::new(tls_config(self.self_signed)?)))
-        } else {
-            None
-        };
         let config = WebSocketConfig::default()
             .max_message_size(Some(MAX_FRAME))
             .max_frame_size(Some(MAX_FRAME));
-        let connect = tokio_tungstenite::connect_async_tls_with_config(
-            url.as_str(),
-            Some(config),
-            false,
-            connector,
-        );
-        let (ws, _) = tokio::time::timeout(super::link::STEP, connect)
+
+        // An overlay name must never reach getaddrinfo: resolve it at the
+        // proxy instead, then run the same WebSocket + TLS handshake on the
+        // tunnel. The request keeps the original host for SNI and Host.
+        let via = if url.contains(".onion") {
+            let addr = proxy::parse_address(self.socks.as_deref().unwrap_or(DEFAULT_SOCKS))
+                .await
+                .map_err(|e| MeshError::Proxy(name.into(), e.to_string()))?;
+            Some(Proxy::Socks5(addr))
+        } else if url.contains(".i2p") {
+            let addr = proxy::parse_address(self.i2p_proxy.as_deref().unwrap_or(DEFAULT_I2P))
+                .await
+                .map_err(|e| MeshError::Proxy(name.into(), e.to_string()))?;
+            Some(Proxy::HttpConnect(addr))
+        } else {
+            None
+        };
+
+        let connect = async {
+            if let Some(via) = via.as_ref() {
+                let (host, port) = host_port(&url)?;
+                let stream = proxy::connect(via, &host, port)
+                    .await
+                    .map_err(|e| MeshError::Proxy(name.into(), e.to_string()))?;
+                tokio_tungstenite::client_async_tls_with_config(
+                    url.as_str(),
+                    stream,
+                    Some(config),
+                    tls_connector(&url, self.self_signed)?,
+                )
+                .await
+                .map(|(ws, _)| ws)
+                .map_err(|e| {
+                    tracing::info!(peer = name, error = %e, "mesh: proxied dial failed");
+                    MeshError::Unreachable(name.into())
+                })
+            } else {
+                tokio_tungstenite::connect_async_tls_with_config(
+                    url.as_str(),
+                    Some(config),
+                    false,
+                    tls_connector(&url, self.self_signed)?,
+                )
+                .await
+                .map(|(ws, _)| ws)
+                .map_err(|e| {
+                    tracing::info!(peer = name, error = %e, "mesh: dial failed");
+                    MeshError::Unreachable(name.into())
+                })
+            }
+        };
+        let ws = tokio::time::timeout(super::link::STEP, connect)
             .await
-            .map_err(|_| MeshError::Unreachable(name.into()))?
-            .map_err(|e| {
-                tracing::info!(peer = name, error = %e, "mesh: dial failed");
-                MeshError::Unreachable(name.into())
-            })?;
+            .map_err(|_| MeshError::Unreachable(name.into()))??;
         Ok(pump(ws))
     }
 }
@@ -111,6 +154,47 @@ where
         }
     });
     (out_tx, in_rx)
+}
+
+/// Host and port from a WebSocket URL, without resolving the host. An
+/// explicit port wins; otherwise the scheme decides (443 for TLS, 80 for
+/// plain WebSocket). The proxy gets the host as a name, never an IP.
+fn host_port(url: &str) -> Result<(String, u16), MeshError> {
+    let (scheme, rest) = url.split_once("://").ok_or(MeshError::Protocol)?;
+    let authority = rest
+        .split(['/', '?', '#'])
+        .next()
+        .filter(|a| !a.is_empty())
+        .ok_or(MeshError::Protocol)?;
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let (host, port) = match host.rsplit_once(':') {
+        Some((h, p)) if !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) => (
+            h,
+            p.parse::<u16>()
+                .map_err(|_| MeshError::Protocol)?,
+        ),
+        _ => (
+            host,
+            match scheme {
+                "wss" | "https" => 443,
+                "ws" | "http" => 80,
+                _ => return Err(MeshError::Protocol),
+            },
+        ),
+    };
+    if host.is_empty() {
+        return Err(MeshError::Protocol);
+    }
+    Ok((host.to_string(), port))
+}
+
+/// `None` for plain `ws://`, a rustls connector otherwise.
+fn tls_connector(url: &str, self_signed: bool) -> Result<Option<Connector>, MeshError> {
+    if url.starts_with("wss://") || url.starts_with("https://") {
+        Ok(Some(Connector::Rustls(Arc::new(tls_config(self_signed)?))))
+    } else {
+        Ok(None)
+    }
 }
 
 fn tls_config(self_signed: bool) -> Result<ClientConfig, MeshError> {
