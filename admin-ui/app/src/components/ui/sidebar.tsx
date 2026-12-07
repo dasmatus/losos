@@ -226,17 +226,25 @@ function Sidebar({
       className={cn(
         "group/sidebar sticky top-0 flex h-dvh w-(--sidebar-width) shrink-0 flex-col self-start",
         // `glass` swaps the recessed box for an Opaline liquid-glass surface
-        // (components/ui/opaline): the provider's frosted settings render
-        // behind the nav, and the entries keep their own contrast.
-        glass ? "relative border-r border-line" : "border-r border-line bg-sunk/90 backdrop-blur-sm",
+        // (components/ui/opaline). `sticky` above already positions the
+        // panel, so no `relative` is added here: twMerge would drop `sticky`
+        // and the sidebar would scroll away on long pages.
+        glass ? "border-r border-line" : "border-r border-line bg-sunk/90 backdrop-blur-sm",
         "overflow-hidden transition-[width] duration-200 ease-out",
         "data-[collapsible=icon]:w-(--sidebar-width-icon)",
         className,
       )}
       {...props}
     >
-      {glass && <LiquidGlass className="absolute inset-0 rounded-none" />}
-      {children}
+      {/* The content sits inside the glass, not beside it: a sibling glass
+          layer covers the whole panel and swallows clicks meant for the
+          header's search and collapse buttons. Its own layers are
+          pointer-events-none, so entries inside stay interactive. */}
+      {glass ? (
+        <LiquidGlass className="flex min-h-0 w-full flex-1 flex-col">{children}</LiquidGlass>
+      ) : (
+        children
+      )}
     </nav>
   );
 }
