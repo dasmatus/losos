@@ -887,11 +887,23 @@ in
         # companion, the terminal or a computer's backups) that lososd
         # asks LosOS Login about itself, so it skips this question and the
         # box stays reachable with the spare key when Authelia is down.
+        #
+        # Only a bearer that is *shaped* like one of those credentials
+        # skips it: the spare key is 64 hex characters
+        # (nix/tests/admin-ui.nix), a joined computer's token is
+        # `losos_dir_<id>_<secret>` with both parts hex
+        # (backend/src/directory.rs), a LosOS Login token starts with
+        # `authelia_at_` (backend/src/companion.rs). Anything else — a
+        # typo, garbage, a header an attacker attaches to probe lososd —
+        # gets the ordinary Authelia question, which refuses it, instead
+        # of an automatic pass to lososd: lososd stays the judge of the
+        # tokens that can actually be one, and no request reaches it
+        # carrying a credential shape neither side knows.
         "= /internal/losos-authz" = {
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
-            if ($http_authorization ~* "^bearer ") {
+            if ($http_authorization ~* "^bearer (authelia_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
               return 200;
             }
             # Authelia down (starting, restarting) is "not signed in", not a
@@ -904,12 +916,16 @@ in
         "@losos-authz-down".extraConfig = "return 401;";
         # The same question for the pages without JavaScript, whose spare
         # key is a cookie (modules/containers.nix turns it into the Bearer
-        # header). A 401 there is their own sign-in page.
+        # header). The skip is on the spare key's own shape — the store
+        # makes it 64 hex characters (nix/tests/admin-ui.nix, an adopted
+        # older tokenFile is the same) — so an arbitrary cookie value gets
+        # the ordinary Authelia question instead of a pass to lososd. A 401
+        # there is their own sign-in page.
         "= /internal/losos-basic-authz" = {
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
-            if ($cookie_losos_spare) {
+            if ($cookie_losos_spare ~* "^[0-9a-f]{64}$") {
               return 200;
             }
             proxy_intercept_errors on;
