@@ -12,10 +12,15 @@
     { "method": "DELETE", "path": "/api/anchor/sessions/{id}/turns/{turnId}" }
   ],
   "http": ["${LOSOS_ASSISTANT_URL:-http://127.0.0.1:11434}"],
+  "files": [
+    { "path": "${LOSOS_STATE_DIR:-/var/lib/losos}/anchor", "access": "rw" }
+  ],
+  "locks": ["anchor"],
   "limits": { "memoryMiB": 32, "timeoutSecs": 10, "jobSecs": 1800, "jobs": 1 },
   "config": {
     "url": "${LOSOS_ASSISTANT_URL:-}",
     "model": "${LOSOS_ASSISTANT_MODEL:-gemma3:4b}",
-    "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}"
+    "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}",
+    "state": "${LOSOS_STATE_DIR:-/var/lib/losos}/anchor"
   }
 }

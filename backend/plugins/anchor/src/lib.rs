@@ -12,29 +12,46 @@
 //! the box, and one model run at a time (the manifest's `jobs: 1`) so the
 //! worst box LosOS runs on is not slowed twice over.
 //!
+//! Saved chat data (the roster, sessions, messages) lives in files under
+//! the manifest's state directory, not in the cache, so a restart or a
+//! full cache does not silently delete conversations. The cache keeps only
+//! what is temporary: a turn's progress and the stop flag, an hour or so.
+//! Every read-modify-write of the store holds the manifest's `anchor` lock,
+//! so two requests or a request and a finishing turn cannot lose each
+//! other's writes.
+//!
 //! A turn is a job: `POST .../messages` answers at once with a turn id,
 //! the job runs the loop, and the page polls
-//! `GET .../turns/{turnId}`. Messages from both sides are kept for the
-//! session's life; the turn itself is kept an hour for the page to read.
+//! `GET .../turns/{turnId}`.
 
 pub mod model;
 
-use losos_plugin::{cache, clock, config, http, jobs, random, Caller, Plugin, Request, Response};
+use losos_plugin::{
+    cache, clock, config, fs, http, jobs, lock, random, Caller, Plugin, Request, Response,
+};
 use model::{Agent, Kept, Message, Session, Turn};
 use serde_json::{json, Value};
 
-/// How long agents, sessions and messages stay on the box.
-const KEEP_SECS: u32 = 30 * 24 * 3600;
 /// How long a finished turn is kept for the page to read.
 const TURN_SECS: u32 = 3600;
 /// How many messages one session keeps.
 const MAX_SESSION_MESSAGES: usize = 200;
+/// The shared roster's size.
+const MAX_AGENTS: usize = 16;
+/// Sessions one person keeps: a flood must not fill the box's disk or the
+/// shared cache out from under everyone else.
+const MAX_SESSIONS: usize = 16;
+/// The whole turn's budget, under the manifest's `jobSecs` (1800 s) so the
+/// turn saves a terminal state before the host's hard deadline kills it.
+const TURN_BUDGET_MS: u64 = 1_700_000;
+/// The lock every store read-modify-write holds.
+const STORE_LOCK: &str = "anchor";
 
 fn base_url() -> Option<String> {
     let url = config::get_or("url", "");
     let url = url.trim().trim_end_matches('/');
     // Loopback only: the session is the person's.
-    (url.starts_with("http://127.") || url.starts_with("http://localhost")).then(|| url.to_string())
+    model::loopback_url(url).then(|| url.to_string())
 }
 
 fn model_name() -> String {
@@ -62,74 +79,122 @@ fn new_id() -> String {
     random::hex(12)
 }
 
-// ── The cache's shapes ───────────────────────────────────────────────────
+// ── The store's files ───────────────────────────────────────────────────
 
-fn agents_key() -> String {
-    "anchor/agents".into()
+/// Where saved chat data lives: the manifest's state directory.
+fn state_dir() -> String {
+    config::get_or("state", "/var/lib/losos/anchor")
+        .trim()
+        .trim_end_matches('/')
+        .to_string()
 }
 
-fn session_key(id: &str) -> String {
-    format!("anchor/sessions/{id}")
+fn path(name: &str) -> String {
+    fs::join(&state_dir(), name)
 }
 
-fn messages_key(id: &str) -> String {
-    format!("anchor/sessions/{id}/messages")
+/// A person's name as a file name: its bytes in hex, so any name is safe.
+fn owner_file(who: &str) -> String {
+    who.bytes().map(|b| format!("{b:02x}")).collect()
 }
 
-fn index_key(owner: &str) -> String {
-    format!("anchor/index/{}", owner.replace('/', "_"))
+fn session_file(id: &str) -> String {
+    format!("session-{id}.json")
 }
 
-fn turn_key(id: &str) -> String {
-    format!("anchor/turns/{id}")
+fn messages_file(id: &str) -> String {
+    format!("messages-{id}.json")
 }
 
-fn stop_key(id: &str) -> String {
-    format!("anchor/stop/{id}")
+fn index_file(who: &str) -> String {
+    format!("index-{}.json", owner_file(who))
 }
 
-fn agents() -> Vec<Agent> {
-    cache::get_json::<Vec<Agent>>(&agents_key()).unwrap_or_default()
+fn read_json<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
+    let bytes = fs::read_optional(&path(name)).ok().flatten()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
-fn save_agents(list: &[Agent]) {
-    cache::set_json(&agents_key(), &list.to_vec(), KEEP_SECS);
+/// Write one store file atomically; the state directory is made on first
+/// use, since the manifest grants the directory but not its existence.
+fn write_json<T: serde::Serialize>(name: &str, value: &T) -> Result<(), String> {
+    let dir = state_dir();
+    match fs::exists(&dir) {
+        Ok(true) => {}
+        Ok(false) => fs::create_dir(&dir, Some(0o700))
+            .map_err(|e| format!("the anchor store cannot be made: {e}"))?,
+        Err(e) => return Err(format!("the anchor store cannot be read: {e}")),
+    }
+    let bytes = serde_json::to_vec(value).map_err(|e| format!("a saved chat: {e}"))?;
+    fs::write(&path(name), &bytes, fs::WriteOptions::secret())
+        .map_err(|e| format!("the anchor store cannot be written: {e}"))
 }
 
-fn read_session(id: &str) -> Option<Session> {
+/// Run one store read-modify-write under the shared lock.
+fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    lock::with(STORE_LOCK, f).map_err(|e| format!("the anchor store is busy: {e}"))?
+}
+
+fn busy(why: &str) -> Response {
+    Response::error(503, why)
+}
+
+// ── The store's shapes ─────────────────────────────────────────────────
+
+/// An agent and whose profile it is: only its owner may rewrite it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct OwnedAgent {
+    owner: String,
+    #[serde(flatten)]
+    agent: Agent,
+}
+
+fn agents() -> Vec<OwnedAgent> {
+    read_json("agents.json").unwrap_or_default()
+}
+
+fn agent_of(slug: &str) -> Option<OwnedAgent> {
+    agents().into_iter().find(|a| a.agent.slug == slug)
+}
+
+fn read_session(id: &str) -> Option<OwnedSession> {
     if !model::valid_id(id) {
         return None;
     }
-    cache::get_json::<Session>(&session_key(id))
+    read_json(&session_file(id))
 }
 
 fn read_messages(id: &str) -> Vec<Message> {
-    cache::get_json::<Vec<Message>>(&messages_key(id)).unwrap_or_default()
+    if !model::valid_id(id) {
+        return Vec::new();
+    }
+    read_json(&messages_file(id)).unwrap_or_default()
 }
 
-fn append_message(session_id: &str, message: &Message) {
-    let mut list = read_messages(session_id);
-    list.push(message.clone());
-    let start = list.len().saturating_sub(MAX_SESSION_MESSAGES);
-    cache::set_json(
-        &messages_key(session_id),
-        &list[start..].to_vec(),
-        KEEP_SECS,
-    );
+fn write_messages(id: &str, list: &[Message]) -> Result<(), String> {
+    write_json(&messages_file(id), &list.to_vec())
+}
+
+/// Append one message, capped, under the store lock.
+fn append_message(session_id: &str, message: &Message) -> Result<(), String> {
+    guarded(|| {
+        let mut list = read_messages(session_id);
+        list.push(message.clone());
+        let start = list.len().saturating_sub(MAX_SESSION_MESSAGES);
+        write_messages(session_id, &list[start..])
+    })
+}
+
+fn index_of(who: &str) -> Vec<String> {
+    read_json(&index_file(who)).unwrap_or_default()
 }
 
 fn sessions_of(who: &str) -> Vec<Session> {
-    let ids = cache::get_json::<Vec<String>>(&index_key(who)).unwrap_or_default();
-    ids.iter().filter_map(|id| read_session(id)).collect()
-}
-
-fn remember_session(who: &str, session: &Session) {
-    let key = index_key(who);
-    let mut ids = cache::get_json::<Vec<String>>(&key).unwrap_or_default();
-    if !ids.contains(&session.id) {
-        ids.push(session.id.clone());
-    }
-    cache::set_json(&key, &ids, KEEP_SECS);
+    index_of(who)
+        .iter()
+        .filter_map(|id| read_session(id))
+        .map(|owned| owned.session)
+        .collect()
 }
 
 fn turn(req: &Request) -> Result<Kept, Response> {
@@ -139,7 +204,7 @@ fn turn(req: &Request) -> Result<Kept, Response> {
     if !model::valid_id(turn_id) {
         return Err(Response::error(404, "no such turn"));
     }
-    let Some(session) = read_owned(session_id) else {
+    let Some(session) = read_session(session_id) else {
         return Err(Response::error(404, "no such session"));
     };
     if session.owner != who {
@@ -151,33 +216,57 @@ fn turn(req: &Request) -> Result<Kept, Response> {
     }
 }
 
-fn agent_of(slug: &str) -> Option<Agent> {
-    agents().into_iter().find(|a| a.slug == slug)
+fn turn_key(id: &str) -> String {
+    format!("anchor/turns/{id}")
+}
+
+fn stop_key(id: &str) -> String {
+    format!("anchor/stop/{id}")
+}
+
+fn stopped(turn_id: &str) -> bool {
+    cache::get(&stop_key(turn_id)).is_some()
 }
 
 // ── The routes ───────────────────────────────────────────────────────────
 
 fn list_agents() -> Response {
-    Response::ok(&json!({ "agents": agents() }))
+    let list: Vec<Agent> = agents().into_iter().map(|a| a.agent).collect();
+    Response::ok(&json!({ "agents": list }))
 }
 
 fn put_agent(req: &Request) -> Response {
-    if owner(&req.caller).is_none() {
+    let Some(who) = owner(&req.caller) else {
         return Response::error(403, "sign in first");
-    }
+    };
     let agent = match model::parse_agent(&req.json_value()) {
         Ok(a) => a,
         Err(model::Invalid(why)) => return Response::error(400, &why),
     };
-    let mut list = agents();
-    list.retain(|a| a.slug != agent.slug);
-    list.push(agent);
-    if list.len() > 16 {
-        return Response::error(400, "a roster is at most 16 agents");
+    match lock::with(STORE_LOCK, || {
+        let mut list = agents();
+        if let Some(existing) = list.iter().find(|a| a.agent.slug == agent.slug) {
+            if existing.owner != who {
+                return Response::error(403, "that agent belongs to someone else");
+            }
+        }
+        list.retain(|a| a.agent.slug != agent.slug);
+        list.push(OwnedAgent {
+            owner: who.clone(),
+            agent,
+        });
+        if list.len() > MAX_AGENTS {
+            return Response::error(400, "a roster is at most 16 agents");
+        }
+        list.sort_by(|a, b| a.agent.slug.cmp(&b.agent.slug));
+        match write_json("agents.json", &list) {
+            Ok(()) => Response::ok(&json!({ "ok": true })),
+            Err(why) => busy(&why),
+        }
+    }) {
+        Ok(r) => r,
+        Err(e) => busy(&format!("the anchor store is busy: {e}")),
     }
-    list.sort_by(|a, b| a.slug.cmp(&b.slug));
-    save_agents(&list);
-    Response::ok(&json!({ "ok": true }))
 }
 
 fn list_sessions(req: &Request) -> Response {
@@ -189,37 +278,7 @@ fn list_sessions(req: &Request) -> Response {
     Response::ok(&json!({ "sessions": list }))
 }
 
-fn open_session(req: &Request) -> Response {
-    let Some(who) = owner(&req.caller) else {
-        return Response::error(403, "sign in first");
-    };
-    let known = agents();
-    let mut session = match model::parse_session(&req.json_value(), &known) {
-        Ok(s) => s,
-        Err(model::Invalid(why)) => return Response::error(400, &why),
-    };
-    session.id = new_id();
-    session.created = clock::monotonic_ms() / 1000;
-    let mut owned = OwnedSession {
-        owner: who.clone(),
-        session: session.clone(),
-    };
-    cache::set_json(&session_key(&session.id), &owned, KEEP_SECS);
-    cache::set_json(
-        &messages_key(&session.id),
-        &Vec::<Message>::new(),
-        KEEP_SECS,
-    );
-    remember_session(&who, &session);
-    // The owner rides in the cache but never to the page.
-    owned.owner = String::new();
-    Response::json(
-        201,
-        &serde_json::to_value(&owned.session).unwrap_or_default(),
-    )
-}
-
-/// The session as it sits in the cache: the page's fields plus the owner.
+/// The session as it sits in the store: the page's fields plus the owner.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct OwnedSession {
     owner: String,
@@ -227,8 +286,41 @@ struct OwnedSession {
     session: Session,
 }
 
-fn read_owned(id: &str) -> Option<OwnedSession> {
-    cache::get_json::<OwnedSession>(&session_key(id))
+fn open_session(req: &Request) -> Response {
+    let Some(who) = owner(&req.caller) else {
+        return Response::error(403, "sign in first");
+    };
+    let known: Vec<Agent> = agents().into_iter().map(|a| a.agent).collect();
+    let mut session = match model::parse_session(&req.json_value(), &known) {
+        Ok(s) => s,
+        Err(model::Invalid(why)) => return Response::error(400, &why),
+    };
+    session.id = new_id();
+    session.created = clock::now();
+    let owned = OwnedSession {
+        owner: who.clone(),
+        session: session.clone(),
+    };
+    match lock::with(STORE_LOCK, || {
+        let mut ids = index_of(&who);
+        if ids.len() >= MAX_SESSIONS {
+            return Response::error(400, "a person keeps at most 16 anchor sessions");
+        }
+        if let Err(why) = write_json(&session_file(&session.id), &owned) {
+            return busy(&why);
+        }
+        if let Err(why) = write_messages(&session.id, &[]) {
+            return busy(&why);
+        }
+        ids.push(session.id.clone());
+        match write_json(&index_file(&who), &ids) {
+            Ok(()) => Response::json(201, &serde_json::to_value(&session).unwrap_or_default()),
+            Err(why) => busy(&why),
+        }
+    }) {
+        Ok(r) => r,
+        Err(e) => busy(&format!("the anchor store is busy: {e}")),
+    }
 }
 
 fn show_session(req: &Request) -> Response {
@@ -236,7 +328,7 @@ fn show_session(req: &Request) -> Response {
         return Response::error(403, "sign in first");
     };
     let id = req.param("id").unwrap_or("");
-    let Some(owned) = read_owned(id) else {
+    let Some(owned) = read_session(id) else {
         return Response::error(404, "no such session");
     };
     if owned.owner != who {
@@ -248,6 +340,15 @@ fn show_session(req: &Request) -> Response {
     }))
 }
 
+/// Drop the message a refused turn saved, so a retry does not double it.
+fn remove_message(session_id: &str, message_id: &str) -> Result<(), String> {
+    guarded(|| {
+        let mut list = read_messages(session_id);
+        list.retain(|m| m.id != message_id);
+        write_messages(session_id, &list)
+    })
+}
+
 fn post_message(req: &Request) -> Response {
     let Some(who) = owner(&req.caller) else {
         return Response::error(403, "sign in first");
@@ -256,7 +357,7 @@ fn post_message(req: &Request) -> Response {
         return Response::error(404, "this box runs no language model");
     }
     let id = req.param("id").unwrap_or("");
-    let Some(owned) = read_owned(id) else {
+    let Some(owned) = read_session(id) else {
         return Response::error(404, "no such session");
     };
     if owned.owner != who {
@@ -278,32 +379,44 @@ fn post_message(req: &Request) -> Response {
         kind: "person".into(),
         author: who.clone(),
         text,
-        at: clock::monotonic_ms() / 1000,
+        at: clock::now(),
     };
-    append_message(id, &message);
     let turn_id = new_id();
     let kept = Kept {
         owner: who,
         turn: Turn {
             id: turn_id.clone(),
             session: id.to_string(),
-            agent: agent.slug.clone(),
+            agent: agent.agent.slug.clone(),
             state: "queued".into(),
             reply: String::new(),
             tool: None,
             error: None,
         },
     };
+    if let Err(why) = guarded(|| append_message_locked(id, &message)) {
+        return busy(&why);
+    }
     cache::set_json(&turn_key(&turn_id), &kept, TURN_SECS);
     let input = serde_json::to_vec(&json!({ "turn": turn_id })).unwrap_or_default();
     if let Err(e) = jobs::spawn("turn", &input) {
         losos_plugin::log::info(&format!("a turn waits: {e}"));
+        // The job never ran: undo the message and the turn it would answer.
+        cache::remove(&turn_key(&turn_id));
+        let _ = remove_message(id, &message.id);
         return Response::json(
             429,
             &json!({ "error": "the box's AI is answering another turn", "busy": true }),
         );
     }
     Response::json(202, &serde_json::to_value(&kept.turn).unwrap_or_default())
+}
+
+fn append_message_locked(session_id: &str, message: &Message) -> Result<(), String> {
+    let mut list = read_messages(session_id);
+    list.push(message.clone());
+    let start = list.len().saturating_sub(MAX_SESSION_MESSAGES);
+    write_messages(session_id, &list[start..])
 }
 
 fn show_turn(req: &Request) -> Response {
@@ -328,31 +441,66 @@ fn stop_turn(req: &Request) -> Response {
 
 // ── The turn's loop ──────────────────────────────────────────────────────
 
-/// One round of the model's answer, asked again after a tool.
-fn ask_model(messages: &[Value]) -> Result<String, String> {
+/// One round of the model's answer, asked again after a tool, inside the
+/// turn's one deadline: three rounds of the full job timeout would
+/// overrun the host's hard limit and leave the page polling forever.
+/// The answer is read as it arrives, so a Stop ends the call instead of
+/// waiting for the model and holding the box's one job slot.
+fn ask_model(messages: &[Value], deadline: u64, turn_id: &str) -> Result<String, String> {
     let url = base_url().ok_or("this box runs no language model")?;
+    let left = deadline.saturating_sub(clock::monotonic_ms());
+    if left < 10_000 {
+        return Err("the turn ran out of time".into());
+    }
     let answer = http::Request::post(&format!("{url}/api/chat"))
         .json(&model::chat_body(&model_name(), context(), messages))
-        // The whole job but ten seconds: the first token can be minutes
-        // away on two old cores reading the history.
-        .timeout_ms(1_790_000)
-        .fetch(1024 * 1024)
+        // The rest of the turn's budget, less a margin to save the failure.
+        .timeout_ms(left.saturating_sub(5_000).min(u32::MAX as u64) as u32)
+        .send()
         .map_err(|e| format!("the model did not answer: {e}"))?;
-    if !answer.is_success() {
+    if !(200..300).contains(&answer.status) {
         return Err(format!("the model answered {}", answer.status));
     }
-    let v = answer
-        .json::<Value>()
-        .ok_or_else(|| "the model's answer was not JSON".to_string())?;
+    let mut body = Vec::new();
+    loop {
+        if stopped(turn_id) {
+            // Dropping the streamed body ends the request: the person's Stop
+            // must not wait for a slow model or keep the job slot.
+            return Err("the turn was stopped".into());
+        }
+        match answer
+            .read(64 * 1024)
+            .map_err(|e| format!("the model did not answer: {e}"))?
+        {
+            Some(chunk) => {
+                body.extend_from_slice(&chunk);
+                if body.len() > 1024 * 1024 {
+                    return Err("the model's answer was too long".into());
+                }
+            }
+            None => break,
+        }
+    }
+    let v = serde_json::from_slice::<Value>(&body)
+        .map_err(|_| "the model's answer was not JSON".to_string())?;
     model::answer_of(&v).ok_or_else(|| "the model's answer had no text".into())
 }
 
 /// A tool the turn used, run on the box: the time, the roster, or one
-/// message to another session the agent belongs to.
-fn run_tool(agent: &Agent, name: &str, args: &Value, here: &str) -> Result<String, String> {
+/// message to another session of the same person's the agent belongs to.
+fn run_tool(
+    agent: &Agent,
+    owner: &str,
+    name: &str,
+    args: &Value,
+    here: &str,
+) -> Result<String, String> {
     match name {
         "now" => Ok(iso_now()),
-        "list_agents" => Ok(serde_json::to_string(&agents()).unwrap_or_default()),
+        "list_agents" => {
+            let list: Vec<Agent> = agents().into_iter().map(|a| a.agent).collect();
+            Ok(serde_json::to_string(&list).unwrap_or_default())
+        }
         "send_message" => {
             let target = args["session"].as_str().unwrap_or("").trim().to_string();
             let text = model::clean(args["text"].as_str().unwrap_or(""));
@@ -362,9 +510,14 @@ fn run_tool(agent: &Agent, name: &str, args: &Value, here: &str) -> Result<Strin
             if target == here {
                 return Err("send_message sends to another session".into());
             }
-            let Some(other) = read_owned(&target) else {
+            let Some(other) = read_session(&target) else {
                 return Err("no such session".into());
             };
+            // The agent's slug is shared, so membership says nothing about
+            // whose session this is; only the turn's owner may write here.
+            if other.owner != owner {
+                return Err("no such session".into());
+            }
             if !other.session.members.contains(&agent.slug) {
                 return Err("the agent is not a member of that session".into());
             }
@@ -378,9 +531,9 @@ fn run_tool(agent: &Agent, name: &str, args: &Value, here: &str) -> Result<Strin
                     kind: "agent".into(),
                     author: agent.display.clone(),
                     text,
-                    at: clock::monotonic_ms() / 1000,
+                    at: clock::now(),
                 },
-            );
+            )?;
             Ok("sent".into())
         }
         _ => Err("no such tool".into()),
@@ -388,10 +541,10 @@ fn run_tool(agent: &Agent, name: &str, args: &Value, here: &str) -> Result<Strin
 }
 
 /// The box's time, as far as the plugin sees it: seconds since the epoch,
-/// so the model never invents a date.
+/// so the model never invents a date. The monotonic clock is uptime, not
+/// the time of day.
 fn iso_now() -> String {
-    let secs = clock::monotonic_ms() / 1000;
-    format!("unix {secs}")
+    format!("unix {}", clock::now())
 }
 
 pub struct AnchorPlugin;
@@ -427,12 +580,18 @@ impl Plugin for AnchorPlugin {
         match run_turn(&mut kept) {
             Ok(()) => {}
             Err(why) => {
-                losos_plugin::log::warn(&format!("a turn failed: {why}"));
-                kept.turn.state = "failed".into();
-                kept.turn.error = Some(why);
+                if stopped(&turn_id) {
+                    // A stopped turn is not a failure; the stop flag wins.
+                    kept.turn.state = "stopped".into();
+                    kept.turn.error = None;
+                } else {
+                    losos_plugin::log::warn(&format!("a turn failed: {why}"));
+                    kept.turn.state = "failed".into();
+                    kept.turn.error = Some(why);
+                }
             }
         }
-        if cache::get(&stop_key(&turn_id)).is_some() {
+        if stopped(&turn_id) {
             kept.turn.state = "stopped".into();
         }
         cache::set_json(&turn_key(&turn_id), &kept, TURN_SECS);
@@ -443,20 +602,26 @@ impl Plugin for AnchorPlugin {
 /// and the last words land in the session as the agent's message.
 fn run_turn(kept: &mut Kept) -> Result<(), String> {
     let (session_id, slug) = (kept.turn.session.clone(), kept.turn.agent.clone());
-    let agent = agent_of(&slug).ok_or("the agent left the roster")?;
+    let agent = agent_of(&slug).ok_or("the agent left the roster")?.agent;
     kept.turn.state = "running".into();
     cache::set_json(&turn_key(&kept.turn.id), kept, TURN_SECS);
+    let deadline = clock::monotonic_ms().saturating_add(TURN_BUDGET_MS);
     let mut messages = model::build_messages(&agent, &read_messages(&session_id));
     for _ in 0..model::MAX_TOOL_ROUNDS {
-        if cache::get(&stop_key(&kept.turn.id)).is_some() {
+        if stopped(&kept.turn.id) {
             return Ok(());
         }
-        let reply = ask_model(&messages)?;
+        let reply = ask_model(&messages, deadline, &kept.turn.id)?;
+        // Stop during the model call: the answer must not use a tool or
+        // land in the chat after the person pressed Stop.
+        if stopped(&kept.turn.id) {
+            return Ok(());
+        }
         match model::parse_tool(&reply) {
             Some((name, args)) => {
                 kept.turn.tool = Some(name.clone());
                 cache::set_json(&turn_key(&kept.turn.id), kept, TURN_SECS);
-                let result = run_tool(&agent, &name, &args, &session_id)?;
+                let result = run_tool(&agent, &kept.owner, &name, &args, &session_id)?;
                 messages.push(json!({ "role": "assistant", "content": reply }));
                 messages.push(json!({
                     "role": "tool",
@@ -474,9 +639,9 @@ fn run_turn(kept: &mut Kept) -> Result<(), String> {
                         kind: "agent".into(),
                         author: agent.display.clone(),
                         text: kept.turn.reply.clone(),
-                        at: clock::monotonic_ms() / 1000,
+                        at: clock::now(),
                     },
-                );
+                )?;
                 return Ok(());
             }
         }
