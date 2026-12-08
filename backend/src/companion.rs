@@ -225,11 +225,11 @@ fn make_room(kept: &mut HashMap<[u8; 32], (Grant, Instant)>, now: Instant) {
     if kept.len() >= MAX_KEPT {
         kept.retain(|_, (_, until)| *until > now);
         if kept.len() >= MAX_KEPT {
-            if let Some(soonest) = kept
+            let soonest = kept
                 .iter()
-                .min_by_key(|(_, (_, until)): &(_, &(Grant, Instant))| *until)
-                .map(|(k, _)| *k)
-            {
+                .min_by_key(|(_, (_, until))| *until)
+                .map(|(key, _)| *key);
+            if let Some(soonest) = soonest {
                 kept.remove(&soonest);
             }
         }

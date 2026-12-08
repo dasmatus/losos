@@ -102,6 +102,9 @@ impl PgStore {
         };
         // Named rather than `ClientConfig::builder()`: that picks the one
         // enabled crypto provider and panics if the tree ever enables two.
+        // rustls 0.23.48 deprecates ring's provider for lacking post-quantum
+        // key exchange; ring is the provider this crate links on purpose.
+        #[allow(deprecated)]
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
         ))

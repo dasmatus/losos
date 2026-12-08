@@ -137,6 +137,9 @@ pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Inc
         .next()
         .with_context(|| format!("{} has no address", edge.addr))?;
 
+    // rustls 0.23.48 deprecates ring's provider for lacking post-quantum
+    // key exchange; ring is the provider this crate links on purpose.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])?

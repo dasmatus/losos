@@ -255,6 +255,9 @@ fn transport(incoming_bidi: u32) -> quinn::TransportConfig {
 }
 
 fn server_config(id: &Identity) -> Result<quinn::ServerConfig> {
+    // rustls 0.23.48 deprecates ring's provider for lacking post-quantum
+    // key exchange; ring is the provider this crate links on purpose.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -277,6 +280,9 @@ fn server_config(id: &Identity) -> Result<quinn::ServerConfig> {
 /// The client's TLS: TLS 1.3, the tunnel's ALPN, and the pinned
 /// certificate. Both transports use it.
 fn pinned_tls(pin: [u8; 32]) -> Result<rustls::ClientConfig> {
+    // rustls 0.23.48 deprecates ring's provider for lacking post-quantum
+    // key exchange; ring is the provider this crate links on purpose.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -569,6 +575,9 @@ impl AsyncWrite for H2Io {
 }
 
 fn tls_server(id: &Identity) -> Result<TlsAcceptor> {
+    // rustls 0.23.48 deprecates ring's provider for lacking post-quantum
+    // key exchange; ring is the provider this crate links on purpose.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])

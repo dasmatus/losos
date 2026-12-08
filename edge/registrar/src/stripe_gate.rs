@@ -1326,7 +1326,9 @@ async fn announce_mode(opts: &GateOpts) -> miette::Result<()> {
             return Ok(());
         }
         Ok(true) => {}
-        Err(e) => miette::bail!("read {}: {e}", opts.stripe_key_file),
+        Err(e) => {
+            miette::bail!("read {}: {e}", opts.stripe_key_file);
+        }
     }
     match stripe_key(opts).await {
         Ok((_, StripeMode::Test)) => tracing::warn!(
@@ -1337,11 +1339,13 @@ async fn announce_mode(opts: &GateOpts) -> miette::Result<()> {
             target: Action::Market.target(),
             "stripe gate in LIVE mode: checkouts charge real cards",
         ),
-        Err(_) => miette::bail!(
-            "{} does not hold a Stripe secret key whose mode can be read \
-             (sk_test_, sk_live_, rk_test_ or rk_live_); refusing to start",
-            opts.stripe_key_file
-        ),
+        Err(_) => {
+            miette::bail!(
+                "{} does not hold a Stripe secret key whose mode can be read \
+                 (sk_test_, sk_live_, rk_test_ or rk_live_); refusing to start",
+                opts.stripe_key_file
+            );
+        }
     }
     Ok(())
 }
