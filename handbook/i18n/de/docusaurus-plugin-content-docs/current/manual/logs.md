@@ -15,6 +15,8 @@ Browser. Niemand muss sich an der Box selbst anmelden.
 Nur ein Administrator oder wer den Ersatzschlüssel hat, kann den Bereich
 öffnen. Die Zeilen verraten viel über alle, die die Box nutzen.
 
+![Einstellungen, Protokolle: die Filterzeile mit Dienst, Schweregrad, Seit und Enthält, die Knöpfe Anzeigen und Mitlesen sowie Herunterladen, dann die Zeilen des Steuerdienstes vom 8. Oktober 2026, jede mit Uhrzeit, einem Schweregrad-Zeichen (Info, Warnung oder Fehler), dem Dienst und der Meldung. Eine Warnzeile zeigt bereits ein Passwort als [hidden].](@site/docs/img/settings-logs-de.png)
+
 ## Die Zeilen lesen
 
 Der Bereich öffnet mit den Zeilen des Steuerdienstes seit dem letzten Start

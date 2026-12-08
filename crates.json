@@ -94,6 +94,12 @@
       "fmt": true,
       "test": true,
       "why": "losos, the terminal client (admin-ui/tui/README.md). Its suite runs a mock box and edge over TLS and, where util-linux `script` exists, the built binary in a pseudo-terminal."
+    },
+    {
+      "path": "admin-ui/app/src-tauri",
+      "fmt": false,
+      "test": false,
+      "why": "The LosOS app's Tauri 2 shell over losos::app (admin-ui/tui). It links WebKitGTK, which the devenv and the clippy lane do not carry, so .github/workflows/native-app.yml formats, lints, tests and builds it on runners that do."
     }
   ]
 }

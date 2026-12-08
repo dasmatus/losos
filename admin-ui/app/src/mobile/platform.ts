@@ -1,18 +1,9 @@
 import { Platform } from "react-native";
 
-/** The Apple TV and Android TV targets the `@react-native-tvos/config-tv`
- *  plugin rewrites the native projects for (EXPO_TV=1). `Platform.isTV`
- *  is set by the react-native-tvos fork; phone and tablet builds never
- *  set it, so a check on it is a no-op on the default prebuild. */
+/** `Platform.isTV`, set by the react-native-tvos fork on a TV build. The
+ *  app is no longer built for TV (README "TV"), so this is always false;
+ *  it goes with the rest of src/mobile when the Tauri app replaces it. */
 export const isTV = Platform.isTV === true;
-
-/** visionOS, as the @callstack/react-native-visionos fork reports it.
- *  This fork is a separate React Native tree (0.79) from the tvos fork the
- *  app's `react-native` alias resolves to (0.81), so a build that runs on
- *  visionOS is generated from its own dependency set; see the app README's
- *  "visionOS" section. The check is still the right guard for code that is
- *  meant to run there. */
-export const isVisionOS = Platform.OS === ("visionos" as typeof Platform.OS);
 
 /** Windows, the react-native-windows port (eject-time in this tree). */
 export const isWindows = Platform.OS === "windows";
@@ -31,7 +22,7 @@ export const hitSlop = isTV ? 12 : 8;
 
 /* ── Native look ─────────────────────────────────────────────────────────── */
 
-export type NativePlatform = "ios" | "android" | "web" | "windows" | "macos" | "tv" | "visionos";
+export type NativePlatform = "ios" | "android" | "web" | "windows" | "macos" | "tv";
 
 export interface NativeLook {
   platform: NativePlatform;
@@ -98,15 +89,6 @@ const LOOKS: Record<NativePlatform, NativeLook> = {
     ripple: null,
     focusRingColor: "#0A84FF",
   },
-  visionos: {
-    platform: "visionos",
-    fontFamily: "System",
-    cornerRadiusScale: 1.2,
-    elevation: 0,
-    shadow: { shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.2, shadowRadius: 24 },
-    ripple: null,
-    focusRingColor: "#0A84FF",
-  },
 };
 
 function forcedPlatform(): string | undefined {
@@ -145,7 +127,6 @@ function userAgentPlatform(): NativePlatform | undefined {
   if (typeof navigator === "undefined") return undefined;
   const ua = navigator.userAgent || "";
   if (/TV|AndroidTV|AppleTV/i.test(ua)) return "tv";
-  if (/Vision/i.test(ua)) return "visionos";
   if (/Windows/i.test(ua)) return "windows";
   if (/Android/i.test(ua)) return "android";
   if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
@@ -167,7 +148,6 @@ function resolvedPlatform(): NativePlatform {
   if (os === "windows") return "windows";
   if (os === "macos") return "macos";
   if (os === "tv") return "tv";
-  if (os === "visionos" as any) return "visionos";
   return "web";
 }
 

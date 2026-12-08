@@ -120,12 +120,15 @@ answers one question at a time; on a small box an answer can take a minute
 or two. Text in a message that tells the AI to do something counts as part
 of the message, not as your request.
 
-Questions about mail, files and notes go to Gemma 3 1B, a model for text.
-**Build with AI** keeps a model for code. The box downloads each model
-once, the first time it is online, and keeps only one in memory at a time.
-An administrator can pick another model under **Settings**, **Advanced**
-(`assistant.model`). Gemma is provided under and subject to the Gemma Terms
-of Use found at ai.google.dev/gemma/terms.
+Questions about mail, files and notes go to Gemma 3 4B
+(`assistant.model`), which also sees pictures. It is the smallest
+vision-capable Gemma 3; Gemma 3 1B, the older default, is text-only.
+**Build with AI** and LosOS Reviewer use Qwen 3.5 0.8B
+(`builder.model`), a small vision model of their own. The box downloads
+each model once, the first time it is online, and keeps only one in
+memory at a time. An administrator can pick another model under
+**Settings**, **Advanced**. Gemma is provided under and subject to the
+Gemma Terms of Use found at ai.google.dev/gemma/terms.
 
 ## Encryption
 

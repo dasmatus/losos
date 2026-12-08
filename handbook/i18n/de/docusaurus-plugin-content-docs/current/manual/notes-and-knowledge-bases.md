@@ -67,6 +67,8 @@ in Obsidian bearbeitest, als `.md`.
 
 ## Eine Notiz lesen \{#reading-a-note}
 
+![Notizen in LosOS Cloud mit der offenen Notiz Home: links die Liste der Notizen und Tags; in der Mitte die Eigenschaften der Notiz, ein Callout, eine Checkliste This week und eine Tabelle Beds; rechts Lokaler Graph, Verlinkt hierher, Verlinkt auf, Noch nicht geschrieben und Gliederung.](@site/docs/img/notes-open-de.png)
+
 Beide Arten von Markdown, die Leute schreiben, werden verstanden, in
 `.note`- wie in `.md`-Dateien:
 

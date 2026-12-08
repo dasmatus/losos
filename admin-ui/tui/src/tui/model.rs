@@ -100,6 +100,11 @@ pub struct InstallPlan {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
     Grow,
+    /// Add one blank disk; `confirm` is the name the owner typed back.
+    AddDisk {
+        path: String,
+        confirm: String,
+    },
     RemoveApp(String),
     InstallApp(InstallPlan),
     SyncConfig,
@@ -132,6 +137,8 @@ pub enum EditTarget {
     Setting(SettingKey),
     AppSearch,
     Secret(String),
+    /// The disk's name typed back, to erase and add the disk at this path.
+    AddDisk(String),
     /// The owner's password, to set up this computer for one of the two.
     Computer(crate::computer::Service),
 }

@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/progress";
 import { useT } from "@/lib/i18n-react";
+import { AddDiskDialog } from "./add-disk-dialog";
 import { CapacityMeter } from "./capacity-meter";
 import { formatBytes } from "./format";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
@@ -49,6 +50,7 @@ const STORAGE_BLOCKS: BlockMap<"settings.storage"> = {
 function Disk({ form, storage }: StoragePaneProps) {
   const t = useT();
   const [confirming, setConfirming] = React.useState(false);
+  const [adding, setAdding] = React.useState(false);
   const titleId = React.useId();
   const bodyId = React.useId();
 
@@ -91,9 +93,30 @@ function Disk({ form, storage }: StoragePaneProps) {
             </div>
           </Row>
 
+          <Row>
+            <RowText
+              title={t("panes.storage.addDisk.row.title")}
+              detail={t("panes.storage.addDisk.row.detail")}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={form.locked || storage.growing}
+              onClick={() => setAdding(true)}
+            >
+              {t("panes.storage.addDisk.button")}
+            </Button>
+          </Row>
         </Group>
         <GroupCaption>{t("panes.storage.diskCaption")}</GroupCaption>
       </PaneSection>
+
+      <AddDiskDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        busy={storage.growing}
+        onAdd={storage.addDisk}
+      />
 
       <Dialog
         open={confirming}

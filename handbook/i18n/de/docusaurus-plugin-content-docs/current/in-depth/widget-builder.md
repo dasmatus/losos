@@ -55,12 +55,14 @@ Bau weiter, und die Schritte sagen, dass die App nicht ausprobiert wurde.
 
 ## Es läuft auf der Box {#it-runs-on-the-box}
 
-Das Modell ist Qwen2.5-Coder 1.5B Instruct vom Qwen-Team bei Alibaba Cloud,
-bereitgestellt von [Ollama](https://ollama.com) auf der Box selbst. Was du
-eintippst, und das Widget oder die App, die du ändern lässt, verlassen die
-Box nie, und ein Bau kostet nichts.
+Das Modell ist Qwen 3.5 0.8B (`builder.model`) vom Qwen-Team bei Alibaba
+Cloud, bereitgestellt von [Ollama](https://ollama.com) auf der Box selbst.
+Es kann auch Bilder lesen. Es ist das kleinste Qwen-Modell mit Bildverständnis, das die Box
+ausführen kann, anstelle des älteren Qwen2.5-Coder 1.5B, der nur Text
+versteht. Was du eintippst, und das Widget oder die
+App, die du ändern lässt, verlassen die Box nie, und ein Bau kostet nichts.
 
-Die Box lädt das Modell, etwa 1 GB, einmal herunter, wenn sie nach der
+Die Box lädt das Modell, etwa 1,2 GB, einmal herunter, wenn sie nach der
 Installation zum ersten Mal online ist. Bis dahin sagt der Tab, dass das
 Modell noch geladen wird. Das Modell bleibt auf der verschlüsselten Platte,
 ein Neustart lädt es also nicht noch einmal.
@@ -76,10 +78,10 @@ Ein kleines Modell macht mehr Fehler, und dafür ist die Schleife da. Das
 meiste, was es falsch macht, fängt das Prüfen oder das Ausprobieren ab, und
 die nächste Runde korrigiert es.
 
-Auf einer Box mit 8 GiB Speicher oder mehr übrig schreibt ein größeres
-Qwen2.5-Coder schon beim ersten Mal bessere Apps. Setze in **Einstellungen,
-Erweitert** `losos.builder.model` auf `qwen2.5-coder:7b`. Es braucht beim
-Schreiben etwa 5 GiB und dauert ein Mehrfaches.
+Auf einer Box mit 8 GiB Speicher oder mehr übrig schreibt ein größerer
+Coder wie Qwen2.5-Coder schon beim ersten Mal bessere Apps. Setze in
+**Einstellungen, Erweitert** `losos.builder.model` auf `qwen2.5-coder:7b`.
+Es braucht beim Schreiben etwa 5 GiB und dauert ein Mehrfaches.
 
 ## Was dich erwartet {#what-to-expect}
 
@@ -112,10 +114,11 @@ mit KI aus ist.
 
 ## Bedingungen von Qwen {#qwens-terms}
 
-Qwen2.5-Coder 1.5B Instruct steht unter der
-[Apache License 2.0](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/blob/main/LICENSE).
+Qwen 3.5 0.8B steht unter der
+[Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 Der Tab nennt das Modell unter der Schaltfläche Bauen und verlinkt seine
-Lizenz und seine Seite.
+Lizenz und seine Seite. Ein Coder, den du stattdessen setzt, etwa
+Qwen2.5-Coder, behält seine eigenen Lizenz-Links.
 
 ## Gut zu wissen {#good-to-know}
 

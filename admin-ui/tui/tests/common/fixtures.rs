@@ -429,6 +429,17 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
             Some(text) if text.contains("losos.hostName") => (200, json!({ "job": "job-1" })),
             _ => (400, json!({ "error": "not overrides.nix" })),
         },
+        ("GET", "/api/storage/disks") => (
+            200,
+            json!({ "disks": [
+                { "path": "/dev/vdb", "name": "vdb", "sizeBytes": 500107862016_u64, "model": "Samsung SSD 870", "serial": "S1", "blank": true, "reason": null },
+                { "path": "/dev/vdc", "name": "vdc", "sizeBytes": 250059350016_u64, "model": "WD Blue", "serial": "S2", "blank": false, "reason": "It has a filesystem on it (ext4), so it is not blank." },
+            ] }),
+        ),
+        ("POST", "/api/storage/disks") => (
+            200,
+            json!({ "added": body["path"], "grow": { "grew": true, "beforeBytes": 466.0 * GIB, "afterBytes": 932.0 * GIB, "claimedBytes": 466.0 * GIB } }),
+        ),
         ("POST", "/api/grow") => (
             200,
             json!({ "grew": true, "beforeBytes": 466.0 * GIB, "afterBytes": 514.0 * GIB, "claimedBytes": 48.0 * GIB }),

@@ -24,6 +24,14 @@ pub struct FakeLosos {
     pub log: Vec<String>,
     pub job_counter: u32,
     pub spawned: bool,
+    /// What lsblk reports (`crate::add_disk`).
+    pub disks: Vec<crate::add_disk::Probe>,
+    /// What wipefs finds, by disk path.
+    pub disk_sigs: std::collections::HashMap<String, Vec<String>>,
+    /// The disks the system lives on.
+    pub system: crate::add_disk::System,
+    /// pvcreate/vgextend argv, in the order they ran.
+    pub add_disk_ran: Vec<Vec<String>>,
     /// Unallocated extents the fake volume group reports.
     pub vg_free_extents: u64,
     /// Size of the fake `/persist`, in bytes.
@@ -292,6 +300,10 @@ impl FakeLosos {
             log: Vec::new(),
             job_counter: 0,
             spawned: false,
+            disks: Vec::new(),
+            disk_sigs: std::collections::HashMap::new(),
+            system: crate::add_disk::System::default(),
+            add_disk_ran: Vec::new(),
             // 512 extents of the lvm2 default 4 MiB = 2 GiB of headroom, on a
             // 20 GiB filesystem. Both are arbitrary; what matters is that they
             // are non-zero so the happy path is the default.
@@ -818,6 +830,27 @@ impl Losos for FakeLosos {
             let claimed = self.vg_free_extents.saturating_mul(4 * 1024 * 1024);
             self.persist_bytes = self.persist_bytes.saturating_add(claimed);
             self.vg_free_extents = 0;
+        }
+        Ok(())
+    }
+
+    fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
+        Ok(self.disks.clone())
+    }
+
+    fn disk_signatures(&mut self, path: &str) -> anyhow::Result<Vec<String>> {
+        Ok(self.disk_sigs.get(path).cloned().unwrap_or_default())
+    }
+
+    fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
+        Ok(self.system.clone())
+    }
+
+    fn run_add_disk(&mut self, argv: &[String]) -> anyhow::Result<()> {
+        self.add_disk_ran.push(argv.to_vec());
+        // vgextend is what gives the group new extents to grow into.
+        if argv.first().map(String::as_str) == Some("vgextend") {
+            self.vg_free_extents += 1000;
         }
         Ok(())
     }

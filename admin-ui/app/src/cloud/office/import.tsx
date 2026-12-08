@@ -1,10 +1,9 @@
 import * as React from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
-import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { OfficeErrorDialog } from "./error-dialog";
 import { htmlToMdx } from "./html-to-mdx";
 import { loadMdx, parseMdx } from "@/mdx/wasm";
 import { OfficeFailure, type OfficeError, type OpenImport, type OpenResponse } from "./api";
@@ -32,12 +31,15 @@ function failureOf(res: Response, fallback: OfficeError = "other"): Promise<Offi
       if (res.status === 404 || body.error === "notFound") return new OfficeFailure("notFound");
       if (res.status === 422) return new OfficeFailure("unsupported", body.extension ?? "");
       if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
-      return new OfficeFailure(fallback);
+      if (res.status === 413) return new OfficeFailure("tooLarge", "", body.error ?? "");
+      if (res.status === 400) return new OfficeFailure("badFile", "", body.error ?? "");
+      return new OfficeFailure(fallback, "", body.error ?? "");
     })
     .catch(() => {
       if (res.status === 401) return new OfficeFailure("signedOut");
       if (res.status === 404) return new OfficeFailure("notFound");
       if (res.status === 502 || res.status === 503) return new OfficeFailure("starting");
+      if (res.status === 413) return new OfficeFailure("tooLarge");
       return new OfficeFailure(fallback);
     });
 }
@@ -141,8 +143,6 @@ export function LegacyImportView({
     }
   }
 
-  const errorText = (error: OfficeFailure) => t(`office.error.${error.reason}` as MessageKey, { ext: error.extension });
-
   return (
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-hair bg-surface px-2 sm:px-3">
@@ -155,27 +155,13 @@ export function LegacyImportView({
         {state.kind === "loading" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "importing" && <Spinner size={28} label={t("office.openingPlain")} />}
         {state.kind === "failed" && (
-          <Card className="max-w-lg p-6">
-            {state.info !== undefined && <h2 className="font-medium">{state.info.name}</h2>}
-            <Alert variant="crit" className="mt-3">
-              <AlertDescription>
-                {errorText(state.error)}
-                {state.raw !== undefined && state.raw !== state.error.message && (
-                  <span data-import-detail className="hidden">
-                    {state.raw}
-                  </span>
-                )}
-              </AlertDescription>
-            </Alert>
-            <div className="mt-4 flex gap-2">
-              {state.info?.kind === "import" && (
-                <Button onClick={() => void doImport(state.info as OpenImport)}>{t("office.retry")}</Button>
-              )}
-              <Button variant="secondary" onClick={onClose}>
-                {t("office.back")}
-              </Button>
-            </div>
-          </Card>
+          <OfficeErrorDialog
+            error={state.error}
+            name={state.info?.name}
+            raw={state.raw}
+            onRetry={state.info?.kind === "import" ? () => void doImport(state.info as OpenImport) : undefined}
+            onBack={onClose}
+          />
         )}
         {state.kind === "done" && (
           <Card className="max-w-lg p-6">

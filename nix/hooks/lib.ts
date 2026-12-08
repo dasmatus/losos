@@ -22,7 +22,7 @@
 // pre-commit already checked does not run the same check twice. A tree id
 // names the exact content, so a change anywhere runs everything again.
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   appendFileSync,
   closeSync,
@@ -38,16 +38,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import * as path from "node:path";
+// Bun.spawnSync covers the synchronous git calls; the two long-running checks
+// keep node's spawn, whose evented streams the log tailing is written against.
+import { spawnSync } from "bun";
 
 // ── Where things are ─────────────────────────────────────────────────────
 
 function git(args: string[], opts: { cwd?: string; allowFail?: boolean } = {}): string {
-  const p = spawnSync("git", args, { cwd: opts.cwd, encoding: "utf8" });
-  if (p.status !== 0 && !opts.allowFail) {
-    console.error(`git ${args.join(" ")} failed: ${(p.stderr ?? "").trim()}`);
+  const p = spawnSync(["git", ...args], { cwd: opts.cwd });
+  if (p.exitCode !== 0 && !opts.allowFail) {
+    console.error(`git ${args.join(" ")} failed: ${(p.stderr?.toString() ?? "").trim()}`);
     process.exit(1);
   }
-  return (p.stdout ?? "").trim();
+  return (p.stdout?.toString() ?? "").trim();
 }
 
 // The checkout the hook runs in. Rebound by pre-push when it checks a
@@ -79,8 +82,8 @@ export function setHookTree(tree: string): void {
  *  clone, and a worktree of one, evaluates only with ?shallow=1. */
 export function hookFlake(dir: string = hookRootDir): string {
   const shallow =
-    spawnSync("git", ["-C", dir, "rev-parse", "--is-shallow-repository"], { encoding: "utf8" })
-      .stdout?.trim() === "true";
+    spawnSync(["git", "-C", dir, "rev-parse", "--is-shallow-repository"])
+      .stdout?.toString().trim() === "true";
   return `git+file://${dir}${shallow ? "?shallow=1" : ""}`;
 }
 

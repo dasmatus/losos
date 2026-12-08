@@ -229,7 +229,7 @@ console.log('admin-ui advanced + history browser checks');
 
 await check('every option in the document is drawn, with an editor kind the pane knows', async () => {
   const { page, errors, atLoad } = await open();
-  // visible = false options (losos.lab.ordering.enable) stay off the pane;
+  // visible = false options stay off the pane;
   // /api/apply and LosOS Git still take them.
   const SHOWN = DOC.options.filter((option) => !option.hidden);
   await main(page).getByTestId('advanced-count').waitFor();

@@ -140,7 +140,9 @@ pub fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
 /// The `forgejo.` ones are LosOS Git's settings from before it replaced
 /// Forgejo (modules/options.nix keeps them evaluating); joined under the new
 /// name, the next Apply writes them that way. `proxy.edgeRatholeEndpoint`
-/// is the edge tunnel's address from before it moved to QUIC.
+/// is the edge tunnel's address from before it moved to QUIC, and
+/// `tag.unslothUrl` the assistants' endpoint from before they asked the
+/// box's own Ollama.
 const ALIASES: &[(&str, &str)] = &[
     ("cfd.enable", "proxy.enable"),
     ("forgejo.enable", "git.enable"),
@@ -148,6 +150,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("forgejo.site.defaultPrivate", "git.site.defaultPrivate"),
     ("forgejo.site.pushCreate", "git.site.pushCreate"),
     ("proxy.edgeRatholeEndpoint", "proxy.edgeTunnelEndpoint"),
+    ("tag.unslothUrl", "tag.url"),
 ];
 
 fn canonical(key: &str) -> &str {

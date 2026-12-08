@@ -21,16 +21,16 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
-import { unslothModelsByTps, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
+import { unslothModelsByTps, ollamaModelId, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
 
-/* LosOS Tag (backend/src/tag.rs): the bots people tag in LosOS Chat and the
+/* Assistants (backend/src/tag.rs): the assistants people tag in LosOS Chat and the
  * visibility at which each may read. Visibility is Git's three-word scale —
  * private, internal, public — shared through components/visibility.tsx, never
- * a free-text level. The pane is a list of bots; the shared compact dialog in
- * bots/bot-dialog.tsx makes a new bot or edits an existing one (Chat opens the
+ * a free-text level. The pane is a list of assistants; the shared compact dialog in
+ * bots/bot-dialog.tsx makes a new assistant or edits an existing one (Chat opens the
  * same one). Skills and asks stay where they were. */
 
 type Loading = { kind: "loading" } | { kind: "ready"; view: TagView } | { kind: "failed"; message: string };
@@ -127,7 +127,7 @@ function TagEditor({ view, onSaved, locked }: TagEditorProps) {
   );
 }
 
-/** The bot list. Creating and editing both open the same compact dialog. */
+/** The assistants list. Creating and editing both open the same compact dialog. */
 function BotsSection({
   view,
   locked,
@@ -187,7 +187,7 @@ function BotRow({
         <VisibilityBadge visibility={bot.clearance} hint={TAG_VISIBILITY_HINTS[bot.clearance]} />
         <NativeSelect
           aria-label={t("tag.assistants.model")}
-          value={bot.model ?? ""}
+          value={ollamaModelId(bot.model)}
           disabled={!editable}
           onChange={(event) => void save(() => putTagAssistant({ ...bot, model: event.target.value }))}
         >

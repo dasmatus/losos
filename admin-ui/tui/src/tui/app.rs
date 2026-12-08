@@ -731,6 +731,10 @@ impl App {
                 self.spawn(move |t| Msg::Searched(search(t, &query)));
             }
             EditTarget::Secret(name) => self.start(Job::SetSecret { name, value }),
+            EditTarget::AddDisk(path) => self.start(Job::AddDisk {
+                path,
+                confirm: value.trim().to_string(),
+            }),
             EditTarget::Computer(service) => self.set_up(service, value),
         }
     }
@@ -1007,6 +1011,21 @@ pub fn run_job(
                 crate::i18n::t("tui.storage.notGrown")
             };
             (Some(said), vec!["/api/storage"])
+        }
+        Job::AddDisk { path, confirm } => {
+            let added = post(
+                "/api/storage/disks",
+                json!({ "path": path, "confirm": confirm }),
+            )?;
+            let said = if added["grow"]["grew"] == Value::Bool(true) {
+                tr!(
+                    "tui.storage.grew",
+                    size = format_bytes(added["grow"]["afterBytes"].as_f64())
+                )
+            } else {
+                crate::i18n::t("tui.storage.notGrown")
+            };
+            (Some(said), vec!["/api/storage", "/api/storage/disks"])
         }
         Job::RemoveApp(release) => {
             post("/api/apps/remove", json!({ "release": release }))?;

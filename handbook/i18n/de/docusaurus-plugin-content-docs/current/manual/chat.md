@@ -92,10 +92,10 @@ einzelne überprüfen oder abmelden.
   Tag-Knopf neben einer Person in dieser Auswahl vergibt einen
   [Tag](contacts#tags) in deinen Kontakten; ist sie noch nicht dort, wird sie
   damit hinzugefügt.
-- **Ein Bot:** Klick auf **Neuer Bot** in der Auswahl **Jemandem schreiben**.
-  Der gleiche kompakte Dialog wie unter **Einstellungen > LosOS Tag** stellt
+- **Ein Assistent:** Klick auf **Neuer Assistent** in der Auswahl **Jemandem schreiben**.
+  Der gleiche kompakte Dialog wie unter **Einstellungen > Assistenten** stellt
   Name, Farbe, Maskottchen und Sichtbarkeit ein; nach dem Speichern steht der
-  Bot in dieser Auswahl als Beteiligter, dem du schreiben kannst. Sein Modell
+  Assistent in dieser Auswahl als Beteiligter, dem du schreiben kannst. Sein Modell
   wählst du danach in den Einstellungen.
 - **Ein Raum:** Klick auf **Neuer Raum**, gib ihm einen Namen und wähle, ob
   er auf dem Gerät öffentlich ist oder nur auf Einladung. Personen lädst du

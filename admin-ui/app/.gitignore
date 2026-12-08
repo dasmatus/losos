@@ -53,3 +53,9 @@ ios/
 # *-pkg/ and src/mdx/pkg/ above); nix/packages.nix's preBuild is the build's
 # own hand, and git never carries them.
 public/wasm/
+
+# The LosOS app's frontend (scripts/build-native.ts); ignored for the same
+# Tailwind reason as dist/. src-tauri builds into its own target/.
+dist-native/
+src-tauri/target/
+src-tauri/gen/schemas/

@@ -6,7 +6,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { isTV, isVisionOS, isWindows, useNativeLook } from "../platform";
+import { isTV, isWindows, useNativeLook } from "../platform";
 import { LOSOS_RADIUS } from "../theme/tokens";
 
 /** A pressable that carries focus on TV.
@@ -29,7 +29,7 @@ export function TvPressable({
     | ((state: { pressed: boolean; focused: boolean }) => React.ReactNode);
 }): React.JSX.Element {
   const look = useNativeLook();
-  const focusable = isTV || isVisionOS || isWindows || props.focusable;
+  const focusable = isTV || isWindows || props.focusable;
   return (
     <Pressable
       accessible
@@ -40,7 +40,7 @@ export function TvPressable({
         const focused = "focused" in state ? Boolean(state.focused) : false;
         const base: StyleProp<ViewStyle> = [
           typeof style === "function" ? style(state) : style,
-          focused && (isTV || isVisionOS || isWindows)
+          focused && (isTV || isWindows)
             ? {
                 borderColor: look.focusRingColor,
                 borderWidth: 2,

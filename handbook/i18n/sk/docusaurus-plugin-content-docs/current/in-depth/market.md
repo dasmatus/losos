@@ -7,6 +7,8 @@ mdx:
 
 # Trh
 
+![Panel Trh, keď je v dosahu oficiálny edge.](@site/docs/img/market-open-sk.png)
+
 Voliteľný trh, na ktorom jedno zariadenie predáva voľné úložisko alebo výpočtový
 výkon a iný ho kupuje. Kupujúci platia kartou cez **Stripe Connect**, ak edge
 karty prijíma, alebo v USDC na Solane, Base, Arbitrum alebo OP. Edge každú

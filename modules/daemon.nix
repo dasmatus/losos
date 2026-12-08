@@ -280,6 +280,9 @@ in
         pkgs.cryptsetup
         pkgs.e2fsprogs
         pkgs.coreutils
+        # lsblk, wipefs and findmnt: what Add disk on the Storage pane reads
+        # before it lets pvcreate near a disk (backend/src/add_disk.rs).
+        pkgs.util-linux
         # What `GET /api/apps/search` shells out to. The admin pages are served
         # under `connect-src 'self'`, so the browser cannot reach a catalogue
         # itself and lososd does the search — see backend/src/catalogue.rs for

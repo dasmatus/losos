@@ -305,8 +305,17 @@ const NAMES: [&str; 13] = [
 ];
 
 fn css_block<'a>(css: &'a str, selector: &str, file: &Path) -> &'a str {
+    // A Windows checkout has CRLF line endings, so a selector written with
+    // "\n" never matches there even though the file is the same.
+    let crlf;
+    let needle = if css.contains(selector) {
+        selector
+    } else {
+        crlf = selector.replace('\n', "\r\n");
+        &crlf
+    };
     let at = css
-        .find(selector)
+        .find(needle)
         .unwrap_or_else(|| panic!("{}: no block starting {selector:?}", file.display()));
     let open = at + css[at..].find('{').unwrap();
     let close = open + css[open..].find('}').unwrap();

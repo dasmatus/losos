@@ -83,6 +83,8 @@ in
       (alias [ "edge" "ratholePortRange" ] [ "edge" "tunnelPortRange" ])
       (alias [ "edge" "lan" "ratholeEndpoint" ] [ "edge" "lan" "tunnelEndpoint" ])
       (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edge" "uplink" "tunnelEndpoint" ])
+      # Tag asked a hand-started Unsloth server; it asks the box's Ollama now.
+      (alias [ "tag" "unslothUrl" ] [ "tag" "url" ])
     ]
     ++ map gone [
       [
@@ -1737,29 +1739,34 @@ in
         Build widgets and apps with AI: the "Build with AI" tabs of the
         widget editor and of Your apps ask a language model that runs on
         this box (Ollama, on loopback only). What the owner types never
-        leaves the box, and building is free. The default model is the box's
-        unified Bonsai 27B (`builder.model`), about 4.4 GB, downloaded once
-        in the background the first time the box is online and shared with
-        the assistant and tag through the same Ollama service. A box that
-        cannot hold the full model in memory may run it more slowly or use a
-        smaller model/fallback; Ollama gives memory back five minutes after
-        the last use. See `builder.model` and the box-AI readiness notes.
+        leaves the box, and building is free. The default model is Qwen
+        3.5 0.8B (`builder.model`, about 1.2 GB, with vision), the
+        smallest vision model in the Qwen family that this box's Ollama
+        can run, in place of the older text-only Qwen2.5-Coder 1.5B. It
+        is downloaded once in the background the first time the box is
+        online. A different model can be set on `builder.model`. Ollama
+        gives memory back five minutes after the last use. See
+        `builder.model`.
       '';
     };
 
     builder.model = lib.mkOption {
       type = lib.types.str;
-      default = "MichelRosselli/bonsai-27b";
+      default = "qwen3.5:0.8b";
       description = ''
-        The Ollama model the builder asks. The default has been unified
-        with the assistant's and the tag's (one model for everything the
-        box's own AI does): Bonsai 27B, a 1-bit Q1_0 recording of
-        Qwen3.6-27B, 4.4 GB and a 262,144-token context, Apache License
-        2.0, Ollama 0.32.5 or newer. A smaller, faster coder like the
-        older default — `qwen2.5-coder:1.5b` — still answers well, and
-        builds widgets on the smallest box at its own speed; set this to
-        that model and `assistant.model` with it if the box runs one
-        model at a time on 8 GiB.
+        The Ollama model the builder (and LosOS Reviewer, which follows
+        this option) asks. The default, `qwen3.5:0.8b`, is Qwen 3.5 0.8B
+        from the Qwen team at Alibaba Cloud: about 1.2 GB with its
+        vision projector, a 262,144-token context, tools, thinking and
+        vision, Apache License 2.0. It is the smallest vision-capable
+        Qwen model this box's Ollama can run, and the closest small
+        stand-in for the older text-only default,
+        `qwen2.5-coder:1.5b` (the same-generation vision sibling,
+        `qwen2.5vl:3b`, is about 3.2 GB). Set this to override only the
+        builder and the reviewer, for example back to that coder or to
+        `qwen2.5-coder:7b`. On a box that loads one model at a time,
+        also set `assistant.model` if those features should stay on the
+        same loaded model.
       '';
     };
 
@@ -1782,25 +1789,28 @@ in
         Mail and the other apps' questions about a file or a message go to
         a language model that runs on this box (Ollama, on loopback only,
         through the same service as the builder and tag). The material and
-        the question never leave the box. The default model is the box's
-        unified Bonsai 27B (`assistant.model`), about 4.4 GB, downloaded once
-        the first time the box is online when not already present. A smaller
-        box can use a lighter model or a mesh fallback; Ollama gives memory
-        back five minutes after the last use.
+        the question never leave the box. The default model is Gemma 3 4B
+        (`assistant.model`, about 3.4 GB, with vision), the smallest
+        vision Gemma 3, in place of the older text-only Gemma 3 1B. It is
+        downloaded once the first time the box is online when not already
+        present. A different model can be set on `assistant.model`.
+        Ollama gives memory back five minutes after the last use. Gemma
+        is provided under and subject to the Gemma Terms of Use found at
+        ai.google.dev/gemma/terms.
       '';
     };
 
     assistant.model = lib.mkOption {
       type = lib.types.str;
-      default = "MichelRosselli/bonsai-27b";
+      default = "gemma3:4b";
       description = ''
-        The Ollama model the apps' questions go to: everything that is not
-        code. Unified with the builder's and the tag's by default (one
-        model for everything the box's own AI does). The default, Bonsai
-        27B (Apache License 2.0), reads a 262,144-token context, calls
-        tools, thinks and sees pictures; a box shorter of memory runs it
-        with part of the model on the slower side. The older `gemma3:1b`
-        is the smaller, faster choice for the smallest box.
+        The Ollama model the apps' questions go to: everything that is
+        not code. The default, `gemma3:4b`, is Gemma 3 4B (about 3.4 GB,
+        128K context, text and images): the smallest vision-capable
+        Gemma 3, in place of the older text-only `gemma3:1b`. Gemma 3
+        1B and 270M have no vision. Set this to override only the
+        assistant. Gemma is provided under and subject to the Gemma
+        Terms of Use found at ai.google.dev/gemma/terms.
       '';
     };
 
@@ -1824,69 +1834,66 @@ in
         on a queue that pauses, never drops, while the box is short of
         memory, and answer with what the unified search of the box's
         files, repositories, mail and rooms found, graded by the box's
-        own confidentiality levels. Runs on the same Ollama service as
-        the builder and the assistant (`modules/builder.nix`).
+        own confidentiality levels. The model runs in the box's own
+        Ollama on loopback, the same service as the builder and the
+        assistant (`modules/builder.nix`), which pulls `tag.model` the
+        first time the box is online.
       '';
     };
 
-    tag.unslothUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://127.0.0.1:8888";
+    tag.url = lib.mkOption {
+      type = lib.types.strMatching "https?://(127\\.[0-9.]+|localhost|\\[::1])(:[0-9]+)?/?";
+      default = "http://127.0.0.1:11434";
       description = ''
-        The **self-hosted Unsloth** OpenAI-compatible API base on our
-        own infrastructure; **loopback only**, keyless. LosOS Tag speaks
-        raw HTTP `POST /v1/chat/completions` (streaming, native tool
-        calling, thinking traces). No hosted `api.unsloth.ai`, no Unsloth
-        API key, no third-party data path. Run `unsloth run --model
-        <model> -H 127.0.0.1 -p 8888 --disable-tools` (Unsloth Studio)
-        or keyless `llama-server` on an Unsloth GGUF; see
-        docs/tag-unsloth.md. Nothing in nixpkgs packages Unsloth, so the
-        appliance does not bundle it; an operator runs it on this box's
-        loopback. `LOSOS_TAG_UNSLOTH_URL`.
+        The OpenAI-compatible endpoint the assistants ask
+        (`POST /v1/chat/completions`, streamed, with native tool calling
+        and thinking traces). The default is the box's own Ollama, which
+        `modules/builder.nix` starts whenever the tag is on. Loopback
+        only and keyless: nothing an assistant reads leaves the box. Any
+        other loopback server that speaks the same API (`llama-server`,
+        for example) works too, but then the box neither starts it nor
+        pulls its models. `LOSOS_TAG_URL`.
       '';
     };
 
     tag.model = lib.mkOption {
       type = lib.types.str;
-      default = "unsloth/Qwen3.5-0.8B-GGUF";
+      default = "qwen3.5:0.8b";
       description = ''
-        The built-in model the tag (and, by `modules/builder.nix`'s own
-        defaults the builder and the assistant with it) asks. The default,
-        Bonsai 27B, is a 1-bit SDK recording of Qwen3.6-27B: 4.4 GB, a
-        262,144-token context, tools, thinking and vision, Apache License
-        2.0, Ollama 0.32.5 or newer. A box shorter of memory than the
-        model spills part of it, 50 to 75 percent, to the lenders and the
-        slower storage the queue's own memory-pressure sweep reads.
+        The Ollama model the assistants (the tag and the custom
+        assistants people make) ask, unless an assistant names one of its
+        own. The default, Qwen 3.5 0.8B (`qwen3.5:0.8b`, about 1 GB,
+        Apache License 2.0), sees pictures, calls tools and thinks, fits
+        the smallest box, and is the same model Build with AI uses, so it
+        is downloaded once. The box pulls it the first time it is online;
+        a model an assistant picks is pulled on its first ask. A box with
+        more memory can name a larger tag from the Ollama library.
       '';
     };
 
+    # The external harnesses the tag once named. The appliance never
+    # shipped either binary, so they could only point at nothing. Each
+    # keeps evaluating from an older overrides.nix, does nothing, and is
+    # off the Advanced pane.
     tag.t3Bin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        The T3 Code binary the tag's asks run on, when the box has it.
-        T3 Code carries its own provider settings; the tag's default is
-        to take whatever the box ships. Empty runs the lososd harness
-        (`tag.lososdBin`), else the built-in path on Ollama.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.lososdBin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        The lososd harness binary the tag's asks fall back to when no T3
-        Code is configured, with `run` taking the prompt's whole turn.
-        Empty runs the built-in path on Ollama.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.opencodeBin = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = ''
-        Deprecated alias for `tag.lososdBin`.
-      '';
+      visible = false;
+      description = "No longer used: assistants run on the box's own model.";
     };
 
     tag.meshUrl = lib.mkOption {
@@ -2757,8 +2764,13 @@ in
     lab.ordering.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      visible = false;
-      description = "Show the order button in LosOS Diagrams.";
+      description = ''
+        Show the Order button in LosOS Diagrams, which buys the parts of a
+        diagram from the official edge's hardware catalogue through a
+        Stripe Checkout. It needs the box to be joined to the edge
+        (`losos.proxy.enable`); without that the button says the shop is
+        out of reach.
+      '';
     };
 
     # ── Problem reports (modules/problems.nix, backend/plugins/problems) ───
