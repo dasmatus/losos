@@ -374,12 +374,13 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-30apxXXXZwQQcm+GUoXqqQPLZlkNggwwjlntT8/UWb4=";
+  pluginsCargoHash = "sha256-jneuQASmOBrFjpOUZX4yTMaPl728l6YpxBKpmMocQys=";
   lososPlugins =
     {
       pname ? "losos-plugins",
       names ? [
         "assistant"
+        "anchor"
         "look"
         "pins"
         "mail"
@@ -587,7 +588,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-fZyXpNFpizkkaErJXC+CStlrH5INGjOnfoBgrFe1jUE=";
+        hash = "sha256-GZCgZCy2z+Evejq+LJVFXG/7jEcmNrHVO52cRMO4UKk=";
       };
     };
   });

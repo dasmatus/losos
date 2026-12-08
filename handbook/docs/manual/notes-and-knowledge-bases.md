@@ -61,6 +61,8 @@ name a note without its ending, so they keep working. Obsidian opens only
 
 ## Reading a note
 
+![LosOS Cloud Notes with the note Home open: the list of notes and tags on the left; in the middle the note's properties, a callout, a This week checklist and a Beds table; on the right the local graph, Linked here, Links to, Not written yet and Outline.](../img/notes-open.png)
+
 Both kinds of Markdown people write are understood, in `.note` and `.md`
 files alike:
 

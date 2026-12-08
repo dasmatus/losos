@@ -66,6 +66,8 @@ Obsidiane, nechajte ako `.md`.
 
 ## Čítanie poznámky \{#reading-a-note}
 
+![Poznámky v LosOS Cloud s otvorenou poznámkou Home: vľavo zoznam poznámok a Štítky; uprostred Vlastnosti poznámky, callout, zoznam úloh This week a tabuľka Beds; vpravo Lokálny graf, Odkazujú sem, Odkazuje na, Ešte nenapísané a Osnova.](@site/docs/img/notes-open-sk.png)
+
 Poznámky rozumejú obom druhom Markdownu, ktoré ľudia píšu, v súboroch
 `.note` aj `.md`:
 

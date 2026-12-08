@@ -29,7 +29,7 @@ import salmonPng from "../../../assets/images/salmon.png";
 
 import { useTokens } from "../theme/useTokens";
 import { LOSOS_RADIUS, LOSOS_TYPE, type LososTokens } from "../theme/tokens";
-import { isTV, isVisionOS, tvFocusable } from "../platform";
+import { isTV, tvFocusable } from "../platform";
 import { TvPressable } from "../components/TvPressable";
 import { probe } from "../../api/probe";
 import { browseBoxes, type FoundBox } from "../../api/discovery";
@@ -88,7 +88,7 @@ function ConnectScreenBody({
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
-        padding: isTV ? 56 : isVisionOS ? 40 : 28,
+        padding: isTV ? 56 : 28,
         backgroundColor: tokens.palette.background,
       }}
     >
@@ -96,9 +96,7 @@ function ConnectScreenBody({
       <View style={{ height: 36 }} />
       <Text
         style={{
-          ...(isTV || isVisionOS
-            ? LOSOS_TYPE.headlineMedium
-            : LOSOS_TYPE.headlineSmall),
+          ...(isTV ? LOSOS_TYPE.headlineMedium : LOSOS_TYPE.headlineSmall),
           color: tokens.palette.onSurface,
         }}
       >
@@ -107,9 +105,7 @@ function ConnectScreenBody({
       <View style={{ height: 4 }} />
       <Text
         style={{
-          ...(isTV || isVisionOS
-            ? LOSOS_TYPE.titleMedium
-            : LOSOS_TYPE.bodyMedium),
+          ...(isTV ? LOSOS_TYPE.titleMedium : LOSOS_TYPE.bodyMedium),
           color: tokens.palette.onSurfaceVariant,
         }}
       >

@@ -584,3 +584,33 @@ fn update_now_on_the_history_pane_posts_the_update() {
     let text = frame(&mut o.app);
     assert!(text.contains("Installing the update"), "{text}");
 }
+
+#[test]
+fn add_disk_offers_only_blank_disks_and_posts_the_typed_name() {
+    i18n::set_locale(Locale::En);
+    let mut o = open(HostKind::Box, Some(PaneId::Storage));
+    let text = frame(&mut o.app);
+    assert!(text.contains("vdb"), "{text}");
+    assert!(text.contains("filesystem on it"), "{text}");
+    let model = o.app.model(80);
+    let rows = model.rows();
+    let blank = rows.iter().position(|r| r.key == "disk-vdb").unwrap();
+    let other = rows.iter().find(|r| r.key == "disk-vdc").unwrap();
+    assert!(
+        other.control.is_none(),
+        "a disk that is not blank has no control"
+    );
+    for _ in 0..blank {
+        press(&mut o.app, &[Key::Char('j')]);
+    }
+    press(&mut o.app, &[Key::Enter]);
+    press(&mut o.app, &typed("vdb"));
+    press(&mut o.app, &[Key::Enter]);
+    let post = o
+        .fixture
+        .calls()
+        .into_iter()
+        .find(|c| c.0 == "POST" && c.1 == "/api/storage/disks")
+        .expect("the add was posted");
+    assert_eq!(post.2, json!({ "path": "/dev/vdb", "confirm": "vdb" }));
+}
