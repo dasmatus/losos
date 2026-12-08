@@ -1277,7 +1277,9 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
 });
 
 await check('sidebar header and description-tooltip screenshots', async () => {
-  const dir = '/opt/cursor/artifacts';
+  // Kept pictures for review, not assertions: written only when a directory
+  // is asked for, like the other screenshot blocks (SIDEBAR_SHOTS=/some/dir).
+  const dir = Bun.env.SIDEBAR_SHOTS ?? null;
   const { page, errors } = await open({
     path: '/',
     stored: true,
@@ -1290,12 +1292,12 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   });
   await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
   await page.getByTestId('sidebar-box-health').getByText('Antwortet', { exact: true }).waitFor();
-  await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
+  if (dir) await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
   await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
   const logo = page.locator('[data-slot="sidebar-header"]').getByRole('link', { name: /mattbox/ });
   await logo.hover();
   await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /mattbox · Antwortet/ }).waitFor();
-  await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
+  if (dir) await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
   assert.deepEqual(errors, []);
   await page.close();
 
@@ -1303,7 +1305,7 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
   await title.focus();
   await security.page.locator('[data-slot="tooltip-content"]').waitFor();
-  await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
+  if (dir) await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
   assert.deepEqual(security.errors, []);
   await security.page.close();
 });
@@ -1850,6 +1852,8 @@ await check('the catalogue lists hits in a Table with the publisher as a column,
     return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
   });
   const search = page.getByPlaceholder('Search for an app');
+  // Wait for the field itself: the pane renders after the shell's first paint.
+  await search.waitFor();
   assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
   await search.fill('media');
   const table = page.locator('[data-slot="table"]');
@@ -2920,7 +2924,14 @@ await check('a box that does not share its disk sees the Machines pane greyed, w
   assert.equal(await share.getAttribute('href'), '/settings/market');
   // The mesh banner's own Dismiss is the shell's, not the pane's.
   const buttons = page.locator('main').getByRole('button').and(page.locator(':not([data-mesh-dismiss])'));
-  assert.equal(await buttons.count(), 0, 'the greyed pane offers a button');
+  // A load-time control may still be on screen right after the pane paints;
+  // the greyed pane settles to none.
+  let count = -1;
+  for (let i = 0; i < 40 && count !== 0; i++) {
+    count = await buttons.count();
+    if (count !== 0) await page.waitForTimeout(50);
+  }
+  assert.equal(count, 0, 'the greyed pane offers a button');
   assert.deepEqual(vmPosts, []);
   assert.deepEqual(errors, []);
   await page.close();
