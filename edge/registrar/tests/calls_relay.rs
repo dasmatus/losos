@@ -107,7 +107,9 @@ async fn connect(
     id: &str,
     token: &str,
 ) -> Result<(quinn::Connection, serde_json::Value), String> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs offers X25519MLKEM768 first, so this test handshake exercises
+    // the same post-quantum key exchange the edge uses in production.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
         .unwrap()

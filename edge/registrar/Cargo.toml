@@ -17,7 +17,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync",
 axum = { version = "0.8", features = ["ws"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# reqwest 0.13's rustls feature selects aws-lc-rs, the same provider the
+# direct rustls dependency below uses: one post-quantum TLS stack in the tree.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "query"] }
 miette = { version = "7", features = ["fancy"] }
 thiserror = "2"
 serde_yaml = "0.9"
@@ -25,12 +27,12 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # Token comparison. `subtle` is the audited primitive; the previous
 # hand-rolled byte loop was correct but is not the thing to hand-roll on a
-# route the public internet can reach. Already in the lock tree (rustls pulls
-# it), so making it direct adds no vendored crate.
+# route the public internet can reach. Already in the lock tree through the
+# crypto crates, so making it direct adds no vendored crate.
 subtle = "2"
 # HMAC-SHA256 for Stripe webhook signatures, and the CSPRNG for order ids.
-# Already in the lock tree (rustls uses it), so — like `subtle` — making it
-# direct vendors no new crate.
+# ring stays a direct dependency for these and the pinned SHA-256 checks even
+# though rustls now uses aws-lc-rs; it is already in the lock tree.
 ring = "0.17"
 # secp256k1 recovery for a seller's payout signature, keccak256 for the
 # addresses and the `Held` topic, and the one key the registrar holds: the
@@ -48,12 +50,12 @@ md-5 = "0.11"
 # order, and the trial decryption of compact blocks fetched from public
 # lightwalletd servers over gRPC. orchard without its proving circuit: the
 # edge only reads, it never builds a transaction. tonic speaks gRPC over the
-# hyper and rustls (ring, webpki roots) reqwest already uses.
+# hyper and rustls (aws-lc-rs, webpki roots) reqwest already uses.
 orchard = { version = "0.16.0", default-features = false, features = ["std"] }
 zcash_note_encryption = "0.5.1"
 zcash_address = "0.14"
 zcash_protocol = "0.11"
-tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-ring", "tls-webpki-roots"] }
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-aws-lc", "tls-webpki-roots"] }
 tonic-prost = "0.14"
 prost = "0.14"
 # `stream::unfold` turns a buyer's stored disk image into a response body
@@ -67,10 +69,11 @@ losos-access = { path = "../../backend/access" }
 rand = "0.8"
 # Call media for the boxes behind this edge (`calls_relay`): QUIC to each
 # box, a self-signed certificate made at start, and the interfaces the
-# browsers reach. quinn and rustls are already in the lock tree.
-quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+# browsers reach. aws-lc-rs's default exchanges offer X25519MLKEM768 first,
+# so both QUIC and the tunnel's TLS negotiate post-quantum where the peer can.
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
 if-addrs = "0.15"
 # The tunnel's fallback where UDP does not get through (`tunnel`): TLS over
 # TCP carrying HTTP/2 streams. All four are already in the lock tree through
@@ -78,7 +81,7 @@ if-addrs = "0.15"
 h2 = "0.4"
 http = "1"
 bytes = "1"
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 # Mesh CI (`ci.rs`): a commit's archive travels in the JSON body as
 # base64.
 base64 = "0.23"
