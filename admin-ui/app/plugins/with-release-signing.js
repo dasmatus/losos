@@ -28,10 +28,10 @@
  * until a paid Apple Developer account exists.
  */
 
-// "expo/config-plugins.js", not "expo/config-plugins": the package carries
-// no exports map, so the ESM loader resolves the bare spelling as a literal
-// (nonexistent) path — the file on disk is the .js one.
-import { withDangerousMod } from "expo/config-plugins.js";
+// The bare subpath: expo's exports map sends "expo/config-plugins" to
+// config-plugins.js. Spelling the extension out lands on the map's "./*"
+// arm, which appends another ".js" and asks for config-plugins.js.js.
+import { withDangerousMod } from "expo/config-plugins";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
