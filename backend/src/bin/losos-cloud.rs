@@ -185,6 +185,8 @@ fn main() -> anyhow::Result<()> {
                                 .filter_map(|p| p.split_once('='))
                                 .map(|(n, u)| (n.to_string(), u.to_string()))
                                 .collect(),
+                            socks: std::env::var(losos_ctl::edgeless_peers::SOCKS_ENV).ok(),
+                            i2p_proxy: std::env::var(losos_ctl::edgeless_peers::I2P_PROXY_ENV).ok(),
                         },
                         networked: mesh,
                     },

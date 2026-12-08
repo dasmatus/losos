@@ -70,6 +70,7 @@ pub mod jsx;
 pub mod lab;
 pub mod login;
 pub mod logs;
+pub mod edgeless_peers;
 pub mod losos;
 pub mod mail;
 pub mod mail_pgp;
