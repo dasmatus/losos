@@ -119,7 +119,7 @@ argon2 = "0.6"
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.
-oxc = { version = "0.160", default-features = false, features = ["transformer", "codegen", "semantic"] }
+oxc = { version = "0.161", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Profile pictures and banners (src/profiles.rs): decoded, turned upright,
 # cropped, scaled and encoded again, so no camera tag (a photo's position
@@ -215,7 +215,7 @@ predicates = "3"
 assert_fs = "1"
 # tests/plugins.rs builds the plugins for wasm32 and wraps them as
 # components the way `wasm-tools component new` does in nix/packages.nix.
-wit-component = "0.263"
+wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
 tokio = { version = "1", features = ["test-util"] }
 
