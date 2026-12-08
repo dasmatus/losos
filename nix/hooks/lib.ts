@@ -516,6 +516,17 @@ export function hookBun(args: string[]): Promise<number> {
   return hookTool("bun", "bun", ...args);
 }
 
+/** bend, the law gate's compiler (`bend PROOF.bend`, nix/bend.nix). It is
+ *  not in nixpkgs, so only the devenv shell — which the flake environment
+ *  pins at 2.0.40 — puts it on PATH; a caller finding null here fails the
+ *  check loudly instead of passing it silently. A bend installed by hand
+ *  with the upstream script may be newer than the pin and disagree with
+ *  the flake's gate. */
+export function hookBendArgv(args: string[]): string[] | null {
+  const found = findOnPath("bend");
+  return found ? [found, ...args] : null;
+}
+
 // ── The WebAssembly packages the admin UI typechecks against ─────────────
 
 // The WebAssembly packages admin-ui/app imports and git ignores: Diagrams'

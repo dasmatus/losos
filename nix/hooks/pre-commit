@@ -14,6 +14,7 @@
 //   crates                nix/check-crates.ts                 crates.json or a Cargo.toml
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
 //   typecheck:<package>   bun run typecheck                   admin-ui/app, design-system/react
+//   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
 //   check-flake, eval-*   CI's eval job: every flake output   eval lane
 //                         evaluated, the three systems'
 //                         module merge, the ISO and edge
@@ -25,20 +26,24 @@
 import { existsSync } from "node:fs";
 import * as path from "node:path";
 import {
+  hookBendArgv,
+  hookBun,
   hookCargo,
   hookCratesFor,
   hookEvalChecks,
   hookFinish,
+  hookFlake,
   hookFmtAll,
   hookLanes,
+  hookNeedNix,
   hookNixLints,
   hookRoot,
   hookStart,
   hookWasmPkgs,
-  hookBun,
   laneOn,
   run,
   setHookTree,
+  spawnForCheck,
 } from "./lib.ts";
 
 const git = (args: string[], allowFail = false): string => {
@@ -126,6 +131,37 @@ for (const pkg of ["admin-ui/app", "admin-ui/design-system/react"]) {
 
 if (laneOn("eval")) {
   await hookEvalChecks();
+}
+
+// The Bend law gate (nix/bend.nix): `bend PROOF.bend` over the tree, the
+// same check the flake exports as checks.losos-bend-proofs and CI runs.
+// bend is pinned in nix/bend.nix and is not in nixpkgs: inside the devenv
+// shell it is on PATH, with nix the flake's own gate runs it, and with
+// neither the check fails loudly rather than passing.
+if (stagedLines.some((l) => l === "LAWS.bend" || l === "PROOF.bend" || l.endsWith(".bend"))) {
+  await run("bend-proofs", async () => {
+    const bendArgv = hookBendArgv(["PROOF.bend"]);
+    if (bendArgv) {
+      const found = bendArgv[0];
+      if (found && !found.startsWith("/nix/store/")) {
+        console.log(`  note: ${found} is not the flake's pinned bend; the flake's gate may disagree`);
+      }
+      process.env.BEND_NO_TELEMETRY = "1";
+      process.env.HOME = process.env.TMPDIR ?? "/tmp";
+      return spawnForCheck(bendArgv);
+    }
+    if (hookNeedNix() === 0) {
+      return spawnForCheck([
+        "nix",
+        "build",
+        "--no-link",
+        "-L",
+        `${hookFlake()}#checks.x86_64-linux.losos-bend-proofs`,
+      ]);
+    }
+    console.error("bend is not on PATH and nix is not installed: enter devenv shell to run the Bend law gate");
+    return 127;
+  });
 }
 
 hookFinish();
