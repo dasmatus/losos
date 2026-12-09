@@ -479,7 +479,7 @@ await check('History: Update now builds a newer version, and says so when there 
       await page.getByText('Installing the update').first().waitFor();
       assert.ok(statuses.length > 0, 'the rebuild is followed');
     } else {
-      await page.getByText('Nothing to install now. The line above says why.').waitFor();
+      await page.getByText('Nothing to install now. The line above says why.', { exact: true }).waitFor();
     }
     await noViolations(page, atLoad);
     assert.deepEqual(errors, []);
