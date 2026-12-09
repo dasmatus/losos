@@ -1298,16 +1298,18 @@ async fn a_storage_order_is_not_provisioned_until_its_claim_is_bound() {
     .await;
     buy_paid(&edge, "storage", 2).await;
 
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let account = buyer_account(&edge).await;
-    assert!(account["purchases"][0]["volume"].is_null());
-    assert!(
+    // The reconciler polls the pending claim on its own cadence; wait for two
+    // polls instead of sleeping a fixed time the loaded sandbox can outrun.
+    wait_until("two claim polls", || {
         kube.seen()
             .iter()
             .filter(|path| path.starts_with("GET ") && path.contains("/persistentvolumeclaims/"))
             .count()
             >= 2
-    );
+    })
+    .await;
+    let account = buyer_account(&edge).await;
+    assert!(account["purchases"][0]["volume"].is_null());
 
     kube.set_claim_phase("Bound");
     let account = wait_for_volume(&edge).await;
@@ -1363,12 +1365,10 @@ async fn lapsed_claim_holds_its_units(tag: &str, field: &str, phase: &str) {
     )
     .await;
 
-    // The claim is still there, so the GiB are still Longhorn's.
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(kube
-        .seen()
-        .iter()
-        .any(|p| p == "GET /api/v1/namespaces/market-buyer-box/persistentvolumeclaims/ord-old"));
+    // The claim is still there, so the GiB are still Longhorn's. Wait for the
+    // reconciler's poll instead of sleeping a time the loaded sandbox outruns.
+    let want = "GET /api/v1/namespaces/market-buyer-box/persistentvolumeclaims/ord-old";
+    wait_until("the claim read", || kube.seen().iter().any(|p| p == want)).await;
     let (_, shelf) = browse(&edge).await;
     assert_eq!(
         shelf,
@@ -1427,8 +1427,7 @@ async fn a_refused_claim_stays_pending_and_never_loses_the_payment() {
     buy_paid(&edge, "storage", 3).await;
 
     // The reconciler keeps retrying …
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    assert!(kube.seen().len() >= 2, "{:?}", kube.seen());
+    wait_until("two retries", || kube.seen().len() >= 2).await;
     // … and the buyer still holds the entitlement, with no volume yet.
     let account = buyer_account(&edge).await;
     assert_eq!(account["purchases"][0]["status"], "paid");
@@ -1456,13 +1455,14 @@ async fn a_claim_that_is_not_bound_yet_is_not_reported_as_a_volume() {
 
     // No storage class, or no capacity: the claim stays Pending, and the
     // reconciler keeps checking instead of recording a volume.
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    let gets = kube
-        .seen()
-        .iter()
-        .filter(|s| s.starts_with("GET ") && s.contains("/persistentvolumeclaims/"))
-        .count();
-    assert!(gets >= 2, "{:?}", kube.seen());
+    wait_until("two claim reads", || {
+        kube.seen()
+            .iter()
+            .filter(|s| s.starts_with("GET ") && s.contains("/persistentvolumeclaims/"))
+            .count()
+            >= 2
+    })
+    .await;
     let account = buyer_account(&edge).await;
     assert_eq!(account["purchases"][0]["status"], "paid");
     assert!(account["purchases"][0]["volume"].is_null());
@@ -1492,6 +1492,18 @@ async fn rest_stub() -> (String, oneshot::Sender<()>, tokio::task::JoinHandle<()
             .await;
     });
     ("127.0.0.1".to_string(), stop, join)
+}
+
+/// Poll `ready` in small steps (up to ~5 s): the reconciler's cadence, not a
+/// fixed sleep the loaded sandbox can outrun. Panics, naming `what`, on timeout.
+async fn wait_until(what: &str, mut ready: impl FnMut() -> bool) {
+    for _ in 0..100 {
+        if ready() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("timed out waiting for {what}");
 }
 
 /// Wait until the buyer's first purchase reports `volume_ok` as `up`.

@@ -1029,6 +1029,10 @@
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # Two full edgeless appliances discover one another over mDNS, share
+        # a file, and refuse a changed box key in both handshake directions
+        # (nix/tests/edgeless-mesh.nix).
+        losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
         # unlock or to run, and the stock box is untouched
         # (nix/tests/edgeless-eval.nix).
