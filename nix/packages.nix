@@ -685,7 +685,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-bI4I+xO4lG18sEBrF3u/xRrwveou4xunuym9sb+UJh4=";
+    cargoHash = "sha256-iJ7pU4802IPooMjgp1S++WfE1GDiN/fSqyF6knWAGgE=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -711,8 +711,9 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-oo+0fmY2HIQauJbWKH9SGb7xENek7v+ETDl5VfpIWnA=";
-    # No system deps; pure Rust with rustls (no openssl).
+    cargoHash = "sha256-MmDuTl2K9Qc4KcwZq/VV3gxa1DrLqrPNt/0/zgI6O84=";
+    # No system deps: rustls on aws-lc-rs builds its own C through the vendored
+    # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
     # lint job, not inside this derivation.
     doCheck = false;
@@ -728,15 +729,16 @@ images
   # docs/ci-and-releases.md). Plain rustPlatform of pkgsStatic
   # rather than fast-build.nix's: the mold and ccache stdenv is composed for the
   # native glibc toolchain, and the minutes it saves are not worth a second
-  # composition for one cross build. The crate is pure Rust (rustls, ring), so
-  # musl needs no system library. cargoHash is the vendored tarball's and does
-  # not depend on the target, so it is the hash losos-registrar uses: bump both
-  # together.
+  # composition for one cross build. Its TLS provider is aws-lc-rs, whose C
+  # source is built by the vendored cmake crate with the static stdenv's musl
+  # compiler, so no system library is linked in. cargoHash is the vendored
+  # tarball's and does not depend on the target, so it is the hash
+  # losos-registrar uses: bump both together.
   losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-oo+0fmY2HIQauJbWKH9SGb7xENek7v+ETDl5VfpIWnA=";
+    cargoHash = "sha256-MmDuTl2K9Qc4KcwZq/VV3gxa1DrLqrPNt/0/zgI6O84=";
     doCheck = false;
   };
 
