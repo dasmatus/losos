@@ -1576,8 +1576,13 @@ await check('the homepage has a tile for each page of LosOS Cloud, LosOS Git and
  * row's submenu, pick `name`. */
 async function choose(page: Page, slot: string, name: string) {
   await page.getByTestId('signed-in-as').click();
-  await page.locator(`[data-slot="${slot}"]`).click();
-  await page.locator(`[data-slot="${slot}-choices"]`).getByRole('menuitemradio', { name, exact: true }).click();
+  const trigger = page.locator(`[data-slot="${slot}"]`);
+  const choices = page.locator(`[data-slot="${slot}-choices"]`);
+  await trigger.click();
+  // A submenu can already be open from the pointer resting on its trigger, in
+  // which case the click above closed it; reopen so the choice is there.
+  if (!(await choices.isVisible())) await trigger.click();
+  await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
 
 await check('an unknown address says so instead of showing a blank page', async () => {
@@ -2922,16 +2927,10 @@ await check('a box that does not share its disk sees the Machines pane greyed, w
   await notice.getByText('Machines are for boxes that share their disk').waitFor();
   const share = notice.getByRole('link', { name: 'Share the disk' });
   assert.equal(await share.getAttribute('href'), '/settings/market');
-  // The mesh banner's own Dismiss is the shell's, not the pane's.
-  const buttons = page.locator('main').getByRole('button').and(page.locator(':not([data-mesh-dismiss])'));
-  // A load-time control may still be on screen right after the pane paints;
-  // the greyed pane settles to none.
-  let count = -1;
-  for (let i = 0; i < 40 && count !== 0; i++) {
-    count = await buttons.count();
-    if (count !== 0) await page.waitForTimeout(50);
-  }
-  assert.equal(count, 0, 'the greyed pane offers a button');
+  // The pane's own controls, not the shell's: the mesh notice's Dismiss and
+  // the offline banner's Try again (shown when /api/me takes over its 4 s
+  // probe timeout on a loaded runner) live beside it, and neither is the pane's.
+  assert.equal(await notice.getByRole('button').count(), 0, 'the greyed pane offers a button');
   assert.deepEqual(vmPosts, []);
   assert.deepEqual(errors, []);
   await page.close();
