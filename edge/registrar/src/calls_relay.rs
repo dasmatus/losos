@@ -103,7 +103,9 @@ impl Relay {
     }
 
     fn server_config(&self) -> Result<quinn::ServerConfig> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        // aws-lc-rs offers X25519MLKEM768 first, so the QUIC handshakes the
+        // edge takes from boxes and browsers are post-quantum where possible.
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let mut tls = rustls::ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .into_diagnostic()?

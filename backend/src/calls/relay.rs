@@ -137,7 +137,9 @@ pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Inc
         .next()
         .with_context(|| format!("{} has no address", edge.addr))?;
 
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs puts the X25519MLKEM768 hybrid first in its default key
+    // exchanges, so this QUIC handshake is post-quantum where the peer is.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .dangerous()

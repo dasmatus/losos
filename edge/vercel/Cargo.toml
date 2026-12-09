@@ -33,9 +33,11 @@ serde_json = "1"
 # The registry's home between requests: a Postgres (Neon, as Vercel's
 # marketplace provisions it), spoken to over TLS with the same rustls the
 # registrar's reqwest already links, so one TLS stack ends up in the binary.
+# aws-lc-rs offers X25519MLKEM768 first, so this connection is post-quantum
+# where Neon supports it.
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
-tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["ring"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["aws-lc-rs"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 webpki-roots = "1"
 miette = { version = "7", features = ["fancy"] }
 thiserror = "2"
