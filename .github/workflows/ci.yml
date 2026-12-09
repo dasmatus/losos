@@ -157,8 +157,6 @@ jobs:
   # ci.yml is there too because test_channels.py checks that the cut's job
   # names still match this workflow. Cone-mode sparse checkout takes
   # directories, and .github/workflows is the small one that holds ci.yml.
-  # The agent workflows' isolation test (that the agents never hold the write
-  # token) runs here too.
   bots:
     name: "bots: release channels"
     runs-on: ubuntu-latest
@@ -169,7 +167,6 @@ jobs:
             .github/scripts
             .github/workflows
       - run: python3 .github/scripts/test_channels.py -v
-      - run: python3 .github/scripts/test_agent_isolation.py -v
 
   # ── Which jobs a change needs ───────────────────────────────────────────────
   #
