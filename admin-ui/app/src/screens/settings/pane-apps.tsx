@@ -243,6 +243,7 @@ export function BoxApps({
               </InputGroupAddon>
               <InputGroupInput
                 id={searchId}
+                data-testid="catalogue-search"
                 type="search"
                 value={catalogue.query}
                 placeholder={t("panes.apps.searchPlaceholder")}

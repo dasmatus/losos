@@ -448,7 +448,10 @@ await check('the dialog speaks Slovak and German', async () => {
     ['de-DE', 'jellyfin installieren', 'Ausführen als'],
   ] as const) {
     const { page, errors } = await open({ locale });
-    await page.getByRole('searchbox').and(page.locator(':visible')).first().fill('jellyfin');
+    // The app catalogue's field, not just the first searchbox: the store,
+    // MCP and skills sections have their own, and their render order is not fixed.
+    const search = page.getByTestId('catalogue-search');
+    await search.fill('jellyfin');
     await page.locator('[data-slot="table"] tbody tr').first().waitFor();
     await page.getByRole('button', { name: title }).click();
     const dialog = page.locator('dialog[open]');
@@ -463,7 +466,7 @@ await check('the dialog speaks Slovak and German', async () => {
 
 await check('a box that has not sent its option document draws no LosOS Cloud fold', async () => {
   const { page, errors } = await open();
-  await page.getByPlaceholder('Search for an app').waitFor();
+  await page.getByTestId('catalogue-search').waitFor();
   assert.equal(await page.getByTestId('accordion-cloud').count(), 0);
   await clean(page, errors);
   await page.close();
