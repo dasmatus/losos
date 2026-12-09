@@ -17,12 +17,16 @@
  * / `run:android`), with android/ and ios/ CNG output kept out of git.
  */
 
-import type { ExpoConfig } from "expo/config";
+// Plain JavaScript syntax on purpose: @expo/require-utils transpiles this file
+// with the `typescript` package, whose 7.x native API no longer has
+// `transpileModule`, and under Bun (the nix build) there is no
+// node:module.stripTypeScriptTypes fallback. So no type annotation or
+// `import type`, and CommonJS (the package is not "type": "module") because
+// the module-syntax retry cannot strip types either.
+const { lososSemver } = require("./losos-version.cjs");
+const { serviceType, bonjourServices } = require("./plugins/services");
 
-import { lososSemver } from "./losos-version.cjs";
-import { serviceType, bonjourServices } from "./plugins/services";
-
-const config: ExpoConfig = {
+const config = {
   name: "LosOS",
   owner: "thanks-lads",
   // The EAS project's slug: extra.eas.projectId points at
@@ -174,4 +178,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default config;
+module.exports = config;
