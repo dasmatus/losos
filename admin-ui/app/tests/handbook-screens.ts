@@ -707,8 +707,9 @@ const options = (overrides: Record<string, string | null> = {}) => ({
   stray: [],
   excluded: DOC.excluded,
 });
-/* GET /api/site: the settings of LosOS Cloud and LosOS Git only. */
-const SITE_OPTION = /^(cloud\.trashDays|git\.site\..+)$/;
+/* GET /api/site: Cloud, Git, and the AI switches an edge may set. */
+const SITE_OPTION =
+  /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const site = (overrides: Record<string, string | null> = {}) => {
   const doc = options(overrides);
   return {
@@ -2484,6 +2485,16 @@ const SHOTS: Shot[] = [
     path: "/settings/reset",
     backup: BACKUP_COUNTDOWN,
     langs: true,
+  },
+  {
+    name: "settings-ai",
+    path: "/settings/ai",
+    langs: true,
+    full: true,
+    act: async (page) => {
+      await page.getByTestId("ai-pane").waitFor();
+      await settle(page, 800);
+    },
   },
   { name: "settings-advanced", path: "/settings/advanced", langs: true },
   {

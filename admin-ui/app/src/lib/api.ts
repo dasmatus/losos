@@ -4670,6 +4670,30 @@ export interface AssistantStatus {
   /** Its model is pulled and answering. */
   ready?: boolean;
   model?: string;
+  /** Ask AI in LosOS Office may run. Unset on an older box means yes. */
+  office?: boolean;
+  /** Ask AI in the other apps may run. Unset on an older box means yes. */
+  assistant?: boolean;
+}
+
+/** GET /api/ai: the master switch and each feature as they are now. */
+export interface AiView {
+  disable: boolean;
+  office: boolean;
+  assistant: boolean;
+  builder: boolean;
+  tag: boolean;
+  review: boolean;
+  issues: boolean;
+  lend: boolean;
+  skypilot: boolean;
+  callsAgent: boolean;
+  faces: boolean;
+}
+
+/** GET /api/ai. */
+export function getAi(options: RequestOptions = {}): Promise<AiView> {
+  return call<AiView>("/api/ai", options);
 }
 
 /** Something the person chose to show the model: a file, a note, a thread. */
@@ -4694,7 +4718,7 @@ export function getAssistant(options: RequestOptions = {}): Promise<AssistantSta
 
 /** POST /api/assistant/asks. A 429 means the model is busy with another. */
 export function askAssistant(
-  ask: { question: string; sources: AssistantSource[]; lang: string },
+  ask: { question: string; sources: AssistantSource[]; lang: string; context: string },
   options: RequestOptions = {},
 ): Promise<AssistantAsk> {
   return call<AssistantAsk>("/api/assistant/asks", {

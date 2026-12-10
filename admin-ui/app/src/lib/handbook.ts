@@ -46,6 +46,7 @@ export const HANDBOOK_ENTRIES = {
   calendar: "manual/calendar/",
   pictures: "manual/pictures/",
   git: "manual/losos-git/",
+  ai: "manual/ai/",
   "mesh-ci": "manual/mesh-ci/",
   machines: "manual/machines/",
   "custom-domain": "types/official-edge/",
