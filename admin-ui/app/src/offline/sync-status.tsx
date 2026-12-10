@@ -34,7 +34,7 @@ export function syncPhase(reach: string, sync: SyncStatus): SyncPhase {
   return "synced";
 }
 
-export function OfflineSyncStatus() {
+export function OfflineSyncStatus({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const reach = React.useSyncExternalStore(subscribeReach, getReach, () => "unknown" as const);
   const sync = React.useSyncExternalStore(subscribeSyncStatus, getSyncStatus, () => EMPTY);
@@ -45,8 +45,31 @@ export function OfflineSyncStatus() {
     phase === "conflict" ? "crit" : phase === "synced" ? "ok" : phase === "syncing" ? "pending" : "warn";
   const label = count > 0 ? t(LABEL[phase], { count }) : t(LABEL[phase]);
   const title = sync.conflictPaths.length > 0 ? sync.conflictPaths.join("\n") : undefined;
+  if (compact) {
+    return (
+      <StatusDot
+        state={dot}
+        className="mx-auto"
+        role="status"
+        aria-live="polite"
+        aria-hidden={false}
+        aria-label={label}
+        title={label}
+        data-testid="offline-sync-status"
+        data-phase={phase}
+      />
+    );
+  }
   return (
-    <Badge variant={variant} role="status" aria-live="polite" data-testid="offline-sync-status" data-phase={phase} title={title}>
+    <Badge
+      variant={variant}
+      role="status"
+      aria-live="polite"
+      data-testid="offline-sync-status"
+      data-phase={phase}
+      title={title}
+      className="self-start justify-start px-2"
+    >
       <StatusDot state={dot} />
       {label}
     </Badge>

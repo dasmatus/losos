@@ -9,7 +9,6 @@ import { GitSession } from "@/git/session";
 import { MeshNotice } from "@/components/mesh-notice";
 import { remembered, subscribeRemembered } from "@/offline/remembered";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
-import { OfflineSyncStatus } from "@/offline/sync-status";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -259,14 +258,12 @@ function ShellInner({
       <React.Suspense fallback={<ScreenFallback />}>
         <Office hash={hash} />
       </React.Suspense>
-      <OfflineSyncStatus />
     </ShellDocument>
   ) : (
     <>
       {signedIn && !held && <MeshNotice />}
       <OfflineBanner />
       <InstallOffer />
-      <OfflineSyncStatus />
       <React.Suspense fallback={<ScreenFallback />}>
         <CallsHolder>
           {held && !gitScreen ? (

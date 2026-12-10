@@ -29,7 +29,6 @@ import { useFollowChanges, useMe } from "./store";
 import { TrashView } from "./trash";
 import { UploadsPanel } from "./uploads";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
-import { OfflineSyncStatus } from "@/offline/sync-status";
 
 /* LosOS Cloud at /cloud/: the person's files in the browser, beside the
  * desktop and phone apps that sync them. It is a document of its own (its
@@ -93,14 +92,12 @@ function Shell() {
               <Route path="/edit/:file" element={<div className="h-full overflow-auto p-4 sm:p-6"><EditPage /></div>} />
             </Routes>
           </ShellDocument>
-          <OfflineSyncStatus />
         </ShellBody>
       ) : (
         // A vault has panes of its own and wants the width.
         <ShellBody sidebar={sidebar}>
           <OfflineBanner />
           <InstallOffer />
-          <OfflineSyncStatus />
           <Routes>
             <Route path="/" element={<Navigate to="/files" replace />} />
             <Route path="/files/*" element={<FilesView />} />
