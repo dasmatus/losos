@@ -196,7 +196,11 @@ impl Daemon {
             dir,
             store_root,
         };
-        let deadline = Instant::now() + Duration::from_secs(60);
+        // Generous because the pre-push gate runs this suite beside other
+        // crates' builds and VM tests: a loaded machine can take a minute to
+        // start a debug lososd, and a short deadline would fail a test that
+        // is not broken.
+        let deadline = Instant::now() + Duration::from_secs(180);
         while Instant::now() < deadline {
             if d.try_call("GET", "/api/health", &[], b"").is_some() {
                 return d;
