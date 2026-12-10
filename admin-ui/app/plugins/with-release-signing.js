@@ -28,9 +28,10 @@
  * until a paid Apple Developer account exists.
  */
 
-// The bare subpath: expo's exports map sends "expo/config-plugins" to
-// config-plugins.js. Spelling the extension out lands on the map's "./*"
-// arm, which appends another ".js" and asks for config-plugins.js.js.
+// "expo/config-plugins", not "expo/config-plugins.js": expo's exports map
+// maps "./*" to "./*.js", so the bare spelling lands on the .js file and the
+// spelled-out one resolves to the nonexistent config-plugins.js.js (the
+// prebuild of 2026-12-09 13:41).
 import { withDangerousMod } from "expo/config-plugins";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
