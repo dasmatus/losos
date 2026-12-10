@@ -85,6 +85,14 @@ in
       (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edge" "uplink" "tunnelEndpoint" ])
       # Tag asked a hand-started Unsloth server; it asks the box's Ollama now.
       (alias [ "tag" "unslothUrl" ] [ "tag" "url" ])
+      # Nested names for the AI pane and `losos options set ai.<feature>.enable`.
+      (alias [ "ai" "assistant" "enable" ] [ "assistant" "enable" ])
+      (alias [ "ai" "builder" "enable" ] [ "builder" "enable" ])
+      (alias [ "ai" "tag" "enable" ] [ "tag" "enable" ])
+      (alias [ "ai" "lend" "enable" ] [ "inference" "lend" "enable" ])
+      (alias [ "ai" "callsAgent" "enable" ] [ "calls" "agent" "enable" ])
+      (alias [ "ai" "faces" "enable" ] [ "cloud" "photos" "faces" ])
+      (alias [ "ai" "skypilot" "enable" ] [ "edge" "skypilot" "enable" ])
     ]
     ++ map gone [
       [
@@ -1533,16 +1541,17 @@ in
 
     calls.agent.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
-        Let a person add LosOS to a call as a voice agent. Calls are
-        encrypted end to end, so the box cannot hear them: the agent runs in
-        the browser of the person who adds it, as one more member of the
-        call. It listens with Whisper and speaks with Kokoro, both in
-        WebAssembly there, and asks the box's LosOS Tag only for what was
-        said to it. This option serves the two models and their engines at
-        /voice/ (about 160 MB of the box's store); the box itself does no
-        speech work. Needs calls.
+        Let a person add LosOS to a call as a voice agent. Experimental.
+        Calls are encrypted end to end, so the box cannot hear them: the
+        agent runs in the browser of the person who adds it, as one more
+        member of the call. It listens with Whisper and speaks with
+        Kokoro, both in WebAssembly there, and asks the box's LosOS Tag
+        only for what was said to it. This option serves the two models
+        and their engines at /voice/ (about 160 MB of the box's store);
+        the box itself does no speech work. Needs calls, and the master
+        switch off (`ai.disable`).
       '';
     };
 
@@ -1598,14 +1607,15 @@ in
 
     cloud.photos.faces = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
         Find the faces in LosOS Cloud's photos and group them into people,
-        whom the owner can name. Two small models do it on this box's CPU, in
-        the background at the lowest priority; no face, place or picture
-        leaves the box, and only the photos' owner sees them. Turning it off
-        deletes every face and person found so far; the camera's details
-        (date, camera, lens, place) are read either way.
+        whom the owner can name. Experimental. Two small models do it on
+        this box's CPU, in the background at the lowest priority; no face,
+        place or picture leaves the box, and only the photos' owner sees
+        them. Turning it off deletes every face and person found so far;
+        the camera's details (date, camera, lens, place) are read either
+        way. Needs the master switch off (`ai.disable`).
       '';
     };
 
@@ -1741,20 +1751,67 @@ in
       '';
     };
 
-    builder.enable = lib.mkOption {
+    # ── AI master switch and the one feature that works (modules/ai.nix) ──
+    ai.disable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
+        Master switch: when on (the default), every AI feature on this box
+        is off. No language model is pulled or started, no Ask AI, Build
+        with AI, Tag, review, issue breakdown, lending, SkyPilot, call
+        agent or face grouping runs, and their UI entry points are hidden
+        or disabled. Turn this off to let each feature follow its own
+        toggle. Only Ask AI in LosOS Office is on by default once this is
+        off; the rest are experimental and stay off until you turn them on.
+      '';
+    };
+
+    ai.office.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Ask AI in LosOS Office: selected text can be sent to the box's own
+        model, whose answer can replace the selection. This is the AI
+        feature that works on a new box. Needs the master switch off
+        (`ai.disable`). The model is the same one `assistant.model` names.
+      '';
+    };
+
+    ai.review.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        LosOS Reviewer: the box's code model comments on pull requests in
+        LosOS Git. Experimental. Off until you turn it on, and a
+        repository still has to enable it in its own settings. Needs the
+        master switch off (`ai.disable`).
+      '';
+    };
+
+    ai.issues.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Break down and summarise issues in LosOS Git with the box's own
+        model. Experimental. Needs the master switch off (`ai.disable`).
+      '';
+    };
+
+    builder.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
         Build widgets and apps with AI: the "Build with AI" tabs of the
         widget editor and of Your apps ask a language model that runs on
-        this box (Ollama, on loopback only). What the owner types never
-        leaves the box, and building is free. The default model is Qwen
-        3.5 0.8B (`builder.model`, about 1.2 GB, with vision), the
-        smallest vision model in the Qwen family that this box's Ollama
-        can run, in place of the older text-only Qwen2.5-Coder 1.5B. It
-        is downloaded once in the background the first time the box is
-        online. A different model can be set on `builder.model`. Ollama
-        gives memory back five minutes after the last use. See
+        this box (Ollama, on loopback only). Experimental. What the owner
+        types never leaves the box, and building is free. The default
+        model is Qwen 3.5 0.8B (`builder.model`, about 1.2 GB, with
+        vision), the smallest vision model in the Qwen family that this
+        box's Ollama can run, in place of the older text-only
+        Qwen2.5-Coder 1.5B. It is downloaded once in the background the
+        first time the box is online. A different model can be set on
+        `builder.model`. Ollama gives memory back five minutes after the
+        last use. Needs the master switch off (`ai.disable`). See
         `builder.model`.
       '';
     };
@@ -1792,20 +1849,16 @@ in
 
     assistant.enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
-        Ask the box's AI: "Ask AI about this" in LosOS Cloud, Summarise in
-        Mail and the other apps' questions about a file or a message go to
-        a language model that runs on this box (Ollama, on loopback only,
-        through the same service as the builder and tag). The material and
-        the question never leave the box. The default model is Gemma 3 4B
-        (`assistant.model`, about 3.4 GB, with vision), the smallest
-        vision Gemma 3, in place of the older text-only Gemma 3 1B. It is
-        downloaded once the first time the box is online when not already
-        present. A different model can be set on `assistant.model`.
-        Ollama gives memory back five minutes after the last use. Gemma
-        is provided under and subject to the Gemma Terms of Use found at
-        ai.google.dev/gemma/terms.
+        Ask the box's AI outside LosOS Office: "Ask AI about this" in
+        LosOS Cloud, Summarise in Mail, Notes, Diagrams, Chat and Git.
+        Experimental. Ask AI in LosOS Office is `ai.office.enable`. The
+        material and the question never leave the box. The default model
+        is Gemma 3 4B (`assistant.model`, about 3.4 GB, with vision), the
+        smallest vision Gemma 3. Needs the master switch off
+        (`ai.disable`). Gemma is provided under and subject to the Gemma
+        Terms of Use found at ai.google.dev/gemma/terms.
       '';
     };
 
@@ -1839,14 +1892,15 @@ in
       default = false;
       description = ''
         LosOS Tag: the assistant people tag in LosOS Chat (`@LosOS`),
-        beside the custom assistants anyone on the box makes. Its asks run
-        on a queue that pauses, never drops, while the box is short of
-        memory, and answer with what the unified search of the box's
-        files, repositories, mail and rooms found, graded by the box's
-        own confidentiality levels. The model runs in the box's own
-        Ollama on loopback, the same service as the builder and the
-        assistant (`modules/builder.nix`), which pulls `tag.model` the
-        first time the box is online.
+        beside the custom assistants anyone on the box makes.
+        Experimental. Its asks run on a queue that pauses, never drops,
+        while the box is short of memory, and answer with what the
+        unified search of the box's files, repositories, mail and rooms
+        found, graded by the box's own confidentiality levels. The model
+        runs in the box's own Ollama on loopback, the same service as the
+        builder and the assistant (`modules/builder.nix`), which pulls
+        `tag.model` the first time the box is online. Needs the master
+        switch off (`ai.disable`).
       '';
     };
 
@@ -1957,13 +2011,14 @@ in
       default = false;
       description = ''
         Lend this box's memory to large AI models that run split across
-        several boxes on the mesh. A llama.cpp RPC server holds its share of
-        a model's layers and computes on them, on loopback only, reached
-        only by the edge through this box's tunnel; buyers pay the edge per
-        token. It runs as the `shared` user, away from the owner's data, and
-        cannot take more than `inference.lend.memoryMiB`: a request for more
-        stops the lending server, never LosOS Cloud. Needs the edge proxy
-        (losos.proxy.enable).
+        several boxes on the mesh. Experimental. A llama.cpp RPC server
+        holds its share of a model's layers and computes on them, on
+        loopback only, reached only by the edge through this box's tunnel;
+        buyers pay the edge per token. It runs as the `shared` user, away
+        from the owner's data, and cannot take more than
+        `inference.lend.memoryMiB`: a request for more stops the lending
+        server, never LosOS Cloud. Needs the edge proxy
+        (losos.proxy.enable) and the master switch off (`ai.disable`).
       '';
     };
 
@@ -3973,7 +4028,8 @@ in
       description = ''
         Run the SkyPilot API server on this edge's rke2 cluster, so AI jobs
         (model serving, fine-tuning, batch) can be scheduled over the boxes
-        that join the mesh. Phase 1 of the SkyPilot mesh-serving work.
+        that join the mesh. Experimental. Phase 1 of the SkyPilot
+        mesh-serving work. Needs the master switch off (`ai.disable`).
       '';
     };
 

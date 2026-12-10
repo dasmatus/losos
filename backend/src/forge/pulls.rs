@@ -993,9 +993,14 @@ async fn request_reviewers(
         if who.login == super::reviewer::worker::BOT_LOGIN {
             // The box's own reviewer reads every repository that asked for
             // it, and none other.
+            if crate::ai::blocked("REVIEW") {
+                return Err(Fail::bad(
+                    "LosOS Reviewer is experimental and off. Turn it on under Settings → AI.",
+                ));
+            }
             if !state.reviewer.available() {
                 return Err(Fail::bad(
-                    "LosOS Reviewer needs the box's code model: turn on Build with AI.",
+                    "LosOS Reviewer needs the box's code model. Turn the master AI switch off under Settings → AI, then turn on LosOS Reviewer.",
                 ));
             }
             if !state.store.ai_review(repo.id)? {
