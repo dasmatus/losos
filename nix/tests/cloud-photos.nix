@@ -143,7 +143,7 @@ pkgs.testers.nixosTest {
       cloud.photos.faces = true;
     };
     specialisation = {
-      nofaces.configuration.losos.cloud.photos.faces = false;
+      nofaces.configuration.losos.cloud.photos.faces = lib.mkForce false;
     }
     // lib.optionalAttrs (beforeUi != null) {
       before.configuration.losos.admin.ui = lib.mkForce (noLab beforeUi);
