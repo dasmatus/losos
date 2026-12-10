@@ -9,7 +9,6 @@
 # own enable is true.
 {
   config,
-  lib,
   ...
 }:
 
@@ -17,7 +16,7 @@ let
   cfg = config.losos.ai;
   on = flag: !cfg.disable && flag;
   flags = {
-    disable = cfg.disable;
+    inherit (cfg) disable;
     office = on cfg.office.enable;
     assistant = on config.losos.assistant.enable;
     builder = on config.losos.builder.enable;
