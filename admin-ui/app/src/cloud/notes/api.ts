@@ -2,7 +2,8 @@
  * /cloud/api/kb (backend/src/cloud/notes/). A note's text is a file like
  * any other, read and written through the files API. */
 
-import { call, CloudError, contentUrl, joinPath } from "../api";
+import { cacheDoc, docKeyFor, getPendingForKey, isNetworkError, queueOfflineEdit, readDoc, remotePut } from "@/offline/db";
+import { call, CloudError, contentUrl, isAbort, joinPath } from "../api";
 import type { Hit, Source, VaultIndex } from "@/notes/vault";
 
 export type Audience = "anyone" | "box";
@@ -40,43 +41,107 @@ export function siteUrl(slug: string): string {
   return `${window.location.origin}/kb/${slug}/`;
 }
 
-/** Read a note's text, uncached. */
+/** Read a note's text. Opened documents are kept in IndexedDB; when the
+ * box cannot be reached, the saved copy opens instead. */
 export async function readText(path: string, signal?: AbortSignal): Promise<{ text: string; etag: string }> {
+  const key = docKeyFor(path);
+  const serveCached = async (originalErr?: unknown): Promise<{ text: string; etag: string }> => {
+    let saved = null;
+    try {
+      saved = await readDoc(key);
+    } catch {
+      /* no local copy */
+    }
+    if (saved !== null) return { text: saved.content, etag: saved.etag };
+    if (originalErr !== undefined) throw originalErr;
+    throw new CloudError(0, "network", "the box did not answer");
+  };
+
+  let pending = null;
+  try {
+    pending = await getPendingForKey(key);
+  } catch {
+    /* no local copy */
+  }
+  if (pending !== null) return serveCached();
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return serveCached(new CloudError(0, "network", "the box did not answer"));
+  }
+
   const init: RequestInit = { credentials: "same-origin", cache: "no-store" };
   if (signal !== undefined) init.signal = signal;
-  const res = await fetch(contentUrl(path), init);
+  let res: Response;
+  try {
+    res = await fetch(contentUrl(path), init);
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    return serveCached(err);
+  }
   if (res.status === 401) {
     window.location.reload();
     throw new CloudError(401, "signIn", "signed out");
   }
   if (!res.ok) throw new CloudError(res.status, res.status === 404 ? "notFound" : "internal", res.statusText);
-  return { text: await res.text(), etag: (res.headers.get("etag") ?? "").replace(/^W\//, "").replace(/"/g, "") };
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    return serveCached(err);
+  }
+  const etag = (res.headers.get("etag") ?? "").replace(/^W\//, "").replace(/"/g, "");
+  try {
+    await cacheDoc(path, text, etag, key);
+  } catch {
+    /* offline copy not kept */
+  }
+  return { text, etag };
 }
 
 /** Write a note. `etag` refuses to overwrite a newer version; `create`
- * refuses to overwrite anything. */
+ * refuses to overwrite anything. Made while the box cannot be reached, the
+ * change waits in the outbox and is sent when it answers. */
 export async function writeText(path: string, text: string, options: { etag?: string; create?: boolean } = {}): Promise<void> {
-  let url = contentUrl(path);
-  if (options.etag !== undefined && options.etag !== "") url += `&ifMatch=${q(options.etag)}`;
-  if (options.create === true) url += "&ifNew=1";
-  const res = await fetch(url, {
-    method: "PUT",
-    credentials: "same-origin",
-    headers: { "Content-Type": "text/markdown; charset=utf-8" },
-    body: text,
-  });
-  if (res.status === 401) {
-    window.location.reload();
-    throw new CloudError(401, "signIn", "signed out");
+  const key = docKeyFor(path);
+  let cached = null;
+  try {
+    cached = await readDoc(key);
+  } catch {
+    /* no local copy */
   }
-  if (!res.ok) {
-    let code = "internal";
-    try {
-      code = ((await res.json()) as { code?: string }).code ?? code;
-    } catch {
-      /* not JSON */
+  const mode = options.create === true ? "create" : "update";
+  const baseEtag = mode === "create" ? "" : (options.etag ?? cached?.etag ?? "");
+  const queue = async (): Promise<void> =>
+    queueOfflineEdit({ key, path, content: text, baseEtag, mode });
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    await queue();
+    return;
+  }
+
+  let sentEtag: string | null = null;
+  try {
+    sentEtag = await remotePut(path, text, {
+      ...(options.etag !== undefined && options.etag !== "" ? { ifMatch: options.etag } : {}),
+      ...(options.create === true ? { ifNew: true } : {}),
+    });
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    if (isNetworkError(err)) {
+      await queue();
+      return;
     }
-    throw new CloudError(res.status, code, res.statusText);
+    if (err instanceof CloudError && err.status === 401) {
+      window.location.reload();
+      throw err;
+    }
+    throw err;
+  }
+  try {
+    await cacheDoc(path, text, sentEtag ?? cached?.etag ?? baseEtag, key);
+  } catch {
+    /* offline copy not kept */
   }
 }
 

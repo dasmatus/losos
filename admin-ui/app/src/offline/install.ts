@@ -4,7 +4,7 @@
  * kept and the browser's own mini-infobar is held back, so the page offers
  * "Install LosOS" in its own banner. Safari on iOS and iPadOS never fires it:
  * there the banner explains Share, then Add to Home Screen. Anywhere else
- * without the event (Firefox, a web view such as the Tauri app's) nothing is
+ * without the event (Firefox, a web view such as the LosOS app's) nothing is
  * offered. Dismissal is remembered in this browser. */
 
 export type InstallOffer = "none" | "prompt" | "ios";
