@@ -155,9 +155,12 @@ under Settings, Rules, Rulesets, New branch ruleset:
   up-to-date rule makes a pull request run against the `main` it lands on.
   The Rust gates block: a failed or cancelled `test` (cargo test),
   `clippy` (cargo clippy -D warnings, and cargo fmt --check on pull
-  requests) or `clippy-wasm` turns `result` red. Every other lane is
-  reported as a warning only, and the screenshot, handbook and mobile
-  lanes run with `continue-on-error: true`.
+  requests) or `clippy-wasm` turns `result` red. A pull request run that
+  GitHub cancelled because a newer push superseded it does not run
+  `result` at all (`if: always() && !cancelled()`), so it does not leave
+  a red required check. Every other lane is reported as a warning only,
+  and the screenshot, handbook and mobile lanes run with
+  `continue-on-error: true`.
   Two pull requests that each pass alone can still break `main` together
   (one removes an option, the other adds a test that sets it), and only a
   run on the merged tree sees that.
