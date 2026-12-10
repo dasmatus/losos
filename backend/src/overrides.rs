@@ -613,7 +613,7 @@ mod tests {
 
     #[test]
     fn rathole_settings_are_retired_and_the_tunnel_ones_are_not() {
-        let old = "{\n  losos.edgeGateway.bootstrapTokenFile = \"/var/secrets/b\";\n  losos.edgeGateway.noisePublicKeyFile = \"/var/secrets/n.pub\";\n  losos.edgeGateway.tunnelPinFile = \"/var/secrets/p\";\n}\n";
+        let old = "{\n  losos.proxy.bootstrapTokenFile = \"/var/secrets/b\";\n  losos.proxy.noisePublicKeyFile = \"/var/secrets/n.pub\";\n  losos.edgeGateway.tunnelPinFile = \"/var/secrets/p\";\n}\n";
         assert_eq!(
             drop_retired(old),
             "{\n  losos.edgeGateway.tunnelPinFile = \"/var/secrets/p\";\n}\n"
