@@ -1,4 +1,4 @@
-# An open gateway's passport (losos.edge.passport.enable): what lets a box
+# An open gateway's passport (losos.edgeGateway.passport.enable): what lets a box
 # check an edge for itself instead of trusting a certificate someone signed
 # for it (edge/registrar/src/gateway.rs, backend/access/src/gateway/check.rs).
 #
@@ -26,14 +26,14 @@
 }:
 
 let
-  cfg = config.losos.edge.passport;
+  cfg = config.losos.edgeGateway.passport;
   settingsFile = "/var/lib/losos-gateway/settings.json";
   runDir = "/run/losos-gateway";
   tpmDir = "${runDir}/tpm";
   tcti = "device:/dev/tpm0";
 in
 {
-  config = lib.mkIf (config.losos.edge.enable && cfg.enable) {
+  config = lib.mkIf (config.losos.edgeGateway.enable && cfg.enable) {
     security.tpm2.enable = true;
 
     systemd.services.losos-gateway-tpm = {

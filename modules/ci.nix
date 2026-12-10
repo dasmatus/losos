@@ -48,7 +48,7 @@ let
   cfg = config.losos.ci;
   live = config.lososInternal.ci.live;
   pkg = config.losos.backend.package;
-  proxy = config.losos.proxy;
+  proxy = config.losos.edgeGateway;
   window = config.losos.cluster.computeWindow;
 
   # The account the shared side runs as (lososInternal.sideUser): `shared`
@@ -219,7 +219,7 @@ in
       environment = {
         RUST_LOG = "info";
         LOSOS_CI_APPLIANCE_ID = proxy.applianceId;
-        LOSOS_CI_REGISTRAR_URL = lib.optionalString proxy.enable proxy.registrarUrl;
+        LOSOS_CI_REGISTRAR_URL = lib.optionalString proxy.tunnel.enable proxy.registrarUrl;
         LOSOS_EDGE_PATH_FILE = "/run/losos/edge-path.env";
         LOSOS_EDGE_NONE_FILE = "/run/losos/edge-none";
       };
@@ -249,7 +249,7 @@ in
         );
         # The edge token, readable by this unit alone. No edge configured,
         # no token: jobs stay on the box.
-        LoadCredential = lib.optional proxy.enable "edge-token:${toString proxy.tokenFile}";
+        LoadCredential = lib.optional proxy.tunnel.enable "edge-token:${toString proxy.tokenFile}";
         Restart = "on-failure";
         RestartSec = "2s";
         StateDirectory = "losos-ci";
@@ -339,7 +339,7 @@ in
             "--work-dir"
             "${runnerRoot}/jobs"
             "--name"
-            config.losos.proxy.applianceId
+            config.losos.edgeGateway.applianceId
             "--default-image"
             cfg.pmPlugin.baseImageName
             "--pm"

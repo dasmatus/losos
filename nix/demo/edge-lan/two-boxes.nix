@@ -96,7 +96,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
         networking.hostName = "edge";
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "demo@losos.cfd";
           registrarApiPort = 8443;

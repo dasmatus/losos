@@ -11,14 +11,14 @@
 #
 # Which edge: lososd decides (backend/src/edge.rs, "the path"), and tells
 # the two units here through /run/losos/edge-path.env — an edge found on the
-# LAN first, the configured official one (losos.proxy.registrarUrl,
-# losos.proxy.edgeTunnelEndpoint) when the LAN has none, and when neither
+# LAN first, the configured official one (losos.edgeGateway.registrarUrl,
+# losos.edgeGateway.tunnelEndpoint) when the LAN has none, and when neither
 # answers it writes /run/losos/edge-none and stops both units, so a box with
 # no edge in reach runs no tunnel at all. Both files live on /run and are
 # gone at boot: until lososd's first scan the units dial the configured
 # edge, which is also what they do on a box that runs no lososd
 # (nix/tests/edge-vm.nix). The daemon only writes the files when
-# losos.proxy.enable is on; see modules/daemon.nix.
+# losos.edgeGateway.tunnel.enable is on; see modules/daemon.nix.
 #
 # See handbook/docs/in-depth/master-proxy.md, the edge side in
 # modules/edge.nix, and handbook/docs/in-depth/edge-federation.md for the
@@ -36,8 +36,8 @@
 }:
 
 let
-  cfg = config.losos.proxy;
-  enabled = cfg.enable;
+  cfg = config.losos.edgeGateway;
+  enabled = cfg.tunnel.enable;
   registrar = cfg.registrar.package;
   lend = config.losos.inference.lend.enable;
 
@@ -83,7 +83,7 @@ let
   # edge gives it, with the box's own token.
   genClientConf = pkgs.writeShellScript "losos-tunnel-client-conf" ''
     set -eu
-    remote="''${LOSOS_EDGE_PATH_TUNNEL:-${cfg.edgeTunnelEndpoint}}"
+    remote="''${LOSOS_EDGE_PATH_TUNNEL:-${cfg.tunnelEndpoint}}"
     registrar="''${LOSOS_EDGE_PATH_URL:-${cfg.registrarUrl}}"
     pin_file="''${LOSOS_EDGE_PATH_TUNNEL_PIN:-${toString cfg.tunnelPinFile}}"
     if [ ! -s "$pin_file" ]; then
@@ -184,7 +184,7 @@ in
     assertions = [
       {
         assertion = registrar != null;
-        message = "losos.proxy.enable needs losos.proxy.registrar.package (wired by defaults.nix).";
+        message = "losos.edgeGateway.tunnel.enable needs losos.edgeGateway.registrar.package (wired by defaults.nix).";
       }
     ];
 
@@ -214,7 +214,7 @@ in
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         # The pins are written under /var/secrets by ExecStartPre; the
-        # configured edge's at losos.proxy.tunnelPinFile, a LAN edge's
+        # configured edge's at losos.edgeGateway.tunnelPinFile, a LAN edge's
         # under losos-edge-pins/ (named by lososd).
         ReadWritePaths = [
           confDir

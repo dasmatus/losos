@@ -5,8 +5,8 @@
 #   * `acme`  — Pebble, a test ACME server (nixpkgs' own test CA module), and
 #               the visitor: it resolves the box's public name to the edge,
 #               like the public DNS would;
-#   * `edge`  — losos.edge.enable: Traefik, the registrar, the tunnel;
-#   * `box`   — losos.proxy.enable with modules/public-tls.nix (on by
+#   * `edge`  — losos.edgeGateway.enable: Traefik, the registrar, the tunnel;
+#   * `box`   — losos.edgeGateway.tunnel.enable with modules/public-tls.nix (on by
 #               default), a minimal front vhost that says which port the
 #               request reached it on.
 #
@@ -71,8 +71,8 @@ pkgs.testers.nixosTest {
         _module.args.self = {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
-        losos.edge = {
-          enable = true;
+        losos.edgeGateway = {
+          tunnel.enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";
           registrarApiPort = 8443;
@@ -105,9 +105,9 @@ pkgs.testers.nixosTest {
         ];
         losos = {
           hostName = "mattbox";
-          proxy = {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = "http://edge:8443";
             hostname = host;
             applianceId = "mattbox";

@@ -3657,7 +3657,10 @@ mod tests {
             err.downcast_ref::<crate::edge::MeshNotReady>(),
             Some(&crate::edge::MeshNotReady::ProxyOff)
         );
-        let proxied = join.replace("losos.proxy.enable = false;", "losos.proxy.enable = true;");
+        let proxied = join.replace(
+            "losos.edgeGateway.tunnel.enable = false;",
+            "losos.edgeGateway.tunnel.enable = true;",
+        );
         let err = cmd_apply(&mut fake, &proxied).unwrap_err();
         assert_eq!(
             err.downcast_ref::<crate::edge::MeshNotReady>(),

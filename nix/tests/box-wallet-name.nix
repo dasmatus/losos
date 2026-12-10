@@ -163,8 +163,8 @@ pkgs.testers.nixosTest {
           "d /var/secrets 0700 root root - -"
           "f ${proxyToken} 0600 root root - ${proxyTokenValue}"
         ];
-        losos.edge = {
-          enable = true;
+        losos.edgeGateway = {
+          tunnel.enable = true;
           acmeEmail = "test@losos.dasmat.us";
           publicDomain = "losos.dasmat.us";
           reconcileInterval = "2s";
@@ -223,8 +223,8 @@ pkgs.testers.nixosTest {
           hostName = "mattbox";
           backend.package = lososPkgs.losos-ctl;
           admin.ui = lososPkgs.losos-admin-ui;
-          proxy = {
-            enable = true;
+          edgeGateway = {
+            tunnel.enable = true;
             inherit registrarUrl;
           };
         };

@@ -664,7 +664,7 @@ images
 
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against
-  # (nix/gateway/tpm-roots.nix, losos.proxy.gateways.tpmRoots).
+  # (nix/gateway/tpm-roots.nix, losos.edgeGateway.trust.tpmRoots).
   losos-tpm-roots = import ./gateway/tpm-roots.nix { inherit pkgs; };
   # The same with the probe, a plugin that tries every import, for
   # nix/tests/plugins.nix. Never on a box.

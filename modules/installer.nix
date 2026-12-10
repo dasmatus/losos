@@ -28,7 +28,7 @@
 # With `losos.installer.tangEdge` too (the edge-prefilled medium,
 # nixosConfigurations.iso-edge), the autorun unit runs the installer with
 # `--tang-edge` ahead of any typed flags: the disk key is sealed to the TPM2
-# AND the medium's edge (losos.proxy.registrarUrl). Assertions keep the
+# AND the medium's edge (losos.edgeGateway.registrarUrl). Assertions keep the
 # flavor legal at eval time: it implies the autorun, and the edge it names
 # is an http(s) address.
 #
@@ -63,7 +63,7 @@ let
 
   # The medium's edge: what `--tang-edge` with no address asks, and what
   # the flavor asserts below is a usable address.
-  registrarUrl = config.losos.proxy.registrarUrl;
+  registrarUrl = config.losos.edgeGateway.registrarUrl;
   registrarUsable = lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl;
 
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
@@ -219,7 +219,7 @@ let
           ${lib.concatStringsSep " " mirrorEnv} \
           ${lib.concatStringsSep " " unlockEnv} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch} \
-          --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg config.losos.proxy.registrarUrl}${
+          --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg config.losos.edgeGateway.registrarUrl}${
             lib.optionalString (
               bundledFlakeUrl != null
             ) " --set-default LOSOS_FLAKE_URL ${lib.escapeShellArg bundledFlakeUrl}"
@@ -253,7 +253,7 @@ in
         assertion = tangEdge -> registrarUsable;
         message =
           "losos.installer.tangEdge needs the medium's edge as an http(s)"
-          + " address in losos.proxy.registrarUrl, not ${registrarUrl}";
+          + " address in losos.edgeGateway.registrarUrl, not ${registrarUrl}";
       }
       {
         assertion = edgeless -> autorun;

@@ -147,7 +147,7 @@ pub const OWNED_NAMES: [&str; 12] = [
     "sharingMyStorage",
     "hostName",
     "gpu.enable",
-    "proxy.enable",
+    "edgeGateway.tunnel.enable",
     "cluster.enable",
     "cluster.shareCompute",
     "cluster.computeWindow.start",
@@ -176,7 +176,10 @@ pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
         ),
         format!("  losos.hostName = {};", nix_string(&s.host_name)),
         format!("  losos.gpu.enable = {};", nix_bool(s.gpu_enable)),
-        format!("  losos.proxy.enable = {};", nix_bool(s.proxy_enable)),
+        format!(
+            "  losos.edgeGateway.tunnel.enable = {};",
+            nix_bool(s.proxy_enable)
+        ),
         format!("  losos.cluster.enable = {};", nix_bool(s.cluster_enable)),
         format!(
             "  losos.cluster.shareCompute = {};",

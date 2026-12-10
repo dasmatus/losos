@@ -385,12 +385,13 @@ pub const STOCK_NAME: &str = "losos";
 pub const LEGACY_STOCK_NAME: &str = "mattbox";
 
 /// The name this box joins the mesh under, as `modules/options.nix` derives
-/// it: `losos.cluster.nodeName`, else `losos.proxy.applianceId`, else
-/// `losos.hostName`.
+/// it: `losos.cluster.nodeName`, else `losos.edgeGateway.applianceId`
+/// (or the retired `losos.proxy.applianceId`), else `losos.hostName`.
 #[must_use]
 pub fn mesh_node_name(overrides: &str) -> String {
     let unquote = |v: String| v.trim().trim_matches('"').to_string();
     crate::overrides::lookup_nix("cluster.nodeName", overrides)
+        .or_else(|| crate::overrides::lookup_nix("edgeGateway.applianceId", overrides))
         .or_else(|| crate::overrides::lookup_nix("proxy.applianceId", overrides))
         .or_else(|| crate::overrides::lookup_nix("hostName", overrides))
         .map_or_else(|| STOCK_NAME.to_string(), unquote)

@@ -1,4 +1,4 @@
-# SkyPilot on the edge (losos.edge.skypilot).
+# SkyPilot on the edge (losos.edgeGateway.skypilot).
 #
 # The edge runs the SkyPilot API server against its rke2 mesh cluster, so AI
 # jobs (model serving, fine-tuning, batch) can be scheduled over the boxes
@@ -17,7 +17,7 @@
   ...
 }:
 let
-  cfg = config.losos.edge.skypilot;
+  cfg = config.losos.edgeGateway.skypilot;
 
   # Pinned SkyPilot source artifact. TODO: replace with the rendered
   # SkyPilot API server manifest (Helm-rendered from the pinned chart/tag).
@@ -29,7 +29,7 @@ let
   };
 in
 {
-  config = lib.mkIf (config.losos.edge.enable && cfg.enable) {
+  config = lib.mkIf (config.losos.edgeGateway.enable && cfg.enable) {
     # Drop the pinned manifest into rke2's auto-applied manifests dir.
     environment.etc."rancher/rke2/server/manifests/skypilot.yaml".source = skypilotManifest;
 

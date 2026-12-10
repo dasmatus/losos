@@ -102,7 +102,7 @@
         },
         "proxyEnable": {
           "type": "boolean",
-          "description": "losos.proxy.enable — expose this appliance through the master proxy (a QUIC tunnel to the edge Traefik)."
+          "description": "losos.edgeGateway.tunnel.enable (JSON: proxyEnable, formerly losos.proxy.enable) — expose this appliance through an edge gateway (a QUIC tunnel to the edge Traefik)."
         },
         "clusterEnable": {
           "type": "boolean",

@@ -47,7 +47,7 @@ const OWNED: Record<string, string> = {
   sharingLocally: 'mesh',
   hostName: 'network',
   'gpu.enable': 'hardware',
-  'proxy.enable': 'network',
+  'edgeGateway.tunnel.enable': 'network',
   'cluster.enable': 'mesh',
   'cluster.shareCompute': 'mesh',
   'cluster.computeWindow.start': 'mesh',

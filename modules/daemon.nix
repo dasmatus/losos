@@ -20,7 +20,7 @@
 let
   enabled = config.losos.backend.package != null;
   pkg = config.losos.backend.package;
-  domainCheck = config.losos.proxy.gateways.domain;
+  domainCheck = config.losos.edgeGateway.trust.domain;
 
   # System-bus policy: root owns org.losos1; members of the fixed `losos`
   # group may send to it (the facade runs as root or a losos-group caller).
@@ -167,24 +167,24 @@ in
       # is the `_losos-edge._tcp` browse over the resolved the box already
       # runs for its own `.local` name (modules/mdns.nix).
       // {
-        LOSOS_EDGE_URL = config.losos.proxy.registrarUrl;
-        LOSOS_SHARING_PAUSE_AFTER_SECS = toString config.losos.proxy.pauseSharingAfter;
+        LOSOS_EDGE_URL = config.losos.edgeGateway.registrarUrl;
+        LOSOS_SHARING_PAUSE_AFTER_SECS = toString config.losos.edgeGateway.pauseSharingAfter;
         # Where the tunnel goes when that configured edge is the path. An
         # edge found on the LAN carries its own in the advert (`tunnel=`).
-        LOSOS_EDGE_TUNNEL = config.losos.proxy.edgeTunnelEndpoint;
+        LOSOS_EDGE_TUNNEL = config.losos.edgeGateway.tunnelEndpoint;
         # What a box checks an edge against before it trusts it with
-        # trading (losos.proxy.gateways): the TPM makers' certificates, the
+        # trading (losos.edgeGateway.trust): the TPM makers' certificates, the
         # published gateway images and LosOS's payout addresses. Public
         # data, so store paths.
-        LOSOS_GATEWAY_TPM_ROOTS = "${config.losos.proxy.gateways.tpmRoots}";
+        LOSOS_GATEWAY_TPM_ROOTS = "${config.losos.edgeGateway.trust.tpmRoots}";
         LOSOS_GATEWAY_IMAGES = "${pkgs.writeText "losos-gateway-images.json" (
-          builtins.toJSON config.losos.proxy.gateways.images
+          builtins.toJSON config.losos.edgeGateway.trust.images
         )}";
         LOSOS_GATEWAY_PAYOUTS = "${pkgs.writeText "losos-gateway-payouts.json" (
-          builtins.toJSON config.losos.proxy.gateways.payouts
+          builtins.toJSON config.losos.edgeGateway.trust.payouts
         )}";
         # And the name it is reached at: DNSSEC-signed, with an ECH key
-        # (losos.proxy.gateways.domain, `delv` below on the unit's path).
+        # (losos.edgeGateway.trust.domain, `delv` below on the unit's path).
         LOSOS_EDGE_DOMAIN_CHECK = if domainCheck.enable then "1" else "0";
       }
       // lib.optionalAttrs (domainCheck.server != null) {
@@ -197,9 +197,9 @@ in
         LOSOS_EDGE_DNS_ROOT = domainCheck.trustAnchorRoot;
       }
       // {
-        # Edges and official clusters the box must not use (losos.proxy.bansFile):
+        # Edges and official clusters the box must not use (losos.edgeGateway.bansFile):
         # read on every scan, a missing file bans nothing.
-        LOSOS_EDGE_BANS_FILE = config.losos.proxy.bansFile;
+        LOSOS_EDGE_BANS_FILE = config.losos.edgeGateway.bansFile;
       }
       # What `cryptsetup resize` authenticates with during `losos-ctl grow`.
       #
@@ -214,8 +214,8 @@ in
       # Where `losos` reaches the box away from its LAN, which the host key's
       # answer names for it to remember (losos.access.throughEdge; the two
       # routes the tunnel may reach are in modules/containers.nix).
-      // lib.optionalAttrs (config.losos.proxy.enable && config.losos.access.throughEdge) {
-        LOSOS_ACCESS_EDGE_URL = "https://${config.losos.proxy.hostname}";
+      // lib.optionalAttrs (config.losos.edgeGateway.tunnel.enable && config.losos.access.throughEdge) {
+        LOSOS_ACCESS_EDGE_URL = "https://${config.losos.edgeGateway.hostname}";
       }
       # The plugins lososd loads (backend/plugins/README.md), a store path:
       # lososd refuses one anywhere else. Unset, it serves no plugin routes.
@@ -237,10 +237,10 @@ in
       # reading of a box that has no edge to trade through. The token *file*
       # path, never its contents: lososd reads it per request and sends it to
       # curl on stdin, so it is in no environment and no argument vector.
-      // lib.optionalAttrs config.losos.proxy.enable {
-        LOSOS_REGISTRAR_URL = config.losos.proxy.registrarUrl;
-        LOSOS_APPLIANCE_ID = config.losos.proxy.applianceId;
-        LOSOS_PROXY_TOKEN_FILE = toString config.losos.proxy.tokenFile;
+      // lib.optionalAttrs config.losos.edgeGateway.tunnel.enable {
+        LOSOS_REGISTRAR_URL = config.losos.edgeGateway.registrarUrl;
+        LOSOS_APPLIANCE_ID = config.losos.edgeGateway.applianceId;
+        LOSOS_PROXY_TOKEN_FILE = toString config.losos.edgeGateway.tokenFile;
         # The path (handbook/docs/in-depth/edge-federation.md, "The box"): with
         # the master proxy on, every scan ends by telling modules/proxy.nix's
         # two units which edge to dial. The env file carries the chosen edge,
@@ -263,7 +263,7 @@ in
         # characters, 0600) when absent, so a stock box can enrol with a LAN
         # gateway that takes any box on first contact; an official edge
         # still has to be given it out of band.
-        LOSOS_EDGE_TUNNEL_PIN_FILE = toString config.losos.proxy.tunnelPinFile;
+        LOSOS_EDGE_TUNNEL_PIN_FILE = toString config.losos.edgeGateway.tunnelPinFile;
       };
       # What `losos-ctl grow` shells out to. A systemd unit's default PATH does
       # not include these, and the failure is the unhelpful kind: the grow
@@ -291,7 +291,7 @@ in
         # exec, reported to the owner as a search that will not come back.
         pkgs.curl
         # delv: the edge scan's validating lookup of an official edge's name
-        # (losos.proxy.gateways.domain, io_backend.rs `check_domain`).
+        # (losos.edgeGateway.trust.domain, io_backend.rs `check_domain`).
         pkgs.bind.dnsutils
         # The edge scan's LAN browse needs no binary here: it asks
         # systemd-resolved over its Varlink socket (backend/src/edge.rs), which

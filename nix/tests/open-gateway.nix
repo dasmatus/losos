@@ -121,7 +121,7 @@ in
   inherit losos maker passport;
 
   # The edge side: a TPM vouched for by the test maker, the passport for
-  # `url`, and losos.edge.passport.
+  # `url`, and losos.edgeGateway.passport.
   edge =
     url:
     let
@@ -134,7 +134,7 @@ in
         enable = true;
         inherit provisioning;
       };
-      losos.edge.passport.enable = true;
+      losos.edgeGateway.passport.enable = true;
       systemd.tmpfiles.rules = [
         "d /var/lib/losos-registrar 0700 root root - -"
         "C /var/lib/losos-registrar/edge.key 0600 root root - ${p}/edge.key"
@@ -142,7 +142,7 @@ in
       ];
       environment.systemPackages = [
         pkgs.tpm2-tools
-        config.losos.edge.registrar.package
+        config.losos.edgeGateway.registrar.package
       ];
     };
 
@@ -151,7 +151,7 @@ in
   box =
     { lib, ... }:
     {
-      losos.proxy.gateways = {
+      losos.edgeGateway.trust = {
         tpmRoots = "${maker}/ca.pem";
         payouts = losos;
         # These gateways serve no signed zone, so there is no DNSSEC or ECH
