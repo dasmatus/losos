@@ -1,18 +1,16 @@
 /* Connect: an address, the box's certificate when it is its own, then
- * LosOS Login's device code. The port of the companion's ConnectScreen,
- * moved from the legacy box token to LosOS Login (losos::app). */
+ * the box's own web UI; LosOS Login inside it when no session. */
 
 import * as React from "react";
 
 import { useT } from "@/lib/i18n-react";
-import { glue, groupPin, GlueError, type Found, type Host, type Probe, type SignIn } from "../glue";
+import { glue, groupPin, GlueError, type Found, type Host, type Probe } from "../glue";
 import { Action, Field, Note, Panel } from "../kit";
 
 type Step =
   | { kind: "address" }
   | { kind: "asking" }
-  | { kind: "certificate"; probe: Probe }
-  | { kind: "approve"; signIn: SignIn };
+  | { kind: "certificate"; probe: Probe };
 
 export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
   const t = useT();
@@ -38,26 +36,28 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
     setStep({ kind: "address" });
   };
 
-  const signIn = async (url: string, accepted: string | null) => {
-    const started = await glue.beginSignIn(url, accepted);
-    setStep({ kind: "approve", signIn: started });
-    await glue.finishSignIn(started.url);
-    onSignedIn(started.url);
+  const openBox = async (url: string) => {
+    await glue.openWebUi(url);
+    onSignedIn(url);
   };
 
   /* A found or saved box takes exactly the typed address's path: probe,
-   * the certificate when it is the box's own, then LosOS Login. Being
-   * announced on the network trusts nothing. */
+   * the certificate when it is the box's own, then the box's web UI.
+   * Being announced on the network trusts nothing. */
   const connect = async (target: string) => {
     setProblem(null);
     setStep({ kind: "asking" });
     try {
       const probe = await glue.probe(target);
+      if (probe.changed) {
+        fail(new GlueError({ code: "losos::certificate_changed", message: t("native.cert.changed", { url: probe.url }) }));
+        return;
+      }
       if (probe.certificate !== null && probe.pinned === null) {
         setStep({ kind: "certificate", probe });
         return;
       }
-      await signIn(probe.url, null);
+      await openBox(probe.url);
     } catch (e) {
       fail(e);
     }
@@ -69,7 +69,9 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
   };
 
   const pick = (host: Host) => {
-    if (host.signedIn) onSignedIn(host.url);
+    if (host.signedIn) {
+      void openBox(host.url).catch(fail);
+    }
     else {
       setAddress(host.url);
       void connect(host.url);
@@ -147,23 +149,11 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
             <Action onClick={() => setStep({ kind: "address" })}>{t("native.cert.back")}</Action>
             <Action
               primary
-              onClick={() => void signIn(step.probe.url, step.probe.certificate).catch(fail)}
+              onClick={() => void openBox(step.probe.url).catch(fail)}
             >
               {t("native.cert.same")}
             </Action>
           </div>
-        </Panel>
-      )}
-      {step.kind === "approve" && (
-        <Panel title={t("native.signIn.title")}>
-          <Note>{t("native.signIn.detail", { code: step.signIn.userCode })}</Note>
-          <code className="numeric rounded-md bg-sunk p-3 text-center text-lg tracking-widest">
-            {step.signIn.userCode}
-          </code>
-          <Action primary onClick={() => void glue.openLink(step.signIn.link).catch(fail)}>
-            {t("native.signIn.open")}
-          </Action>
-          <Note>{t("native.signIn.waiting")}</Note>
         </Panel>
       )}
     </div>

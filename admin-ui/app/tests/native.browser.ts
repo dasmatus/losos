@@ -5,11 +5,10 @@
  * CSP (tauri.conf.json), so an inline style or an injected <style> fails
  * here first.
  *
- * Checks: a self-signed box asks for its fingerprint before LosOS Login
- * starts, the device code is shown, the signed-in screens read through the
- * glue only (never fetch), Apple platforms draw Opaline and nothing else,
- * and the Liquid Glass slider is kept on the device and reaches the native
- * half (set_glass) and the glass blur.
+ * Checks: a self-signed box asks for its fingerprint before the web UI
+ * loads, Connect opens the box's own web UI in this window (no external
+ * browser, no device-code sign-in), saved and found boxes are listed,
+ * and Connect renders in en, sk and de.
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each screen there. */
 
@@ -68,16 +67,9 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
             ];
           case 'probe':
             return { url: String(args.url).startsWith('https://') ? String(args.url) : box, certificate: pin, pinned: null, changed: false };
-          case 'begin_sign_in':
-            if (args.accepted !== pin) throw { code: 'losos::certificate_unconfirmed', message: 'confirm it' };
-            return { url: String(args.url), link: `${box}/auth/consent/openid/device-authorization?user_code=WDJBMJHT`, userCode: 'WDJBMJHT', expiresIn: 600 };
-          case 'finish_sign_in':
-            return new Promise((resolve) => {
-              (w as unknown as { __approve: () => void }).__approve = () => {
-                signed = true;
-                resolve({ name: 'matus', role: 'owner' });
-              };
-            });
+          case 'open_web_ui':
+            signed = true;
+            return null;
           case 'call':
             return { status: 200, body: docs[String(args.path)] ?? {} };
           case 'sign_out':
@@ -104,14 +96,14 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as Calls).__calls);
 const violations = (page: Page) => page.evaluate(() => (window as unknown as Calls).__violations);
+const waitForCommand = (page: Page, command: string) =>
+  page.waitForFunction((name) => (window as unknown as Calls).__calls.some((c) => c.command === name), command);
 const shoot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
 };
 
 for (const platform of ['macos', 'windows']) {
-  const apple = platform === 'macos';
-
-  await check(`${platform}: a self-signed box shows its fingerprint before LosOS Login starts`, async () => {
+  await check(`${platform}: a self-signed box shows its fingerprint before the web UI loads`, async () => {
     const page = await open(platform, false);
     await page.getByText('Found on this network · 26.12').waitFor();
     await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
@@ -119,30 +111,34 @@ for (const platform of ['macos', 'windows']) {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByText('Check the certificate').waitFor();
     await page.getByText('A1B2 C3D4 E5F6').waitFor();
-    assert.ok(!(await calls(page)).some((c) => c.command === 'begin_sign_in'), 'no sign-in before the fingerprint is confirmed');
+    assert.ok(!(await calls(page)).some((c) => c.command === 'open_web_ui'), 'no web UI before the fingerprint is confirmed');
     await shoot(page, `${platform}-certificate`);
     await page.getByRole('button', { name: 'They match' }).click();
-    await page.getByText('WDJBMJHT').first().waitFor();
-    const begun = (await calls(page)).find((c) => c.command === 'begin_sign_in');
-    assert.equal(begun?.args.accepted, PIN);
-    await shoot(page, `${platform}-approve`);
-    await page.evaluate(() => (window as unknown as { __approve: () => void }).__approve());
-    await page.getByText('Answering').waitFor();
+    await waitForCommand(page, 'open_web_ui');
+    const made = await calls(page);
+    assert.equal(made.find((c) => c.command === 'open_web_ui')?.args.url, BOX, 'the box URL loads in this window');
+    assert.ok(!made.some((c) => c.command === 'open_link'), 'no external browser');
+    assert.ok(!made.some((c) => c.command === 'begin_sign_in'), 'no device-code sign-in in the app');
+    assert.ok(!made.some((c) => c.command === 'finish_sign_in'), 'nothing to wait for in another app');
+    await shoot(page, `${platform}-web-ui`);
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
 
-  await check(`${platform}: a box found on the network still needs its certificate confirmed and LosOS Login`, async () => {
+  await check(`${platform}: a box found on the network still needs its certificate confirmed before the web UI`, async () => {
     const page = await open(platform, false);
     await page.getByRole('button', { name: /officebox\.local/ }).click();
     await page.getByText('Check the certificate').waitFor();
     const made = await calls(page);
     assert.ok(made.some((c) => c.command === 'discover'), 'the Connect screen looks on the network');
     assert.equal(made.find((c) => c.command === 'probe')?.args.url, 'https://officebox.local');
-    assert.ok(!made.some((c) => c.command === 'begin_sign_in'), 'being found trusts nothing');
+    assert.ok(!made.some((c) => c.command === 'open_web_ui'), 'being found trusts nothing');
     await page.getByRole('button', { name: 'They match' }).click();
-    await page.getByText('WDJBMJHT').first().waitFor();
-    assert.equal((await calls(page)).find((c) => c.command === 'begin_sign_in')?.args.url, 'https://officebox.local');
+    await waitForCommand(page, 'open_web_ui');
+    const after = await calls(page);
+    assert.equal(after.find((c) => c.command === 'open_web_ui')?.args.url, 'https://officebox.local');
+    assert.ok(!after.some((c) => c.command === 'open_link'), 'no external browser');
+    assert.ok(!after.some((c) => c.command === 'begin_sign_in'), 'no device-code sign-in in the app');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
@@ -158,61 +154,6 @@ for (const platform of ['macos', 'windows']) {
       await page.context().close();
     });
   }
-
-  for (const [locale, tab, follow] of [['en-GB', 'Appearance', 'Follow the system'], ['sk', 'Vzhľad', 'Podľa systému'], ['de', 'Darstellung', 'Systemeinstellung folgen']]) {
-    await check(`${platform}: Appearance follows the system until set here, in ${locale}`, async () => {
-      const page = await open(platform, true, locale);
-      await page.getByRole(apple ? 'button' : 'tab', { name: tab }).click();
-      if (apple) await page.getByRole('button', { name: follow }).waitFor();
-      await page.waitForTimeout(800);
-      await shoot(page, `${platform}-appearance-${locale.slice(0, 2)}`);
-      await page.context().close();
-    });
-  }
-
-  await check(`${platform}: dark follows the web UI's dark palette`, async () => {
-    const page = await open(platform, true, 'en-GB', 'dark');
-    await page.getByText('Answering').waitFor();
-    await page.waitForTimeout(800);
-    await shoot(page, `${platform}-overview-dark`);
-    await page.context().close();
-  });
-
-  await check(`${platform}: the signed-in screens read through the glue and draw ${apple ? 'only Opaline' : 'the SPA ui set'}`, async () => {
-    const page = await open(platform, true);
-    await page.getByText('Answering').waitFor();
-    await page.getByText('Applying changes').waitFor();
-    await page.getByText(/used of/).first().waitFor();
-    const paths = (await calls(page)).filter((c) => c.command === 'call').map((c) => c.args.path);
-    for (const path of ['/api/health', '/api/status', '/api/storage']) assert.ok(paths.includes(path), `${path} read through the glue`);
-    const glass = await page.locator('[data-slot^="glass-"]').count();
-    if (apple) assert.ok(glass >= 3, `Opaline surfaces on Apple, saw ${glass}`);
-    else assert.equal(glass, 0, 'no Opaline outside Apple platforms');
-    const titles = (await calls(page)).filter((c) => c.command === 'set_title').map((c) => c.args.title);
-    assert.equal(titles.at(-1), 'Your box', 'the native header follows the screen');
-    await shoot(page, `${platform}-overview`);
-    await page.getByRole(apple ? 'button' : 'tab', { name: 'Storage' }).click();
-    await shoot(page, `${platform}-storage`);
-    assert.deepEqual(await violations(page), []);
-    await page.context().close();
-  });
-
-  await check(`${platform}: the Liquid Glass slider is kept on the device and reaches the glass`, async () => {
-    const page = await open(platform, true);
-    await page.getByRole(apple ? 'button' : 'tab', { name: 'Appearance' }).click();
-    const slider = page.getByRole('slider', { name: /Liquid Glass/ });
-    await slider.fill('80');
-    await page.getByText('80%').waitFor();
-    const stored = await page.evaluate(() => localStorage.getItem('losos-app-settings'));
-    assert.equal(JSON.parse(stored ?? '{}').glass, 80);
-    const glassCalls = (await calls(page)).filter((c) => c.command === 'set_glass').map((c) => c.args.level);
-    assert.equal(glassCalls.at(-1), 80);
-    await shoot(page, `${platform}-appearance`);
-    await slider.fill('0');
-    assert.equal((await calls(page)).filter((c) => c.command === 'set_glass').at(-1)?.args.level, 0);
-    assert.deepEqual(await violations(page), []);
-    await page.context().close();
-  });
 }
 
 await browser.close();

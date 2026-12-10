@@ -5,9 +5,9 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "native.connect.title": { en: "Connect to your box", sk: "Pripojte sa k zariadeniu", de: "Mit deiner Box verbinden" },
   "native.connect.detail": {
-    en: "Type the address you open the box's web UI at. You sign in with LosOS Login, as in the terminal client.",
-    sk: "Zadajte adresu, na ktorej otvárate webové rozhranie zariadenia. Prihlásite sa cez LosOS Login, ako v termináli.",
-    de: "Gib die Adresse ein, unter der du die Weboberfläche der Box öffnest. Du meldest dich mit LosOS Login an, wie im Terminal.",
+    en: "Type the address you open the box's web UI at. You sign in at LosOS Login in the LosOS app.",
+    sk: "Zadajte adresu, na ktorej otvárate webové rozhranie zariadenia. Prihlásite sa v aplikácii LosOS cez LosOS Login.",
+    de: "Gib die Adresse ein, unter der du die Weboberfläche der Box öffnest. Du meldest dich in der LosOS app mit LosOS Login an.",
   },
   "native.connect.address": { en: "Box address", sk: "Adresa zariadenia", de: "Adresse der Box" },
   "native.connect.go": { en: "Continue", sk: "Pokračovať", de: "Weiter" },
@@ -33,14 +33,11 @@ export default defineMessages({
   },
   "native.cert.same": { en: "They match", sk: "Zhodujú sa", de: "Sie stimmen überein" },
   "native.cert.back": { en: "Back", sk: "Späť", de: "Zurück" },
-  "native.signIn.title": { en: "Approve the app", sk: "Schváľte aplikáciu", de: "App bestätigen" },
-  "native.signIn.detail": {
-    en: "Open the link, sign in as you always do and approve LosOS terminal. The code is {code}.",
-    sk: "Otvorte odkaz, prihláste sa ako vždy a schváľte LosOS terminal. Kód je {code}.",
-    de: "Öffne den Link, melde dich wie immer an und bestätige LosOS terminal. Der Code ist {code}.",
+  "native.cert.changed": {
+    en: "The certificate has changed. Check it before connecting.",
+    sk: "Certifikát sa zmenil. Skontrolujte ho pred pripojením.",
+    de: "Das Zertifikat hat sich geändert. Prüfe es, bevor du dich verbindest.",
   },
-  "native.signIn.open": { en: "Open the link", sk: "Otvoriť odkaz", de: "Link öffnen" },
-  "native.signIn.waiting": { en: "Waiting for your approval…", sk: "Čakám na schválenie…", de: "Warte auf deine Bestätigung …" },
   "native.tab.overview": { en: "Your box", sk: "Vaše zariadenie", de: "Deine Box" },
   "native.tab.storage": { en: "Storage", sk: "Úložisko", de: "Speicher" },
   "native.tab.appearance": { en: "Appearance", sk: "Vzhľad", de: "Darstellung" },

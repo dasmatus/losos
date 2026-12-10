@@ -94,6 +94,8 @@ export const glue = {
   finishSignIn: (url: string) => run<Record<string, unknown>>("finish_sign_in", { url }),
   call: (url: string, method: string, path: string, body: unknown = null) =>
     run<Answer>("call", { url, method, path, body }),
+  /** Show the box's own web UI in this window, at the box's origin. */
+  openWebUi: (url: string) => run<void>("open_web_ui", { url }),
   signOut: (url: string) => run<boolean>("sign_out", { url }),
   openLink: (link: string) => run<void>("open_link", { link }),
   /** The native header's text (the macOS title bar; the window title elsewhere). */

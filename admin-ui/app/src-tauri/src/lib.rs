@@ -108,6 +108,24 @@ async fn sign_out(state: State<'_, Shared>, url: String) -> Result<bool, Failure
     blocking(move || client.sign_out(&url)).await
 }
 
+/// After Connect the window shows the box's own web UI, loaded from the
+/// box's real origin; with no session the box shows LosOS Login.
+#[tauri::command]
+async fn open_web_ui(window: WebviewWindow, url: String) -> Result<(), Failure> {
+    let parsed: tauri::Url = url
+        .parse()
+        .map_err(|_| failure("losos::bad_url", "The box's address is not a URL"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(failure(
+            "losos::bad_url",
+            "Only a web address can be opened",
+        ));
+    }
+    window
+        .navigate(parsed)
+        .map_err(|e| failure("losos::navigate", e.to_string()))
+}
+
 /// Only an http(s) link opens, in the person's own browser: the LosOS
 /// Login approval page the box handed out.
 pub fn is_web_link(link: &str) -> bool {
@@ -174,6 +192,7 @@ pub fn run() {
             finish_sign_in,
             call,
             sign_out,
+            open_web_ui,
             open_link,
             set_title,
             set_glass
