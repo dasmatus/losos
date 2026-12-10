@@ -487,6 +487,16 @@ pub fn token_hash(token: &str) -> String {
     hex(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
 }
 
+/// Whether a token's hash matches a stored hash, compared byte for byte
+/// in the same time whatever the bytes: `==` would take a little longer
+/// the further a guessed token's hash is from the real one.
+///
+/// Both sides are hashes; only calls where one side is the offered
+/// secret's hash must come through here.
+pub fn token_hash_matches(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
+}
+
 /// Forgejo's hash of a token: PBKDF2-HMAC-SHA256, 10 000 rounds, 50 bytes,
 /// hex. Tokens a Forgejo box made were imported with it and their salt, so
 /// the computers that hold them keep working.
@@ -1801,6 +1811,14 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn token_hashes_compare_in_constant_time_shape() {
+        let h = token_hash("admintoken");
+        assert!(token_hash_matches(&token_hash("admintoken"), &h));
+        assert!(!token_hash_matches(&token_hash("wrong"), &h));
+        assert!(!token_hash_matches("short", &h));
+    }
 
     #[test]
     fn accounts_are_made_once_and_keep_their_case() {

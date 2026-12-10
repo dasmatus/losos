@@ -181,7 +181,7 @@ await check('@ in a card offers people and files, and the card draws them as chi
   assert.ok(asked.includes('budget'), 'files come from the Cloud search');
   // Escape closes the list first and leaves the card open, then ends the edit.
   await editor.pressSequentially('cc @nobody');
-  await picker.getByText('No people or files match').waitFor();
+  await picker.getByText('Nothing matches').waitFor();
   await page.keyboard.press('Escape');
   await picker.waitFor({ state: 'detached' });
   await editor.waitFor();
@@ -401,7 +401,12 @@ await check('LosOS Cloud: a diagram opens from ?file=, saves back on its version
   // someone else saves it; this tab's next save is refused, not silent
   cloud.files.get('Diagrams/plan.canvas')!.etag = 'elsewhere';
   await page.keyboard.press('Control+s');
-  await page.getByText(/changed in LosOS Cloud since/i).waitFor();
+  // The dialog's own line, not its aria-live announcement of the same text.
+  await page
+    .getByRole('region', { name: 'Confirmations' })
+    .getByText(/changed in LosOS Cloud since/i)
+    .first()
+    .waitFor();
   assert.strictEqual(cloud.files.get('Diagrams/plan.canvas')!.etag, 'elsewhere', 'nothing was overwritten');
   await clean();
   await page.close();

@@ -43,7 +43,11 @@ fn main() {
 
 fn read(path: &Path) -> String {
     println!("cargo:rerun-if-changed={}", path.display());
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    // A Windows checkout gives CRLF; every parser here splits on '\n' and
+    // looks for selectors written with it, so the text is read as LF.
+    fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .replace("\r\n", "\n")
 }
 
 // ── The web catalogue ────────────────────────────────────────────────────

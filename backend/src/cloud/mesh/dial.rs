@@ -114,7 +114,9 @@ where
 }
 
 fn tls_config(self_signed: bool) -> Result<ClientConfig, MeshError> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs puts the X25519MLKEM768 hybrid first in its default key
+    // exchanges, so the WebSocket TLS here is post-quantum where the peer is.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .map_err(|_| MeshError::Protocol)?;

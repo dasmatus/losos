@@ -44,6 +44,7 @@ SQLite rather than a Turso client are recorded in
 | `edge/contracts/solana` | the escrow program | the registrar settles through it |
 | `admin-ui/tui` | `losos`, the terminal client | you, from your own machine |
 | `admin-ui/lab/{core,virt-rpc,render}` | LosOS Lab's wasm pieces | the Lab page |
+| `admin-ui/app/src-tauri` | the LosOS app's Tauri 2 desktop shell | built by `.github/workflows/native-app.yml` |
 
 ## Where a change lands
 

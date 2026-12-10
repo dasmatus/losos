@@ -1161,7 +1161,12 @@ in
 
     store.mcpRuntimes.npm = lib.mkOption {
       type = lib.types.str;
-      default = "docker.io/node:22-alpine";
+      # Pinned by manifest digest (node:22-alpine as resolved at the pin)
+      # so the supply chain does not float with the tag: the tag's owner
+      # can push a new image under the same name at any time. Bump the
+      # digest deliberately, resolving the tag you want, e.g.
+      # `docker buildx imagetools inspect docker.io/node:22-alpine`.
+      default = "docker.io/node@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694";
       description = ''
         Allowlisted OCI image that runs an npm MCP server. The package named
         by `installRef` is executed from it with `npm exec`, cached under the
@@ -1171,7 +1176,9 @@ in
 
     store.mcpRuntimes.pip = lib.mkOption {
       type = lib.types.str;
-      default = "docker.io/python:3.13-alpine";
+      # Pinned by manifest digest (python:3.13-alpine as resolved at the
+      # pin); see `mcpRuntimes.npm` for why and how to bump.
+      default = "docker.io/python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e";
       description = ''
         Allowlisted OCI image that runs a pip MCP server. The package is
         installed into the install's data folder with `pip --user` before it
@@ -1181,7 +1188,9 @@ in
 
     store.mcpRuntimes.cargo = lib.mkOption {
       type = lib.types.str;
-      default = "docker.io/rust:1-alpine";
+      # Pinned by manifest digest (rust:1-alpine as resolved at the pin);
+      # see `mcpRuntimes.npm` for why and how to bump.
+      default = "docker.io/rust@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915";
       description = ''
         Allowlisted OCI image that builds and runs a cargo MCP server. The
         crate named by `installRef` is installed into the install's data

@@ -1277,7 +1277,9 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
 });
 
 await check('sidebar header and description-tooltip screenshots', async () => {
-  const dir = '/opt/cursor/artifacts';
+  // Kept pictures for review, not assertions: written only when a directory
+  // is asked for, like the other screenshot blocks (SIDEBAR_SHOTS=/some/dir).
+  const dir = Bun.env.SIDEBAR_SHOTS ?? null;
   const { page, errors } = await open({
     path: '/',
     stored: true,
@@ -1290,12 +1292,12 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   });
   await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
   await page.getByTestId('sidebar-box-health').getByText('Antwortet', { exact: true }).waitFor();
-  await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
+  if (dir) await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
   await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
   const logo = page.locator('[data-slot="sidebar-header"]').getByRole('link', { name: /mattbox/ });
   await logo.hover();
   await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /mattbox · Antwortet/ }).waitFor();
-  await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
+  if (dir) await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
   assert.deepEqual(errors, []);
   await page.close();
 
@@ -1303,7 +1305,7 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
   await title.focus();
   await security.page.locator('[data-slot="tooltip-content"]').waitFor();
-  await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
+  if (dir) await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
   assert.deepEqual(security.errors, []);
   await security.page.close();
 });
@@ -1574,8 +1576,13 @@ await check('the homepage has a tile for each page of LosOS Cloud, LosOS Git and
  * row's submenu, pick `name`. */
 async function choose(page: Page, slot: string, name: string) {
   await page.getByTestId('signed-in-as').click();
-  await page.locator(`[data-slot="${slot}"]`).click();
-  await page.locator(`[data-slot="${slot}-choices"]`).getByRole('menuitemradio', { name, exact: true }).click();
+  const trigger = page.locator(`[data-slot="${slot}"]`);
+  const choices = page.locator(`[data-slot="${slot}-choices"]`);
+  await trigger.click();
+  // A submenu can already be open from the pointer resting on its trigger, in
+  // which case the click above closed it; reopen so the choice is there.
+  if (!(await choices.isVisible())) await trigger.click();
+  await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
 
 await check('an unknown address says so instead of showing a blank page', async () => {
@@ -1850,6 +1857,8 @@ await check('the catalogue lists hits in a Table with the publisher as a column,
     return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
   });
   const search = page.getByPlaceholder('Search for an app');
+  // Wait for the field itself: the pane renders after the shell's first paint.
+  await search.waitFor();
   assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
   await search.fill('media');
   const table = page.locator('[data-slot="table"]');
@@ -2918,9 +2927,10 @@ await check('a box that does not share its disk sees the Machines pane greyed, w
   await notice.getByText('Machines are for boxes that share their disk').waitFor();
   const share = notice.getByRole('link', { name: 'Share the disk' });
   assert.equal(await share.getAttribute('href'), '/settings/market');
-  // The mesh banner's own Dismiss is the shell's, not the pane's.
-  const buttons = page.locator('main').getByRole('button').and(page.locator(':not([data-mesh-dismiss])'));
-  assert.equal(await buttons.count(), 0, 'the greyed pane offers a button');
+  // The pane's own controls, not the shell's: the mesh notice's Dismiss and
+  // the offline banner's Try again (shown when /api/me takes over its 4 s
+  // probe timeout on a loaded runner) live beside it, and neither is the pane's.
+  assert.equal(await notice.getByRole('button').count(), 0, 'the greyed pane offers a button');
   assert.deepEqual(vmPosts, []);
   assert.deepEqual(errors, []);
   await page.close();

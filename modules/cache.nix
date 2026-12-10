@@ -256,9 +256,11 @@ in
     (lib.mkIf (enabled || local.enable) {
       extra-trusted-public-keys = cfg.trustedPublicKeys;
       connect-timeout = 5;
-      # Refuse to compile when every substituter misses. The local copy
-      # proxies upstream nixpkgs caches; the installer medium keeps
-      # cache.nixos.org via extra-substituters below.
+      # `fallback = false` is Nix's default, spelled out so nobody "fixes"
+      # it into true: a substitute that downloads but fails to check (a
+      # corrupt NAR, a signature that does not verify) is an error, not a
+      # silent rebuild from source. A cache *miss* is different — Nix just
+      # asks the next substituter in line.
       fallback = false;
       always-allow-substitutes = true;
       # flake.nix carries the same cache in its `nixConfig`, and Nix asks y/N
@@ -341,7 +343,7 @@ in
     };
     serviceConfig = {
       ExecStart = "${pkgs.python3}/bin/python3 ${../tools/losos-ghcr-cache.py}";
-      Restart = if cfg.ghcr.socketActivation then "on-failure" else "on-failure";
+      Restart = "on-failure";
       RestartSec = 3;
     }
     // lib.optionalAttrs cfg.ghcr.ephemeral {

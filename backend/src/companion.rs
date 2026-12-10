@@ -138,9 +138,7 @@ impl Companion {
         let (grant, left) = judge(&answer, now_secs)?;
         let until = now + KEEP.min(Duration::from_secs(left));
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        if kept.len() >= MAX_KEPT {
-            kept.clear();
-        }
+        make_room(&mut kept, now);
         kept.insert(key, (grant.clone(), until));
         Some(grant)
     }
@@ -219,6 +217,25 @@ fn valid_host(host: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':' | b'[' | b']'))
 }
 
+/// When the kept-grants table is full: first drop what has run out, else
+/// make room by giving up the grant that would run out soonest. Never the
+/// whole table at once: one flood of sign-ins must not empty it for
+/// everyone already on the box.
+fn make_room(kept: &mut HashMap<[u8; 32], (Grant, Instant)>, now: Instant) {
+    if kept.len() >= MAX_KEPT {
+        kept.retain(|_, (_, until)| *until > now);
+        if kept.len() >= MAX_KEPT {
+            if let Some(soonest) = kept
+                .iter()
+                .min_by_key(|(_, (_, until)): &(_, &(Grant, Instant))| *until)
+                .map(|(k, _)| *k)
+            {
+                kept.remove(&soonest);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,6 +252,41 @@ mod tests {
             "sub": "591cb911-c903-418e-8695-1661716b8f70",
             "username": "matus",
         })
+    }
+
+    #[test]
+    fn a_full_table_loses_the_stale_then_the_soonest_not_everything() {
+        let grant = |p: &str| Grant {
+            person: p.into(),
+            client: Client::Companion,
+        };
+        let now = Instant::now();
+        // Full, with one expired entry: the expired one goes and every live
+        // one stays.
+        let mut kept = HashMap::new();
+        for i in 0..MAX_KEPT - 1 {
+            kept.insert(
+                [i as u8; 32],
+                (grant("matus"), now + KEEP + Duration::from_secs(i as u64)),
+            );
+        }
+        kept.insert([0xff; 32], (grant("stale"), now - Duration::from_secs(1)));
+        assert_eq!(kept.len(), MAX_KEPT);
+        make_room(&mut kept, now);
+        assert_eq!(kept.len(), MAX_KEPT - 1);
+        assert!(!kept.contains_key(&[0xff; 32]));
+        assert!(kept.contains_key(&[0; 32]) && kept.contains_key(&[254; 32]));
+        // Nothing expired: the grant that would run out soonest goes, one
+        // slot at a time, and the rest of the table is untouched.
+        kept.insert(
+            [0xff; 32],
+            (grant("late"), now + KEEP + Duration::from_secs(1000)),
+        );
+        assert_eq!(kept.len(), MAX_KEPT);
+        make_room(&mut kept, now);
+        assert_eq!(kept.len(), MAX_KEPT - 1);
+        assert!(!kept.contains_key(&[0; 32]), "the soonest was given up");
+        assert!(kept.contains_key(&[1; 32]) && kept.contains_key(&[0xff; 32]));
     }
 
     #[test]

@@ -235,7 +235,7 @@ pub fn resolve(
             Credential::Basic { user, password } => vec![password.as_str(), user.as_str()],
         };
         for value in candidates.into_iter().filter(|v| !v.is_empty()) {
-            if super::db::token_hash(value) == admin_hash {
+            if super::db::token_hash_matches(&super::db::token_hash(value), admin_hash) {
                 return Ok(Ok(match act_as.filter(|s| !s.is_empty()) {
                     Some(login) => match store.user(login)? {
                         Some(u) => Caller::person(u),

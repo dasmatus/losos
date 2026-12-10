@@ -56,7 +56,8 @@ runs:
           fallback = false
           always-allow-substitutes = true
           # The runner user is not a trusted user, and flake.nix carries the
-          # same substituter in its `nixConfig`: without this Nix answers every
+          # same substituter in its `nixConfig` (both read the values from
+          # nix/cache-client.nix): without this Nix answers every
           # evaluation with "ignoring untrusted flake configuration setting
           # 'extra-substituters'" and compiles our own paths from source. This
           # is the CI half of what modules/cache.nix sets on the appliance.

@@ -15,13 +15,18 @@
 use serde_json::Value;
 
 /// The tag a release intends, re-derived the same way build.rs does: the
-/// first double-quoted run in nix/version.nix.
+/// first double-quoted run outside a `#` comment line in nix/version.nix.
 fn tree_tag() -> Option<String> {
     let text =
         std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../nix/version.nix")).ok()?;
-    let start = text.find('"')? + 1;
-    let end = start + text[start..].find('"')?;
-    Some(text[start..end].trim_matches('"').trim().to_string())
+    let code: String = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let start = code.find('"')? + 1;
+    let end = start + code[start..].find('"')?;
+    Some(code[start..end].trim_matches('"').trim().to_string())
 }
 
 #[test]

@@ -1,5 +1,5 @@
 import type { IconComponent } from "@/lib/icon";
-import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, Video } from "@keyline-icons/react";
+import { Archive, File, FileSpreadsheet, FileText, Folder, Image, MusicNote, StickyNote, Video } from "@keyline-icons/react";
 /* Glyphs for a file or folder, by name. Pins, the picker and LosOS Cloud
  * share this so a PDF, a sheet and a note never look like the same document
  * on the compact sidebar rail. */
@@ -79,7 +79,7 @@ const ICONS: Record<FileTypeKind, IconComponent> = {
   video: Video,
   audio: MusicNote,
   archive: Archive,
-  text: FileText,
+  text: StickyNote,
   file: File,
 };
 

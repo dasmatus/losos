@@ -68,11 +68,18 @@ fn stamp_version(manifest_dir: &Path, out_dir: &Path) {
     .unwrap_or_else(|e| panic!("build.rs: writing {}: {e}", generated.display()));
 }
 
-/// The first double-quoted run in the file is the tag line — nix/version.nix
-/// is comments then one string, so this can't land on a wrong quote pair; the
-/// failure text names the file rather than the build script.
+/// The first double-quoted run outside a `#` comment line is the tag line —
+/// nix/version.nix is comments then one string, so a comment that itself
+/// carries quote characters (the sync contract's prose may quote spellings)
+/// must not be read as the tag; the failure text names the file rather than
+/// the build script.
 fn quoted_first(text: &str, named: &Path) -> String {
-    let start = match text.find('"') {
+    let code = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let start = match code.find('"') {
         Some(i) => i + 1,
         None => panic!(
             "build.rs: {} has no quoted version to read",
@@ -80,13 +87,13 @@ fn quoted_first(text: &str, named: &Path) -> String {
         ),
     };
     let end = start
-        + text[start..].find('"').unwrap_or_else(|| {
+        + code[start..].find('"').unwrap_or_else(|| {
             panic!(
                 "build.rs: {} starts a quote it never closes",
                 named.display()
             )
         });
-    text[start..end].to_string()
+    code[start..end].to_string()
 }
 
 /// Trim quotes and whitespace; a bare semver gains the tag's leading `v`, so

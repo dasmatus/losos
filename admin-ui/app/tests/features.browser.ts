@@ -146,6 +146,10 @@ async function open({ overrides = {} }: { overrides?: Record<string, string> } =
   });
   await page.addInitScript((t: string) => window.sessionStorage.setItem('losos-token', t), TOKEN);
   await page.goto(origin + '/settings/features', { waitUntil: 'networkidle' });
+  // networkidle is the last response, not the render that draws it: wait for
+  // the pane and its rows before anything reads or clicks them.
+  await page.getByTestId('features-pane').waitFor();
+  await page.locator('[data-option]').first().waitFor();
   const atLoad = await page.evaluate(() => window.__violations.length);
   assert.equal(atLoad, 0, 'CSP violations at load');
   return { page, errors, applies, overrides };
@@ -157,7 +161,22 @@ const row = (page: Page, name: string) => page.locator(`[data-option="${name}"]`
  * hidden <input type="checkbox" role="switch">; the track takes the click,
  * the input's checked property says the state (it carries no aria-checked). */
 const flip = (scope: Locator) => scope.locator('[data-slot="switch"]').click();
-const checked = async (scope: Locator) => scope.locator('input[role="switch"]').isChecked();
+/* Attached first: isChecked does not retry, so an unrendered row would read
+ * as unchecked. */
+const checked = async (scope: Locator) => {
+  const input = scope.locator('input[role="switch"]');
+  await input.waitFor({ state: 'attached' });
+  return input.isChecked();
+};
+/* After a click: the input's checked property flips one render later, which
+ * a loaded runner can stretch, so poll instead of sampling once. */
+const checkedIs = async (scope: Locator, want: boolean, why: string) => {
+  for (let i = 0; i < 100; i++) {
+    if ((await checked(scope)) === want) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal(await checked(scope), want, why);
+};
 const applyButton = (page: Page) => page.getByRole('button', { name: 'Apply', exact: true });
 const nixLines = (body: string) => body.split('\n').filter((line) => /^\s*losos\./.test(line));
 const noViolations = async (page: Page, atLoad: number) => {
@@ -206,7 +225,7 @@ await check(`a switch ships off (${shipsOff}) writes one line, and Apply sends i
   const { page, applies, errors } = await open();
   assert.equal(await checked(row(page, shipsOff)), false, `${shipsOff} opens off, its default`);
   await flip(row(page, shipsOff));
-  assert.equal(await checked(row(page, shipsOff)), true, 'the switch turned on');
+  await checkedIs(row(page, shipsOff), true, 'the switch turned on');
   await applyButton(page).waitFor();
   await page.getByText('1 change not applied yet').waitFor();
   await applyButton(page).click();
@@ -230,7 +249,7 @@ await check(`a feature the box ships on (${shipsOn}) draws on, and off then on l
   const { page, applies, errors } = await open();
   assert.equal(await checked(row(page, shipsOn)), true, `${shipsOn} opens on, its default`);
   await flip(row(page, shipsOn));
-  assert.equal(await checked(row(page, shipsOn)), false, 'turned off');
+  await checkedIs(row(page, shipsOn), false, 'turned off');
   await applyButton(page).click();
   await page.waitForTimeout(200);
   assert.ok(nixLines(applies[0]!).includes(`  losos.${shipsOn} = false;`), 'the off line was sent');
@@ -238,7 +257,7 @@ await check(`a feature the box ships on (${shipsOn}) draws on, and off then on l
   // itself — the draft matches what the box runs with — so a second
   // change goes along and the one Apply carries both.
   await flip(row(page, shipsOn));
-  assert.equal(await checked(row(page, shipsOn)), true, 'turned back on');
+  await checkedIs(row(page, shipsOn), true, 'turned back on');
   assert.equal(await applyButton(page).count(), 0, 'returning to the default left nothing to apply');
   const other = DRAWN.find((name) => name !== shipsOn);
   if (other === undefined) return;

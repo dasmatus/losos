@@ -42,26 +42,39 @@ losos_dev_cache() {
     fi
   fi
 
-  local subst key existing
+  local subst flake_subst flake_key existing
   subst="http://127.0.0.1:${port}"
-  key="losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg="
-  existing="${NIX_CONFIG:-}"
 
-  if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -q 'extra-substituters'; then
-    export NIX_CONFIG="${existing:+$existing$'\n'}extra-substituters = $subst"
+  # The client settings' source of truth is flake.nix's `nixConfig` (the
+  # flake applies it itself for `nix develop`; devenv's own commands
+  # evaluate against cachix/devenv, so this script copies the same values
+  # into NIX_CONFIG here). The key is parsed out of that block, so the two
+  # cannot silently disagree when the key or the port changes; the
+  # substituter is the proxy this script just launched.
+  flake_key=$(sed -n 's/.*extra-trusted-public-keys = "\([^"]*\)".*/\1/p' "$root/flake.nix" | head -1)
+  flake_subst=$(sed -n 's/.*extra-substituters = "\([^"]*\)".*/\1/p' "$root/flake.nix" | head -1)
+  if [ -n "$flake_subst" ] && [ "$flake_subst" != "$subst" ]; then
+    echo "losos dev cache: flake.nix nixConfig names $flake_subst, this proxy is $subst" >&2
   fi
-  if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -q 'extra-trusted-public-keys'; then
-    export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}extra-trusted-public-keys = $key"
+
+  # Add only the settings NIX_CONFIG does not already have, matched at
+  # line start with the whole name: a mere mention of a setting's name
+  # somewhere else (a comment, another cache's URL) must not suppress
+  # the LosOS value.
+  existing="${NIX_CONFIG:-}"
+  add() {
+    if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -Eq "^$1[[:space:]]*="; then
+      export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}$1 = $2"
+    fi
+  }
+  if [ -n "$flake_key" ]; then
+    add extra-trusted-public-keys "$flake_key"
+  else
+    echo "losos dev cache: could not read the signing key from $root/flake.nix; leaving NIX_CONFIG alone" >&2
   fi
-  if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -q 'connect-timeout'; then
-    export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}connect-timeout = 5"
-  fi
-  if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -q '^fallback'; then
-    export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}fallback = false"
-  fi
-  if [ -z "$existing" ] || ! printf '%s' "$existing" | grep -q 'always-allow-substitutes'; then
-    export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}always-allow-substitutes = true"
-  fi
+  add extra-substituters "$subst"
+  add connect-timeout 5
+  add always-allow-substitutes true
 }
 
 losos_dev_cache

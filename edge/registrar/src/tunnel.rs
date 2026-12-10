@@ -255,7 +255,9 @@ fn transport(incoming_bidi: u32) -> quinn::TransportConfig {
 }
 
 fn server_config(id: &Identity) -> Result<quinn::ServerConfig> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs offers X25519MLKEM768 first, so the tunnel's QUIC handshakes
+    // are post-quantum where the peer supports it.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .into_diagnostic()?
@@ -277,7 +279,9 @@ fn server_config(id: &Identity) -> Result<quinn::ServerConfig> {
 /// The client's TLS: TLS 1.3, the tunnel's ALPN, and the pinned
 /// certificate. Both transports use it.
 fn pinned_tls(pin: [u8; 32]) -> Result<rustls::ClientConfig> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs offers X25519MLKEM768 first, so the tunnel's QUIC handshakes
+    // are post-quantum where the peer supports it.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
         .into_diagnostic()?
@@ -569,7 +573,9 @@ impl AsyncWrite for H2Io {
 }
 
 fn tls_server(id: &Identity) -> Result<TlsAcceptor> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs offers X25519MLKEM768 first, so the tunnel's QUIC handshakes
+    // are post-quantum where the peer supports it.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut tls = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .into_diagnostic()?

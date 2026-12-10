@@ -77,3 +77,35 @@ the line in `install-target.nix`.
 edgeless outputs and asserts that nothing an edge serves is on, that the
 box-to-box link and mDNS are on, that the stock box is untouched, and that an
 edge Tang key is refused.
+
+For the two-box runtime check, run:
+
+```console
+nix build .#checks.x86_64-linux.losos-edgeless-mesh
+```
+
+It boots two complete edgeless appliances, discovers each through real mDNS,
+claims their owners, transfers and accepts a file, checks the reciprocal key
+pins, and verifies that a changed box key is refused in both handshake
+directions without replacing the old pins or delivering new shares.
+
+## Presenter demo
+
+The same complete two-appliance walk can be shown in a browser with Bun and
+Nix:
+
+```console
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+```
+
+Add `--pause` after the final `-` to wait for Enter at each step. The demo
+forwards the two appliances to `https://127.0.0.1:18081/` and
+`https://127.0.0.1:18082/` and writes their throwaway credentials and
+presenter instructions. `--host-mdns` optionally joins the host to vlan 77
+so it can open `boxa.local` and `boxb.local`; creating that tap is the only
+step that needs root. The normal flake check opens no host ports.
+
+The generated `~/.local/share/losos-edgeless-demo/stage2.ts` can be run again
+with `build`, `demo`, `down` or `clean`. The test driver stops both VMs when
+the walk ends. See [the demo README](https://github.com/dasmatus/losos/tree/main/nix/demo/edgeless)
+for all options and cleanup details.

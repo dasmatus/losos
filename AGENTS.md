@@ -36,9 +36,15 @@ We use Conventional Commits in order for changes to be easily findable and sorta
 
 There are also some pre-push changes THAT YOU SHOULD NEVER EVER SKIP UNDER ANY CIRCUMSTANCES.
 
+# Load-bearing rules
+
+- Never commit or push with `--no-verify` or `LOSOS_HOOKS_SKIP` to get past a red check you caused; skip only a check that is red on `main` too, and say which in the PR.
+- Both rebuild paths (the box's nightly `system.autoUpgrade` and lososd's rebuild) are `--impure` on purpose: the published tree carries neither the box's `modules/install-target.nix` nor its `modules/overrides.nix`, so only an impure evaluation can read the live copies from `/etc/nixos`. Dropping the flag resets every setting on the box. Don't "clean it up".
+- Use the repo's pinned bend (see below). A locally installed newer bend can pass locally and fail the pinned gate.
+
 # Bend
 
-Use Bend primarily for validation alongside existing scripts. Set it up using `curl -fsSL https://bend-lang.com/install.sh | sh` and then adding the `bend` binary to `$PATH`.
+Use Bend primarily for validation alongside existing scripts. Don't install it with the upstream `curl … | sh` script: use the pinned bend that comes with the devenv/flake environment (`nix/bend.nix` pins 2.0.40, with hashes, because it is not in nixpkgs). A locally installed newer bend can pass locally and fail the pinned gate (`checks.losos-bend-proofs`, and pre-commit's `bend-proofs`), so keep to the pin.
 
 - run `bend guide` to learn it
 - use `LAWS.bend` to keep important rules

@@ -194,12 +194,24 @@ pub fn message(text: &str) -> serde_json::Value {
 
 /// The admin token: read it, or make it on the first start. 0600, in the
 /// state directory, which only this service and root can enter.
+///
+/// A file is only taken as a token the box made or an operator wrote
+/// deliberately: at least 32 characters of letters, digits and `_-.`,
+/// nothing else. Anything looser (a config dump, a note, a copied file)
+/// is not trusted as the administrator's secret; a fresh one is made.
 pub fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
     if let Ok(existing) = std::fs::read_to_string(path) {
         let t = existing.trim();
-        if t.len() >= 32 {
+        let shaped = t.len() >= 32
+            && t.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+        if shaped {
             return Ok(t.to_string());
         }
+        tracing::warn!(
+            file = %path.display(),
+            "the admin token file does not hold a token-shaped secret; making a new one"
+        );
     }
     let token = super::db::new_token()?;
     let tmp = path.with_extension("new");
@@ -407,6 +419,24 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
 mod tests {
     use super::*;
     use actix_web::test::TestRequest;
+
+    #[test]
+    fn the_admin_token_file_must_hold_a_token_shaped_secret() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("admin-token");
+        // A token the box made goes on working.
+        let made = super::super::db::new_token().unwrap();
+        std::fs::write(&p, format!("{made}\n")).unwrap();
+        assert_eq!(ensure_admin_token(&p).unwrap(), made);
+        // A file that is not a token (a config dump, a note) is replaced.
+        for junk in ["", "a short one", "line one\nline two\nanother line"] {
+            std::fs::write(&p, junk).unwrap();
+            let t = ensure_admin_token(&p).unwrap();
+            assert_eq!(t.len(), 40);
+            assert!(t.bytes().all(|b| b.is_ascii_alphanumeric()));
+            assert_eq!(ensure_admin_token(&p).unwrap(), t, "kept after the remake");
+        }
+    }
 
     #[test]
     fn writes_from_another_site_are_told_apart() {

@@ -1,5 +1,5 @@
 import Base
-import LAWS.bend as LAWS
+import LAWS.bend as Laws
 
 # ─ What this is ────────────────────────────────────────────────────────────
 #
@@ -13,3 +13,13 @@ import LAWS.bend as LAWS
 #
 # No proofs yet: each ported test adds its law to LAWS.bend and its proof
 # here, together.
+
+# The seed proof of LAWS.bend's not_not (see that file). Matching on b
+# refines the goal to each branch, and both sides compute to the same
+# Bool, so {==} closes it.
+def Laws.not_not(b):
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}

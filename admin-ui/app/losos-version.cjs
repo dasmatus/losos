@@ -37,10 +37,16 @@ function lososTag() {
       path.join(__dirname || process.cwd(), "..", "..", "nix", "version.nix"),
       "utf8",
     );
-    const start = text.indexOf('"');
+    // Skip `#` comment lines first: a comment that itself quotes a
+    // spelling must not be read as the tag (build.rs does the same).
+    const code = text
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .join("\n");
+    const start = code.indexOf('"');
     if (start !== -1) {
-      const end = text.indexOf('"', start + 1);
-      if (end !== -1) return tag(text.slice(start + 1, end));
+      const end = code.indexOf('"', start + 1);
+      if (end !== -1) return tag(code.slice(start + 1, end));
     }
   } catch {
     // A source checkout that does not carry the nix tree.

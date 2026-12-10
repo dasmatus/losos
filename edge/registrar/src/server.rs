@@ -3397,9 +3397,9 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
         .timeout(KUBE_TIMEOUT)
         .user_agent(concat!("losos-registrar/", env!("CARGO_PKG_VERSION")));
     if let Some(ca) = ca {
-        builder = builder
-            .tls_built_in_root_certs(false)
-            .add_root_certificate(ca);
+        // Only the cluster CA is trusted for the join API: reqwest 0.13's
+        // tls_certs_only replaces the old built-in-roots-off plus add-root pair.
+        builder = builder.tls_certs_only([ca]);
     }
     let client = builder
         .build()

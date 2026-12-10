@@ -86,7 +86,8 @@ pitfalls, [docs/map.md](docs/map.md) for the one-page map of the tree, and
 
 | Folder      | What is in it                                                     |
 | ----------- | ----------------------------------------------------------------- |
-| `admin-ui/` | The admin pages, the `losos` terminal client and LosOS Diagrams   |
+| `admin-ui/` | The admin pages, the `losos` terminal client, LosOS Diagrams and the Tauri desktop app |
+| `adversary/` | The adversary's notes: attack-surface coverage and findings      |
 | `backend/`  | `lososd` and `losos-ctl`, the box's control plane (Rust)          |
 | `edge/`     | The edge registrar, its Vercel demo host and the escrow contracts |
 | `modules/`  | The NixOS modules both systems are built from                     |

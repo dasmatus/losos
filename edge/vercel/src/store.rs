@@ -15,7 +15,7 @@
 //! instance (see [`crate::host`]), so there is no race inside one.
 //!
 //! The connection is made lazily and kept for the life of the instance, and
-//! remade when it drops; TLS is the registrar's own rustls (with `ring`), with
+//! remade when it drops; TLS is the registrar's own rustls (with aws-lc-rs), with
 //! Mozilla's roots, so Neon's certificate is verified like any other. The
 //! snapshot carries no secret (see [`losos_registrar::Registry::export`]), so
 //! the database holds tenant ids, hostnames, ports and ages, and nothing else.
@@ -102,8 +102,10 @@ impl PgStore {
         };
         // Named rather than `ClientConfig::builder()`: that picks the one
         // enabled crypto provider and panics if the tree ever enables two.
+        // aws-lc-rs offers X25519MLKEM768 first, so the Postgres connection
+        // negotiates a post-quantum hybrid key exchange where supported.
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
+            rustls::crypto::aws_lc_rs::default_provider(),
         ))
         .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)
