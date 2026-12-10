@@ -7,8 +7,10 @@ internet only through an HTTPS proxy, so the tunnel's ports (UDP and TCP
 ## 1. Does this network reach the edge?
 
 ```sh
-bun nix/demo/live-edge/check.ts https://register.dasmat.us
+bun nix/demo/live-edge/check.ts https://register.example
 ```
+
+Pass the edge to probe; the script has no default host.
 
 It asks the control plane for `/health`, the tunnel pin, the gateway key and
 the manage page, makes one `POST /register` with a made-up id (the edge
@@ -21,8 +23,10 @@ Negotiation. Any `FAIL` names what is closed.
 The edge registers only boxes in `losos.edge.tenants`. Add one to the edge's
 configuration (an id, a hostname under the zone, a token file) and deploy it.
 That is a change to the live edge, so it is the operator's to make. On the
-box, `losos.proxy.registrarUrl` is `https://register.dasmat.us` by default, and
-the box's token is the one in the tenant's token file (`losos.proxy.tokenFile`).
+box, `losos.edgeGateway.registrarUrl` is unset by default (the box finds an
+edge gateway over mDNS). Set it to this edge only when the box cannot see
+the advert, and the box's token is the one in the tenant's token file
+(`losos.edgeGateway.tokenFile`).
 
 ## 3. A file through the edge
 

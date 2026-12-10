@@ -762,7 +762,7 @@ pub fn assemble(
 }
 
 /// [`assemble`] with the configured edge's tunnel endpoint
-/// (`losos.proxy.edgeTunnelEndpoint`), which is what lets that edge be the
+/// (`losos.edgeGateway.tunnelEndpoint`), which is what lets that edge be the
 /// path when the LAN has none, and `describe`, each answering edge's word on
 /// what it is (`GET /cluster/secondary`, [`parse_described`]). An edge that
 /// says nothing is a gateway when it was found on the LAN and an official

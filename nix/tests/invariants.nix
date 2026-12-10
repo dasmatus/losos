@@ -121,6 +121,14 @@ assert must
     lib.all (u: !(lib.hasInfix "losos.dasmat.us" u)) lists
   )
   "a substituter or local-cache upstream names losos.dasmat.us: the GitHub Pages copy is no longer a substituter, and asking it costs a round trip before every miss";
+assert must (config.losos.edgeGateway.registrarUrl == null)
+  "losos.edgeGateway.registrarUrl defaults to ${toString config.losos.edgeGateway.registrarUrl}: the box discovers its edge over mDNS, never a hardcoded host";
+assert must (config.losos.edgeGateway.tunnelEndpoint == null)
+  "losos.edgeGateway.tunnelEndpoint defaults to ${toString config.losos.edgeGateway.tunnelEndpoint}: the tunnel comes from the mDNS advert, never a baked-in host";
+assert must (!(config.systemd.services.lososd.environment ? LOSOS_EDGE_URL))
+  "lososd probes LOSOS_EDGE_URL=${
+    config.systemd.services.lososd.environment.LOSOS_EDGE_URL or ""
+  } on the published box: that must be unset so discovery is mDNS only";
 assert must (lib.elem config.system.build.nixos-rebuild config.systemd.services.lososd.path)
   "nixos-rebuild is not on lososd's unit path: systemd-run resolves the rebuild command against the caller's PATH, so every Apply, storage-mode change and factory reset fails before the rebuild unit exists";
 assert must (!(config.systemd.services.lososd.serviceConfig.MemoryDenyWriteExecute or false))

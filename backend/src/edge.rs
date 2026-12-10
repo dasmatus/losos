@@ -9,18 +9,20 @@
 //!
 //! So lososd *looks* for an edge, on two roads:
 //!
-//!   * **the LAN**, by DNS-SD. The edge publishes `_losos-edge._tcp` over
-//!     mDNS (`losos.edge.lan.advertise` in `modules/edge.nix`), with a `url=`
+//!   * **the LAN**, by DNS-SD. This is the default: nothing to configure.
+//!     The edge publishes `_losos-edge._tcp` over mDNS
+//!     (`losos.edgeGateway.lan.advertise` in `modules/edge.nix`), with a `url=`
 //!     TXT record naming its registrar API. The box already runs
 //!     systemd-resolved with MulticastDNS on for its own `.local` name, so
 //!     the browse is two Varlink calls on resolved's socket
 //!     (`io.systemd.Resolve.BrowseServices`, then `ResolveService` per
 //!     instance): no extra binary on the unit path, and nothing the box was
-//!     not already running.
-//!   * **the configured URL**, `losos.proxy.registrarUrl`, which on a box with
-//!     internet is the public edge. It is probed whether or not the master
-//!     proxy is switched on, because the question here is "is there an edge
-//!     anywhere", not "is this box enrolled".
+//!     not already running. The scan keeps running, so a new advert or a
+//!     gone edge is picked up without a restart.
+//!   * **an opt-in URL**, `losos.edgeGateway.registrarUrl`, only when the owner
+//!     set one. There is no default and no baked-in host. It is probed
+//!     whether or not the tunnel is switched on, because the question
+//!     here is "is there an edge anywhere", not "is this box enrolled".
 //!
 //! A candidate from either road counts only once its `/health` answers: a TXT
 //! record is a claim anyone on the LAN can make, and a configured name may
@@ -2070,6 +2072,30 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let doc = status.to_json();
         assert_eq!(doc["lanSearched"], false);
         assert_eq!(doc["configuredUrl"], Value::Null);
+    }
+
+    #[test]
+    fn with_no_configured_url_the_box_uses_only_the_lan() {
+        let status = assemble(Some(&browse()), None, |_| true, |_| None, 1);
+        assert!(status.reachable);
+        assert!(status.lan_searched);
+        assert_eq!(status.configured_url, None);
+        assert_eq!(status.edges.len(), 1);
+        assert_eq!(status.edges[0].source, Source::Lan);
+        assert_eq!(status.edges[0].url, "http://edge.local:8443");
+        let path = status.path.as_ref().expect("a LAN path");
+        assert_eq!(path.source, Source::Lan);
+        assert_eq!(path.url, "http://edge.local:8443");
+        for e in &status.edges {
+            assert!(
+                !e.url.contains("dasmat") && !e.url.contains("register."),
+                "a missing registrarUrl must not invent a host, got {}",
+                e.url
+            );
+        }
+        let blank = assemble(Some(&browse()), Some("  "), |_| true, |_| None, 1);
+        assert_eq!(blank.configured_url, None);
+        assert!(blank.edges.iter().all(|e| e.source == Source::Lan));
     }
 
     fn settings(sharing: bool, cluster: bool) -> Settings {

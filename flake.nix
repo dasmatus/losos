@@ -1108,6 +1108,12 @@
               ];
             }).config;
         };
+        # No baked-in edge host in the published defaults or the live-edge demo.
+        losos-no-hardcoded-edge = import ./nix/tests/no-hardcoded-edge.nix {
+          inherit pkgs;
+          inherit (self.nixosConfigurations.install) config;
+          src = ./.;
+        };
       };
     };
 }
