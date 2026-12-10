@@ -16,7 +16,7 @@
 //! Auth is closed-enrollment: a request is honoured only if its `appliance_id`
 //! is in the tenants whitelist AND its `token` constant-time-matches the
 //! content of that tenant's `tokenFile`. The whitelist + token paths come from
-//! a `tenants.json` the NixOS module generates from `losos.edge.tenants`. The
+//! a `tenants.json` the NixOS module generates from `losos.edgeGateway.tenants`. The
 //! whitelist is also the *hostname* authority: [`reconcile_once`] builds every
 //! Traefik router from `tenants.json`, never from the registry's stored copy,
 //! so an operator hostname change lands on the next tick and a tampered
@@ -35,7 +35,7 @@
 //! per-appliance token, the same [`authenticate`], the same body cap and
 //! concurrency guard. It mints no second credential — the appliance's existing
 //! `/var/secrets/losos-proxy-token` is what proves it may enrol — and it adds
-//! exactly one authorisation bit, `losos.edge.tenants.<id>.cluster`, because a
+//! exactly one authorisation bit, `losos.edgeGateway.tenants.<id>.cluster`, because a
 //! mesh node runs a kubelet on the edge's cluster while a proxy tenant only
 //! gets HTTP forwarded to it. Before handing back the node token it deletes the
 //! caller's stale `Node` object and node-password `Secret`: `factory-reset` and
@@ -260,11 +260,11 @@ struct AppState {
     /// The DNS-over-HTTPS client the domain checks look records up with.
     doh: Option<Doh>,
     /// Boxes this edge accepted on first contact (`--enrol-dir`,
-    /// `losos.edge.lan.openEnrolment`); `None` keeps enrolment closed.
+    /// `losos.edgeGateway.lan.openEnrolment`); `None` keeps enrolment closed.
     enrolment: Option<Arc<Enrolment>>,
     /// The enrolled file, memoised like the whitelist.
     enrolled: Arc<TenantCache>,
-    /// The edge as a way out (`--exit-dir`, `losos.edge.exit.enable`).
+    /// The edge as a way out (`--exit-dir`, `losos.edgeGateway.exit.enable`).
     exit: Option<Arc<crate::exit::Exit>>,
     /// `None` unless `--relay-routes` was given (see `crate::routes`).
     routes: Option<Arc<RouteTable>>,
@@ -308,7 +308,7 @@ struct AppState {
     ech: Option<Arc<crate::ech::EchKey>>,
 }
 
-/// A gateway of this gateway's secondary cluster, and the ids it was warned
+/// A gateway of this edge gateway's secondary cluster, and the ids it was warned
 /// about once.
 struct Secondary {
     opts: secondary::SecondaryOpts,
@@ -1377,7 +1377,7 @@ async fn exit_leave(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Open enrolment (`losos.edge.lan.openEnrolment`): a `/register` for an id
+/// Open enrolment (`losos.edgeGateway.lan.openEnrolment`): a `/register` for an id
 /// nobody listed, on an edge that enrols on first contact, creates the
 /// tenant with the token it presented. Validated like a whitelist row would
 /// be — a DNS-label id, a DNS hostname, a token that [`token_fault`] would
@@ -1546,7 +1546,7 @@ async fn cluster_join(
         return Err(ApiError::InvalidWindow);
     }
 
-    // Presence is checked here so an edge with `losos.edge.cluster.enable =
+    // Presence is checked here so an edge with `losos.edgeGateway.cluster.enable =
     // false` answers 503 before touching the apiserver or the filesystem; the
     // token itself is read after the cleanup.
     let (Some(agent_token_file), Some(server_addr)) =
@@ -1607,7 +1607,7 @@ async fn cluster_join(
     }))
 }
 
-/// Whether `tenant` is a box of this gateway's secondary cluster: enrolled
+/// Whether `tenant` is a box of this edge gateway's secondary cluster: enrolled
 /// here (or at a peer and synced here) on a gateway that belongs to one.
 /// Such a box may join the cluster's mesh, which is what a secondary cluster
 /// is for. An enrolled box on a gateway in no cluster stays proxy-only, as
@@ -4279,7 +4279,7 @@ async fn all_tenants(st: &AppState) -> Result<Arc<HashMap<String, TenantEntry>>>
     Ok(Arc::new(merged))
 }
 
-/// The secondary cluster this gateway belongs to, from the runtime file
+/// The secondary cluster this edge gateway belongs to, from the runtime file
 /// the manage page writes when a cluster is started or joined. `None` when
 /// there is no file, and also when it does not parse or fails
 /// [`ClusterFile::fault`], which is logged: a broken file must not sync
@@ -4308,7 +4308,7 @@ async fn read_cluster_file(path: &str) -> Option<ClusterFile> {
     }
 }
 
-/// This gateway's side of a sync: every box enrolled here with its token,
+/// This edge gateway's side of a sync: every box enrolled here with its token,
 /// every box live here with how long ago it was heard, and the peers this
 /// gateway knows.
 async fn own_sync_msg(st: &AppState, sec: &Secondary, file: &ClusterFile) -> Result<SyncMsg> {
@@ -4350,8 +4350,8 @@ async fn own_sync_msg(st: &AppState, sec: &Secondary, file: &ClusterFile) -> Res
 }
 
 /// Take a peer's message: note when it heard which box, learn the peers it
-/// knows, and enrol here every box it enrolled that this gateway does not
-/// know yet, with the box's own token. A box this gateway enrolled with a
+/// knows, and enrol here every box it enrolled that this edge gateway does not
+/// know yet, with the box's own token. A box this edge gateway enrolled with a
 /// different token keeps ours, and the clash is logged once.
 async fn take_peer_msg(st: &AppState, sec: &Secondary, msg: &SyncMsg) {
     sec.peers
@@ -4399,7 +4399,7 @@ async fn take_peer_msg(st: &AppState, sec: &Secondary, msg: &SyncMsg) {
                 {
                     tracing::warn!(
                         target: Action::Secondary.target(),
-                        "{} enrolled {} with another token than this gateway did; keeping this gateway's (forget {} on one of their manage pages)",
+                        "{} enrolled {} with another token than this edge gateway did; keeping this edge gateway's (forget {} on one of their manage pages)",
                         msg.member,
                         b.id,
                         b.id,
@@ -4456,7 +4456,7 @@ async fn secondary_info(State(st): State<AppState>) -> Json<secondary::Info> {
 
 /// `POST /cluster/secondary/sync`: a peer gateway's half of a sync. The MAC
 /// over the body under the cluster secret is the authentication; the answer
-/// is this gateway's half, signed the same way.
+/// is this edge gateway's half, signed the same way.
 async fn secondary_sync(State(st): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
     let Some(sec) = st.secondary.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -4658,7 +4658,7 @@ async fn learn_hub(st: &AppState, client: &reqwest::Client, url: &str) {
 
 /// Move the uplink off a banned hub. With the hub (or its whole official
 /// cluster) on the ban list, the uplink goes to the official edge the hub
-/// listed that [`official::pick`] gives this gateway outside every ban, and
+/// listed that [`official::pick`] gives this edge gateway outside every ban, and
 /// the uplink file says so from then on. The site's token is the same on
 /// every official edge, so nothing else changes; the tunnel pin is dropped so
 /// the new hub's certificate is pinned afresh. With no such edge known the uplink

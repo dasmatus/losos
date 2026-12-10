@@ -1,7 +1,7 @@
 # Two boxes and an edge on one network, without the edge first, then with it.
 #
 # This is the verification walkthrough (scenario A,
-# "no edge proxy", then scenario B, "with the edge proxy"), as a
+# "no edge gateway", then scenario B, "with the edge gateway"), as a
 # nixos-test-vms config so that it is both a check and a recording:
 #
 #   * as `checks.losos-edge-lan-two-boxes` it asserts, on TWO boxes at once,
@@ -173,7 +173,7 @@ pkgs.testers.nixosTest {
     boxes = {"box1": box1, "box2": box2}
     ports = {"box1": 18081, "box2": 18082}
 
-    # ── Scenario A: no edge proxy anywhere ─────────────────────────────────
+    # ── Scenario A: no edge gateway anywhere ─────────────────────────────────
     # The edge VM is deliberately not started. The boxes come up alone.
     box1.start()
     box2.start(allow_reboot=True)
@@ -227,7 +227,7 @@ pkgs.testers.nixosTest {
         assert code == "409", f"{name}: change to mesh with no edge answered {code}: {body!r}"
         refused = json.loads(body)
         assert refused["edgeRequired"] is True, refused
-        assert "no edge proxy is reachable" in refused["error"], refused
+        assert "no edge gateway is reachable" in refused["error"], refused
         return refused["error"]
 
     def accepts_mesh(m, name):
@@ -250,7 +250,7 @@ pkgs.testers.nixosTest {
     # up with no edge (loopback is 403 by design, so ask from the neighbour).
     box2.succeed("curl -fsS http://box1/ | grep -q '<div id=\"root\">'")
     box1.succeed("curl -fsS http://box2/ | grep -q '<div id=\"root\">'")
-    event("A1", "Both boxes up with no edge proxy anywhere: each searched its network and nothing answered; both admin UIs are served.")
+        event("A1", "Both boxes up with no edge gateway anywhere: each searched its network and nothing answered; both admin UIs are served.")
 
     # A2. Sharing is refused, in the daemon's words, and nothing is written.
     before = {n: m.succeed("cat /var/lib/losos/state.json") for n, m in boxes.items()}
@@ -267,7 +267,7 @@ pkgs.testers.nixosTest {
         assert code == "409", f"{name}: apply joining the mesh with no edge answered {code}: {body!r}"
         assert json.loads(body)["setting"] == "losos.cluster.enable", body
         out = m.fail("losos-ctl change --mode mesh 2>&1")
-        assert "no edge proxy is reachable" in out, out
+        assert "no edge gateway is reachable" in out, out
         assert m.succeed("cat /var/lib/losos/state.json") == before[name], f"{name}: state.json moved on a refused request"
     event("A2", "Turning sharing on is refused on both boxes (409) with the reason; nothing was written.", sentence=sentences["box1"])
 

@@ -8,26 +8,28 @@ slug: /troubleshooting/edge-not-found
 
 <div className="losos-symptom">
 
-**Was du siehst:** Der Bereich Mesh sagt **Kein Edge-Proxy gefunden** und
+**Was du siehst:** Der Bereich Mesh sagt **Kein Edge-Gateway gefunden** und
 **Teilen ist aus**; die Schalter für das Mesh und das Teilen der Festplatte
-sind ausgegraut mit „Braucht einen erreichbaren Edge-Proxy.“; ein Anwenden
-wurde mit „no edge proxy is reachable from this box“ abgelehnt; der
+sind ausgegraut mit „Braucht ein erreichbares Edge-Gateway.“; ein Anwenden
+wurde mit „no edge gateway is reachable from this box“ abgelehnt; der
 öffentliche Name der Box antwortet nicht mehr.
 
 </div>
 
 ## Wonach die Box sucht \{#what-the-box-looks-for}
 
-![Was die Box alle 20 Sekunden versucht: das LAN per DNS-SD und die konfigurierte Adresse; keine Antwort von beiden bedeutet Kein Edge-Proxy gefunden.](@site/docs/img/edge-discovery-de.svg)
+![Was die Box alle 20 Sekunden versucht: das LAN per DNS-SD und die konfigurierte Adresse; keine Antwort von beiden bedeutet Kein Edge-Gateway gefunden.](@site/docs/img/edge-discovery-de.svg)
 
-Alle 20 Sekunden sucht die Box an zwei Stellen nach einer Edge. Sie horcht
-im lokalen Netzwerk auf eine Ankündigung, so findet sie eine
-[Firmen-Edge](../types/company-edge) im selben LAN. Außerdem fragt sie die
-konfigurierte Adresse, so erreicht sie die [LosOS-Edge](../types/official-edge)
-oder eine Firmen-Edge an einem anderen Ort. Eine Edge zählt, sobald ihr
-`/health` antwortet. Der Bereich Mesh listet jede Edge, die die Box gefunden
-hat, jede mit einem Zeichen, ob sie sich als offiziell ausgewiesen hat. Hat
-sie keine gefunden, sagt der Satz unter **Kein Edge-Proxy gefunden**, was
+Alle 20 Sekunden sucht die Box selbst nach einem Edge-Gateway. Standardmäßig
+horcht sie im lokalen Netzwerk auf eine Ankündigung (`_losos-edge._tcp`), so
+findet sie eine [Firmen-Edge](../types/company-edge) im selben LAN, ohne
+eine Adresse einzutippen. Wenn du `losos.edgeGateway.registrarUrl` setzt,
+fragt sie auch diese Adresse, so erreicht sie die
+[LosOS-Edge](../types/official-edge) oder eine Firmen-Edge woanders. Es gibt
+keinen Standard-Host. Ein Edge-Gateway zählt, sobald sein `/health`
+antwortet. Der Bereich Mesh listet jedes Edge-Gateway, das die Box gefunden
+hat, jedes mit einem Zeichen, ob es sich als offiziell ausgewiesen hat. Hat
+sie keines gefunden, sagt der Satz unter **Kein Edge-Gateway gefunden**, was
 die Box versucht hat:
 
 | Der Bereich sagt                                                           | Bedeutung                                                                     |
@@ -38,7 +40,7 @@ die Box versucht hat:
 
 ## Aus dem LAN \{#from-the-lan}
 
-![Der Bereich Mesh mit Kein Edge-Proxy gefunden, dazu was die Box durchsucht und gefragt hat.](@site/docs/img/mesh-none-de.png)
+![Der Bereich Mesh mit Kein Edge-Gateway gefunden, dazu was die Box durchsucht und gefragt hat.](@site/docs/img/mesh-none-de.png)
 
 1. **Hat die Box Internet?** Eine Edge im Internet braucht es, eine
    Firmen-Edge im LAN nicht. Die Übersicht sagt, ob die Box antwortet, aber
@@ -46,16 +48,17 @@ die Box versucht hat:
    Edge in deinem eigenen Browser aus demselben Netzwerk. Wenn nur das
    lokale Netzwerk funktioniert, siehe
    [Nur das lokale Netzwerk funktioniert](only-the-lan-works).
-2. **Stimmt die Adresse?** Öffne Einstellungen → Erweitert und such
-   `losos.proxy.registrarUrl`. Das ist die Basisadresse der API der Edge,
-   `https://register.dasmat.us` für die Steuerungsebene der LosOS-Edge.
-   Eine Firmen-Edge im LAN kündigt ihre eigene an, meist
-   `http://<edge>.local:8443`.
-3. **Firmen-Edge im LAN: dasselbe Netzwerksegment?** mDNS-Ankündigungen
-   gehen nicht über Router oder VLANs hinweg. Trag die Adresse der Edge ein,
-   statt dich auf die automatische Suche zu verlassen.
+2. **Ist eine Adresse gesetzt, wenn sie nötig ist?** Öffne Einstellungen →
+   Erweitert und such `losos.edgeGateway.registrarUrl`. Ungesetzt sucht die
+   Box nur im lokalen Netz. Setze sie nur für ein Edge-Gateway, das nicht in
+   diesem Netz ist. Ein Firmen-Edge-Gateway im LAN kündigt sein eigenes an,
+   meist `http://<edge>.local:8443`.
+3. **Firmen-Edge-Gateway im LAN: dasselbe Netzwerksegment?** mDNS-Ankündigungen
+   gehen nicht über Router oder VLANs hinweg. Trag die Adresse des
+   Edge-Gateways als Überschreibung ein, statt dich auf die Suche zu
+   verlassen.
 4. **Kündigt sich die Edge an?** Boxen finden eine Firmen-Edge im LAN nur,
-   wenn `losos.edge.lan.advertise` an ist. Ohne diese Option brauchen Boxen
+   wenn `losos.edgeGateway.lan.advertise` an ist. Ohne diese Option brauchen Boxen
    die Adresse der Edge. Wer die Edge betreibt, setzt diese Option.
 5. **Ist diese Box angemeldet?** Eine Edge nimmt nur Boxen auf ihrer
    Zulassungsliste an, jede mit einem Token. Die Suche braucht keine

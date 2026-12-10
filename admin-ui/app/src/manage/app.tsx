@@ -1,12 +1,25 @@
 import * as React from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useParams } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
+import { ShellBody } from "@/components/app-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MonoInput } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuIcon,
+  SidebarMenuItem,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
 import {
   ApiError,
@@ -42,7 +55,7 @@ import { StatisticsView } from "@/statistics/view";
 import { StatisticsWidget } from "@/statistics/widget";
 import { GatewaySection } from "./gateway";
 import { useSiteForm } from "./use-site-form";
-import { Alert as AlertIcon, ArrowLeft } from "@keyline-icons/react";
+import { Alert as AlertIcon, ArrowLeft, ChartLine, Server } from "@keyline-icons/react";
 
 /* A company edge's page for the boxes behind it (served by the edge at
  * /manage/, edge/registrar/src/server/manage.rs). Signed in with the edge's
@@ -68,23 +81,11 @@ function useSignedIn(): boolean {
 }
 
 function Shell() {
-  const t = useT();
   const signedIn = useSignedIn();
-  const logo = logoFor();
   return (
     <div className="losos-shell min-h-dvh text-ink">
-      <header className="border-b border-line bg-surface/80">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3 sm:px-6">
-          <img src={logo.url} alt={t(logo.tip)} className="size-7" />
-          <p className="flex-1 text-[15px] font-semibold tracking-tight">{t("manage.title")}</p>
-          {signedIn && (
-            <Button size="sm" variant="ghost" onClick={dropToken}>
-              {t("manage.signOut")}
-            </Button>
-          )}
-        </div>
-      </header>
-      <main className="mx-auto max-w-3xl px-4 pt-6 pb-12 sm:px-6">
+      <ShellBody sidebar={<ManageSidebar signedIn={signedIn} />}>
+        <MobileOpen />
         {signedIn ? (
           <Routes>
             <Route path="/" element={<BoxList />} />
@@ -95,8 +96,80 @@ function Shell() {
         ) : (
           <KeyForm />
         )}
-      </main>
+      </ShellBody>
     </div>
+  );
+}
+
+function MobileOpen() {
+  const { isMobile } = useSidebar();
+  const t = useT();
+  if (!isMobile) return null;
+  return <SidebarTrigger label={t("shell.nav.label")} className="mb-3" />;
+}
+
+function ManageSidebar({ signedIn }: { signedIn: boolean }) {
+  const t = useT();
+  const logo = logoFor();
+  const { pathname } = useLocation();
+  const boxesActive = pathname === "/" || pathname.startsWith("/boxes/");
+  const statisticsActive = pathname === "/statistics" || pathname.startsWith("/statistics/");
+  return (
+    <Sidebar
+      collapsible="none"
+      aria-label={t("manage.title")}
+      mobileTitle={t("manage.title")}
+      closeLabel={t("ui.dismiss")}
+    >
+      <SidebarHeader>
+        <Link
+          to="/"
+          className="flex items-center gap-2 rounded-control px-1 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <img src={logo.url} alt="" width={32} height={32} className="size-8" />
+          <p className="min-w-0 flex-1 text-[15px] font-semibold tracking-tight">{t("manage.title")}</p>
+        </Link>
+      </SidebarHeader>
+      {signedIn && (
+        <SidebarContent>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={boxesActive}
+                tooltip={t("manage.boxes.title")}
+                aria-label={t("manage.boxes.title")}
+                render={<Link to="/" aria-current={boxesActive ? "page" : undefined} />}
+              >
+                <SidebarMenuIcon active={boxesActive}>
+                  <KeylineIcon icon={Server} size={13} strokeWidth={1.5} color="currentColor" />
+                </SidebarMenuIcon>
+                <span>{t("manage.boxes.title")}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={statisticsActive}
+                tooltip={t("statistics.title")}
+                aria-label={t("statistics.title")}
+                render={<Link to="/statistics" aria-current={statisticsActive ? "page" : undefined} />}
+              >
+                <SidebarMenuIcon active={statisticsActive}>
+                  <KeylineIcon icon={ChartLine} size={13} strokeWidth={1.5} color="currentColor" />
+                </SidebarMenuIcon>
+                <span>{t("statistics.title")}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarContent>
+      )}
+      {signedIn && (
+        <SidebarFooter>
+          <Button size="sm" variant="ghost" className="w-full justify-start" onClick={dropToken}>
+            {t("manage.signOut")}
+          </Button>
+        </SidebarFooter>
+      )}
+    </Sidebar>
   );
 }
 

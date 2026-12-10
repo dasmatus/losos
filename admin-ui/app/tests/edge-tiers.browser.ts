@@ -190,7 +190,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 await check('a link through a gateway is secondary and names its cluster', async () => {
   const { page, context } = await open('secondary');
   await page.getByText('Secondary connection through gw-a').waitFor();
-  await page.getByText(/A local gateway of the cluster office/).waitFor();
+  await page.getByText(/A local edge gateway of the cluster office/).waitFor();
   assert.equal(await page.locator('[data-link-held="yes"]').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Move here' }).isDisabled(), false);
   await shoot(page, 'secondary');

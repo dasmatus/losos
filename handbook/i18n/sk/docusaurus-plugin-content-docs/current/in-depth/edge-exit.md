@@ -17,8 +17,8 @@ Kým ho operátor nezapne, je vypnutý, a aj potom platí len pre nájomcov,
 ktorých operátor menuje:
 
 ```nix
-losos.edge.exit.enable = true;
-losos.edge.tenants.alice.exit = true;
+losos.edgeGateway.exit.enable = true;
+losos.edgeGateway.tenants.alice.exit = true;
 ```
 
 ## Ako sa počítač pripojí
@@ -29,7 +29,7 @@ token a kľúč. Edge odpovie:
 | Pole | Čo to je |
 | --- | --- |
 | `address` | jediná adresa počítača na rozhraní `losos-exit`, platí, kým id zostáva |
-| `server_public_key`, `endpoint` | kľúč WireGuard edge a kam ho volať (`losos.edge.exit.endpoint`, predvolene verejná doména na UDP 51820) |
+| `server_public_key`, `endpoint` | kľúč WireGuard edge a kam ho volať (`losos.edgeGateway.exit.endpoint`, predvolene verejná doména na UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` a `::/0`: všetko ide do tunela |
 | `onion`, `onion_port` | vlastná onion adresa edge pre dvere SOCKS nižšie, ak ju má |
 | `socks_username`, `socks_password` | prihlasovacie údaje pre tie dvere; heslo je pri každej registrácii nové |
@@ -52,7 +52,7 @@ boli o jeden skok ďalej. IPv6 sa nerozdáva a nič z neho sa nepreposiela.
 
 ## Najprv cez Tor
 
-S `losos.edge.exit.onion.enable` tá istá registrácia otvorí aj server
+S `losos.edgeGateway.exit.onion.enable` tá istá registrácia otvorí aj server
 SOCKS5, `exit-socks`, za vlastnou onion službou edge. Je pre počítač,
 ktorého prevádzka už ide cez Tor (schizo režim LosOS Desktop): Tor
 donesie spojenie k edge a edge ho nadviaže. Stránka vidí edge a edge

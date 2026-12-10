@@ -5,7 +5,7 @@ A box trusts an edge with the market when the edge proves it for itself: its
 owner's OpenPGP-signed passport, a TPM showing that a published gateway image
 booted untouched, and settings that pay LosOS's share to the addresses every
 box ships. How a box checks that is in the handbook,
-[Master proxy → Official edges](https://losos.dasmat.us/in-depth/master-proxy#official-edges).
+[Edge gateway → Official edges](https://losos.dasmat.us/in-depth/master-proxy#official-edges).
 
 This page is for the people who run gateways and the tools around them:
 `losos-registrar`, run on your own computer, never on a box.
@@ -37,7 +37,7 @@ ghcr.io/dasmatus/losos/images:main-x86_64`; the `losos-registrar` binary and
 
 ## Claiming a gateway
 
-A gateway (`losos.edge.passport.enable`, on in the gateway image) makes its
+A gateway (`losos.edgeGateway.passport.enable`, on in the gateway image) makes its
 own Ed25519 key on its first start; the private half never leaves it. Its
 owner claims it with a passport:
 
@@ -59,7 +59,7 @@ owner claims it with a passport:
 
    `payouts.json` is LosOS's addresses as `nix/gateway/payouts.nix` has them.
 4. Sign the settings file with the same key and send both: on the gateway's
-   manage page, **Claim this gateway**, or `POST <url>/passport/settings`.
+   manage page, **Claim this edge gateway**, or `POST <url>/passport/settings`.
    The gateway writes the file and reboots to measure it into PCR 15. A later
    change needs a signature from the same owner.
 

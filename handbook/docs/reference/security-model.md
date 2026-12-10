@@ -33,7 +33,7 @@ can argue with it.
    only ciphertext.
 5. **An official edge ↔ any edge.** The box checks each edge for itself
    before it trades through it: the owner's OpenPGP passport, a TPM that
-   shows a published LosOS gateway image booted untouched, and settings that
+   shows a published LosOS edge gateway image booted untouched, and settings that
    pay LosOS's share to the addresses the box ships. Trading needs an edge
    that passes, and everything else works with any edge. No LosOS key
    makes an edge official, so there is no private key to steal. An edge caught

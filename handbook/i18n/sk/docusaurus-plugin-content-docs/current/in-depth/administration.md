@@ -11,7 +11,7 @@ mdx:
 
 Z LAN otvorte `http://<ip>/` (adresu z bannera na tty1 zariadenia) alebo
 `https://<host>.local/`. Administrátorské rozhranie je zablokované pre všetko
-mimo LAN vrátane prevádzky cez [master proxy](/in-depth/master-proxy.md).
+mimo LAN vrátane prevádzky cez [edge gateway](/in-depth/master-proxy.md).
 `<host>.local` je mDNS meno. Počítač, ktorý ho nevie preložiť, typicky
 hostiteľ VM za NAT, použije IP adresu a každá cesta nižšie na nej odpovedá
 rovnako.
@@ -168,8 +168,8 @@ LosOS Cloud (`backend/src/cloud/auth.rs`) aj LosOS Git
 návšteve vytvorí účet; lososd potom drží meno a adresu v oboch aplikáciách
 v súlade so súborom ľudí. Na požiadavku do LosOS Git, ktorá prinesie vlastný
 token v `Authorization` (git, API), sa nginx nepýta. Človeka, ktorého LosOS Login
-nepozná, pošle nginx tam, z LAN aj cez okrajový server; žiadna aplikácia
-neukazuje vlastnú prihlasovaciu stránku. Cez okrajový server tunel doručuje
+nepozná, pošle nginx tam, z LAN aj cez edge gateway; žiadna aplikácia
+neukazuje vlastnú prihlasovaciu stránku. Cez edge gateway tunel doručuje
 z loopbacku s `X-Forwarded-Proto: https`, čomu nginx verí iba z loopbacku, a
 lososd pridá každé verejné meno, na ktorom zariadenie odpovedá, medzi domény
 cookies LosOS Login. Kým sa LosOS Login spúšťa, aplikácie odpovedajú 503 so
@@ -262,7 +262,7 @@ Odmietne to, čo odmietne panel, ešte pred odoslaním, a pri voľbe
 znova.
 
 Všetko, čo sa tu zapíše, ide cez to isté Použiť a tú istú prestavbu ako
-ostatné panely. `losos.edge.*` je vynechané, pretože ho zariadenie nikdy
+ostatné panely. `losos.edgeGateway.*` je vynechané, pretože ho zariadenie nikdy
 nečíta.
 
 ### História a LosOS Git {#history-and-losos-git}

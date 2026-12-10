@@ -36,7 +36,7 @@ geschrieben, dass du ihm widersprechen kannst.
    Edge haben nur Chiffretext.
 5. **Eine offizielle Edge ↔ irgendeine Edge.** Die Box prüft jede Edge
    selbst, bevor sie über sie handelt: den OpenPGP-Pass ihres Betreibers,
-   ein TPM, das zeigt, dass ein veröffentlichtes LosOS-Gateway-Image
+   ein TPM, das zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image
    unverändert gestartet ist, und Einstellungen, die den Anteil von LosOS an
    die Adressen zahlen, die die Box mitbringt. Der Handel braucht eine Edge,
    die besteht, alles andere funktioniert mit jeder Edge. Kein

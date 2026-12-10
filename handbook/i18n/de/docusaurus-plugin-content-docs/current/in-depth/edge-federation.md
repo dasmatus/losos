@@ -7,7 +7,7 @@ mdx:
 
 # Edge-Föderation
 
-Jeder darf neben seinen Boxen eine Edge betreiben ([Master-Proxy, Edge im
+Jeder darf neben seinen Boxen eine Edge betreiben ([Edge-Gateway, Edge im
 selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan)). Diese Seite beschreibt,
 wie sich eine solche **lokale Edge** an die **offiziellen Edges** anschließt,
 damit eine Box dahinter von überall erreichbar ist, wie eine Box wählt,
@@ -45,7 +45,7 @@ Gateway und Hub melden sie alle:
 | tertiär   | Box direkt zu einer offiziellen Edge                        | keiner: der Rückfall         |
 
 Eine Box hält selbst nie eine primäre Verbindung. Ihre eigene sieht sie als
-`path.tier` in `GET /api/edge` und auf der Mesh-Seite, das Gateway zeigt
+`path.tier` in `GET /api/edge` und auf der Mesh-Seite, das Edge-Gateway zeigt
 seinen Hub und seine Cluster auf seiner Verwaltungsseite, und der Hub führt
 die Gateways des Hauptclusters, jedes auf einer primären Verbindung, in
 `main-cluster.json` neben seiner Registry (die Verwaltungsseite eines
@@ -64,12 +64,12 @@ beitreten** auf jedem weiteren Gateway, mit diesen dreien. Die Seite ruft
 Cluster; Name, Geheimnis und die Adresse eines anderen Mitglieds treten ihm
 bei), und **Verlassen** ruft `DELETE` auf demselben Pfad auf.
 
-Die Cluster-Datei (`losos.edge.secondary.file`, standardmäßig
+Die Cluster-Datei (`losos.edgeGateway.secondary.file`, standardmäßig
 `/var/lib/losos-edge/cluster.json`, Modus 0600) enthält den Namen, den
-Mitgliedsnamen dieses Gateways, das gemeinsame Geheimnis und die Gateways,
+Mitgliedsnamen dieses Edge-Gateways, das gemeinsame Geheimnis und die Gateways,
 über die es beigetreten ist. Der Registrar liest sie bei jedem Durchlauf
 neu, deshalb brauchen Gründen, Beitreten und Verlassen keinen Neustart. Die Mitglieder gleichen sich alle
-`losos.edge.secondary.interval` über `POST /cluster/secondary/sync` ab,
+`losos.edgeGateway.secondary.interval` über `POST /cluster/secondary/sync` ab,
 jede Nachricht mit einem HMAC des Geheimnisses signiert: Jedes Mitglied
 erfährt die Boxen, die die anderen eingeschrieben haben, sodass der Token
 einer Box auf allen gilt, und wann welches Mitglied welche Box zuletzt
@@ -90,7 +90,7 @@ Die offiziellen Edges hinter einem Load Balancer bilden einen
 Edges, die Boxen nutzen dürfen:
 
 ```nix
-losos.edge.official = {
+losos.edgeGateway.official = {
   cluster = "eu";
   peers = [
     { cluster = "eu"; url = "https://eu-1.losos.cfd"; tunnel = "eu-1.losos.cfd:2333"; }
@@ -114,8 +114,8 @@ Eine Sperre nennt einzelne Edges, ganze offizielle Cluster oder beides:
 { "edges": ["https://eu-1.losos.cfd"], "clusters": ["us"] }
 ```
 
-Eine Box liest sie bei jedem Scan aus `losos.proxy.bansFile`, eine Edge bei
-jedem Uplink-Durchlauf aus `losos.edge.bansFile`. Eine fehlende oder
+Eine Box liest sie bei jedem Scan aus `losos.edgeGateway.bansFile`, eine Edge bei
+jedem Uplink-Durchlauf aus `losos.edgeGateway.registrar.bansFile`. Eine fehlende oder
 unlesbare Datei sperrt nichts. Eine gesperrte Edge wird nie gewählt. Eine
 Box auf einer gesperrten Edge wechselt von selbst zu einer anderen Edge
 derselben Stufe, und `GET /api/edge` nennt die verlassene Edge als
@@ -142,7 +142,7 @@ Attribut, der Zone, unter der er weiterleiten darf:
 
 ```nix
 # on the hub (an official edge)
-losos.edge.tenants.acme = {
+losos.edgeGateway.tenants.acme = {
   hostname = "acme.losos.cfd";           # the spoke's own name, as any tenant
   tokenFile = "/var/secrets/tenant-acme";
   relayZone = "acme.losos.cfd";          # it may relay <label>.acme.losos.cfd
@@ -170,7 +170,7 @@ abgelehnt, und der Spoke protokolliert es.
 :::note[Warum Boxen sich nicht beim Hub registrieren]
 Warum registrieren sich die Boxen eines Spokes nicht direkt beim Hub? Weil
 der Betreiber des Hubs dann jede Box der Welt führen würde, und genau das
-soll ein lokales Gateway vermeiden. Eine Tenant-Zeile pro Standort sind die
+soll ein lokales Edge-Gateway vermeiden. Eine Tenant-Zeile pro Standort sind die
 gesamten Kosten eines Standorts auf der offiziellen Edge.
 :::
 
@@ -247,8 +247,8 @@ einzuschalten, wenn keine da ist. Es wählt einen Pfad nach dieser Regel:
    keinen Cluster nennt, wird genutzt, aber nie festgehalten;
 4. **eine offizielle Edge** (tertiär), per
    [Lastverteilung](#official-clusters-and-load-balancing), oder die
-   konfigurierte Edge (`losos.proxy.registrarUrl` und
-   `losos.proxy.edgeTunnelEndpoint`), wenn keine als offiziell
+   konfigurierte Edge (`losos.edgeGateway.registrarUrl` und
+   `losos.edgeGateway.tunnelEndpoint`), wenn keine als offiziell
    nachgewiesen ist;
 5. **keine**: jede Funktion, die von einer Edge abhängt, ist aus: Die
    Tunnel- und Announce-Units sind gestoppt, die Freigabesperre lehnt ab,
@@ -259,7 +259,7 @@ tier}`, mit `cluster` und `member` auf einer sekundären Verbindung und
 `officialCluster` auf einer tertiären, oder `null`), neben dem
 `tunnel`-Endpunkt jeder Edge, den erreichbaren Clustern und dem eigenen
 `cluster` der Box. Mit eingeschaltetem
-`losos.proxy.enable` schreibt `lososd` den Pfad nach
+`losos.edgeGateway.tunnel.enable` schreibt `lososd` den Pfad nach
 `/run/losos/edge-path.env` (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`,
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) und steuert danach
 die beiden Tunnel-Units: Ein Wechsel des Pfads startet `losos-tunnel-client`
@@ -271,13 +271,13 @@ nichts sie neu startet, bis wieder eine Edge da ist). Beide Dateien liegen
 auf `/run`: Bis zum ersten Scan nach einem Neustart wählen die Units die
 konfigurierte Edge an, wie sie es immer getan haben. Das eigene
 `ExecStartPre` des Clients pinnt das Tunnel-Zertifikat jeder Edge in einer
-eigenen Datei: das der konfigurierten Edge in `losos.proxy.tunnelPinFile`,
+eigenen Datei: das der konfigurierten Edge in `losos.edgeGateway.tunnelPinFile`,
 das jeder anderen Edge (eines LAN-Gateways oder eines offiziellen Partners)
 unter `/var/secrets/losos-edge-pins/<host>_<port>.pin`. Eine zweite Edge
 erbt deshalb nie das Zertifikat der ersten. Der Token der Box ist
 auf jedem Weg derselbe. Der Hub hat ihn in seiner Whitelist, ein Gateway
 erfährt ihn beim ersten Kontakt, und `lososd` erzeugt ihn beim ersten Start, wenn die Datei fehlt. Ihr öffentlicher
-Name ist ebenfalls derselbe: `losos.proxy.hostname`
+Name ist ebenfalls derselbe: `losos.edgeGateway.hostname`
 des Besitzers muss ein Label unterhalb der Zone des Standorts sein
 (`mattbox.acme.losos.cfd`), damit das Relay ihn annimmt, und das ist auch
 der Name, auf den die Apps der Box antworten. Eine Box, die auf die offizielle Edge
@@ -298,14 +298,14 @@ für ein Gateway und das Halten durch eine eigene Domain.
 
 - **Das Mesh.** Longhorn-Replikation und Mesh-Rechenleistung laufen in einem
   rke2-Cluster, und dieser Cluster ist die Edge, der die Box beigetreten
-  ist. Ein Spoke mit `losos.edge.cluster.enable` bündelt die Boxen seines
+  ist. Ein Spoke mit `losos.edgeGateway.cluster.enable` bündelt die Boxen seines
   eigenen Standorts; der Hub verbindet die Cluster zweier Standorte nicht,
   und nichts hier leitet 9345/6443 über den Uplink weiter.
   Standortübergreifendes Bündeln ist ein späterer Schritt mit eigenem
   Entwurf.
 - **Der Market.** Handel lehnt die Box ab, solange keine *offizielle* Edge
   erreichbar ist ([Offizielle Edges](/in-depth/master-proxy.md#official-edges)); ein
-  Spoke ist nur offiziell, wenn er die Gateway-Prüfung selbst besteht, und
+  Spoke ist nur offiziell, wenn er die Edge-Gateway-Prüfung selbst besteht, und
   eine weitergeleitete Box ist kein Tenant des
   Hubs, daher kann kein `/market/*`-Aufruf in ihrem Namen erfolgen. Das
   Relay transportiert Erreichbarkeit per HTTP, sonst nichts.
@@ -394,7 +394,7 @@ ihre Domains, sodass auch das CNAME-Ziel sie erreicht.
 
 :::note[Die Kopie auf dem Gateway ist nur zum Lesen]
 Die lokale Edge bekommt ihre eigenen Zeilen in der Antwort auf `/relay`
-zurück. Das Gateway schreibt sie nach
+zurück. Das Edge-Gateway schreibt sie nach
 `/var/lib/losos-registrar/hub-routes.json` und protokolliert jede Änderung.
 Diese Datei sagt dir nur, was die offizielle Edge zu dir routet. Nichts
 auf der lokalen Edge routet danach.
@@ -405,7 +405,7 @@ auf der lokalen Edge routet danach.
 Auf der offiziellen Edge:
 
 ```nix
-losos.edge.dns = {
+losos.edgeGateway.dns = {
   enable = true;                 # the zone and custom domains
   relayRoutes.enable = true;     # and the route table
 };
@@ -424,7 +424,7 @@ Schlüsseldatei, `/relay` mit einem Pass, dass die Bindung in
 `relay-routes.json` landet und dass sie nach einem Neustart des Registrars
 noch da ist.
 
-## Auslieferung: das Gateway, ohne ISO {#delivery-the-gateway-without-an-iso}
+## Auslieferung: das Edge-Gateway, ohne ISO {#delivery-the-gateway-without-an-iso}
 
 Zwei Formen, eine Konfiguration:
 
@@ -432,7 +432,7 @@ Zwei Formen, eine Konfiguration:
    .#losos-disk-edge-qcow2-run` bootet es in QEMU), an jedes getaggte
    Release als `losos-edge-gateway-<tag>.qcow2` angehängt. Es ist
    `nixosConfigurations.edge-gateway`: das Edge-Modul mit
-   `losos.edge.gateway.enable` (`modules/edge-gateway.nix`), das
+   `losos.edgeGateway.appliance.enable` (`modules/edge-gateway.nix`), das
    `lan.advertise` und `lan.openEnrolment` setzt, den Uplink zur Laufzeit
    aus `/var/lib/losos-edge/uplink.json` liest, sodass ein Image jedem
    Standort dient, und beim ersten Booten sein eigenes Tunnel-Zertifikat
@@ -448,7 +448,7 @@ Zwei Formen, eine Konfiguration:
    beenden** löscht sie. Die Seite ruft `PUT` und
    `DELETE /manage/api/gateway/uplink` auf.
 2. **Eine bestehende NixOS-Maschine**: Importiere `nixosModules.edge`
-   und setze entweder `losos.edge.gateway.enable = true` (die Form des
+   und setze entweder `losos.edgeGateway.appliance.enable = true` (die Form des
    Images) oder schreib die Optionen oben von Hand, wie es die
    Zwei-VM-Demo und `nix/tests/edge-lan.nix` tun.
 

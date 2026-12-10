@@ -40,7 +40,7 @@ const STOCK_NAMES = ["losos", "mattbox"];
  * no conversion anywhere, and the caption says the hours travel with the
  * setting. That sentence is load-bearing, not reassurance.
  *
- * Above all of it sits the edge proxy. The mesh is other boxes behind an
+ * Above all of it sits the edge gateway. The mesh is other boxes behind an
  * edge, and lososd looks for one every few seconds (on the LAN by DNS-SD and
  * at the configured registrar) and refuses to turn joining on when none
  * answers. The first group shows that reading, and the Join switch is greyed
@@ -53,7 +53,7 @@ const STOCK_NAMES = ["losos", "mattbox"];
  *
  * One row per edge, because a box may have several in reach at once (its
  * own network's and the public one, say): sharing is allowed while ANY of
- * them answers, and trading only through one that passed the gateway checks
+ * them answers, and trading only through one that passed the edge gateway checks
  * (its TPM showed a published LosOS image, its owner's signed passport and
  * LosOS's fee addresses). That sits next to each edge's name as a sign with
  * a tooltip: a check for a trusted gateway, a warning for any other, a stop
@@ -112,7 +112,7 @@ function EdgeSign({ edge }: { edge: EdgeProxy }) {
 
 /* Every link is one of three tiers (handbook in-depth/edge-federation,
  * "Three tiers"). Edges join edges in the main cluster: primary, which a box
- * never holds itself. A box joins a local gateway of its secondary cluster:
+ * never holds itself. A box joins a local edge gateway of its secondary cluster:
  * secondary. Only when no gateway of its own cluster answers does it go
  * straight to an official edge: tertiary. The first row says which one the
  * box is on now, each edge row which one that edge would be. */
@@ -417,7 +417,7 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
   );
 }
 
-/* Sharing as kindashared: the third data account, for the local gateways of
+/* Sharing as kindashared: the third data account, for the local edge gateways of
  * the network this box sits on and nothing further (losos.sharingLocally).
  * The daemon turns it on only while such a gateway answers, an official edge
  * not being one, so the switch is greyed with that reason when none does,
