@@ -59,6 +59,42 @@ Zariadenie pri každom heartbeate povie, či to vlastník dovoľuje, takže zmen
 na zariadení sa tu ukáže do jedného heartbeatu. Zariadenie, ktoré heartbeaty
 prestane posielať, zo zoznamu zmizne.
 
+## Nastavenia edge
+
+Na počítači s [edge bránou](edge-federation.md) skupina **Nastavenia edge**
+nesie vlastné voľby edge. Kým brána nie je prevzatá, najprv ju prevezmite
+podpísaným súborom s nastaveniami vlastníkom.
+
+Každé pole môže ostať prázdne; prázdne ponechá hodnotu zverejneného obrazu.
+Polia, ktoré už sú v aktuálnom podpísanom súbore, sú vyplnené a každé pole
+ukazuje predvolenú hodnotu obrazu.
+
+- **Odstrániť tiché zariadenie po (sekundách)** je, ako dlho smie zariadenie
+  mlčať, kým jeho trasy zmiznú.
+- **Znovu kontrolovať trasy každých (sekúnd)** je, ako často edge znovu
+  skontroluje svoje trasy.
+- **Trh** platí tam, kde zverejnený obraz prevádzkuje trh: poplatok trhu v
+  základných bodoch, limit poplatkov v mincích, vrátiť kupujúcemu peniaze po
+  určitom čase, mena, adresa návratu po checkoute a platiť predajcom priamo.
+  Platiť predajcom priamo môže ponechať predvolbu obrazu alebo zapnúť či
+  vypnúť.
+
+**Vytvoriť koncept** vráti úplný `settings.json`. Pasaport a poplatky
+ostanú nezmenené; nahradia sa len nastavenia edge. Uložte ho a na vlastnom
+počítači ho podpíšte aktuálnym vlastníckym kľúčom OpenPGP ako oddelený
+podpis (napríklad `gpg --detach-sign --armor settings.json`, čím vznikne
+`settings.json.asc`); potom zvoľte vyššie **Zmeniť nastavenia**, pridejte
+`settings.json` a `settings.json.asc` a uložte. Podpisaním nastavení
+neprevzatého edge sa podpisujúcom stane vlastníkom; ďalšie zmeny potrebujú
+podpis od toho istého vlastníka.
+
+Na bežiacom edge sa nič nemení. Zmena je nový súbor s nastaveniami podpísaný
+vlastníkom a reštart, nie úprava na mieste: edge súbor zapíše, reštartuje
+sa a zmeria ho do PCR 15. Samotný zverejnený obraz sa nemení; neprevzaté
+polia ponechajú hodnoty obrazu. Hodnoty v obraze Nix, ako
+`losos.edge.heartbeatTtl`, `losos.edge.reconcileInterval` a
+`losos.edge.market.feeBps`, sú predvolené, ktoré táto stránka môže prekryť.
+
 ## Štatistiky
 
 Karta **Štatistiky** nad zoznamom počíta požiadavky, na ktoré Traefik edge

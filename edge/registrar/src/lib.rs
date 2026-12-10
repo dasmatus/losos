@@ -50,6 +50,7 @@ pub mod announce;
 pub mod bitcoin;
 pub mod calls_relay;
 pub mod ci;
+pub mod edge_settings;
 pub mod coins;
 pub mod config;
 pub mod connect;

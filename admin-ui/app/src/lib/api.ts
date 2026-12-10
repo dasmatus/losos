@@ -3699,6 +3699,54 @@ export interface GatewaySettings {
   cluster?: { joined: GatewayCluster | null } | null;
   /** The main cluster as the hub last answered: gateways on primary links. */
   main?: GatewayMainRow[];
+  /** The edge's own settings on an open gateway; null where no gateway runs.
+   *  `measured` is what the booted settings file holds; `defaults` is what
+   *  the published image would run with. A field left out keeps the image's
+   *  value. */
+  edge?: {
+    measured: EdgeSettings;
+    defaults: EdgeDefaults;
+  } | null;
+}
+
+/** The owner's settings for the edge itself. Every field is optional: one
+ *  left out keeps the published image's default. */
+export interface EdgeSettings {
+  /** How long a box may stay silent before its routes go, in seconds. */
+  heartbeat_ttl_secs?: number;
+  /** How often the edge re-checks its routes, in seconds. */
+  reconcile_interval_secs?: number;
+  market?: EdgeMarketSettings;
+}
+
+/** The owner's market settings on this edge. */
+export interface EdgeMarketSettings {
+  /** The operator's fee on a market order, in basis points. */
+  fee_bps?: number;
+  /** The most a coin payment's network fee may be, in basis points. */
+  coin_fee_limit_bps?: number;
+  /** How long a box may be offline before its buyers are refunded, in seconds. */
+  offline_refund_after_secs?: number;
+  /** The card currency, lower-case ISO 4217. */
+  currency?: string;
+  /** Where Stripe sends a buyer back to, https only. */
+  return_url?: string;
+  /** Pay sellers directly instead of through the platform. */
+  direct_pay?: boolean;
+}
+
+/** The published image's values for each edge setting. */
+export interface EdgeDefaults {
+  heartbeat_ttl_secs: number | null;
+  reconcile_interval_secs: number | null;
+  market: {
+    fee_bps: number | null;
+    coin_fee_limit_bps: number | null;
+    offline_refund_after_secs: number | null;
+    currency: string | null;
+    return_url: string | null;
+    direct_pay: boolean | null;
+  };
 }
 
 /** The secondary cluster this gateway is in (edge/registrar/src/secondary.rs). */
@@ -3766,6 +3814,17 @@ export function clearGatewayUplink(): Promise<{ set: false }> {
 export function forgetGatewayBox(id: string): Promise<{ forgotten: string }> {
   return call<{ forgotten: string }>(`/manage/api/gateway/boxes/${encodeURIComponent(id)}`, {
     method: "DELETE",
+  });
+}
+
+/** POST /manage/api/gateway/settings/draft: a new settings file, the
+ *  measured one with `edge` replaced, for the owner to sign on their own
+ *  computer and send with `claimGateway`. Nothing is written. */
+export function draftGatewaySettings(edge: EdgeSettings): Promise<{ settings: string }> {
+  return call<{ settings: string }>("/manage/api/gateway/settings/draft", {
+    method: "POST",
+    body: JSON.stringify({ edge }),
+    contentType: "application/json",
   });
 }
 
