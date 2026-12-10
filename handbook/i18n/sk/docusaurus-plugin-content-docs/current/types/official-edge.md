@@ -26,15 +26,16 @@ tohto edge.
 
 Každých 20 sekúnd zariadenie hľadá edge na dvoch miestach:
 
-![Ako zariadenie nájde edge: každých 20 sekúnd hľadá v LAN a na nastavenej adrese, vyzve každý edge, ktorý odpovie, a štyri kontroly rozhodnú, či je edge oficiálny; bez odpovede zostáva zdieľanie odmietnuté.](@site/docs/img/edge-discovery-sk.svg)
+![Ako zariadenie nájde edge: každých 20 sekúnd hľadá v LAN cez mDNS, vyzve každý edge, ktorý odpovie, a štyri kontroly rozhodnú, či je edge oficiálny; bez odpovede zostáva zdieľanie odmietnuté.](@site/docs/img/edge-discovery-sk.svg)
 
-- **V lokálnej sieti**, cez DNS-SD. Edge nastavený tak, aby sa ohlasoval,
-  zverejňuje cez mDNS `_losos-edge._tcp` s adresou svojho API. Zariadenie ho
-  nájde rovnako, ako nachádza svoj vlastný názov `.local`.
-- **Na nastavenej adrese**. To je riadiaca vrstva edge LosOS, pokiaľ ju
-  vlastník nezmenil v Nastavenia → Rozšírené, v `losos.proxy.registrarUrl`.
-  Zariadenie sa jej pýta bez ohľadu na to, či je zapnuté **Dostupné aj mimo
-  domova**.
+- **V lokálnej sieti**, cez DNS-SD, bez písania adresy. Edge nastavený tak,
+  aby sa ohlasoval, zverejňuje cez mDNS `_losos-edge._tcp` s adresou svojho
+  API. Zariadenie ho nájde rovnako, ako nachádza svoj vlastný názov `.local`.
+  Toto je predvolené.
+- **Na adrese, ktorú nastavíte**. `losos.proxy.registrarUrl` nie je nastavená,
+  kým ju vlastník nenastaví v Nastavenia → Rozšírené. Nastavte ju iba pre
+  edge, ktorý nie je v LAN. Zariadenie sa jej pýta bez ohľadu na to, či je
+  zapnuté **Dostupné aj mimo domova**.
 
 Edge sa považuje za nájdený, keď odpovie jeho `/health`. Dostupných ich môže
 byť viac naraz, napríklad firemný edge v LAN a edge LosOS cez internet. Panel
@@ -188,7 +189,7 @@ Panel ukazuje, čo z toho edge našiel.
 | ---------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
 | Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a účet Stripe, ktorý Stripe overil |
-| Rozšírené  | `losos.proxy.registrarUrl`             | adresa edge, ktorej sa zariadenie pýta cez internet, popri lokálnej sieti |
+| Rozšírené  | `losos.proxy.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
 | Mesh       | Pripojiť sa k sieti mesh               | zaregistruje toto zariadenie v klastri edge; vyžaduje dostupný edge, zapnutý tunel a vlastný názov |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |
 | Mesh       | Hodiny                                 | denné časové okno, v časovom pásme tohto zariadenia                     |

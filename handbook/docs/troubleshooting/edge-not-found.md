@@ -17,17 +17,17 @@ this box"; the public name of the box stops answering.
 
 ## What the box looks for
 
-![What the box tries every 20 seconds: the LAN by DNS-SD and the configured address; no answer from either means No edge proxy found.](../img/edge-discovery.svg)
+![What the box tries every 20 seconds: the LAN by mDNS; a URL you set is extra; no answer means No edge proxy found.](../img/edge-discovery.svg)
 
-Every 20 seconds the box looks for an edge in two places. It listens for an
-announcement on the local network, which is how it finds a
-[company edge](../types/company-edge) on the same LAN. It also asks the
-configured address, which is how it reaches the
-[LosOS edge](../types/official-edge) or a company edge elsewhere. An edge
-counts once its `/health` answers. The Mesh pane lists every edge the box
-found, each with a sign that says whether it proved itself official. If it
-found none, the sentence under **No edge proxy found** says what the box
-tried:
+Every 20 seconds the box looks for an edge by itself. By default it listens
+for an announcement on the local network (`_losos-edge._tcp`), which is how
+it finds a [company edge](../types/company-edge) on the same LAN, with no
+address to type. If you set `losos.proxy.registrarUrl`, it also asks that
+address, which is how it reaches a [LosOS edge](../types/official-edge) or a
+company edge elsewhere. There is no default host. An edge counts once its
+`/health` answers. The Mesh pane lists every edge the box found, each with
+a sign that says whether it proved itself official. If it found none, the
+sentence under **No edge proxy found** says what the box tried:
 
 | The pane says                                                              | Meaning                                                                       |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -44,14 +44,13 @@ tried:
    answering, but the box has no "internet" light. Try the edge's address in
    your own browser from the same network. If only the local network works,
    see [Only the local network works](only-the-lan-works).
-2. **Is the address right?** Open Settings → Advanced and find
-   `losos.proxy.registrarUrl`. It is the base address of the edge's API,
-   `https://register.dasmat.us` for the LosOS edge's control plane. A
-   company edge on the LAN announces its own, usually
-   `http://<edge>.local:8443`.
+2. **Is an address set when it needs to be?** Open Settings → Advanced and
+   find `losos.proxy.registrarUrl`. Unset, the box searches only the local
+   network. Set it only for an edge that is not on that network. A company
+   edge on the LAN announces its own, usually `http://<edge>.local:8443`.
 3. **Company edge on the LAN: same network segment?** mDNS announcements
-   do not cross routers or VLANs. Enter the edge's address instead of relying
-   on discovery.
+   do not cross routers or VLANs. Enter the edge's address as an override
+   instead of relying on discovery.
 4. **Is the edge announcing itself?** Boxes find a company edge on the LAN
    only when `losos.edge.lan.advertise` is on. Without it, boxes need the
    edge's address. Whoever runs the edge sets that option.

@@ -62,9 +62,12 @@ let
   mirror = config.losos.autoprovision.mirror;
 
   # The medium's edge: what `--tang-edge` with no address asks, and what
-  # the flavor asserts below is a usable address.
+  # the flavor asserts below is a usable address. Unset on a stock medium:
+  # the installed box discovers its edge over mDNS.
   registrarUrl = config.losos.proxy.registrarUrl;
-  registrarUsable = lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl;
+  registrarUsable =
+    registrarUrl != null
+    && (lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl);
 
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
   # edge without anyone typing `--tang-edge`, and whatever is typed after
@@ -218,8 +221,7 @@ let
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} ${lib.concatStringsSep " " reportEnv} \
           ${lib.concatStringsSep " " mirrorEnv} \
           ${lib.concatStringsSep " " unlockEnv} \
-          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch} \
-          --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg config.losos.proxy.registrarUrl}${
+          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${lib.optionalString registrarUsable " --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"}${
             lib.optionalString (
               bundledFlakeUrl != null
             ) " --set-default LOSOS_FLAKE_URL ${lib.escapeShellArg bundledFlakeUrl}"
@@ -253,7 +255,7 @@ in
         assertion = tangEdge -> registrarUsable;
         message =
           "losos.installer.tangEdge needs the medium's edge as an http(s)"
-          + " address in losos.proxy.registrarUrl, not ${registrarUrl}";
+          + " address in losos.proxy.registrarUrl, not ${toString registrarUrl}";
       }
       {
         assertion = edgeless -> autorun;

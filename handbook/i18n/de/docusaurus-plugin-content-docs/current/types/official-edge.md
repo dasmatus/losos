@@ -26,16 +26,17 @@ der Markt dieser Edge zahlt aus.
 
 Alle 20 Sekunden sucht die Box an zwei Stellen nach einer Edge:
 
-![Wie eine Box eine Edge findet: Sie sucht alle 20 Sekunden im LAN und unter der konfigurierten Adresse, fordert jede antwortende Edge heraus, und vier Prüfungen entscheiden, ob die Edge offiziell ist; keine Antwort heißt, dass das Teilen verweigert bleibt.](@site/docs/img/edge-discovery-de.svg)
+![Wie eine Box eine Edge findet: Sie sucht alle 20 Sekunden im LAN per mDNS, fordert jede antwortende Edge heraus, und vier Prüfungen entscheiden, ob die Edge offiziell ist; keine Antwort heißt, dass das Teilen verweigert bleibt.](@site/docs/img/edge-discovery-de.svg)
 
-- **Im lokalen Netz**, per DNS-SD. Eine Edge, die so eingerichtet ist, dass
-  sie sich ankündigt, veröffentlicht `_losos-edge._tcp` per mDNS mit der
-  Adresse ihrer API. Die Box findet sie auf dieselbe Weise, wie sie ihren
-  eigenen `.local`-Namen findet.
-- **Unter der konfigurierten Adresse**. Das ist die Control Plane der
-  LosOS-Edge, sofern der Besitzer sie nicht unter Einstellungen → Erweitert
-  in `losos.proxy.registrarUrl` geändert hat. Die Box fragt dort nach, egal
-  ob **Auch von außerhalb erreichbar** an ist oder nicht.
+- **Im lokalen Netz**, per DNS-SD, ohne Adresse einzutippen. Eine Edge, die
+  so eingerichtet ist, dass sie sich ankündigt, veröffentlicht
+  `_losos-edge._tcp` per mDNS mit der Adresse ihrer API. Die Box findet sie
+  auf dieselbe Weise, wie sie ihren eigenen `.local`-Namen findet. Das ist
+  der Standard.
+- **Unter einer Adresse, die du setzt**. `losos.proxy.registrarUrl` ist leer,
+  bis du sie unter Einstellungen → Erweitert setzt. Setze sie nur für eine
+  Edge, die nicht im LAN ist. Die Box fragt dort nach, egal ob **Auch von
+  außerhalb erreichbar** an ist oder nicht.
 
 Eine Edge gilt als gefunden, sobald ihr `/health` antwortet. Es können
 mehrere zugleich erreichbar sein, zum Beispiel die Edge einer Firma im LAN
@@ -210,7 +211,7 @@ Edge gefunden hat.
 | --------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
 | Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und ein Stripe-Konto, das Stripe geprüft hat |
-| Erweitert | `losos.proxy.registrarUrl`             | die Adresse der Edge, die neben dem lokalen Netz über das Internet gefragt wird |
+| Erweitert | `losos.proxy.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
 | Mesh      | Dem Mesh beitreten                     | nimmt diese Box in den Cluster der Edge auf; braucht eine erreichbare Edge, den Tunnel an und einen eigenen Namen |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |
 | Mesh      | Stunden                                | das tägliche Zeitfenster, in der eigenen Zeitzone dieser Box            |

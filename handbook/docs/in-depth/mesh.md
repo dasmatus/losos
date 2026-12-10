@@ -51,15 +51,16 @@ time zone.
 
 The mesh is other boxes behind an edge. A box with no edge in reach cannot
 share anything, whatever its switches say, so `lososd` looks for one every
-20 seconds, in two places:
+20 seconds:
 
-- **on the local network**, by DNS-SD. An edge configured with
-  `losos.edge.lan.advertise = true` publishes `_losos-edge._tcp` over mDNS
-  with a `url=` record naming its registrar API, and the box finds it
-  through systemd-resolved.
-- **at the configured address**, `losos.proxy.registrarUrl`, which on a box
-  with internet is the public edge. The box probes it whether or not the
-  master proxy is switched on.
+- **on the local network**, by DNS-SD, with nothing configured. An edge
+  with `losos.edge.lan.advertise = true` publishes `_losos-edge._tcp` over
+  mDNS with a `url=` record naming its registrar API, and the box finds it
+  through systemd-resolved. This is the default.
+- **at an address you set**, `losos.proxy.registrarUrl`, only as an opt-in
+  override when the edge is not on that LAN. Unset by default; there is no
+  baked-in host. The box probes it whether or not the master proxy is
+  switched on.
 
 A candidate counts only once its `/health` answers. Several can be in reach
 at once, say a company's edge on the LAN and the public one over the

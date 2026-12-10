@@ -84,7 +84,7 @@ const EDGE_NONE = {
   official: false,
   edges: [],
   lanSearched: true,
-  configuredUrl: "https://losos-edge.dasmat.us",
+  configuredUrl: null,
   checkedAt: 1760000000,
 };
 const EDGE_OFFICIAL = {

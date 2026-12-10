@@ -55,14 +55,15 @@ Fenster in der Zeitzone der Appliance aus.
 
 Das Mesh sind andere Boxen hinter einer Edge. Eine Box ohne erreichbare Edge
 kann nichts teilen, egal was ihre Schalter sagen, deshalb sucht `lososd` alle
-20 Sekunden nach einer, an zwei Stellen:
+20 Sekunden nach einer:
 
-- **im lokalen Netzwerk**, per DNS-SD. Eine Edge, die mit
-  `losos.edge.lan.advertise = true` konfiguriert ist, veröffentlicht
-  `_losos-edge._tcp` über mDNS mit einem `url=`-Eintrag, der ihre
-  Registrar-API nennt, und die Box findet sie über systemd-resolved.
-- **unter der konfigurierten Adresse**, `losos.proxy.registrarUrl`, die auf
-  einer Box mit Internet die öffentliche Edge ist. Die Box prüft sie, ob der
+- **im lokalen Netzwerk**, per DNS-SD, ohne Konfiguration. Eine Edge mit
+  `losos.edge.lan.advertise = true` veröffentlicht `_losos-edge._tcp` über
+  mDNS mit einem `url=`-Eintrag, der ihre Registrar-API nennt, und die Box
+  findet sie über systemd-resolved. Das ist der Standard.
+- **unter einer Adresse, die du setzt**, `losos.proxy.registrarUrl`, nur als
+  freiwillige Vorgabe, wenn die Edge nicht in diesem LAN ist. Standardmäßig
+  leer; einen eingebauten Host gibt es nicht. Die Box prüft sie, ob der
   Master-Proxy eingeschaltet ist oder nicht.
 
 Ein Kandidat zählt erst, wenn sein `/health` antwortet. Mehrere können

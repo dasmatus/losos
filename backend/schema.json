@@ -992,7 +992,7 @@
         "lan",
         "configured"
       ],
-      "description": "Where an edge proxy was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at losos.proxy.registrarUrl."
+      "description": "Where an edge proxy was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at an opt-in losos.proxy.registrarUrl. Unset registrarUrl means LAN only; there is no default host."
     },
     "edgeProxy": {
       "type": "object",
@@ -1249,7 +1249,7 @@
             "string",
             "null"
           ],
-          "description": "losos.proxy.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Probed whether or not the master proxy is enabled."
+          "description": "losos.proxy.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Unset by default: the box discovers the edge over mDNS. Probed whether or not the master proxy is enabled."
         },
         "checkedAt": {
           "type": [

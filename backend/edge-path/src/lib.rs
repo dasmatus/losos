@@ -27,7 +27,7 @@ pub const DEFAULT_TUNNEL_PORT: u16 = 2333;
 pub enum Source {
     /// Found by DNS-SD on the local network.
     Lan,
-    /// `losos.proxy.registrarUrl`.
+    /// An opt-in `losos.proxy.registrarUrl`. Never a baked-in default host.
     Configured,
 }
 
@@ -208,8 +208,9 @@ pub struct ClusterView {
 
 /// The edge this box uses, out of everything the scan found: the path
 /// (handbook/docs/in-depth/edge-federation.md, "The box"). A LAN edge first,
-/// the configured official one when the LAN has none, and `None` when neither
-/// answered, which is what switches every edge-dependent feature off.
+/// an opt-in configured URL when the LAN has none, and `None` when neither
+/// answered, which is what switches every edge-dependent feature off. There
+/// is no baked-in host: with no advert and no override, the path is none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EdgePath {
     pub name: String,

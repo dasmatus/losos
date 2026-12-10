@@ -58,12 +58,12 @@ The box side has the Longhorn prerequisites (iSCSI initiator, NFS client,
 deploys through rke2. Two pieces remain before a two-box pool can be shown
 end to end:
 
-1. **The join does not follow discovery.** `losos-mesh-join` enrols at the
-   build-time `losos.proxy.registrarUrl` and `losos.cluster.serverAddr`
-   (the public edge), not at the edge the box just found on the LAN; a LAN
-   site sets both in its own flake for now. The enrolment credential a box
-   needs for that route is being added by open LAN enrolment (PR #81, the
-   edge gateway).
+1. **The join follows discovery for the registrar, not yet for rke2.**
+   `losos-mesh-join` enrols at the edge lososd chose (`LOSOS_EDGE_PATH_URL`)
+   when `losos.proxy.registrarUrl` is unset. `losos.cluster.serverAddr` is
+   still the rke2 supervisor the agent dials; a LAN site sets that in its
+   own flake for now. The enrolment credential a box needs for that route
+   is being added by open LAN enrolment (the edge gateway).
 2. **The box opens no Longhorn ports.** Joining needs none (the agent dials
    out), replicas need several; `modules/cluster.nix` opens none yet.
 

@@ -26,14 +26,15 @@ pays out.
 
 Every 20 seconds the box looks for an edge in two places:
 
-![How a box finds an edge: it looks on the LAN and at the configured address every 20 seconds, challenges each edge that answers, and four checks decide whether the edge is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
+![How a box finds an edge: it looks on the LAN by mDNS every 20 seconds, challenges each edge that answers, and four checks decide whether the edge is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
 
-- **On the local network**, by DNS-SD. An edge set up to announce itself
-  publishes `_losos-edge._tcp` over mDNS with the address of its API. The box
-  finds it the same way it finds its own `.local` name.
-- **At the configured address**. This is the LosOS edge's control plane
-  unless the owner changed it under Settings → Advanced, in
-  `losos.proxy.registrarUrl`. The box asks it whether or not **Reachable from
+- **On the local network**, by DNS-SD, with nothing to type. An edge set up
+  to announce itself publishes `_losos-edge._tcp` over mDNS with the address
+  of its API. The box finds it the same way it finds its own `.local` name.
+  This is the default.
+- **At an address you set**. `losos.proxy.registrarUrl` is unset unless the
+  owner sets it under Settings → Advanced. Set it only for an edge that is
+  not on the LAN. The box asks it whether or not **Reachable from
   outside your home** is on.
 
 An edge counts as found once its `/health` answers. Several can be in reach
@@ -188,7 +189,7 @@ The pane says which of these the edge found.
 | -------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a Stripe account Stripe has checked |
-| Advanced | `losos.proxy.registrarUrl`             | the edge address asked over the internet, besides the local network     |
+| Advanced | `losos.proxy.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
 | Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |

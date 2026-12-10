@@ -752,6 +752,8 @@
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
+        # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
+        losos-mdns-discovery = import ./nix/tests/mdns-discovery.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
@@ -1076,6 +1078,12 @@
                 }
               ];
             }).config;
+        };
+        # No baked-in edge host in the published defaults or the live-edge demo.
+        losos-no-hardcoded-edge = import ./nix/tests/no-hardcoded-edge.nix {
+          inherit pkgs;
+          inherit (self.nixosConfigurations.install) config;
+          src = ./.;
         };
       };
     };

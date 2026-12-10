@@ -527,7 +527,7 @@ const EDGE_FOUND = {
   official: true,
   edges: [{ name: 'edge demo', url: 'http://edge.local:8443', source: 'lan', official: true }],
   lanSearched: true,
-  configuredUrl: 'https://losos-edge.dasmat.us',
+  configuredUrl: null,
   checkedAt: 1760000000,
 };
 /* The same edge without the LosOS root's signature: a company's own. */
@@ -541,6 +541,7 @@ const EDGE_COMPANY = {
 const TRUSTED = { state: 'trusted', owner: 'Ada Gateway <ada@example.net>', fingerprint: 'ABCDEF0123456789', image: 'losos-edge-gateway 0.6.0' };
 const EDGE_BOTH = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   edges: [
     { ...EDGE_FOUND.edges[0], official: false },
     { name: 'losos-edge.dasmat.us', url: 'https://losos-edge.dasmat.us', source: 'configured', official: true, gateway: TRUSTED },
@@ -549,6 +550,7 @@ const EDGE_BOTH = {
 /* A gateway this box caught tampered with, beside one whose fees changed. */
 const EDGE_TAMPERED = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   official: false,
   edges: [
     {
@@ -573,6 +575,7 @@ const gwEdge = (cluster: string, member: string) => ({
 });
 const EDGE_CLUSTERS = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   official: true,
   edges: [
     gwEdge('office', 'gw-a'),
@@ -596,8 +599,12 @@ const EDGE_NONE = {
   official: false,
   edges: [],
   lanSearched: true,
-  configuredUrl: 'https://losos-edge.dasmat.us',
+  configuredUrl: null,
   checkedAt: 1760000000,
+};
+const EDGE_NONE_CONFIGURED = {
+  ...EDGE_NONE,
+  configuredUrl: 'https://losos-edge.dasmat.us',
 };
 
 /* A box the market is offered to: one listing on the shelf, payouts set up,
@@ -2361,13 +2368,22 @@ await check('with no edge proxy in reach the Mesh pane says so and the join swit
   await row.waitFor();
   const text = await row.innerText();
   assert.match(text, /No edge proxy found/);
-  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
+  assert.match(text, /This box searched its network and nothing answered/);
+  assert.doesNotMatch(text, /dasmat|register\./);
   assert.match(text, /Sharing is off/);
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
   assert.equal(await join.isDisabled(), true, 'the join switch is live with no edge in reach');
   assert.match(await body(page), /Needs an edge proxy in reach\./);
   // The hours underneath depend on joining, so they are greyed too.
   assert.equal(await page.getByRole('switch', { name: 'Lend compute while this box is idle' }).count() >= 0, true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('an opt-in registrarUrl is named when no edge answers, and is never invented', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE_CONFIGURED });
+  const text = await page.locator('[data-edge="none"]').innerText();
+  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
   assert.deepEqual(errors, []);
   await page.close();
 });

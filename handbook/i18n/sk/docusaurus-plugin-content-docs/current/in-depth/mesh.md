@@ -52,15 +52,16 @@ okno v časovom pásme zariadenia.
 
 Mesh sú iné zariadenia za edge. Zariadenie bez edge v dosahu nemôže zdieľať nič, nech
 jeho prepínače hovoria čokoľvek, preto `lososd` každých 20 sekúnd nejaký
-hľadá, na dvoch miestach:
+hľadá:
 
-- **v lokálnej sieti**, cez DNS-SD. Edge nastavený s
+- **v lokálnej sieti**, cez DNS-SD, bez akejkoľvek konfigurácie. Edge so
   `losos.edge.lan.advertise = true` publikuje `_losos-edge._tcp` cez mDNS so
   záznamom `url=`, ktorý uvádza jeho API registrátora, a zariadenie ho nájde
-  cez systemd-resolved.
-- **na nastavenej adrese**, `losos.proxy.registrarUrl`, čo je na zariadení s
-  internetom verejný edge. Zariadenie ho skúša bez ohľadu na to, či je master proxy
-  zapnutá.
+  cez systemd-resolved. Toto je predvolené.
+- **na adrese, ktorú nastavíte**, `losos.proxy.registrarUrl`, iba ako voliteľná
+  náhrada, keď edge nie je v tej LAN. Predvolene nie je nastavená; žiadny
+  vložený hostiteľ nie je. Zariadenie ho skúša bez ohľadu na to, či je master
+  proxy zapnutá.
 
 Kandidát sa počíta, až keď odpovie jeho `/health`. Naraz ich môže byť v
 dosahu viac, napríklad firemný edge v LAN a verejný cez internet.
