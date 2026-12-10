@@ -510,5 +510,5 @@ fn without_a_code_model_the_setting_cannot_be_turned_on() {
     assert!(json(&body)["message"]
         .as_str()
         .unwrap()
-        .contains("Build with AI"));
+        .contains("code model"));
 }
