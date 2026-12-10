@@ -479,6 +479,7 @@ class ReleaseGateNames(unittest.TestCase):
         with open(root, encoding="utf-8") as f:
             text = f.read()
         self.assertIn(f'name: "{channels.RESULT_JOB}"', text)
+        self.assertIn("if: ${{ always() && !cancelled() }}", text)
         self.assertIn(f'name: "{channels.CACHE_JOB}"', text)
         cache = text.split("  publish-cache:\n", 1)[1].split("\n  tui:\n", 1)[0]
         step = cache.split("id: pages\n", 1)[1].split("\n      - ", 1)[0]
