@@ -65,12 +65,19 @@ share anything, whatever its switches say, so `lososd` looks for one every
 A candidate counts only once its `/health` answers. Several can be in reach
 at once, say a company's edge on the LAN and the public one over the
 internet. `GET /api/edge` lists them all, LAN first, and the Mesh pane shows
-one row per edge, or "No edge proxy found" with what it tried. Sharing is
-allowed while any of them answers. Growing a box's own disk needs no edge at
-all. Pooling across boxes does, because the mesh's control plane runs on the
-edge. On a LAN with no internet, that edge is one always-on PC running the
-edge module, see [Master proxy, Edge on the same
+them like a Wi-Fi list: the connected edge gateway at the top with a
+checkmark, then **Available on this network** for the rest, or
+"Searching for edge gateways…" with when it last looked. The list updates
+as gateways appear or vanish. Sharing is allowed while any of them answers.
+Growing a box's own disk needs no edge at all. Pooling across boxes does,
+because the mesh's control plane runs on the edge. On a LAN with no
+internet, that edge is one always-on PC running the edge module, see
+[Master proxy, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan).
+
+![The Mesh pane searching for edge gateways.](../img/mesh-searching.png)
+
+![The Mesh pane listing a connected edge gateway and others available on this network.](../img/mesh-list.png)
 
 While nothing answers, the box refuses to turn network-dependent sharing on.
 Switching to mesh mode, and any apply that turns `losos.sharingMyStorage` or

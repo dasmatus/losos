@@ -83,6 +83,16 @@ pub struct Edge {
         skip_serializing_if = "Option::is_none"
     )]
     pub official_cluster: Option<String>,
+    /// How long `GET /health` took, in milliseconds, on the scan that
+    /// listed this edge. The Mesh pane draws a signal from it. Absent on
+    /// a constructed edge that was never probed.
+    #[serde(default, rename = "latencyMs", skip_serializing_if = "Option::is_none")]
+    pub latency_ms: Option<u32>,
+    /// What `/health` named as its version, when the body was JSON with
+    /// that field. Absent when the edge said only `ok`, which is the
+    /// registrar's usual answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// The tier of a connection (handbook/docs/in-depth/edge-federation.md,
@@ -699,6 +709,8 @@ pub fn candidates(adverts: &[Advert]) -> Vec<Edge> {
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         });
     }
     out
@@ -806,6 +818,8 @@ pub fn assemble_with(
                 cluster: None,
                 member: None,
                 official_cluster: None,
+                latency_ms: None,
+                version: None,
             });
         }
     }
@@ -845,6 +859,8 @@ pub fn assemble_with(
             cluster: None,
             member: None,
             official_cluster: Some(peer.cluster),
+            latency_ms: None,
+            version: None,
         });
     }
     // Every edge that answered is checked as a gateway ([`Vetter::vet`]).

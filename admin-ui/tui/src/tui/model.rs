@@ -116,6 +116,10 @@ pub enum Job {
         name: String,
         value: String,
     },
+    /// Connect to a discovered edge gateway, or forget that preference.
+    SetEdgePath {
+        url: Option<String>,
+    },
 }
 
 /// A question that needs the host's answer before it can be asked.

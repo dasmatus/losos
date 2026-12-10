@@ -236,8 +236,82 @@ pub fn edge() -> Value {
       ],
       "lanSearched": true,
       "configuredUrl": "https://register.losos.dasmat.us",
-      "checkedAt": 1791960000
+      "checkedAt": 1791960000,
+      "discovery": { "state": "found", "lastLookedAt": 1791960000 }
     })
+}
+
+/// A browse in flight, nothing answered, no host named.
+pub fn edge_searching() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": false,
+      "configuredUrl": null,
+      "checkedAt": null,
+      "discovery": { "state": "searching", "lastLookedAt": null }
+    })
+}
+
+/// A LAN edge gateway that answered. No baked-in public host.
+pub fn edge_found_lan() -> Value {
+    json!({
+      "reachable": true,
+      "official": false,
+      "edges": [
+        {
+          "name": "office-edge",
+          "member": "office-edge",
+          "official": false,
+          "url": "http://edge.local:8443",
+          "source": "lan",
+          "tier": "secondary",
+          "latencyMs": 12,
+          "version": "0.6.0",
+          "tunnel": "edge.local:2333"
+        },
+        {
+          "name": "garage",
+          "member": "garage",
+          "official": false,
+          "url": "http://garage.local:8443",
+          "source": "lan",
+          "tier": "secondary",
+          "latencyMs": 48,
+          "tunnel": "garage.local:2333"
+        }
+      ],
+      "path": {
+        "name": "office-edge",
+        "url": "http://edge.local:8443",
+        "source": "lan",
+        "tunnel": "edge.local:2333",
+        "tier": "secondary",
+        "member": "office-edge"
+      },
+      "preferredUrl": "http://edge.local:8443",
+      "lanSearched": true,
+      "configuredUrl": null,
+      "checkedAt": 1791960000,
+      "discovery": { "state": "found", "lastLookedAt": 1791960000 }
+    })
+}
+
+pub fn box_route_searching(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_searching());
+    }
+    box_route(method, path, body)
+}
+
+pub fn box_route_found_lan(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_found_lan());
+    }
+    box_route(method, path, body)
 }
 
 pub fn config() -> Value {

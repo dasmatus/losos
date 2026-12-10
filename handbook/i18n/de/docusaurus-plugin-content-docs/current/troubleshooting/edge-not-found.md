@@ -8,17 +8,17 @@ slug: /troubleshooting/edge-not-found
 
 <div className="losos-symptom">
 
-**Was du siehst:** Der Bereich Mesh sagt **Kein Edge-Proxy gefunden** und
-**Teilen ist aus**; die Schalter für das Mesh und das Teilen der Festplatte
-sind ausgegraut mit „Braucht einen erreichbaren Edge-Proxy.“; ein Anwenden
-wurde mit „no edge proxy is reachable from this box“ abgelehnt; der
+**Was du siehst:** Der Bereich Mesh sagt **Suche nach Edge-Gateways…** und
+wann zuletzt gesucht wurde; die Schalter für das Mesh und das Teilen der
+Festplatte sind ausgegraut mit „Braucht ein erreichbares Edge-Gateway.“; ein
+Anwenden wurde mit „no edge proxy is reachable from this box“ abgelehnt; der
 öffentliche Name der Box antwortet nicht mehr.
 
 </div>
 
 ## Wonach die Box sucht \{#what-the-box-looks-for}
 
-![Was die Box alle 20 Sekunden versucht: das LAN per mDNS; eine URL, die du setzt, ist extra; keine Antwort bedeutet Kein Edge-Proxy gefunden.](@site/docs/img/edge-discovery-de.svg)
+![Was die Box alle 20 Sekunden versucht: das LAN per mDNS; eine URL, die du setzt, ist extra; keine Antwort bedeutet Suche nach Edge-Gateways.](@site/docs/img/edge-discovery-de.svg)
 
 Alle 20 Sekunden sucht die Box selbst nach einer Edge. Standardmäßig horcht
 sie im lokalen Netzwerk auf eine Ankündigung (`_losos-edge._tcp`), so
@@ -27,10 +27,10 @@ eine Adresse einzutippen. Wenn du `losos.proxy.registrarUrl` setzt, fragt
 sie auch diese Adresse, so erreicht sie die
 [LosOS-Edge](../types/official-edge) oder eine Firmen-Edge an einem anderen
 Ort. Einen Standard-Host gibt es nicht. Eine Edge zählt, sobald ihr
-`/health` antwortet. Der Bereich Mesh listet jede Edge, die die Box gefunden
-hat, jede mit einem Zeichen, ob sie sich als offiziell ausgewiesen hat. Hat
-sie keine gefunden, sagt der Satz unter **Kein Edge-Proxy gefunden**, was
-die Box versucht hat:
+`/health` antwortet. Der Bereich Mesh listet jedes Edge-Gateway, das die
+Box gefunden hat, wie eine WLAN-Liste: das verbundene oben, darunter
+**Verfügbar in diesem Netzwerk**. Hat sie keines gefunden, sagt der Satz
+unter **Suche nach Edge-Gateways…**, was die Box versucht hat:
 
 | Der Bereich sagt                                                           | Bedeutung                                                                     |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -40,7 +40,7 @@ die Box versucht hat:
 
 ## Aus dem LAN \{#from-the-lan}
 
-![Der Bereich Mesh mit Kein Edge-Proxy gefunden, dazu was die Box durchsucht und gefragt hat.](@site/docs/img/mesh-none-de.png)
+![Der Bereich Mesh mit Suche nach Edge-Gateways, dazu wann die Box zuletzt gesucht hat.](@site/docs/img/mesh-searching-de.png)
 
 1. **Hat die Box Internet?** Eine Edge im Internet braucht es, eine
    Firmen-Edge im LAN nicht. Die Übersicht sagt, ob die Box antwortet, aber

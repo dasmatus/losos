@@ -40,19 +40,21 @@ Alle 20 Sekunden sucht die Box an zwei Stellen nach einer Edge:
 
 Eine Edge gilt als gefunden, sobald ihr `/health` antwortet. Es können
 mehrere zugleich erreichbar sein, zum Beispiel die Edge einer Firma im LAN
-und die LosOS-Edge über das Internet. Der Bereich Mesh zeigt eine Zeile pro
-Edge, markiert mit **In diesem Netzwerk** oder **Über das Internet**, und mit
-einem Zeichen dafür, ob die Edge offiziell ist. Der nächste Abschnitt erklärt
-dieses Zeichen. Antwortet nichts, zeigt der Bereich **Kein Edge-Proxy
-gefunden** und was die Box versucht hat: „Diese Box hat ihr Netzwerk
-durchsucht und `<address>` gefragt; nichts hat geantwortet.“
+und die LosOS-Edge über das Internet. Der Bereich Mesh zeigt sie wie eine
+WLAN-Liste: das verbundene Edge-Gateway oben mit Häkchen, darunter
+**Verfügbar in diesem Netzwerk**, markiert mit **In diesem Netzwerk** oder
+**Über das Internet**, und mit einem Zeichen dafür, ob die Edge offiziell
+ist. Der nächste Abschnitt erklärt dieses Zeichen. Antwortet nichts, zeigt
+der Bereich **Suche nach Edge-Gateways…** und was die Box versucht hat:
+„Diese Box hat ihr Netzwerk durchsucht und `<address>` gefragt; nichts hat
+geantwortet.“
 
 ![Der Bereich Mesh mit der offiziellen LosOS-Edge, gefunden über das Internet, markiert mit einem Häkchen.](@site/docs/img/mesh-official-de.png)
 
 Solange nichts antwortet, weigert sich die Box, Teilen einzuschalten, das vom
 Netz abhängt. Das Umschalten des Speichers in den Mesh-Modus, **Dem Mesh
 beitreten** und **Die Festplatte dieser Box mit dem Mesh teilen** sind
-ausgegraut mit „Braucht einen erreichbaren Edge-Proxy.“, und die Box lehnt
+ausgegraut mit „Braucht ein erreichbares Edge-Gateway.“, und die Box lehnt
 jedes Anwenden, das eines davon trotzdem einschaltet, mit derselben
 Begründung ab. Eine Box, deren Edge verschwunden ist, kann alles andere
 weiterhin ändern und das Teilen immer *ausschalten*. Nach zehn Minuten ohne

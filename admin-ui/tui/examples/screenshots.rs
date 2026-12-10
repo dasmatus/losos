@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use fixtures::{box_route, edge_route, Fixture};
+use fixtures::{box_route, box_route_found_lan, box_route_searching, edge_route, Fixture};
 use losos::computer::Computer;
 use losos::i18n::{set_locale, Locale};
 use losos::keychain::MemoryKeychain;
@@ -70,11 +70,13 @@ fn host(kind: HostKind) -> HostRecord {
     }
 }
 
-fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer {
-    let route = match kind {
-        HostKind::Box => box_route,
-        HostKind::Edge => edge_route,
-    };
+fn app_frame_route(
+    kind: HostKind,
+    pane: PaneId,
+    keys: &[Key],
+    theme: Theme,
+    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+) -> Buffer {
     let mut app = App::new(host(kind), Arc::new(Fixture::new(route))).with_computer(computer());
     app.boot();
     app.now = Some(1_791_960_021.0);
@@ -90,6 +92,14 @@ fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer
         draw(&mut app, area, &mut buf, theme);
     }
     buf
+}
+
+fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer {
+    let route = match kind {
+        HostKind::Box => box_route,
+        HostKind::Edge => edge_route,
+    };
+    app_frame_route(kind, pane, keys, theme, route)
 }
 
 /// The computer the screen runs on: a keychain in memory and a config
@@ -332,6 +342,37 @@ fn main() {
             }
         }
     }
+    let mdns = std::env::var("LOSOS_MDNS_SHOTS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| root.join(".github/screenshots/mdns-discovery/after"));
+    std::fs::create_dir_all(&mdns).unwrap();
+    let theme = Theme::new(Mode::Dark, true);
+    let discovery: [(
+        &str,
+        fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+    ); 3] = [
+        ("tui-searching", box_route_searching),
+        ("tui-found", box_route_found_lan),
+        ("tui-list", box_route_found_lan),
+    ];
+    for (name, route) in discovery {
+        for locale in Locale::ALL {
+            set_locale(locale);
+            let frame = app_frame_route(HostKind::Box, PaneId::Mesh, &[], theme, route);
+            let stem = format!("{name}-{}", locale.code());
+            let html = mdns.join(format!("{stem}.html"));
+            std::fs::write(&html, page(&frame, &theme)).unwrap();
+            let png = mdns.join(format!("{stem}.png"));
+            if shoot(&chromium, &html, &png) {
+                std::fs::remove_file(&html).unwrap();
+                shot_any = true;
+                println!("screenshots: {}", png.display());
+            } else {
+                println!("screenshots: {} (no Chromium to shoot it)", html.display());
+            }
+        }
+    }
+    set_locale(Locale::En);
     if !shot_any {
         eprintln!(
             "screenshots: {chromium} did not start; the HTML pages are in {}",

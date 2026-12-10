@@ -39,17 +39,19 @@ Every 20 seconds the box looks for an edge in two places:
 
 An edge counts as found once its `/health` answers. Several can be in reach
 at once, for example a company's edge on the LAN and the LosOS edge over the
-internet. The Mesh pane shows one row per edge, marked **On this network** or
-**Over the internet**, with a sign saying whether the edge is official. The
-next section explains that sign. If nothing answers, the pane shows **No edge
-proxy found** and what the box tried: "This box searched its
-network and asked `<address>`; nothing answered."
+internet. The Mesh pane lists them like Wi-Fi: the connected edge gateway
+at the top with a checkmark, then **Available on this network**, marked
+**On this network** or **Over the internet**, with a sign saying whether
+the edge is official. The next section explains that sign. If nothing
+answers, the pane shows **Searching for edge gateways…** and what the box
+tried: "This box searched its network and asked `<address>`; nothing
+answered."
 
 ![The Mesh pane with the official LosOS edge found over the internet, marked with a check.](../img/mesh-official.png)
 
 While nothing answers, the box refuses to turn network-dependent sharing
 on. Switching storage to mesh mode, **Join the mesh** and **Share this
-box's disk with the mesh** are greyed with "Needs an edge proxy in reach.",
+box's disk with the mesh** are greyed with "Needs an edge gateway in reach.",
 and the box refuses any apply that turns one of them on anyway, with the same
 reason. A box whose edge went away can still change everything else and can
 always turn sharing *off*. After ten minutes with no edge it pauses sharing

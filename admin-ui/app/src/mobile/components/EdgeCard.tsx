@@ -23,15 +23,18 @@ export function EdgeCard({ tokens, read }: { tokens: LososTokens; read: Read }) 
 
 function body(tokens: LososTokens, e: JsonBody): React.ReactNode {
   if (!maybeBool(e, "reachable")) {
+    const last = typeof e.lastLookedAt === "number"
+      ? e.lastLookedAt
+      : typeof e.checkedAt === "number"
+        ? e.checkedAt
+        : null;
     const detail =
-      !maybeBool(e, "lanSearched")
-        ? "The LAN could not be searched."
-        : (maybeString(e, "configuredUrl") !== null
-            ? `Tried ${maybeString(e, "configuredUrl") as string}; no answer.`
-            : "Nothing was tried: no registrar is configured.");
+      last !== null
+        ? `Last looked ${new Date(last * 1000).toLocaleTimeString()}. This box searched its network and nothing answered. It keeps looking.`
+        : "This box looks for an edge gateway on its network over mDNS.";
     return (
       <>
-        <PaneRow tokens={tokens} title="No edge answered" detail={detail} value="sharing off" tone={tokens.extra.crit} />
+        <PaneRow tokens={tokens} title="Searching for edge gateways…" detail={detail} value="…" tone={tokens.extra.warn} />
       </>
     );
   }

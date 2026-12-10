@@ -8,16 +8,16 @@ slug: /troubleshooting/edge-not-found
 
 <div className="losos-symptom">
 
-**What you see:** the Mesh pane says **No edge proxy found** and **Sharing is
-off**; the mesh and disk-sharing switches are greyed with "Needs an edge
-proxy in reach."; an apply was refused with "no edge proxy is reachable from
-this box"; the public name of the box stops answering.
+**What you see:** the Mesh pane says **Searching for edge gateways…** and
+when it last looked; the mesh and disk-sharing switches are greyed with
+"Needs an edge gateway in reach."; an apply was refused with "no edge proxy
+is reachable from this box"; the public name of the box stops answering.
 
 </div>
 
 ## What the box looks for
 
-![What the box tries every 20 seconds: the LAN by mDNS; a URL you set is extra; no answer means No edge proxy found.](../img/edge-discovery.svg)
+![What the box tries every 20 seconds: the LAN by mDNS; a URL you set is extra; no answer means Searching for edge gateways.](../img/edge-discovery.svg)
 
 Every 20 seconds the box looks for an edge by itself. By default it listens
 for an announcement on the local network (`_losos-edge._tcp`), which is how
@@ -25,9 +25,10 @@ it finds a [company edge](../types/company-edge) on the same LAN, with no
 address to type. If you set `losos.proxy.registrarUrl`, it also asks that
 address, which is how it reaches a [LosOS edge](../types/official-edge) or a
 company edge elsewhere. There is no default host. An edge counts once its
-`/health` answers. The Mesh pane lists every edge the box found, each with
-a sign that says whether it proved itself official. If it found none, the
-sentence under **No edge proxy found** says what the box tried:
+`/health` answers. The Mesh pane lists every edge gateway the box found,
+like a Wi-Fi list: the connected one at the top, then **Available on this
+network**. If it found none, the sentence under **Searching for edge
+gateways…** says what the box tried:
 
 | The pane says                                                              | Meaning                                                                       |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -37,7 +38,7 @@ sentence under **No edge proxy found** says what the box tried:
 
 ## From the LAN
 
-![The Mesh pane saying No edge proxy found, with what the box searched and asked.](../img/mesh-none.png)
+![The Mesh pane saying Searching for edge gateways, with when it last looked.](../img/mesh-searching.png)
 
 1. **Does the box have the internet?** An edge on the internet needs it, and
    a company edge on the LAN does not. The Overview says whether the box is

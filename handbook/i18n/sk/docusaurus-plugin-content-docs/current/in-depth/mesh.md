@@ -65,14 +65,20 @@ hľadá:
 
 Kandidát sa počíta, až keď odpovie jeho `/health`. Naraz ich môže byť v
 dosahu viac, napríklad firemný edge v LAN a verejný cez internet.
-`GET /api/edge` ich vypíše všetky, LAN ako prvé, a panel Mesh ukazuje jeden
-riadok na každý edge, alebo "Žiadny okrajový proxy server sa nenašiel" spolu
-s tým, čo skúšal. Zdieľanie je povolené, kým odpovedá ktorýkoľvek
-z nich. Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
-naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN bez
-internetu je týmto edge jeden stále zapnutý počítač s modulom edge, pozri
-[Master proxy, edge v tej istej
+`GET /api/edge` ich vypíše všetky, LAN ako prvé, a panel Mesh ich ukazuje
+ako zoznam Wi-Fi: pripojená okrajová brána navrchu so začiarknutím, potom
+**Dostupné v tejto sieti** pre ostatné, alebo "Hľadajú sa okrajové brány…"
+spolu s tým, kedy naposledy hľadal. Zoznam sa mení, keď brány pribúdajú
+alebo miznú. Zdieľanie je povolené, kým odpovedá ktorýkoľvek z nich.
+Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
+naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN
+bez internetu je týmto edge jeden stále zapnutý počítač s modulom edge,
+pozri [Master proxy, edge v tej istej
 LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+
+![Panel Mesh, ktorý hľadá okrajové brány.](@site/docs/img/mesh-searching-sk.png)
+
+![Panel Mesh so zoznamom pripojenej okrajovej brány a ďalších dostupných v tejto sieti.](@site/docs/img/mesh-list-sk.png)
 
 Kým nič neodpovedá, zariadenie odmietne zapnúť zdieľanie závislé od siete.
 Prepnutie do režimu mesh a akékoľvek použitie nastavení (apply), ktoré

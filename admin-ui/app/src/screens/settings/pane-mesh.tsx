@@ -8,8 +8,16 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { cn } from "@/lib/utils";
 import { Rich, useT } from "@/lib/i18n-react";
-import { postEdgeCluster, postEdgeManage, useMe, type EdgePath, type EdgeProxy, type EdgeTier, type PublicTls } from "@/lib/api";
+import { postEdgeCluster, postEdgeManage, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse, type EdgeTier, type PublicTls } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { HourStrip } from "./hour-strip";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
@@ -17,7 +25,7 @@ import { describeWindow } from "./window";
 import { fmt } from "@/widgets/format";
 import { useEdge, type EdgeView } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
-import { Alert, BadgeCheck, X } from "@keyline-icons/react";
+import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
 
 /* The names every box ships with: losos.hostName's default, and the one
  * older boxes shipped with. The edge turns away a second mesh node by the
@@ -40,27 +48,30 @@ const STOCK_NAMES = ["losos", "mattbox"];
  * no conversion anywhere, and the caption says the hours travel with the
  * setting. That sentence is load-bearing, not reassurance.
  *
- * Above all of it sits the edge proxy. The mesh is other boxes behind an
- * edge, and lososd looks for one every few seconds (on the LAN by DNS-SD and
- * at the configured registrar) and refuses to turn joining on when none
- * answers. The first group shows that reading, and the Join switch is greyed
- * with the same reason while nothing is in reach — a switch the box is going
- * to refuse should not look like it will take. A box already joined keeps
- * its switch live, so the owner can still leave while the edge is away.
+ * Above all of it sits the edge gateway. The mesh is other boxes behind an
+ * edge, and lososd looks for one every few seconds on the LAN by DNS-SD
+ * (and at an opt-in registrar only when the owner set one) and refuses to
+ * turn joining on when none answers. The first group shows that reading —
+ * an animated search while a browse is running or none has answered, the
+ * found gateway once there is one — and the Join switch is greyed with the
+ * same reason while nothing is in reach. A box already joined keeps its
+ * switch live, so the owner can still leave while the edge is away.
  */
 
-/* The first group: what the box found when it last looked for an edge.
+/* The first group: the edge gateways this box can see, like Wi-Fi.
  *
- * One row per edge, because a box may have several in reach at once (its
- * own network's and the public one, say): sharing is allowed while ANY of
- * them answers, and trading only through one that passed the gateway checks
- * (its TPM showed a published LosOS image, its owner's signed passport and
- * LosOS's fee addresses). That sits next to each edge's name as a sign with
- * a tooltip: a check for a trusted gateway, a warning for any other, a stop
- * sign for one this box caught tampered and stopped using. The sign is a
- * button so the same words are its accessible name — Base UI shows no
- * tooltip on touch, and a settings row must not hide half its meaning in a
- * hover. */
+ * The connected gateway sits at the top with a checkmark. Below it,
+ * "Available on this network" lists every other gateway found over mDNS,
+ * each with a signal (from the last /health), its tier, and whether it
+ * proved trusted. An info button opens the address, version, latency, and
+ * Connect or Forget. A spinner next to the section title is the browse
+ * still running. The list follows GET /api/edge/watch, so a gateway
+ * appearing or vanishing does not need a reload.
+ *
+ * Sharing is allowed while ANY of them answers, and trading only through
+ * one that passed the gateway checks. That sits next to each name as a
+ * sign with a tooltip: a check for a trusted gateway, a warning for any
+ * other, a stop sign for one this box caught tampered and stopped using. */
 
 type SignKind = "trusted" | "warning" | "disabled";
 
@@ -108,6 +119,30 @@ function EdgeSign({ edge }: { edge: EdgeProxy }) {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+function signalBars(ms: number | undefined): number {
+  if (ms === undefined) return 0;
+  if (ms < 20) return 4;
+  if (ms < 50) return 3;
+  if (ms < 150) return 2;
+  return 1;
+}
+
+function Signal({ ms }: { ms?: number }) {
+  const n = signalBars(ms);
+  const bars = ["h-1", "h-1.5", "h-2.5", "h-3.5"] as const;
+  return (
+    <span data-signal={String(n)} className="inline-flex h-3.5 items-end gap-px" aria-hidden>
+      {bars.map((h, i) => (
+        <span key={h} className={cn("w-0.5 rounded-sm", h, i < n ? "bg-ink" : "bg-hair")} />
+      ))}
+    </span>
+  );
+}
+
+function trustedWord(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
+  return t(signOf(edge) === "trusted" ? "panes.mesh.edge.trusted" : "panes.mesh.edge.unverified");
 }
 
 /* Every link is one of three tiers (handbook in-depth/edge-federation,
@@ -225,6 +260,18 @@ function TlsRow({ tls }: { tls: PublicTls }) {
   );
 }
 
+function discoveryOf(edge: EdgeResponse): EdgeDiscoveryState {
+  if (edge.edgeless) return "none";
+  if (edge.discovery?.state !== undefined) return edge.discovery.state;
+  if (edge.reachable) return "found";
+  if (edge.checkedAt === null) return "searching";
+  return "none";
+}
+
+function lastLookedAt(edge: EdgeResponse): number | null {
+  return edge.discovery?.lastLookedAt ?? edge.checkedAt;
+}
+
 function edgeDetail(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
   const via = t(edge.source === "configured" ? "panes.mesh.edge.viaInternet" : "panes.mesh.edge.viaLan");
   const cluster = edge.cluster ?? edge.officialCluster;
@@ -233,18 +280,187 @@ function edgeDetail(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
     : t("panes.mesh.edge.where", { via, url: edge.url });
 }
 
+function GatewayRow({
+  edge,
+  inUse,
+  last,
+  onInfo,
+}: {
+  edge: EdgeProxy;
+  inUse: boolean;
+  last: boolean;
+  onInfo: () => void;
+}) {
+  const t = useT();
+  const detail = edgeDetail(t, edge);
+  const name = edge.member ?? edge.name;
+  return (
+    <Row
+      last={last}
+      data-edge="found"
+      data-edge-official={edge.official ? "yes" : "no"}
+      data-edge-gateway={edge.gateway?.state ?? "none"}
+      data-edge-tier={edge.tier ?? "secondary"}
+      data-edge-in-use={inUse ? "yes" : "no"}
+      data-edge-url={edge.url}
+    >
+      <RowText
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            {inUse ? (
+              <KeylineIcon icon={Check} size={16} strokeWidth={2} className="text-ok" />
+            ) : (
+              <Signal ms={edge.latencyMs} />
+            )}
+            <span>{name}</span>
+            <EdgeSign edge={edge} />
+          </span>
+        }
+        detail={
+          edge.gateway?.state === "trusted"
+            ? t("panes.mesh.edge.ownedBy", { url: detail, owner: edge.gateway.owner })
+            : `${detail} · ${trustedWord(t, edge)}`
+        }
+      />
+      <div className="flex shrink-0 items-center gap-2">
+        {edge.gateway?.state === "disabled" ? (
+          <RowValue className="text-danger">{t("panes.mesh.edge.disabled")}</RowValue>
+        ) : (
+          <RowValue className={inUse ? "text-ok" : undefined}>
+            {inUse
+              ? t("panes.mesh.edge.inUse", { tier: tierWord(t, edge.tier) })
+              : tierWord(t, edge.tier)}
+          </RowValue>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          data-edge-info={edge.url}
+          aria-label={t("panes.mesh.edge.info")}
+          onClick={onInfo}
+        >
+          <KeylineIcon icon={Info} size={16} strokeWidth={2} />
+        </Button>
+      </div>
+    </Row>
+  );
+}
+
+function GatewayDetail({
+  edge,
+  inUse,
+  preferred,
+  admin,
+  busy,
+  onClose,
+  onConnect,
+  onForget,
+}: {
+  edge: EdgeProxy;
+  inUse: boolean;
+  preferred: boolean;
+  admin: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onConnect: () => void;
+  onForget: () => void;
+}) {
+  const t = useT();
+  const titleId = React.useId();
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} labelledBy={titleId} data-edge-detail={edge.url}>
+      <DialogHeader>
+        <DialogTitle id={titleId}>{edge.member ?? edge.name}</DialogTitle>
+        <DialogDescription>{t("panes.mesh.edge.info")}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted">{t("panes.mesh.edge.address")}</dt>
+          <dd className="min-w-0 break-all">{edge.url}</dd>
+          <dt className="text-muted">{t("panes.mesh.edge.version")}</dt>
+          <dd>{edge.version ?? t("panes.mesh.edge.versionUnknown")}</dd>
+          <dt className="text-muted">{t("panes.mesh.edge.latency")}</dt>
+          <dd>
+            {edge.latencyMs !== undefined
+              ? t("panes.mesh.edge.latencyMs", { ms: edge.latencyMs })
+              : t("panes.mesh.edge.versionUnknown")}
+          </dd>
+          <dt className="text-muted">{tierWord(t, edge.tier)}</dt>
+          <dd>{trustedWord(t, edge)}</dd>
+        </dl>
+      </DialogBody>
+      <DialogFooter>
+        <Button type="button" variant="secondary" onClick={onClose}>
+          {t("panes.mesh.edge.close")}
+        </Button>
+        {admin && preferred ? (
+          <Button type="button" variant="destructive" disabled={busy} onClick={onForget}>
+            {t("panes.mesh.edge.forget")}
+          </Button>
+        ) : null}
+        {admin && !inUse ? (
+          <Button type="button" disabled={busy} onClick={onConnect}>
+            {t("panes.mesh.edge.connect")}
+          </Button>
+        ) : null}
+      </DialogFooter>
+    </Dialog>
+  );
+}
+
 export function EdgeGroup({ view }: { view: EdgeView }) {
   const t = useT();
+  const me = useMe();
+  const admin = me === null || me.admin;
+  const [picked, setPicked] = React.useState<EdgeProxy | null>(null);
+  const [busy, setBusy] = React.useState(false);
   const { state } = view;
   const pausedAt = state.kind === "known" ? (state.edge.sharingPausedAt ?? null) : null;
   if (state.kind === "known" && state.edge.reachable) {
     const edges = state.edge.edges;
     const path = state.edge.path ?? null;
+    const preferred = state.edge.preferredUrl ?? null;
+    const connectedUrl = path?.url ?? null;
+    const connected = connectedUrl !== null ? (edges.find((e) => e.url === connectedUrl) ?? null) : null;
+    const available = edges.filter((e) => e.url !== connectedUrl);
+    const looking = discoveryOf(state.edge) === "searching";
+    const connect = async (url: string, name: string): Promise<void> => {
+      setBusy(true);
+      try {
+        await postEdgePath(url);
+        toast.done(t("panes.mesh.edge.connectedToast", { name }));
+        setPicked(null);
+        view.refresh();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        toast.error(t("panes.mesh.edge.connectFailed"), message, { help: "edge-not-found" });
+      } finally {
+        setBusy(false);
+      }
+    };
+    const forget = async (name: string): Promise<void> => {
+      setBusy(true);
+      try {
+        await postEdgePath(null);
+        toast.done(t("panes.mesh.edge.forgottenToast", { name }));
+        setPicked(null);
+        view.refresh();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        toast.error(t("panes.mesh.edge.forgetFailed"), message, { help: "edge-not-found" });
+      } finally {
+        setBusy(false);
+      }
+    };
     return (
       <PaneSection>
-        <GroupTitle>{t("panes.mesh.edge.title")}</GroupTitle>
+        <GroupTitle className="flex items-center gap-2">
+          {t("panes.mesh.edge.listTitle")}
+          {looking ? <Spinner size={14} label={t("panes.mesh.edge.looking")} /> : null}
+        </GroupTitle>
         <TooltipProvider>
-          <Group>
+          <Group data-edge-list="found">
             {pausedAt !== null && <PausedRow at={pausedAt} reachable />}
             {path !== null ? <LinkRow
                 path={path}
@@ -255,49 +471,53 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
             {path !== null && state.edge.publicTls !== undefined ? (
               <TlsRow tls={state.edge.publicTls} />
             ) : null}
-            {edges.map((edge, i) => {
-              const inUse = path !== null && path.url === edge.url;
-              const detail = edgeDetail(t, edge);
-              return (
-                <Row
+            {connected !== null ? (
+              <GatewayRow
+                edge={connected}
+                inUse
+                last={available.length === 0}
+                onInfo={() => setPicked(connected)}
+              />
+            ) : null}
+            <div
+              className="flex items-center gap-2 px-3.5 pt-2 pb-1 text-[12.5px] font-medium text-muted"
+              data-edge-section="available"
+            >
+              {looking ? <Spinner size={12} label={t("panes.mesh.edge.looking")} /> : null}
+              {t("panes.mesh.edge.available")}
+            </div>
+            {available.length === 0 ? (
+              <Row last data-edge-empty="available">
+                <RowText title={t("panes.mesh.edge.emptyAvailable")} />
+              </Row>
+            ) : (
+              available.map((edge, i) => (
+                <GatewayRow
                   key={edge.url}
-                  last={i === edges.length - 1}
-                  data-edge="found"
-                  data-edge-official={edge.official ? "yes" : "no"}
-                  data-edge-gateway={edge.gateway?.state ?? "none"}
-                  data-edge-tier={edge.tier ?? "secondary"}
-                  data-edge-in-use={inUse ? "yes" : "no"}
-                >
-                  <RowText
-                    title={
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{t("panes.mesh.edge.found", { name: edge.member ?? edge.name })}</span>
-                        <EdgeSign edge={edge} />
-                      </span>
-                    }
-                    detail={
-                      edge.gateway?.state === "trusted"
-                        ? t("panes.mesh.edge.ownedBy", { url: detail, owner: edge.gateway.owner })
-                        : detail
-                    }
-                  />
-                  {edge.gateway?.state === "disabled" ? (
-                    <RowValue className="text-danger">{t("panes.mesh.edge.disabled")}</RowValue>
-                  ) : (
-                    <RowValue className={inUse ? "text-ok" : undefined}>
-                      {inUse
-                        ? t("panes.mesh.edge.inUse", { tier: tierWord(t, edge.tier) })
-                        : tierWord(t, edge.tier)}
-                    </RowValue>
-                  )}
-                </Row>
-              );
-            })}
+                  edge={edge}
+                  inUse={false}
+                  last={i === available.length - 1}
+                  onInfo={() => setPicked(edge)}
+                />
+              ))
+            )}
           </Group>
         </TooltipProvider>
         <GroupCaption>
           {t(state.edge.official ? "panes.mesh.edge.caption" : "panes.mesh.edge.captionCompany")}
         </GroupCaption>
+        {picked !== null ? (
+          <GatewayDetail
+            edge={picked}
+            inUse={connectedUrl === picked.url}
+            preferred={preferred === picked.url}
+            admin={admin}
+            busy={busy}
+            onClose={() => setPicked(null)}
+            onConnect={() => void connect(picked.url, picked.member ?? picked.name)}
+            onForget={() => void forget(picked.member ?? picked.name)}
+          />
+        ) : null}
       </PaneSection>
     );
   }
@@ -305,37 +525,52 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
   let detail: React.ReactNode;
   let value: React.ReactNode = null;
   let tone: string | undefined;
+  let mark: string = state.kind === "known" ? "none" : state.kind;
+  let discovery: EdgeDiscoveryState | undefined;
   if (state.kind === "loading") {
     title = t("panes.mesh.edge.looking");
-    value = <Spinner size={16} />;
+    detail = t("panes.mesh.edge.searchingDetail");
+    value = <Spinner size={16} label={t("panes.mesh.edge.looking")} />;
+    mark = "searching";
+    discovery = "searching";
   } else if (state.kind === "failed") {
     title = t("panes.mesh.edge.unknown");
     detail = state.message;
+  } else if (state.edge.edgeless) {
+    title = t("panes.mesh.edge.edgeless");
+    mark = "edgeless";
+    discovery = "none";
   } else {
-    title = t("panes.mesh.edge.none");
+    const kind = discoveryOf(state.edge);
+    discovery = kind;
+    const looked = lastLookedAt(state.edge);
     const tried = state.edge.configuredUrl;
     const why = state.edge.lanSearched
       ? tried === null
         ? t("panes.mesh.edge.noneDetail")
         : t("panes.mesh.edge.noneTried", { url: tried })
       : t("panes.mesh.edge.lanUnsearched");
-    /* The refusal the switches below are about to give has a handbook page;
-     * it is linked here, where the owner reads why, rather than only from
-     * the 409 toast an apply would raise. */
+    const last =
+      looked !== null ? t("panes.mesh.edge.lastLooked", { time: fmt.time(looked * 1000) }) : null;
+    title = t("panes.mesh.edge.looking");
+    /* Searching while a browse is running or none has answered yet: the
+     * spinner is the reading, last looked is the time, and the handbook
+     * page is the refusal the switches below are about to give. */
     detail = (
       <>
-        {why} <HelpLink entry="edge-not-found" />
+        {last !== null ? `${last}. ${why}` : t("panes.mesh.edge.searchingDetail")}{" "}
+        <HelpLink entry="edge-not-found" />
       </>
     );
-    value = t("panes.mesh.edge.sharingOff");
-    tone = "text-danger";
+    value = <Spinner size={16} label={t("panes.mesh.edge.looking")} />;
+    mark = "searching";
   }
   return (
     <PaneSection>
       <GroupTitle>{t("panes.mesh.edge.title")}</GroupTitle>
       <Group>
         {pausedAt !== null && <PausedRow at={pausedAt} reachable={false} />}
-        <Row last data-edge={state.kind === "known" ? "none" : state.kind}>
+        <Row last data-edge={mark} data-discovery={discovery}>
           <RowText title={title} detail={detail} />
           <RowValue className={tone}>{value}</RowValue>
         </Row>

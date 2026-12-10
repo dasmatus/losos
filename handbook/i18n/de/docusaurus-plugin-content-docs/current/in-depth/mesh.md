@@ -69,14 +69,20 @@ kann nichts teilen, egal was ihre Schalter sagen, deshalb sucht `lososd` alle
 Ein Kandidat zählt erst, wenn sein `/health` antwortet. Mehrere können
 gleichzeitig erreichbar sein, etwa die Edge einer Firma im LAN und die
 öffentliche über das Internet. `GET /api/edge` listet sie alle auf, LAN
-zuerst, und der Bereich Mesh zeigt eine Zeile pro Edge, oder "Kein Edge-Proxy
-gefunden" samt dem, was versucht wurde. Teilen ist
-erlaubt, solange irgendeine davon antwortet. Die eigene Festplatte einer Box
-zu vergrößern braucht überhaupt keine Edge. Speicher über Boxen hinweg zu
-bündeln schon, weil die Control Plane des Mesh auf der Edge läuft. In einem
-LAN ohne Internet ist diese Edge ein ständig eingeschalteter PC mit dem
-Edge-Modul, siehe [Master-Proxy, Edge im selben
-LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+zuerst, und der Bereich Mesh zeigt sie wie eine WLAN-Liste: das verbundene
+Edge-Gateway oben mit Häkchen, darunter **Verfügbar in diesem Netzwerk**
+für die übrigen, oder "Suche nach Edge-Gateways…" samt dem, wann zuletzt
+gesucht wurde. Die Liste ändert sich, wenn Gateways erscheinen oder
+verschwinden. Teilen ist erlaubt, solange irgendeine davon antwortet. Die
+eigene Festplatte einer Box zu vergrößern braucht überhaupt keine Edge.
+Speicher über Boxen hinweg zu bündeln schon, weil die Control Plane des
+Mesh auf der Edge läuft. In einem LAN ohne Internet ist diese Edge ein
+ständig eingeschalteter PC mit dem Edge-Modul, siehe [Master-Proxy, Edge
+im selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+
+![Der Bereich Mesh sucht nach Edge-Gateways.](@site/docs/img/mesh-searching-de.png)
+
+![Der Bereich Mesh mit einem verbundenen Edge-Gateway und weiteren in diesem Netzwerk.](@site/docs/img/mesh-list-de.png)
 
 Solange nichts antwortet, weigert sich die Box, netzwerkabhängiges Teilen
 einzuschalten. Der Wechsel in den Mesh-Modus und jedes Apply, das

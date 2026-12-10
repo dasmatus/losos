@@ -39,10 +39,11 @@ Každých 20 sekúnd zariadenie hľadá edge na dvoch miestach:
 
 Edge sa považuje za nájdený, keď odpovie jeho `/health`. Dostupných ich môže
 byť viac naraz, napríklad firemný edge v LAN a edge LosOS cez internet. Panel
-Mesh ukazuje jeden riadok na každý edge, označený **V tejto sieti** alebo
-**Cez internet**, so znakom, ktorý hovorí, či je edge oficiálny. Tento znak
-vysvetľuje nasledujúca časť. Ak nič neodpovedá, panel ukáže **Žiadny okrajový
-proxy server sa nenašiel** a čo zariadenie skúsilo: „Zariadenie prehľadalo
+Mesh ich ukazuje ako zoznam Wi-Fi: pripojená okrajová brána navrchu so
+začiarknutím, potom **Dostupné v tejto sieti**, označené **V tejto sieti**
+alebo **Cez internet**, so znakom, ktorý hovorí, či je edge oficiálny. Tento
+znak vysvetľuje nasledujúca časť. Ak nič neodpovedá, panel ukáže **Hľadajú
+sa okrajové brány…** a čo zariadenie skúsilo: „Zariadenie prehľadalo
 svoju sieť a oslovilo `<address>`; nič neodpovedalo.“
 
 ![Panel Mesh s oficiálnym edge LosOS nájdeným cez internet, označeným fajkou.](@site/docs/img/mesh-official-sk.png)
@@ -50,7 +51,7 @@ svoju sieť a oslovilo `<address>`; nič neodpovedalo.“
 Kým nič neodpovedá, zariadenie odmieta zapnúť zdieľanie, ktoré závisí od
 siete. Prepnutie úložiska do režimu mesh, **Pripojiť sa k sieti mesh**
 a **Zdieľať disk tohto zariadenia so sieťou mesh** sú sivé s textom
-„Vyžaduje dostupný okrajový proxy server.“ a zariadenie s rovnakým dôvodom
+„Vyžaduje dostupnú okrajovú bránu.“ a zariadenie s rovnakým dôvodom
 odmietne aj každé použitie nastavení, ktoré by niektoré z nich napriek tomu
 zaplo. Zariadenie, ktorému edge zmizol, môže naďalej meniť všetko ostatné a
 zdieľanie môže vždy *vypnúť*. Po desiatich minútach bez edge zdieľanie samo

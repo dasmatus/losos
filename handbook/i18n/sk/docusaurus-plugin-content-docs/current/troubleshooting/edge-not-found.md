@@ -8,17 +8,17 @@ slug: /troubleshooting/edge-not-found
 
 <div className="losos-symptom">
 
-**Čo vidíte:** panel Mesh hlási **Žiadny okrajový proxy server sa nenašiel**
-a **Zdieľanie je vypnuté**; prepínače mesh a zdieľania disku sú sivé
-s textom „Vyžaduje dostupný okrajový proxy server.“; použitie zmien bolo
-odmietnuté s hláškou „no edge proxy is reachable from this box“; verejné
-meno zariadenia prestalo odpovedať.
+**Čo vidíte:** panel Mesh hlási **Hľadajú sa okrajové brány…** a kedy
+naposledy hľadal; prepínače mesh a zdieľania disku sú sivé s textom
+„Vyžaduje dostupnú okrajovú bránu.“; použitie zmien bolo odmietnuté
+s hláškou „no edge proxy is reachable from this box“; verejné meno
+zariadenia prestalo odpovedať.
 
 </div>
 
 ## Čo zariadenie hľadá \{#what-the-box-looks-for}
 
-![Čo zariadenie skúša každých 20 sekúnd: LAN cez mDNS; URL, ktorú nastavíte, je navyše; keď nič neodpovie, výsledok je Žiadny okrajový proxy server sa nenašiel.](@site/docs/img/edge-discovery-sk.svg)
+![Čo zariadenie skúša každých 20 sekúnd: LAN cez mDNS; URL, ktorú nastavíte, je navyše; keď nič neodpovie, výsledok je Hľadajú sa okrajové brány.](@site/docs/img/edge-discovery-sk.svg)
 
 Každých 20 sekúnd zariadenie hľadá edge samo. Predvolene počúva ohlásenia
 v lokálnej sieti (`_losos-edge._tcp`), a tak nájde
@@ -26,9 +26,10 @@ v lokálnej sieti (`_losos-edge._tcp`), a tak nájde
 písanie. Ak nastavíte `losos.proxy.registrarUrl`, pýta sa aj tej adresy, a
 tak sa dostane k [edge LosOS](../types/official-edge) alebo k firemnému edge
 inde. Predvolený hostiteľ nie je. Edge sa počíta, len čo odpovie jeho
-`/health`. Panel Mesh vypíše každý edge, ktorý zariadenie našlo, a pri
-každom značku, či preukázal, že je oficiálny. Ak nenašlo žiadny, veta pod
-**Žiadny okrajový proxy server sa nenašiel** hovorí, čo zariadenie skúsilo:
+`/health`. Panel Mesh vypíše každú okrajovú bránu, ktorú zariadenie našlo,
+ako zoznam Wi-Fi: pripojenú navrchu, potom **Dostupné v tejto sieti**. Ak
+nenašlo žiadnu, veta pod **Hľadajú sa okrajové brány…** hovorí, čo
+zariadenie skúsilo:
 
 | Panel hlási                                                                | Význam                                                                        |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -38,7 +39,7 @@ každom značku, či preukázal, že je oficiálny. Ak nenašlo žiadny, veta po
 
 ## Z LAN \{#from-the-lan}
 
-![Panel Mesh s hlásením Žiadny okrajový proxy server sa nenašiel a s tým, čo zariadenie prehľadalo a koho oslovilo.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh s hlásením Hľadajú sa okrajové brány a s tým, kedy zariadenie naposledy hľadalo.](@site/docs/img/mesh-searching-sk.png)
 
 1. **Má zariadenie internet?** Edge na internete ho potrebuje, firemný edge
    v LAN nie. Prehľad ukazuje, či zariadenie odpovedá, ale kontrolku

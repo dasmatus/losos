@@ -142,6 +142,10 @@ pub struct App {
     pub(crate) laid: (Vec<Line>, usize),
     pub(crate) body_rows: usize,
     next_poll: Option<Instant>,
+    /// While Mesh is open, GET /api/edge again on this cadence so a
+    /// gateway appearing or vanishing shows without a reload. The
+    /// envelope is request-response, so this is polling, not SSE.
+    next_edge: Option<Instant>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     pending: usize,
@@ -179,6 +183,7 @@ impl App {
             laid: (Vec::new(), 0),
             body_rows: 20,
             next_poll: None,
+            next_edge: None,
             tx,
             rx,
             pending: 0,
@@ -352,6 +357,10 @@ impl App {
             self.next_poll = None;
             self.spawn(|t| Msg::Status(t.get("/api/status").ok()));
         }
+        if self.pane == PaneId::Mesh && self.next_edge.is_some_and(|at| now >= at) {
+            self.next_edge = Some(now + POLL_EVERY);
+            self.reload(&["/api/edge"]);
+        }
     }
 
     pub fn say(&mut self, tone: Tone, title: impl Into<String>, text: impl Into<String>) {
@@ -487,7 +496,12 @@ impl App {
             res: &self.res,
             form: &self.form,
             search: &self.search,
-            now: self.now.unwrap_or_else(|| losos_access::now_secs() as f64),
+            now: self.now.unwrap_or_else(|| {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs_f64())
+                    .unwrap_or(0.0)
+            }),
             local: &self.local,
         }
     }
@@ -570,6 +584,7 @@ impl App {
         self.cursor = 0;
         self.scroll = 0;
         self.want(pane.needs());
+        self.next_edge = (pane == PaneId::Mesh).then(|| Instant::now() + POLL_EVERY);
     }
 
     fn ask_apply(&mut self) {
@@ -1088,6 +1103,17 @@ pub fn run_job(
             (
                 Some(tr!("tui.edge.secretSet", name = name.clone())),
                 vec!["/secrets"],
+            )
+        }
+        Job::SetEdgePath { url } => {
+            post("/api/edge/path", json!({ "url": url }))?;
+            (
+                Some(crate::i18n::t(if url.is_some() {
+                    "panes.mesh.edge.connected"
+                } else {
+                    "panes.mesh.edge.forget"
+                })),
+                vec!["/api/edge"],
             )
         }
     })
