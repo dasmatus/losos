@@ -58,4 +58,5 @@ public/wasm/
 # Tailwind reason as dist/. src-tauri builds into its own target/.
 dist-native/
 src-tauri/target/
+src-tauri/gen/
 src-tauri/gen/schemas/

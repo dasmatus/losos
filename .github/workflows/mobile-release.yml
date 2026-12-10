@@ -11,20 +11,19 @@ name: Mobile release
 # Android signs with the repo secrets ANDROID_KEYSTORE_BASE64 (the upload
 # key's PKCS12 store), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
 # ANDROID_KEY_PASSWORD, decoded into the environment that
-# admin-ui/app/plugins/with-release-signing.js reads at prebuild time. The
+# scripts/tauri-mobile.sh wires into the generated Gradle project. The
 # key is the app's upload key: the store file and its password are the
 # pair to keep safe — losing them means a new app identity, not an update
 # path. No copy of the key lives in the tree; the owner keeps the only
 # backup.
 #
 # iOS cannot be signed yet: Apple issues its distribution certificate and
-# provisioning profile, which needs the paid Apple Developer account the
-# eas.json header's TODO says nobody carries. The iOS job builds the
-# release shell unsigned (CODE_SIGNING_ALLOWED=NO, the simulator job's
-# trick, extended to a device build) and attaches the .app zip marked as
-# such — an artifact to diff and a placeholder, not an installable app.
-# When the account exists, this job is the place the certificate secrets
-# (a .p12 and a provisioning profile) slot into.
+# provisioning profile, which needs the paid Apple Developer account.
+# The iOS job builds the release shell unsigned (`ios build --no-sign`)
+# and attaches the .app zip marked as such — an artifact to diff and a
+# placeholder, not an installable app. When the account exists, this job
+# is the place the certificate secrets (a .p12 and a provisioning
+# profile) slot into.
 #
 # A workflow_dispatch with dry_run builds and uploads the artifacts and
 # stops before any release interaction — the lane's own rehearsal, on
@@ -60,9 +59,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Mobile lane: advisory, never blocks.
     continue-on-error: true
-    # The build is the expo-apk job's shape (~40 min) and the release
-    # attach waits up to four hours for ci.yml's draft release, which only
-    # appears after the ISO chain has built.
+    # The release attach waits up to four hours for ci.yml's draft
+    # release, which only appears after the ISO chain has built.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       fail-fast: false
@@ -106,12 +104,32 @@ jobs:
           (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
           || matrix.platform == 'ios'
         working-directory: admin-ui/app
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: bun install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.platform == 'ios'
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: actions/setup-java@v6
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+      - name: Android NDK
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        run: |
+          sdkmanager "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
       # The keystore never touches the checkout: it is decoded into
-      # RUNNER_TEMP and named by the environment the signing plugin reads,
-      # so a failed run's cleanup carries it away with the runner. The
-      # secrets reach Gradle only through the environment, never argv and
-      # never a file in the tree.
+      # RUNNER_TEMP and named by the environment the generated Gradle
+      # project reads, so a failed run's cleanup carries it away with
+      # the runner. The secrets reach Gradle only through the environment,
+      # never argv and never a file in the tree.
       - name: decode the keystore, export the signing environment
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         env:
@@ -128,42 +146,42 @@ jobs:
             echo "LOSOS_RELEASE_KEY_ALIAS=$KEY_ALIAS"
             echo "LOSOS_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-      # CNG: the android/ project is generated, never committed (the
-      # config's own header says so). LOSOS_VERSION pins the version to the
-      # tag rather than the tree's committed nix/version.nix — release.yml
-      # tags the tree before version.yml syncs main, so the tag's own file
-      # can lag one release (losos-version.cjs reads the variable first).
-      # Release builds bundle the JS (createBundleReleaseJsAndAssets), and
-      # Metro needs the virtual modules' generated shims (src/pages/
-      # pages-defaults.gen.ts and friends) that `bun run build` writes in
-      # the web lane — they are gitignored, so regenerate them here.
-      - name: regenerate the virtual modules Metro's resolver needs
+      - name: generate the mobile project
         if: >-
           (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
           || matrix.platform == 'ios'
         working-directory: admin-ui/app
-        run: bun ../../.github/scripts/write-lab-stubs.ts
-      - name: prebuild android (the signing plugin reads the environment)
+        run: bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
+      - name: patch the generated project
+        if: >-
+          (matrix.platform == 'android' && steps.secrets.outputs.sign == 'true')
+          || matrix.platform == 'ios'
+        working-directory: admin-ui/app
+        run: scripts/tauri-mobile.sh ${{ matrix.platform }}
+      - name: build the signed release APK
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
         env:
           LOSOS_VERSION: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          LOSOS_VERSION="${LOSOS_VERSION#v}" bunx expo prebuild --platform android --no-install
-      # Java comes after the prebuild: setup-java's gradle cache resolves
-      # against the generated gradle files, which exist only past it (the
-      # expo-apk job's comment carries the same reasoning).
-      - uses: actions/setup-java@v6
-        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - name: gradle assembleRelease (the signed APK)
-        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
-        working-directory: admin-ui/app/android
-        run: ./gradlew assembleRelease --no-daemon
+          LOSOS_VERSION="${LOSOS_VERSION#v}"
+          version_config=$(
+            bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
+          )
+          bunx @tauri-apps/cli@2.13.0 android build --apk -c "$version_config"
+      - name: build the unsigned iOS release
+        if: matrix.platform == 'ios'
+        working-directory: admin-ui/app
+        env:
+          LOSOS_VERSION: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          LOSOS_VERSION="${LOSOS_VERSION#v}"
+          version_config=$(
+            bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
+          )
+          bunx @tauri-apps/cli@2.13.0 ios build --no-sign -c "$version_config"
       - name: stage the APK with its checksum
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         id: stage-apk
@@ -172,7 +190,7 @@ jobs:
         run: |
           set -euo pipefail
           apk="losos-android-${TAG}.apk"
-          cp admin-ui/app/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          cp admin-ui/app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
           sha256sum "$apk" | tee "$apk.sha256"
           {
             echo "apk=$apk"
@@ -204,70 +222,6 @@ jobs:
 
             Install it like any APK — it is not on a store yet.
         run: ./.github/scripts/attach-release-asset.sh android "$APK" "$APK.sha256"
-
-      # The Xcode 16 pin, the expo-ios-sim job's comment: RN 0.81's fmt
-      # does not compile under Xcode 26's clang, and macos-15 carries a
-      # 16.x for DEVELOPER_DIR to pick.
-      - name: pick Xcode 16 (RN 0.81's supported clang)
-        if: matrix.platform == 'ios'
-        run: |
-          xcode16=$(ls -d -- /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$xcode16" ] || {
-            echo "::error::no Xcode 16 on this runner image — RN 0.81's fmt does not compile under Xcode 26; pin a macos-15 runner (or the RN bump that carries a newer fmt) before this lane can build"
-            exit 1
-          }
-          echo "DEVELOPER_DIR=$xcode16/Contents/Developer" >> "$GITHUB_ENV"
-          echo "building with $(DEVELOPER_DIR=$xcode16/Contents/Developer xcodebuild -version)"
-      # Release builds bundle the JS (react-native-xcode.sh), and Metro
-      # needs the virtual modules' generated shims — gitignored, so
-      # regenerate them here.
-      - name: regenerate the virtual modules Metro's resolver needs
-        working-directory: admin-ui/app
-        run: bun ../../.github/scripts/write-lab-stubs.ts
-      - name: prebuild ios (cocoapods run by prebuild)
-        if: matrix.platform == 'ios'
-        working-directory: admin-ui/app
-        env:
-          LOSOS_VERSION: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          LOSOS_VERSION="${LOSOS_VERSION#v}" bunx expo prebuild --platform ios --no-install
-      - name: pod install
-        if: matrix.platform == 'ios'
-        working-directory: admin-ui/app/ios
-        run: pod install
-      # A device build without an identity: the simulator job's
-      # CODE_SIGNING_ALLOWED=NO, with CODE_SIGNING_REQUIRED=NO beside it so
-      # the device SDK stops asking too. The product is the raw .app — no
-      # .ipa without signing, and no install on a phone without it.
-      - name: xcodebuild (Release, device, unsigned)
-        if: matrix.platform == 'ios'
-        working-directory: admin-ui/app/ios
-        run: |
-          workspace=$(ls -d -- *.xcworkspace | head -1)
-          echo "workspace: $workspace"
-          listout=$(DEVELOPER_DIR="$DEVELOPER_DIR" xcodebuild -list -json -workspace "$workspace")
-          printf '%s\n' "$listout"
-          scheme=$(jq -r '.workspace as $w |
-            ($w.schemes | map(select(. == $w.name))[0])
-            // ($w.schemes | map(select(test("^Pods-") | not))[0])' <<<"$listout")
-          [ -n "$scheme" ] || { echo "::error::no app scheme in $workspace — the -list output is above"; exit 1; }
-          echo "scheme: $scheme"
-          CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            DEVELOPMENT_TEAM="" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            EXPANDED_CODE_SIGN_IDENTITY="" \
-            xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            build
       - name: stage the unsigned .app zip with its checksum
         if: matrix.platform == 'ios'
         id: stage-ios
@@ -277,10 +231,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/stage"
           zip_name="losos-ios-unsigned-${TAG}.zip"
-          # The .app is inside the Release-iphoneos products dir; the zip is
-          # -y (no ../ prefixes) so the unpack lands the .app itself.
-          (cd admin-ui/app/ios/build/Build/Products/Release-iphoneos \
-            && zip -r -y "$GITHUB_WORKSPACE/stage/$zip_name" "$(ls -d -- *.app | head -1)")
+          app=$(find admin-ui/app/src-tauri/gen/apple/build -name '*.app' -print -quit)
+          [ -n "$app" ] || { echo "::error::no .app in admin-ui/app/src-tauri/gen/apple/build"; exit 1; }
+          app_dir=$(dirname "$app")
+          app_name=$(basename "$app")
+          # The zip is -y (no ../ prefixes) so the unpack lands the .app itself.
+          (cd "$app_dir" && zip -r -y "$GITHUB_WORKSPACE/stage/$zip_name" "$app_name")
           cd "$GITHUB_WORKSPACE/stage"
           sha256sum "$zip_name" | tee "$zip_name.sha256"
           {
