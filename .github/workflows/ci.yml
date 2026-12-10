@@ -1749,7 +1749,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install qemu openvpn -y --no-progress
+          # 2026.8.11, not latest: QEMU 2026.12.5 (weilnetz 20261205) starts
+          # but never opens the TAP adapter, so losos-lan stays Disconnected
+          # and the Windows discovery leg times out (the run of 2026-12-09
+          # 15:26, qemu.log empty). 2026.8.11 is the last pin that brought
+          # the adapter Up on this runner (the run of 2026-11-30 11:30).
+          choco install qemu --version=2026.8.11 -y --no-progress
+          choco install openvpn -y --no-progress
           & "$env:ProgramFiles\OpenVPN\bin\tapctl.exe" create --hwid root\tap0901 --name losos-lan
           if ($LASTEXITCODE -ne 0) { throw "tapctl failed" }
           # The adapter has no cable until QEMU opens it, and New-NetIPAddress
@@ -1803,16 +1809,24 @@ jobs:
           if-no-files-found: ignore
 
   # One check for the whole run: green when every job this change needed
-  # passed and the rest were skipped, red when any failed or was cancelled.
-  # It is the check to require on main, since a required job that a change
-  # skips would otherwise have to be listed one by one.
+  # passed and the rest were skipped, red when a blocking job failed or was
+  # cancelled inside a finished run. A run GitHub cancelled for concurrency
+  # (a newer push to the same pull request) does not run this job, so it
+  # does not fail the required check. It is the check to require on main,
+  # since a required job that a change skips would otherwise have to be
+  # listed one by one.
   #
   # The name is load-bearing. channels.py cuts a channel only when this job
   # succeeded and "nix: publish built paths to GHCR" did. Renaming either
   # without updating that script stops the nightly cut.
   result:
     name: "result: every job this change needs passed"
-    if: always()
+    # always() so a red lane still reports; !cancelled() so a run GitHub
+    # killed for concurrency does not fail the required check. A job that
+    # GitHub records as cancelled because it timed out still fails this
+    # check: that is a finished run, cancelled() is false here, and
+    # clippy/test stay in `bad`.
+    if: ${{ always() && !cancelled() }}
     needs:
       - pins
       - bots

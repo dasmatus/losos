@@ -24,7 +24,7 @@
  * as it was instead of failing a step that used to work.
  */
 
-import { withDangerousMod, withPodfile } from "expo/config-plugins.js";
+import { withDangerousMod, withPodfile } from "expo/config-plugins";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
