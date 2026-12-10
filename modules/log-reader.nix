@@ -340,10 +340,15 @@ in
           proxyPass = "http://127.0.0.1:${toString config.losos.identity.port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
-            if ($http_authorization ~* "^bearer ") {
+            # The same bearer and spare-cookie shape gates as
+            # modules/identity.nix: only a credential-shaped bearer (the
+            # spare key's 64 hex characters, a directory token, a LosOS
+            # Login token) and the spare cookie that is one skip LosOS
+            # Login; anything else gets Authelia's ordinary refusal.
+            if ($http_authorization ~* "^bearer (authelia_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
               return 200;
             }
-            if ($cookie_losos_spare) {
+            if ($cookie_losos_spare ~* "^[0-9a-f]{64}$") {
               return 200;
             }
             proxy_intercept_errors on;

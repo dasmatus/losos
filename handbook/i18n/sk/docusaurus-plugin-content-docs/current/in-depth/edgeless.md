@@ -79,3 +79,36 @@ riadok v `install-target.nix`.
 bez edgeu a overí, že nič, čo obsluhuje edge, nie je zapnuté, že spojenie
 medzi zariadeniami a mDNS sú zapnuté, že bežné zariadenie zostalo bez zmeny
 a že Tang kľúč edgeu sa odmietne.
+
+Test počas behu s dvoma zariadeniami spustíš príkazom:
+
+```console
+nix build .#checks.x86_64-linux.losos-edgeless-mesh
+```
+
+Spustí dve plnohodnotné zariadenia bez edgeu, každé nájde cez skutočné mDNS,
+nastaví ich vlastníkov, prenesie a prijme súbor, overí vzájomné piny kľúčov
+a overí, že zmenený kľúč zariadenia je odmietnutý v oboch smeroch
+handshaku bez nahradenia starých pinov alebo doručenia nových zdieľaní.
+
+## Ukážka na prezentáciu
+
+Rovnaký kompletný postup s dvoma zariadeniami môžeš cez Bun a Nix ukázať v
+prehliadači:
+
+```console
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+```
+
+Za posledné `-` pridaj `--pause`, aby postup pri každom kroku čakal na Enter.
+Ukážka presmeruje dve zariadenia na `https://127.0.0.1:18081/` a
+`https://127.0.0.1:18082/` a zapíše ich dočasné prihlasovacie údaje a
+pokyny pre prezentáciu. S `--host-mdns` sa hostiteľ voliteľne pripojí do
+VLAN 77, aby mohol otvoriť `boxa.local` a `boxb.local`. Root je potrebný iba
+na vytvorenie tohto tap zariadenia. Bežná kontrola flake neotvára žiadne
+porty hostiteľa.
+
+Vytvorený súbor `~/.local/share/losos-edgeless-demo/stage2.ts` možno znovu
+spustiť s `build`, `demo`, `down` alebo `clean`. Testovací ovládač po skončení
+postupu zastaví oba VM. Všetky voľby a upratovanie popisuje
+[README ukážky](https://github.com/dasmatus/losos/tree/main/nix/demo/edgeless).

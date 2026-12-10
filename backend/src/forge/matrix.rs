@@ -320,7 +320,9 @@ fn client_config(
     self_signed: bool,
     seen: Arc<Mutex<Option<String>>>,
 ) -> Result<ClientConfig, rustls::Error> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    // aws-lc-rs puts the X25519MLKEM768 hybrid first in its default key
+    // exchanges, so this TLS connection is post-quantum where the peer is.
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()?;
     if self_signed {

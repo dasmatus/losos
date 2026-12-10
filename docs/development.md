@@ -12,7 +12,7 @@ install the [git hooks](#git-hooks).
 
 | Script                         | Does |
 | ------------------------------ | ---- |
-| `fmt` · `lint` · `test-rust`   | Format, lint and test both Rust crates |
+| `fmt` · `lint` · `test-rust`   | Format, lint and test every Rust crate in `crates.json` (14 of them) |
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
@@ -78,9 +78,9 @@ cargo test   --manifest-path backend/Cargo.toml
 cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 ```
 
-Same for `edge/registrar/`. Both crates must be clean under clippy and
-rustfmt. The Nix packages set `doCheck = false`, so `nix build` runs no
-tests.
+Same for the other crates in [`crates.json`](../crates.json). Every one of
+them must be clean under clippy and rustfmt. The Nix packages set
+`doCheck = false`, so `nix build` runs no tests.
 
 The crate lists behind `fmt`, `lint` and `test-rust` are not typed by
 hand: [`crates.json`](../crates.json) is the one list of this repo's Rust

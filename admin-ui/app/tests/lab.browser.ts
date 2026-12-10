@@ -139,23 +139,51 @@ const devices = (page: Page) => page.locator('[data-testid=lab-canvas-wrap] g.no
 const links = (page: Page) => page.locator('[data-testid=lab-canvas-wrap] [data-link]').count();
 const node = (page: Page, name: string) => page.locator(`[data-testid=lab-canvas-wrap] [data-dev][aria-label^="${name},"]`);
 
+/* The camera fits when the canvas reports its size, and refits 120 ms after a
+ * resize; a loaded runner delays both. Wait until the home router's screen box
+ * stops moving, so a measurement or a click lands where the test means it. */
+async function settled(page: Page): Promise<void> {
+  const router = node(page, 'home-router');
+  let last = await router.boundingBox();
+  let still = 0;
+  for (let i = 0; i < 200 && still < 4; i++) {
+    await page.waitForTimeout(50);
+    const now = await router.boundingBox();
+    still =
+      now && last && Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5 && Math.abs(now.width - last.width) < 0.5
+        ? still + 1
+        : 0;
+    last = now;
+  }
+}
+
 /* Click a point of `target` that the pointer would reach directly. Measure and
  * hit-test in one page task so every candidate uses the same camera position. */
 async function clickUncovered(target: Locator): Promise<void> {
-  const point = await target.evaluate((el) => {
+  const probe = await target.evaluate((el) => {
     const t = el.getBoundingClientRect();
     const inset = 4;
-    for (const [fx, fy] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const) {
+    const fractions = [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]] as const;
+    const hits: string[] = [];
+    for (const [fx, fy] of fractions) {
       const x = t.x + inset + fx * (t.width - 2 * inset);
       const y = t.y + inset + fy * (t.height - 2 * inset);
       // Boxes include transparent space and overlap without one node covering
       // the other. Use Playwright's own hit-target rule instead.
       const hit = document.elementFromPoint(x, y);
-      if (hit === el || el.contains(hit)) return { x, y };
+      if (hit === el || el.contains(hit)) return { point: { x, y }, hits };
+      hits.push(`${fx},${fy} -> ${hit?.tagName ?? 'none'}[${hit?.getAttribute('class') ?? ''}]`);
     }
-    return null;
+    return { point: null, hits };
   });
-  if (!point) throw new Error('the new device covers the whole router');
+  const point = probe.point;
+  if (!point)
+    throw new Error(
+      `nothing of the target is clickable: rect ${await target.evaluate((el) => {
+        const t = el.getBoundingClientRect();
+        return `${t.x},${t.y} ${t.width}x${t.height} ${el.outerHTML.slice(0, 160)}`;
+      })} :: ${probe.hits.join('; ')}`,
+    );
   await target.page().mouse.click(point.x, point.y);
 }
 
@@ -260,6 +288,7 @@ await check('ordering: with no official edge the dialog says why and offers no p
 
 await check('place from the tray, drag, connect, delete with the keyboard', async () => {
   const { page, clean } = await open({ setup: 'two-sites' });
+  await settled(page);
   const wrap = (await page.getByTestId('lab-canvas-wrap').boundingBox())!;
   const before = await devices(page);
   const linksBefore = await links(page);
@@ -286,7 +315,9 @@ await check('place from the tray, drag, connect, delete with the keyboard', asyn
   // connect it to the home router with the first cable in the tray
   await page.getByRole('button', { name: 'Connections' }).click();
   await page.locator('[data-testid=tray-items] [data-link-kind]').first().click();
-  await fresh.click();
+  // The cable banner sits over the canvas's top-left corner, which the drag
+  // above can leave the new box under: click a part still showing.
+  await clickUncovered(fresh);
   const port = page.getByTestId('connect-port');
   if (await port.count()) await port.selectOption({ index: 0 });
   // Where the camera put the setup decides where the new box lands, and it

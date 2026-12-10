@@ -18,9 +18,8 @@ name: webui latency
 # below is where both numbers and verdicts are recorded, so a release that
 # regresses first contact is visible where the PR conversation is.
 #
-# Triggers: the same paths handbook-screens.yml watches, since that is
-# exactly what the UI build depends on. Chromium is installed once here and
-# nothing else shares state with the screenshots job.
+# Triggers: the UI's own sources, since that is exactly what the UI build
+# depends on. Chromium is installed once here.
 #
 # Trust: the workflow builds the repository's own UI and runs its own test
 # in an ephemeral runner VM; secrets are not needed and none are used.
@@ -62,7 +61,7 @@ jobs:
       - name: install wasm-bindgen-cli
         run: cargo install wasm-bindgen-cli --version 0.2.127
 
-      # Same through-build pipeline as handbook-screens.yml: the lab
+      # Same through-build pipeline as the admin UI checks: the lab
       # packages, the render stub so the build typechecks, then the bundle.
       - name: build lab packages
         working-directory: admin-ui/app

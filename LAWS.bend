@@ -19,4 +19,13 @@ import Base
 # pass; change the code instead. A law with no proof is an open claim, so
 # a half-finished port shows up as a red gate, never as a silent pass.
 #
-# No laws yet: the first ported test adds the first one.
+# A law with no proof is an open claim, so a half-finished port shows up as a
+# red gate, never as a silent pass.
+
+# The seed law: not a load-bearing claim about the product, but the first
+# proof the gate has to hold. It checks that the law/def convention itself
+# works here — a law is stated, PROOF.bend closes it, and `bend PROOF.bend`
+# prints ALL PROOFS CHECK. Real ported tests graduate their own laws here.
+law not_not:
+  for b: Bool
+  {Bool.not(Bool.not(b)) == b : Bool}
