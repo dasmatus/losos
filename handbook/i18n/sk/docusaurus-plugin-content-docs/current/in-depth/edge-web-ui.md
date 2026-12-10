@@ -83,9 +83,9 @@ ukazuje predvolenú hodnotu obrazu.
 ostanú nezmenené; nahradia sa len nastavenia edge. Uložte ho a na vlastnom
 počítači ho podpíšte aktuálnym vlastníckym kľúčom OpenPGP ako oddelený
 podpis (napríklad `gpg --detach-sign --armor settings.json`, čím vznikne
-`settings.json.asc`); potom zvoľte vyššie **Zmeniť nastavenia**, pridejte
-`settings.json` a `settings.json.asc` a uložte. Podpisaním nastavení
-neprevzatého edge sa podpisujúcom stane vlastníkom; ďalšie zmeny potrebujú
+`settings.json.asc`); potom zvoľte vyššie **Zmeniť nastavenia**, pridajte
+`settings.json` a `settings.json.asc` a uložte. Podpísaním nastavení
+neprevzatého edge sa podpisujúcemu stane vlastníkom; ďalšie zmeny potrebujú
 podpis od toho istého vlastníka.
 
 Na bežiacom edge sa nič nemení. Zmena je nový súbor s nastaveniami podpísaný
