@@ -507,8 +507,9 @@ fn without_a_code_model_the_setting_cannot_be_turned_on() {
         Some(r#"{"enabled":true}"#),
     );
     assert_eq!(status, 422, "{body}");
-    assert!(json(&body)["message"]
-        .as_str()
-        .unwrap()
-        .contains("code model"));
+    let body = json(&body);
+    let message = body["message"].as_str().unwrap();
+    assert!(message.contains("code model"), "{message}");
+    assert!(message.contains("Build with AI"), "{message}");
+    assert!(message.contains("master AI switch off"), "{message}");
 }

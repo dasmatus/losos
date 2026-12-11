@@ -1000,7 +1000,7 @@ async fn request_reviewers(
             }
             if !state.reviewer.available() {
                 return Err(Fail::bad(
-                    "LosOS Reviewer needs the box's code model. Turn the master AI switch off under Settings → AI, then turn on LosOS Reviewer.",
+                    "LosOS Reviewer needs the box's code model (the one Build with AI runs). Turn the master AI switch off under Settings → AI, then turn on LosOS Reviewer.",
                 ));
             }
             if !state.store.ai_review(repo.id)? {
