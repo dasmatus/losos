@@ -1,0 +1,57 @@
+name: pr-issue-link
+
+# Every pull request must end up linked to an issue. A pull request that
+# has no closing reference to an issue in this repository gets one added:
+# an issue created for it, or one this job created earlier. `Closes #`
+# from the template is filled in. The job is never a required check.
+#
+# pull_request_target, not pull_request. The pull_request token cannot
+# write, so a fork would never get a link. The job that runs is the one
+# on the default branch: a pull request cannot change this file and have
+# that copy executed. The checkout is that same branch, never the pull
+# request's head, and the only thing the script does with the pull
+# request is read it through the API and edit its body.
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to check and link."
+        type: number
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-issue-link-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  link:
+    name: "link the pull request to an issue"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      # 1.4.2 is the Bun LosOS pins for the admin UI. The script has no
+      # packages of its own, so there is no lock file to install.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: check the matcher
+        working-directory: .github/scripts
+        run: bun test pr-issue-link.test.ts
+      - name: link the pull request
+        working-directory: .github/scripts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr || github.event.pull_request.number }}
+        run: bun pr-issue-link.ts
