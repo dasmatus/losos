@@ -182,7 +182,7 @@ in
     networking.firewall.allowedUDPPorts = lib.optional (!throughEdge) cfg.udpPort;
 
     services.nginx.virtualHosts."losos-front".locations =
-      lib.optionalAttrs cfg.agent.enable {
+      lib.optionalAttrs (cfg.agent.enable && !config.losos.ai.disable) {
         # The call agent's models and engines (nix/voice.nix, src/voice/): the
         # page fetches each once and keeps it. Static files, LAN only; the
         # worker scripts among them carry the COEP header the chat page's

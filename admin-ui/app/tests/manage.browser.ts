@@ -38,7 +38,7 @@ const BOXES = [
   { id: 'reception', hostname: 'reception', seenAgoSecs: 300, managed: false },
 ];
 const DOC = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const SITE_NAMES = /^(cloud\.trashDays|git\.site\..+)$/;
+const SITE_NAMES = /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const SITE = {
   available: true,
   version: DOC.version,
@@ -81,6 +81,10 @@ interface GatewayDoc {
   enrolled: string[];
   cluster: { joined: Record<string, unknown> | null };
   main: unknown[];
+  edge?: {
+    measured: Record<string, unknown>;
+    defaults: Record<string, unknown>;
+  } | null;
 }
 
 interface EdgeOptions {
@@ -138,6 +142,9 @@ async function openEdge({ path = '/manage/', signedIn = true, refuse = false, ga
       if (url.pathname === '/manage/api/gateway/cluster') {
         gateway.cluster.joined = null;
         return json(route, 200, { joined: null });
+      }
+      if (url.pathname === '/manage/api/gateway/settings/draft' && request.method() === 'POST') {
+        return json(route, 200, { settings: `${JSON.stringify({ version: 1, edge: body?.edge ?? {} }, null, 2)}\n` });
       }
       const forget = url.pathname.match(/^\/manage\/api\/gateway\/boxes\/([^/]+)$/);
       if (forget !== null) {
@@ -357,6 +364,99 @@ await check('the gateway is set up from the page: its owner, its hub and the box
   await enrolled.getByRole('button', { name: 'Forget' }).click();
   await enrolled.waitFor({ state: 'detached' });
   assert.ok(writes.some((w) => w.method === 'DELETE' && w.path === '/manage/api/gateway/boxes/reception'), JSON.stringify(writes));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('edge settings are drafted on the page for the owner to sign', async () => {
+  const gateway = gatewayFixture();
+  gateway.passport.claimed = true;
+  gateway.edge = {
+    measured: { heartbeat_ttl_secs: 300, market: { fee_bps: 50, currency: 'eur' } },
+    defaults: {
+      heartbeat_ttl_secs: 120,
+      reconcile_interval_secs: 15,
+      market: {
+        fee_bps: 400,
+        coin_fee_limit_bps: 1000,
+        offline_refund_after_secs: 86400,
+        currency: 'eur',
+        return_url: 'https://example.test/market',
+        direct_pay: false,
+      },
+    },
+  };
+  const { page, context, writes, errors } = await openEdge({ gateway });
+  const section = page.getByTestId('edge-settings');
+  await section.waitFor();
+  assert.match(await section.innerText(), /Edge settings/);
+  assert.match(await section.innerText(), /Image default/);
+  assert.match(await section.innerText(), /Image default: 120/);
+  assert.match(await section.innerText(), /Image default: 400/);
+
+  const heartbeat = section.getByLabel('Drop a silent box after (seconds)');
+  const reconcile = section.getByLabel('Re-check routes every (seconds)');
+  const fee = section.getByLabel('Market fee (basis points)');
+  const currency = section.getByLabel('Currency (three lower-case letters)');
+  const coinFeeLimit = section.getByLabel('Coin fee limit (basis points)');
+  const offlineRefund = section.getByLabel('Refund an offline buyer after (seconds)');
+  const returnUrl = section.getByLabel('Return address after checkout (https://…)');
+  const directPay = section.getByLabel('Pay sellers directly');
+
+  assert.equal(await heartbeat.inputValue(), '300');
+  assert.equal(await reconcile.inputValue(), '');
+  assert.equal(await fee.inputValue(), '50');
+  assert.equal(await currency.inputValue(), 'eur');
+  assert.equal(await coinFeeLimit.inputValue(), '');
+  assert.equal(await offlineRefund.inputValue(), '');
+  assert.equal(await returnUrl.inputValue(), '');
+  assert.equal(await directPay.inputValue(), '');
+
+  await heartbeat.fill('600');
+  await reconcile.fill('30');
+  await fee.fill('100');
+  await currency.fill('usd');
+  await coinFeeLimit.fill('2500');
+  await offlineRefund.fill('7200');
+  await returnUrl.fill('https://shop.example/m');
+  await directPay.selectOption('true');
+  await section.getByRole('button', { name: 'Draft the settings' }).click();
+  const draft = page.getByTestId('edge-settings-draft');
+  await draft.waitFor();
+
+  const sent = writes.filter((w) => w.method === 'POST' && w.path === '/manage/api/gateway/settings/draft').at(-1);
+  assert.ok(sent !== undefined, JSON.stringify(writes));
+  assert.deepEqual(sent.body, {
+    edge: {
+      heartbeat_ttl_secs: 600,
+      reconcile_interval_secs: 30,
+      market: {
+        fee_bps: 100,
+        coin_fee_limit_bps: 2500,
+        offline_refund_after_secs: 7200,
+        currency: 'usd',
+        return_url: 'https://shop.example/m',
+        direct_pay: true,
+      },
+    },
+  });
+  const text = await draft.locator('textarea').inputValue();
+  const file = JSON.parse(text) as { edge?: { heartbeat_ttl_secs?: number } };
+  assert.equal(file.edge?.heartbeat_ttl_secs, 600);
+  assert.match(await draft.innerText(), /sign it on your own computer/);
+  assert.match(await draft.innerText(), /gpg --detach-sign --armor settings.json/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('edge settings ask for a claimed gateway first', async () => {
+  const gateway = gatewayFixture();
+  gateway.edge = { measured: {}, defaults: {} };
+  const { page, context, errors } = await openEdge({ gateway });
+  const section = page.getByTestId('edge-settings');
+  await section.waitFor();
+  assert.match(await section.innerText(), /Claim this gateway first/);
+  assert.equal(await section.getByRole('button', { name: 'Draft the settings' }).count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -64,6 +64,47 @@ Eine Box sagt bei jedem Heartbeat, ob ihr Besitzer es erlaubt, also zeigt
 sich eine Änderung auf der Box hier innerhalb eines Heartbeats. Eine Box,
 die keine Heartbeats mehr schickt, fällt aus der Liste.
 
+## Edge-Einstellungen
+
+Auf einem [Edge-Gateway-Rechner](edge-federation.md) hält
+**Edge-Einstellungen** die eigenen Entscheidungen der Edge. Solange das Gateway
+nicht in Besitz genommen ist, nimm es zuerst mit einer vom Besitzer
+signierten Einstellungsdatei in Besitz.
+
+Jedes Feld darf leer bleiben; ein leeres Feld behält den Wert des
+veröffentlichten Images. Felder, die in den aktuellen vom Besitzer
+signierten Einstellungen schon stehen, sind ausgefüllt, und jedes Feld zeigt
+die Vorgabe aus dem Image.
+
+- **Stille Box nach (Sekunden) entfernen**: wie lange eine Box schweigen
+  darf, bevor ihre Routen verschwinden.
+- **Routen alle (Sekunden) neu prüfen**: wie oft die Edge ihre Routen neu
+  prüft.
+- **Markt**: wo das veröffentlichte Image den Markt betreibt. Marktgebühr in
+  Basispunkten, Obergrenze für Minzen-Gebühren, Offline-Käufer nach Sekunden
+  erstatten, Währung, Rückkehradresse nach Checkout und Verkäufer direkt
+  bezahlen. Verkäufer direkt bezahlen kann die Image-Vorgabe behalten oder
+  einschalten/ausschalten.
+
+**Entwurf erstellen** liefert eine vollständige `settings.json`. Passport
+und Gebühren bleiben unverändert; nur die Edge-Einstellungen werden ersetzt.
+Speichere die Datei und signiere sie auf deinem eigenen Rechner mit deinem
+aktuellen Besitzer-OpenPGP-Schlüssel als abgetrennte Signatur (zum Beispiel
+`gpg --detach-sign --armor settings.json`, daraus entsteht
+`settings.json.asc`); wähle dann oben **Einstellungen ändern**, gib
+`settings.json` und `settings.json.asc` an und speichere. Wer die Einstellungen
+eines nicht in Besitz genommenen Gateways signiert, wird damit sein
+Besitzer; spätere Änderungen brauchen eine Signatur vom selben Besitzer.
+
+An der laufenden Edge ändert sich nichts. Eine Änderung ist eine neue,
+vom Besitzer signierte Einstellungsdatei und ein Neustart, keine Änderung
+an Ort und Stelle: die Edge schreibt die Datei, startet neu und misst sie in
+PCR 15. Das veröffentlichte Image selbst bleibt unverändert; Felder, die
+nicht gesetzt sind, behalten die Werte des Images. Nix-Image-Werte wie
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` und
+`losos.edgeGateway.market.feeBps` sind Vorgaben, die diese Seite überschreiben
+kann.
+
 ## Statistik
 
 Die Karte **Statistik** über der Liste zählt die Anfragen, die der Traefik

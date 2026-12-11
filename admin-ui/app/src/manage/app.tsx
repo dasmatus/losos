@@ -49,6 +49,7 @@ import {
   RowText,
   StackRow,
 } from "@/screens/settings/rows";
+import { AiPane } from "@/screens/settings/pane-ai";
 import { SiteSettings } from "@/screens/settings/site-settings";
 import { useStatistics } from "@/statistics/use-statistics";
 import { StatisticsView } from "@/statistics/view";
@@ -445,6 +446,7 @@ function BoxParts() {
         <>
           <SiteSettings form={form} app="cloud" title="LosOS Cloud" />
           <SiteSettings form={form} app="git" title="LosOS Git" />
+          <AiPane form={form} />
         </>
       )}
 

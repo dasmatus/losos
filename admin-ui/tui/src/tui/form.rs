@@ -7,6 +7,8 @@
 //! Apply, and Apply asks before it starts a rebuild. The shell polls
 //! `/api/status` while one runs.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -297,10 +299,27 @@ pub struct Form {
     pub draft: Option<Settings>,
     /// GET /api/options, or `{available: false}` when the box has none.
     pub options: Option<Value>,
+    /// The other `losos.*` lines, as the web UI's `form.extra`: a live
+    /// draft Apply writes, not a reread of the option document.
+    pub extra: Vec<(String, String)>,
+    pub saved_extra: Vec<(String, String)>,
     pub load_error: Option<String>,
     pub rebuild: Option<Rebuild>,
     /// The rebuild job being watched.
     pub job: Option<String>,
+}
+
+fn extra_changes(saved: &[(String, String)], extra: &[(String, String)]) -> usize {
+    let a: BTreeMap<&str, &str> = saved
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    let b: BTreeMap<&str, &str> = extra
+        .iter()
+        .map(|(n, v)| (n.as_str(), v.as_str()))
+        .collect();
+    let keys: BTreeSet<&str> = a.keys().chain(b.keys()).copied().collect();
+    keys.iter().filter(|k| a.get(*k) != b.get(*k)).count()
 }
 
 impl Form {
@@ -309,16 +328,48 @@ impl Form {
     }
 
     pub fn loaded(&mut self, settings: Settings, options: Value) {
+        let extra = extras_of(&options);
         self.saved = Some(settings.clone());
         self.draft = Some(settings);
         self.options = Some(options);
+        self.saved_extra = extra.clone();
+        self.extra = extra;
         self.load_error = None;
     }
 
     pub fn change_count(&self) -> usize {
-        match (&self.saved, &self.draft) {
+        let owned = match (&self.saved, &self.draft) {
             (Some(s), Some(d)) => SettingKey::ALL.iter().filter(|k| s.differs(d, **k)).count(),
             _ => 0,
+        };
+        owned + extra_changes(&self.saved_extra, &self.extra)
+    }
+
+    /// Whether `name` is on in the extra draft, else the option's default.
+    pub fn extra_on(&self, name: &str) -> bool {
+        self.extra
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.trim() == "true")
+            .unwrap_or_else(|| self.extra_default(name))
+    }
+
+    pub fn extra_default(&self, name: &str) -> bool {
+        self.options
+            .as_ref()
+            .and_then(|o| o["options"].as_array())
+            .and_then(|list| list.iter().find(|o| o["name"] == name))
+            .and_then(|o| o["default"].as_bool())
+            .unwrap_or(false)
+    }
+
+    pub fn set_extra_bool(&mut self, name: &str, on: bool) {
+        let default = self.extra_default(name);
+        self.extra.retain(|(n, _)| n != name);
+        if on != default {
+            self.extra
+                .push((name.to_string(), if on { "true" } else { "false" }.into()));
+            self.extra.sort_by(|a, b| a.0.cmp(&b.0));
         }
     }
 
@@ -342,13 +393,13 @@ impl Form {
 
     pub fn discard(&mut self) {
         self.draft = self.saved.clone();
+        self.extra = self.saved_extra.clone();
     }
 
     /// The body for POST /api/apply.
     pub fn apply_body(&self) -> Option<String> {
         let draft = self.draft.as_ref().filter(|_| self.valid())?;
-        let extra = self.options.as_ref().map(extras_of).unwrap_or_default();
-        Some(build_overrides_nix(draft, &extra))
+        Some(build_overrides_nix(draft, &self.extra))
     }
 
     /// The installer fixed this box to keyfile unlock: no TPM.
@@ -430,5 +481,35 @@ mod tests {
         assert!(form.apply_body().is_none());
         form.discard();
         assert!(!form.dirty());
+    }
+
+    #[test]
+    fn extra_bools_join_the_draft_and_leave_when_they_match_the_default() {
+        let mut form = Form::default();
+        form.loaded(
+            sample(),
+            serde_json::json!({
+                "available": true,
+                "options": [{
+                    "name": "ai.disable",
+                    "editor": { "kind": "bool" },
+                    "default": true,
+                    "current": true,
+                    "set": null
+                }],
+                "stray": []
+            }),
+        );
+        assert!(!form.dirty());
+        assert!(form.extra_on("ai.disable"));
+        form.set_extra_bool("ai.disable", false);
+        assert_eq!(form.change_count(), 1);
+        assert!(form
+            .apply_body()
+            .unwrap()
+            .contains("losos.ai.disable = false;"));
+        form.set_extra_bool("ai.disable", true);
+        assert!(!form.dirty());
+        assert!(!form.apply_body().unwrap().contains("ai.disable"));
     }
 }

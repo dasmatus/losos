@@ -26,7 +26,7 @@ let
   inherit (cfg) model;
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && !config.losos.ai.disable) {
     systemd.services.lososd = {
       # The model lives in the box's Ollama when `tag.url` is its default.
       wants = [ "ollama.service" ];

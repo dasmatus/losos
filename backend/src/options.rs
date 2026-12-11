@@ -193,6 +193,13 @@ const ALIASES: &[(&str, &str)] = &[
     ("forgejo.site.defaultPrivate", "git.site.defaultPrivate"),
     ("forgejo.site.pushCreate", "git.site.pushCreate"),
     ("tag.unslothUrl", "tag.url"),
+    ("ai.assistant.enable", "assistant.enable"),
+    ("ai.builder.enable", "builder.enable"),
+    ("ai.tag.enable", "tag.enable"),
+    ("ai.lend.enable", "inference.lend.enable"),
+    ("ai.callsAgent.enable", "calls.agent.enable"),
+    ("ai.faces.enable", "cloud.photos.faces"),
+    ("ai.skypilot.enable", "edgeGateway.skypilot.enable"),
 ];
 
 fn canonical(key: &str) -> &str {

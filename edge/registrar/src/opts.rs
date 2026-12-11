@@ -495,6 +495,12 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
     let rest = &args[1..];
     // Convert slice to Vec<String> for the helper closures.
     let rest: Vec<String> = rest.to_vec();
+    // The owner's measured edge settings replace the image's flags.
+    let rest = if mode == "serve" {
+        crate::edge_settings::for_serve(rest)
+    } else {
+        rest
+    };
     match mode.as_str() {
         "serve" => {
             let range =

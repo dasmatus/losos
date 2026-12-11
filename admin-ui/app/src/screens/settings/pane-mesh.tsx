@@ -305,12 +305,27 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
   let detail: React.ReactNode;
   let value: React.ReactNode = null;
   let tone: string | undefined;
+  let mark: string = state.kind === "known" ? "none" : state.kind;
+  let caption: "panes.mesh.edge.caption" | "panes.mesh.edge.edgelessCaption" =
+    "panes.mesh.edge.caption";
   if (state.kind === "loading") {
     title = t("panes.mesh.edge.looking");
     value = <Spinner size={16} />;
   } else if (state.kind === "failed") {
     title = t("panes.mesh.edge.unknown");
     detail = state.message;
+  } else if (state.edge.edgeless) {
+    /* Built with no edge (losos.edgeless): it is not looking, so "no edge
+     * proxy found" would be a lie. The same sentence the daemon's 409 uses. */
+    title = t("panes.mesh.edge.edgeless");
+    detail = (
+      <>
+        {t("panes.mesh.edge.edgelessDetail")} <HelpLink entry="edgeless" />
+      </>
+    );
+    value = t("panes.mesh.edge.edgelessValue");
+    mark = "edgeless";
+    caption = "panes.mesh.edge.edgelessCaption";
   } else {
     title = t("panes.mesh.edge.none");
     const tried = state.edge.configuredUrl;
@@ -335,12 +350,12 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
       <GroupTitle>{t("panes.mesh.edge.title")}</GroupTitle>
       <Group>
         {pausedAt !== null && <PausedRow at={pausedAt} reachable={false} />}
-        <Row last data-edge={state.kind === "known" ? "none" : state.kind}>
+        <Row last data-edge={mark}>
           <RowText title={title} detail={detail} />
           <RowValue className={tone}>{value}</RowValue>
         </Row>
       </Group>
-      <GroupCaption>{t("panes.mesh.edge.caption")}</GroupCaption>
+      <GroupCaption>{t(caption)}</GroupCaption>
     </PaneSection>
   );
 }
@@ -432,7 +447,10 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
   const edge = view.edge;
   const on = form.draft?.sharingLocally ?? false;
   const saved = form.saved;
-  const refused = edge !== null && edge.localGateway === false && !(saved?.sharingLocally ?? false);
+  const refused =
+    edge !== null &&
+    (edge.edgeless === true || edge.localGateway === false) &&
+    !(saved?.sharingLocally ?? false);
   const gateways = (edge?.edges ?? [])
     .filter((e) => e.tier === "secondary")
     .map((e) => e.member ?? e.name);
@@ -463,7 +481,11 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
         <SwitchRow
           id={id}
           title={t("panes.mesh.local.switch")}
-          description={refused && !form.locked ? t("panes.mesh.local.needed") : undefined}
+          description={
+            refused && !form.locked
+              ? t(edge?.edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.local.needed")
+              : undefined
+          }
           checked={on}
           disabled={form.locked || !form.ready || refused}
           onCheckedChange={(next) => form.set("sharingLocally", next)}
@@ -549,6 +571,7 @@ export function ManageGroup({ view, locked }: { view: EdgeView; locked: boolean 
 export function MeshPane({ form }: { form: SettingsForm }) {
   const t = useT();
   const edge = useEdge();
+  const edgeless = edge.edge?.edgeless === true;
   const joinId = React.useId();
   const shareId = React.useId();
   const startId = React.useId();
@@ -562,9 +585,10 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const end = draft?.computeWindowEnd ?? "";
 
   const disabled = form.locked || !form.ready;
-  /* No edge in reach and not joined yet: the daemon would refuse the join,
-   * so the switch is greyed and says why. Already joined (as saved) stays
-   * live, so the owner can leave the mesh while the edge is away. */
+  /* No edge in reach (or the box was built without one) and not joined yet:
+   * the daemon would refuse the join, so the switch is greyed and says why.
+   * Already joined (as saved) stays live, so the owner can leave the mesh
+   * while the edge is away. */
   const joinRefused = edge.blocked && !(form.saved?.clusterEnable ?? false);
   /* The two things modules/cluster.nix asserts before a box may join, read
    * off the draft so that turning the proxy on or renaming the box in
@@ -589,9 +613,9 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   return (
     <>
       <EdgeGroup view={edge} />
-      <ClusterGroup view={edge} locked={form.locked} />
+      {!edgeless && <ClusterGroup view={edge} locked={form.locked} />}
       <LocalShareGroup view={edge} form={form} />
-      <ManageGroup view={edge} locked={form.locked} />
+      {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
 
       <PaneSection>
         <GroupTitle>{t("panes.mesh.otherBoxes")}</GroupTitle>
@@ -600,7 +624,11 @@ export function MeshPane({ form }: { form: SettingsForm }) {
             id={joinId}
             title={t("panes.mesh.join")}
             description={
-              disabled ? undefined : joinRefused ? t("panes.mesh.edge.needed") : (needs ?? undefined)
+              disabled
+                ? undefined
+                : joinRefused
+                  ? t(edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.edge.needed")
+                  : (needs ?? undefined)
             }
             checked={joined}
             disabled={joinDisabled}

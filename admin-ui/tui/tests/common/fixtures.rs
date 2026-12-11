@@ -124,6 +124,132 @@ pub fn options() -> Value {
           "set": "14"
         },
         {
+          "name": "ai.disable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Turn off every AI feature on this box.",
+          "default": true,
+          "defaultText": "true",
+          "current": true,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.office.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Ask AI in LosOS Office.",
+          "default": true,
+          "defaultText": "true",
+          "current": true,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "assistant.enable",
+          "group": "assistant",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Ask AI in the other apps. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "builder.enable",
+          "group": "builder",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Build with AI. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "tag.enable",
+          "group": "tag",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "LosOS Tag. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.review.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "LosOS Reviewer. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.issues.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Issue breakdown. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "calls.agent.enable",
+          "group": "calls",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Voice agent in calls. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "cloud.photos.faces",
+          "group": "cloud",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Face grouping in photos. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
           "name": "updates.extraSubstituters",
           "group": "updates",
           "editor": {
@@ -237,6 +363,31 @@ pub fn edge() -> Value {
       "lanSearched": true,
       "configuredUrl": "https://register.losos.dasmat.us",
       "checkedAt": 1791960000
+    })
+}
+
+/// GET /api/edge when the search found nothing (not edgeless).
+pub fn edge_none() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": true,
+      "configuredUrl": null,
+      "checkedAt": 1791960000
+    })
+}
+
+/// GET /api/edge on a box built with `losos.edgeless`.
+pub fn edge_edgeless() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": false,
+      "configuredUrl": null,
+      "checkedAt": 1791960000,
+      "edgeless": true
     })
 }
 
@@ -423,6 +574,46 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
             json!({ "chart": search()["results"][0]["chart"], "release": "immich", "valuesYaml": "", "values": {}, "schema": null }),
         ),
         ("GET", "/api/edge") => (200, edge()),
+        _ => box_route_rest(method, path, body),
+    }
+}
+
+/// The box's routes, with GET /api/edge as a search that found nothing.
+pub fn box_route_no_edge(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_none());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+/// The box's routes, with GET /api/edge as an edgeless box answers it.
+/// Cluster join and the tunnel stay off: modules/edgeless.nix holds them.
+pub fn box_route_edgeless(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_edgeless());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    match (method, p) {
         ("GET", "/api/config") => (200, config()),
         ("GET", "/api/backup") => (200, backup()),
         ("POST", "/api/apply") => match body.as_str() {

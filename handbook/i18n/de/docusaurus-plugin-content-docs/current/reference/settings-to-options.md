@@ -43,6 +43,15 @@ Optionen vollständig.
 | Sicherheit | Gehärteter Speicherallokator | `losos.hardening.malloc`                          | aus                     |
 | Sicherheit | Kein SMT                   | `losos.hardening.nosmt`                             | aus                     |
 | Sicherheit | USBGuard                   | `losos.hardening.usbguard`                          | aus                     |
+| KI         | Alle KI ausschalten         | `losos.ai.disable`                                  | an                      |
+| KI         | KI fragen in LosOS Office   | `losos.ai.office.enable`                            | an                      |
+| KI         | KI fragen in den anderen Apps | `losos.assistant.enable`                          | aus, experimentell      |
+| KI         | Mit KI bauen                | `losos.builder.enable`                              | aus, experimentell      |
+| KI         | LosOS Tag                   | `losos.tag.enable`                                  | aus, experimentell      |
+| KI         | LosOS Reviewer              | `losos.ai.review.enable`                            | aus, experimentell      |
+| KI         | Issue-Aufteilung            | `losos.ai.issues.enable`                            | aus, experimentell      |
+| KI         | Sprachagent in Anrufen      | `losos.calls.agent.enable`                          | aus, experimentell      |
+| KI         | Gesichter in Fotos gruppieren | `losos.cloud.photos.faces`                        | aus, experimentell      |
 
 ## Nicht in den Bereichen \{#not-on-the-panes}
 

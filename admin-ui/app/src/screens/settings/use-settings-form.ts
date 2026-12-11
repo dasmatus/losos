@@ -586,7 +586,11 @@ export function useSettingsForm(): SettingsForm {
       (current.sharingLocally && !(before?.sharingLocally ?? false)) ||
       (current.clusterEnable && !(before?.clusterEnable ?? false));
     void runRebuild(() => postApply(body), "settings.form.applyingYours", (error) =>
-      turnsOnMesh && error instanceof ApiError && error.status === 409 ? "sharing-refused" : "apply-fails",
+      error instanceof ApiError && error.status === 409 && error.edgeless
+        ? "edgeless"
+        : turnsOnMesh && error instanceof ApiError && error.status === 409
+          ? "sharing-refused"
+          : "apply-fails",
     );
   }, [runRebuild]);
 

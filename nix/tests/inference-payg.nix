@@ -203,6 +203,7 @@ let
       ];
       losos = {
         hostName = name;
+        ai.disable = false;
         edgeGateway = {
           tunnel.enable = true;
           tunnelEndpoint = "edge:2333";
