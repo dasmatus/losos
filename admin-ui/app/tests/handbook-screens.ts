@@ -87,6 +87,16 @@ const EDGE_NONE = {
   configuredUrl: "https://losos-edge.dasmat.us",
   checkedAt: 1760000000,
 };
+/** A box built with losos.edgeless: it looks for no edge, so no host is named. */
+const EDGE_EDGELESS = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  edgeless: true,
+};
 const EDGE_OFFICIAL = {
   ...EDGE_NONE,
   reachable: true,
@@ -2269,6 +2279,22 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "mesh-none", path: "/mesh", crop: "fit", langs: true },
+  { name: "mesh-none-dark", path: "/mesh", theme: "dark", crop: "fit", langs: true },
+  {
+    name: "mesh-edgeless",
+    path: "/mesh",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-edgeless-dark",
+    path: "/mesh",
+    theme: "dark",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
   {
     name: "mesh-official",
     path: "/mesh",

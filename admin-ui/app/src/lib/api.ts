@@ -116,6 +116,9 @@ export class ApiError extends Error {
   /** The box refused a market action because no edge in reach is one LosOS
    *  runs: a 409 with `officialEdgeRequired: true`. */
   readonly officialEdgeRequired: boolean;
+  /** The box refused a setting only an edge can serve because it was built
+   *  edgeless: a 409 whose body carries `edgeless: true`. */
+  readonly edgeless: boolean;
   /** A word for the refusal, where the route gives one (`code` in the
    *  body), so the page can say it in the reader's language. */
   readonly code: string | null;
@@ -126,14 +129,21 @@ export class ApiError extends Error {
     {
       edgeRequired = false,
       officialEdgeRequired = false,
+      edgeless = false,
       code = null,
-    }: { edgeRequired?: boolean; officialEdgeRequired?: boolean; code?: string | null } = {},
+    }: {
+      edgeRequired?: boolean;
+      officialEdgeRequired?: boolean;
+      edgeless?: boolean;
+      code?: string | null;
+    } = {},
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.edgeRequired = edgeRequired;
     this.officialEdgeRequired = officialEdgeRequired;
+    this.edgeless = edgeless;
     this.code = code;
   }
 
@@ -636,6 +646,7 @@ interface ErrorBody {
   message: string;
   edgeRequired: boolean;
   officialEdgeRequired: boolean;
+  edgeless: boolean;
   code: string | null;
 }
 
@@ -645,11 +656,13 @@ async function errorBody(response: Response): Promise<ErrorBody> {
       error?: unknown;
       edgeRequired?: unknown;
       officialEdgeRequired?: unknown;
+      edgeless?: unknown;
       code?: unknown;
     };
     const flags = {
       edgeRequired: body.edgeRequired === true,
       officialEdgeRequired: body.officialEdgeRequired === true,
+      edgeless: body.edgeless === true,
       code: typeof body.code === "string" ? body.code : null,
     };
     if (typeof body.error === "string" && body.error.length > 0) {
@@ -659,7 +672,13 @@ async function errorBody(response: Response): Promise<ErrorBody> {
   } catch {
     /* lososd restarting mid-rebuild answers through nginx, not as JSON */
   }
-  return { message: `HTTP ${response.status}`, edgeRequired: false, officialEdgeRequired: false, code: null };
+  return {
+    message: `HTTP ${response.status}`,
+    edgeRequired: false,
+    officialEdgeRequired: false,
+    edgeless: false,
+    code: null,
+  };
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────
@@ -879,6 +898,9 @@ export interface EdgeResponse {
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
   publicTls?: PublicTls;
+  /** True on a box built with `losos.edgeless`: it looks for no edge, and
+   *  settings only an edge can serve stay off. Missing from an older lososd. */
+  edgeless?: boolean;
 }
 
 /** What a look at one public name from outside found: this box's own
