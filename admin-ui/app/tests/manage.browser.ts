@@ -12,7 +12,7 @@
  * pasted statement signature and a whole uploaded file as well; and the page
  * logs no Content-Security-Policy violation under the edge's own policy beyond
  * what the admin page itself logs. On the
- * box, the switch sends POST /api/edge/manage, for a checked gateway on the
+ * box, the switch sends POST /api/edge/manage, for a checked edge gateway on the
  * LAN as for any other edge there.
  *
  * Same arrangement as the other files: the real dist/ bundle under the real
@@ -204,7 +204,7 @@ console.log('admin-ui edge manage page checks');
 
 await check('the page asks for the key and says what is wrong with a bad one', async () => {
   const { page, context, errors } = await openEdge({ signedIn: false });
-  await page.getByRole('heading', { name: 'Manage the boxes behind this edge', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Manage the boxes behind this edge gateway', level: 1 }).waitFor();
   const field = page.getByLabel('Manage key');
   await field.fill('not-a-key');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -215,6 +215,8 @@ await check('the page asks for the key and says what is wrong with a bad one', a
   await field.fill(KEY);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Boxes', level: 1 }).waitFor();
+  await page.getByRole('navigation', { name: 'LosOS edge gateway' }).waitFor();
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign out' }).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -228,7 +230,7 @@ await check('only a box whose owner switched management on can be opened', async
   const reception = page.getByTestId('box-reception');
   assert.match(await reception.innerText(), /Not switched on/);
   assert.match(await reception.innerText(), /5 minutes ago/);
-  assert.match(await reception.innerText(), /has not let this edge manage it/);
+  assert.match(await reception.innerText(), /has not let this edge gateway manage it/);
   assert.equal(await reception.getByRole('link').count(), 0);
   assert.ok(calls.every((c) => c.auth === `Bearer ${KEY}`), JSON.stringify(calls));
   await office.getByRole('link', { name: 'Manage' }).click();
@@ -292,7 +294,7 @@ await check('the gateway is set up from the page: its owner, its hub and the box
   await page.getByLabel('Settings file').fill('{"version":1}');
   await page.getByLabel('Signature').fill('not a signature');
   await section.getByRole('button', { name: 'Save' }).click();
-  await section.getByRole('alert').filter({ hasText: "not from this gateway's owner" }).waitFor();
+  await section.getByRole('alert').filter({ hasText: "not from this edge gateway's owner" }).waitFor();
   await page.getByLabel('Signature').fill('-----BEGIN PGP SIGNATURE-----\nabc\n-----END PGP SIGNATURE-----');
   await section.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Settings accepted', { exact: true }).last().waitFor();
@@ -512,12 +514,12 @@ await check("the owner's switch lets the company edge in use manage the box, and
   await page.getByText(/can change LosOS Cloud, LosOS Git and the apps here/).waitFor();
   assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), true);
   await toggle(page, name);
-  await page.getByText('No edge manages this box now', { exact: true }).first().waitFor();
+  await page.getByText('No edge gateway manages this box now', { exact: true }).first().waitFor();
   assert.deepEqual(posts, [{ enabled: true }, { enabled: false }]);
   await context.close();
 });
 
-await check('a checked gateway on the LAN may manage the box like any other edge there', async () => {
+await check('a checked edge gateway on the LAN may manage the box like any other edge there', async () => {
   const { page, context, posts } = await openBox({ official: true });
   const name = 'Let Office edge manage this box';
   await page.getByRole('switch', { name, exact: true }).waitFor();
@@ -531,7 +533,7 @@ await check('a checked gateway on the LAN may manage the box like any other edge
 await check('an edge outside the box\'s own network is never offered the switch', async () => {
   const { page, context, posts } = await openBox({ outside: true });
   await page.getByText(/is not on its own network, so it may not manage the box/).waitFor();
-  const sw = page.getByRole('switch', { name: 'Let the company edge manage this box', exact: true });
+  const sw = page.getByRole('switch', { name: 'Let the company edge gateway manage this box', exact: true });
   assert.equal(await sw.isDisabled(), true);
   assert.equal(await sw.isChecked(), false);
   assert.deepEqual(posts, []);

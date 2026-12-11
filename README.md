@@ -26,7 +26,7 @@ the handbook's last chapter.
 | **Mesh compute** | Optional. Spare CPU for the mesh inside a time window, only when idle    |
 | **LosOS Git**    | The box's own Git server at `<host>.local/git/`                          |
 | **Admin UI**     | Settings page at `<host>.local` (or the IP on the box's screen), LAN only |
-| **Master proxy** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
+| **Edge gateway** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
 
 ## Install
 

@@ -20,7 +20,7 @@ Negotiation. Any `FAIL` names what is closed.
 
 ## 2. Let a test box in
 
-The edge registers only boxes in `losos.edge.tenants`. Add one to the edge's
+The edge registers only boxes in `losos.edgeGateway.tenants`. Add one to the edge's
 configuration (an id, a hostname under the zone, a token file) and deploy it.
 That is a change to the live edge, so it is the operator's to make. On the
 box, `losos.edgeGateway.registrarUrl` is unset by default (the box finds an

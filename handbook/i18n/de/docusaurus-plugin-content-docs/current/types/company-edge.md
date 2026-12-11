@@ -1,9 +1,9 @@
 ---
-title: Eine Firma mit eigener Edge
+title: Eine Firma mit eigenem Edge-Gateway
 sidebar_position: 3
 ---
 
-# Eine Firma mit eigener Edge
+# Eine Firma mit eigenem Edge-Gateway
 
 Eine Firma betreibt mehrere Boxen in einem Netz und einen eigenen
 Edge-Server, entweder in diesem Netz oder auf einem gemieteten Server. Alles
@@ -30,12 +30,12 @@ von selbst.
 ## Was anders ist \{#what-is-different}
 
 - **Kein Markt, außer bei einem geprüften Gateway.** Die Edge einer Firma
-  zeigt meist keinen Gateway-Pass, deshalb behandelt jede Box sie als
+  zeigt meist keinen Edge-Gateway-Pass, deshalb behandelt jede Box sie als
   inoffiziell; [Offiziell oder nicht](official-edge#official-or-not) erklärt
   die Prüfung. Ihre Zeile im Bereich Mesh trägt das Warnzeichen, und der
-  Bereich Markt sagt: „Der Edge-Proxy, den diese Box gefunden hat, hat die
-  Gateway-Prüfung nicht bestanden. Speicher darüber zu teilen funktioniert;
-  Handel braucht ein erreichbares geprüftes LosOS-Gateway.“ Die eigenen
+  Bereich Markt sagt: „Der Edge-Gateway, den diese Box gefunden hat, hat die
+  Edge-Gateway-Prüfung nicht bestanden. Speicher darüber zu teilen funktioniert;
+  Handel braucht ein erreichbares geprüftes LosOS-Edge-Gateway.“ Die eigenen
   Boxen der Firma teilen Speicher und Rechenleistung untereinander
   kostenlos, und genau darum geht es. Eine Firma, die den Markt über ihre
   eigene Edge will, betreibt darauf das veröffentlichte Gateway-Image auf
@@ -56,7 +56,7 @@ Die Edge ist ein NixOS-Modul, das mit LosOS ausgeliefert wird,
 konfiguriert wird, mit einer kurzen Nix-Datei. Sie nennt die öffentliche
 Domain, die Boxen, die sich verbinden dürfen, ob die Control Plane des Mesh
 laufen soll und ob sich die Edge im LAN ankündigen soll. Die Anleitung für
-Betreiber steht in [Master-Proxy](/in-depth/master-proxy.md) und
+Betreiber steht in [Edge-Gateway](/in-depth/master-proxy.md) und
 [Mesh](/in-depth/mesh.md). Das Repository enthält unter `nix/demo/edge-lan/`
 außerdem eine Vorführung genau dieser Einrichtung: zwei Boxen und eine Edge
 in einem virtuellen Netz. `run.ts` startet sie, und `CHECKLIST.md` gibt die
@@ -67,10 +67,10 @@ Reihenfolge vor, die sie durchläuft.
 Kurz gesagt:
 
 1. Installiere NixOS auf dem Edge-Server und importiere das Modul.
-2. Setze `losos.edge.publicDomain`, trage jede Box mit einer Token-Datei
-   unter `losos.edge.tenants` ein und schalte für das Mesh
-   `losos.edge.cluster.enable` ein.
-3. Für eine Edge im eigenen Netz der Firma setzt du `losos.edge.lan.advertise`
+2. Setze `losos.edgeGateway.publicDomain`, trage jede Box mit einer Token-Datei
+   unter `losos.edgeGateway.tenants` ein und schalte für das Mesh
+   `losos.edgeGateway.cluster.enable` ein.
+3. Für eine Edge im eigenen Netz der Firma setzt du `losos.edgeGateway.lan.advertise`
    auf `true`. Die Edge kündigt sich dann per mDNS an, standardmäßig als
    `http://<edge>.local:8443`, und öffnet ihre API für das LAN. Jede Box in
    diesem Netz findet sie ohne Konfiguration.
@@ -80,7 +80,7 @@ Kurz gesagt:
    bei der Edge an, und jede Box startet mit demselben Namen, den die Edge
    nur einmal annimmt. Steht die Edge *nicht* im selben Netz, trag zuerst
    ihre Adresse unter Einstellungen → Erweitert in
-   `losos.proxy.registrarUrl` ein. mDNS-Ankündigungen gehen nicht über
+   `losos.edgeGateway.registrarUrl` ein. mDNS-Ankündigungen gehen nicht über
    Router hinweg.
 
 ## Die Boxen von der Edge aus verwalten \{#managing-the-boxes-from-the-edge}
@@ -89,7 +89,7 @@ Wer die Edge der Firma betreut, kann LosOS Cloud, LosOS Git und die Apps
 ihrer Boxen auf einer Seite der Edge ändern. Ob diese Edge das darf,
 entscheidet der Besitzer jeder Box.
 
-1. Öffnen Sie auf der Box Einstellungen, dann Mesh, und schalten Sie **Den
+1. Öffne auf der Box Einstellungen, dann Mesh, und schalte **Den
    Firmen-Edge diese Box verwalten lassen** ein. Kennt die Box den Namen der
    Edge, zeigt der Schalter ihn. Er ist aus, bis der Besitzer ihn
    einschaltet, und gehört zu der Edge, die die Box in dem Moment nutzt.
@@ -97,13 +97,13 @@ entscheidet der Besitzer jeder Box.
 
    ![Der Bereich Mesh mit eingeschaltetem Schalter, der die Firmen-Edge die Box verwalten lässt.](@site/docs/img/mesh-manage-de.png)
 
-2. Setzen Sie auf der Edge `losos.edge.manage.enable` (ein Edge-Gateway-Rechner
+2. Setze auf der Edge `losos.edgeGateway.manage.enable` (ein Edge-Gateway-Rechner
    hat es an). Die Edge erzeugt beim ersten Start einen Verwaltungsschlüssel
    und legt ihn in `/var/lib/losos-registrar/manage-key` ab. Ein
    Edge-Gateway-Rechner zeigt ihn mit der Adresse der Seite auf seinem
    Bildschirm.
-3. Öffnen Sie `/manage/` unter der Adresse der Edge, zum Beispiel
-   `http://<edge>.local:8443/manage/`, und melden Sie sich mit dem Schlüssel
+3. Öffne `/manage/` unter der Adresse der Edge, zum Beispiel
+   `http://<edge>.local:8443/manage/`, und melde dich mit dem Schlüssel
    an. Die Seite listet die Boxen, die die Edge weiterleitet, und öffnet die,
    deren Besitzer den Schalter eingeschaltet hat.
 4. Die Seite einer Box hat die Einstellungen von LosOS Cloud und LosOS Git
@@ -130,11 +130,11 @@ verbindet jeden Rechner einmal mit ihr, vom Rechner aus:
 
 ```sh
 losos-login-bridge fingerprint <box>.local
-losos-login-bridge join <box>.local <Fingerabdruck> <Ihr Name>
+losos-login-bridge join <box>.local <Fingerabdruck> <dein Name>
 ```
 
-Vergleichen Sie den Fingerabdruck vor dem Verbinden mit dem, den die Box auf
-ihren Einrichtungsseiten zeigt. Das Verbinden fragt nach Ihrem Passwort für
+Vergleiche den Fingerabdruck vor dem Verbinden mit dem, den die Box auf
+ihren Einrichtungsseiten zeigt. Das Verbinden fragt nach deinem Passwort für
 LosOS Login und klappt nur für jemanden in `losos-admins`. Außerdem muss die
 Box über die Edge der Firma im eigenen Netz gehen. Eine Box, die die
 LosOS-Edge direkt erreicht, wird abgelehnt.
@@ -145,10 +145,10 @@ und Administratorrechte mit der Box im Gleichschritt, und ein Laptop außerhalb
 des Büros meldet sich mit dem Passwort an, das die Box zuletzt angenommen
 hat. Der verbundene Rechner liest außerdem alle paar Minuten, solange er im
 Büronetz ist, die Liste der Leute von der Box und sperrt die Konten der
-Leute, die Sie hier entfernen oder deaktivieren. Er liest Namen,
+Leute, die du hier entfernst oder deaktivierst. Er liest Namen,
 E-Mail-Adressen, Gruppen und wer deaktiviert ist, nie ein Passwort.
 
-Einen Rechner nehmen Sie heraus, indem Sie ihn mit `DELETE
+Einen Rechner nimmst du heraus, indem du ihn mit `DELETE
 /api/devices/directory/<id>` von der Box entfernen; `GET
 /api/devices/directory` listet sie auf. Die Konten, die schon auf dem Rechner
 sind, bleiben und melden sich weiter offline an. Die Seite des Rechners
@@ -159,6 +159,6 @@ Dokumentation von LosOS Desktop.
 ## Für wen das ist \{#who-this-is-for}
 
 Für kleine Firmen, die die Einrichtung „eine Box pro Team, ein Pool für
-alle“ wollen, ohne dass etwas das Gebäude verlässt. Sie brauchen jemanden,
+alle“ wollen, ohne dass etwas das Gebäude verlässt. Du brauchst jemanden,
 der einen NixOS-Server betreiben kann. In dieser Form soll LosOS verkauft
 werden.

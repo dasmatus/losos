@@ -146,7 +146,7 @@ pub struct RoutesOpts {
 /// The `mesh_*` / `kube_*` fields are the `/cluster/join` half and are all
 /// optional. `modules/edge.nix` only appends their flags under
 /// `lib.optionals cfg.cluster.enable`, so an edge with
-/// `losos.edge.cluster.enable = false` parses exactly the arguments it always
+/// `losos.edgeGateway.cluster.enable = false` parses exactly the arguments it always
 /// did and the join route answers 503 — the master-proxy half is untouched by
 /// the mesh existing.
 #[derive(Debug, Clone)]
@@ -220,7 +220,7 @@ pub struct ServeOpts {
     /// The uplink to a hub (`crate::relay`). `None` and this edge relays
     /// nothing anywhere.
     pub uplink: Option<crate::relay::UplinkOpts>,
-    /// The secondary cluster this gateway may belong to
+    /// The secondary cluster this edge gateway may belong to
     /// (`crate::secondary`), from `--secondary-file`. `None` and the edge
     /// never syncs with a peer.
     pub secondary: Option<crate::secondary::SecondaryOpts>,
@@ -285,7 +285,7 @@ pub struct ManageOpts {
     /// The built admin UI, whose `manage/index.html` is the page. `None`
     /// serves only the JSON routes.
     pub ui_dir: Option<String>,
-    /// Traefik's Prometheus endpoint (`losos.edge.traefikMetricsPort`), read
+    /// Traefik's Prometheus endpoint (`losos.edgeGateway.traefikMetricsPort`), read
     /// every minute for the Statistics page (`crate::stats`). `None` leaves
     /// the page empty.
     pub traefik_metrics: Option<String>,

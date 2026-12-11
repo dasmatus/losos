@@ -591,7 +591,7 @@ fn edge_answers(url: &str) -> bool {
     }
 }
 
-/// The gateway checks' two requests over curl, with the probe's discipline:
+/// The edge gateway checks' two requests over curl, with the probe's discipline:
 /// no redirects, a deadline, and a size bound so a hostile edge cannot feed
 /// the parser a gigabyte. The attestation runs the TPM, so it gets longer.
 struct CurlWire;
@@ -748,7 +748,7 @@ fn fresh_nonce() -> String {
 }
 
 /// One complete scan: the LAN browse, the configured URL from
-/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the gateway checks
+/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the edge gateway checks
 /// for the ones that answered.
 fn scan_edge_now() -> crate::edge::EdgeStatus {
     let configured = std::env::var("LOSOS_EDGE_URL")
@@ -795,7 +795,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
 }
 
 /// Whether an official edge is held to its domain (`$LOSOS_EDGE_DOMAIN_CHECK`,
-/// set by modules/daemon.nix from `losos.proxy.gateways.domain.enable`).
+/// set by modules/daemon.nix from `losos.edgeGateway.trust.domain.enable`).
 /// On unless it says `0`.
 fn domain_check_on() -> bool {
     std::env::var("LOSOS_EDGE_DOMAIN_CHECK").map_or(true, |v| v.trim() != "0")
@@ -874,13 +874,13 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
 /// `$LOSOS_EDGE_PATH_FILE`), and start, restart or stop them on a change.
 ///
 /// Only when `LOSOS_EDGE_PATH_FILE` is set, which modules/daemon.nix does
-/// with the master proxy on: without it there are no units to drive. The
+/// with the edge gateway on: without it there are no units to drive. The
 /// decision is [`crate::edge::drive`], from what the previous scan left on
 /// disk; both files are on /run, so a boot starts clean and the units dial
 /// the configured edge until the first scan. `systemctl` is asked not to
 /// block: this runs on the scanner thread, and a unit that takes a while
 /// to stop must not delay the next scan.
-/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the master proxy
+/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the edge gateway
 /// on: the env file the tunnel units read the path from.
 /// The ban list (`crate::edge::Bans`) at `$LOSOS_EDGE_BANS_FILE`. Absent or
 /// unreadable is no bans: the file is the only thing that moves a box off an
@@ -922,7 +922,7 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
 
     let next = status.path.as_ref().map(|p| {
         // The pin lives with the edge it belongs to: the configured one at
-        // losos.proxy.tunnelPinFile, any other (a LAN gateway, or an
+        // losos.edgeGateway.tunnelPinFile, any other (a LAN gateway, or an
         // official peer the configured edge listed) under the pin dir by its
         // host, so a second edge never inherits the first's certificate.
         let pin = configured_pin.as_ref().map(|configured| {
@@ -1054,7 +1054,7 @@ fn ensure_proxy_token() {
 }
 
 /// Seconds without an edge before the box pauses sharing
-/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.proxy.pauseSharingAfter`; 0 is
+/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.edgeGateway.pauseSharingAfter`; 0 is
 /// never).
 fn sharing_pause_after() -> u64 {
     std::env::var("LOSOS_SHARING_PAUSE_AFTER_SECS")
@@ -1080,7 +1080,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             ensure_proxy_token();
             let pause_after = sharing_pause_after();
             let mut clock = crate::edge::OutageClock::default();
-            // Sharing as kindashared counts only the local gateways.
+            // Sharing as kindashared counts only the local edge gateways.
             let mut local_clock = crate::edge::OutageClock::default();
             loop {
                 let status = backend.scan_edge();
@@ -1107,10 +1107,10 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                 }) {
                     Ok(crate::edge::SharingStep::Pause) => tracing::warn!(
                         pause_after,
-                        "no local gateway answered for {pause_after} s: sharing with this network is paused until one does"
+                        "no local edge gateway answered for {pause_after} s: sharing with this network is paused until one does"
                     ),
                     Ok(crate::edge::SharingStep::Resume) => {
-                        tracing::info!("a local gateway answers again: sharing with this network is back on");
+                        tracing::info!("a local edge gateway answers again: sharing with this network is back on");
                     }
                     Ok(_) => {}
                     Err(e) => {
@@ -1974,7 +1974,7 @@ impl IoLosos {
         }
     }
 
-    /// Look for an edge proxy now and remember the answer. What the scanner
+    /// Look for an edge gateway now and remember the answer. What the scanner
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
     pub fn scan_edge(&self) -> crate::edge::EdgeStatus {

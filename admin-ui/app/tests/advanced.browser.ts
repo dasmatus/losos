@@ -607,7 +607,7 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
   await page.close();
 });
 
-await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge proxy on', async () => {
+await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge gateway on', async () => {
   let { page, applies, errors, atLoad } = await open({ path: '/settings/market' });
   const lend = main(page).getByTestId('lend-memory');
   await lend.waitFor();

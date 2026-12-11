@@ -15,7 +15,7 @@ mdx:
 | ----------------------------- | ------------------------------------------------ |
 | `nixosConfigurations.iso`     | Živé inštalačné ISO (`options`, `disko`, `installer`) |
 | `nixosConfigurations.install` | Nainštalované zariadenie (všetky moduly)         |
-| `nixosModules.edge`           | Strana VPS [master proxy](/in-depth/master-proxy.md) a mesh |
+| `nixosModules.edge`           | Strana VPS [edge gateway](/in-depth/master-proxy.md) a mesh |
 
 Všetky voľby projektu sú pod `losos.*` v `modules/options.nix`, s
 predvolenými hodnotami v `defaults.nix`. Moduly čítajú `config.losos.*`.
@@ -374,7 +374,7 @@ presne originy v `losos.setup.finderOrigins` (nginx map, overený v
 `git.enable`, `cloud.*`, `cluster.*` (pripojenie k mesh, výpočtové
 okno), `shared.fscrypt.*`, `upgradeFlakeUri`, `backend.package`,
 `admin.{enable,port,apiPort,tokenFile,ui}`, `proxy.*` (strana zariadenia v
-master proxy) a `edge.*` (strana VPS, používaná cez výstup flaku
+edge gateway) a `edge.*` (strana VPS, používaná cez výstup flaku
 `nixosModules.edge`). **Moduly nikdy nečítajú holé `config.X`; čítajú
 `config.losos.X`.** Toto je jediné miesto, kam pridávať nové voľby. Starší
 kód nesprávne deklaroval voľby vnútri blokov `config`.

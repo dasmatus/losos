@@ -76,7 +76,7 @@ pub struct FakeLosos {
     /// Registrar answers by `METHOD path`, as `(status, body)`. A route with no
     /// entry models a box with no registrar configured.
     pub market_routes: std::collections::BTreeMap<String, (u16, String)>,
-    /// The edge `market_config` reports; `None`, no master proxy.
+    /// The edge `market_config` reports; `None`, no edge gateway.
     pub market_config: Option<crate::market::Config>,
     /// Every operation asked for, in order.
     pub market_ops: Vec<crate::market::Op>,
@@ -91,7 +91,7 @@ pub struct FakeLosos {
     /// removed.
     pub relay_pass: Option<Option<String>>,
 
-    // ── Finding an edge proxy ───────────────────────────────────────────
+    // ── Finding an edge gateway ───────────────────────────────────────────
     /// What the fake scanner last found. The default has one LAN edge in
     /// reach, so the happy path is the default and a test of the gate puts
     /// an empty scan here on purpose.
@@ -429,7 +429,7 @@ impl FakeLosos {
         self
     }
 
-    /// A local gateway in reach and nothing else: the edge a box on a
+    /// A local edge gateway in reach and nothing else: the edge a box on a
     /// company network finds, its link secondary.
     #[must_use]
     pub fn with_local_gateway(mut self) -> Self {

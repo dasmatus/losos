@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// nix/demo/edge-lan/run.ts — two losos boxes and an edge proxy on one virtual
+// nix/demo/edge-lan/run.ts — two losos boxes and an edge gateway on one virtual
 // network, without the edge first, then with it.
 //
 // Port of the script that used to be run.sh, preserving its subcommands,

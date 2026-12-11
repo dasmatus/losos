@@ -8,7 +8,7 @@ import {
   type EdgeResponse,
 } from "@/lib/api";
 
-/* The edge proxy, as the box last saw it.
+/* The edge gateway, as the box last saw it.
  *
  * lososd looks for an edge every few seconds, on the LAN (DNS-SD) and at the
  * configured registrar, and GET /api/edge is its latest answer. The Mesh pane

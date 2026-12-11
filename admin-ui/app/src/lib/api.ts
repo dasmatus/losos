@@ -42,7 +42,7 @@ export interface StateResponse {
 
 export interface SettingsResponse {
   sharingMyStorage: boolean;
-  /** losos.sharingLocally: share as `kindashared` with the local gateways of
+  /** losos.sharingLocally: share as `kindashared` with the local edge gateways of
    *  this box's own network only. Missing from an older lososd, which reads
    *  as off. */
   sharingLocally: boolean;
@@ -110,7 +110,7 @@ export interface HealthResponse {
 /** A non-2xx from lososd, carrying its `{"error": "..."}` message. */
 export class ApiError extends Error {
   readonly status: number;
-  /** The box refused a sharing setting because no edge proxy is in reach:
+  /** The box refused a sharing setting because no edge gateway is in reach:
    *  a 409 whose body carries `edgeRequired: true` (backend/src/edge.rs). */
   readonly edgeRequired: boolean;
   /** The box refused a market action because no edge in reach is one LosOS
@@ -768,7 +768,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 }
 
 /* ── Edge proxies ─────────────────────────────────────────────────────────
- * What lososd found when it last looked for an edge proxy: on the LAN by
+ * What lososd found when it last looked for an edge gateway: on the LAN by
  * DNS-SD (`_losos-edge._tcp`, browsed through the systemd-resolved the box
  * already runs for mDNS) and at the configured registrar URL. Both are
  * probed; a candidate is listed only once its /health answered. The daemon
@@ -779,7 +779,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 
 export type EdgeSource = "lan" | "configured";
 
-/** What the box's gateway checks concluded about one edge
+/** What the box's edge gateway checks concluded about one edge
  *  (backend/src/edge.rs, "gateways"). */
 export type EdgeGateway =
   | { state: "trusted"; owner: string; fingerprint: string; image: string }
@@ -807,7 +807,7 @@ export interface EdgeProxy {
   /** Found on the LAN with its registrar and tunnel on this box's own
    *  networks: the only kind of edge that may manage the box. */
   onNetwork?: boolean;
-  /** Secondary for a local gateway, tertiary for an official edge. Missing
+  /** Secondary for a local edge gateway, tertiary for an official edge. Missing
    *  on a box whose lososd predates the tiers. */
   tier?: EdgeTier;
   /** The secondary cluster a gateway belongs to. */
@@ -840,7 +840,7 @@ export interface EdgeCluster {
 export interface EdgeResponse {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local gateway (its link is secondary): the bit
+  /** At least one edge is a local edge gateway (its link is secondary): the bit
    *  the kindashared gate reads. Missing from an older lososd. */
   localGateway?: boolean;
   /** At least one edge is official: the bit the market gate reads. */
@@ -873,7 +873,7 @@ export interface EdgeResponse {
    *  paused, missing from an older lososd. */
   sharingPausedAt?: number | null;
   /** The same for sharing with this network (`sharingLocally`): when the box
-   *  turned it off because no local gateway answered. */
+   *  turned it off because no local edge gateway answered. */
   localSharingPausedAt?: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
@@ -3701,14 +3701,14 @@ export interface GatewaySettings {
   main?: GatewayMainRow[];
 }
 
-/** The secondary cluster this gateway is in (edge/registrar/src/secondary.rs). */
+/** The secondary cluster this edge gateway is in (edge/registrar/src/secondary.rs). */
 export interface GatewayCluster {
   name: string;
-  /** This gateway's name in it. */
+  /** This edge gateway's name in it. */
   member: string;
   /** What another gateway of this network joins with. */
   secret: string;
-  /** This gateway's address, which another gateway joins through. */
+  /** This edge gateway's address, which another gateway joins through. */
   url: string;
   /** The gateways that answer, this one first. */
   gateways: { member: string; url: string }[];
@@ -3748,7 +3748,7 @@ export function getGatewaySettings(options: RequestOptions = {}): Promise<Gatewa
   return call<GatewaySettings>("/manage/api/gateway", options);
 }
 
-/** PUT /manage/api/gateway/uplink: relay this gateway's boxes through a hub. */
+/** PUT /manage/api/gateway/uplink: relay this edge gateway's boxes through a hub. */
 export function setGatewayUplink(form: UplinkForm): Promise<{ set: true }> {
   return call<{ set: true }>("/manage/api/gateway/uplink", {
     method: "PUT",

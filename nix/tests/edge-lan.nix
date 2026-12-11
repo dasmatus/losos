@@ -291,7 +291,7 @@ pkgs.testers.nixosTest {
     refused = json.loads(body)
     assert refused["edgeRequired"] is True, refused
     assert refused["setting"] == "losos.sharingMyStorage", refused
-    assert "no edge proxy is reachable" in refused["error"], refused
+    assert "no edge gateway is reachable" in refused["error"], refused
     assert "Local use keeps working" in refused["error"], refused
 
     settings = json.loads(box.succeed("losos-ctl settings --json"))
@@ -328,7 +328,7 @@ pkgs.testers.nixosTest {
 
     # The facade sees the same refusal over the bus.
     out = box.fail("losos-ctl change --mode mesh 2>&1")
-    assert "no edge proxy is reachable" in out, out
+    assert "no edge gateway is reachable" in out, out
 
     # With no edge at all the market is refused too, as a market question
     # and not as a sharing one.

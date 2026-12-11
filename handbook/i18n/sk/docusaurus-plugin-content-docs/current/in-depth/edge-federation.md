@@ -7,7 +7,7 @@ mdx:
 
 # Federácia edge
 
-Edge si môže pri svojich zariadeniach prevádzkovať ktokoľvek ([Master proxy, Edge
+Edge si môže pri svojich zariadeniach prevádzkovať ktokoľvek ([Edge gateway, Edge
 v tej istej LAN](/in-depth/master-proxy.md#edge-on-the-same-lan)). Táto stránka opisuje,
 ako sa taký **lokálny edge** pripojí k **oficiálnym edge**, aby bolo zariadenie za ním
 dosiahnuteľné odkiaľkoľvek, ako si zariadenie vyberá, ktorý edge použije, a ako sa
@@ -60,12 +60,12 @@ Stránka volá `PUT /manage/api/gateway/cluster` (samotný názov klaster založ
 názov, tajomstvo a adresa iného člena sa k nemu pridajú) a **Opustiť** volá
 `DELETE` na tej istej ceste.
 
-Súbor klastra (`losos.edge.secondary.file`, predvolene
+Súbor klastra (`losos.edgeGateway.secondary.file`, predvolene
 `/var/lib/losos-edge/cluster.json`, režim 0600) obsahuje názov, meno tejto
 brány v klastri, spoločné tajomstvo a brány, cez ktoré sa pripojila.
 Registrar ho číta pri každom prechode, takže založenie, pridanie ani
 opustenie nepotrebujú reštart. Členovia sa synchronizujú
-každý `losos.edge.secondary.interval` cez `POST /cluster/secondary/sync`,
+každý `losos.edgeGateway.secondary.interval` cez `POST /cluster/secondary/sync`,
 každá správa je podpísaná HMAC tajomstva: každý člen sa dozvie zariadenia,
 ktoré zapísali ostatní, takže token zariadenia platí na všetkých, a kedy
 ktorý člen naposledy počul ktoré zariadenie. Zariadenie preposiela hubu len
@@ -84,7 +84,7 @@ Oficiálne edge za jedným rozkladačom záťaže tvoria **oficiálny klaster**.
 Každý ho pomenuje a vypíše oficiálne edge, ktoré môžu zariadenia použiť:
 
 ```nix
-losos.edge.official = {
+losos.edgeGateway.official = {
   cluster = "eu";
   peers = [
     { cluster = "eu"; url = "https://eu-1.losos.cfd"; tunnel = "eu-1.losos.cfd:2333"; }
@@ -107,8 +107,8 @@ Zákaz menuje jednotlivé edge, celé oficiálne klastre alebo oboje:
 { "edges": ["https://eu-1.losos.cfd"], "clusters": ["us"] }
 ```
 
-Zariadenie ho číta z `losos.proxy.bansFile` pri každom skenovaní a edge z
-`losos.edge.bansFile` pri každom prechode uplinku. Chýbajúci alebo
+Zariadenie ho číta z `losos.edgeGateway.bansFile` pri každom skenovaní a edge z
+`losos.edgeGateway.registrar.bansFile` pri každom prechode uplinku. Chýbajúci alebo
 nečitateľný súbor nezakazuje nič. Zakázaný edge sa nikdy nevyberie.
 Zariadenie na ňom sa samo presunie na iný edge tej istej úrovne a
 `GET /api/edge` menuje edge, ktorý opustilo, ako `leftBanned`. Brána, ktorej
@@ -132,7 +132,7 @@ smie preposielať:
 
 ```nix
 # on the hub (an official edge)
-losos.edge.tenants.acme = {
+losos.edgeGateway.tenants.acme = {
   hostname = "acme.losos.cfd";           # the spoke's own name, as any tenant
   tokenFile = "/var/secrets/tenant-acme";
   relayZone = "acme.losos.cfd";          # it may relay <label>.acme.losos.cfd
@@ -231,8 +231,8 @@ cestu vyberie podľa tohto pravidla:
    použije, ale nikdy sa nezapíše;
 4. **oficiálny edge** (terciárne), podľa
    [rozkladania záťaže](#official-clusters-and-load-balancing), alebo
-   nakonfigurovaný edge (`losos.proxy.registrarUrl` a
-   `losos.proxy.edgeTunnelEndpoint`), keď žiadny nie je preukázane
+   nakonfigurovaný edge (`losos.edgeGateway.registrarUrl` a
+   `losos.edgeGateway.tunnelEndpoint`), keď žiadny nie je preukázane
    oficiálny;
 5. **žiadny**: každá funkcia závislá od edge je vypnutá: jednotky tunela a
    announce sú zastavené, brána zdieľania odmieta, relay marketu odmieta.
@@ -241,7 +241,7 @@ cestu vyberie podľa tohto pravidla:
 tier}`, s `cluster` a `member` na sekundárnom spojení a `officialCluster` na
 terciárnom, alebo `null`) vedľa koncového bodu `tunnel` každého edge,
 klastrov v dosahu a vlastného `cluster` zariadenia. So zapnutým
-`losos.proxy.enable` zapíše `lososd` cestu do `/run/losos/edge-path.env`
+`losos.edgeGateway.tunnel.enable` zapíše `lososd` cestu do `/run/losos/edge-path.env`
 (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`, `_TIER`, `_CLUSTER`,
 `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) a podľa nej riadi dve jednotky tunela:
 zmena cesty reštartuje `losos-tunnel-client` a `losos-registrar-announce`,
@@ -251,14 +251,14 @@ takže ich nič nereštartuje, kým sa edge nevráti). Oba súbory sú na `/run`
 až do prvého skenovania po štarte jednotky volajú nakonfigurovaný edge, ako
 vždy. Vlastný `ExecStartPre` klienta
 pripne certifikát tunela každého edge do samostatného súboru: certifikát
-nakonfigurovaného edge v `losos.proxy.tunnelPinFile`, certifikát každého
+nakonfigurovaného edge v `losos.edgeGateway.tunnelPinFile`, certifikát každého
 iného edge (brány v LAN alebo oficiálneho partnera) pod
 `/var/secrets/losos-edge-pins/<host>_<port>.pin`. Druhý edge preto nikdy
 nezdedí certifikát prvého. Token zariadenia je rovnaký na každej ceste. Hub ho
 má na whiteliste, brána sa ho dozvie pri prvom kontakte a `lososd` ho
 vytvorí pri prvom štarte, keď súbor chýba. Rovnaké je aj jeho
 verejné meno:
-`losos.proxy.hostname` vlastníka musí byť jeden label pod zónou lokality
+`losos.edgeGateway.hostname` vlastníka musí byť jeden label pod zónou lokality
 (`mattbox.acme.losos.cfd`), aby ho relay prijal, a je to zároveň meno,
 na ktoré odpovedajú aplikácie zariadenia. Zariadenie, ktoré sa vráti k oficiálnemu edge, si cez
 svoj priamy riadok tenanta ponechá rovnaké meno. Relay marketu nepotrebuje
@@ -277,12 +277,12 @@ držanie vlastnej domény.
 
 - **Mesh.** Replikácia Longhorn a výpočty v mesh bežia v jednom clustri rke2
   a tým clustrom je edge, ku ktorému sa zariadenie pripojilo. Spoke s
-  `losos.edge.cluster.enable` spája zariadenia svojej vlastnej lokality; hub
+  `losos.edgeGateway.cluster.enable` spája zariadenia svojej vlastnej lokality; hub
   nepremosťuje clustre dvoch lokalít a nič tu nepreposiela 9345/6443 cez
   uplink. Spájanie naprieč lokalitami je ďalší krok s vlastným návrhom.
 - **Market.** Obchodovanie zariadenie odmietne, pokiaľ nie je v dosahu *oficiálny*
   edge ([Oficiálne edge](/in-depth/master-proxy.md#official-edges)); spoke je
-  oficiálny iba vtedy, ak sám prejde overením brány, a preposielané zariadenie nie je tenantom hubu, takže v jeho mene
+  oficiálny iba vtedy, ak sám prejde overením edge brány, a preposielané zariadenie nie je tenantom hubu, takže v jeho mene
   nemožno uskutočniť žiadne volanie `/market/*`. Relay prenáša dosiahnuteľnosť
   cez HTTP, nič iné.
 - **Pas.** Spoke nepreposiela `/passport` hubu; zariadenie si každý edge, ktorý
@@ -372,7 +372,7 @@ edge sa podľa neho nesmeruje.
 Na oficiálnom edge:
 
 ```nix
-losos.edge.dns = {
+losos.edgeGateway.dns = {
   enable = true;                 # the zone and custom domains
   relayRoutes.enable = true;     # and the route table
 };
@@ -397,7 +397,7 @@ Dve podoby, jedna konfigurácia:
    .#losos-disk-edge-qcow2-run` ho spustí v QEMU), priložený ku každému
    označenému vydaniu ako `losos-edge-gateway-<tag>.qcow2`. Je to
    `nixosConfigurations.edge-gateway`: modul edge s
-   `losos.edge.gateway.enable` (`modules/edge-gateway.nix`), ktorý nastaví
+   `losos.edgeGateway.appliance.enable` (`modules/edge-gateway.nix`), ktorý nastaví
    `lan.advertise` a `lan.openEnrolment`, uplink číta za behu z
    `/var/lib/losos-edge/uplink.json`, takže jeden obraz poslúži každej
    lokalite, a pri prvom štarte si vytvorí vlastný certifikát tunela. Tak
@@ -411,7 +411,7 @@ Dve podoby, jedna konfigurácia:
    koncový bod tunela (`edge.losos.cfd:2333`) a token. **Zastaviť prenos**
    ho zruší. Stránka volá `PUT` a `DELETE /manage/api/gateway/uplink`.
 2. **Existujúci stroj s NixOS**: importujte `nixosModules.edge` a buď
-   nastavte `losos.edge.gateway.enable = true` (tvar obrazu), alebo zapíšte
+   nastavte `losos.edgeGateway.appliance.enable = true` (tvar obrazu), alebo zapíšte
    voľby uvedené vyššie ručne, ako to robí demo s dvoma VM a
    `nix/tests/edge-lan.nix`.
 

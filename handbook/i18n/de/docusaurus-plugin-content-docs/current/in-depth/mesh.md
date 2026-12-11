@@ -7,7 +7,7 @@ mdx:
 
 # Mesh
 
-![Der Bereich Mesh auf einer Box ohne erreichbaren Edge-Proxy.](@site/docs/img/mesh-none-de.png)
+![Der Bereich Mesh auf einer Box ohne erreichbaren Edge-Gateway.](@site/docs/img/mesh-none-de.png)
 
 Eine Box kann freien Speicherplatz und CPU an andere LosOS-Boxen verleihen.
 Der Beitritt ist standardmäßig aus. Der Bereich Mesh hat zwei Schalter: dem
@@ -51,30 +51,31 @@ Meldung oder eine Edge, die gerade neu gestartet ist. Die Edge wertet das
 Fenster in der Zeitzone der Appliance aus.
 :::
 
-## Die Edge finden {#finding-the-edge}
+## Das Edge-Gateway finden {#finding-the-edge}
 
-Das Mesh sind andere Boxen hinter einer Edge. Eine Box ohne erreichbare Edge
-kann nichts teilen, egal was ihre Schalter sagen, deshalb sucht `lososd` alle
-20 Sekunden nach einer, an zwei Stellen:
+Das Mesh sind andere Boxen hinter einem Edge-Gateway. Eine Box ohne
+erreichbares Edge-Gateway kann nichts teilen, egal was ihre Schalter sagen,
+deshalb sucht `lososd` alle 20 Sekunden selbst nach einem:
 
-- **im lokalen Netzwerk**, per DNS-SD. Eine Edge, die mit
-  `losos.edge.lan.advertise = true` konfiguriert ist, veröffentlicht
-  `_losos-edge._tcp` über mDNS mit einem `url=`-Eintrag, der ihre
-  Registrar-API nennt, und die Box findet sie über systemd-resolved.
-- **unter der konfigurierten Adresse**, `losos.proxy.registrarUrl`, die auf
-  einer Box mit Internet die öffentliche Edge ist. Die Box prüft sie, ob der
-  Master-Proxy eingeschaltet ist oder nicht.
+- **im lokalen Netzwerk**, per DNS-SD. Ein Edge-Gateway, das mit
+  `losos.edgeGateway.lan.advertise = true` konfiguriert ist, veröffentlicht
+  `_losos-edge._tcp` über mDNS mit einem `url=`-Eintrag, der seine
+  Registrar-API nennt, und die Box findet es über systemd-resolved. Es gibt
+  keine Adresse einzutippen.
+- **unter einer Adresse, die du setzt**, `losos.edgeGateway.registrarUrl`, nur
+  als optionale Überschreibung, wenn das Edge-Gateway nicht im selben LAN
+  ist. Es gibt keinen Standard-Host.
 
 Ein Kandidat zählt erst, wenn sein `/health` antwortet. Mehrere können
 gleichzeitig erreichbar sein, etwa die Edge einer Firma im LAN und die
 öffentliche über das Internet. `GET /api/edge` listet sie alle auf, LAN
-zuerst, und der Bereich Mesh zeigt eine Zeile pro Edge, oder "Kein Edge-Proxy
+zuerst, und der Bereich Mesh zeigt eine Zeile pro Edge, oder "Kein Edge-Gateway
 gefunden" samt dem, was versucht wurde. Teilen ist
 erlaubt, solange irgendeine davon antwortet. Die eigene Festplatte einer Box
 zu vergrößern braucht überhaupt keine Edge. Speicher über Boxen hinweg zu
 bündeln schon, weil die Control Plane des Mesh auf der Edge läuft. In einem
 LAN ohne Internet ist diese Edge ein ständig eingeschalteter PC mit dem
-Edge-Modul, siehe [Master-Proxy, Edge im selben
+Edge-Modul, siehe [Edge-Gateway, Edge im selben
 LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 Solange nichts antwortet, weigert sich die Box, netzwerkabhängiges Teilen
@@ -90,20 +91,20 @@ findet, schaltet das Teilen selbst aus, so wie es ihr Schalter täte, und der
 Bereich Mesh zeigt **Teilen pausiert**. Sobald eine Edge eine Minute lang
 antwortet, schaltet die Box das Teilen wieder ein. Sie nimmt nur ihre eigene
 Pause zurück: Schaltest du das Teilen in der Zwischenzeit ein oder aus,
-bleibt deine Wahl. `losos.proxy.pauseSharingAfter` legt die Wartezeit in
+bleibt deine Wahl. `losos.edgeGateway.pauseSharingAfter` legt die Wartezeit in
 Sekunden fest, `0` schaltet die Pause ab.
 
 Eine Edge zu finden und ihr Geld anzuvertrauen sind zwei verschiedene
 Fragen. Jede Edge, die antwortet, öffnet das Teilen. Handel auf dem Market
 ist nur über eine **offizielle** Edge erlaubt, ein Gateway, das die Prüfung
 der Box besteht: den Pass, den sein Betreiber signiert hat, ein TPM, das
-zeigt, dass ein veröffentlichtes LosOS-Gateway-Image unverändert gestartet
+zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image unverändert gestartet
 ist, und die Gebührenadressen von LosOS. Die Box prüft das bei jedem Scan.
 Die Zeile jeder Edge trägt neben ihrem Namen ein Zeichen, einen Haken für ein
-geprüftes Gateway und eine Warnung für jede andere Edge. Der Tooltip der Warnung listet auf,
+geprüftes Edge-Gateway und eine Warnung für jede andere Edge. Der Tooltip der Warnung listet auf,
 was diese Edge für diese Box nicht tun kann: auf dem Market kaufen sowie den
 freien Speicher und die Rechenleistung dieser Box verkaufen. Die eigene Edge
-einer Firma trägt die Warnung, und das ist kein Fehler. Siehe [Master-Proxy,
+einer Firma trägt die Warnung, und das ist kein Fehler. Siehe [Edge-Gateway,
 offizielle Edges](/in-depth/master-proxy.md#official-edges).
 
 :::note[Auf virtuellen Maschinen ausprobieren]
@@ -127,7 +128,7 @@ sie aus ist; fscrypt schützt dieses Verzeichnis, wenn sie läuft.
 Beigesteuerte Dateien sind pro Maschine in eigenen Namespaces abgelegt.
 
 Die Edge betreibt Longhorn im Mesh-Cluster, installiert aus einem
-festgelegten Chart (`losos.edge.cluster.longhornChart`). Die Datenträger
+festgelegten Chart (`losos.edgeGateway.cluster.longhornChart`). Die Datenträger
 liegen nur auf den Boxen: Eine Box, die dem Mesh beitritt, bekommt das Label
 `node.longhorn.io/create-default-disk=true`, und die Edge, die es nicht hat,
 speichert keine Replikate. Speicherbestellungen aus dem Markt beziehen ihre

@@ -307,28 +307,28 @@ export default defineMessages({
   },
 
   // ── Mesh ────────────────────────────────────────────────────────────────
-  // The edge proxy group: what lososd found when it last looked (GET
+  // The edge gateway group: what lososd found when it last looked (GET
   // /api/edge). The box refuses to turn sharing on without one, so the words
   // here are the words of that refusal, ahead of it.
   "panes.mesh.edge.title": {
-    en: "Edge proxy",
-    sk: "Okrajový proxy server",
-    de: "Edge-Proxy",
+    en: "Edge gateway",
+    sk: "Edge gateway",
+    de: "Edge-Gateway",
   },
   "panes.mesh.edge.looking": {
-    en: "Looking for an edge proxy…",
-    sk: "Hľadá sa okrajový proxy server…",
-    de: "Suche nach einem Edge-Proxy…",
+    en: "Looking for an edge gateway…",
+    sk: "Hľadá sa edge gateway…",
+    de: "Suche nach einem Edge-Gateway…",
   },
   "panes.mesh.edge.unknown": {
-    en: "This box could not say whether an edge proxy is in reach.",
-    sk: "Zariadenie nevie povedať, či je okrajový proxy server dostupný.",
-    de: "Diese Box konnte nicht sagen, ob ein Edge-Proxy erreichbar ist.",
+    en: "This box could not say whether an edge gateway is in reach.",
+    sk: "Zariadenie nevie povedať, či je edge gateway dostupný.",
+    de: "Diese Box konnte nicht sagen, ob ein Edge-Gateway erreichbar ist.",
   },
   "panes.mesh.edge.found": {
-    en: "Edge proxy found: {name}",
-    sk: "Okrajový proxy server nájdený: {name}",
-    de: "Edge-Proxy gefunden: {name}",
+    en: "Edge gateway found: {name}",
+    sk: "Edge gateway nájdený: {name}",
+    de: "Edge-Gateway gefunden: {name}",
   },
   "panes.mesh.edge.viaLan": {
     en: "On this network",
@@ -341,9 +341,9 @@ export default defineMessages({
     de: "Über das Internet",
   },
   "panes.mesh.edge.none": {
-    en: "No edge proxy found",
-    sk: "Žiadny okrajový proxy server sa nenašiel",
-    de: "Kein Edge-Proxy gefunden",
+    en: "No edge gateway found",
+    sk: "Žiadny edge gateway sa nenašiel",
+    de: "Kein Edge-Gateway gefunden",
   },
   "panes.mesh.edge.noneDetail": {
     en: "This box searched its network and nothing answered.",
@@ -366,14 +366,14 @@ export default defineMessages({
     de: "Teilen pausiert seit {date}, {time}",
   },
   "panes.mesh.edge.pausedDetail": {
-    en: "No edge answered for a while, so this box turned sharing off by itself. It turns sharing back on a minute after an edge answers again.",
-    sk: "Dlhší čas sa neozval žiadny edge, preto toto zariadenie zdieľanie samo vyplo. Znova ho zapne minútu po tom, ako sa edge opäť ozve.",
-    de: "Eine Weile hat kein Edge geantwortet, also hat diese Box das Teilen selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem ein Edge wieder antwortet.",
+    en: "No edge gateway answered for a while, so this box turned sharing off by itself. It turns sharing back on a minute after an edge gateway answers again.",
+    sk: "Dlhší čas sa neozval žiadny edge gateway, preto toto zariadenie zdieľanie samo vyplo. Znova ho zapne minútu po tom, ako sa edge gateway opäť ozve.",
+    de: "Eine Weile hat kein Edge-Gateway geantwortet, also hat diese Box das Teilen selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem ein Edge-Gateway wieder antwortet.",
   },
   "panes.mesh.edge.waiting": {
-    en: "Waiting for an edge",
-    sk: "Čaká sa na edge",
-    de: "Wartet auf ein Edge",
+    en: "Waiting for an edge gateway",
+    sk: "Čaká sa na edge gateway",
+    de: "Wartet auf ein Edge-Gateway",
   },
   "panes.mesh.edge.resuming": {
     en: "Turning back on",
@@ -382,14 +382,14 @@ export default defineMessages({
   },
   // Whether the edge can read what passes through it (modules/public-tls.nix).
   "panes.mesh.tls.edgeReads": {
-    en: "The edge can read this box's traffic",
-    sk: "Edge môže čítať prevádzku tohto zariadenia",
-    de: "Das Edge kann den Verkehr dieser Box lesen",
+    en: "The edge gateway can read this box's traffic",
+    sk: "Edge gateway môže čítať prevádzku tohto zariadenia",
+    de: "Das Edge-Gateway kann den Verkehr dieser Box lesen",
   },
   "panes.mesh.tls.edgeReadsDetail": {
-    en: "This box has no certificate of its own for its public name yet, so the edge ends TLS and passes requests on unencrypted. The box asks for one every hour.",
-    sk: "Zariadenie zatiaľ nemá vlastný certifikát pre svoje verejné meno, preto TLS končí na edgi a požiadavky idú ďalej nešifrované. Zariadenie oň žiada každú hodinu.",
-    de: "Diese Box hat noch kein eigenes Zertifikat für ihren öffentlichen Namen, also beendet das Edge TLS und reicht Anfragen unverschlüsselt weiter. Die Box fragt jede Stunde danach.",
+    en: "This box has no certificate of its own for its public name yet, so the edge gateway ends TLS and passes requests on unencrypted. The box asks for one every hour.",
+    sk: "Zariadenie zatiaľ nemá vlastný certifikát pre svoje verejné meno, preto TLS končí na edge gateway a požiadavky idú ďalej nešifrované. Zariadenie oň žiada každú hodinu.",
+    de: "Diese Box hat noch kein eigenes Zertifikat für ihren öffentlichen Namen, also beendet das Edge-Gateway TLS und reicht Anfragen unverschlüsselt weiter. Die Box fragt jede Stunde danach.",
   },
   "panes.mesh.tls.readable": {
     en: "Readable",
@@ -397,14 +397,14 @@ export default defineMessages({
     de: "Lesbar",
   },
   "panes.mesh.tls.sealed": {
-    en: "The edge cannot read this box's traffic",
-    sk: "Edge nemôže čítať prevádzku tohto zariadenia",
-    de: "Das Edge kann den Verkehr dieser Box nicht lesen",
+    en: "The edge gateway cannot read this box's traffic",
+    sk: "Edge gateway nemôže čítať prevádzku tohto zariadenia",
+    de: "Das Edge-Gateway kann den Verkehr dieser Box nicht lesen",
   },
   "panes.mesh.tls.sealedDetail": {
-    en: "This box holds its own certificate for {names}. The edge passes the encrypted connection through without opening it.",
-    sk: "Zariadenie má vlastný certifikát pre {names}. Edge šifrované spojenie len preposiela a neotvára ho.",
-    de: "Diese Box hat ein eigenes Zertifikat für {names}. Das Edge reicht die verschlüsselte Verbindung durch, ohne sie zu öffnen.",
+    en: "This box holds its own certificate for {names}. The edge gateway passes the encrypted connection through without opening it.",
+    sk: "Zariadenie má vlastný certifikát pre {names}. Edge gateway šifrované spojenie len preposiela a neotvára ho.",
+    de: "Diese Box hat ein eigenes Zertifikat für {names}. Das Edge-Gateway reicht die verschlüsselte Verbindung durch, ohne sie zu öffnen.",
   },
   "panes.mesh.tls.checked": {
     en: "Checked from outside at {time}.",
@@ -442,9 +442,9 @@ export default defineMessages({
     de: "Das Zertifikat dieser Box ist abgelaufen",
   },
   "panes.mesh.tls.lapsedDetail": {
-    en: "Visitors see a certificate warning until the box renews it. The edge does not take TLS back, so it still cannot read the traffic.",
-    sk: "Návštevníci uvidia varovanie o certifikáte, kým ho zariadenie neobnoví. Edge TLS späť nepreberá, takže prevádzku ani teraz čítať nemôže.",
-    de: "Besucher sehen eine Zertifikatswarnung, bis die Box es erneuert. Das Edge übernimmt TLS nicht wieder und kann den Verkehr weiterhin nicht lesen.",
+    en: "Visitors see a certificate warning until the box renews it. The edge gateway does not take TLS back, so it still cannot read the traffic.",
+    sk: "Návštevníci uvidia varovanie o certifikáte, kým ho zariadenie neobnoví. Edge gateway TLS späť nepreberá, takže prevádzku ani teraz čítať nemôže.",
+    de: "Besucher sehen eine Zertifikatswarnung, bis die Box es erneuert. Das Edge-Gateway übernimmt TLS nicht wieder und kann den Verkehr weiterhin nicht lesen.",
   },
   "panes.mesh.tls.renewing": {
     en: "Renewing",
@@ -456,17 +456,17 @@ export default defineMessages({
     sk: "Zdieľanie je vypnuté",
     de: "Teilen ist aus",
   },
-  // The sign beside each edge's name: did this edge pass the gateway checks?
+  // The sign beside each edge's name: did this edge pass the edge gateway checks?
   // It decides trading only; the words are the tooltip and the button's name.
   "panes.mesh.edge.officialTip": {
-    en: "Checked gateway, run by {owner}. Its TPM shows the published image {image}, LosOS's fee addresses and nothing changed since it started, so it may process storage and compute trading for this box.",
+    en: "Checked edge gateway, run by {owner}. Its TPM shows the published image {image}, LosOS's fee addresses and nothing changed since it started, so it may process storage and compute trading for this box.",
     sk: "Overená brána, prevádzkuje ju {owner}. Jej TPM ukazuje zverejnený obraz {image}, adresy poplatkov LosOS a že sa od spustenia nič nezmenilo, takže môže pre toto zariadenie spracúvať obchodovanie s úložiskom a výpočtami.",
-    de: "Geprüftes Gateway, betrieben von {owner}. Sein TPM zeigt das veröffentlichte Image {image}, die Gebührenadressen von LosOS und dass sich seit dem Start nichts geändert hat; es darf für diese Box den Handel mit Speicher und Rechenleistung abwickeln.",
+    de: "Geprüftes Edge-Gateway, betrieben von {owner}. Sein TPM zeigt das veröffentlichte Image {image}, die Gebührenadressen von LosOS und dass sich seit dem Start nichts geändert hat; es darf für diese Box den Handel mit Speicher und Rechenleistung abwickeln.",
   },
   "panes.mesh.edge.companyTip": {
-    en: "This edge shows no gateway passport, so this box cannot check it. What you are missing through it:\n• buying storage or compute on the market\n• selling this box's spare storage and compute\nSharing storage through it works.",
-    sk: "Tento okrajový server neukazuje pas brány, takže ho toto zariadenie nemôže overiť. Čo cez neho chýba:\n• nákup úložiska alebo výpočtov na trhu\n• predaj voľného úložiska a výpočtov tohto zariadenia\nZdieľanie úložiska cez neho funguje.",
-    de: "Dieser Edge zeigt keinen Gateway-Pass, darum kann diese Box ihn nicht prüfen. Was dir darüber fehlt:\n• Speicher oder Rechenleistung auf dem Markt kaufen\n• freien Speicher und Rechenleistung dieser Box verkaufen\nSpeicher darüber zu teilen funktioniert.",
+    en: "This edge gateway shows no edge gateway passport, so this box cannot check it. What you are missing through it:\n• buying storage or compute on the market\n• selling this box's spare storage and compute\nSharing storage through it works.",
+    sk: "Tento edge gateway neukazuje pas brány, takže ho toto zariadenie nemôže overiť. Čo cez neho chýba:\n• nákup úložiska alebo výpočtov na trhu\n• predaj voľného úložiska a výpočtov tohto zariadenia\nZdieľanie úložiska cez neho funguje.",
+    de: "Dieser Edge zeigt keinen Edge-Gateway-Pass, darum kann diese Box ihn nicht prüfen. Was dir darüber fehlt:\n• Speicher oder Rechenleistung auf dem Markt kaufen\n• freien Speicher und Rechenleistung dieser Box verkaufen\nSpeicher darüber zu teilen funktioniert.",
   },
   "panes.mesh.edge.refusedTip": {
     en: "Not trusted with trading: {reason}\nThis box checks again on its next scan. Sharing storage through it works.",
@@ -474,9 +474,9 @@ export default defineMessages({
     de: "Für den Handel nicht vertrauenswürdig: {reason}\nDiese Box prüft beim nächsten Suchen erneut. Speicher darüber zu teilen funktioniert.",
   },
   "panes.mesh.edge.disabledTip": {
-    en: "Tampered with: {reason}\nThis box no longer uses this edge for anything, and will not again.",
-    sk: "Bol pozmenený: {reason}\nToto zariadenie tento okrajový server už na nič nepoužíva a ani nebude.",
-    de: "Manipuliert: {reason}\nDiese Box nutzt diesen Edge für nichts mehr, und das bleibt so.",
+    en: "Tampered with: {reason}\nThis box no longer uses this edge gateway for anything, and will not again.",
+    sk: "Bol pozmenený: {reason}\nToto zariadenie tento edge gateway už na nič nepoužíva a ani nebude.",
+    de: "Manipuliert: {reason}\nDiese Box nutzt dieses Edge-Gateway für nichts mehr, und das bleibt so.",
   },
   "panes.mesh.edge.disabled": {
     en: "Not used",
@@ -489,9 +489,9 @@ export default defineMessages({
     de: "{url} · betrieben von {owner}",
   },
   "panes.mesh.edge.captionCompany": {
-    en: "The edge proxy is the box in the middle. It holds the mesh together and makes yours reachable from outside. Several can be in reach at once; sharing works through any of them. None of these passed the gateway checks, so the market (buying and selling storage and compute) stays off until a checked gateway answers. Your own files and apps work either way.",
-    sk: "Okrajový proxy server je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Dostupných ich môže byť viac naraz; zdieľanie funguje cez ktorýkoľvek. Žiadny z týchto neprešiel overením brány, takže trh (nákup a predaj úložiska a výpočtov) zostane vypnutý, kým sa neozve overená brána. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
-    de: "Der Edge-Proxy ist die Box in der Mitte: Er hält das Mesh zusammen und macht deine von außen erreichbar. Mehrere können zugleich erreichbar sein; Teilen funktioniert über jeden davon. Keiner davon hat die Gateway-Prüfung bestanden, darum bleibt der Markt (Speicher und Rechenleistung kaufen und verkaufen) aus, bis ein geprüftes Gateway antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
+    en: "The edge gateway is the box in the middle. It holds the mesh together and makes yours reachable from outside. Several can be in reach at once; sharing works through any of them. None of these passed the edge gateway checks, so the market (buying and selling storage and compute) stays off until a checked edge gateway answers. Your own files and apps work either way.",
+    sk: "Edge gateway je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Dostupných ich môže byť viac naraz; zdieľanie funguje cez ktorýkoľvek. Žiadny z týchto neprešiel overením edge brány, takže trh (nákup a predaj úložiska a výpočtov) zostane vypnutý, kým sa neozve overená brána. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
+    de: "Das Edge-Gateway ist die Box in der Mitte: Es hält das Mesh zusammen und macht deine von außen erreichbar. Mehrere können zugleich erreichbar sein; Teilen funktioniert über jedes davon. Keines davon hat die Edge-Gateway-Prüfung bestanden, darum bleibt der Markt (Speicher und Rechenleistung kaufen und verkaufen) aus, bis ein geprüftes Edge-Gateway antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
   },
   // Which tier a link is (handbook in-depth/edge-federation, "Three tiers").
   "panes.mesh.tier.primary": {
@@ -530,14 +530,14 @@ export default defineMessages({
     de: "Sekundäre Verbindung über {gateway}",
   },
   "panes.mesh.link.secondaryDetail": {
-    en: "A local gateway of the cluster {cluster}, on this network. If it stops answering, the box moves to another gateway of the same cluster.",
-    sk: "Lokálna brána klastra {cluster} v tejto sieti. Ak prestane odpovedať, zariadenie prejde na inú bránu toho istého klastra.",
-    de: "Ein lokales Gateway des Clusters {cluster} in diesem Netzwerk. Antwortet es nicht mehr, wechselt die Box zu einem anderen Gateway desselben Clusters.",
+    en: "A local edge gateway of the cluster {cluster}, on this network. If it stops answering, the box moves to another edge gateway of the same cluster.",
+    sk: "Lokálny edge gateway klastra {cluster} v tejto sieti. Ak prestane odpovedať, zariadenie prejde na iný edge gateway toho istého klastra.",
+    de: "Ein lokales Edge-Gateway des Clusters {cluster} in diesem Netzwerk. Antwortet es nicht mehr, wechselt die Box zu einem anderen Edge-Gateway desselben Clusters.",
   },
   "panes.mesh.link.secondaryLone": {
-    en: "A local gateway on this network.",
+    en: "A local edge gateway on this network.",
     sk: "Lokálna brána v tejto sieti.",
-    de: "Ein lokales Gateway in diesem Netzwerk.",
+    de: "Ein lokales Edge-Gateway in diesem Netzwerk.",
   },
   "panes.mesh.link.tertiary": {
     en: "Tertiary connection to {name}",
@@ -545,19 +545,19 @@ export default defineMessages({
     de: "Tertiäre Verbindung zu {name}",
   },
   "panes.mesh.link.tertiaryDetail": {
-    en: "Straight to an official edge over the internet, because no local gateway is in reach.",
-    sk: "Priamo na oficiálny okrajový server cez internet, pretože žiadna lokálna brána nie je dostupná.",
-    de: "Direkt über das Internet zu einem offiziellen Edge, weil kein lokales Gateway erreichbar ist.",
+    en: "Straight to an official edge gateway over the internet, because no local edge gateway is in reach.",
+    sk: "Priamo na oficiálny edge gateway cez internet, pretože žiadny lokálny edge gateway nie je dostupný.",
+    de: "Direkt über das Internet zu einem offiziellen Edge-Gateway, weil kein lokales Edge-Gateway erreichbar ist.",
   },
   "panes.mesh.link.tertiaryFallback": {
-    en: "Straight to an official edge over the internet, because no gateway of the cluster {cluster} answers. The box goes back to one as soon as it does.",
-    sk: "Priamo na oficiálny okrajový server cez internet, pretože žiadna brána klastra {cluster} neodpovedá. Keď niektorá odpovie, zariadenie sa k nej vráti.",
-    de: "Direkt über das Internet zu einem offiziellen Edge, weil kein Gateway des Clusters {cluster} antwortet. Sobald eines antwortet, kehrt die Box dorthin zurück.",
+    en: "Straight to an official edge gateway over the internet, because no edge gateway of the cluster {cluster} answers. The box goes back to one as soon as it does.",
+    sk: "Priamo na oficiálny edge gateway cez internet, pretože žiadny edge gateway klastra {cluster} neodpovedá. Keď niektorý odpovie, zariadenie sa k nemu vráti.",
+    de: "Direkt über das Internet zu einem offiziellen Edge-Gateway, weil kein Edge-Gateway des Clusters {cluster} antwortet. Sobald eines antwortet, kehrt die Box dorthin zurück.",
   },
   "panes.mesh.link.held": {
-    en: "Your custom domain is served through this edge, so the box stays on it even when another one would answer.",
-    sk: "Vaša vlastná doména je obsluhovaná cez tento okrajový server, preto na ňom zariadenie zostane, aj keď by odpovedal iný.",
-    de: "Deine eigene Domain läuft über diesen Edge, darum bleibt die Box bei ihm, auch wenn ein anderer antworten würde.",
+    en: "Your custom domain is served through this edge gateway, so the box stays on it even when another one would answer.",
+    sk: "Vaša vlastná doména je obsluhovaná cez tento edge gateway, preto na ňom zariadenie zostane, aj keď by odpovedal iný.",
+    de: "Deine eigene Domain läuft über dieses Edge-Gateway, darum bleibt die Box bei ihm, auch wenn ein anderes antworten würde.",
   },
   "panes.mesh.link.leftBanned": {
     en: "The box moved here because {url} is banned.",
@@ -570,14 +570,14 @@ export default defineMessages({
     de: "Sekundärer Cluster",
   },
   "panes.mesh.cluster.gateways": {
-    en: "Gateways: {gateways}",
-    sk: "Brány: {gateways}",
-    de: "Gateways: {gateways}",
+    en: "Edge gateways: {gateways}",
+    sk: "Edge brány: {gateways}",
+    de: "Edge gateways: {gateways}",
   },
   "panes.mesh.cluster.noneAnswers": {
-    en: "None of its gateways answers right now.",
+    en: "None of its edge gateways answers right now.",
     sk: "Žiadna z jeho brán práve neodpovedá.",
-    de: "Keines seiner Gateways antwortet gerade.",
+    de: "Keines seiner Edge-Gateways antwortet gerade.",
   },
   "panes.mesh.cluster.mine": {
     en: "This box's cluster",
@@ -600,13 +600,13 @@ export default defineMessages({
     de: "Konnte die Box nicht in diesen Cluster verschieben",
   },
   "panes.mesh.cluster.caption": {
-    en: "A secondary cluster is one or more local gateways that serve the same boxes, so a box keeps working when one gateway goes away. Gateways are linked to each other and to the official edges in the main cluster. This box stays in its cluster until you move it.",
-    sk: "Sekundárny klaster tvorí jedna alebo viac lokálnych brán, ktoré obsluhujú tie isté zariadenia, takže zariadenie funguje ďalej, aj keď jedna brána vypadne. Brány sú navzájom a s oficiálnymi okrajovými servermi prepojené v hlavnom klastri. Zariadenie zostane vo svojom klastri, kým ho nepresuniete.",
-    de: "Ein sekundärer Cluster besteht aus einem oder mehreren lokalen Gateways, die dieselben Boxen bedienen, damit eine Box weiterläuft, wenn ein Gateway ausfällt. Die Gateways sind untereinander und mit den offiziellen Edges im Hauptcluster verbunden. Diese Box bleibt in ihrem Cluster, bis du sie verschiebst.",
+    en: "A secondary cluster is one or more local edge gateways that serve the same boxes, so a box keeps working when one edge gateway goes away. Edge gateways are linked to each other and to the official edge gateways in the main cluster. This box stays in its cluster until you move it.",
+    sk: "Sekundárny klaster tvorí jeden alebo viac lokálnych edge gateway, ktoré obsluhujú tie isté zariadenia, takže zariadenie funguje ďalej, aj keď jeden edge gateway vypadne. Edge gateway sú navzájom a s oficiálnymi edge gateway prepojené v hlavnom klastri. Zariadenie zostane vo svojom klastri, kým ho nepresuniete.",
+    de: "Ein sekundärer Cluster besteht aus einem oder mehreren lokalen Edge-Gateways, die dieselben Boxen bedienen, damit eine Box weiterläuft, wenn ein Edge-Gateway ausfällt. Die Edge-Gateways sind untereinander und mit den offiziellen Edge-Gateways im Hauptcluster verbunden. Diese Box bleibt in ihrem Cluster, bis du sie verschiebst.",
   },
   "panes.mesh.cluster.captionHeld": {
-    en: "Your custom domain is served through the edge this box uses, so the box cannot move to another cluster. It moves on its own only if that edge is banned, and the domain goes with it.",
-    sk: "Vaša vlastná doména je obsluhovaná cez okrajový server, ktorý zariadenie používa, preto ho nemožno presunúť do iného klastra. Samo sa presunie, iba ak je ten server zablokovaný, a doména ide s ním.",
+    en: "Your custom domain is served through the edge gateway this box uses, so the box cannot move to another cluster. It moves on its own only if that edge gateway is banned, and the domain goes with it.",
+    sk: "Vaša vlastná doména je obsluhovaná cez edge gateway, ktorý zariadenie používa, preto ho nemožno presunúť do iného klastra. Samo sa presunie, iba ak je ten server zablokovaný, a doména ide s ním.",
     de: "Deine eigene Domain läuft über den Edge, den diese Box nutzt, darum kann sie nicht in einen anderen Cluster wechseln. Sie wechselt nur von selbst, wenn dieser Edge gesperrt wird, und die Domain zieht mit.",
   },
   "panes.mesh.local.title": {
@@ -615,19 +615,19 @@ export default defineMessages({
     de: "Dieses Netzwerk",
   },
   "panes.mesh.local.switch": {
-    en: "Share with this network's gateways",
+    en: "Share with this network's edge gateways",
     sk: "Zdieľať s bránami tejto siete",
-    de: "Mit den Gateways dieses Netzwerks teilen",
+    de: "Mit den Edge-Gateways dieses Netzwerks teilen",
   },
   "panes.mesh.local.needed": {
-    en: "Needs a local gateway in reach. An official edge is not enough.",
-    sk: "Vyžaduje dostupnú lokálnu bránu. Oficiálny okrajový server nestačí.",
-    de: "Braucht ein erreichbares lokales Gateway. Ein offizieller Edge reicht nicht.",
+    en: "Needs a local edge gateway in reach. An official edge gateway is not enough.",
+    sk: "Vyžaduje dostupný lokálny edge gateway. Oficiálny edge gateway nestačí.",
+    de: "Braucht ein erreichbares lokales Edge-Gateway. Ein offizielles Edge-Gateway reicht nicht.",
   },
   "panes.mesh.local.gateways": {
-    en: "Local gateways",
+    en: "Local edge gateways",
     sk: "Lokálne brány",
-    de: "Lokale Gateways",
+    de: "Lokale Edge-Gateways",
   },
   "panes.mesh.local.none": {
     en: "None in reach",
@@ -650,29 +650,29 @@ export default defineMessages({
     de: "Teilen mit diesem Netzwerk pausiert seit {date}, {time}",
   },
   "panes.mesh.local.pausedDetail": {
-    en: "No local gateway answered for a while, so this box turned it off by itself. It turns it back on a minute after one answers again.",
+    en: "No local edge gateway answered for a while, so this box turned it off by itself. It turns it back on a minute after one answers again.",
     sk: "Dlhší čas sa neozvala žiadna lokálna brána, preto ho toto zariadenie samo vyplo. Znova ho zapne minútu po tom, ako sa niektorá opäť ozve.",
-    de: "Eine Weile hat kein lokales Gateway geantwortet, also hat diese Box es selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem eines wieder antwortet.",
+    de: "Eine Weile hat kein lokales Edge-Gateway geantwortet, also hat diese Box es selbst ausgeschaltet. Sie schaltet es wieder ein, eine Minute nachdem eines wieder antwortet.",
   },
   "panes.mesh.local.waiting": {
-    en: "Waiting for a gateway",
+    en: "Waiting for an edge gateway",
     sk: "Čaká sa na bránu",
-    de: "Wartet auf ein Gateway",
+    de: "Wartet auf ein Edge-Gateway",
   },
   "panes.mesh.local.caption": {
-    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the gateways of the network it sits on, a company's or your own. Nothing in it goes to an official edge or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
-    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre brány siete, v ktorej je, firemnej alebo vašej. Nič z neho nejde na oficiálny okrajový server ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
-    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für die Gateways des Netzwerks, in dem sie steht, das einer Firma oder dein eigenes. Nichts darin geht an einen offiziellen Edge oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
+    en: "Kinda shared: the box keeps a third account, kindashared, with its own encrypted folder, for the edge gateways of the network it sits on, a company's or your own. Nothing in it goes to an official edge gateway or the wider mesh, and nothing in it is sold on the market. While it is on, mail and Mesh CI run as kindashared when the box is not in the mesh, and apps can be installed as kindashared. Your own files stay apart either way.",
+    sk: "Tak trochu zdieľané: zariadenie má tretí účet, kindashared, s vlastným šifrovaným priečinkom, pre edge gateway siete, v ktorej je, firemnej alebo vašej. Nič z neho nejde na oficiálny edge gateway ani do širšej siete mesh a nič z neho sa nepredáva na trhu. Kým je zapnuté, pošta a Mesh CI bežia ako kindashared, ak zariadenie nie je v sieti mesh, a aplikácie možno inštalovať ako kindashared. Vaše vlastné súbory zostávajú oddelené tak či tak.",
+    de: "Ein bisschen geteilt: Die Box führt ein drittes Konto, kindashared, mit einem eigenen verschlüsselten Ordner, für die Edge-Gateways des Netzwerks, in dem sie steht, das einer Firma oder dein eigenes. Nichts darin geht an ein offizielles Edge-Gateway oder ins weitere Mesh, und nichts darin wird auf dem Markt verkauft. Solange es an ist, laufen Mail und Mesh CI als kindashared, wenn die Box nicht im Mesh ist, und Apps lassen sich als kindashared installieren. Deine eigenen Dateien bleiben so oder so getrennt.",
   },
   "panes.mesh.manage.title": {
-    en: "Managed from the edge",
-    sk: "Správa z okrajového servera",
-    de: "Verwaltung durch den Edge",
+    en: "Managed from the edge gateway",
+    sk: "Správa z edge gateway",
+    de: "Verwaltung durch das Edge-Gateway",
   },
   "panes.mesh.manage.switch": {
-    en: "Let the company edge manage this box",
-    sk: "Nechať firemný okrajový server spravovať toto zariadenie",
-    de: "Den Firmen-Edge diese Box verwalten lassen",
+    en: "Let the company edge gateway manage this box",
+    sk: "Nechať firemný edge gateway spravovať toto zariadenie",
+    de: "Das Firmen-Edge-Gateway diese Box verwalten lassen",
   },
   "panes.mesh.manage.switchNamed": {
     en: "Let {name} manage this box",
@@ -680,9 +680,9 @@ export default defineMessages({
     de: "{name} diese Box verwalten lassen",
   },
   "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Git and the apps here from the edge's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Git a aplikácie tu zo stránky okrajového servera.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Git und die Apps hier von der Seite des Edge aus ändern.",
+    en: "Its admins could then change LosOS Cloud, LosOS Git and the apps here from the edge gateway's page.",
+    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Git a aplikácie tu zo stránky edge gateway.",
+    de: "Seine Admins könnten dann LosOS Cloud, LosOS Git und die Apps hier von der Seite des Edge-Gateways aus ändern.",
   },
   "panes.mesh.manage.active": {
     en: "{name} can change LosOS Cloud, LosOS Git and the apps here. It cannot see your files, add people or change anything else.",
@@ -695,19 +695,19 @@ export default defineMessages({
     de: "An für {url}, den diese Box gerade nicht nutzt, also verwaltet sie niemand.",
   },
   "panes.mesh.manage.noLocalEdge": {
-    en: "Only an edge on this network can manage the box, and this box uses none right now.",
-    sk: "Zariadenie môže spravovať iba okrajový server v tejto sieti a toto zariadenie teraz žiadny nepoužíva.",
-    de: "Nur ein Edge in diesem Netz kann die Box verwalten, und diese Box nutzt gerade keinen.",
+    en: "Only an edge gateway on this network can manage the box, and this box uses none right now.",
+    sk: "Zariadenie môže spravovať iba edge gateway v tejto sieti a toto zariadenie teraz žiadny nepoužíva.",
+    de: "Nur ein Edge-Gateway in diesem Netz kann die Box verwalten, und diese Box nutzt gerade keines.",
   },
   "panes.mesh.manage.outsideNetwork": {
-    en: "The edge this box uses is not on its own network, so it may not manage the box. Only an edge on the same local network can.",
-    sk: "Okrajový server, ktorý toto zariadenie používa, nie je v jeho vlastnej sieti, takže ho nesmie spravovať. Môže to iba server v tej istej lokálnej sieti.",
-    de: "Der Edge, den diese Box nutzt, ist nicht in ihrem eigenen Netz und darf sie daher nicht verwalten. Das kann nur ein Edge im selben lokalen Netz.",
+    en: "The edge gateway this box uses is not on its own network, so it may not manage the box. Only an edge gateway on the same local network can.",
+    sk: "Edge gateway, ktorý toto zariadenie používa, nie je v jeho vlastnej sieti, takže ho nesmie spravovať. Môže to iba edge gateway v tej istej lokálnej sieti.",
+    de: "Das Edge-Gateway, das diese Box nutzt, ist nicht in ihrem eigenen Netz und darf sie daher nicht verwalten. Das kann nur ein Edge-Gateway im selben lokalen Netz.",
   },
   "panes.mesh.manage.caption": {
-    en: "For a company's own edge. The switch is tied to the edge it was turned on for, so a different edge never inherits it. Turn it off and the edge loses access at once.",
-    sk: "Pre vlastný okrajový server firmy. Prepínač patrí k serveru, pre ktorý bol zapnutý, takže iný server ho nikdy nezdedí. Po vypnutí server stratí prístup okamžite.",
-    de: "Für den eigenen Edge einer Firma. Der Schalter gilt nur für den Edge, für den er eingeschaltet wurde, ein anderer erbt ihn nie. Ausgeschaltet verliert der Edge den Zugriff sofort.",
+    en: "For a company's own edge gateway. The switch is tied to the edge gateway it was turned on for, so a different edge gateway never inherits it. Turn it off and the edge gateway loses access at once.",
+    sk: "Pre vlastný edge gateway firmy. Prepínač patrí k edge gateway, pre ktorý bol zapnutý, takže iný ho nikdy nezdedí. Po vypnutí edge gateway stratí prístup okamžite.",
+    de: "Für das eigene Edge-Gateway einer Firma. Der Schalter gilt nur für das Edge-Gateway, für das er eingeschaltet wurde, ein anderes erbt ihn nie. Ausgeschaltet verliert das Edge-Gateway den Zugriff sofort.",
   },
   "panes.mesh.manage.turnedOn": {
     en: "{name} can manage this box now",
@@ -715,9 +715,9 @@ export default defineMessages({
     de: "{name} kann diese Box jetzt verwalten",
   },
   "panes.mesh.manage.turnedOff": {
-    en: "No edge manages this box now",
-    sk: "Toto zariadenie teraz nespravuje žiadny okrajový server",
-    de: "Kein Edge verwaltet diese Box mehr",
+    en: "No edge gateway manages this box now",
+    sk: "Toto zariadenie teraz nespravuje žiadny edge gateway",
+    de: "Kein Edge-Gateway verwaltet diese Box mehr",
   },
   "panes.mesh.manage.failed": {
     en: "Could not change who manages this box",
@@ -725,14 +725,14 @@ export default defineMessages({
     de: "Konnte nicht ändern, wer diese Box verwaltet",
   },
   "panes.mesh.edge.needed": {
-    en: "Needs an edge proxy in reach.",
-    sk: "Vyžaduje dostupný okrajový proxy server.",
-    de: "Braucht einen erreichbaren Edge-Proxy.",
+    en: "Needs an edge gateway in reach.",
+    sk: "Vyžaduje dostupný edge gateway.",
+    de: "Braucht ein erreichbares Edge-Gateway.",
   },
   "panes.mesh.edge.caption": {
-    en: "The edge proxy is the box in the middle. It holds the mesh together and makes yours reachable from outside. This box looks for one on its own network and at its usual address every few seconds, and anything that shares your storage over the network stays off until one answers. Your own files and apps work either way.",
-    sk: "Okrajový proxy server je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Toto zariadenie ho každých pár sekúnd hľadá vo vlastnej sieti aj na svojej obvyklej adrese, a čokoľvek, čo zdieľa vaše úložisko cez sieť, zostane vypnuté, kým sa niektorý neozve. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
-    de: "Der Edge-Proxy ist die Box in der Mitte: Er hält das Mesh zusammen und macht deine von außen erreichbar. Diese Box sucht alle paar Sekunden in ihrem eigenen Netzwerk und an ihrer üblichen Adresse nach einem, und alles, was deinen Speicher über das Netzwerk teilt, bleibt aus, bis einer antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
+    en: "The edge gateway is the box in the middle. It holds the mesh together and makes yours reachable from outside. This box looks for one on its own network over mDNS every few seconds; an address you set is extra. Anything that shares your storage over the network stays off until one answers. Your own files and apps work either way.",
+    sk: "Edge gateway je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Toto zariadenie ho každých pár sekúnd hľadá vo vlastnej sieti cez mDNS; adresu nastavíte len navyše. Čokoľvek, čo zdieľa vaše úložisko cez sieť, zostane vypnuté, kým sa niektorý neozve. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
+    de: "Das Edge-Gateway ist die Box in der Mitte: Es hält das Mesh zusammen und macht deine von außen erreichbar. Diese Box sucht alle paar Sekunden in ihrem eigenen Netzwerk per mDNS nach einem; eine Adresse, die du setzt, kommt nur extra. Alles, was deinen Speicher über das Netzwerk teilt, bleibt aus, bis eines antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
   },
   "panes.mesh.otherBoxes": {
     en: "Other boxes",
@@ -740,13 +740,13 @@ export default defineMessages({
     de: "Andere Boxen",
   },
   "panes.mesh.needsProxy": {
-    en: "Turn on \"Reachable from outside your home\" in Network first. The box signs in to the edge with the same key.",
-    sk: "Najprv v Sieti zapnite „Dostupné aj mimo domova“. Zariadenie sa na okrajový server prihlasuje tým istým kľúčom.",
-    de: "Schalte zuerst unter Netzwerk „Auch von außerhalb erreichbar“ ein. Die Box meldet sich mit demselben Schlüssel beim Edge an.",
+    en: "Turn on \"Reachable from outside your home\" in Network first. The box signs in to the edge gateway with the same key.",
+    sk: "Najprv v Sieti zapnite „Dostupné aj mimo domova“. Zariadenie sa na edge gateway prihlasuje tým istým kľúčom.",
+    de: "Schalte zuerst unter Netzwerk „Auch von außerhalb erreichbar“ ein. Die Box meldet sich mit demselben Schlüssel beim Edge-Gateway an.",
   },
   "panes.mesh.needsName": {
-    en: "Give this box a name of its own in Network first. Every box starts as \"losos\", and the edge turns away a second one by that name.",
-    sk: "Najprv v Sieti dajte zariadeniu vlastný názov. Každé zariadenie začína ako „losos“ a okrajový server druhé s rovnakým názvom odmietne.",
+    en: "Give this box a name of its own in Network first. Every box starts as \"losos\", and the edge gateway turns away a second one by that name.",
+    sk: "Najprv v Sieti dajte zariadeniu vlastný názov. Každé zariadenie začína ako „losos“ a edge gateway druhé s rovnakým názvom odmietne.",
     de: "Gib der Box zuerst unter Netzwerk einen eigenen Namen. Jede Box heißt anfangs „losos“, und der Edge weist eine zweite mit demselben Namen ab.",
   },
   "panes.mesh.join": {
@@ -932,14 +932,14 @@ export default defineMessages({
     de: "Eigene Domain",
   },
   "panes.network.domains.loading": {
-    en: "Asking the edge…",
-    sk: "Pýtam sa okrajového servera…",
-    de: "Frage den Edge…",
+    en: "Asking the edge gateway…",
+    sk: "Pýtam sa edge gateway…",
+    de: "Frage das Edge-Gateway…",
   },
   "panes.network.domains.unreachable": {
-    en: "The edge did not answer",
-    sk: "Okrajový server neodpovedal",
-    de: "Der Edge hat nicht geantwortet",
+    en: "The edge gateway did not answer",
+    sk: "Edge gateway neodpovedal",
+    de: "Das Edge-Gateway hat nicht geantwortet",
   },
   "panes.network.domains.unavailable": {
     en: "Not offered to this box",
@@ -947,14 +947,14 @@ export default defineMessages({
     de: "Für diese Box nicht verfügbar",
   },
   "panes.network.domains.noOfficialEdge": {
-    en: "Custom domains come from a checked LosOS gateway, and none is in reach.",
+    en: "Custom domains come from a checked LosOS edge gateway, and none is in reach.",
     sk: "Vlastné domény poskytuje overená brána LosOS a žiadna nie je dostupná.",
-    de: "Eigene Domains kommen von einem geprüften LosOS-Gateway, und keines ist erreichbar.",
+    de: "Eigene Domains kommen von einem geprüften LosOS-Edge-Gateway, und keines ist erreichbar.",
   },
   "panes.network.domains.notOffered": {
-    en: "Turn on \"Reachable from outside your home\" first. If it is on, the edge this box uses does not hand out domain names.",
-    sk: "Najprv zapnite „Dostupné aj mimo domova“. Ak je zapnuté, okrajový server tohto zariadenia doménové mená neprideľuje.",
-    de: "Schalte zuerst „Auch von außerhalb erreichbar“ ein. Ist es an, vergibt der Edge dieser Box keine Domainnamen.",
+    en: "Turn on \"Reachable from outside your home\" first. If it is on, the edge gateway this box uses does not hand out domain names.",
+    sk: "Najprv zapnite „Dostupné aj mimo domova“. Ak je zapnuté, edge gateway tohto zariadenia doménové mená neprideľuje.",
+    de: "Schalte zuerst „Auch von außerhalb erreichbar“ ein. Ist es an, vergibt das Edge-Gateway dieser Box keine Domainnamen.",
   },
   "panes.network.domains.needsStripe": {
     en: "Needs a Stripe account that Stripe has checked",
@@ -962,14 +962,14 @@ export default defineMessages({
     de: "Braucht ein von Stripe geprüftes Stripe-Konto",
   },
   "panes.network.domains.needsStripeDetail": {
-    en: "The edge gives a domain only to a box whose payout account at Stripe is fully set up. That account is made on the Market pane once the market opens.",
-    sk: "Okrajový server pridelí doménu len zariadeniu, ktoré má v Stripe úplne nastavený účet na výplaty. Ten sa zakladá na paneli Trh, keď sa trh otvorí.",
-    de: "Der Edge vergibt eine Domain nur an eine Box, deren Auszahlungskonto bei Stripe vollständig eingerichtet ist. Dieses Konto wird im Bereich Markt angelegt, sobald der Markt öffnet.",
+    en: "The edge gateway gives a domain only to a box whose payout account at Stripe is fully set up. That account is made on the Market pane once the market opens.",
+    sk: "Edge gateway pridelí doménu len zariadeniu, ktoré má v Stripe úplne nastavený účet na výplaty. Ten sa zakladá na paneli Trh, keď sa trh otvorí.",
+    de: "Das Edge-Gateway vergibt eine Domain nur an eine Box, deren Auszahlungskonto bei Stripe vollständig eingerichtet ist. Dieses Konto wird im Bereich Markt angelegt, sobald der Markt öffnet.",
   },
   "panes.network.domains.target": {
-    en: "This box's name on the edge",
-    sk: "Názov tohto zariadenia na okrajovom serveri",
-    de: "Name dieser Box auf dem Edge",
+    en: "This box's name on the edge gateway",
+    sk: "Názov tohto zariadenia na edge gateway",
+    de: "Name dieser Box auf dem Edge-Gateway",
   },
   "panes.network.domains.targetDetail": {
     en: "Point your domain here with a CNAME record.",
@@ -988,7 +988,7 @@ export default defineMessages({
   },
   "panes.network.domains.full": {
     en: "This box already has {count} domains, the most an edge allows.",
-    sk: "Toto zariadenie už má {count} domén, viac okrajový server nedovolí.",
+    sk: "Toto zariadenie už má {count} domén, viac edge gateway nedovolí.",
     de: "Diese Box hat schon {count} Domains, mehr erlaubt der Edge nicht.",
   },
   "panes.network.domains.live": {
@@ -1133,7 +1133,7 @@ export default defineMessages({
   },
   "panes.network.wallet.failed": {
     en: "The wallet did not sign, or the edge refused. Try again in a moment.",
-    sk: "Peňaženka nepodpísala alebo okrajový server odmietol. Skúste to o chvíľu znova.",
+    sk: "Peňaženka nepodpísala alebo edge gateway odmietol. Skúste to o chvíľu znova.",
     de: "Die Wallet hat nicht signiert, oder der Edge hat abgelehnt. Versuch es gleich noch einmal.",
   },
   "panes.network.wallet.noWallet": {
@@ -1213,7 +1213,7 @@ export default defineMessages({
   },
   "panes.network.domains.problem.stripeAccount": {
     en: "The Stripe account behind this domain is no longer ready, so the edge stopped serving it.",
-    sk: "Účet Stripe za touto doménou už nie je pripravený, preto ju okrajový server prestal obsluhovať.",
+    sk: "Účet Stripe za touto doménou už nie je pripravený, preto ju edge gateway prestal obsluhovať.",
     de: "Das Stripe-Konto hinter dieser Domain ist nicht mehr bereit, deshalb bedient der Edge sie nicht mehr.",
   },
   "panes.network.domains.problem.txtMissing": {
@@ -1802,7 +1802,7 @@ export default defineMessages({
   },
   "panes.erase.report.noEdge": {
     en: "The box had no edge, so it had nothing to give up outside itself.",
-    sk: "Zariadenie nemalo okrajový server, takže mimo seba nemalo čo uvoľniť.",
+    sk: "Zariadenie nemalo edge gateway, takže mimo seba nemalo čo uvoľniť.",
     de: "Die Box hatte keinen Edge, also gab es außerhalb nichts aufzugeben.",
   },
   "panes.erase.toast.failed": {
@@ -2042,14 +2042,14 @@ export default defineMessages({
     de: "Der Markt ist auf dieser Box nicht verfügbar",
   },
   "panes.market.unavailable.detail": {
-    en: "It is optional, and it needs the box to be reachable through a master proxy whose operator has switched it on. Nothing else on the box depends on it.",
-    sk: "Je voliteľný a vyžaduje, aby bolo zariadenie dostupné cez hlavný proxy server, ktorého prevádzkovateľ trh zapol. Nič iné na zariadení od neho nezávisí.",
-    de: "Er ist optional und setzt voraus, dass die Box über einen Master-Proxy erreichbar ist, dessen Betreiber ihn eingeschaltet hat. Nichts sonst auf der Box hängt davon ab.",
+    en: "It is optional, and it needs the box to be reachable through an edge gateway whose operator has switched it on. Nothing else on the box depends on it.",
+    sk: "Je voliteľný a vyžaduje, aby bolo zariadenie dostupné cez edge gateway, ktorého prevádzkovateľ trh zapol. Nič iné na zariadení od neho nezávisí.",
+    de: "Er ist optional und setzt voraus, dass die Box über ein Edge-Gateway erreichbar ist, dessen Betreiber ihn eingeschaltet hat. Nichts sonst auf der Box hängt davon ab.",
   },
   "panes.market.unavailable.noOfficialEdge": {
-    en: "The edge proxy this box found did not pass the gateway checks. Sharing storage through it works; trading needs a checked LosOS gateway in reach.",
-    sk: "Okrajový proxy server, ktorý toto zariadenie našlo, neprešiel overením brány. Zdieľanie úložiska cez neho funguje; obchodovanie vyžaduje dostupnú overenú bránu LosOS.",
-    de: "Der Edge-Proxy, den diese Box gefunden hat, hat die Gateway-Prüfung nicht bestanden. Speicher darüber zu teilen funktioniert; Handel braucht ein erreichbares geprüftes LosOS-Gateway.",
+    en: "The edge gateway this box found did not pass the edge gateway checks. Sharing storage through it works; trading needs a checked LosOS edge gateway in reach.",
+    sk: "Edge gateway, ktorý toto zariadenie našlo, neprešiel overením edge brány. Zdieľanie úložiska cez neho funguje; obchodovanie vyžaduje dostupnú overenú edge bránu LosOS.",
+    de: "Das Edge-Gateway, das diese Box gefunden hat, hat die Edge-Gateway-Prüfung nicht bestanden. Speicher darüber zu teilen funktioniert; Handel braucht ein erreichbares geprüftes LosOS-Edge-Gateway.",
   },
   "panes.market.actionFailed": {
     en: "That did not work. Try again in a moment.",

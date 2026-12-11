@@ -1,9 +1,9 @@
 ---
-title: Firma s vlastným edge
+title: Firma s vlastným edge gateway
 sidebar_position: 3
 ---
 
-# Firma s vlastným edge
+# Firma s vlastným edge gateway
 
 Firma prevádzkuje niekoľko zariadení v jednej sieti a vlastný edge server,
 buď v tej istej sieti, alebo na prenajatom serveri. Všetko zostáva vo firme.
@@ -31,9 +31,9 @@ počítač v LAN a zariadenia ho nájdu samy.
   pas brány, takže ho každé zariadenie považuje za neoficiálny. Kontrolu
   vysvetľuje časť [oficiálny alebo nie](official-edge#official-or-not). Jeho
   riadok na paneli Mesh nesie výstražný znak a panel Trh hlási „Okrajový
-  proxy server, ktorý toto zariadenie našlo, neprešiel overením brány.
+  proxy server, ktorý toto zariadenie našlo, neprešiel overením edge brány.
   Zdieľanie úložiska cez neho funguje; obchodovanie vyžaduje dostupnú
-  overenú bránu LosOS.“ Vlastné zariadenia firmy si medzi sebou zdieľajú
+  overenú edge bránu LosOS.“ Vlastné zariadenia firmy si medzi sebou zdieľajú
   úložisko aj výpočtový výkon zadarmo, o čo tu ide. Firma, ktorá chce trh
   cez vlastný edge, na ňom spustí zverejnený obraz brány na počítači s TPM a
   podpíše preň pas; potom platí podiel LosOS ako každá iná brána.
@@ -50,7 +50,7 @@ Edge je modul NixOS, ktorý je súčasťou LosOS, `nixosModules.edge`. Edge
 server nainštalujete rovnako, ako sa konfiguruje zariadenie, krátkym súborom
 v Nixe. Ten určuje verejnú doménu, zariadenia, ktoré sa smú pripojiť, či má
 bežať riadiaca vrstva mesh a či sa má edge ohlasovať v LAN. Postup pre
-prevádzkovateľa je v kapitolách [Master proxy](/in-depth/master-proxy.md)
+prevádzkovateľa je v kapitolách [Edge gateway](/in-depth/master-proxy.md)
 a [Mesh](/in-depth/mesh.md). Repozitár obsahuje aj ukážku presne tohto
 nasadenia v `nix/demo/edge-lan/`: dve zariadenia a edge v jednej virtuálnej sieti.
 `run.ts` ju spustí a `CHECKLIST.md` je poradie, v ktorom ňou prechádza.
@@ -60,10 +60,10 @@ nasadenia v `nix/demo/edge-lan/`: dve zariadenia a edge v jednej virtuálnej sie
 Stručne:
 
 1. Nainštalujte NixOS na edge server a importujte modul.
-2. Nastavte `losos.edge.publicDomain`, uveďte každé zariadenie pod
-   `losos.edge.tenants` so súborom s tokenom a pre mesh zapnite
-   `losos.edge.cluster.enable`.
-3. Pre edge vo vlastnej sieti firmy nastavte `losos.edge.lan.advertise` na
+2. Nastavte `losos.edgeGateway.publicDomain`, uveďte každé zariadenie pod
+   `losos.edgeGateway.tenants` so súborom s tokenom a pre mesh zapnite
+   `losos.edgeGateway.cluster.enable`.
+3. Pre edge vo vlastnej sieti firmy nastavte `losos.edgeGateway.lan.advertise` na
    `true`. Edge sa potom ohlasuje cez mDNS, predvolene ako
    `http://<edge>.local:8443`, a otvorí svoje API do LAN. Každé zariadenie
    v tej sieti ho nájde bez akejkoľvek konfigurácie.
@@ -72,7 +72,7 @@ Stručne:
    mesh**. Zariadenie sa k edge prihlási svojím kľúčom tunela. Každé
    zariadenie začína s rovnakým názvom a edge ho prijme iba raz. Ak edge
    *nie je* v tej istej sieti, najprv zadajte jeho adresu v Nastavenia →
-   Rozšírené, v `losos.proxy.registrarUrl`. Ohlasovania mDNS neprejdú cez
+   Rozšírené, v `losos.edgeGateway.registrarUrl`. Ohlasovania mDNS neprejdú cez
    routery.
 
 ## Správa zariadení z edge \{#managing-the-boxes-from-the-edge}
@@ -82,13 +82,13 @@ Cloud, LosOS Git a aplikácie na jeho zariadeniach. Či to edge smie, rozhoduje
 vlastník každého zariadenia.
 
 1. Na zariadení otvorte Nastavenia, potom Mesh, a zapnite **Nechať firemný
-   okrajový server spravovať toto zariadenie**. Ak zariadenie pozná meno
+   edge gateway spravovať toto zariadenie**. Ak zariadenie pozná meno
    edge, prepínač ho ukáže. Je vypnutý, kým ho vlastník nezapne, a patrí
    edge, ktorý zariadenie práve používa. Iný edge ho nikdy nezdedí.
 
    ![Panel Mesh so zapnutým prepínačom, ktorý dovoľuje firemnému edge spravovať zariadenie.](@site/docs/img/mesh-manage-sk.png)
 
-2. Na edge nastavte `losos.edge.manage.enable` (počítač s edge bránou ho má
+2. Na edge nastavte `losos.edgeGateway.manage.enable` (počítač s edge bránou ho má
    zapnuté). Edge si pri prvom spustení vytvorí kľúč na správu a uloží ho do
    `/var/lib/losos-registrar/manage-key`. Počítač s edge bránou ho ukazuje na
    obrazovke spolu s adresou stránky.

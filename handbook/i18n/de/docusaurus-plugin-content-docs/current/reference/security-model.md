@@ -22,7 +22,7 @@ geschrieben, dass du ihm widersprechen kannst.
    Zertifikat der Box verschlüsselt: Die Edge leitet sie nach dem Namen
    weiter und kann sie nicht lesen. Sie sieht aber, welcher Name angefragt
    wurde, wann, wie viele Daten flossen und die Adresse der Box zu Hause.
-   Siehe [Die Edge kann den Verkehr nicht lesen](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+   Siehe [Das Edge-Gateway kann den Verkehr nicht lesen](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → Box.** Die Box liefert HTTPS mit ihrem eigenen Zertifikat aus,
    dem du einmal pro Rechner vertraust. Bis dahin könnte jemand im selben
    WLAN, der Verkehr abfangen kann, die erste Nutzung abfangen.
@@ -36,7 +36,7 @@ geschrieben, dass du ihm widersprechen kannst.
    Edge haben nur Chiffretext.
 5. **Eine offizielle Edge ↔ irgendeine Edge.** Die Box prüft jede Edge
    selbst, bevor sie über sie handelt: den OpenPGP-Pass ihres Betreibers,
-   ein TPM, das zeigt, dass ein veröffentlichtes LosOS-Gateway-Image
+   ein TPM, das zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image
    unverändert gestartet ist, und Einstellungen, die den Anteil von LosOS an
    die Adressen zahlen, die die Box mitbringt. Der Handel braucht eine Edge,
    die besteht, alles andere funktioniert mit jeder Edge. Kein

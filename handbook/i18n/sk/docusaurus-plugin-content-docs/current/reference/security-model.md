@@ -21,7 +21,7 @@ mohli polemizovať.
    certifikát zariadenia: edge ich smeruje podľa názvu a čítať ich nemôže.
    Vidí však, na aký názov sa návštevník pýtal, kedy, koľko dát prešlo a
    domácu adresu zariadenia. Pozri
-   [Edge nevidí do prevádzky](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+   [Edge gateway nevidí do prevádzky](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → zariadenie.** Zariadenie poskytuje HTTPS s vlastným certifikátom,
    ktorému na každom počítači raz dôverujete. Kým to neurobíte, niekto na tej
    istej Wi-Fi, kto dokáže zachytávať prevádzku, môže zachytiť prvé použitie.

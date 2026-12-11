@@ -5,19 +5,19 @@ import { defineMessages } from "./define";
  * Git and apps. The rows of a box reuse the Apps pane's own messages. */
 
 export default defineMessages({
-  "manage.title": { en: "LosOS edge", sk: "LosOS edge", de: "LosOS-Edge" },
+  "manage.title": { en: "LosOS edge gateway", sk: "LosOS edge gateway", de: "LosOS-Edge-Gateway" },
   "manage.signOut": { en: "Sign out", sk: "Odhlásiť sa", de: "Abmelden" },
 
   // ── The key ───────────────────────────────────────────────────────────
   "manage.key.title": {
-    en: "Manage the boxes behind this edge",
-    sk: "Spravujte zariadenia za týmto edge",
-    de: "Boxen hinter dieser Edge verwalten",
+    en: "Manage the boxes behind this edge gateway",
+    sk: "Spravujte zariadenia za týmto edge gateway",
+    de: "Boxen hinter diesem Edge-Gateway verwalten",
   },
   "manage.key.summary": {
-    en: "Paste the edge's manage key. The edge shows it on its own screen.",
-    sk: "Vložte kľúč na správu z edge. Edge ho ukazuje na vlastnej obrazovke.",
-    de: "Fügen Sie den Verwaltungsschlüssel der Edge ein. Die Edge zeigt ihn auf ihrem eigenen Bildschirm.",
+    en: "Paste the edge gateway's manage key. The edge gateway shows it on its own screen.",
+    sk: "Vložte kľúč na správu z edge gateway. Edge gateway ho ukazuje na vlastnej obrazovke.",
+    de: "Füge den Verwaltungsschlüssel des Edge-Gateways ein. Es zeigt ihn auf seinem eigenen Bildschirm.",
   },
   "manage.key.label": { en: "Manage key", sk: "Kľúč na správu", de: "Verwaltungsschlüssel" },
   "manage.key.submit": { en: "Sign in", sk: "Prihlásiť sa", de: "Anmelden" },
@@ -27,33 +27,33 @@ export default defineMessages({
     de: "Der Schlüssel hat 64 Zeichen, 0 bis 9 und a bis f.",
   },
   "manage.key.wrong": {
-    en: "This edge does not know that key.",
-    sk: "Tento edge taký kľúč nepozná.",
-    de: "Diese Edge kennt diesen Schlüssel nicht.",
+    en: "This edge gateway does not know that key.",
+    sk: "Tento edge gateway taký kľúč nepozná.",
+    de: "Dieses Edge-Gateway kennt diesen Schlüssel nicht.",
   },
   "manage.key.off": {
-    en: "This edge does not manage boxes. Turn on losos.edge.manage.enable on the edge.",
-    sk: "Tento edge nespravuje zariadenia. Na edge zapnite losos.edge.manage.enable.",
-    de: "Diese Edge verwaltet keine Boxen. Schalten Sie auf der Edge losos.edge.manage.enable ein.",
+    en: "This edge gateway does not manage boxes. Turn on losos.edgeGateway.manage.enable on the edge gateway.",
+    sk: "Tento edge gateway nespravuje zariadenia. Na edge gateway zapnite losos.edgeGateway.manage.enable.",
+    de: "Dieses Edge-Gateway verwaltet keine Boxen. Schalte auf dem Edge-Gateway losos.edgeGateway.manage.enable ein.",
   },
   "manage.key.failed": {
-    en: "The edge did not answer: {message}",
-    sk: "Edge neodpovedal: {message}",
-    de: "Die Edge hat nicht geantwortet: {message}",
+    en: "The edge gateway did not answer: {message}",
+    sk: "Edge gateway neodpovedal: {message}",
+    de: "Das Edge-Gateway hat nicht geantwortet: {message}",
   },
 
   // ── The gateway itself ────────────────────────────────────────────────
   "manage.gateway.loading": {
-    en: "Loading this gateway…",
-    sk: "Načítavam túto bránu…",
-    de: "Lade dieses Gateway…",
+    en: "Loading this edge gateway…",
+    sk: "Načítavam túto edge bránu…",
+    de: "Lade dieses Edge-Gateway…",
   },
-  "manage.gateway.title": { en: "This gateway", sk: "Táto brána", de: "Dieses Gateway" },
+  "manage.gateway.title": { en: "This edge gateway", sk: "Táto edge brána", de: "Dieses Edge-Gateway" },
   "manage.gateway.name": { en: "Name", sk: "Názov", de: "Name" },
   "manage.gateway.noShell": {
-    en: "The gateway has no console login and no SSH. You set it up here.",
-    sk: "Brána nemá prihlásenie na konzole ani SSH. Nastavujete ju tu.",
-    de: "Das Gateway hat keine Konsolenanmeldung und kein SSH. Sie richten es hier ein.",
+    en: "The edge gateway has no console login and no SSH. You set it up here.",
+    sk: "Edge brána nemá prihlásenie na konzole ani SSH. Nastavujete ju tu.",
+    de: "Das Edge-Gateway hat keine Konsolenanmeldung und kein SSH. Du richtest es hier ein.",
   },
   "manage.gateway.owner": { en: "Owner", sk: "Vlastník", de: "Besitzer" },
   "manage.gateway.ownerDetail": {
@@ -62,23 +62,23 @@ export default defineMessages({
     de: "OpenPGP-Schlüssel {fingerprint}",
   },
   "manage.gateway.unclaimed": {
-    en: "Boxes trust this gateway once its owner has signed its settings.",
-    sk: "Zariadenia tejto bráne dôverujú, až keď jej vlastník podpíše jej nastavenia.",
-    de: "Boxen vertrauen diesem Gateway, sobald sein Besitzer die Einstellungen signiert hat.",
+    en: "Boxes trust this edge gateway once its owner has signed its settings.",
+    sk: "Zariadenia tejto edge bráne dôverujú, až keď jej vlastník podpíše jej nastavenia.",
+    de: "Boxen vertrauen diesem Edge-Gateway, sobald sein Besitzer die Einstellungen signiert hat.",
   },
   "manage.gateway.noOwner": { en: "No owner yet", sk: "Zatiaľ bez vlastníka", de: "Noch kein Besitzer" },
   "manage.gateway.edgeKey": { en: "Edge key", sk: "Kľúč edge", de: "Edge-Schlüssel" },
   "manage.gateway.edgeKeyDetail": {
     en: "Name it in the statement you sign.",
     sk: "Uveďte ho vo vyhlásení, ktoré podpisujete.",
-    de: "Nennen Sie ihn in der Erklärung, die Sie signieren.",
+    de: "Nenne ihn in der Erklärung, die du signierst.",
   },
-  "manage.gateway.claim": { en: "Claim this gateway", sk: "Prevziať túto bránu", de: "Dieses Gateway übernehmen" },
+  "manage.gateway.claim": { en: "Claim this edge gateway", sk: "Prevziať túto edge bránu", de: "Dieses Edge-Gateway übernehmen" },
   "manage.gateway.change": { en: "Change the settings", sk: "Zmeniť nastavenia", de: "Einstellungen ändern" },
   "manage.gateway.claimDetail": {
-    en: "Paste the settings file and your detached OpenPGP signature over it, or open either straight from a file. The gateway restarts to measure them.",
-    sk: "Vložte súbor s nastaveniami a k nemu oddelený podpis OpenPGP, alebo oboch priamo otvorte zo súboru. Brána sa reštartuje, aby ich zmerala.",
-    de: "Fügen Sie die Einstellungsdatei und Ihre abgetrennte OpenPGP-Signatur dazu ein, oder öffnen Sie beides direkt aus einer Datei. Das Gateway startet neu, um sie zu messen.",
+    en: "Paste the settings file and your detached OpenPGP signature over it, or open either straight from a file. The edge gateway restarts to measure them.",
+    sk: "Vložte súbor s nastaveniami a k nemu oddelený podpis OpenPGP, alebo oboch priamo otvorte zo súboru. Edge brána sa reštartuje, aby ich zmerala.",
+    de: "Füge die Einstellungsdatei und deine abgetrennte OpenPGP-Signatur dazu ein, oder öffne beides direkt aus einer Datei. Das Edge-Gateway startet neu, um sie zu messen.",
   },
   "manage.gateway.claimButton": { en: "Claim", sk: "Prevziať", de: "Übernehmen" },
   "manage.gateway.changeButton": { en: "Change", sk: "Zmeniť", de: "Ändern" },
@@ -98,19 +98,19 @@ export default defineMessages({
     de: "Einstellungen angenommen",
   },
   "manage.gateway.acceptedDetail": {
-    en: "The gateway restarts to measure them. Reload this page in a minute.",
-    sk: "Brána sa reštartuje, aby ich zmerala. O minútu túto stránku znova načítajte.",
-    de: "Das Gateway startet neu, um sie zu messen. Laden Sie diese Seite in einer Minute neu.",
+    en: "The edge gateway restarts to measure them. Reload this page in a minute.",
+    sk: "Edge brána sa reštartuje, aby ich zmerala. O minútu túto stránku znova načítajte.",
+    de: "Das Edge-Gateway startet neu, um sie zu messen. Lade diese Seite in einer Minute neu.",
   },
   "manage.gateway.notOwner": {
-    en: "The signature is not from this gateway's owner.",
-    sk: "Podpis nie je od vlastníka tejto brány.",
-    de: "Die Signatur stammt nicht vom Besitzer dieses Gateways.",
+    en: "The signature is not from this edge gateway's owner.",
+    sk: "Podpis nie je od vlastníka tejto edge brány.",
+    de: "Die Signatur stammt nicht vom Besitzer dieses Edge-Gateways.",
   },
   "manage.gateway.refused": {
-    en: "The gateway refused the settings: {message}",
-    sk: "Brána nastavenia odmietla: {message}",
-    de: "Das Gateway hat die Einstellungen abgelehnt: {message}",
+    en: "The edge gateway refused the settings: {message}",
+    sk: "Edge brána nastavenia odmietla: {message}",
+    de: "Das Edge-Gateway hat die Einstellungen abgelehnt: {message}",
   },
 
   // ── Its hub ───────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ export default defineMessages({
   "manage.uplink.caption": {
     en: "To reach these boxes from anywhere, enter the tenant row the hub's operator gave you.",
     sk: "Aby boli tieto zariadenia dostupné odkiaľkoľvek, zadajte riadok nájomcu od operátora hubu.",
-    de: "Damit diese Boxen von überall erreichbar sind, geben Sie die Mandantenzeile ein, die Ihnen der Betreiber des Hubs gegeben hat.",
+    de: "Damit diese Boxen von überall erreichbar sind, gib die Mandantenzeile ein, die dir der Betreiber des Hubs gegeben hat.",
   },
   "manage.uplink.id": { en: "Tenant id", sk: "ID nájomcu", de: "Mandanten-ID" },
   "manage.uplink.registrar": { en: "Registrar URL", sk: "URL registrátora", de: "Registrar-URL" },
@@ -167,45 +167,45 @@ export default defineMessages({
   // ── The secondary cluster ─────────────────────────────────────────────
   "manage.cluster.title": { en: "Secondary cluster", sk: "Sekundárny klaster", de: "Sekundärer Cluster" },
   "manage.cluster.caption": {
-    en: "Gateways on one network that serve the same boxes. When one goes away, its boxes move to another without enrolling again.",
-    sk: "Brány v jednej sieti, ktoré obsluhujú tie isté zariadenia. Keď jedna vypadne, jej zariadenia prejdú na inú bez novej registrácie.",
-    de: "Gateways in einem Netz, die dieselben Boxen bedienen. Fällt eines aus, wechseln seine Boxen ohne neue Aufnahme zu einem anderen.",
+    en: "Edge gateways on one network that serve the same boxes. When one goes away, its boxes move to another without enrolling again.",
+    sk: "Edge gateway v jednej sieti, ktoré obsluhujú tie isté zariadenia. Keď jeden vypadne, jeho zariadenia prejdú na iný bez novej registrácie.",
+    de: "Edge-Gateways in einem Netz, die dieselben Boxen bedienen. Fällt eines aus, wechseln seine Boxen ohne neue Aufnahme zu einem anderen.",
   },
   "manage.cluster.none": { en: "In no cluster", sk: "V žiadnom klastri", de: "In keinem Cluster" },
   "manage.cluster.noneDetail": {
-    en: "Boxes here hold secondary links to this gateway alone.",
-    sk: "Zariadenia tu majú sekundárne spojenie iba s touto bránou.",
-    de: "Boxen hier halten sekundäre Verbindungen nur zu diesem Gateway.",
+    en: "Boxes here hold secondary links to this edge gateway alone.",
+    sk: "Zariadenia tu majú sekundárne spojenie iba s týmto edge gateway.",
+    de: "Boxen hier halten sekundäre Verbindungen nur zu diesem Edge-Gateway.",
   },
   "manage.cluster.start": { en: "Start a cluster", sk: "Založiť klaster", de: "Cluster gründen" },
   "manage.cluster.join": { en: "Join a cluster", sk: "Pridať sa ku klastru", de: "Cluster beitreten" },
   "manage.cluster.leave": { en: "Leave", sk: "Opustiť", de: "Verlassen" },
   "manage.cluster.in": { en: "Cluster {name}", sk: "Klaster {name}", de: "Cluster {name}" },
   "manage.cluster.member": {
-    en: "This gateway is {member} in it.",
-    sk: "Táto brána je v ňom {member}.",
-    de: "Dieses Gateway heißt darin {member}.",
+    en: "This edge gateway is {member} in it.",
+    sk: "Táto edge brána je v ňom {member}.",
+    de: "Dieses Edge-Gateway heißt darin {member}.",
   },
   "manage.cluster.addAnother": {
-    en: "To add another gateway on this network, open its page, choose Join a cluster and enter:",
-    sk: "Ak chcete pridať ďalšiu bránu v tejto sieti, otvorte jej stránku, zvoľte Pridať sa ku klastru a zadajte:",
-    de: "Um ein weiteres Gateway in diesem Netz hinzuzufügen, öffnen Sie seine Seite, wählen Sie Cluster beitreten und geben Sie ein:",
+    en: "To add another edge gateway on this network, open its page, choose Join a cluster and enter:",
+    sk: "Ak chcete pridať ďalší edge gateway v tejto sieti, otvorte jeho stránku, zvoľte Pridať sa ku klastru a zadajte:",
+    de: "Um ein weiteres Edge-Gateway in diesem Netz hinzuzufügen, öffne seine Seite, wähle Cluster beitreten und gib ein:",
   },
   "manage.cluster.name": { en: "Name", sk: "Názov", de: "Name" },
   "manage.cluster.secret": { en: "Secret", sk: "Tajomstvo", de: "Geheimnis" },
-  "manage.cluster.address": { en: "Gateway address", sk: "Adresa brány", de: "Gateway-Adresse" },
+  "manage.cluster.address": { en: "Edge gateway address", sk: "Adresa edge gateway", de: "Edge-Gateway-Adresse" },
   "manage.cluster.started": { en: "Cluster {name} started", sk: "Klaster {name} založený", de: "Cluster {name} gegründet" },
   "manage.cluster.joined": { en: "Joined cluster {name}", sk: "Pridané ku klastru {name}", de: "Cluster {name} beigetreten" },
   "manage.cluster.syncs": {
-    en: "The gateways sync on their next pass, within a minute.",
-    sk: "Brány sa zosynchronizujú pri ďalšom prechode, do minúty.",
-    de: "Die Gateways gleichen sich beim nächsten Durchlauf ab, innerhalb einer Minute.",
+    en: "The edge gateways sync on their next pass, within a minute.",
+    sk: "Edge gateway sa zosynchronizujú pri ďalšom prechode, do minúty.",
+    de: "Die Edge-Gateways gleichen sich beim nächsten Durchlauf ab, innerhalb einer Minute.",
   },
   "manage.cluster.left": { en: "Left the cluster", sk: "Klaster opustený", de: "Cluster verlassen" },
   "manage.cluster.leftDetail": {
-    en: "The boxes here stay on this gateway. The others no longer fail over to it.",
-    sk: "Zariadenia tu zostávajú na tejto bráne. Ostatné na ňu už neprechádzajú.",
-    de: "Die Boxen hier bleiben an diesem Gateway. Die anderen weichen nicht mehr darauf aus.",
+    en: "The boxes here stay on this edge gateway. The others no longer fail over to it.",
+    sk: "Zariadenia tu zostávajú na tejto edge bráne. Ostatné na ňu už neprechádzajú.",
+    de: "Die Boxen hier bleiben an diesem Edge-Gateway. Die anderen weichen nicht mehr darauf aus.",
   },
   "manage.cluster.failed": {
     en: "Could not change the cluster",
@@ -216,9 +216,9 @@ export default defineMessages({
   // ── The main cluster ──────────────────────────────────────────────────
   "manage.main.title": { en: "Main cluster", sk: "Hlavný klaster", de: "Hauptcluster" },
   "manage.main.caption": {
-    en: "The gateways that relay through the same hub, each on a primary link.",
-    sk: "Brány, ktoré sú prepojené cez ten istý hub, každá na primárnom spojení.",
-    de: "Die Gateways, die über denselben Hub weiterleiten, jedes über eine primäre Verbindung.",
+    en: "The edge gateways that relay through the same hub, each on a primary link.",
+    sk: "Edge gateway, ktoré sú prepojené cez ten istý hub, každé na primárnom spojení.",
+    de: "Die Edge-Gateways, die über denselben Hub weiterleiten, jedes über eine primäre Verbindung.",
   },
   "manage.main.inCluster": { en: "Cluster {cluster}", sk: "Klaster {cluster}", de: "Cluster {cluster}" },
   "manage.main.boxes": { en: "{count} boxes", sk: "Zariadenia: {count}", de: "{count} Boxen" },
@@ -232,7 +232,7 @@ export default defineMessages({
   "manage.enrolled.caption": {
     en: "Forget a box that left. If it comes back, it enrols again.",
     sk: "Zabudnite zariadenie, ktoré odišlo. Ak sa vráti, zaregistruje sa znova.",
-    de: "Vergessen Sie eine Box, die gegangen ist. Kommt sie zurück, wird sie wieder aufgenommen.",
+    de: "Vergiss eine Box, die gegangen ist. Kommt sie zurück, wird sie wieder aufgenommen.",
   },
   "manage.enrolled.forget": { en: "Forget", sk: "Zabudnúť", de: "Vergessen" },
   "manage.enrolled.forgot": { en: "Forgot {id}", sk: "{id} zabudnuté", de: "{id} vergessen" },
@@ -250,9 +250,9 @@ export default defineMessages({
   // ── The boxes ─────────────────────────────────────────────────────────
   "manage.boxes.title": { en: "Boxes", sk: "Zariadenia", de: "Boxen" },
   "manage.boxes.summary": {
-    en: "The boxes this edge routes. You can manage a box once its owner switches it on, on the box's Mesh page.",
-    sk: "Zariadenia, ktoré tento edge smeruje. Zariadenie môžete spravovať, keď to jeho vlastník zapne na stránke Mesh zariadenia.",
-    de: "Die Boxen, die diese Edge weiterleitet. Sie können eine Box verwalten, sobald ihr Besitzer das auf der Mesh-Seite der Box einschaltet.",
+    en: "The boxes this edge gateway routes. You can manage a box once its owner switches it on, on the box's Mesh page.",
+    sk: "Zariadenia, ktoré tento edge gateway smeruje. Zariadenie môžete spravovať, keď to jeho vlastník zapne na stránke Mesh zariadenia.",
+    de: "Die Boxen, die dieses Edge-Gateway weiterleitet. Du kannst eine Box verwalten, sobald ihr Besitzer das auf der Mesh-Seite der Box einschaltet.",
   },
   "manage.boxes.loading": {
     en: "Loading the boxes…",
@@ -266,9 +266,9 @@ export default defineMessages({
   },
   "manage.boxes.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "manage.boxes.empty": {
-    en: "No box has joined this edge yet.",
-    sk: "K tomuto edge sa zatiaľ nepripojilo žiadne zariadenie.",
-    de: "Noch keine Box hat sich mit dieser Edge verbunden.",
+    en: "No box has joined this edge gateway yet.",
+    sk: "K tomuto edge gateway sa zatiaľ nepripojilo žiadne zariadenie.",
+    de: "Noch keine Box hat sich mit diesem Edge-Gateway verbunden.",
   },
   "manage.boxes.seen": {
     en: "Last heard from {ago}",
@@ -289,9 +289,9 @@ export default defineMessages({
   },
   "manage.boxes.open": { en: "Manage", sk: "Spravovať", de: "Verwalten" },
   "manage.boxes.notManagedDetail": {
-    en: "Its owner has not let this edge manage it.",
-    sk: "Vlastník tomuto edge nedovolil spravovať ho.",
-    de: "Ihr Besitzer hat dieser Edge die Verwaltung nicht erlaubt.",
+    en: "Its owner has not let this edge gateway manage it.",
+    sk: "Vlastník tomuto edge gateway nedovolil spravovať ho.",
+    de: "Ihr Besitzer hat diesem Edge-Gateway die Verwaltung nicht erlaubt.",
   },
 
   // ── One box ───────────────────────────────────────────────────────────
@@ -299,9 +299,9 @@ export default defineMessages({
 
   // ── Statistics ────────────────────────────────────────────────────────
   "manage.statistics.summary": {
-    en: "Requests this edge's Traefik answered, for every box and name it routes.",
-    sk: "Požiadavky, na ktoré odpovedal Traefik tohto edge, pre každé zariadenie a názov, ktoré smeruje.",
-    de: "Anfragen, die der Traefik dieser Edge beantwortet hat, für jede Box und jeden Namen, die sie weiterleitet.",
+    en: "Requests this edge gateway's Traefik answered, for every box and name it routes.",
+    sk: "Požiadavky, na ktoré odpovedal Traefik tohto edge gateway, pre každé zariadenie a názov, ktoré smeruje.",
+    de: "Anfragen, die der Traefik dieses Edge-Gateways beantwortet hat, für jede Box und jeden Namen, die es weiterleitet.",
   },
   "manage.box.summary": {
     en: "LosOS Cloud, LosOS Git and the apps on this box. Everything else stays with its owner.",
@@ -309,9 +309,9 @@ export default defineMessages({
     de: "LosOS Cloud, LosOS Git und die Apps auf dieser Box. Alles andere bleibt bei ihrem Besitzer.",
   },
   "manage.box.refused": {
-    en: "The box refused this edge. Its owner may have switched management off.",
-    sk: "Zariadenie tento edge odmietlo. Vlastník mohol správu vypnúť.",
-    de: "Die Box hat diese Edge abgelehnt. Ihr Besitzer hat die Verwaltung vielleicht ausgeschaltet.",
+    en: "The box refused this edge gateway. Its owner may have switched management off.",
+    sk: "Zariadenie tento edge gateway odmietlo. Vlastník mohol správu vypnúť.",
+    de: "Die Box hat dieses Edge-Gateway abgelehnt. Ihr Besitzer hat die Verwaltung vielleicht ausgeschaltet.",
   },
 
   // ── Its settings ──────────────────────────────────────────────────────

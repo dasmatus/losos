@@ -91,7 +91,7 @@
         },
         "sharingLocally": {
           "type": "boolean",
-          "description": "losos.sharingLocally: share as `kindashared` (uid 1004) with the local gateways of this box's own network only. Turning it on while no local gateway answers (`localGateway` false in `GET /api/edge`) is refused (HTTP 409, `{\"error\":\"...\",\"localGatewayRequired\":true,\"setting\":\"losos.sharingLocally\"}`)."
+          "description": "losos.sharingLocally: share as `kindashared` (uid 1004) with the local edge gateways of this box's own network only. Turning it on while no local edge gateway answers (`localGateway` false in `GET /api/edge`) is refused (HTTP 409, `{\"error\":\"...\",\"localGatewayRequired\":true,\"setting\":\"losos.sharingLocally\"}`)."
         },
         "hostName": {
           "type": "string",
@@ -102,7 +102,7 @@
         },
         "proxyEnable": {
           "type": "boolean",
-          "description": "losos.edgeGateway.tunnel.enable (JSON: proxyEnable, formerly losos.proxy.enable) — expose this appliance through an edge gateway (a QUIC tunnel to the edge Traefik)."
+          "description": "losos.edgeGateway.tunnel.enable (JSON: proxyEnable, formerly losos.edgeGateway.tunnel.enable) — expose this appliance through an edge gateway (a QUIC tunnel to the edge Traefik)."
         },
         "clusterEnable": {
           "type": "boolean",
@@ -335,14 +335,14 @@
       "properties": {
         "available": {
           "type": "boolean",
-          "description": "False — with at most `reason` beside it — when the edge runs no market, this box was not cleared for it, the box has no master proxy configured, or no checked gateway is in reach. That is the normal state of most appliances, so it is a 200 and not an error."
+          "description": "False — with at most `reason` beside it — when the edge runs no market, this box was not cleared for it, the box has no edge gateway configured, or no checked edge gateway is in reach. That is the normal state of most appliances, so it is a 200 and not an error."
         },
         "reason": {
           "type": "string",
           "enum": [
             "noOfficialEdge"
           ],
-          "description": "Present only with `available: false`, and only when the cause is one the owner can see on the Mesh pane: `noOfficialEdge`: no edge in reach passed the gateway checks (edgeResponse.official is false), so trading is off while storage sharing through them keeps working."
+          "description": "Present only with `available: false`, and only when the cause is one the owner can see on the Mesh pane: `noOfficialEdge`: no edge in reach passed the edge gateway checks (edgeResponse.official is false), so trading is off while storage sharing through them keeps working."
         },
         "listings": {
           "type": "array",
@@ -500,7 +500,7 @@
       "properties": {
         "available": {
           "type": "boolean",
-          "description": "False, with at most `reason` beside it, when no checked gateway is in reach, the box has no master proxy configured, or the edge serves no DNS zone (its /domains routes answer 503). A 200 either way."
+          "description": "False, with at most `reason` beside it, when no checked edge gateway is in reach, the box has no edge gateway configured, or the edge serves no DNS zone (its /domains routes answer 503). A 200 either way."
         },
         "reason": {
           "type": "string",
@@ -946,7 +946,7 @@
         },
         "kindasharedAvailable": {
           "type": "boolean",
-          "description": "Whether an app may run as kindashared: true only while the box shares with its local gateways (losos.sharingLocally). Present when available."
+          "description": "Whether an app may run as kindashared: true only while the box shares with its local edge gateways (losos.sharingLocally). Present when available."
         },
         "apps": {
           "type": "array",
@@ -992,7 +992,7 @@
         "lan",
         "configured"
       ],
-      "description": "Where an edge proxy was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at losos.proxy.registrarUrl."
+      "description": "Where an edge gateway was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at losos.edgeGateway.registrarUrl."
     },
     "edgeProxy": {
       "type": "object",
@@ -1011,7 +1011,7 @@
             "string",
             "null"
           ],
-          "description": "`host:port` of this edge's tunnel server (QUIC on UDP, TLS on TCP as the fallback), where the box's tunnel would dial: the advert's `tunnel=` TXT record (or the registrar's host on port 2333 for an advert without one) for a LAN edge, losos.proxy.edgeTunnelEndpoint ($LOSOS_EDGE_TUNNEL) for the configured one. null when the box was given none, in which case the edge is found but never chosen as the path."
+          "description": "`host:port` of this edge's tunnel server (QUIC on UDP, TLS on TCP as the fallback), where the box's tunnel would dial: the advert's `tunnel=` TXT record (or the registrar's host on port 2333 for an advert without one) for a LAN edge, losos.edgeGateway.tunnelEndpoint ($LOSOS_EDGE_TUNNEL) for the configured one. null when the box was given none, in which case the edge is found but never chosen as the path."
         },
         "onNetwork": {
           "type": "boolean",
@@ -1019,7 +1019,7 @@
         },
         "official": {
           "type": "boolean",
-          "description": "This edge passed every gateway check on this box (backend/src/edge.rs, \"gateways\"): its TPM, certified by a maker in losos.proxy.gateways.tpmRoots, quoted a published image (losos.proxy.gateways.images) with its owner's signed passport and LosOS's payout addresses (losos.proxy.gateways.payouts), and nothing changed since it booted. Only such an edge may process P2P storage and compute trading; discovery and sharing do not depend on it."
+          "description": "This edge passed every gateway check on this box (backend/src/edge.rs, \"gateways\"): its TPM, certified by a maker in losos.edgeGateway.trust.tpmRoots, quoted a published image (losos.edgeGateway.trust.images) with its owner's signed passport and LosOS's payout addresses (losos.edgeGateway.trust.payouts), and nothing changed since it booted. Only such an edge may process P2P storage and compute trading; discovery and sharing do not depend on it."
         },
         "name": {
           "type": "string",
@@ -1034,7 +1034,7 @@
         },
         "gateway": {
           "type": "object",
-          "description": "What the gateway checks concluded, when the edge showed a passport (`GET <url>/passport?nonce=`). Absent for an edge with none, and on a box that ships no anchors.",
+          "description": "What the edge gateway checks concluded, when the edge showed a passport (`GET <url>/passport?nonce=`). Absent for an edge with none, and on a box that ships no anchors.",
           "required": [
             "state"
           ],
@@ -1079,7 +1079,7 @@
         },
         "cluster": {
           "type": "string",
-          "description": "The secondary cluster this gateway belongs to, as it named it (a DNS label). Absent for an official edge and for a gateway in no cluster, which counts as a cluster of its own named by its host."
+          "description": "The secondary cluster this edge gateway belongs to, as it named it (a DNS label). Absent for an official edge and for a gateway in no cluster, which counts as a cluster of its own named by its host."
         },
         "officialCluster": {
           "type": "string",
@@ -1087,7 +1087,7 @@
         },
         "member": {
           "type": "string",
-          "description": "This gateway's name in its cluster."
+          "description": "This edge gateway's name in its cluster."
         }
       }
     },
@@ -1212,7 +1212,7 @@
               "type": "null"
             }
           ],
-          "description": "The edge this box uses, out of `edges` (handbook/docs/in-depth/edge-federation.md, \"The box\"): a gateway of the box's own secondary cluster (staying on the one in use while it answers, else the first by name), else an official edge (tertiary: the one in use while it answers, else the one a rendezvous hash of $LOSOS_APPLIANCE_ID weighs heaviest among those in reach, which spreads boxes across an official cluster's edges), else the configured edge, else null. Banned edges are dropped first (`leftBanned`), and a live custom domain holds the box to its edge (`held`). A box in no cluster settles in the one in reach with the most gateways. With losos.proxy.enable on, lososd writes it to /run/losos/edge-path.env (with LOSOS_EDGE_PATH_TIER and LOSOS_EDGE_PATH_CLUSTER) and restarts the tunnel and announce units when it changes; a move to another cluster also restarts losos-mesh-join and rke2-agent. null writes /run/losos/edge-none and stops them, so a box with no edge in reach runs no tunnel. The sharing gate (`reachable`) and the market gate (`official`) are the other two bits; this one says where the traffic goes."
+          "description": "The edge this box uses, out of `edges` (handbook/docs/in-depth/edge-federation.md, \"The box\"): a gateway of the box's own secondary cluster (staying on the one in use while it answers, else the first by name), else an official edge (tertiary: the one in use while it answers, else the one a rendezvous hash of $LOSOS_APPLIANCE_ID weighs heaviest among those in reach, which spreads boxes across an official cluster's edges), else the configured edge, else null. Banned edges are dropped first (`leftBanned`), and a live custom domain holds the box to its edge (`held`). A box in no cluster settles in the one in reach with the most gateways. With losos.edgeGateway.tunnel.enable on, lososd writes it to /run/losos/edge-path.env (with LOSOS_EDGE_PATH_TIER and LOSOS_EDGE_PATH_CLUSTER) and restarts the tunnel and announce units when it changes; a move to another cluster also restarts losos-mesh-join and rke2-agent. null writes /run/losos/edge-none and stops them, so a box with no edge in reach runs no tunnel. The sharing gate (`reachable`) and the market gate (`official`) are the other two bits; this one says where the traffic goes."
         },
         "official": {
           "type": "boolean",
@@ -1220,14 +1220,14 @@
         },
         "localGateway": {
           "type": "boolean",
-          "description": "At least one of `edges` is a local gateway: its link from this box is secondary. The bit the kindashared gate reads: while false, an `apply` that turns losos.sharingLocally on is refused (HTTP 409, `localGatewayRequired`), and after losos.proxy.pauseSharingAfter seconds a box sharing locally pauses it (`localSharingPausedAt`)."
+          "description": "At least one of `edges` is a local edge gateway: its link from this box is secondary. The bit the kindashared gate reads: while false, an `apply` that turns losos.sharingLocally on is refused (HTTP 409, `localGatewayRequired`), and after losos.edgeGateway.pauseSharingAfter seconds a box sharing locally pauses it (`localSharingPausedAt`)."
         },
         "localSharingPausedAt": {
           "type": [
             "integer",
             "null"
           ],
-          "description": "Unix seconds when the box turned losos.sharingLocally off by itself because no local gateway answered; null when it did not, or once it turned it back on or the owner switched it."
+          "description": "Unix seconds when the box turned losos.sharingLocally off by itself because no local edge gateway answered; null when it did not, or once it turned it back on or the owner switched it."
         },
         "reachable": {
           "type": "boolean",
@@ -1249,7 +1249,7 @@
             "string",
             "null"
           ],
-          "description": "losos.proxy.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Probed whether or not the master proxy is enabled."
+          "description": "losos.edgeGateway.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Probed whether or not the edge gateway is enabled."
         },
         "checkedAt": {
           "type": [
@@ -1431,7 +1431,7 @@
         },
         "options": {
           "type": "array",
-          "description": "Every `losos.*` option the box declares, from nix/options-doc.nix evaluated against the box's own configuration at build time and written to /etc/losos/options.json by modules/config-repo.nix. `losos.edge.*` is left out (declared for the VPS side; nothing on the appliance reads it).",
+          "description": "Every `losos.*` option the box declares, from nix/options-doc.nix evaluated against the box's own configuration at build time and written to /etc/losos/options.json by modules/config-repo.nix. `losos.edgeGateway.*` is left out (declared for the VPS side; nothing on the appliance reads it).",
           "items": {
             "type": "object",
             "required": [
@@ -1752,7 +1752,7 @@
         "secondary",
         "tertiary"
       ],
-      "description": "Which kind of link (handbook/docs/in-depth/edge-federation.md, \"Three tiers\"). primary: edge to edge, the main cluster (gateways uplinked to an official edge). secondary: a box to a local gateway of its secondary cluster. tertiary: a box straight to an official edge, used only when no gateway of the box's own cluster answers. A box's own link is never primary."
+      "description": "Which kind of link (handbook/docs/in-depth/edge-federation.md, \"Three tiers\"). primary: edge to edge, the main cluster (gateways uplinked to an official edge). secondary: a box to a local edge gateway of its secondary cluster. tertiary: a box straight to an official edge, used only when no gateway of the box's own cluster answers. A box's own link is never primary."
     }
   },
   "commands": {
@@ -1775,7 +1775,7 @@
       }
     },
     "edge": {
-      "description": "`losos-ctl edge` — what lososd found when it last looked for an edge proxy. The daemon scans every 20 s: a DNS-SD browse for `_losos-edge._tcp` on the LAN through systemd-resolved's Varlink API (`io.systemd.Resolve.BrowseServices`, then `ResolveService` per instance; the edge advertises the service with a `url=` TXT record, losos.edge.lan.advertise), plus the configured registrar URL; every candidate's /health is probed and only the ones that answer are listed. stdout: edgeResponse.",
+      "description": "`losos-ctl edge` — what lososd found when it last looked for an edge gateway. The daemon scans every 20 s: a DNS-SD browse for `_losos-edge._tcp` on the LAN through systemd-resolved's Varlink API (`io.systemd.Resolve.BrowseServices`, then `ResolveService` per instance; the edge advertises the service with a `url=` TXT record, losos.edgeGateway.lan.advertise), plus the configured registrar URL; every candidate's /health is probed and only the ones that answer are listed. stdout: edgeResponse.",
       "stdout": {
         "$ref": "#/$defs/edgeResponse"
       }
@@ -2533,7 +2533,7 @@
       "GET /api/hidden": {
         "auth": true,
         "out": "{\"box\": {\"tor\": \"<56>.onion\"|null, \"i2p\": \"<52>.b32.i2p\"|null}, \"edge\": {\"tor\": ...|null, \"i2p\": ...|null}}",
-        "note": "This box's addresses on Tor and I2P (backend/plugins/hidden): `box` those its own Tor and I2P made for its front door (losos.hidden.tor.enable, losos.hidden.i2p.enable, read from /var/lib/losos-hidden/addresses.json), `edge` those the edge it heartbeats to made for it (losos.edge.hidden.*, /var/lib/losos-hidden/edge.json). A name is null while its network is off or its daemon has not made it yet, and when it does not have the shape of one. Section network."
+        "note": "This box's addresses on Tor and I2P (backend/plugins/hidden): `box` those its own Tor and I2P made for its front door (losos.hidden.tor.enable, losos.hidden.i2p.enable, read from /var/lib/losos-hidden/addresses.json), `edge` those the edge it heartbeats to made for it (losos.edgeGateway.hidden.*, /var/lib/losos-hidden/edge.json). A name is null while its network is off or its daemon has not made it yet, and when it does not have the shape of one. Section network."
       },
       "GET /api/pins": {
         "auth": true,

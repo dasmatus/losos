@@ -7,7 +7,7 @@ mdx:
 
 # Mesh
 
-![The Mesh pane on a box with no edge proxy in reach.](../img/mesh-none.png)
+![The Mesh pane on a box with no edge gateway in reach.](../img/mesh-none.png)
 
 A box can lend spare disk and CPU to other LosOS boxes. Joining is off by
 default. The Mesh pane has two switches: join the mesh, and share compute. The
@@ -47,28 +47,28 @@ edge that just restarted. The edge evaluates the window in the appliance's
 time zone.
 :::
 
-## Finding the edge
+## Finding the edge gateway {#finding-the-edge}
 
-The mesh is other boxes behind an edge. A box with no edge in reach cannot
-share anything, whatever its switches say, so `lososd` looks for one every
-20 seconds, in two places:
+The mesh is other boxes behind an edge gateway. A box with no edge gateway
+in reach cannot share anything, whatever its switches say, so `lososd` looks
+for one every 20 seconds, by itself:
 
-- **on the local network**, by DNS-SD. An edge configured with
-  `losos.edge.lan.advertise = true` publishes `_losos-edge._tcp` over mDNS
+- **on the local network**, by DNS-SD. An edge gateway configured with
+  `losos.edgeGateway.lan.advertise = true` publishes `_losos-edge._tcp` over mDNS
   with a `url=` record naming its registrar API, and the box finds it
-  through systemd-resolved.
-- **at the configured address**, `losos.proxy.registrarUrl`, which on a box
-  with internet is the public edge. The box probes it whether or not the
-  master proxy is switched on.
+  through systemd-resolved. There is no address to type.
+- **at an address you set**, `losos.edgeGateway.registrarUrl`, only as an
+  opt-in override when the edge gateway is not on the same LAN. There is no
+  default host.
 
 A candidate counts only once its `/health` answers. Several can be in reach
 at once, say a company's edge on the LAN and the public one over the
 internet. `GET /api/edge` lists them all, LAN first, and the Mesh pane shows
-one row per edge, or "No edge proxy found" with what it tried. Sharing is
+one row per edge, or "No edge gateway found" with what it tried. Sharing is
 allowed while any of them answers. Growing a box's own disk needs no edge at
 all. Pooling across boxes does, because the mesh's control plane runs on the
 edge. On a LAN with no internet, that edge is one always-on PC running the
-edge module, see [Master proxy, Edge on the same
+edge module, see [Edge gateway, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan).
 
 While nothing answers, the box refuses to turn network-dependent sharing on.
@@ -82,19 +82,19 @@ A box that shares its storage and then finds no edge for ten minutes turns
 sharing off by itself, the way its switch would, and the Mesh pane says
 **Sharing paused**. Once an edge has answered for a minute, the box turns
 sharing back on. It undoes only its own pause: if you switch sharing on or
-off in the meantime, your choice stays. `losos.proxy.pauseSharingAfter` sets
+off in the meantime, your choice stays. `losos.edgeGateway.pauseSharingAfter` sets
 the wait in seconds, and `0` turns the pause off.
 
 Finding an edge and trusting it with money are two different questions. Any
 edge that answers opens sharing. Trading on the market is allowed only
 through an **official** edge, a gateway that passes the box's checks: its
-owner's signed passport, a TPM that shows a published LosOS gateway image
+owner's signed passport, a TPM that shows a published LosOS edge gateway image
 booted untouched, and LosOS's fee addresses. The box checks this on every
 scan. Each edge's row carries a sign beside its name, a check for a checked
 gateway and a warning for any other. The warning's tooltip lists what
 that edge cannot do for this box: buying on the market, and selling this
 box's spare storage and compute. A company's own edge wears the warning, and
-that is not a fault. See [Master proxy, Official
+that is not a fault. See [Edge gateway, Official
 edges](master-proxy.md#official-edges).
 
 :::note[Try it on virtual machines]
@@ -118,7 +118,7 @@ on.
 Contributed files are namespaced per machine.
 
 The edge runs Longhorn in the mesh cluster, installed from a pinned chart
-(`losos.edge.cluster.longhornChart`). Only the boxes hold its disks: a box
+(`losos.edgeGateway.cluster.longhornChart`). Only the boxes hold its disks: a box
 that joins the mesh is labelled `node.longhorn.io/create-default-disk=true`,
 and the edge, which has no such label, stores no replicas. The market's
 storage orders claim their volumes from Longhorn's `longhorn` storage class.

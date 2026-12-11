@@ -27,8 +27,8 @@ options in full.
 | -------- | --------------------------- | --------------------------------------------------- | ----------------------- |
 | Network  | Name                        | `losos.hostName`                                    | `losos`                 |
 | Network  | Encrypt the connection      | `losos.tls.enable`                                  | on                      |
-| Network  | Reachable from outside      | `losos.proxy.enable`                                | off                     |
-| Network  | Edge address                | `losos.proxy.registrarUrl`                          | the LosOS edge          |
+| Network  | Reachable from outside      | `losos.edgeGateway.tunnel.enable`                   | off                     |
+| Network  | Edge address                | `losos.edgeGateway.registrarUrl`                    | unset (mDNS)            |
 | Apps     | LosOS Git                   | `losos.git.enable`                                  | on                      |
 | Apps     | LosOS Cloud, days in the trash | `losos.cloud.trashDays` | 30 |
 | Apps     | LosOS Git, settings for everyone | `losos.git.site.*` | as LosOS Git ships |

@@ -19,7 +19,7 @@ may manage it at all.
 
 ## Turning it on
 
-Set `losos.edge.manage.enable` on the edge. An
+Set `losos.edgeGateway.manage.enable` on the edge. An
 [edge gateway machine](edge-federation.md) has it on already.
 
 On its first start the edge makes a manage key: 64 characters, `0` to `9`
@@ -37,10 +37,10 @@ find it by, for example `http://<edge>.local:8443/manage/`.
 
 The page asks for the manage key and checks it with the edge before it goes
 on. It keeps the key in the browser tab only, so closing the tab signs out.
-**Sign out** at the top does the same at once.
+**Sign out** in the sidebar does the same at once.
 
 If the edge says it does not know the key, the key was mistyped or changed.
-If it says the edge does not manage boxes, `losos.edge.manage.enable` is off.
+If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.
 
 ## The list of boxes
 
@@ -68,7 +68,7 @@ what was sent, with a bar per minute. **Open** goes to the Statistics page,
 its requests, errors, bytes sent and the 95th percentile answer time.
 
 The registrar reads Traefik's Prometheus counters every 15 seconds on a
-loopback port (`losos.edge.traefikMetricsPort`, 8091), which nothing off the
+loopback port (`losos.edgeGateway.traefikMetricsPort`, 8091), which nothing off the
 machine can reach, and keeps the last 60 minutes in memory. A restart of
 the registrar starts the hour again; the route rows count since Traefik
 started, as the page says under them, and take their answer time from the
