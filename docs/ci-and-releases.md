@@ -48,21 +48,36 @@ lanes, one per group of jobs:
 | `ui` | registrar, admin UI, handbook, browser checks | `admin-ui/`, `handbook/`, `edge/registrar/` |
 | `tui` | the static `losos` client | `admin-ui/tui/` and what its build reads |
 | `images` | the cluster's OCI image | `nix/images.nix` |
+| `mail` | LosOS Mail's server | `nix/stalwart.nix` |
 | `iso` | the ISO and its boot legs | the modules the ISO imports, the installer, the signing tool |
+| `install` | install from the medium and boot the installed disk | the modules the installed system imports, the installer, the signing tool |
 | `discovery` | the discovery box and its three runners | the modules `nix/tests/discovery/box.nix` imports, LosOS Cloud, the Windows share |
+| `mobile` | Expo EAS and dev-client builds (advisory) | `admin-ui/app/package.json`, `admin-ui/app/bun.lock`, `admin-ui/app/eas.json`, `admin-ui/app/app.config.ts`, `admin-ui/app/metro.config.cjs`, `admin-ui/app/babel.config.mjs`, `admin-ui/app/plugins/*`, `flake.nix`, `nix/packages.nix`, `nix/bun-deps.nix` |
 
-`flake.nix` and `nix/packages.nix` turn on every lane that builds with Nix.
-A change to CI itself or the toolchain (`ci.yml`, `.github/actions/`,
-`flake.lock`, devenv, `nix/fast-build.nix`) turns on everything. The job
-summary of `changes` names the file that turned each lane on.
+`flake.nix`, `nix/packages.nix` and `nix/bun-deps.nix` turn on every lane
+that builds with Nix. A change to CI itself or the toolchain (`ci.yml`,
+`.github/actions/`, `flake.lock`, devenv, `nix/fast-build.nix`) turns on
+everything. The job summary of `changes` names the file that turned each
+lane on.
+
+On pull requests `ctl`, `ui`, `iso`, `install`, `discovery`, `images`,
+`mail` read narrowed trigger lists. Those lanes run in full on pushes to
+`main`, on tags, on merge groups, on the weekly run, on a manual run, and
+on a pull request labelled `ci: full`.
 
 A skipped job is grey, not red. The `result` job at the end of the run
 passes when every job that ran passed, so it is the one check worth
 requiring on `main`.
 
-Everything runs on pushes to `main`, on tags, on the weekly run, on a manual
-run from the Actions tab, and on a pull request labelled `ci: full`. The
-label is read when the job runs, so add it and re-run the workflow.
+Matrices are sharded to keep the job count low: `clippy` runs 3 shards
+for the thirteen crates, `test` runs 3 shards, `clippy-wasm` runs 3 legs;
+`expo-dev-client` has two phone targets. A backend source pull request
+runs 10 runner jobs; a `ci: full` pull request runs 31.
+
+Everything runs on pushes to `main`, on tags, on merge groups, on the
+weekly run, on a manual run from the Actions tab, and on a pull request
+labelled `ci: full`. The label is read when the job runs, so add it and
+re-run the workflow.
 
 To see what a change would run before pushing it:
 

@@ -3,6 +3,8 @@
 //
 //   bun .github/scripts/ci-changes.ts < changed-files   one repository path per line
 //   bun .github/scripts/ci-changes.ts --full "<reason>" every lane, and why
+//   bun .github/scripts/ci-changes.ts --pr < changed-files
+//       pull-request mode: heavy advisory lanes are narrowed (prLanePatterns)
 //
 // Prints `<lane>=true|false` for every lane, plus `full=` and `reason=`.
 // With GITHUB_STEP_SUMMARY set it also writes a table. Callers depend on
@@ -25,6 +27,7 @@ const lanes = [
   "iso",
   "install",
   "discovery",
+  "mobile",
 ] as const;
 type Lane = (typeof lanes)[number];
 
@@ -185,6 +188,89 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/Cargo.lock",
     ...pkgs,
   ],
+  mobile: [
+    "admin-ui/app/package.json",
+    "admin-ui/app/bun.lock",
+    "admin-ui/app/eas.json",
+    "admin-ui/app/app.config.ts",
+    "admin-ui/app/metro.config.cjs",
+    "admin-ui/app/babel.config.mjs",
+    "admin-ui/app/plugins/*",
+    ...pkgs,
+  ],
+};
+
+// Pull-request narrowing (`--pr`): heavy advisory lanes drop what an
+// ordinary Rust or UI source edit reaches; each listed lane's full list
+// still runs on main, tags, merge groups, schedule, workflow_dispatch and
+// on a pull request labelled `ci: full`. Lanes not listed are unchanged.
+const prLanePatterns: Partial<Record<Lane, string[]>> = {
+  ctl: ["backend/Cargo.toml", "backend/Cargo.lock", "modules/overrides.nix", ...pkgs],
+  ui: [
+    "admin-ui/*",
+    "!admin-ui/design-system/*",
+    "!admin-ui/tui/*",
+    "handbook/*",
+    "backend/plugins/page/*",
+    "backend/plugins/basic/*",
+    "backend/mdx/*",
+    "backend/sheets-core/*",
+    "modules/options.nix",
+    "nix/options-doc.nix",
+    "nix/tests/admin-ui.nix",
+    "nix/tests/fonts.nix",
+    ...pkgs,
+  ],
+  images: ["nix/images.nix", ...pkgs],
+  mail: ["nix/stalwart.nix", ...pkgs],
+  iso: [
+    "modules/options.nix",
+    "modules/disko.nix",
+    "modules/installer.nix",
+    "modules/cache.nix",
+    "modules/secure-boot.nix",
+    "modules/branding.nix",
+    "modules/live-branding.nix",
+    "modules/splash.nix",
+    "modules/brand-art.nix",
+    "modules/splash/*",
+    "admin-ui/themes/brand/*",
+    "nix/sign-iso.ts",
+    "nix/version.nix",
+    "nix/keys/*",
+    "nix/tests/iso-boot.py",
+    ...pkgs,
+  ],
+  install: [
+    "modules/options.nix",
+    "modules/disko.nix",
+    "modules/installer.nix",
+    "modules/cache.nix",
+    "modules/branding.nix",
+    "modules/splash.nix",
+    "modules/boot.nix",
+    "modules/impermanence.nix",
+    "modules/configuration.nix",
+    "modules/credentials.nix",
+    "modules/console.nix",
+    "modules/defaults.nix",
+    "modules/autoprovision.nix",
+    "nix/tests/iso-install.nix",
+    ...pkgs,
+  ],
+  discovery: [
+    "nix/tests/discovery/*",
+    "modules/options.nix",
+    "modules/mdns.nix",
+    "modules/containers.nix",
+    "modules/tls.nix",
+    "modules/daemon.nix",
+    "modules/identity.nix",
+    "modules/cloud.nix",
+    "modules/windows.nix",
+    "modules/config-repo.nix",
+    ...pkgs,
+  ],
 };
 
 function globToRegex(pattern: string): RegExp {
@@ -228,6 +314,8 @@ if (Bun.argv[2] === "--full") {
   full = true;
   reason = Bun.argv[3] ?? "asked for";
 } else {
+  // `--pr`: pull-request mode; heavy advisory lanes are narrowed.
+  const pr = Bun.argv[2] === "--pr";
   const files = await readChangedFiles();
   if (files.length === 0) {
     full = true;
@@ -241,7 +329,8 @@ if (Bun.argv[2] === "--full") {
     }
     for (const lane of lanes) {
       if (on.has(lane)) continue;
-      if (matches(file, lanePatterns[lane])) {
+      const patterns = pr ? (prLanePatterns[lane] ?? lanePatterns[lane]) : lanePatterns[lane];
+      if (matches(file, patterns)) {
         on.set(lane, true);
         why.set(lane, file);
       }
