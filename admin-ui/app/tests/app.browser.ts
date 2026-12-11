@@ -2328,7 +2328,7 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   assert.match(await page.locator('[data-edge-tier="tertiary"]').innerText(), /Tertiary/);
   const office = page.locator('[data-cluster="office"]');
   assert.equal(await office.getAttribute('data-cluster-mine'), 'yes');
-  assert.match(await office.innerText(), /Gateways: gw-a, gw-b/);
+  assert.match(await office.innerText(), /Edge gateways: gw-a, gw-b/);
   assert.match(await office.innerText(), /This box's cluster/);
 
   const posts: unknown[] = [];

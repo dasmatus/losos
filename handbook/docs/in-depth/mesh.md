@@ -47,7 +47,7 @@ edge that just restarted. The edge evaluates the window in the appliance's
 time zone.
 :::
 
-## Finding the edge gateway
+## Finding the edge gateway {#finding-the-edge}
 
 The mesh is other boxes behind an edge gateway. A box with no edge gateway
 in reach cannot share anything, whatever its switches say, so `lososd` looks
