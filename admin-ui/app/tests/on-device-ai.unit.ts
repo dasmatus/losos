@@ -594,4 +594,52 @@ test("steps() trims and matches Rust trim_start_matches(['.', ')'])", () => {
   assert.deepEqual(prompt.steps("1.) x"), ["x"]);
 });
 
+// ── use-ai-route ────────────────────────────────────────────────────────────
+
+const useAiRoute = await import("../src/ai/on-device/use-ai-route.ts");
+const { featureForAskContext, aiOnFromView, featureOnFromView, assistantBoxReady } = useAiRoute;
+type AskContextT = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
+
+test("featureForAskContext: office -> office-ask-ai; every other context -> ask-ai", () => {
+  assert.equal(featureForAskContext("office" satisfies AskContextT), "office-ask-ai");
+  for (const context of ["mail", "cloud", "notes", "chat", "git", "diagrams"] satisfies AskContextT[]) {
+    assert.equal(featureForAskContext(context), "ask-ai", context);
+  }
+});
+
+test("getAi flag defaults: an older box that fails or lacks a flag counts as on", () => {
+  const features = ["ask-ai", "office-ask-ai", "issue-breakdown", "issue-summary"] satisfies AiFeature[];
+  assert.ok(aiOnFromView(null));
+  assert.ok(aiOnFromView(undefined));
+  assert.ok(aiOnFromView({}));
+  assert.ok(aiOnFromView({ disable: false }));
+  assert.ok(!aiOnFromView({ disable: true }));
+  for (const feature of features) {
+    assert.ok(featureOnFromView(null, feature), `${feature} null`);
+    assert.ok(featureOnFromView(undefined, feature), `${feature} undefined`);
+    assert.ok(featureOnFromView({}, feature), `${feature} no flag`);
+  }
+  assert.ok(!featureOnFromView({ office: false }, "office-ask-ai"));
+  assert.ok(featureOnFromView({ office: false }, "ask-ai"));
+  assert.ok(!featureOnFromView({ assistant: false }, "ask-ai"));
+  assert.ok(featureOnFromView({ assistant: false }, "office-ask-ai"));
+  assert.ok(!featureOnFromView({ issues: false }, "issue-breakdown"));
+  assert.ok(!featureOnFromView({ issues: false }, "issue-summary"));
+  assert.ok(featureOnFromView({ issues: true }, "issue-breakdown"));
+  assert.ok(featureOnFromView({ disable: true }, "ask-ai"));
+});
+
+test("assistantBoxReady: available + ready + per-context flag; unset on an older box means yes", () => {
+  assert.ok(assistantBoxReady({ available: true, ready: true }, "ask-ai"));
+  assert.ok(assistantBoxReady({ available: true, ready: true }, "office-ask-ai"));
+  assert.ok(!assistantBoxReady(null, "ask-ai"));
+  assert.ok(!assistantBoxReady({ available: true }, "ask-ai"));
+  assert.ok(!assistantBoxReady({ available: false, ready: true }, "ask-ai"));
+  assert.ok(!assistantBoxReady({ available: true, ready: false }, "ask-ai"));
+  assert.ok(!assistantBoxReady({ available: true, ready: true, assistant: false }, "ask-ai"));
+  assert.ok(!assistantBoxReady({ available: true, ready: true, office: false }, "office-ask-ai"));
+  assert.ok(assistantBoxReady({ available: true, ready: true, assistant: false }, "office-ask-ai"));
+  assert.ok(assistantBoxReady({ available: true, ready: true, office: false }, "ask-ai"));
+});
+
 console.log(`on-device-ai unit tests passed: ${passed}`);

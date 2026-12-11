@@ -36,6 +36,8 @@ export interface OnDeviceAi {
   generate(request: GenerateRequest): Promise<string>;
   readonly status: OnDeviceStatus;
   readonly backend: Backend | null;
+  /** Mark this device failed for this page; routing falls back to the box. */
+  markFailed(message?: string): void;
   /** Stop the worker, delete the cached model; reset. */
   forget(): Promise<void>;
 }
@@ -225,6 +227,7 @@ function create(): OnDeviceAi {
     },
     load,
     generate,
+    markFailed: (message = "on-device AI failed") => fail(message),
     forget,
   };
 }

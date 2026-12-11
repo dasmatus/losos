@@ -14,22 +14,18 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
+import { askOnDevice } from "@/ai/on-device/ask";
+import { onDeviceAi } from "@/ai/on-device/engine";
+import { fallbackAfterDeviceError } from "@/ai/on-device/route";
+import { checkAiRoute, featureForAskContext, useAiRoute } from "@/ai/on-device/use-ai-route";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  ApiError,
-  askAssistant,
-  getAssistant,
-  getAssistantAsk,
-  stopAssistantAsk,
-  type AssistantAsk,
-  type AssistantSource,
-  type AssistantStatus,
-} from "@/lib/api";
+import { ApiError, askAssistant, getAssistantAsk, stopAssistantAsk, type AssistantAsk, type AssistantSource } from "@/lib/api";
 import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
@@ -38,42 +34,16 @@ import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
 
-let status: Promise<AssistantStatus | null> | null = null;
-
-function loadAssistant(): Promise<AssistantStatus | null> {
-  status ??= getAssistant().then(
-    (s) => s,
-    () => null,
-  );
-  return status;
-}
-
-/** Whether this context may ask: Office is its own switch; the rest share
- *  Ask AI in the other apps. An older box that does not send the flags
- *  still answers. */
-function contextOn(s: AssistantStatus, context: AskContext): boolean {
-  const flag = context === "office" ? s.office : s.assistant;
-  return flag !== false;
-}
-
-/** Whether the box's AI answers this context, asked once per page. */
+/** Whether anything answers this context, asked once per page. */
 export function assistantReady(context: AskContext): Promise<boolean> {
-  return loadAssistant().then(
-    (s) => s !== null && s.available && s.ready === true && contextOn(s, context),
+  return checkAiRoute(featureForAskContext(context)).then(
+    (info) => info.route !== "off",
     () => false,
   );
 }
 
 export function useAssistant(context: AskContext): boolean {
-  const [ready, setReady] = React.useState(false);
-  React.useEffect(() => {
-    let live = true;
-    void assistantReady(context).then((yes) => live && setReady(yes));
-    return () => {
-      live = false;
-    };
-  }, [context]);
-  return ready;
+  return useAiRoute(featureForAskContext(context)).route !== "off";
 }
 
 export interface AskAiProps {
@@ -124,10 +94,15 @@ type Run =
   | { state: "reading" }
   | { state: "waiting" }
   | { state: "answering"; ask: AssistantAsk }
+  | { state: "answering-device"; answer: string; downloading: { loaded: number; total: number } | null; done: boolean }
   | { state: "error"; message: string };
 
 const POLL_MS = 1000;
 const BUSY_RETRY_MS = 4000;
+
+function isStopped(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError";
+}
 
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -162,6 +137,8 @@ export function AskAiDialog({
   const [title, setTitle] = React.useState("");
   const ctl = React.useRef<AbortController | null>(null);
 
+  const feature = featureForAskContext(context);
+
   const go = React.useCallback(
     async (q: string) => {
       ctl.current?.abort();
@@ -171,7 +148,62 @@ export function AskAiDialog({
       try {
         setRun({ state: "reading" });
         const material = await sources();
+        if (signal.aborted) return;
         setTitle(material[0]?.title ?? "");
+
+        const info = await checkAiRoute(feature);
+        if (signal.aborted) return;
+        if (info.route === "off") {
+          setRun({ state: "error", message: t("together.ai.failed") });
+          return;
+        }
+
+        if (info.route === "device") {
+          try {
+            let streamed = "";
+            const engine = onDeviceAi();
+            setRun({ state: "answering-device", answer: "", downloading: null, done: false });
+            if (engine.status !== "ready") {
+              if (signal.aborted) return;
+              setRun({ state: "answering-device", answer: "", downloading: { loaded: 0, total: 0 }, done: false });
+              await engine.load((loaded, total) => {
+                if (signal.aborted) return;
+                setRun((prev) => (prev.state === "answering-device" ? { ...prev, downloading: { loaded, total } } : prev));
+              });
+              if (signal.aborted) throw new DOMException("stopped", "AbortError");
+            }
+            setRun((prev) => (prev.state === "answering-device" ? { ...prev, downloading: null } : prev));
+            const answer = await askOnDevice(
+              { question: q, sources: material, lang },
+              {
+                signal,
+                onText: (delta) => {
+                  if (signal.aborted) return;
+                  streamed += delta;
+                  const next = streamed;
+                  setRun((prev) => (prev.state === "answering-device" ? { ...prev, answer: next, downloading: null } : prev));
+                },
+              },
+            );
+            if (signal.aborted) throw new DOMException("stopped", "AbortError");
+            setRun({ state: "answering-device", answer: answer === "" ? streamed : answer, downloading: null, done: true });
+            recordNotification({
+              title: t("notifications.assistant.answer"),
+              description: material[0]?.title ?? q,
+              source: "assistant",
+              tone: "success",
+            });
+            return;
+          } catch (error) {
+            if (signal.aborted || isStopped(error)) return;
+            onDeviceAi().markFailed(error instanceof Error ? error.message : String(error));
+            if (fallbackAfterDeviceError(feature, info) !== "box") {
+              setRun({ state: "error", message: error instanceof Error ? error.message : "" });
+              return;
+            }
+          }
+        }
+
         let ask: AssistantAsk | null = null;
         while (ask === null) {
           try {
@@ -199,11 +231,11 @@ export function AskAiDialog({
           });
         }
       } catch (error) {
-        if (signal.aborted) return;
+        if (signal.aborted || isStopped(error)) return;
         setRun({ state: "error", message: error instanceof Error ? error.message : "" });
       }
     },
-    [sources, lang, t, context],
+    [sources, lang, t, context, feature],
   );
 
   // Opening with a preset question asks it at once; closing stops waiting.
@@ -227,12 +259,20 @@ export function AskAiDialog({
   const stop = () => {
     if (run.state === "answering" && !finished(run.ask)) void stopAssistantAsk(run.ask.id).catch(() => undefined);
     ctl.current?.abort();
-    setRun(run.state === "answering" ? { state: "answering", ask: { ...run.ask, state: "stopped" } } : { state: "asking" });
+    if (run.state === "answering") setRun({ state: "answering", ask: { ...run.ask, state: "stopped" } });
+    else if (run.state === "answering-device") setRun({ ...run, downloading: null, done: true });
+    else if (run.state === "reading" || run.state === "waiting") setRun({ state: "asking" });
+    else setRun({ state: "asking" });
   };
 
-  const answer = run.state === "answering" ? run.ask.answer : "";
+  const answer =
+    run.state === "answering" ? run.ask.answer : run.state === "answering-device" ? run.answer : "";
   const working =
-    run.state === "reading" || run.state === "waiting" || (run.state === "answering" && !finished(run.ask));
+    run.state === "reading" ||
+    run.state === "waiting" ||
+    (run.state === "answering" && !finished(run.ask)) ||
+    (run.state === "answering-device" && !run.done);
+  const answeredOn = answer === "" ? null : run.state === "answering-device" ? "device" : run.state === "answering" ? "box" : null;
 
   const copy = () =>
     void navigator.clipboard.writeText(answer).then(
@@ -306,6 +346,15 @@ export function AskAiDialog({
                 {answer}
               </p>
             )}
+            {run.state === "answering-device" && run.downloading !== null && (
+              <div className="flex flex-col gap-1.5" data-slot="ai-model-download">
+                <p className="text-[13px] text-muted">{t("together.ai.modelDownload")}</p>
+                <Progress
+                  value={run.downloading.total > 0 ? (run.downloading.loaded / run.downloading.total) * 100 : null}
+                  label={t("together.ai.modelDownload")}
+                />
+              </div>
+            )}
             {working && (
               <p className="flex items-center gap-2 text-[13px] text-muted">
                 <Spinner className="size-3.5" label={t("together.ai.thinking")} />
@@ -344,6 +393,11 @@ export function AskAiDialog({
           </Button>
         ) : (
           <>
+            {answeredOn !== null && (
+              <span className="mr-auto text-[12px] text-faint" data-slot="ai-answered-on">
+                {answeredOn === "device" ? t("together.ai.answeredOnDevice") : t("together.ai.answeredOnBox")}
+              </span>
+            )}
             {answer !== "" && (
               <>
                 <Button variant="ghost" size="sm" onClick={copy}>

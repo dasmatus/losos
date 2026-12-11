@@ -1,6 +1,6 @@
 /* Which model answers a feature: on this device, on the box, or not at all.
  *
- * Inventory (see docs in modules/on-device-ai.nix; step 1 ships no UI):
+ * Inventory (handbook/docs/manual/ai.md, "On this device"):
  *
  *   On this device, always when routed there (nix/on-device-ai.nix serves
  *   Gemma 3 270M, a 4-bit ONNX export, at /ai-model/; src/ai/on-device
@@ -12,9 +12,9 @@
  *   - issue-summary:   summarise an issue and its discussion (LosOS Git)
  *
  *   Only ever on the box:
- *   - build-with-ai: Build with AI. Matus's decision; it needs the bigger
+ *   - build-with-ai: Build with AI. The owner's decision; it needs the bigger
  *     box models and tools.
- *   - assistants:    Assistants (LosOS Tag). Matus's decision; they need
+ *   - assistants:    Assistants (LosOS Tag). The owner's decision; they need
  *     the bigger box models and tools.
  *   - code-review:   runs on the box in the background on every push with
  *     no device in the loop.
@@ -50,9 +50,9 @@ export const ON_DEVICE_FEATURES = [
 
 /* Features that stay on the box whatever the per-device preference. */
 export const BOX_ONLY_FEATURES = [
-  // Build with AI: Matus's decision; it needs the bigger box models and tools.
+  // Build with AI: the owner's decision; it needs the bigger box models and tools.
   "build-with-ai",
-  // Assistants (LosOS Tag): Matus's decision; they need the bigger box models and tools.
+  // Assistants (LosOS Tag): the owner's decision; they need the bigger box models and tools.
   "assistants",
   // Code review: runs on the box in the background on every push with no device in the loop.
   "code-review",
