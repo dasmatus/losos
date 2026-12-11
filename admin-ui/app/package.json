@@ -8,6 +8,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "dev": "bun dev.ts",
+    "tauri": "bunx @tauri-apps/cli@2.13.0",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
     "build:web": "expo export --platform web --output-dir dist",
     "build:native": "bun scripts/build-native.ts",
