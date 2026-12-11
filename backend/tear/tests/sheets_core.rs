@@ -1447,7 +1447,7 @@ fn run_deeply_nested_in_child_process(n: usize) -> bool {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: deeply nested formula overflows the stack (tear finding 1, issue TBD)"]
+#[ignore = "known bug: deeply nested formula overflows the stack (#1248)"]
 fn deeply_nested_formula_does_not_overflow_stack() {
     if let Some(raw_n) = std::env::var_os(DEEP_NESTING_CHILD_ENV) {
         let n = raw_n.to_string_lossy().parse::<usize>().unwrap_or(1);
@@ -1467,7 +1467,7 @@ fn deeply_nested_formula_does_not_overflow_stack() {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: documented AND / OR operators are not accepted (tear finding 2, issue TBD)"]
+#[ignore = "known bug: documented AND / OR operators are not accepted (#1249)"]
 fn documented_and_or_operators_are_accepted() {
     checked!(
         "documented_and_or_operators_are_accepted",
@@ -1480,7 +1480,7 @@ fn documented_and_or_operators_are_accepted() {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: aggregate ranges are mis-dispatched (tear finding 3, issue TBD)"]
+#[ignore = "known bug: aggregate ranges are mis-dispatched (#1250)"]
 fn aggregate_ranges_match_documented_results() {
     checked!(
         "aggregate_ranges_match_documented_results",

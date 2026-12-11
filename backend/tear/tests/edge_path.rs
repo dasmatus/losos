@@ -1118,7 +1118,7 @@ fn choose_path_result_is_an_input_edge() {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: choose_path picks the first of two edges sharing a URL (tear finding 5, issue TBD)"]
+#[ignore = "known bug: choose_path picks the first of two edges sharing a URL (#1252)"]
 fn choose_path_order_independence() {
     let generated = gen::tuple((
         gen::vec(edge_gen(), 0..=8),
@@ -1155,7 +1155,7 @@ fn choose_path_order_independence() {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: choose_path order independence is not limited to duplicate URLs (tear finding 5, issue TBD)"]
+#[ignore = "known bug: choose_path order independence is not limited to duplicate URLs (#1252)"]
 fn choose_path_order_independence_for_unique_registrar_urls() {
     let generated = gen::tuple((
         gen::vec(edge_gen(), 0..=8),
@@ -1528,7 +1528,7 @@ fn edge_status_found_then_route_then_mark_on_network_never_panic() {
 }
 
 #[tear_pbt::test]
-#[ignore = "known bug: plain_endpoint accepts an unbracketed host containing ':' (tear finding 4, issue TBD)"]
+#[ignore = "known bug: plain_endpoint accepts an unbracketed host containing ':' (#1251)"]
 fn plain_endpoint_rejects_unbracketed_hosts_containing_colon() {
     checked!(
         "plain_endpoint_rejects_unbracketed_hosts_containing_colon",
