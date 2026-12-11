@@ -529,36 +529,42 @@ async fn skypilot_api_get(
 /// One `/serve/status` answer for `group`; `None` when it cannot be read or
 /// the service is not listed.
 async fn skypilot_service_record(api: &str, group: &str) -> Option<Value> {
-    let client = skypilot_client(20).ok()?;
     let name = service_name(group);
-    let body = json!({ "service_names": [name.clone()] });
-    let id = skypilot_submit(&client, api, "/serve/status", &body)
-        .await
-        .ok()?;
-    let payload = skypilot_api_get(&client, api, id.as_str()).await.ok()?;
-    let records: Value = serde_json::from_str(payload.get("return_value")?.as_str()?).ok()?;
-    records
-        .as_array()?
-        .iter()
-        .find(|r| r.get("name").and_then(Value::as_str) == Some(name.as_str()))
-        .cloned()
+    service_record(&skypilot_status_payload(api, &name).await?, &name)
 }
 
 /// The group's endpoint once its service is READY, from `/serve/status`.
 async fn skypilot_serve_endpoint(api: &str, group: &str) -> Option<String> {
-    let record = skypilot_service_record(api, group).await?;
-    ready_record(&record)
+    let name = service_name(group);
+    ready_endpoint(&skypilot_status_payload(api, &name).await?, &name)
+}
+
+/// The `/api/get` answer to `/serve/status` for the service called `name`;
+/// `None` when it cannot be read.
+async fn skypilot_status_payload(api: &str, name: &str) -> Option<Value> {
+    let client = skypilot_client(20).ok()?;
+    let body = json!({ "service_names": [name] });
+    let id = skypilot_submit(&client, api, "/serve/status", &body)
+        .await
+        .ok()?;
+    skypilot_api_get(&client, api, id.as_str()).await.ok()
+}
+
+/// The service record called `name` in an `/api/get` answer to `/serve/status`.
+/// `return_value` is itself JSON, a list of service records.
+fn service_record(payload: &Value, name: &str) -> Option<Value> {
+    let records: Value = serde_json::from_str(payload.get("return_value")?.as_str()?).ok()?;
+    records
+        .as_array()?
+        .iter()
+        .find(|r| r.get("name").and_then(Value::as_str) == Some(name))
+        .cloned()
 }
 
 /// The endpoint in an `/api/get` answer to `/serve/status`, if the service
 /// is ready. `return_value` is itself JSON, a list of service records.
 fn ready_endpoint(payload: &Value, name: &str) -> Option<String> {
-    let records: Value = serde_json::from_str(payload.get("return_value")?.as_str()?).ok()?;
-    let record = records
-        .as_array()?
-        .iter()
-        .find(|r| r.get("name").and_then(Value::as_str) == Some(name))?;
-    ready_record(record)
+    ready_record(&service_record(payload, name)?)
 }
 
 fn ready_record(record: &Value) -> Option<String> {
@@ -1585,6 +1591,25 @@ mod skypilot_tests {
             "llm-model-qwen"
         );
         assert_eq!(pod["volumes"][0]["persistentVolumeClaim"]["readOnly"], true);
+    }
+
+    #[test]
+    fn service_record_finds_the_record_with_that_name() {
+        let payload = json!({ "return_value": serde_json::to_string(&json!([
+            { "name": "llm-g1", "status": "READY", "extra": 1 },
+            { "name": "llm-other", "status": "READY" },
+        ]))
+        .unwrap() });
+        assert_eq!(
+            service_record(&payload, "llm-g1"),
+            Some(json!({ "name": "llm-g1", "status": "READY", "extra": 1 }))
+        );
+        assert_eq!(service_record(&payload, "llm-none"), None);
+        assert_eq!(service_record(&json!({}), "llm-g1"), None);
+        assert_eq!(
+            service_record(&json!({ "return_value": "not json" }), "llm-g1"),
+            None
+        );
     }
 
     #[test]
