@@ -82,7 +82,7 @@ let
       };
       networking.hostName = name;
       losos.edgeGateway = {
-        tunnel.enable = true;
+        enable = true;
         acmeEmail = "test@losos.cfd";
         registrarApiPort = 8443;
         tunnelBindPort = 2333;

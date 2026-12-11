@@ -72,7 +72,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
         losos.edgeGateway = {
-          tunnel.enable = true;
+          enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";
           registrarApiPort = 8443;

@@ -98,7 +98,7 @@ pkgs.testers.nixosTest {
         };
 
         losos.edgeGateway = {
-          tunnel.enable = true;
+          enable = true;
           acmeEmail = "test@losos.cfd"; # satisfies the assertion; LE won't run usefully in-VM
           # test-only: appliance dials the API directly over the inter-VM
           # link. The nixosTest framework maps `edge` to an IPv6 address

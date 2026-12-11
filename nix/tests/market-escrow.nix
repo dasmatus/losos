@@ -155,7 +155,7 @@ pkgs.testers.nixosTest {
         };
 
         losos.edgeGateway = {
-          tunnel.enable = true;
+          enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";
           tunnelPortRange = "50000-50010";

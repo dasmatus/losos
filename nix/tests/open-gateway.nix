@@ -127,7 +127,12 @@ in
     let
       p = passport url;
     in
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       virtualisation.useEFIBoot = true;
       virtualisation.tpm = {
@@ -142,8 +147,10 @@ in
       ];
       environment.systemPackages = [
         pkgs.tpm2-tools
-        config.losos.edgeGateway.registrar.package
-      ];
+      ]
+      ++ lib.optional (
+        config.losos.edgeGateway.registrar.package != null
+      ) config.losos.edgeGateway.registrar.package;
     };
 
   # The box side: the test maker among its TPM roots, LosOS's test payout

@@ -274,7 +274,7 @@ pkgs.testers.nixosTest {
           "f ${agentToken} 0600 root root - test-agent-token"
         ];
         losos.edgeGateway = {
-          tunnel.enable = true;
+          enable = true;
           acmeEmail = "test@losos.dasmat.us";
           publicDomain = "losos.dasmat.us";
           reconcileInterval = "2s";

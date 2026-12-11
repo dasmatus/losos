@@ -69,7 +69,7 @@ pkgs.testers.nixosTest {
         };
         networking.hostName = "edge";
         losos.edgeGateway = {
-          tunnel.enable = true;
+          enable = true;
           acmeEmail = "test@losos.cfd";
           # The laptop opens the manage page straight from the LAN, as an
           # edge's operator does; there is no certificate in a VM.
