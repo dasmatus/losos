@@ -37,26 +37,39 @@ let
   cfg = config.losos.builder;
   assistant = config.losos.assistant;
   tag = config.losos.tag;
+  ai = config.losos.ai;
+  masterOff = !ai.disable;
+  builderOn = masterOff && cfg.enable;
+  assistantOn = masterOff && assistant.enable;
+  officeOn = masterOff && ai.office.enable;
+  tagOn = masterOff && tag.enable;
+  reviewOn = masterOff && ai.review.enable;
+  issuesOn = masterOff && ai.issues.enable;
   port = 11434;
   url = "http://127.0.0.1:${toString port}";
   # The tag asks this Ollama unless `tag.url` names another loopback
   # server, which then serves (and fetches) its own models.
   tagHere =
-    tag.enable
+    tagOn
     && lib.elem (lib.removeSuffix "/" tag.url) [
       url
       "http://localhost:${toString port}"
     ];
+  # Review and issue breakdown share the builder's coder when that feature
+  # is on, else the assistant's model already loaded for Office Ask AI.
+  needsCoder = builderOn || reviewOn || issuesOn;
+  needsAssistant = assistantOn || officeOn;
+  needsOllama = needsCoder || needsAssistant || tagHere;
 in
 {
-  config = lib.mkIf (cfg.enable || assistant.enable || tag.enable) {
+  config = lib.mkIf needsOllama {
     services.ollama = {
       enable = true;
       host = "127.0.0.1";
       inherit port;
       loadModels = lib.unique (
-        lib.optional cfg.enable cfg.model
-        ++ lib.optional assistant.enable assistant.model
+        lib.optional needsCoder cfg.model
+        ++ lib.optional needsAssistant assistant.model
         ++ lib.optional tagHere tag.model
       );
       environmentVariables = {
@@ -72,12 +85,12 @@ in
     };
 
     systemd.services.lososd.environment =
-      lib.optionalAttrs cfg.enable {
+      lib.optionalAttrs builderOn {
         LOSOS_BUILDER_URL = url;
         LOSOS_BUILDER_MODEL = cfg.model;
         LOSOS_BUILDER_CONTEXT = toString cfg.contextTokens;
       }
-      // lib.optionalAttrs assistant.enable {
+      // lib.optionalAttrs needsAssistant {
         LOSOS_ASSISTANT_URL = url;
         LOSOS_ASSISTANT_MODEL = assistant.model;
         LOSOS_ASSISTANT_CONTEXT = toString assistant.contextTokens;
