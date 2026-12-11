@@ -25,9 +25,6 @@ wasm = ["dep:wasm-bindgen"]
 serde_json = "1"
 wasm-bindgen = { version = "=0.2.127", optional = true }
 
-[dev-dependencies]
-tear-pbt = { git = "https://github.com/anomalyco/tear" }
-
 [profile.release]
 opt-level = "z"
 lto = "thin"
