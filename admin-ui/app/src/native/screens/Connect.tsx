@@ -12,7 +12,7 @@ type Step =
   | { kind: "asking" }
   | { kind: "certificate"; probe: Probe };
 
-export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
+export function Connect() {
   const t = useT();
   const [address, setAddress] = React.useState("");
   const [step, setStep] = React.useState<Step>({ kind: "address" });
@@ -36,9 +36,8 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
     setStep({ kind: "address" });
   };
 
-  const openBox = async (url: string) => {
-    await glue.openWebUi(url);
-    onSignedIn(url);
+  const openBox = async (url: string, accepted: string | null) => {
+    await glue.openBox(url, accepted);
   };
 
   /* A found or saved box takes exactly the typed address's path: probe,
@@ -57,7 +56,7 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
         setStep({ kind: "certificate", probe });
         return;
       }
-      await openBox(probe.url);
+      await openBox(probe.url, null);
     } catch (e) {
       fail(e);
     }
@@ -69,13 +68,8 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
   };
 
   const pick = (host: Host) => {
-    if (host.signedIn) {
-      void openBox(host.url).catch(fail);
-    }
-    else {
-      setAddress(host.url);
-      void connect(host.url);
-    }
+    setAddress(host.url);
+    void connect(host.url);
   };
 
   const choose = (found: Found) => {
@@ -149,7 +143,7 @@ export function Connect({ onSignedIn }: { onSignedIn: (url: string) => void }) {
             <Action onClick={() => setStep({ kind: "address" })}>{t("native.cert.back")}</Action>
             <Action
               primary
-              onClick={() => void openBox(step.probe.url).catch(fail)}
+              onClick={() => void openBox(step.probe.url, step.probe.certificate).catch(fail)}
             >
               {t("native.cert.same")}
             </Action>

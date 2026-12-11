@@ -41,8 +41,8 @@ export function App() {
   const optics = glassOptics(glass);
 
   /* After sign-in the window navigates to the box's own web UI
-   * (open_web_ui), so the native side only ever shows Connect. */
-  const body = inApp() ? <Connect onSignedIn={() => {}} /> : <Note>{t("native.notApp")}</Note>;
+   * (open_box), so the native side only ever shows Connect. */
+  const body = inApp() ? <Connect /> : <Note>{t("native.notApp")}</Note>;
 
   return (
     /* refraction={0}: Tauri's Apple webview is WebKit, which cannot run

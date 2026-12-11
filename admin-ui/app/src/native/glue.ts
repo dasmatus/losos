@@ -1,8 +1,6 @@
-/* The app's one way to the box: Tauri commands (src-tauri/src/lib.rs), each
- * a thin wrapper over the losos crate's `losos::app::Client`, the same
- * sign-in, certificate pin and keychain as `losos login` and `losos call`.
- * The webview never holds a token: it names a box and a path, the Rust side
- * signs the request.
+/* The app's one way to the box: Tauri commands (src-tauri/src/lib.rs).
+ * Connect checks a box's certificate and opens the box's own web UI in
+ * this window, where LosOS Login signs in; the app keeps no token.
  *
  * `window.__TAURI__` is Tauri's own global (app.withGlobalTauri in
  * tauri.conf.json), so the bundle needs no npm package of Tauri's. */
@@ -49,18 +47,6 @@ export interface Probe {
   changed: boolean;
 }
 
-export interface SignIn {
-  url: string;
-  link: string;
-  userCode: string;
-  expiresIn: number;
-}
-
-export interface Answer {
-  status: number;
-  body: unknown;
-}
-
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 function invoker(): Invoke | null {
@@ -89,31 +75,13 @@ export const glue = {
   /** Boxes on this network (mDNS, about three seconds). */
   discover: () => run<Found[]>("discover"),
   probe: (url: string) => run<Probe>("probe", { url }),
-  beginSignIn: (url: string, accepted: string | null) => run<SignIn>("begin_sign_in", { url, accepted }),
-  /** Resolves once the person approves in their browser. */
-  finishSignIn: (url: string) => run<Record<string, unknown>>("finish_sign_in", { url }),
-  call: (url: string, method: string, path: string, body: unknown = null) =>
-    run<Answer>("call", { url, method, path, body }),
-  /** Show the box's own web UI in this window, at the box's origin. */
-  openWebUi: (url: string) => run<void>("open_web_ui", { url }),
-  signOut: (url: string) => run<boolean>("sign_out", { url }),
-  openLink: (link: string) => run<void>("open_link", { link }),
+  /** Check the certificate, remember the box, and open its web UI in this window. */
+  openBox: (url: string, accepted: string | null) => run<void>("open_box", { url, accepted }),
   /** The native header's text (the macOS title bar; the window title elsewhere). */
   setTitle: (title: string) => run<void>("set_title", { title }),
   /** Native vibrancy under the window on macOS: on above 0, off at 0. */
   setGlass: (level: number) => run<void>("set_glass", { level }),
 };
-
-/** GET a JSON document; a non-2xx reads as the box's own `error` word. */
-export async function read(url: string, path: string): Promise<Record<string, unknown>> {
-  const answer = await glue.call(url, "GET", path);
-  const body = (typeof answer.body === "object" && answer.body !== null ? answer.body : {}) as Record<string, unknown>;
-  if (answer.status < 200 || answer.status >= 300) {
-    const word = typeof body.error === "string" ? body.error : `HTTP ${answer.status}`;
-    throw new GlueError({ code: "losos::http", message: word });
-  }
-  return body;
-}
 
 /** A fingerprint in groups of four, as `losos login` prints it. */
 export function groupPin(pin: string): string {

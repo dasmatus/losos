@@ -1,14 +1,15 @@
 /* The LosOS app's frontend (src/native, bundled to dist-native/ by
  * scripts/build-native.ts) in Chromium, with Tauri's `window.__TAURI__`
  * replaced by a fake that answers the app's commands the way
- * src-tauri/src/lib.rs and losos::app do. The page runs under the app's own
+ * src-tauri/src/lib.rs does. The page runs under the app's own
  * CSP (tauri.conf.json), so an inline style or an injected <style> fails
  * here first.
  *
- * Checks: a self-signed box asks for its fingerprint before the web UI
- * loads, Connect opens the box's own web UI in this window (no external
- * browser, no device-code sign-in), saved and found boxes are listed,
- * and Connect renders in en, sk and de.
+ * Checks: a typed address with a public certificate opens with accepted
+ * null; a self-signed box asks for its fingerprint before the web UI
+ * loads, "They match" opens with that certificate; a changed certificate
+ * shows the error and opens nothing; found and saved boxes go through
+ * probe before open_box; Connect renders in en, sk and de.
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each screen there. */
 
@@ -32,8 +33,17 @@ interface Calls {
   __violations: string[];
 }
 
+/* What `probe` answers about the box's certificate. */
+type ProbeKind = 'public' | 'self-signed' | 'changed';
+
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
-async function open(platform: string, signedIn: boolean, locale = 'en-GB', colorScheme: 'light' | 'dark' = 'light'): Promise<Page> {
+async function open(
+  platform: string,
+  signedIn: boolean,
+  locale = 'en-GB',
+  colorScheme: 'light' | 'dark' = 'light',
+  probeKind: ProbeKind = 'self-signed',
+): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme, locale });
   const page = await context.newPage();
   await page.route('**/native.html', async (route) => {
@@ -42,22 +52,16 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
   });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   await page.addInitScript(
-    ({ platform, signedIn, pin, box }) => {
+    ({ platform, signedIn, pin, box, probeKind }) => {
       const w = window as unknown as Record<string, unknown> & Calls;
       w.__LOSOS_FORCE_PLATFORM__ = platform;
       w.__calls = [];
       w.__violations = [];
       document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
-      let signed = signedIn;
-      const docs: Record<string, unknown> = {
-        '/api/health': { ok: true },
-        '/api/status': { state: 'building', message: 'Turning on LosOS Cloud' },
-        '/api/storage': { usedBytes: 412_000_000_000, totalBytes: 1_000_000_000_000 },
-      };
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case 'hosts':
-            return signed
+            return signedIn
               ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
               : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
           case 'discover':
@@ -65,18 +69,23 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
               { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
               { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
             ];
-          case 'probe':
-            return { url: String(args.url).startsWith('https://') ? String(args.url) : box, certificate: pin, pinned: null, changed: false };
-          case 'open_web_ui':
-            signed = true;
+          case 'probe': {
+            const requested = String(args.url);
+            const url = requested.startsWith('https://') ? requested : box;
+            if (probeKind === 'changed') {
+              return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
+            }
+            if (probeKind === 'public') return { url, certificate: null, pinned: null, changed: false };
+            return { url, certificate: pin, pinned: null, changed: false };
+          }
+          case 'open_box':
             return null;
-          case 'call':
-            return { status: 200, body: docs[String(args.path)] ?? {} };
-          case 'sign_out':
-            signed = false;
-            return true;
+          case 'set_title':
+            return null;
+          case 'set_glass':
+            return null;
           default:
-            return null;
+            throw new Error(`unknown command ${command}`);
         }
       };
       w.__TAURI__ = {
@@ -88,7 +97,7 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
         },
       };
     },
-    { platform, signedIn, pin: PIN, box: BOX },
+    { platform, signedIn, pin: PIN, box: BOX, probeKind },
   );
   await page.goto(`${origin}/native.html`);
   return page;
@@ -102,7 +111,27 @@ const shoot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
 };
 
+const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass'];
+
 for (const platform of ['macos', 'windows']) {
+  await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'public');
+    await page.getByText('Found on this network · 26.12').waitFor();
+    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await waitForCommand(page, 'open_box');
+    const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe');
+    const openAt = made.findIndex((c) => c.command === 'open_box');
+    assert.ok(probeAt >= 0, 'probe ran first');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(made[probeAt]?.args.url, 'mattbox.local');
+    assert.deepEqual(made[openAt]?.args, { url: BOX, accepted: null }, 'open_box called with accepted null');
+    assert.equal(await page.getByText('Check the certificate').count(), 0, 'no certificate step');
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
   await check(`${platform}: a self-signed box shows its fingerprint before the web UI loads`, async () => {
     const page = await open(platform, false);
     await page.getByText('Found on this network · 26.12').waitFor();
@@ -111,16 +140,28 @@ for (const platform of ['macos', 'windows']) {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByText('Check the certificate').waitFor();
     await page.getByText('A1B2 C3D4 E5F6').waitFor();
-    assert.ok(!(await calls(page)).some((c) => c.command === 'open_web_ui'), 'no web UI before the fingerprint is confirmed');
+    assert.ok(!(await calls(page)).some((c) => c.command === 'open_box'), 'no web UI before the fingerprint is confirmed');
     await shoot(page, `${platform}-certificate`);
     await page.getByRole('button', { name: 'They match' }).click();
-    await waitForCommand(page, 'open_web_ui');
+    await waitForCommand(page, 'open_box');
     const made = await calls(page);
-    assert.equal(made.find((c) => c.command === 'open_web_ui')?.args.url, BOX, 'the box URL loads in this window');
-    assert.ok(!made.some((c) => c.command === 'open_link'), 'no external browser');
-    assert.ok(!made.some((c) => c.command === 'begin_sign_in'), 'no device-code sign-in in the app');
-    assert.ok(!made.some((c) => c.command === 'finish_sign_in'), 'nothing to wait for in another app');
+    const opened = made.find((c) => c.command === 'open_box');
+    assert.equal(opened?.args.url, BOX, 'the box URL loads in this window');
+    assert.equal(opened?.args.accepted, PIN, 'open_box called with that certificate');
+    assert.ok(!made.some((c) => !KNOWN_COMMANDS.includes(c.command)), 'no other commands');
     await shoot(page, `${platform}-web-ui`);
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a changed certificate shows the error and opens nothing`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'changed');
+    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText('The certificate has changed. Check it before connecting.').waitFor();
+    const made = await calls(page);
+    assert.ok(made.some((c) => c.command === 'probe'), 'probe ran');
+    assert.ok(!made.some((c) => c.command === 'open_box'), 'no open_box on a changed certificate');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
@@ -130,15 +171,33 @@ for (const platform of ['macos', 'windows']) {
     await page.getByRole('button', { name: /officebox\.local/ }).click();
     await page.getByText('Check the certificate').waitFor();
     const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://officebox.local');
     assert.ok(made.some((c) => c.command === 'discover'), 'the Connect screen looks on the network');
+    assert.ok(probeAt >= 0, 'a found box goes through probe');
     assert.equal(made.find((c) => c.command === 'probe')?.args.url, 'https://officebox.local');
-    assert.ok(!made.some((c) => c.command === 'open_web_ui'), 'being found trusts nothing');
+    assert.ok(!made.some((c) => c.command === 'open_box'), 'being found trusts nothing');
     await page.getByRole('button', { name: 'They match' }).click();
-    await waitForCommand(page, 'open_web_ui');
+    await waitForCommand(page, 'open_box');
     const after = await calls(page);
-    assert.equal(after.find((c) => c.command === 'open_web_ui')?.args.url, 'https://officebox.local');
-    assert.ok(!after.some((c) => c.command === 'open_link'), 'no external browser');
-    assert.ok(!after.some((c) => c.command === 'begin_sign_in'), 'no device-code sign-in in the app');
+    const openAt = after.findIndex((c) => c.command === 'open_box');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(after[openAt]?.args.url, 'https://officebox.local');
+    assert.equal(after[openAt]?.args.accepted, PIN);
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a saved box tap goes through probe`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'public');
+    await page.getByRole('button', { name: /homebox\.local/ }).waitFor();
+    await page.getByRole('button', { name: /homebox\.local/ }).click();
+    await waitForCommand(page, 'open_box');
+    const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://homebox.local');
+    const openAt = made.findIndex((c) => c.command === 'open_box');
+    assert.ok(probeAt >= 0, 'a saved box tap goes through probe');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(made[openAt]?.args.url, 'https://homebox.local');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
