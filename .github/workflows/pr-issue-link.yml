@@ -94,12 +94,16 @@ jobs:
           bun-version: "1.4.2"
       - name: check the matcher
         working-directory: .github/scripts
-        run: bun test pr-issue-link.test.ts
+        run: |
+          if [ -f pr-issue-link.ts ]; then
+            bun test ./pr-issue-link.test.ts
+          fi
       - name: link the pull request(s)
         if: >-
-          github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.repo.full_name == github.repository &&
-           github.actor != 'dependabot[bot]')
+          hashFiles('.github/scripts/pr-issue-link.ts') != '' &&
+          (github.event_name != 'pull_request' ||
+           (github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]'))
         working-directory: .github/scripts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,3 +122,6 @@ jobs:
         run: >-
           echo "::notice::pull_request token is read-only for forks and
           Dependabot; skipping; the workflow_run pass will link it."
+      - name: matcher not in base checkout
+        if: hashFiles('.github/scripts/pr-issue-link.ts') == ''
+        run: echo "::notice::.github/scripts/pr-issue-link.ts is not in the base checkout; skipping the matcher test and linking (bootstrap until this change merges)."
