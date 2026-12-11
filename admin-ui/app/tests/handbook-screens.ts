@@ -80,8 +80,18 @@ const EDGE_NONE = {
   official: false,
   edges: [],
   lanSearched: true,
-  configuredUrl: "https://losos-edge.dasmat.us",
+  configuredUrl: null,
   checkedAt: 1760000000,
+  discovery: { state: "none", lastLookedAt: 1760000000 },
+};
+const EDGE_SEARCHING = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: null,
+  discovery: { state: "searching", lastLookedAt: null },
 };
 /** A box built with losos.edgeless: it looks for no edge, so no host is named. */
 const EDGE_EDGELESS = {
@@ -97,6 +107,7 @@ const EDGE_OFFICIAL = {
   ...EDGE_NONE,
   reachable: true,
   official: true,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
   edges: [
     {
       name: "losos-edge.dasmat.us",
@@ -109,6 +120,7 @@ const EDGE_OFFICIAL = {
 const EDGE_COMPANY = {
   ...EDGE_NONE,
   reachable: true,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
   edges: [
     {
       name: "office edge",
@@ -137,6 +149,54 @@ const EDGE_MANAGED = {
     managedBy: "http://edge.local:8443",
     active: true,
   },
+};
+/* Two LAN gateways: the connected one with a checkmark, and another
+ * under Available on this network. No baked-in public host. */
+const EDGE_LIST = {
+  reachable: true,
+  official: false,
+  lanSearched: true,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
+  preferredUrl: "http://office.local:8443",
+  path: {
+    name: "office",
+    url: "http://office.local:8443",
+    source: "lan",
+    tunnel: "office.local:2333",
+    tier: "secondary",
+    member: "office",
+    cluster: "office",
+  },
+  cluster: "office",
+  edges: [
+    {
+      name: "office",
+      url: "http://office.local:8443",
+      source: "lan",
+      official: false,
+      tier: "secondary",
+      member: "office",
+      cluster: "office",
+      latencyMs: 12,
+      version: "0.6.0",
+    },
+    {
+      name: "garage",
+      url: "http://garage.local:8443",
+      source: "lan",
+      official: false,
+      tier: "secondary",
+      member: "garage",
+      cluster: "lab",
+      latencyMs: 48,
+    },
+  ],
+};
+const EDGE_LIST_GONE = {
+  ...EDGE_LIST,
+  edges: [EDGE_LIST.edges[0]],
 };
 /* What the company edge's manage page lists (src/manage/). */
 const MANAGED_BOXES = {
@@ -2289,6 +2349,80 @@ const SHOTS: Shot[] = [
     path: "/mesh",
     theme: "dark",
     edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-searching",
+    path: "/mesh",
+    edge: EDGE_SEARCHING,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-searching-dark",
+    path: "/mesh",
+    edge: EDGE_SEARCHING,
+    theme: "dark",
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-list",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-list-dark",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    theme: "dark",
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-detail",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    crop: "dialog",
+    langs: true,
+    act: async (page, t) => {
+      await page
+        .getByRole("button", { name: t("panes.mesh.edge.info") })
+        .nth(1)
+        .click();
+      await settle(page);
+    },
+  },
+  {
+    name: "mesh-detail-dark",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    theme: "dark",
+    crop: "dialog",
+    langs: true,
+    act: async (page, t) => {
+      await page
+        .getByRole("button", { name: t("panes.mesh.edge.info") })
+        .nth(1)
+        .click();
+      await settle(page);
+    },
+  },
+  {
+    name: "mesh-gone",
+    path: "/mesh",
+    edge: EDGE_LIST_GONE,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-gone-dark",
+    path: "/mesh",
+    edge: EDGE_LIST_GONE,
+    theme: "dark",
     crop: "fit",
     langs: true,
   },

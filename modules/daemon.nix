@@ -161,17 +161,23 @@ in
         LOSOS_TRAEFIK_URL = "http://127.0.0.1:${toString config.losos.apps.traefikPort}";
       }
       # Where lososd looks for an edge proxy besides the LAN (backend/src/edge.rs):
-      # the configured registrar, probed whether or not the master proxy is on,
+      # an opt-in registrar URL, probed whether or not the master proxy is on,
       # because the question is "is there an edge anywhere this box could share
-      # through", not "is this box enrolled". The LAN half needs no setting; it
-      # is the `_losos-edge._tcp` browse over the resolved the box already
-      # runs for its own `.local` name (modules/mdns.nix).
+      # through", not "is this box enrolled". Unset, the box searches only
+      # the LAN (`_losos-edge._tcp` over the resolved it already runs for its
+      # own `.local` name, modules/mdns.nix). Never a baked-in host.
       // {
-        LOSOS_EDGE_URL = config.losos.proxy.registrarUrl;
         LOSOS_SHARING_PAUSE_AFTER_SECS = toString config.losos.proxy.pauseSharingAfter;
+      }
+      // lib.optionalAttrs (config.losos.proxy.registrarUrl != null) {
+        LOSOS_EDGE_URL = config.losos.proxy.registrarUrl;
+      }
+      // lib.optionalAttrs (config.losos.proxy.edgeTunnelEndpoint != null) {
         # Where the tunnel goes when that configured edge is the path. An
         # edge found on the LAN carries its own in the advert (`tunnel=`).
         LOSOS_EDGE_TUNNEL = config.losos.proxy.edgeTunnelEndpoint;
+      }
+      // {
         # What a box checks an edge against before it trusts it with
         # trading (losos.proxy.gateways): the TPM makers' certificates, the
         # published gateway images and LosOS's payout addresses. Public
@@ -237,8 +243,10 @@ in
       # reading of a box that has no edge to trade through. The token *file*
       # path, never its contents: lososd reads it per request and sends it to
       # curl on stdin, so it is in no environment and no argument vector.
-      // lib.optionalAttrs config.losos.proxy.enable {
+      // lib.optionalAttrs (config.losos.proxy.enable && config.losos.proxy.registrarUrl != null) {
         LOSOS_REGISTRAR_URL = config.losos.proxy.registrarUrl;
+      }
+      // lib.optionalAttrs config.losos.proxy.enable {
         LOSOS_APPLIANCE_ID = config.losos.proxy.applianceId;
         LOSOS_PROXY_TOKEN_FILE = toString config.losos.proxy.tokenFile;
         # The path (handbook/docs/in-depth/edge-federation.md, "The box"): with
