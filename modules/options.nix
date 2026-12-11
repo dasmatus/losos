@@ -3142,13 +3142,23 @@ in
     edge.heartbeatTtl = lib.mkOption {
       type = lib.types.str;
       default = "120s";
-      description = "Tenants with no heartbeat within this TTL are pruned (their Traefik routes and tunnel service removed).";
+      description = ''
+        Tenants with no heartbeat within this TTL are pruned (their Traefik
+        routes and tunnel service removed). On an edge gateway, an
+        owner-signed settings file can override this; a field left unset
+        keeps this value. The edge /manage page can draft the file.
+      '';
     };
 
     edge.reconcileInterval = lib.mkOption {
       type = lib.types.str;
       default = "15s";
-      description = "How often the registrar reconciler re-derives the Traefik routes and the tunnel config from the registry.";
+      description = ''
+        How often the registrar reconciler re-derives the Traefik routes
+        and the tunnel config from the registry. On an edge gateway, an
+        owner-signed settings file can override this; a field left unset
+        keeps this value. The edge /manage page can draft the file.
+      '';
     };
 
     edge.registrarApiPort = lib.mkOption {
@@ -3784,7 +3794,10 @@ in
         The platform's cut of every sale in basis points of the gross amount:
         400 is 4%. Kept by the platform when a held card payment is paid
         out to the seller, and by the treasury when an escrowed USDC payment
-        is. Capped at 20% so a typo cannot take a third of every sale.
+        is. Capped at 20% so a typo cannot take a third of every sale. On
+        an edge gateway, an owner-signed settings file can override this; a
+        field left unset keeps this value. The edge /manage page can draft
+        the file.
       '';
     };
 
@@ -3799,7 +3812,9 @@ in
         mesh, or, without a mesh apiserver, no heartbeat within the TTL. Time
         the edge itself was down or shedding load never counts. Keep it well
         above how long the boxes' nightly reboot takes.
-        See handbook/docs/in-depth/market.md.
+        See handbook/docs/in-depth/market.md. On an edge gateway, an
+        owner-signed settings file can override this; a field left unset
+        keeps this value. The edge /manage page can draft the file.
       '';
     };
 
@@ -3812,7 +3827,9 @@ in
         Solana without an escrow program. Nothing paid that way can be held
         for the slot, so a buyer whose seller goes offline cannot be refunded.
         Off, the market takes only cards and USDC through an escrow, which
-        the edge holds until each slot ends.
+        the edge holds until each slot ends. On an edge gateway, an
+        owner-signed settings file can override this; a field left unset
+        keeps this value. The edge /manage page can draft the file.
       '';
     };
 
@@ -3825,7 +3842,9 @@ in
         longer pay that seller in those coins: 1000 is US$10. A debt of any
         size older than 30 days stops them too. USDC keeps working, and each
         USDC sale pays toward the debt. 0 stops coin payments at the first
-        cent owed.
+        cent owed. On an edge gateway, an owner-signed settings file can
+        override this; a field left unset keeps this value. The edge
+        /manage page can draft the file.
       '';
     };
 
@@ -3840,7 +3859,13 @@ in
         "usd"
       ];
       default = "eur";
-      description = "Supported two-decimal ISO 4217 currency, lowercase. One currency per edge; listings are priced in its minor unit (cents).";
+      description = ''
+        Supported two-decimal ISO 4217 currency, lowercase. One currency
+        per edge; listings are priced in its minor unit (cents). On an edge
+        gateway, an owner-signed settings file can override this; a field
+        left unset keeps this value. The edge /manage page can draft the
+        file.
+      '';
     };
 
     edge.market.backups.enable = lib.mkOption {
@@ -3878,7 +3903,9 @@ in
       description = ''
         Where Stripe sends a buyer back to after Checkout and a seller back to
         after onboarding. `?order=<id>&status=paid|cancelled` is appended for
-        Checkout. Required when the market is enabled.
+        Checkout. Required when the market is enabled. On an edge gateway,
+        an owner-signed settings file can override this; a field left unset
+        keeps this value. The edge /manage page can draft the file.
       '';
     };
 
