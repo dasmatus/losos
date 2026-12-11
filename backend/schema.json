@@ -1233,6 +1233,10 @@
           "type": "boolean",
           "description": "This box was built with losos.edgeless: it looks for no edge (no registrar probe, no LAN browse) and an apply that turns on a setting only an edge can serve is refused (HTTP 409, `{\"error\":\"...\",\"edgeless\":true,\"setting\":\"losos.<key>\"}`). Absent from an older lososd."
         },
+        "edgeless": {
+          "type": "boolean",
+          "description": "This box was built with losos.edgeless: it looks for no edge (no registrar probe, no LAN browse) and an apply that turns on a setting only an edge can serve is refused (HTTP 409, `{\"error\":\"...\",\"edgeless\":true,\"setting\":\"losos.<key>\"}`). Absent from an older lososd."
+        },
         "reachable": {
           "type": "boolean",
           "description": "At least one edge answered. The one bit the sharing gate reads: while false, `change --mode mesh` and an `apply` that turns losos.sharingMyStorage or losos.cluster.enable on are refused (HTTP 409, `{\"error\":\"...\",\"edgeRequired\":true,\"setting\":\"losos.<key>\"}`). On an edgeless box this is always false and the refusal is `edgeless` instead. Settings already on are never refused, so a box whose edge went away keeps its configuration and can still change anything else."

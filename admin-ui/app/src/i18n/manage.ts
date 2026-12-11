@@ -191,6 +191,84 @@ export default defineMessages({
     de: "Speichere diese Datei als settings.json, signiere sie auf deinem eigenen Rechner, zum Beispiel mit `gpg --detach-sign --armor settings.json`, und füge dann die Datei und ihre Signatur oben unter Einstellungen ändern ein oder öffne sie. Die Edge startet neu, um sie zu messen.",
   },
 
+  "manage.edge.title": { en: "Edge settings", sk: "Nastavenia edge", de: "Edge-Einstellungen" },
+  "manage.edge.caption": {
+    en: "Settings for the edge itself. A field left empty keeps the published image's value. A change is a new settings file signed by the owner and a restart; nothing changes on the running edge.",
+    sk: "Nastavenia samotného edge. Prázdne pole ponechá hodnotu zverejneného obrazu. Zmena je nový súbor s nastaveniami podpísaný vlastníkom a reštart; na bežiacom edge sa nič nemení.",
+    de: "Einstellungen für die Edge selbst. Ein leeres Feld behält den Wert des veröffentlichten Images. Eine Änderung ist eine neue, vom Besitzer signierte Einstellungsdatei und ein Neustart; an der laufenden Edge ändert sich nichts.",
+  },
+  "manage.edge.claimFirst": {
+    en: "Claim this gateway first with a signed settings file; then its edge settings can be changed.",
+    sk: "Najprv prevezmite túto bránu podpísaným súborom s nastaveniami; potom možno meniť nastavenia edge.",
+    de: "Nimm dieses Gateway zuerst mit einer signierten Einstellungsdatei in Besitz; dann lassen sich die Edge-Einstellungen ändern.",
+  },
+  "manage.edge.intro": {
+    en: "Fill in what this edge runs with. Leave a field empty to keep the image's default. When you have drafted it, sign the file on your own computer and upload it under Change the settings above.",
+    sk: "Zadajte, s čím tento edge beží. Prázdne pole ponechá predvolenú hodnotu obrazu. Keď máte koncept, podpíšte súbor na vlastnom počítači a nahrajte ho vyššie pod Zmeniť nastavenia.",
+    de: "Gib an, womit diese Edge läuft. Ein leeres Feld behält die Vorgabe aus dem Image. Wenn der Entwurf steht, signiere die Datei auf deinem eigenen Rechner und lade sie oben unter Einstellungen ändern hoch.",
+  },
+  "manage.edge.heartbeatTtl": {
+    en: "Drop a silent box after (seconds)",
+    sk: "Odstrániť tiché zariadenie po (sekundách)",
+    de: "Stille Box nach (Sekunden) entfernen",
+  },
+  "manage.edge.reconcileInterval": {
+    en: "Re-check routes every (seconds)",
+    sk: "Znovu kontrolovať trasy každých (sekúnd)",
+    de: "Routen alle (Sekunden) neu prüfen",
+  },
+  "manage.edge.marketTitle": { en: "Market", sk: "Trh", de: "Markt" },
+  "manage.edge.marketNote": {
+    en: "These apply where the published image runs the market.",
+    sk: "Platí tam, kde zverejnený obraz prevádzkuje trh.",
+    de: "Wirkt, wo das veröffentlichte Image den Markt betreibt.",
+  },
+  "manage.edge.marketFeeBps": {
+    en: "Market fee (basis points)",
+    sk: "Poplatok trhu (základné body)",
+    de: "Marktgebühr (Basispunkte)",
+  },
+  "manage.edge.coinFeeLimit": {
+    en: "Coin fee limit (basis points)",
+    sk: "Limit poplatkov v mincích (základné body)",
+    de: "Obergrenze für Minzen-Gebühren (Basispunkte)",
+  },
+  "manage.edge.offlineRefundAfter": {
+    en: "Refund an offline buyer after (seconds)",
+    sk: "Vrátiť kupujúcemu peniaze po (sekundách)",
+    de: "Offline-Käufer nach (Sekunden) erstatten",
+  },
+  "manage.edge.currency": {
+    en: "Currency (three lower-case letters)",
+    sk: "Mena (tri malé písmená)",
+    de: "Währung (drei kleine Buchstaben)",
+  },
+  "manage.edge.returnUrl": {
+    en: "Return address after checkout (https://…)",
+    sk: "Adresa návratu po checkoute (https://…)",
+    de: "Rückkehradresse nach Checkout (https://…)",
+  },
+  "manage.edge.directPay": { en: "Pay sellers directly", sk: "Platiť predajcom priamo", de: "Verkäufer direkt bezahlen" },
+  "manage.edge.imageDefault": {
+    en: "Image default: {value}",
+    sk: "Predvolené z obrazu: {value}",
+    de: "Image-Vorgabe: {value}",
+  },
+  "manage.edge.imageDefaultUnset": {
+    en: "Image default",
+    sk: "Predvolené z obrazu",
+    de: "Image-Vorgabe",
+  },
+  "manage.edge.on": { en: "On", sk: "Zapnuté", de: "Ein" },
+  "manage.edge.off": { en: "Off", sk: "Vypnuté", de: "Aus" },
+  "manage.edge.submit": { en: "Draft the settings", sk: "Vytvoriť koncept", de: "Entwurf erstellen" },
+  "manage.edge.draftTitle": { en: "Settings file to sign", sk: "Súbor s nastaveniami na podpis", de: "Zu signierende Einstellungsdatei" },
+  "manage.edge.draftDetail": {
+    en: "Save this file as settings.json, sign it on your own computer, e.g. `gpg --detach-sign --armor settings.json`, then paste or open both the file and its signature under Change the settings above. The edge restarts to measure them.",
+    sk: "Uložte tento súbor ako settings.json, podpíšte ho na vlastnom počítači, napríklad `gpg --detach-sign --armor settings.json`, potom vložte alebo otvorte súbor aj podpis pod Zmeniť nastavenia vyššie. Edge sa reštartuje, aby ich zmeral.",
+    de: "Speichere diese Datei als settings.json, signiere sie auf deinem eigenen Rechner, zum Beispiel mit `gpg --detach-sign --armor settings.json`, und füge dann die Datei und ihre Signatur oben unter Einstellungen ändern ein oder öffne sie. Die Edge startet neu, um sie zu messen.",
+  },
+
   // ── Its hub ───────────────────────────────────────────────────────────
   "manage.uplink.title": { en: "Hub", sk: "Hub", de: "Hub" },
   "manage.uplink.none": {
