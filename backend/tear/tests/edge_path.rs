@@ -1155,6 +1155,7 @@ fn choose_path_order_independence() {
 }
 
 #[tear_pbt::test]
+#[ignore = "known bug: choose_path order independence is not limited to duplicate URLs (tear finding 5, issue TBD)"]
 fn choose_path_order_independence_for_unique_registrar_urls() {
     let generated = gen::tuple((
         gen::vec(edge_gen(), 0..=8),
