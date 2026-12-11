@@ -40,7 +40,7 @@ let
   cfg = config.losos.proxy;
   enabled = cfg.enable;
   registrar = cfg.registrar.package;
-  lend = config.losos.inference.lend.enable;
+  lend = config.losos.inference.lend.enable && !config.losos.ai.disable;
 
   # The box ends TLS for its public names itself (modules/public-tls.nix):
   # the tunnel delivers to nginx's stream splitter instead of port 80.

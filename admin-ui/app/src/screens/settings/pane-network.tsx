@@ -5,6 +5,7 @@ import { DomainsSection } from "./domains-section";
 import { HiddenSection } from "./hidden-section";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, SwitchRow } from "./rows";
 import { BoolRow, slotFor } from "./site-settings";
+import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 
 /* The name this box answers to, and how it is reached.
@@ -21,6 +22,8 @@ import type { SettingsForm } from "./use-settings-form";
 
 export function NetworkPane({ form }: { form: SettingsForm }) {
   const t = useT();
+  const edge = useEdge();
+  const edgeless = edge.edge?.edgeless === true;
   const nameId = React.useId();
   const nameErrorId = React.useId();
   const proxyId = React.useId();
@@ -32,6 +35,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
 
   const draft = form.draft;
   const disabled = form.locked || !form.ready;
+  const proxyOff = edgeless && !(form.saved?.proxyEnable ?? false);
   const name = draft?.hostName ?? "";
   const nameProblem = form.problems.hostName;
 
@@ -76,8 +80,9 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
           <SwitchRow
             id={proxyId}
             title={t("panes.network.outside")}
+            description={proxyOff && !form.locked ? t("panes.network.edgeless") : undefined}
             checked={draft?.proxyEnable ?? false}
-            disabled={disabled}
+            disabled={disabled || proxyOff}
             onCheckedChange={(next) => form.set("proxyEnable", next)}
             last
           />

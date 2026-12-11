@@ -9,7 +9,8 @@ import { Text, View } from "react-native";
 
 import { ReadCard } from "./ReadCard";
 import { PaneRow } from "./PaneRow";
-import { LOSOS_TYPE, type LososTokens } from "../theme/tokens";import type { Read } from "../panes/Read";
+import { LOSOS_TYPE, type LososTokens } from "../theme/tokens";
+import type { Read } from "../panes/Read";
 import type { JsonBody } from "../../api/api";
 import { itemsOf, maybeBool, maybeString } from "../../api/wire";
 
@@ -22,6 +23,18 @@ export function EdgeCard({ tokens, read }: { tokens: LososTokens; read: Read }) 
 }
 
 function body(tokens: LososTokens, e: JsonBody): React.ReactNode {
+  if (maybeBool(e, "edgeless")) {
+    return (
+      <>
+        <PaneRow
+          tokens={tokens}
+          title="This box runs without an edge"
+          detail="It was installed that way: no tunnel, no mesh cluster, and this box does not look for an edge. Boxes on this network still find each other by name and share files."
+          value="runs without an edge"
+        />
+      </>
+    );
+  }
   if (!maybeBool(e, "reachable")) {
     const last = typeof e.lastLookedAt === "number"
       ? e.lastLookedAt

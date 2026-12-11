@@ -72,10 +72,12 @@ let
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
   # edge without anyone typing `--tang-edge`, and whatever is typed after
   # still outranks anything the medium preselects. escapeShellArgs holds it
-  # to the CLI's spelling; the LOSOS_REGISTRAR_URL the wrapper carries as a
-  # set-default is the edge, so no address is passed here. The provision
-  # flavor prefills `--tang` the same way (`losos.autoprovision.tang`): the
-  # disk key is sealed to the TPM2 AND a Tang server nobody types in.
+  # to the CLI's spelling. LOSOS_REGISTRAR_URL is wrapped only on the
+  # edge-prefilled medium (tangEdge): the stock stick and the edgeless
+  # medium name no host, so a box finds an edge over mDNS, and `--tang-edge`
+  # without an address has nothing to ask. The provision flavor prefills
+  # `--tang` the same way (`losos.autoprovision.tang`): the disk key is
+  # sealed to the TPM2 AND a Tang server nobody types in.
   prefillArgs = lib.escapeShellArgs (
     lib.optionals (autorun && tangEdge) [ "--tang-edge" ]
     ++ lib.optionals (autorun && edgeless) [ "--edgeless" ]
@@ -139,6 +141,12 @@ let
   # operator's `$LOSOS_MESH_CONFIG_URL` answers.
   mirrorEnv = lib.optionals (mirror != null) [
     "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
+  ];
+
+  # Only the edge-prefilled medium names an edge: `--tang-edge` with no
+  # address reads this. An empty or relative address is refused above.
+  registrarEnv = lib.optionals (tangEdge && registrarUsable) [
+    "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
   # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
@@ -221,7 +229,8 @@ let
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} ${lib.concatStringsSep " " reportEnv} \
           ${lib.concatStringsSep " " mirrorEnv} \
           ${lib.concatStringsSep " " unlockEnv} \
-          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${lib.optionalString registrarUsable " --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"}${
+          ${lib.concatStringsSep " " registrarEnv} \
+          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null
             ) " --set-default LOSOS_FLAKE_URL ${lib.escapeShellArg bundledFlakeUrl}"

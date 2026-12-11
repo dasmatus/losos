@@ -425,22 +425,29 @@ pub fn clusters(edges: &[Edge]) -> Vec<ClusterView> {
 /// cluster, is never chosen ([`Bans`]). A box on one moves by itself under
 /// the rules above, a held box included: a ban outranks the hold. Nor is
 /// an edge this box disabled for tampering ([`Edge::disabled`]).
+///
+/// The answer does not depend on the order of `edges`; edges that share a
+/// url are told apart by their other fields.
 #[must_use]
 pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
     let no_bans = Bans::default();
     let bans = rule.bans.unwrap_or(&no_bans);
-    let open: Vec<&Edge> = edges
+    let mut open: Vec<&Edge> = edges
         .iter()
         .filter(|e| e.tunnel.is_some() && !e.disabled())
         .filter(|e| !bans.banned(&e.url, e.official_cluster.as_deref()))
         .collect();
+    // Canonical order, so no pick below depends on the order edges arrived in.
+    open.sort_by_cached_key(|e| (e.url.clone(), format!("{e:?}")));
     let current_banned = rule.current.filter(|cur| {
-        edges
-            .iter()
-            .find(|e| e.url == *cur)
-            .map_or(bans.banned(cur, None), |e| {
-                bans.banned(&e.url, e.official_cluster.as_deref())
-            })
+        let mut matching = edges.iter().filter(|e| e.url == *cur);
+        match matching.next() {
+            None => bans.banned(cur, None),
+            Some(first) => {
+                bans.banned(&first.url, first.official_cluster.as_deref())
+                    || matching.any(|e| bans.banned(&e.url, e.official_cluster.as_deref()))
+            }
+        }
     });
     let mut left_banned = current_banned.map(str::to_string);
     let current = rule.current.filter(|_| current_banned.is_none());
@@ -724,16 +731,24 @@ pub fn plain_endpoint(s: &str) -> bool {
     let Some((host, port)) = s.rsplit_once(':') else {
         return false;
     };
-    let host = host
-        .strip_prefix('[')
-        .and_then(|h| h.strip_suffix(']'))
-        .unwrap_or(host);
-    !host.is_empty()
-        && host.len() <= 253
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b":.-_".contains(&b))
-        && port.parse::<u16>().is_ok_and(|p| p != 0)
+    if port.is_empty()
+        || !port.bytes().all(|b| b.is_ascii_digit())
+        || !port.parse::<u16>().is_ok_and(|p| p != 0)
+    {
+        return false;
+    }
+    if let Some(rest) = host.strip_prefix('[') {
+        let Some(inner) = rest.strip_suffix(']') else {
+            return false;
+        };
+        !inner.is_empty() && inner.len() <= 253 && inner.parse::<Ipv6Addr>().is_ok()
+    } else {
+        !host.is_empty()
+            && host.len() <= 253
+            && host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
+    }
 }
 
 /// The host of a URL with its port removed and an IPv6 literal kept in its

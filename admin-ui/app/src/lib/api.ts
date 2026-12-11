@@ -116,6 +116,9 @@ export class ApiError extends Error {
   /** The box refused a market action because no edge in reach is one LosOS
    *  runs: a 409 with `officialEdgeRequired: true`. */
   readonly officialEdgeRequired: boolean;
+  /** The box refused a setting only an edge can serve because it was built
+   *  edgeless: a 409 whose body carries `edgeless: true`. */
+  readonly edgeless: boolean;
   /** A word for the refusal, where the route gives one (`code` in the
    *  body), so the page can say it in the reader's language. */
   readonly code: string | null;
@@ -126,14 +129,21 @@ export class ApiError extends Error {
     {
       edgeRequired = false,
       officialEdgeRequired = false,
+      edgeless = false,
       code = null,
-    }: { edgeRequired?: boolean; officialEdgeRequired?: boolean; code?: string | null } = {},
+    }: {
+      edgeRequired?: boolean;
+      officialEdgeRequired?: boolean;
+      edgeless?: boolean;
+      code?: string | null;
+    } = {},
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.edgeRequired = edgeRequired;
     this.officialEdgeRequired = officialEdgeRequired;
+    this.edgeless = edgeless;
     this.code = code;
   }
 
@@ -636,6 +646,7 @@ interface ErrorBody {
   message: string;
   edgeRequired: boolean;
   officialEdgeRequired: boolean;
+  edgeless: boolean;
   code: string | null;
 }
 
@@ -645,11 +656,13 @@ async function errorBody(response: Response): Promise<ErrorBody> {
       error?: unknown;
       edgeRequired?: unknown;
       officialEdgeRequired?: unknown;
+      edgeless?: unknown;
       code?: unknown;
     };
     const flags = {
       edgeRequired: body.edgeRequired === true,
       officialEdgeRequired: body.officialEdgeRequired === true,
+      edgeless: body.edgeless === true,
       code: typeof body.code === "string" ? body.code : null,
     };
     if (typeof body.error === "string" && body.error.length > 0) {
@@ -659,7 +672,13 @@ async function errorBody(response: Response): Promise<ErrorBody> {
   } catch {
     /* lososd restarting mid-rebuild answers through nginx, not as JSON */
   }
-  return { message: `HTTP ${response.status}`, edgeRequired: false, officialEdgeRequired: false, code: null };
+  return {
+    message: `HTTP ${response.status}`,
+    edgeRequired: false,
+    officialEdgeRequired: false,
+    edgeless: false,
+    code: null,
+  };
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────
@@ -901,6 +920,9 @@ export interface EdgeResponse {
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
   publicTls?: PublicTls;
+  /** True on a box built with `losos.edgeless`: it looks for no edge, and
+   *  settings only an edge can serve stay off. Missing from an older lososd. */
+  edgeless?: boolean;
 }
 
 /** What a look at one public name from outside found: this box's own
@@ -3800,6 +3822,54 @@ export interface GatewaySettings {
   cluster?: { joined: GatewayCluster | null } | null;
   /** The main cluster as the hub last answered: gateways on primary links. */
   main?: GatewayMainRow[];
+  /** The edge's own settings on an open gateway; null where no gateway runs.
+   *  `measured` is what the booted settings file holds; `defaults` is what
+   *  the published image would run with. A field left out keeps the image's
+   *  value. */
+  edge?: {
+    measured: EdgeSettings;
+    defaults: EdgeDefaults;
+  } | null;
+}
+
+/** The owner's settings for the edge itself. Every field is optional: one
+ *  left out keeps the published image's default. */
+export interface EdgeSettings {
+  /** How long a box may stay silent before its routes go, in seconds. */
+  heartbeat_ttl_secs?: number;
+  /** How often the edge re-checks its routes, in seconds. */
+  reconcile_interval_secs?: number;
+  market?: EdgeMarketSettings;
+}
+
+/** The owner's market settings on this edge. */
+export interface EdgeMarketSettings {
+  /** The operator's fee on a market order, in basis points. */
+  fee_bps?: number;
+  /** The most a coin payment's network fee may be, in basis points. */
+  coin_fee_limit_bps?: number;
+  /** How long a box may be offline before its buyers are refunded, in seconds. */
+  offline_refund_after_secs?: number;
+  /** The card currency, lower-case ISO 4217. */
+  currency?: string;
+  /** Where Stripe sends a buyer back to, https only. */
+  return_url?: string;
+  /** Pay sellers directly instead of through the platform. */
+  direct_pay?: boolean;
+}
+
+/** The published image's values for each edge setting. */
+export interface EdgeDefaults {
+  heartbeat_ttl_secs: number | null;
+  reconcile_interval_secs: number | null;
+  market: {
+    fee_bps: number | null;
+    coin_fee_limit_bps: number | null;
+    offline_refund_after_secs: number | null;
+    currency: string | null;
+    return_url: string | null;
+    direct_pay: boolean | null;
+  };
 }
 
 /** The secondary cluster this gateway is in (edge/registrar/src/secondary.rs). */
@@ -3867,6 +3937,17 @@ export function clearGatewayUplink(): Promise<{ set: false }> {
 export function forgetGatewayBox(id: string): Promise<{ forgotten: string }> {
   return call<{ forgotten: string }>(`/manage/api/gateway/boxes/${encodeURIComponent(id)}`, {
     method: "DELETE",
+  });
+}
+
+/** POST /manage/api/gateway/settings/draft: a new settings file, the
+ *  measured one with `edge` replaced, for the owner to sign on their own
+ *  computer and send with `claimGateway`. Nothing is written. */
+export function draftGatewaySettings(edge: EdgeSettings): Promise<{ settings: string }> {
+  return call<{ settings: string }>("/manage/api/gateway/settings/draft", {
+    method: "POST",
+    body: JSON.stringify({ edge }),
+    contentType: "application/json",
   });
 }
 
@@ -4771,6 +4852,30 @@ export interface AssistantStatus {
   /** Its model is pulled and answering. */
   ready?: boolean;
   model?: string;
+  /** Ask AI in LosOS Office may run. Unset on an older box means yes. */
+  office?: boolean;
+  /** Ask AI in the other apps may run. Unset on an older box means yes. */
+  assistant?: boolean;
+}
+
+/** GET /api/ai: the master switch and each feature as they are now. */
+export interface AiView {
+  disable: boolean;
+  office: boolean;
+  assistant: boolean;
+  builder: boolean;
+  tag: boolean;
+  review: boolean;
+  issues: boolean;
+  lend: boolean;
+  skypilot: boolean;
+  callsAgent: boolean;
+  faces: boolean;
+}
+
+/** GET /api/ai. */
+export function getAi(options: RequestOptions = {}): Promise<AiView> {
+  return call<AiView>("/api/ai", options);
 }
 
 /** Something the person chose to show the model: a file, a note, a thread. */
@@ -4795,7 +4900,7 @@ export function getAssistant(options: RequestOptions = {}): Promise<AssistantSta
 
 /** POST /api/assistant/asks. A 429 means the model is busy with another. */
 export function askAssistant(
-  ask: { question: string; sources: AssistantSource[]; lang: string },
+  ask: { question: string; sources: AssistantSource[]; lang: string; context: string },
   options: RequestOptions = {},
 ): Promise<AssistantAsk> {
   return call<AssistantAsk>("/api/assistant/asks", {

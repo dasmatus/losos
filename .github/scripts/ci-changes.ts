@@ -13,6 +13,7 @@ import { appendFileSync } from "node:fs";
 
 const lanes = [
   "rust",
+  "tear",
   "wasm",
   "solana",
   "evm",
@@ -64,6 +65,11 @@ const installer = [
 ];
 
 const lanePatterns: Record<Lane, string[]> = {
+  tear: [
+    "backend/tear/*",
+    "backend/edge-path/*",
+    "backend/sheets-core/*",
+  ],
   rust: [
     "backend/*",
     "edge/registrar/*",

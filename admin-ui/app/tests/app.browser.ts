@@ -89,6 +89,7 @@ interface DomainsDoc {
 }
 interface EdgeDoc {
   reachable: boolean;
+  edgeless?: boolean;
 }
 
 /* The arguments open() takes: the plain ones pin their values, the stub
@@ -260,7 +261,14 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const nix = route.request().postData() ?? '';
     applies.push(nix);
-    const turnsOn = /losos\.(sharingMyStorage|cluster\.enable) = true;/.test(nix);
+    const turnsOn = /losos\.(sharingMyStorage|cluster\.enable|proxy\.enable) = true;/.test(nix);
+    if (turnsOn && edge.edgeless === true) {
+      return json(route, 409, {
+        error: 'this box runs without an edge (losos.edgeless), so losos.cluster.enable cannot be turned on: it only works through an edge. Boxes on this network still share files and edit together.',
+        edgeless: true,
+        setting: 'losos.cluster.enable',
+      });
+    }
     if (turnsOn && !edge.reachable) {
       return json(route, 409, {
         error: 'no edge proxy is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
@@ -616,6 +624,15 @@ const EDGE_SEARCHING = {
 const EDGE_NONE_CONFIGURED = {
   ...EDGE_NONE,
   configuredUrl: 'https://losos-edge.dasmat.us',
+};
+const EDGE_EDGELESS = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  edgeless: true,
 };
 
 /* A box the market is offered to: one listing on the shelf, payouts set up,
@@ -2505,6 +2522,22 @@ await check('the Mesh pane adds and removes a gateway live without a reload', as
   await page.locator('[data-edge="searching"]').waitFor({ timeout: 8000 });
   assert.equal(await page.locator('[data-edge-url="http://garage.local:8443"]').count(), 0);
   assert.doesNotMatch(await body(page), /dasmat|register\./);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('an edgeless box says it runs without an edge instead of pretending the search found nothing', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_EDGELESS });
+  const row = page.locator('[data-edge="edgeless"]');
+  await row.waitFor();
+  const text = await row.innerText();
+  assert.match(text, /This box runs without an edge/);
+  assert.match(text, /does not look for an edge/);
+  assert.equal(await page.locator('[data-edge="none"]').count(), 0);
+  assert.doesNotMatch(text, /No edge proxy found/);
+  const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
+  assert.equal(await join.isDisabled(), true, 'the join switch is live on an edgeless box');
+  assert.match(await body(page), /This box runs without an edge, so that stays off\./);
   assert.deepEqual(errors, []);
   await page.close();
 });

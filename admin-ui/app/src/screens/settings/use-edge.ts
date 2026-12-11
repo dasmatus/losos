@@ -18,9 +18,9 @@ import {
  * Wi-Fi-style list from that, never from a baked-in host.
  *
  * The two sharing switches also read it, because the daemon refuses to
- * turn sharing on without one (a 409 with `edgeRequired`): a switch that
- * is going to be refused should say so before it is touched, in the same
- * words the refusal would use. */
+ * turn sharing on without one (a 409 with `edgeRequired`, or `edgeless`
+ * on a box built with no edge): a switch that is going to be refused should
+ * say so before it is touched, in the same words the refusal would use. */
 
 export type EdgeState =
   | { kind: "loading" }

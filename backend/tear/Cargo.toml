@@ -1,0 +1,16 @@
+[package]
+name = "losos-tear-suites"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "tear property suites for losos-edge-path and losos-sheets-core"
+license = "AGPL-3.0-or-later"
+
+[workspace]
+
+[dev-dependencies]
+losos-edge-path = { path = "../edge-path" }
+losos-sheets-core = { path = "../sheets-core" }
+serde_json = "1"
+tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "0ec1fd441f5b0ab795ccaf195c20804da3d31a1a" }

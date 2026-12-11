@@ -31,8 +31,8 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 fn setting_json(state: &State, repo: &Repo, permission: Permission) -> Result<Value, Fail> {
     Ok(json!({
         "enabled": state.store.ai_review(repo.id)?,
-        // The box has a code model (Build with AI is on).
-        "available": state.reviewer.available(),
+        // The box has a code model and LosOS Reviewer is on.
+        "available": state.reviewer.review_on(),
         "model": state.reviewer.config.as_ref().map(|c| c.model.clone()),
         "reviewer": { "login": BOT_LOGIN, "full_name": BOT_NAME },
         "canChange": permission >= Permission::Admin,
@@ -71,9 +71,14 @@ async fn change(
             "Only the repository's administrators may change it.",
         ));
     }
+    if body.enabled && crate::ai::blocked("REVIEW") {
+        return Err(Fail::bad(
+            "LosOS Reviewer is experimental and off. Turn it on under Settings → AI.",
+        ));
+    }
     if body.enabled && !state.reviewer.available() {
         return Err(Fail::bad(
-            "LosOS Reviewer needs the box's code model: turn on Build with AI.",
+            "LosOS Reviewer needs the box's code model (the one Build with AI runs). Turn the master AI switch off under Settings → AI, then turn on LosOS Reviewer.",
         ));
     }
     state.store.set_ai_review(repo.id, body.enabled)?;
@@ -103,7 +108,7 @@ async fn pull(
         Some(j) if j.state == JobState::Queued => state.store.reviews_ahead(j.id)?,
         _ => 0,
     };
-    let state_word = match (&job, enabled, state.reviewer.available()) {
+    let state_word = match (&job, enabled, state.reviewer.review_on()) {
         (_, _, false) => "unavailable",
         (None, false, _) => "off",
         (None, true, _) => "idle",
@@ -118,7 +123,7 @@ async fn pull(
     };
     Ok(HttpResponse::Ok().json(json!({
         "enabled": enabled,
-        "available": state.reviewer.available(),
+        "available": state.reviewer.review_on(),
         "state": state_word,
         "reason": job.as_ref().map(|j| j.reason),
         "head": job.as_ref().map(|j| j.head.clone()),

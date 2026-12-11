@@ -541,6 +541,8 @@
             # The end of the launch film's score, played when the box is
             # switched on.
             ./modules/startup-sound.nix
+            # The AI master switch and the effective flags lososd reads.
+            ./modules/ai.nix
             # The model the widget builder asks, on loopback.
             ./modules/builder.nix
             # LosOS Tag, the assistant tagged in chat (`modules/tag.nix`).

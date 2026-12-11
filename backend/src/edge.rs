@@ -244,6 +244,11 @@ pub fn check_edgeless(
             setting: "losos.sharingLocally",
         });
     }
+    if desired.proxy_enable && !current.proxy_enable {
+        return Err(EdgelessRefusal {
+            setting: "losos.proxy.enable",
+        });
+    }
     Ok(())
 }
 
@@ -1442,6 +1447,10 @@ mod tests {
             sharing_locally: true,
             ..off.clone()
         };
+        let proxy = Settings {
+            proxy_enable: true,
+            ..off.clone()
+        };
         assert_eq!(
             super::check_edgeless(&off, &share, true)
                 .unwrap_err()
@@ -1459,6 +1468,12 @@ mod tests {
                 .unwrap_err()
                 .setting,
             "losos.sharingLocally"
+        );
+        assert_eq!(
+            super::check_edgeless(&off, &proxy, true)
+                .unwrap_err()
+                .setting,
+            "losos.proxy.enable"
         );
         assert!(super::check_edgeless(&share, &off, true).is_ok());
         assert!(super::check_edgeless(&off, &off, true).is_ok());

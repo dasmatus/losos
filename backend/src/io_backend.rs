@@ -16,7 +16,7 @@ use crate::supervisor;
 use anyhow::Context;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -196,6 +196,88 @@ fn fill_temp(tmp: &Path, content: &[u8], mode: u32, owner: Option<u32>) -> std::
     file.sync_all()
 }
 
+/// Join `rel` onto `root` only when `rel` cannot walk out of `root`.
+///
+/// Absolute paths, `..`, `.` and other non-[`Component::Normal`] parts are
+/// refused. The root is canonicalised, then the joined path is canonicalised
+/// (when it already exists) and checked to stay under that root, before any
+/// caller opens or creates it. The final name is not followed, so a write can
+/// replace a last-component symlink instead of writing through it.
+pub(crate) fn join_under(root: &Path, rel: impl AsRef<Path>) -> anyhow::Result<PathBuf> {
+    let rel = rel.as_ref();
+    let rel_text = rel
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if rel_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    if rel.is_absolute() {
+        anyhow::bail!("path must be relative to the allowed directory");
+    }
+    if rel_text.is_empty()
+        || rel_text
+            .split(['/', '\\'])
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let rel = Path::new(rel_text);
+    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let root =
+        std::fs::canonicalize(root).with_context(|| format!("resolving {}", root.display()))?;
+    let mut at = root.clone();
+    let mut parts = rel.components().peekable();
+    while let Some(part) = parts.next() {
+        let Component::Normal(seg) = part else {
+            anyhow::bail!("refusing a path that leaves its directory");
+        };
+        at = at.join(seg);
+        let last = parts.peek().is_none();
+        if let Ok(real) = std::fs::canonicalize(&at) {
+            if !real.starts_with(&root) {
+                anyhow::bail!("refusing a path that leaves its directory");
+            }
+            if !last {
+                at = real;
+            }
+        }
+    }
+    let file_path = std::fs::canonicalize(&at).unwrap_or_else(|_| at.clone());
+    if !file_path.starts_with(&root) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    Ok(at)
+}
+
+fn confined_write_path(path: &Path) -> anyhow::Result<PathBuf> {
+    let path_text = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if path_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = PathBuf::from(path_text);
+    let mut rel = PathBuf::new();
+    let mut absolute = false;
+    for c in path.components() {
+        match c {
+            Component::Prefix(_) | Component::RootDir => absolute = true,
+            Component::Normal(n) => rel.push(n),
+            Component::CurDir | Component::ParentDir => {
+                anyhow::bail!("refusing a path that leaves its directory");
+            }
+        }
+    }
+    let root = if absolute {
+        Path::new("/")
+    } else {
+        Path::new(".")
+    };
+    join_under(root, &rel)
+}
+
 /// Write `content` to `path` atomically, with `mode` on the resulting file and
 /// `dir_mode` on any parent directory this call has to create.
 pub(crate) fn write_atomically(
@@ -205,6 +287,33 @@ pub(crate) fn write_atomically(
     dir_mode: u32,
     owner: Option<u32>,
 ) -> anyhow::Result<()> {
+    let path_text = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if path_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = confined_write_path(Path::new(path_text))?;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("path must name a file in a directory"))?;
+    let root = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("path has no file name"))?;
+    let path = root.join(name);
+    // Canonicalise a real file, then require starts_with the parent. A last-
+    // component symlink is left as the name so the rename replaces it.
+    let file_path = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.file_type().is_symlink() => path.clone(),
+        Ok(_) => std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()),
+        Err(_) => path.clone(),
+    };
+    if !file_path.starts_with(&root) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = file_path;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::DirBuilder::new()
             .recursive(true)
@@ -213,12 +322,12 @@ pub(crate) fn write_atomically(
             .with_context(|| format!("creating {}", dir.display()))?;
     }
 
-    let tmp = temp_path(path);
+    let tmp = temp_path(&path);
     if let Err(e) = fill_temp(&tmp, content, mode, owner) {
         let _ = std::fs::remove_file(&tmp);
         return Err(anyhow::Error::new(e).context(format!("writing {}", tmp.display())));
     }
-    if let Err(e) = std::fs::rename(&tmp, path) {
+    if let Err(e) = std::fs::rename(&tmp, &path) {
         let _ = std::fs::remove_file(&tmp);
         return Err(anyhow::Error::new(e).context(format!(
             "renaming {} to {}",
@@ -1657,7 +1766,7 @@ pub fn read_state(path: &Path) -> State {
                     Err(ref m) if m.kind() == std::io::ErrorKind::NotFound
                 ) =>
         {
-            return State::default()
+            return State::default();
         }
         Err(e) => {
             // A path that became a directory, lost traversal permission or
@@ -2919,8 +3028,13 @@ impl Losos for IoLosos {
             std::fs::remove_dir_all(&staged).context("clearing a staged source")?;
         }
         atomic_write_secret(&staged.join("compose.yaml"), compose.as_bytes())?;
-        for (path, text) in files {
-            atomic_write_secret(&staged.join("files").join(path), text.as_bytes())?;
+        if !files.is_empty() {
+            let files_dir = join_under(&staged, Path::new("files"))?;
+            std::fs::create_dir_all(&files_dir).context("creating the app's files directory")?;
+            for (path, text) in files {
+                let dest = join_under(&files_dir, Path::new(path))?;
+                atomic_write_secret(&dest, text.as_bytes())?;
+            }
         }
         let live = dir.join("source");
         if live.exists() {
@@ -3834,6 +3948,36 @@ mod tests {
             took < CEILING + std::time::Duration::from_secs(1),
             "{took:?}"
         );
+    }
+
+    #[test]
+    fn join_under_refuses_traversal_and_absolute_paths() {
+        let dir = tmpdir();
+        let root = std::fs::canonicalize(&dir).unwrap();
+        for bad in [
+            "../escaped.json",
+            "/etc/passwd",
+            "foo/../../etc/passwd",
+            "foo/./bar",
+            "foo/../bar",
+            "",
+        ] {
+            assert!(
+                join_under(&dir, Path::new(bad)).is_err(),
+                "accepted {bad:?}"
+            );
+        }
+        let nested = join_under(&dir, Path::new("nested/file.json")).unwrap();
+        assert!(
+            nested.starts_with(&root),
+            "{} left {}",
+            nested.display(),
+            root.display()
+        );
+        atomic_write(&nested, b"ok").unwrap();
+        assert_eq!(std::fs::read_to_string(&nested).unwrap(), "ok");
+        assert!(atomic_write(&dir.join("..").join("escaped.json"), b"no").is_err());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

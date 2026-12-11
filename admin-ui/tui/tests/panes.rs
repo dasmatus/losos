@@ -10,7 +10,9 @@ mod common;
 
 use std::sync::Arc;
 
-use common::fixtures::{box_route, box_route_found_lan, box_route_searching, edge_route, Fixture};
+use common::fixtures::{
+    box_route, box_route_edgeless, box_route_found_lan, box_route_searching, edge_route, Fixture,
+};
 use losos::computer::Computer;
 use losos::i18n::{self, has_key, t, tv, with_locale, Arg, Locale};
 use losos::keychain::MemoryKeychain;
@@ -147,7 +149,8 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::Apps => &["jellyfin", "vaultwarden", "Search for apps"],
         PaneId::Network => &["mattbox.local", "Reachable from outside your home"],
         PaneId::Security => &["Stricter memory handling", "Ignore USB devices"],
-        PaneId::Advanced => &["losos.hostName", "losos.tpm.enable", "Set by the installer"],
+        PaneId::Ai => &["Turn off all AI", "Experimental", "Ask AI in LosOS Office"],
+        PaneId::Advanced => &["losos.hostName", "losos.ai.disable", "Set here"],
         PaneId::History => &["matus/losos-config", "4f2a9c1"],
         PaneId::Backup => &["matus-losos", "Back up now"],
         PaneId::About => &["mattbox", "Handbook", "23:00-07:00"],
@@ -258,6 +261,30 @@ fn searching_and_found_read_in_slovak_and_german() {
             "de available:\n{text}"
         );
     });
+}
+
+fn open_edgeless(pane: PaneId) -> Open {
+    open_route(box_route_edgeless, pane)
+}
+
+#[test]
+fn an_edgeless_box_says_so_on_the_mesh_pane() {
+    i18n::set_locale(Locale::En);
+    let mut o = open_edgeless(PaneId::Mesh);
+    let text = frame(&mut o.app);
+    assert!(
+        text.contains("This box runs without an edge"),
+        "edgeless mesh pane:\n{text}"
+    );
+    assert!(
+        !text.contains("No edge proxy found"),
+        "edgeless mesh pane pretends the search found nothing:\n{text}"
+    );
+    assert!(
+        text.contains("so that stays off"),
+        "join switch lacks the edgeless reason:\n{text}"
+    );
+    clean(&text, "mesh-edgeless");
 }
 
 #[test]
