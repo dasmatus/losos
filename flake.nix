@@ -577,6 +577,9 @@
             # Calls from chat rooms and DMs: the SFU, as the shared user, which
             # forwards only frames the browsers encrypted (backend/src/calls/).
             ./modules/calls.nix
+            # On-device AI: the small model every app's AI runs on in the
+            # browser, served at /ai-model/ (nix/on-device-ai.nix).
+            ./modules/on-device-ai.nix
             # Backups to the owner's S3 bucket, restoring them, and the
             # boot-time wipe of an erase (backend/src/{backup,erase}.rs).
             ./modules/backup.nix

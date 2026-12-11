@@ -1,0 +1,166 @@
+import * as React from "react";
+import type { AskContext } from "../../components/ask-ai";
+import { TrackerContext } from "../../git/tracker/store";
+import { type AiView, type AssistantStatus, getAi, getAssistant } from "../../lib/api";
+import { AI_CACHE, deviceCapability } from "./engine";
+import { readPlacement } from "./placement";
+import { type AiFeature, type DeviceCapability, type Placement, route, type RouteResult } from "./route";
+import { usePlacement } from "./use-placement";
+
+export interface AiRoute {
+  route: RouteResult;
+  aiOn: boolean;
+  featureOn: boolean;
+  boxReady: boolean;
+  preference: Placement;
+  device: DeviceCapability;
+}
+
+export function featureForAskContext(context: AskContext): AiFeature {
+  return context === "office" ? "office-ask-ai" : "ask-ai";
+}
+
+export function aiOnFromView(view: Partial<AiView> | null | undefined): boolean {
+  return !view?.disable;
+}
+
+export function featureOnFromView(view: Partial<AiView> | null | undefined, feature: AiFeature): boolean {
+  if (view === null || view === undefined) return true;
+  switch (feature) {
+    case "office-ask-ai":
+      return view.office !== false;
+    case "ask-ai":
+      return view.assistant !== false;
+    case "issue-breakdown":
+    case "issue-summary":
+      return view.issues !== false;
+    case "build-with-ai":
+      return view.builder !== false;
+    case "assistants":
+      return view.tag !== false;
+    case "code-review":
+      return view.review !== false;
+    case "call-agent":
+      return view.callsAgent !== false;
+  }
+}
+
+export function assistantBoxReady(status: AssistantStatus | null | undefined, feature: "ask-ai" | "office-ask-ai"): boolean {
+  if (status?.available !== true || status.ready !== true) return false;
+  return (feature === "office-ask-ai" ? status.office : status.assistant) !== false;
+}
+
+function isAskFeature(feature: AiFeature): feature is "ask-ai" | "office-ask-ai" {
+  return feature === "ask-ai" || feature === "office-ask-ai";
+}
+
+function isIssueFeature(feature: AiFeature): boolean {
+  return feature === "issue-breakdown" || feature === "issue-summary";
+}
+
+function boxReadyFor(feature: AiFeature, assistant: AssistantStatus | null, trackerAi: boolean): boolean {
+  if (isAskFeature(feature)) return assistantBoxReady(assistant, feature);
+  if (isIssueFeature(feature)) return trackerAi;
+  return true;
+}
+
+let aiViewPromise: Promise<AiView | null> | null = null;
+
+function loadAiView(): Promise<AiView | null> {
+  aiViewPromise ??= getAi().then(
+    (view) => view,
+    () => null,
+  );
+  return aiViewPromise;
+}
+
+let assistantPromise: Promise<AssistantStatus | null> | null = null;
+
+function loadAssistantStatus(): Promise<AssistantStatus | null> {
+  assistantPromise ??= getAssistant().then(
+    (status) => status,
+    () => null,
+  );
+  return assistantPromise;
+}
+
+const BASE = `${(import.meta.env?.BASE_URL ?? "/")}`;
+
+const MODEL_URLS = [`${BASE}ai-model/model.onnx`, `${BASE}ai-model/model.onnx_data`, `${BASE}ai-model/tokenizer.json`];
+
+export async function modelDownloaded(): Promise<boolean> {
+  try {
+    if (typeof caches === "undefined") return false;
+    const store = await caches.open(AI_CACHE);
+    const hits = await Promise.all(MODEL_URLS.map((url) => store.match(url)));
+    return hits.every((hit) => hit !== undefined);
+  } catch {
+    return false;
+  }
+}
+
+export async function checkAiRoute(
+  feature: AiFeature,
+  { preference, trackerAi = false }: { preference?: Placement; trackerAi?: boolean } = {},
+): Promise<AiRoute> {
+  const [view, assistant] = await Promise.all([
+    loadAiView(),
+    isAskFeature(feature) ? loadAssistantStatus() : Promise.resolve(null),
+  ]);
+  const aiOn = aiOnFromView(view);
+  const featureOn = featureOnFromView(view, feature);
+  const boxReady = boxReadyFor(feature, assistant, trackerAi);
+  const chosen = preference ?? readPlacement();
+  const device = deviceCapability();
+  return {
+    route: route(feature, { aiOn, featureOn, preference: chosen, device, boxReady }),
+    aiOn,
+    featureOn,
+    boxReady,
+    preference: chosen,
+    device,
+  };
+}
+
+export function useAiRoute(feature: AiFeature): AiRoute {
+  const [view, setView] = React.useState<AiView | null | undefined>(undefined);
+  const [assistant, setAssistant] = React.useState<AssistantStatus | null | undefined>(undefined);
+  const [preference] = usePlacement();
+  const { home } = React.useContext(TrackerContext);
+
+  React.useEffect(() => {
+    let live = true;
+    void loadAiView().then((loaded) => {
+      if (live) setView(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!isAskFeature(feature)) return;
+    let live = true;
+    void loadAssistantStatus().then((loaded) => {
+      if (live) setAssistant(loaded);
+    });
+    return () => {
+      live = false;
+    };
+  }, [feature]);
+
+  const viewLoaded = view !== undefined;
+  const aiOn = viewLoaded ? aiOnFromView(view ?? null) : false;
+  const featureOn = viewLoaded ? featureOnFromView(view ?? null, feature) : false;
+  const boxReady = boxReadyFor(feature, assistant ?? null, home?.ai === true);
+  const device = deviceCapability();
+
+  return {
+    route: route(feature, { aiOn, featureOn, preference, device, boxReady }),
+    aiOn,
+    featureOn,
+    boxReady,
+    preference,
+    device,
+  };
+}

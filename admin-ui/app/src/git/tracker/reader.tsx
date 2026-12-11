@@ -1,5 +1,10 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { issueAiOnDevice } from "@/ai/on-device/ask";
+import { onDeviceAi } from "@/ai/on-device/engine";
+import type { IssueForAi } from "@/ai/on-device/prompt";
+import { fallbackAfterDeviceError, type AiFeature } from "@/ai/on-device/route";
+import { useAiRoute } from "@/ai/on-device/use-ai-route";
 import { gp } from "../paths";
 import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
@@ -152,7 +157,7 @@ function Open({
   const project = issue.project;
   const write = issue.permission === "write" || issue.permission === "admin";
   const today = home?.today ?? "";
-  const ai = home?.ai === true;
+  const ai = useAiRoute("issue-breakdown").route !== "off";
 
   const save = async (fields: Fields, done?: MessageKey) => {
     try {
@@ -630,8 +635,17 @@ function Description({ issue, write, keys, onSave }: { issue: IssueDetail; write
 
 /** The box's code model on this issue: steps to split it into, or what the
  *  talk so far comes to. It suggests; the person picks what to make. */
+function issueForAi(issue: IssueDetail): IssueForAi {
+  return {
+    title: issue.title,
+    body: issue.body,
+    comments: issue.comments.map((comment) => ({ author: comment.author, body: comment.body })),
+  };
+}
+
 function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; onMade: () => void }) {
   const t = useT();
+  const routeInfo = useAiRoute("issue-breakdown");
   const [busy, setBusy] = React.useState<"breakdown" | "summary" | null>(null);
   const [steps, setSteps] = React.useState<string[] | null>(null);
   const [picked, setPicked] = React.useState<ReadonlySet<number>>(new Set());
@@ -639,7 +653,19 @@ function AiHelp({ issue, write, onMade }: { issue: IssueDetail; write: boolean; 
   const ask = async (task: "breakdown" | "summary") => {
     setBusy(task);
     try {
-      const answer = await tracker.ai(issue.key, task);
+      let answer: { text: string; items: string[] };
+      const feature: AiFeature = task === "breakdown" ? "issue-breakdown" : "issue-summary";
+      if (routeInfo.route === "off") throw new Error(t("tracker.ai.failed"));
+      if (routeInfo.route === "device") {
+        try {
+          answer = await issueAiOnDevice(issueForAi(issue), task);
+        } catch (e) {
+          onDeviceAi().markFailed(e instanceof Error ? e.message : String(e));
+          if (fallbackAfterDeviceError(feature, routeInfo) !== "box") throw e;
+          answer = await tracker.ai(issue.key, task);
+        }
+      } else if (routeInfo.route === "box") answer = await tracker.ai(issue.key, task);
+      else throw new Error(t("tracker.ai.failed"));
       if (task === "breakdown") {
         setSteps(answer.items);
         setPicked(new Set(answer.items.map((_, i) => i)));
