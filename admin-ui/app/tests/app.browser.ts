@@ -89,6 +89,7 @@ interface DomainsDoc {
 }
 interface EdgeDoc {
   reachable: boolean;
+  edgeless?: boolean;
 }
 
 /* The arguments open() takes: the plain ones pin their values, the stub
@@ -260,7 +261,14 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const nix = route.request().postData() ?? '';
     applies.push(nix);
-    const turnsOn = /losos\.(sharingMyStorage|cluster\.enable) = true;/.test(nix);
+    const turnsOn = /losos\.(sharingMyStorage|cluster\.enable|proxy\.enable) = true;/.test(nix);
+    if (turnsOn && edge.edgeless === true) {
+      return json(route, 409, {
+        error: 'this box runs without an edge (losos.edgeless), so losos.cluster.enable cannot be turned on: it only works through an edge. Boxes on this network still share files and edit together.',
+        edgeless: true,
+        setting: 'losos.cluster.enable',
+      });
+    }
     if (turnsOn && !edge.reachable) {
       return json(route, 409, {
         error: 'no edge proxy is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
@@ -598,6 +606,15 @@ const EDGE_NONE = {
   lanSearched: true,
   configuredUrl: 'https://losos-edge.dasmat.us',
   checkedAt: 1760000000,
+};
+const EDGE_EDGELESS = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  edgeless: true,
 };
 
 /* A box the market is offered to: one listing on the shelf, payouts set up,
@@ -1277,7 +1294,9 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
 });
 
 await check('sidebar header and description-tooltip screenshots', async () => {
-  const dir = '/opt/cursor/artifacts';
+  // Kept pictures for review, not assertions: written only when a directory
+  // is asked for, like the other screenshot blocks (SIDEBAR_SHOTS=/some/dir).
+  const dir = Bun.env.SIDEBAR_SHOTS ?? null;
   const { page, errors } = await open({
     path: '/',
     stored: true,
@@ -1290,12 +1309,12 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   });
   await page.getByTestId('sidebar-box-name').getByText('mattbox', { exact: true }).waitFor();
   await page.getByTestId('sidebar-box-health').getByText('Antwortet', { exact: true }).waitFor();
-  await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
+  if (dir) await page.locator('[data-slot="sidebar-header"]').screenshot({ path: `${dir}/sidebar-header-expanded-de.png` });
   await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
   const logo = page.locator('[data-slot="sidebar-header"]').getByRole('link', { name: /mattbox/ });
   await logo.hover();
   await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /mattbox · Antwortet/ }).waitFor();
-  await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
+  if (dir) await page.screenshot({ path: `${dir}/sidebar-rail-tooltip-de.png` });
   assert.deepEqual(errors, []);
   await page.close();
 
@@ -1303,7 +1322,7 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
   await title.focus();
   await security.page.locator('[data-slot="tooltip-content"]').waitFor();
-  await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
+  if (dir) await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
   assert.deepEqual(security.errors, []);
   await security.page.close();
 });
@@ -1574,8 +1593,13 @@ await check('the homepage has a tile for each page of LosOS Cloud, LosOS Git and
  * row's submenu, pick `name`. */
 async function choose(page: Page, slot: string, name: string) {
   await page.getByTestId('signed-in-as').click();
-  await page.locator(`[data-slot="${slot}"]`).click();
-  await page.locator(`[data-slot="${slot}-choices"]`).getByRole('menuitemradio', { name, exact: true }).click();
+  const trigger = page.locator(`[data-slot="${slot}"]`);
+  const choices = page.locator(`[data-slot="${slot}-choices"]`);
+  await trigger.click();
+  // A submenu can already be open from the pointer resting on its trigger, in
+  // which case the click above closed it; reopen so the choice is there.
+  if (!(await choices.isVisible())) await trigger.click();
+  await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
 
 await check('an unknown address says so instead of showing a blank page', async () => {
@@ -1850,6 +1874,8 @@ await check('the catalogue lists hits in a Table with the publisher as a column,
     return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
   });
   const search = page.getByPlaceholder('Search for an app');
+  // Wait for the field itself: the pane renders after the shell's first paint.
+  await search.waitFor();
   assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
   await search.fill('media');
   const table = page.locator('[data-slot="table"]');
@@ -2359,6 +2385,22 @@ await check('with no edge proxy in reach the Mesh pane says so and the join swit
   assert.match(await body(page), /Needs an edge proxy in reach\./);
   // The hours underneath depend on joining, so they are greyed too.
   assert.equal(await page.getByRole('switch', { name: 'Lend compute while this box is idle' }).count() >= 0, true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('an edgeless box says it runs without an edge instead of pretending the search found nothing', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_EDGELESS });
+  const row = page.locator('[data-edge="edgeless"]');
+  await row.waitFor();
+  const text = await row.innerText();
+  assert.match(text, /This box runs without an edge/);
+  assert.match(text, /does not look for an edge/);
+  assert.equal(await page.locator('[data-edge="none"]').count(), 0);
+  assert.doesNotMatch(text, /No edge proxy found/);
+  const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
+  assert.equal(await join.isDisabled(), true, 'the join switch is live on an edgeless box');
+  assert.match(await body(page), /This box runs without an edge, so that stays off\./);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -2918,9 +2960,10 @@ await check('a box that does not share its disk sees the Machines pane greyed, w
   await notice.getByText('Machines are for boxes that share their disk').waitFor();
   const share = notice.getByRole('link', { name: 'Share the disk' });
   assert.equal(await share.getAttribute('href'), '/settings/market');
-  // The mesh banner's own Dismiss is the shell's, not the pane's.
-  const buttons = page.locator('main').getByRole('button').and(page.locator(':not([data-mesh-dismiss])'));
-  assert.equal(await buttons.count(), 0, 'the greyed pane offers a button');
+  // The pane's own controls, not the shell's: the mesh notice's Dismiss and
+  // the offline banner's Try again (shown when /api/me takes over its 4 s
+  // probe timeout on a loaded runner) live beside it, and neither is the pane's.
+  assert.equal(await notice.getByRole('button').count(), 0, 'the greyed pane offers a button');
   assert.deepEqual(vmPosts, []);
   assert.deepEqual(errors, []);
   await page.close();

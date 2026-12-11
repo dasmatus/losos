@@ -150,6 +150,13 @@ pub enum Control {
         disabled: bool,
         key: SettingKey,
     },
+    /// A bool that is a line of overrides.nix, not one of the twelve
+    /// owned settings: the AI pane's switches, written through `form.extra`.
+    ExtraToggle {
+        on: bool,
+        disabled: bool,
+        name: String,
+    },
     Choice {
         value: String,
         options: Vec<(String, String)>,
@@ -183,6 +190,7 @@ impl Control {
     pub fn disabled(&self) -> bool {
         match self {
             Control::Toggle { disabled, .. }
+            | Control::ExtraToggle { disabled, .. }
             | Control::Choice { disabled, .. }
             | Control::Edit { disabled, .. }
             | Control::Run { disabled, .. }
@@ -436,6 +444,9 @@ pub fn control_spans(row: &Row) -> Vec<Span> {
     match &row.control {
         Some(Control::Toggle {
             on: true, disabled, ..
+        })
+        | Some(Control::ExtraToggle {
+            on: true, disabled, ..
         }) => {
             let s = Span::new(
                 format!(" ● {on} "),
@@ -443,7 +454,9 @@ pub fn control_spans(row: &Row) -> Vec<Span> {
             );
             vec![if *disabled { s } else { s.bold() }]
         }
-        Some(Control::Toggle { .. }) => vec![Span::new(format!(" ○ {off} "), C::Faint)],
+        Some(Control::Toggle { .. }) | Some(Control::ExtraToggle { .. }) => {
+            vec![Span::new(format!(" ○ {off} "), C::Faint)]
+        }
         Some(Control::Choice {
             value,
             options,

@@ -73,7 +73,17 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
           ? [[option.name, 'network']]
           : option.name === 'updates.channel'
             ? [[option.name, 'history']]
-            : [],
+            : option.name === 'ai.disable' ||
+                option.name === 'ai.office.enable' ||
+                option.name === 'ai.review.enable' ||
+                option.name === 'ai.issues.enable' ||
+                option.name === 'assistant.enable' ||
+                option.name === 'builder.enable' ||
+                option.name === 'tag.enable' ||
+                option.name === 'calls.agent.enable' ||
+                option.name === 'cloud.photos.faces'
+              ? [[option.name, 'ai']]
+              : [],
   ),
 );
 /* The Features pane's rows, by the rule lib/option-value.ts's
@@ -479,7 +489,7 @@ await check('History: Update now builds a newer version, and says so when there 
       await page.getByText('Installing the update').first().waitFor();
       assert.ok(statuses.length > 0, 'the rebuild is followed');
     } else {
-      await page.getByText('Nothing to install now. The line above says why.').waitFor();
+      await page.getByText('Nothing to install now. The line above says why.', { exact: true }).waitFor();
     }
     await noViolations(page, atLoad);
     assert.deepEqual(errors, []);

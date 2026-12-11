@@ -12,7 +12,8 @@ install the [git hooks](#git-hooks).
 
 | Script                         | Does |
 | ------------------------------ | ---- |
-| `fmt` · `lint` · `test-rust`   | Format, lint and test both Rust crates |
+| `fmt` · `lint` · `test-rust`   | Format, lint and test every Rust crate in `crates.json` (15 of them) |
+| `test-tear`                    | tear property suites |
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
@@ -78,9 +79,9 @@ cargo test   --manifest-path backend/Cargo.toml
 cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 ```
 
-Same for `edge/registrar/`. Both crates must be clean under clippy and
-rustfmt. The Nix packages set `doCheck = false`, so `nix build` runs no
-tests.
+Same for the other crates in [`crates.json`](../crates.json). Every one of
+them must be clean under clippy and rustfmt. The Nix packages set
+`doCheck = false`, so `nix build` runs no tests.
 
 The crate lists behind `fmt`, `lint` and `test-rust` are not typed by
 hand: [`crates.json`](../crates.json) is the one list of this repo's Rust
@@ -96,6 +97,19 @@ Another job then rewrites the history so that no commit credits Claude or
 links a claude.ai session, and force-pushes the branches and tags that
 moved. If `main` changed under you, `git pull --rebase` picks up the
 rewritten commits cleanly. A plain `git pull` would merge the two histories.
+
+### tear property suites
+
+`backend/tear` holds tear property suites. Run them with
+`cargo test --manifest-path backend/tear/Cargo.toml`, or `test-tear` in
+devenv; `test-rust` includes the crate too. Failed cases are saved under
+`backend/tear/.tear-failures/`. Replay a printed `tpbt1_…` token with:
+
+```sh
+PBT_REPLAY=<tpbt1_ token> cargo test --manifest-path backend/tear/Cargo.toml --test <file> <property>
+```
+
+Known-bug properties are `#[ignore]`d; run one with `-- --ignored <property>`.
 
 ## Admin UI
 

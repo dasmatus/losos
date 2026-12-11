@@ -49,5 +49,7 @@ USB stick, and after that you only use it through a web browser.
   into a state that nobody wrote down.
 - Not a backup. The box is one copy. Keep another copy of anything you cannot
   lose. LosOS Cloud's desktop and phone clients are one way to keep it.
-- Not finished. The market, one storage pool across boxes and a signed
-  installer are still to come.
+- Not finished. The market is built, the mesh's spare disk is one Longhorn
+  storage pool across boxes, and the installer ISO is signed. What is still
+  coming is the business around them: the market stays off until an
+  official edge exists to run it.

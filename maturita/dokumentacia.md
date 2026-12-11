@@ -19,7 +19,7 @@
 
 Navrhnúť operačný systém založený na distribúcii NixOS (pracovný názov **LosOS**), popísať jeho funkcie a porovnať ho s existujúcimi operačnými systémami a riešeniami. Systém nainštalovať a nakonfigurovať: zvoliť jadro, vykonať inštaláciu vo virtuálnom stroji alebo na hardvéri, urobiť základnú konfiguráciu a overiť prepojenie viacerých inštalácií do zdieľaného mesh úložiska. Vypracovať cenovú ponuku. Vyhotoviť technickú dokumentáciu projektu v rozsahu 20 – 25 strán bez príloh v predpísanej šablóne školy, ktorá spĺňa požiadavky normy STN 01 6910 a pravidlá jazykovej a administratívnej úpravy záverečnej práce. Súčasťou odovzdania je aj elektronická prezentácia a nosič CD alebo USB s textom práce.
 
-Dokumentácia nižšie vychádza z repozitára projektu `focal-pangolin`, konkrétne z modulov v `modules/`, testov v `nix/tests/`, vývojárskych poznámok v `docs/` a z používateľskej príručky v `handbook/`. Príručka je dostupná na adrese <https://losos.dasmat.us> a jej zdrojová podoba je v adresári `handbook/docs/`.
+Dokumentácia nižšie vychádza z repozitára projektu `losos`, konkrétne z modulov v `modules/`, testov v `nix/tests/`, vývojárskych poznámok v `docs/` a z používateľskej príručky v `handbook/`. Príručka je dostupná na adrese <https://losos.dasmat.us> a jej zdrojová podoba je v adresári `handbook/docs/`.
 
 ---
 
@@ -518,7 +518,7 @@ Nasledujúce úkony sú **fyzické a administratívne a nie sú súčasťou repo
 
 ## Literatúra a odkazy
 
-**Interné zdroje v repozitári `focal-pangolin`:**
+**Interné zdroje v repozitári `losos`:**
 
 * `README.md` – prehľad projektu, inštalácia, vývoj.
 * `AGENTS.md`, `docs/development.md` – vývojové prostredie, git háky, VM testy.

@@ -642,6 +642,7 @@ impl App {
         }
         match control {
             Control::Toggle { on, key, .. } => self.form.set(key, SettingValue::Bool(!on)),
+            Control::ExtraToggle { on, name, .. } => self.form.set_extra_bool(&name, !on),
             Control::Choice {
                 value,
                 options,

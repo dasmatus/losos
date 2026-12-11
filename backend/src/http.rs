@@ -3667,7 +3667,7 @@ fn listen_for_git_events(api: &web::Data<Api>) {
 /// `/sync` ([`listen_tag_events`]), and asks run on the queue
 /// ([`crate::tag::queue::run`]), whose answers post back into the rooms.
 fn listen_for_tag(api: &web::Data<Api>) {
-    if std::env::var_os("LOSOS_TAG").is_none() {
+    if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
         return;
     }
     if !api.chat.live() {
@@ -6356,6 +6356,11 @@ async fn post_market_llm_models(
 ) -> HttpResponse {
     let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
     let network = field_str(&doc, "network");
+    if crate::ai::disable() {
+        return guarded(&api, &req, "/api/market/llm/models", false, || {
+            HttpResponse::Ok().json(serde_json::json!({ "available": false }))
+        });
+    }
     relayed(&api, &req, "/api/market/llm/models", false, move |b| {
         crate::losos::cmd_llm_models(b, network)
     })
@@ -6466,6 +6471,14 @@ async fn post_market_llm_chat(
     body: web::Bytes,
 ) -> HttpResponse {
     const ROUTE: &str = "/api/market/llm/chat";
+    if crate::ai::disable() {
+        return guarded(&api, &req, ROUTE, false, || {
+            err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "AI is off. Turn the master switch off under Settings → AI.",
+            )
+        });
+    }
     let mut who: Option<String> = None;
     let gate = guarded_as(&api, &req, ROUTE, false, |p| {
         who = Some(p.audit_name().to_string());
@@ -6514,6 +6527,13 @@ async fn post_market_llm_chat(
 // A model on this box writes a widget from the owner's description
 // (`crate::builder`). It has its own lock: a build takes minutes and must
 // not hold the backend's.
+
+/// `GET /api/ai` — the master switch and each feature as they are now.
+async fn get_ai(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/ai", false, || {
+        HttpResponse::Ok().json(crate::ai::view())
+    })
+}
 
 /// `GET /api/builder` — whether the model is ready, and the recent builds.
 async fn get_builder(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -8600,6 +8620,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     "/api/market/taps/stop",
                     web::post().to(post_market_taps_stop),
                 )
+                .route("/api/ai", web::get().to(get_ai))
                 .route("/api/builder", web::get().to(get_builder))
                 .route("/api/builder/builds", web::post().to(post_builder_start))
                 .route("/api/builder/builds/{id}", web::get().to(get_builder_build))

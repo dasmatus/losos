@@ -45,17 +45,24 @@
 
   # Defaults for any `nix` invocation that uses this flake. Matches CI's
   # setup-nix extra-conf and modules/cache.nix on the appliance; the proxy
-  # itself is started by nix/dev-cache.sh from devenv or `nix develop`.
+  # itself is started by nix/dev-cache.sh from devenv or `nix develop`, and
+  # that script parses these values out of this block — nixConfig must be a
+  # set literal here (Nix's flake schema refuses a computed one), so this
+  # file is the client settings' single source of truth. Keep CI's
+  # extra-conf and modules/cache.nix in step by hand when one changes.
   #
   # `accept-flake-config` is not listed here on purpose: Nix reads it from
   # nix.conf *before* it applies a flake's settings (libflake/config.cc), so a
   # flake cannot switch it on for itself. modules/cache.nix sets it for the
   # appliance and the installer medium.
+  #
+  # Not `fallback` (Nix's default false, spelled out in modules/cache.nix so
+  # nobody "fixes" it into true): a substitute that downloads but fails to
+  # check is an error, not a silent rebuild from source.
   nixConfig = {
     extra-substituters = "http://127.0.0.1:8787";
     extra-trusted-public-keys = "losos-1:35OIuYFMKDrlC6yTzqivDPqNqZTMjM0l2MB89bRRreg=";
     connect-timeout = 5;
-    fallback = false;
     always-allow-substitutes = true;
   };
 
@@ -533,6 +540,8 @@
             # The end of the launch film's score, played when the box is
             # switched on.
             ./modules/startup-sound.nix
+            # The AI master switch and the effective flags lososd reads.
+            ./modules/ai.nix
             # The model the widget builder asks, on loopback.
             ./modules/builder.nix
             # LosOS Tag, the assistant tagged in chat (`modules/tag.nix`).
@@ -1022,6 +1031,10 @@
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # Two full edgeless appliances discover one another over mDNS, share
+        # a file, and refuse a changed box key in both handshake directions
+        # (nix/tests/edgeless-mesh.nix).
+        losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
         # unlock or to run, and the stock box is untouched
         # (nix/tests/edgeless-eval.nix).
