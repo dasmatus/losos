@@ -118,7 +118,12 @@ impl EdgeSettings {
             _ => Ok(()),
         };
         within("the heartbeat timeout", self.heartbeat_ttl_secs, 10, 86_400)?;
-        within("the reconcile interval", self.reconcile_interval_secs, 5, 3_600)?;
+        within(
+            "the reconcile interval",
+            self.reconcile_interval_secs,
+            5,
+            3_600,
+        )?;
         let m = &self.market;
         if m.fee_bps.is_some_and(|f| f > 1_000) {
             return Err("the market fee must be at most 1000 basis points (10%)".into());
