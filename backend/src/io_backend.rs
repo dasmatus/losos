@@ -287,7 +287,33 @@ pub(crate) fn write_atomically(
     dir_mode: u32,
     owner: Option<u32>,
 ) -> anyhow::Result<()> {
-    let path = confined_write_path(path)?;
+    let path_text = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if path_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = confined_write_path(Path::new(path_text))?;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("path must name a file in a directory"))?;
+    let root = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("path has no file name"))?;
+    let path = root.join(name);
+    // Canonicalise a real file, then require starts_with the parent. A last-
+    // component symlink is left as the name so the rename replaces it.
+    let file_path = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.file_type().is_symlink() => path.clone(),
+        Ok(_) => std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()),
+        Err(_) => path.clone(),
+    };
+    if !file_path.starts_with(&root) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = file_path;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::DirBuilder::new()
             .recursive(true)
@@ -1287,13 +1313,11 @@ pub fn start_erase_driver(backend: &IoLosos) {
     let backend = backend.clone();
     let spawned = std::thread::Builder::new()
         .name("lososd-erase".into())
-        .spawn(move || {
-            loop {
-                if let Err(e) = backend.serialized(crate::erase::tick) {
-                    tracing::warn!(error = ?e, "backup and erase step failed");
-                }
-                std::thread::sleep(crate::erase::TICK_EVERY);
+        .spawn(move || loop {
+            if let Err(e) = backend.serialized(crate::erase::tick) {
+                tracing::warn!(error = ?e, "backup and erase step failed");
             }
+            std::thread::sleep(crate::erase::TICK_EVERY);
         });
     if let Err(e) = spawned {
         tracing::error!(error = %e, "could not start the backup and erase driver");
