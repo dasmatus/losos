@@ -214,6 +214,27 @@ for (const platform of ['macos', 'windows']) {
   }
 }
 
+await check('macos: primary buttons are tinted, not white on white', async () => {
+  const page = await open('macos', false);
+  await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Check the certificate').waitFor();
+  const reading = await page.getByRole('button', { name: 'They match' }).evaluate((button) => {
+    const tint = button.querySelector('[data-slot="liquid-glass-tint"]') ?? button;
+    const tintStyle = getComputedStyle(tint);
+    return {
+      background: tintStyle.backgroundColor,
+      color: getComputedStyle(button).color,
+    };
+  });
+  const transparent = reading.background === 'transparent' || reading.background === 'rgba(0, 0, 0, 0)';
+  const white = reading.background === 'rgb(255, 255, 255)' || reading.background === 'rgba(255, 255, 255, 1)';
+  assert.ok(!transparent, `background is transparent: ${reading.background}`);
+  assert.ok(!white, `background is white: ${reading.background}`);
+  assert.ok(reading.color !== reading.background, `label colour equals background: ${reading.color}`);
+  await page.context().close();
+});
+
 await browser.close();
 await close();
 finish();
