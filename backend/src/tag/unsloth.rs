@@ -10,7 +10,10 @@
 //! the two a model has is read from Ollama's `/api/show` capabilities, so
 //! a model without tools never receives a `tools` field and one without
 //! thinking never receives a reasoning one. A model the box has not pulled
-//! yet is pulled with `/api/pull` before its first ask ([`Unsloth::ensure_model`]).
+//! yet starts a background `/api/pull` on its first ask; that ask is told
+//! to come back ([`Unsloth::ensure_model`]). No model is pulled while
+//! [`crate::ai::blocked`] returns true for `"TAG"`.
+//!
 //! The endpoint is **loopback only** and keyless, so queries and material
 //! stay on the box. See `modules/tag.nix` and `modules/builder.nix`.
 //!
@@ -196,23 +199,64 @@ impl Unsloth {
         }))
     }
 
-    /// Pull the model when the box does not hold it yet, so an assistant
-    /// that names a model of its own works on its first ask. Pulls block
-    /// (`stream: false`) for as long as the download takes, up to an hour.
+    /// Make sure the box holds the model. A model it does not hold yet is
+    /// pulled in the background (once, however many asks name it), and
+    /// this ask is told to come back: the queue answers one ask at a time,
+    /// so it must not wait out a download of gigabytes. With a mesh
+    /// configured, the caller's fallback answers this ask meanwhile.
     pub fn ensure_model(&self, say: &dyn Fn(&str)) -> Result<(), String> {
         if self.has_model() != Some(false) {
             return Ok(());
         }
-        say("is fetching its model");
-        let body = json!({ "model": self.model, "stream": false });
-        match self.api("/api/pull", Some(&body), 3600) {
-            Some(v) if v.get("error").is_none() => Ok(()),
-            Some(v) => Err(format!(
-                "the box could not fetch {}: {}",
-                self.model, v["error"]
-            )),
-            None => Err(format!("the box could not fetch {}", self.model)),
+        if crate::ai::blocked("TAG") {
+            return Err(
+                "AI is switched off on this box (losos.ai.disable); LosOS Tag's model is not fetched"
+                    .into(),
+            );
         }
+        if self.start_pull() {
+            say("is fetching its model");
+        }
+        Err(format!(
+            "the box is fetching {}; ask again in a few minutes",
+            self.model
+        ))
+    }
+
+    /// Start a background pull unless one for this model is running.
+    /// Whether this call started it.
+    fn start_pull(&self) -> bool {
+        if crate::ai::blocked("TAG") {
+            return false;
+        }
+        static PULLING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let key = format!("{} {}", self.base_url, norm_model(&self.model));
+        {
+            let mut pulling = PULLING
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if pulling.contains(&key) {
+                return false;
+            }
+            pulling.push(key.clone());
+        }
+        let me = self.clone();
+        std::thread::spawn(move || {
+            let body = json!({ "model": me.model, "stream": false });
+            match me.api("/api/pull", Some(&body), 3600) {
+                Some(v) if v.get("error").is_none() => {
+                    tracing::info!(model = %me.model, "the tag's model is on the box");
+                }
+                other => {
+                    tracing::warn!(model = %me.model, answer = ?other, "the tag's model could not be fetched")
+                }
+            }
+            PULLING
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .retain(|k| *k != key);
+        });
+        true
     }
 
     /// One JSON call to Ollama's own API on loopback; `None` on any failure.
@@ -432,16 +476,17 @@ pub fn ollama_model(saved: &str) -> String {
         .to_string()
 }
 
+fn norm_model(n: &str) -> String {
+    if n.contains(':') {
+        n.to_string()
+    } else {
+        format!("{n}:latest")
+    }
+}
+
 /// Whether two Ollama names are one model: `name` and `name:latest` are.
 fn same_model(a: &str, b: &str) -> bool {
-    let norm = |n: &str| {
-        if n.contains(':') {
-            n.to_string()
-        } else {
-            format!("{n}:latest")
-        }
-    };
-    norm(a) == norm(b)
+    norm_model(a) == norm_model(b)
 }
 
 /// The streamed chat request: tools and reasoning only for a model that
@@ -710,47 +755,136 @@ mod tests {
         (base, seen)
     }
 
-    #[test]
-    fn a_missing_model_is_pulled_once_and_a_held_one_is_not() {
-        let (base, seen) = fake_ollama(vec![
-            ("/api/tags", r#"{"models":[{"name":"gemma3:1b"}]}"#.into()),
-            ("/api/pull", r#"{"status":"success"}"#.into()),
-        ]);
-        let held = Unsloth::new(&base, "gemma3:1b").unwrap();
-        assert_eq!(held.has_model(), Some(true));
-        held.ensure_model(&|_| {}).unwrap();
-        assert!(!seen.lock().unwrap().iter().any(|p| p == "/api/pull"));
-        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
-        assert_eq!(missing.has_model(), Some(false));
-        let said = std::cell::RefCell::new(Vec::new());
-        missing
-            .ensure_model(&|s| said.borrow_mut().push(s.to_string()))
-            .unwrap();
-        assert_eq!(
-            seen.lock()
-                .unwrap()
-                .iter()
-                .filter(|p| *p == "/api/pull")
-                .count(),
-            1
-        );
-        assert_eq!(said.borrow().len(), 1);
+    /// Serialises tests that read or write `LOSOS_AI_*`; test threads
+    /// share one process environment.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn env_lock() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn restore_env(key: &str, old: Option<String>) {
+        match old {
+            Some(v) => std::env::set_var(key, v),
+            None => std::env::remove_var(key),
+        }
+    }
+
+    fn pulls(seen: &std::sync::Mutex<Vec<String>>) -> usize {
+        seen.lock()
+            .unwrap()
+            .iter()
+            .filter(|p| *p == "/api/pull")
+            .count()
+    }
+
+    fn wait_for_pulls(seen: &std::sync::Mutex<Vec<String>>, n: usize) {
+        for _ in 0..200 {
+            if pulls(seen) >= n {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 
     #[test]
-    fn a_refused_pull_is_the_asks_error() {
-        let (base, _) = fake_ollama(vec![
+    fn a_held_model_is_not_pulled() {
+        let (base, seen) = fake_ollama(vec![(
+            "/api/tags",
+            r#"{"models":[{"name":"gemma3:1b"}]}"#.into(),
+        )]);
+        let held = Unsloth::new(&base, "gemma3:1b").unwrap();
+        held.ensure_model(&|_| {}).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert_eq!(pulls(&seen), 0);
+    }
+
+    #[test]
+    fn a_missing_model_is_pulled_in_the_background_and_the_ask_told_to_wait() {
+        let _env = env_lock();
+        let (base, seen) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[]}"#.into()),
+            ("/api/pull", r#"{"status":"success"}"#.into()),
+        ]);
+        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
+        let said = std::cell::RefCell::new(Vec::new());
+        let err = missing
+            .ensure_model(&|s| said.borrow_mut().push(s.to_string()))
+            .unwrap_err();
+        assert!(err.contains("fetching qwen3.5:2b"), "{err}");
+        assert_eq!(said.borrow().len(), 1);
+        wait_for_pulls(&seen, 1);
+        assert_eq!(pulls(&seen), 1);
+    }
+
+    #[test]
+    fn a_failed_pull_is_tried_again_on_a_later_ask() {
+        let _env = env_lock();
+        let (base, seen) = fake_ollama(vec![
             ("/api/tags", r#"{"models":[]}"#.into()),
             (
                 "/api/pull",
                 r#"{"error":"pull model manifest: file does not exist"}"#.into(),
             ),
         ]);
-        let err = Unsloth::new(&base, "nope:1b")
-            .unwrap()
-            .ensure_model(&|_| {})
-            .unwrap_err();
-        assert!(err.contains("nope:1b"), "{err}");
+        let u = Unsloth::new(&base, "nope:1b").unwrap();
+        assert!(u.ensure_model(&|_| {}).is_err());
+        wait_for_pulls(&seen, 1);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(u.ensure_model(&|_| {}).is_err());
+        wait_for_pulls(&seen, 2);
+        assert_eq!(pulls(&seen), 2);
+    }
+
+    #[test]
+    fn a_blocked_master_switch_starts_no_pull() {
+        let _env = env_lock();
+        let old_disable = std::env::var("LOSOS_AI_DISABLE").ok();
+        let old_tag = std::env::var("LOSOS_AI_TAG").ok();
+        std::env::set_var("LOSOS_AI_DISABLE", "1");
+        std::env::remove_var("LOSOS_AI_TAG");
+
+        let (base, seen) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[]}"#.into()),
+            ("/api/pull", r#"{"status":"success"}"#.into()),
+        ]);
+        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
+        let err = missing.ensure_model(&|_| {}).unwrap_err();
+        assert!(err.contains("AI is switched off"), "{err}");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(pulls(&seen), 0);
+        // `start_pull` checks too, so no thread can pull while blocked.
+        assert!(!missing.start_pull());
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(pulls(&seen), 0);
+
+        restore_env("LOSOS_AI_DISABLE", old_disable);
+        restore_env("LOSOS_AI_TAG", old_tag);
+    }
+
+    #[test]
+    fn a_blocked_tag_toggle_starts_no_pull() {
+        let _env = env_lock();
+        let old_disable = std::env::var("LOSOS_AI_DISABLE").ok();
+        let old_tag = std::env::var("LOSOS_AI_TAG").ok();
+        std::env::set_var("LOSOS_AI_DISABLE", "0");
+        std::env::set_var("LOSOS_AI_TAG", "0");
+
+        let (base, seen) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[]}"#.into()),
+            ("/api/pull", r#"{"status":"success"}"#.into()),
+        ]);
+        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
+        let err = missing.ensure_model(&|_| {}).unwrap_err();
+        assert!(err.contains("AI is switched off"), "{err}");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(pulls(&seen), 0);
+        assert!(!missing.start_pull());
+
+        restore_env("LOSOS_AI_DISABLE", old_disable);
+        restore_env("LOSOS_AI_TAG", old_tag);
     }
 
     #[test]

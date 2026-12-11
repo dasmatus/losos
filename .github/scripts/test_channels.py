@@ -479,16 +479,17 @@ class ReleaseGateNames(unittest.TestCase):
         with open(root, encoding="utf-8") as f:
             text = f.read()
         self.assertIn(f'name: "{channels.RESULT_JOB}"', text)
+        self.assertIn("if: ${{ always() && !cancelled() }}", text)
         self.assertIn(f'name: "{channels.CACHE_JOB}"', text)
         cache = text.split("  publish-cache:\n", 1)[1].split("\n  tui:\n", 1)[0]
         step = cache.split("id: pages\n", 1)[1].split("\n      - ", 1)[0]
         self.assertIn("continue-on-error: true", step)
-        registrar = text.split("  registrar-and-ui:\n", 1)[1].split("\n  expo-eas:\n", 1)[0]
+        registrar = text.split("  registrar-and-ui:\n", 1)[1].split("\n  images:\n", 1)[0]
         self.assertGreaterEqual(registrar.count("continue-on-error: true"), 3)
         media = text.split("  release-media:\n", 1)[1].split("\n    strategy:\n", 1)[0]
         for job in ("test", "clippy", "clippy-wasm", "iso", "losos-ctl", "registrar-and-ui"):
             self.assertIn(f"needs.{job}.result == 'success'", media)
-        for advisory in ("discovery", "install", "eval", "expo-dev-client", "stalwart"):
+        for advisory in ("discovery", "install", "eval", "stalwart"):
             self.assertNotIn(f"needs.{advisory}.result", media)
 
 
