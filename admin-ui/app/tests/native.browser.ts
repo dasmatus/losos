@@ -149,7 +149,6 @@ for (const platform of ['macos', 'windows']) {
     assert.equal(opened?.args.url, BOX, 'the box URL loads in this window');
     assert.equal(opened?.args.accepted, PIN, 'open_box called with that certificate');
     assert.ok(!made.some((c) => !KNOWN_COMMANDS.includes(c.command)), 'no other commands');
-    await shoot(page, `${platform}-web-ui`);
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });

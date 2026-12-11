@@ -13,8 +13,7 @@ export default defineMessages({
   "native.connect.go": { en: "Continue", sk: "Pokračovať", de: "Weiter" },
   "native.connect.asking": { en: "Asking the box…", sk: "Pýtam sa zariadenia…", de: "Frage die Box …" },
   "native.connect.boxes": { en: "Your boxes", sk: "Vaše zariadenia", de: "Deine Boxen" },
-  "native.connect.saved": { en: "Signed in", sk: "Prihlásené", de: "Angemeldet" },
-  "native.connect.savedOut": { en: "Saved, signed out", sk: "Uložené, odhlásené", de: "Gespeichert, abgemeldet" },
+  "native.connect.saved": { en: "Saved", sk: "Uložené", de: "Gespeichert" },
   "native.connect.nearby": { en: "On this network", sk: "V tejto sieti", de: "In diesem Netzwerk" },
   "native.connect.looking": { en: "Looking for boxes…", sk: "Hľadám zariadenia…", de: "Suche nach Boxen …" },
   "native.connect.none": {

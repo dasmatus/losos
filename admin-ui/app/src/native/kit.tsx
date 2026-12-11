@@ -48,7 +48,7 @@ export function Action({
     return (
       <GlassButton
         variant={primary ? "prominent" : "default"}
-        tint={primary ? "rgb(var(--accent-rgb) / 0.88)" : undefined}
+        tint={primary ? "rgba(var(--accent-rgb), 0.88)" : undefined}
         {...props}
       />
     );

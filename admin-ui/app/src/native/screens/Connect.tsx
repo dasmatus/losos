@@ -105,7 +105,7 @@ export function Connect() {
             <Row
               key={host.url}
               name={host.url.replace(/^https?:\/\//, "")}
-              detail={host.signedIn ? t("native.connect.saved") : t("native.connect.savedOut")}
+              detail={t("native.connect.saved")}
               disabled={step.kind === "asking"}
               onClick={() => pick(host)}
             />
