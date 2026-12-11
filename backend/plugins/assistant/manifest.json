@@ -12,6 +12,9 @@
   "config": {
     "url": "${LOSOS_ASSISTANT_URL:-}",
     "model": "${LOSOS_ASSISTANT_MODEL:-gemma3:4b}",
-    "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}"
+    "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}",
+    "disable": "${LOSOS_AI_DISABLE:-}",
+    "office": "${LOSOS_AI_OFFICE:-}",
+    "assistant": "${LOSOS_AI_ASSISTANT:-}"
   }
 }

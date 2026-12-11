@@ -290,7 +290,7 @@ const TREE: readonly Entry[] = [
     icon: Settings,
     railTo: "/settings",
     children: (
-      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
+      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "ai", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
     ).map(
       settingsLeaf,
     ),

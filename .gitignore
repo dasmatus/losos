@@ -59,3 +59,5 @@ __pycache__/
 # Scratch files from agent sessions in the repo root (p-dbg.mjs,
 # p-smoke-install.sh, …): never repo content.
 /p-*
+
+.tear-failures/

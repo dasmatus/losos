@@ -4,27 +4,19 @@
   "version": "0.0.0",
   "type": "module",
   "license": "EUPL-1.2",
-  "description": "LosOS appliance admin UI: one Expo project, the admin SPA on the browser for web and the companion's panes as a native shell on iOS and Android. The web target builds to static files and is served by the front Nginx vhost.",
-  "main": "expo-router/entry",
+  "description": "LosOS admin UI: the box's admin SPA, built by Bun into static files served by the front Nginx vhost, and the LosOS app frontend.",
   "scripts": {
     "dev": "bun dev.ts",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
-    "build:web": "expo export --platform web --output-dir dist",
     "build:native": "bun scripts/build-native.ts",
     "tokens": "bun scripts/gen-tokens.ts",
-    "virtuals": "bun scripts/gen-virtuals.ts",
-    "start": "expo start --dev-client",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "prebuild": "expo prebuild",
-    "web": "expo start --web",
     "typecheck": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
     "lab:core": "bun scripts/lab-core.ts core",
     "lab:virt": "bun scripts/lab-core.ts virt",
     "lab:render": "bun scripts/lab-core.ts render",
     "mdx": "bun scripts/lab-core.ts mdx",
     "sheets": "bun scripts/lab-core.ts sheets",
-    "test:browser": "bun tests/tv.unit.ts && bun tests/expo-plugins.unit.ts && bun tests/precache.unit.ts && bun tests/pwa.browser.ts && bun tests/offline-docs.browser.ts && bun tests/solana.unit.ts && bun tests/mail-pgp.unit.ts && bun tests/fees.unit.ts && bun tests/ens.unit.ts && bun tests/games.unit.ts && bun tests/chat-links.unit.ts && bun tests/chat-rtc.unit.ts && bun tests/chat-typing.unit.ts && bun tests/sensitive.unit.ts && bun tests/calls-e2ee.unit.ts && bun tests/voice.unit.mjs && bun tests/voice-changer.unit.mjs && bun tests/file-icons.unit.ts && bun tests/box-status.unit.ts && bun tests/site.unit.ts && bun tests/mentions.unit.ts && bun tests/wizard.browser.ts && bun tests/app.browser.ts && bun tests/toasts.browser.ts && bun tests/notification-center.browser.ts && bun tests/look.browser.ts && bun tests/advanced.browser.ts && bun tests/features.browser.ts && bun tests/lab.browser.ts && bun tests/diagrams.browser.ts && bun tests/apps.browser.ts && bun tests/pins.browser.ts && bun tests/tour.browser.ts && bun tests/access.browser.ts && bun tests/credentials.browser.ts && bun tests/problems.browser.ts && bun tests/users.browser.ts && bun tests/moderation.browser.ts && bun tests/account.browser.ts && bun tests/profile.browser.ts && bun tests/manage.browser.ts && bun tests/edge-tiers.browser.ts && bun tests/mail.browser.ts && bun tests/palette.browser.ts && bun tests/notes.browser.ts && bun tests/offline-docs.browser.ts && bun tests/sheets.browser.ts && bun tests/games.browser.ts && bun tests/calls.browser.ts && bun tests/voice-agent.browser.mjs && bun tests/voice-assistant.browser.mjs && bun tests/voice-changer.browser.mjs && bun tests/office.browser.ts && bun tests/context-menu.browser.ts && bun tests/user-apps.browser.ts && bun tests/git.browser.ts && bun tests/tracker.browser.ts && bun tests/markdown-context.unit.ts && bun tests/office-slides.unit.ts && bun tests/store-transport.unit.ts && bun tests/office-markdown.browser.ts && bun tests/office-import.browser.ts && bun tests/mdx-editor.unit.ts && bun tests/paper.browser.ts && bun tests/quick-actions.browser.ts && bun tests/wiki.browser.ts && bun tests/tv.browser.ts && bun tests/store.browser.ts && bun tests/store-mcps.browser.ts && bun tests/store-services.browser.ts && bun tests/store-skills.browser.ts && bun tests/store-sharing.browser.ts"
+    "test:browser": "bun tests/tv.unit.ts && bun tests/precache.unit.ts && bun tests/pwa.browser.ts && bun tests/solana.unit.ts && bun tests/mail-pgp.unit.ts && bun tests/fees.unit.ts && bun tests/ens.unit.ts && bun tests/games.unit.ts && bun tests/chat-links.unit.ts && bun tests/chat-rtc.unit.ts && bun tests/chat-typing.unit.ts && bun tests/sensitive.unit.ts && bun tests/calls-e2ee.unit.ts && bun tests/voice.unit.mjs && bun tests/voice-changer.unit.mjs && bun tests/file-icons.unit.ts && bun tests/box-status.unit.ts && bun tests/site.unit.ts && bun tests/mentions.unit.ts && bun tests/wizard.browser.ts && bun tests/app.browser.ts && bun tests/toasts.browser.ts && bun tests/notification-center.browser.ts && bun tests/look.browser.ts && bun tests/advanced.browser.ts && bun tests/features.browser.ts && bun tests/lab.browser.ts && bun tests/diagrams.browser.ts && bun tests/apps.browser.ts && bun tests/pins.browser.ts && bun tests/tour.browser.ts && bun tests/access.browser.ts && bun tests/credentials.browser.ts && bun tests/problems.browser.ts && bun tests/users.browser.ts && bun tests/moderation.browser.ts && bun tests/account.browser.ts && bun tests/profile.browser.ts && bun tests/manage.browser.ts && bun tests/edge-tiers.browser.ts && bun tests/mail.browser.ts && bun tests/palette.browser.ts && bun tests/notes.browser.ts && bun tests/offline-docs.browser.ts && bun tests/sheets.browser.ts && bun tests/games.browser.ts && bun tests/calls.browser.ts && bun tests/voice-agent.browser.mjs && bun tests/voice-assistant.browser.mjs && bun tests/voice-changer.browser.mjs && bun tests/office.browser.ts && bun tests/context-menu.browser.ts && bun tests/user-apps.browser.ts && bun tests/git.browser.ts && bun tests/tracker.browser.ts && bun tests/markdown-context.unit.ts && bun tests/office-slides.unit.ts && bun tests/store-transport.unit.ts && bun tests/office-markdown.browser.ts && bun tests/office-import.browser.ts && bun tests/mdx-editor.unit.ts && bun tests/paper.browser.ts && bun tests/quick-actions.browser.ts && bun tests/wiki.browser.ts && bun tests/tv.browser.ts && bun tests/store.browser.ts && bun tests/store-mcps.browser.ts && bun tests/store-services.browser.ts && bun tests/store-skills.browser.ts && bun tests/store-sharing.browser.ts"
   },
   "dependencies": {
     "@animate-ui/react": "2.4.6",
@@ -47,21 +39,10 @@
     "@radix-ui/react-toast": "^1.3.1",
     "@scure/base": "2.4.0",
     "@scure/bip39": "2.4.0",
-    "@shopify/react-native-skia": "2.14.0",
-    "@tailwindcss/postcss": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "d3-force": "3.0.1",
     "dompurify": "3.5.0",
-    "expo": "~58.1.1",
-    "expo-build-properties": "~58.0.12",
-    "expo-constants": "~58.0.16",
-    "expo-dev-client": "~58.0.22",
-    "expo-file-system": "~58.0.16",
-    "expo-linking": "~58.0.17",
-    "expo-router": "~58.0.34",
-    "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
     "highlight.js": "11.12.0",
     "katex": "0.19.1",
     "matrix-js-sdk": "45.2.0",
@@ -85,13 +66,6 @@
     "react": "19.3.1",
     "react-aria-components": "1.22.1",
     "react-dom": "19.3.1",
-    "react-native": "npm:react-native-tvos@0.81.5-2",
-    "react-native-blob-util": "^1.2.0",
-    "react-native-gesture-handler": "~3.5.1",
-    "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.16.0",
-    "react-native-web": "^0.21.4",
-    "react-native-zeroconf": "^0.17.7",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
@@ -103,7 +77,6 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "react-native-windows": "0.85.2",
     "@types/bun": "1.4.5",
     "@types/d3-force": "3.0.10",
     "@types/react": "~19.3.3",
@@ -113,12 +86,5 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2"
   },
-  "packageManager": "bun@1.4.2",
-  "expo": {
-    "install": {
-      "exclude": [
-        "react-native"
-      ]
-    }
-  }
+  "packageManager": "bun@1.4.2"
 }
