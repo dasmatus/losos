@@ -115,6 +115,18 @@
   },
   "packageManager": "bun@1.4.2",
   "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "react-native-windows"
+        ]
+      },
+      "android": {
+        "exclude": [
+          "react-native-windows"
+        ]
+      }
+    },
     "install": {
       "exclude": [
         "react-native"
