@@ -26,29 +26,32 @@ pays out.
 
 Every 20 seconds the box looks for an edge in two places:
 
-![How a box finds an edge: it looks on the LAN and at the configured address every 20 seconds, challenges each edge that answers, and four checks decide whether the edge is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
+![How a box finds an edge: it looks on the LAN by mDNS every 20 seconds, challenges each edge that answers, and four checks decide whether the edge is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
 
-- **On the local network**, by DNS-SD. An edge set up to announce itself
-  publishes `_losos-edge._tcp` over mDNS with the address of its API. The box
-  finds it the same way it finds its own `.local` name.
-- **At the configured address**. This is the LosOS edge's control plane
-  unless the owner changed it under Settings → Advanced, in
-  `losos.proxy.registrarUrl`. The box asks it whether or not **Reachable from
+- **On the local network**, by DNS-SD, with nothing to type. An edge set up
+  to announce itself publishes `_losos-edge._tcp` over mDNS with the address
+  of its API. The box finds it the same way it finds its own `.local` name.
+  This is the default.
+- **At an address you set**. `losos.proxy.registrarUrl` is unset unless the
+  owner sets it under Settings → Advanced. Set it only for an edge that is
+  not on the LAN. The box asks it whether or not **Reachable from
   outside your home** is on.
 
 An edge counts as found once its `/health` answers. Several can be in reach
 at once, for example a company's edge on the LAN and the LosOS edge over the
-internet. The Mesh pane shows one row per edge, marked **On this network** or
-**Over the internet**, with a sign saying whether the edge is official. The
-next section explains that sign. If nothing answers, the pane shows **No edge
-proxy found** and what the box tried: "This box searched its
-network and asked `<address>`; nothing answered."
+internet. The Mesh pane lists them like Wi-Fi: the connected edge gateway
+at the top with a checkmark, then **Available on this network**, marked
+**On this network** or **Over the internet**, with a sign saying whether
+the edge is official. The next section explains that sign. If nothing
+answers, the pane shows **Searching for edge gateways…** and what the box
+tried: "This box searched its network and asked `<address>`; nothing
+answered."
 
 ![The Mesh pane with the official LosOS edge found over the internet, marked with a check.](../img/mesh-official.png)
 
 While nothing answers, the box refuses to turn network-dependent sharing
 on. Switching storage to mesh mode, **Join the mesh** and **Share this
-box's disk with the mesh** are greyed with "Needs an edge proxy in reach.",
+box's disk with the mesh** are greyed with "Needs an edge gateway in reach.",
 and the box refuses any apply that turns one of them on anyway, with the same
 reason. A box whose edge went away can still change everything else and can
 always turn sharing *off*. After ten minutes with no edge it pauses sharing
@@ -188,7 +191,7 @@ The pane says which of these the edge found.
 | -------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a Stripe account Stripe has checked |
-| Advanced | `losos.proxy.registrarUrl`             | the edge address asked over the internet, besides the local network     |
+| Advanced | `losos.proxy.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
 | Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |

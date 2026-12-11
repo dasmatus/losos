@@ -16,11 +16,11 @@ change with a reason.
 
 ## The reasons, and which one you have
 
-![The Mesh pane with no edge in reach: the sharing switches are greyed with Needs an edge proxy in reach.](../img/mesh-none.png)
+![The Mesh pane with no edge in reach: the sharing switches are greyed with Needs an edge gateway in reach.](../img/mesh-none.png)
 
 | What you see                                           | Reason                                                                                      | What to do                                                                 |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Switch greyed, "Needs an edge proxy in reach."; the Mesh pane says **No edge proxy found** | The box found no edge. Storage and compute sharing need somewhere to share *to*. | [No edge found](edge-not-found).                                            |
+| Switch greyed, "Needs an edge gateway in reach."; the Mesh pane says **Searching for edge gateways…** | The box found no edge. Storage and compute sharing need somewhere to share *to*. | [No edge found](edge-not-found).                                            |
 | Apply refused: "no edge proxy is reachable from this box, so `losos.sharingMyStorage` cannot be turned on …" | The edge answered when you flipped the switch and had gone by the time you applied. The box refuses to promise room to a pool it cannot reach. | Wait for the Mesh pane to show the edge again, which it rechecks every 20 seconds, and apply again. Nothing changed. |
 | "Share with this network's gateways" greyed, "Needs a local gateway in reach. An official edge is not enough." | Sharing with this network needs an edge the box reaches on its own network. An official edge, or one the box only reaches over the internet, does not count. | Put the box on the same network as its gateway; the Mesh pane lists the local gateways it sees. See [storage modes](../types/storage-modes#shared-with-this-network-only). |
 | Apply refused: "no local gateway is reachable from this box, so `losos.sharingLocally` cannot be turned on …" | The local gateway went away between the switch and the apply. | Wait for it to show under **Local gateways** on the Mesh pane and apply again. Nothing changed. |

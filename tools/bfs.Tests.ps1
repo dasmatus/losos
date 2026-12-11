@@ -79,6 +79,9 @@ Describe 'Get-BfsContainerArgs' {
     $i = $a.IndexOf('-c')
     $a[$i - 1] | Should -Be 'sh'
     $a[$i + 1] | Should -BeLike '*sh /tmp/bfs.sh github:dasmatus/losos#y'
+    # PR side asserted the target as the last argument; under #1277 it is the
+    # last word of that shell line instead of a separate argument.
+    $a[-1] | Should -BeLike '*github:dasmatus/losos#y'
   }
   It 'puts no quotes on any native command line argument' {
     $a = Get-BfsContainerArgs 'github:dasmatus/losos#y' 'C:\isos'

@@ -68,7 +68,7 @@ prichádzajúci port.
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | Zariadenie vo vlastnej sieti, cez mDNS                   |
 | `<name>.<edge domain>`      | Zariadenie cez svoj edge, pre LosOS Cloud a LosOS Git    |
-| `register.dasmat.us`        | Riadiaca časť edge LosOS (predvolená adresa edge) |
+| `register.dasmat.us`        | Riadiaca časť živého edge LosOS (voliteľné; zariadenia hľadajú edge cez mDNS, kým nenastavíte `losos.proxy.registrarUrl`) |
 | `losos-edge.dasmat.us`      | Stránka „find my box“         |
 | `proxy.losos.dasmat.us`     | Binárna cache, z ktorej sa zariadenie aktualizuje        |
 | `127.0.0.1:8787`            | Lokálna Nix cache z GHCR na zariadení a inštalačnom médiu |

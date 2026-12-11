@@ -29,7 +29,7 @@ Optionen vollständig.
 | Netzwerk  | Name                        | `losos.hostName`                                    | `losos`                 |
 | Netzwerk  | Verbindung verschlüsseln    | `losos.tls.enable`                                  | an                      |
 | Netzwerk  | Auch von außerhalb erreichbar | `losos.proxy.enable`                              | aus                     |
-| Netzwerk  | Adresse der Edge            | `losos.proxy.registrarUrl`                          | die LosOS-Edge          |
+| Netzwerk  | Adresse der Edge            | `losos.proxy.registrarUrl`                          | leer (mDNS)             |
 | Apps      | LosOS Git                   | `losos.git.enable`                                  | an                      |
 | Apps      | LosOS Cloud, Tage im Papierkorb | `losos.cloud.trashDays`                         | 30                      |
 | Apps      | LosOS Git, Einstellungen für alle | `losos.git.site.*` | wie LosOS Git ausgeliefert wird |
