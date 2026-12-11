@@ -26,16 +26,20 @@ fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
         .and_then(|i| args.get(i + 1).map(String::as_str))
 }
 
-/// Seconds from a `serve` duration flag (`15s`, `2m`, `1h` or bare seconds).
+/// Seconds from a `serve` duration flag (`500ms`, `15s`, `2m`, `1h` or bare
+/// seconds), rounded down; `None` when it does not parse or overflows.
 fn secs(raw: Option<&str>) -> Option<u64> {
     let raw = raw?.trim();
+    if let Some(ms) = raw.strip_suffix("ms") {
+        return ms.parse::<u64>().ok().map(|n| n / 1_000);
+    }
     let (num, mul) = match raw.chars().last()? {
         's' => (&raw[..raw.len() - 1], 1),
         'm' => (&raw[..raw.len() - 1], 60),
         'h' => (&raw[..raw.len() - 1], 3_600),
         _ => (raw, 1),
     };
-    num.parse::<u64>().ok().map(|n| n * mul)
+    num.parse::<u64>().ok().and_then(|n| n.checked_mul(mul))
 }
 
 /// The image's values, as `/manage` names them.
@@ -140,12 +144,19 @@ pub fn for_serve(args: Vec<String>) -> Vec<String> {
     let Some(file) = flag(&args, "--gateway-measured-file").map(str::to_string) else {
         return args;
     };
-    let Some(edge) = std::fs::read_to_string(&file).ok().as_deref().and_then(measured) else {
+    let Some(edge) = std::fs::read_to_string(&file)
+        .ok()
+        .as_deref()
+        .and_then(measured)
+    else {
         return args;
     };
     let (args, took) = apply(args, &edge);
     if !took.is_empty() {
-        tracing::info!("edge settings from the measured file {file}: {}", took.join(", "));
+        tracing::info!(
+            "edge settings from the measured file {file}: {}",
+            took.join(", ")
+        );
     }
     args
 }
@@ -183,7 +194,11 @@ mod tests {
     fn an_old_file_without_edge_settings_parses_and_keeps_its_shape() {
         let s: Settings = serde_json::from_str(OLD).unwrap();
         assert!(s.edge.is_empty());
-        assert_eq!(serde_json::to_string(&s).unwrap(), OLD, "no edge key is written");
+        assert_eq!(
+            serde_json::to_string(&s).unwrap(),
+            OLD,
+            "no edge key is written"
+        );
         assert_eq!(measured(OLD), Some(EdgeSettings::default()));
     }
 
@@ -196,27 +211,68 @@ mod tests {
         assert!(bad(r#"{"heartbeat_ttl_secs":120}"#).is_some());
         assert!(bad(r#"{"heartbeat_ttl_secs":1}"#).is_none(), "too short");
         assert!(bad(r#"{"colour":"red"}"#).is_none(), "unknown field");
-        let e = |m: MarketSettings| EdgeSettings { market: m, ..EdgeSettings::default() }.validate();
-        assert!(e(MarketSettings { fee_bps: Some(5000), ..Default::default() }).is_err());
-        assert!(e(MarketSettings { currency: Some("EUR".into()), ..Default::default() }).is_err());
-        assert!(e(MarketSettings { return_url: Some("http://x".into()), ..Default::default() }).is_err());
-        assert!(e(MarketSettings { return_url: Some("https://shop.example/m".into()), currency: Some("eur".into()), ..Default::default() }).is_ok());
+        let e = |m: MarketSettings| {
+            EdgeSettings {
+                market: m,
+                ..EdgeSettings::default()
+            }
+            .validate()
+        };
+        assert!(e(MarketSettings {
+            fee_bps: Some(5000),
+            ..Default::default()
+        })
+        .is_err());
+        assert!(e(MarketSettings {
+            currency: Some("EUR".into()),
+            ..Default::default()
+        })
+        .is_err());
+        assert!(e(MarketSettings {
+            return_url: Some("http://x".into()),
+            ..Default::default()
+        })
+        .is_err());
+        assert!(e(MarketSettings {
+            return_url: Some("https://shop.example/m".into()),
+            currency: Some("eur".into()),
+            ..Default::default()
+        })
+        .is_ok());
     }
 
     #[test]
     fn apply_replaces_only_the_set_values_and_never_switches_the_market_on() {
-        let args = v(&["--heartbeat-ttl", "120s", "--market-fee-bps", "200", "--market-currency", "usd"]);
+        let args = v(&[
+            "--heartbeat-ttl",
+            "120s",
+            "--market-fee-bps",
+            "200",
+            "--market-currency",
+            "usd",
+        ]);
         let edge = EdgeSettings {
             heartbeat_ttl_secs: Some(300),
-            market: MarketSettings { currency: Some("eur".into()), direct_pay: Some(true), ..Default::default() },
+            market: MarketSettings {
+                currency: Some("eur".into()),
+                direct_pay: Some(true),
+                ..Default::default()
+            },
             ..Default::default()
         };
         let (out, took) = apply(args, &edge);
         assert_eq!(flag(&out, "--heartbeat-ttl"), Some("300s"));
-        assert_eq!(flag(&out, "--market-fee-bps"), Some("200"), "unset keeps the image's");
+        assert_eq!(
+            flag(&out, "--market-fee-bps"),
+            Some("200"),
+            "unset keeps the image's"
+        );
         assert_eq!(flag(&out, "--market-currency"), Some("eur"));
         assert!(out.iter().any(|a| a == "--market-direct-pay"));
-        assert_eq!(took, vec!["heartbeat_ttl_secs", "market.currency", "market.direct_pay"]);
+        assert_eq!(
+            took,
+            vec!["heartbeat_ttl_secs", "market.currency", "market.direct_pay"]
+        );
 
         let (out, took) = apply(v(&["--heartbeat-ttl", "120s"]), &edge);
         assert!(!out.iter().any(|a| a.starts_with("--market")), "{out:?}");
@@ -233,13 +289,19 @@ mod tests {
 
     #[test]
     fn a_draft_keeps_the_passport_and_fees_and_replaces_the_edge() {
-        let edge = EdgeSettings { reconcile_interval_secs: Some(30), ..Default::default() };
+        let edge = EdgeSettings {
+            reconcile_interval_secs: Some(30),
+            ..Default::default()
+        };
         let text = draft(OLD, edge.clone()).unwrap();
         assert!(text.ends_with('\n'));
         let s: Settings = serde_json::from_str(&text).unwrap();
         let old: Settings = serde_json::from_str(OLD).unwrap();
         assert_eq!((s.passport, s.fees, s.edge), (old.passport, old.fees, edge));
-        let bad = EdgeSettings { reconcile_interval_secs: Some(1), ..Default::default() };
+        let bad = EdgeSettings {
+            reconcile_interval_secs: Some(1),
+            ..Default::default()
+        };
         assert!(draft(OLD, bad).is_err());
         assert!(draft("not json", EdgeSettings::default()).is_err());
     }
