@@ -809,13 +809,7 @@ fn gateway_row(found: &Value, in_use: bool, preferred: bool) -> Row {
         .as_str()
         .or_else(|| found["name"].as_str())
         .unwrap_or(&url);
-    let mark = if in_use {
-        "✓"
-    } else if official {
-        "✓"
-    } else {
-        "!"
-    };
+    let mark = if in_use || official { "✓" } else { "!" };
     let latency = found["latencyMs"].as_u64();
     let version = found["version"].as_str().unwrap_or("");
     let via = t(if found["source"] == "configured" {

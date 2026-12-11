@@ -340,10 +340,11 @@
         # The medium's edge is `losos.proxy.registrarUrl` here — what
         # `--tang-edge` with no address asks. Like LOSOS_ABRT_VAR in `iso`
         # above, an env read so a build can name it: `LOSOS_EDGE_URL` sets
-        # it, pure evaluation sees "" and the module default stays. Whoever
-        # bakes a medium names the edge they mean: `LOSOS_EDGE_URL` in the
-        # environment of the build, the same `--impure` reading that brings
-        # LOSOS_ABRT_VAR in.
+        # it. Pure evaluation sees "" and leaves the URL unset (there is no
+        # baked-in host), so tangEdge stays off until a bake names one.
+        # Whoever bakes a medium names the edge they mean: `LOSOS_EDGE_URL`
+        # in the environment of the build, the same `--impure` reading that
+        # brings LOSOS_ABRT_VAR in.
         #
         # A distinct volume label and file name, for the same reason
         # nix/disk-images.nix gives for losos-disk-iso: a stick written and
@@ -352,13 +353,13 @@
           modules = [
             (
               { lib, ... }:
+              let
+                url = builtins.getEnv "LOSOS_EDGE_URL";
+                named = lib.hasPrefix "http://" url || lib.hasPrefix "https://" url;
+              in
               {
-                losos.installer.tangEdge = true;
-                losos.proxy.registrarUrl =
-                  let
-                    url = builtins.getEnv "LOSOS_EDGE_URL";
-                  in
-                  lib.mkIf (url != "") (lib.mkDefault url);
+                losos.installer.tangEdge = named;
+                losos.proxy.registrarUrl = lib.mkIf named (lib.mkDefault url);
                 image.baseName = lib.mkForce "losos-installer-edge";
                 isoImage.volumeID = lib.mkForce "LOSOS_EDGE";
               }

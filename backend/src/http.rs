@@ -4323,7 +4323,7 @@ async fn get_edge_watch(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
                     }
                 }
             }
-            let doc = match backend.serialized(|l| cmd_edge(l)) {
+            let doc = match backend.serialized(cmd_edge) {
                 Ok(v) => v,
                 Err(e) => {
                     tracing::warn!(error = ?e, "edge watch could not read the scan");
