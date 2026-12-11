@@ -11,7 +11,7 @@ at home, and joins the mesh of other boxes. The box can trade on the edge
 gateway's market too. The project runs the **LosOS edge gateway**, and only
 that edge gateway's market pays out.
 
-## What the edge gateway does for a box {#what-the-edge-does-for-a-box}
+## What the edge gateway does for a box \{#what-the-edge-does-for-a-box}
 
 | Feature                | How                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -22,7 +22,7 @@ that edge gateway's market pays out.
 
 ![The Market pane: what this box has bought, storage and compute to buy from other boxes, and payouts through Stripe.](../img/market-open.png)
 
-## How a box finds its edge gateway {#how-a-box-finds-its-edge}
+## How a box finds its edge gateway \{#how-a-box-finds-its-edge}
 
 Every 20 seconds the box looks for an edge gateway by itself. By default it
 listens on the local network; an address is only an opt-in extra.
