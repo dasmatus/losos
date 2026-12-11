@@ -50,28 +50,35 @@ okno v časovom pásme zariadenia.
 
 ## Hľadanie edge gateway {#finding-the-edge}
 
-Mesh sú iné zariadenia za edge gateway. Zariadenie bez edge gateway v dosahu
-nemôže zdieľať nič, nech jeho prepínače hovoria čokoľvek, preto `lososd`
-každých 20 sekúnd nejaký hľadá samo:
+Mesh sú iné zariadenia za edge. Zariadenie bez edge v dosahu nemôže zdieľať nič, nech
+jeho prepínače hovoria čokoľvek, preto `lososd` každých 20 sekúnd nejaký
+hľadá:
 
-- **v lokálnej sieti**, cez DNS-SD. Edge gateway nastavený s
+- **v lokálnej sieti**, cez DNS-SD, bez akejkoľvek konfigurácie. Edge so
   `losos.edgeGateway.lan.advertise = true` publikuje `_losos-edge._tcp` cez mDNS so
   záznamom `url=`, ktorý uvádza jeho API registrátora, a zariadenie ho nájde
-  cez systemd-resolved. Adresu zadávať netreba.
-- **na adrese, ktorú nastavíte**, `losos.edgeGateway.registrarUrl`, iba ako
-  voliteľná náhrada, keď edge gateway nie je v tej istej LAN. Predvolený
-  hostiteľ nie je.
+  cez systemd-resolved. Toto je predvolené.
+- **na adrese, ktorú nastavíte**, `losos.edgeGateway.registrarUrl`, iba ako voliteľná
+  náhrada, keď edge nie je v tej LAN. Predvolene nie je nastavená; žiadny
+  vložený hostiteľ nie je. Zariadenie ho skúša bez ohľadu na to, či je
+  tunel zapnutý.
 
 Kandidát sa počíta, až keď odpovie jeho `/health`. Naraz ich môže byť v
 dosahu viac, napríklad firemný edge v LAN a verejný cez internet.
-`GET /api/edge` ich vypíše všetky, LAN ako prvé, a panel Mesh ukazuje jeden
-riadok na každý edge, alebo "Žiadny edge gateway sa nenašiel" spolu
-s tým, čo skúšal. Zdieľanie je povolené, kým odpovedá ktorýkoľvek
-z nich. Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
-naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN bez
-internetu je týmto edge jeden stále zapnutý počítač s modulom edge, pozri
-[Edge gateway, edge v tej istej
+`GET /api/edge` ich vypíše všetky, LAN ako prvé, a panel Mesh ich ukazuje
+ako zoznam Wi-Fi: pripojená okrajová brána navrchu so začiarknutím, potom
+**Dostupné v tejto sieti** pre ostatné, alebo "Hľadajú sa okrajové brány…"
+spolu s tým, kedy naposledy hľadal. Zoznam sa mení, keď brány pribúdajú
+alebo miznú. Zdieľanie je povolené, kým odpovedá ktorýkoľvek z nich.
+Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
+naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN
+bez internetu je týmto edge jeden stále zapnutý počítač s modulom edge,
+pozri [Edge gateway, edge v tej istej
 LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+
+![Panel Mesh, ktorý hľadá okrajové brány.](@site/docs/img/mesh-searching-sk.png)
+
+![Panel Mesh so zoznamom pripojenej okrajovej brány a ďalších dostupných v tejto sieti.](@site/docs/img/mesh-list-sk.png)
 
 Kým nič neodpovedá, zariadenie odmietne zapnúť zdieľanie závislé od siete.
 Prepnutie do režimu mesh a akékoľvek použitie nastavení (apply), ktoré

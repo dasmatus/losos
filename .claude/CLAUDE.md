@@ -1301,8 +1301,8 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   (`backend/src/boxid.rs`, a SHA-256 derivative of the recovery code — never the
   code itself) onto the Stripe account.
 - **Any edge opens sharing; only an *official* edge opens the market.**
-  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`
-  plus `losos.proxy.registrarUrl`, `/health` probed) and refuses to turn
+  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
+  plus an opt-in `losos.proxy.registrarUrl` when set, `/health` probed) and refuses to turn
   `sharingMyStorage`/`cluster.enable` on with none in reach (409
   `edgeRequired`; enable-only, so a box can always leave). A sharing box
   that then finds no edge for `losos.proxy.pauseSharingAfter` (600 s) turns

@@ -27,24 +27,25 @@ vyplácať peniaze môže iba trh tohto edge gateway.
 Každých 20 sekúnd si zariadenie hľadá edge gateway samo. Predvolene počúva
 v lokálnej sieti; adresa je len voliteľný doplnok.
 
-![Ako zariadenie nájde edge gateway: každých 20 sekúnd hľadá v LAN cez mDNS a, ak ju nastavíte, na zadanej adrese; bez odpovede zostáva zdieľanie odmietnuté.](@site/docs/img/edge-discovery-sk.svg)
+![Ako zariadenie nájde edge: každých 20 sekúnd hľadá v LAN cez mDNS, vyzve každý edge, ktorý odpovie, a štyri kontroly rozhodnú, či je edge oficiálny; bez odpovede zostáva zdieľanie odmietnuté.](@site/docs/img/edge-discovery-sk.svg)
 
-- **V lokálnej sieti**, cez DNS-SD. Edge gateway nastavený tak, aby sa
-  ohlasoval, zverejňuje cez mDNS `_losos-edge._tcp` s adresou svojho API.
-  Zariadenie ho nájde rovnako, ako nachádza svoj vlastný názov `.local`.
-  Adresu zadávať netreba.
-- **Na adrese, ktorú nastavíte**. Ak v Nastavenia → Rozšírené nastavíte
-  `losos.edgeGateway.registrarUrl`, zariadenie sa pýta aj tej adresy. Tak sa
-  dostane k edge gateway LosOS alebo k firemnému, ktorý nie je v tej istej
-  LAN. Predvolený hostiteľ nie je.
+- **V lokálnej sieti**, cez DNS-SD, bez písania adresy. Edge nastavený tak,
+  aby sa ohlasoval, zverejňuje cez mDNS `_losos-edge._tcp` s adresou svojho
+  API. Zariadenie ho nájde rovnako, ako nachádza svoj vlastný názov `.local`.
+  Toto je predvolené.
+- **Na adrese, ktorú nastavíte**. `losos.edgeGateway.registrarUrl` nie je nastavená,
+  kým ju vlastník nenastaví v Nastavenia → Rozšírené. Nastavte ju iba pre
+  edge, ktorý nie je v LAN. Zariadenie sa jej pýta bez ohľadu na to, či je
+  zapnuté **Dostupné aj mimo domova**.
 
-Edge gateway sa považuje za nájdený, keď odpovie jeho `/health`. Dostupných
-ich môže byť viac naraz, napríklad firemný edge gateway v LAN a edge gateway
-LosOS cez internet. Panel Mesh ukazuje jeden riadok na každý edge gateway,
-označený **V tejto sieti** alebo **Cez internet**, so znakom, ktorý hovorí,
-či je oficiálny. Tento znak vysvetľuje nasledujúca časť. Ak nič neodpovedá,
-panel ukáže **Žiadny edge gateway sa nenašiel** a čo zariadenie skúsilo:
-„Zariadenie prehľadalo svoju sieť a nič neodpovedalo.“
+Edge sa považuje za nájdený, keď odpovie jeho `/health`. Dostupných ich môže
+byť viac naraz, napríklad firemný edge v LAN a edge LosOS cez internet. Panel
+Mesh ich ukazuje ako zoznam Wi-Fi: pripojená okrajová brána navrchu so
+začiarknutím, potom **Dostupné v tejto sieti**, označené **V tejto sieti**
+alebo **Cez internet**, so znakom, ktorý hovorí, či je edge oficiálny. Tento
+znak vysvetľuje nasledujúca časť. Ak nič neodpovedá, panel ukáže **Hľadajú
+sa okrajové brány…** a čo zariadenie skúsilo: „Zariadenie prehľadalo
+svoju sieť a oslovilo `<address>`; nič neodpovedalo.“
 
 ![Panel Mesh s oficiálnym edge LosOS nájdeným cez internet, označeným fajkou.](@site/docs/img/mesh-official-sk.png)
 
@@ -190,7 +191,7 @@ Panel ukazuje, čo z toho edge našiel.
 | ---------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
 | Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a účet Stripe, ktorý Stripe overil |
-| Rozšírené  | `losos.edgeGateway.registrarUrl`             | adresa edge, ktorej sa zariadenie pýta cez internet, popri lokálnej sieti |
+| Rozšírené  | `losos.edgeGateway.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
 | Mesh       | Pripojiť sa k sieti mesh               | zaregistruje toto zariadenie v klastri edge; vyžaduje dostupný edge, zapnutý tunel a vlastný názov |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |
 | Mesh       | Hodiny                                 | denné časové okno, v časovom pásme tohto zariadenia                     |

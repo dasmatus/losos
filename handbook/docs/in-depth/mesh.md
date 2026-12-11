@@ -49,27 +49,35 @@ time zone.
 
 ## Finding the edge gateway {#finding-the-edge}
 
-The mesh is other boxes behind an edge gateway. A box with no edge gateway
-in reach cannot share anything, whatever its switches say, so `lososd` looks
-for one every 20 seconds, by itself:
+The mesh is other boxes behind an edge. A box with no edge in reach cannot
+share anything, whatever its switches say, so `lososd` looks for one every
+20 seconds:
 
-- **on the local network**, by DNS-SD. An edge gateway configured with
-  `losos.edgeGateway.lan.advertise = true` publishes `_losos-edge._tcp` over mDNS
-  with a `url=` record naming its registrar API, and the box finds it
-  through systemd-resolved. There is no address to type.
-- **at an address you set**, `losos.edgeGateway.registrarUrl`, only as an
-  opt-in override when the edge gateway is not on the same LAN. There is no
-  default host.
+- **on the local network**, by DNS-SD, with nothing configured. An edge
+  with `losos.edgeGateway.lan.advertise = true` publishes `_losos-edge._tcp` over
+  mDNS with a `url=` record naming its registrar API, and the box finds it
+  through systemd-resolved. This is the default.
+- **at an address you set**, `losos.edgeGateway.registrarUrl`, only as an opt-in
+  override when the edge is not on that LAN. Unset by default; there is no
+  baked-in host. The box probes it whether or not the tunnel is
+  switched on.
 
 A candidate counts only once its `/health` answers. Several can be in reach
 at once, say a company's edge on the LAN and the public one over the
 internet. `GET /api/edge` lists them all, LAN first, and the Mesh pane shows
-one row per edge, or "No edge gateway found" with what it tried. Sharing is
-allowed while any of them answers. Growing a box's own disk needs no edge at
-all. Pooling across boxes does, because the mesh's control plane runs on the
-edge. On a LAN with no internet, that edge is one always-on PC running the
-edge module, see [Edge gateway, Edge on the same
+them like a Wi-Fi list: the connected edge gateway at the top with a
+checkmark, then **Available on this network** for the rest, or
+"Searching for edge gateways…" with when it last looked. The list updates
+as gateways appear or vanish. Sharing is allowed while any of them answers.
+Growing a box's own disk needs no edge at all. Pooling across boxes does,
+because the mesh's control plane runs on the edge. On a LAN with no
+internet, that edge is one always-on PC running the edge module, see
+[Edge gateway, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan).
+
+![The Mesh pane searching for edge gateways.](../img/mesh-searching.png)
+
+![The Mesh pane listing a connected edge gateway and others available on this network.](../img/mesh-list.png)
 
 While nothing answers, the box refuses to turn network-dependent sharing on.
 Switching to mesh mode, and any apply that turns `losos.sharingMyStorage` or

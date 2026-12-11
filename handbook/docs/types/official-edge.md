@@ -27,24 +27,26 @@ that edge gateway's market pays out.
 Every 20 seconds the box looks for an edge gateway by itself. By default it
 listens on the local network; an address is only an opt-in extra.
 
-![How a box finds an edge gateway: it looks on the LAN over mDNS and, if you set one, at a configured address every 20 seconds; no answer means sharing stays refused.](../img/edge-discovery.svg)
+![How a box finds an edge gateway: it looks on the LAN by mDNS every 20 seconds, challenges each edge gateway that answers, and four checks decide whether the edge gateway is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
 
-- **On the local network**, by DNS-SD. An edge gateway set up to announce
-  itself publishes `_losos-edge._tcp` over mDNS with the address of its API.
-  The box finds it the same way it finds its own `.local` name. There is no
-  address to type.
-- **At an address you set**. If you set `losos.edgeGateway.registrarUrl`
-  under Settings → Advanced, the box also asks that address. That is how it
-  reaches a LosOS edge gateway or a company edge gateway that is not on the
-  same LAN. There is no default host.
+- **On the local network**, by DNS-SD, with nothing to type. An edge set up
+  to announce itself publishes `_losos-edge._tcp` over mDNS with the address
+  of its API. The box finds it the same way it finds its own `.local` name.
+  This is the default.
+- **At an address you set**. `losos.edgeGateway.registrarUrl` is unset unless the
+  owner sets it under Settings → Advanced. Set it only for an edge that is
+  not on the LAN. The box asks it whether or not **Reachable from
+  outside your home** is on.
 
-An edge gateway counts as found once its `/health` answers. Several can be
-in reach at once, for example a company's edge gateway on the LAN and a
-LosOS edge gateway over the internet. The Mesh pane shows one row per edge
-gateway, marked **On this network** or **Over the internet**, with a sign
-saying whether the edge gateway is official. The next section explains that
-sign. If nothing answers, the pane shows **No edge gateway found** and what
-the box tried: "This box searched its network and nothing answered."
+An edge gateway counts as found once its `/health` answers. Several can be in reach
+at once, for example a company's edge gateway on the LAN and the LosOS edge gateway over the
+internet. The Mesh pane lists them like Wi-Fi: the connected edge gateway
+at the top with a checkmark, then **Available on this network**, marked
+**On this network** or **Over the internet**, with a sign saying whether
+the edge is official. The next section explains that sign. If nothing
+answers, the pane shows **Searching for edge gateways…** and what the box
+tried: "This box searched its network and asked `<address>`; nothing
+answered."
 
 ![The Mesh pane with the official LosOS edge found over the internet, marked with a check.](../img/mesh-official.png)
 
@@ -190,7 +192,7 @@ The pane says which of these the edge found.
 | -------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a Stripe account Stripe has checked |
-| Advanced | `losos.edgeGateway.registrarUrl`             | the edge address asked over the internet, besides the local network     |
+| Advanced | `losos.edgeGateway.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
 | Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |

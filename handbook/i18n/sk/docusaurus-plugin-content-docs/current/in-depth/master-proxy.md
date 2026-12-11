@@ -78,9 +78,9 @@ návštevník vypnutého boxu dostane namiesto nej chybu spojenia z prehliadača
 ## Zariadenie {#appliance}
 
 Nastavte `losos.edgeGateway.tunnel.enable = true` a voľby `losos.edgeGateway.*`
-(`hostname`, `applianceId`, `tokenFile`). Box si edge gateway nájde sám cez
-mDNS. `registrarUrl` a `tunnelEndpoint` nastavte iba ako voliteľnú
-náhradu, keď edge gateway nie je v tej istej LAN.
+(`hostname`, `applianceId`, `tokenFile`). Zariadenie si edge nájde samo
+cez mDNS. `registrarUrl` a `tunnelEndpoint` nastavte iba ako voliteľnú
+náhradu, keď edge nie je v tej istej LAN.
 
 ## Tunel {#the-tunnel}
 
@@ -192,9 +192,9 @@ losos.edge = {
 };
 ```
 
-Zariadenia nepotrebujú nič. ISO nainštaluje zverejnenú konfiguráciu `install`,
-panel Mesh ukáže "Edge gateway nájdený: … V tejto sieti", len čo edge
-odpovie, a zdieľanie sa dá zapnúť.
+Zariadenia nepotrebujú nič: nenesú URL registrara. ISO nainštaluje zverejnenú
+konfiguráciu `install`, panel Mesh ukáže "Edge gateway nájdený: … V tejto
+sieti", len čo edge odpovie, a zdieľanie sa dá zapnúť.
 
 Takto si úložisko spája aj LAN bez internetu. Zariadenie si zväčší vlastný disk aj
 bez akéhokoľvek edge (**Použiť rezervu…** na paneli Úložisko, režim Local). Spájanie naprieč
@@ -203,12 +203,10 @@ registrar) beží na stroji s edge. Edge na PC v LAN je teda to, vďaka čomu
 funguje lokalita offline. WAN môžete odpojiť, keďže zariadenia ho hľadajú výlučne
 cez mDNS.
 
-:::note[Dnes platia dve obmedzenia]
-- Adresa tunela na registráciu (`losos.edgeGateway.registrarUrl`) je voľba
-  zostavenia, ktorá predvolene stále ukazuje na verejný edge. Lokalita, ktorá
-  chce, aby tunel končil na jej vlastnom edge, ju nastaví vo svojom flaku.
-- Ohlásenie ide cez mDNS, takže edge a zariadenia musia zdieľať jednu broadcastovú
-  doménu (jednu VLAN).
+:::note[Dnes platí jedno obmedzenie]
+Ohlásenie ide cez mDNS, takže edge a zariadenia musia zdieľať jednu
+broadcastovú doménu (jednu VLAN). Edge, ktorý v tej LAN nie je, sa dosiahne
+iba ak sami nastavíte `losos.edgeGateway.registrarUrl`; predvolený hostiteľ nie je.
 :::
 
 `nix/demo/edge-lan/run.ts` postaví celé toto usporiadanie na jednom stroji ako
@@ -523,8 +521,8 @@ vyhľadanie názvu DNS zaznamenané z Ethereum mainnet a brány ENS.
 ## Demo nasadenie na Verceli {#demo-deployment-on-vercel}
 
 `edge/vercel/` spúšťa API registrara, ten istý router a tú istú kontrolu
-tokenu, ako Vercel Function, na prezentácie. Box ten hostiteľ nepoužíva,
-kým sami nenastavíte `losos.edgeGateway.registrarUrl`; objavovanie ide cez mDNS.
+tokenu, ako Vercel Function, na prezentácie. Zariadenie ten hostiteľ nepoužije,
+pokiaľ mu sami nenastavíte `losos.edgeGateway.registrarUrl`; hľadanie ide cez mDNS.
 Register je uložený v Neon
 Postgres a stavová stránka na `/` ukazuje registrované zariadenia a konfiguráciu
 Traefiku, ktorú by pre ne edge zapísal. Je to iba riadiaca vrstva. Tunel,

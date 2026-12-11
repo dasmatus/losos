@@ -28,7 +28,7 @@ network can reach it, and nothing else can.
   storage sharing, so you cannot turn the switch on by mistake.
 - **No market.**
 
-![The Mesh pane on a box with no edge: No edge gateway found, with what the box tried, and the mesh switches greyed with Needs an edge gateway in reach.](../img/mesh-none.png)
+![The Mesh pane on a box with no edge: Searching for edge gateways, with when it last looked, and the mesh switches greyed with Needs an edge gateway in reach.](../img/mesh-none.png)
 
 ## When this is the right type
 

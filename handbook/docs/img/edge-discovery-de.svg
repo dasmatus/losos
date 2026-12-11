@@ -19,11 +19,11 @@
   <text x="510" y="383" fill="#5c6a77" font-size="12">eine schlägt fehl</text>
 
   <rect x="30" y="66" width="252" height="118" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
-  <text x="46" y="92" font-weight="650">Nach Edge-Gateways suchen</text>
-  <text x="46" y="113" fill="#5c6a77" font-size="13">alle 20 Sekunden, von selbst:</text>
-  <text x="46" y="138" font-size="13">im LAN per mDNS</text>
-  <text x="46" y="156" font-size="13">(_losos-edge._tcp)</text>
-  <text x="46" y="174" font-size="13">eine Adresse ist extra</text>
+  <text x="46" y="92" font-weight="650">Nach Edges suchen</text>
+  <text x="46" y="113" fill="#5c6a77" font-size="13">alle 20 Sekunden, per mDNS:</text>
+  <text x="46" y="138" font-size="13">_losos-edge._tcp im LAN</text>
+  <text x="46" y="156" font-size="13">eine URL, die du setzt, extra,</text>
+  <text x="46" y="174" font-size="13">nie ein Standard-Host</text>
 
   <rect x="320" y="90" width="202" height="70" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="421" y="119" text-anchor="middle" font-weight="650">Jeden fragen</text>
@@ -51,19 +51,19 @@
   <text x="230" y="274" fill="#5c6a77" font-size="13">von selbst wiedergefunden. Kein Neustart nötig.</text>
 
   <rect x="30" y="400" width="280" height="104" rx="8" fill="#f8ecea" stroke="#a8443c" stroke-width="1.5"/>
-  <text x="46" y="426" font-weight="650" fill="#a8443c">Kein Edge-Gateway gefunden</text>
+  <text x="46" y="426" font-weight="650" fill="#a8443c">Kein Edge-Proxy gefunden</text>
   <text x="46" y="449" font-size="13">Teilen einschalten wird abgelehnt:</text>
-  <text x="46" y="468" font-size="13">„Braucht ein erreichbares Edge-Gateway.“</text>
+  <text x="46" y="468" font-size="13">„Braucht einen erreichbaren Edge-Proxy.“</text>
   <text x="46" y="487" font-size="13">Ausschalten geht immer.</text>
 
   <rect x="345" y="400" width="310" height="104" rx="8" fill="#f7f0e1" stroke="#8c6512" stroke-width="1.5"/>
-  <text x="361" y="426" font-weight="650" fill="#8c6512">⚠ Edge-Gateway, nicht offiziell</text>
-  <text x="361" y="449" font-size="13">Das einer Firma, oder ein anderes.</text>
+  <text x="361" y="426" font-weight="650" fill="#8c6512">⚠ Edge, nicht offiziell</text>
+  <text x="361" y="449" font-size="13">Der Edge einer Firma oder ein anderer.</text>
   <text x="361" y="468" font-size="13">Teilen und Fernzugriff gehen.</text>
   <text x="361" y="487" font-size="13">Der Markt nicht.</text>
 
   <rect x="690" y="400" width="280" height="104" rx="8" fill="#e5f1ec" stroke="#2e7357" stroke-width="1.5"/>
-  <text x="706" y="426" font-weight="650" fill="#2e7357">✓ Geprüftes Edge-Gateway</text>
+  <text x="706" y="426" font-weight="650" fill="#2e7357">✓ Geprüftes Gateway</text>
   <text x="706" y="449" font-size="13">Teilen und Fernzugriff gehen.</text>
   <text x="706" y="468" font-size="13">Der Markt kann laufen, sobald</text>
   <text x="706" y="487" font-size="13">er öffnet.</text>

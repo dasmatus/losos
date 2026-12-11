@@ -312,22 +312,127 @@ export default defineMessages({
   // here are the words of that refusal, ahead of it.
   "panes.mesh.edge.title": {
     en: "Edge gateway",
-    sk: "Edge gateway",
+    sk: "Okrajová brána",
     de: "Edge-Gateway",
   },
+  "panes.mesh.edge.listTitle": {
+    en: "Edge gateways",
+    sk: "Okrajové brány",
+    de: "Edge-Gateways",
+  },
+  "panes.mesh.edge.available": {
+    en: "Available on this network",
+    sk: "Dostupné v tejto sieti",
+    de: "Verfügbar in diesem Netzwerk",
+  },
+  "panes.mesh.edge.connected": {
+    en: "Connected",
+    sk: "Pripojené",
+    de: "Verbunden",
+  },
+  "panes.mesh.edge.connect": {
+    en: "Connect",
+    sk: "Pripojiť",
+    de: "Verbinden",
+  },
+  "panes.mesh.edge.forget": {
+    en: "Forget",
+    sk: "Zabudnúť",
+    de: "Vergessen",
+  },
+  "panes.mesh.edge.info": {
+    en: "About this edge gateway",
+    sk: "O tejto okrajovej bráne",
+    de: "Über dieses Edge-Gateway",
+  },
+  "panes.mesh.edge.close": {
+    en: "Close",
+    sk: "Zavrieť",
+    de: "Schließen",
+  },
+  "panes.mesh.edge.address": {
+    en: "Address",
+    sk: "Adresa",
+    de: "Adresse",
+  },
+  "panes.mesh.edge.version": {
+    en: "Version",
+    sk: "Verzia",
+    de: "Version",
+  },
+  "panes.mesh.edge.versionUnknown": {
+    en: "Unknown",
+    sk: "Neznáma",
+    de: "Unbekannt",
+  },
+  "panes.mesh.edge.latency": {
+    en: "Latency",
+    sk: "Odozva",
+    de: "Latenz",
+  },
+  "panes.mesh.edge.latencyMs": {
+    en: "{ms} ms",
+    sk: "{ms} ms",
+    de: "{ms} ms",
+  },
+  "panes.mesh.edge.trusted": {
+    en: "Trusted",
+    sk: "Dôveryhodná",
+    de: "Vertrauenswürdig",
+  },
+  "panes.mesh.edge.unverified": {
+    en: "Not verified",
+    sk: "Neoverená",
+    de: "Nicht geprüft",
+  },
+  "panes.mesh.edge.emptyAvailable": {
+    en: "None on this network yet",
+    sk: "V tejto sieti zatiaľ žiadna",
+    de: "Noch keines in diesem Netzwerk",
+  },
+  "panes.mesh.edge.connectedToast": {
+    en: "Connected to {name}",
+    sk: "Pripojené k {name}",
+    de: "Verbunden mit {name}",
+  },
+  "panes.mesh.edge.forgottenToast": {
+    en: "Stopped preferring {name}",
+    sk: "Prestalo sa preferovať {name}",
+    de: "Bevorzugung von {name} beendet",
+  },
+  "panes.mesh.edge.connectFailed": {
+    en: "Could not connect to that edge gateway",
+    sk: "K tej okrajovej bráne sa nepodarilo pripojiť",
+    de: "Konnte zu diesem Edge-Gateway nicht verbinden",
+  },
+  "panes.mesh.edge.forgetFailed": {
+    en: "Could not forget that edge gateway",
+    sk: "Tu okrajovú bránu sa nepodarilo zabudnúť",
+    de: "Konnte dieses Edge-Gateway nicht vergessen",
+  },
   "panes.mesh.edge.looking": {
-    en: "Looking for an edge gateway…",
-    sk: "Hľadá sa edge gateway…",
-    de: "Suche nach einem Edge-Gateway…",
+    en: "Searching for edge gateways…",
+    sk: "Hľadajú sa okrajové brány…",
+    de: "Suche nach Edge-Gateways…",
+  },
+  "panes.mesh.edge.searchingDetail": {
+    en: "This box looks for an edge gateway on its network over mDNS.",
+    sk: "Toto zariadenie hľadá okrajovú bránu vo svojej sieti cez mDNS.",
+    de: "Diese Box sucht in ihrem Netzwerk per mDNS nach einem Edge-Gateway.",
+  },
+  "panes.mesh.edge.lastLooked": {
+    en: "Last looked {time}",
+    sk: "Naposledy hľadané {time}",
+    de: "Zuletzt gesucht {time}",
   },
   "panes.mesh.edge.unknown": {
     en: "This box could not say whether an edge gateway is in reach.",
-    sk: "Zariadenie nevie povedať, či je edge gateway dostupný.",
+    sk: "Zariadenie nevie povedať, či je okrajová brána dostupná.",
     de: "Diese Box konnte nicht sagen, ob ein Edge-Gateway erreichbar ist.",
   },
   "panes.mesh.edge.found": {
     en: "Edge gateway found: {name}",
-    sk: "Edge gateway nájdený: {name}",
+    sk: "Okrajová brána nájdená: {name}",
     de: "Edge-Gateway gefunden: {name}",
   },
   "panes.mesh.edge.viaLan": {
@@ -366,14 +471,14 @@ export default defineMessages({
     de: "Diese Box läuft ohne Edge, darum bleibt das aus.",
   },
   "panes.mesh.edge.none": {
-    en: "No edge gateway found",
-    sk: "Žiadny edge gateway sa nenašiel",
-    de: "Kein Edge-Gateway gefunden",
+    en: "No edge gateway found yet",
+    sk: "Zatiaľ sa nenašla žiadna okrajová brána",
+    de: "Noch kein Edge-Gateway gefunden",
   },
   "panes.mesh.edge.noneDetail": {
-    en: "This box searched its network and nothing answered.",
-    sk: "Zariadenie prehľadalo svoju sieť a nič neodpovedalo.",
-    de: "Diese Box hat ihr Netzwerk durchsucht, und nichts hat geantwortet.",
+    en: "This box searched its network and nothing answered. It keeps looking.",
+    sk: "Zariadenie prehľadalo svoju sieť a nič neodpovedalo. Hľadá ďalej.",
+    de: "Diese Box hat ihr Netzwerk durchsucht, und nichts hat geantwortet. Sie sucht weiter.",
   },
   "panes.mesh.edge.noneTried": {
     en: "This box searched its network and asked {url}; nothing answered.",

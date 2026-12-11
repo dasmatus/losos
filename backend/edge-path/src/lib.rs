@@ -27,7 +27,7 @@ pub const DEFAULT_TUNNEL_PORT: u16 = 2333;
 pub enum Source {
     /// Found by DNS-SD on the local network.
     Lan,
-    /// `losos.edgeGateway.registrarUrl`.
+    /// An opt-in `losos.edgeGateway.registrarUrl`. Never a baked-in default host.
     Configured,
 }
 
@@ -83,6 +83,16 @@ pub struct Edge {
         skip_serializing_if = "Option::is_none"
     )]
     pub official_cluster: Option<String>,
+    /// How long `GET /health` took, in milliseconds, on the scan that
+    /// listed this edge. The Mesh pane draws a signal from it. Absent on
+    /// a constructed edge that was never probed.
+    #[serde(default, rename = "latencyMs", skip_serializing_if = "Option::is_none")]
+    pub latency_ms: Option<u32>,
+    /// What `/health` named as its version, when the body was JSON with
+    /// that field. Absent when the edge said only `ok`, which is the
+    /// registrar's usual answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// The tier of a connection (handbook/docs/in-depth/edge-federation.md,
@@ -208,8 +218,9 @@ pub struct ClusterView {
 
 /// The edge this box uses, out of everything the scan found: the path
 /// (handbook/docs/in-depth/edge-federation.md, "The box"). A LAN edge first,
-/// the configured official one when the LAN has none, and `None` when neither
-/// answered, which is what switches every edge-dependent feature off.
+/// an opt-in configured URL when the LAN has none, and `None` when neither
+/// answered, which is what switches every edge-dependent feature off. There
+/// is no baked-in host: with no advert and no override, the path is none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EdgePath {
     pub name: String,
@@ -705,6 +716,8 @@ pub fn candidates(adverts: &[Advert]) -> Vec<Edge> {
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         });
     }
     out
@@ -820,6 +833,8 @@ pub fn assemble_with(
                 cluster: None,
                 member: None,
                 official_cluster: None,
+                latency_ms: None,
+                version: None,
             });
         }
     }
@@ -859,6 +874,8 @@ pub fn assemble_with(
             cluster: None,
             member: None,
             official_cluster: Some(peer.cluster),
+            latency_ms: None,
+            version: None,
         });
     }
     // Every edge that answered is checked as a gateway ([`Vetter::vet`]).

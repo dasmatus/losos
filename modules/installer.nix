@@ -65,9 +65,9 @@ let
   mirror = config.losos.autoprovision.mirror;
 
   # The medium's edge: what `--tang-edge` with no address asks when a URL
-  # is set. Unset on a stock medium, and on iso-edge until LOSOS_EDGE_URL
-  # names one: the installer and the installed box discover the edge over
-  # mDNS.
+  # is set, and what the flavor asserts below is a usable address. Unset on
+  # a stock medium, and on iso-edge until LOSOS_EDGE_URL names one: the
+  # installer and the installed box discover the edge over mDNS.
   registrarUrl = config.losos.edgeGateway.registrarUrl;
   registrarUsable =
     registrarUrl != null

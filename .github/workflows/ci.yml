@@ -81,9 +81,10 @@ on:
 # What the 10-minute cap bought is kept anyway where it is still worth
 # something. clippy and test remain two jobs — they do not share build
 # artifacts — clippy type-checks and emits .rmeta, test needs linked binaries,
-# so one job would compile every crate twice. Each job matrixes over crates
-# (max-parallel 4) so legs fail independently without multiplying job ids the
-# result gate must list. And the iso job still
+# so one job would compile every crate twice. Each job is sharded into a few
+# shards (max-parallel 4); every shard runs its crates even when one fails
+# and fails if any did, keeping the job count low without multiplying job
+# ids the result gate must list. And the iso job still
 # imports losos-ctl from a sibling job as a 12 MiB artifact rather than
 # building it: of the 769 store paths in the ISO's closure, 766 are stock
 # nixpkgs that cache.nixos.org serves and losos-ctl is the only expensive one,
@@ -236,10 +237,10 @@ jobs:
           if [ "$(wc -l <<<"$files")" -ge 3000 ]; then
             full "the pull request changes more files than GitHub lists"
           fi
-          bun "$pick" <<<"$files" | tee -a "$GITHUB_OUTPUT"
+          bun "$pick" --pr <<<"$files" | tee -a "$GITHUB_OUTPUT"
 
   clippy:
-    name: "rust: clippy (${{ matrix.crate }})"
+    name: "rust: clippy (${{ matrix.id }})"
     needs: [changes]
     if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
@@ -247,21 +248,13 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        crate:
-          - backend
-          - backend/access
-          - backend/edge-path
-          - backend/mdx
-          - backend/sheets-core
-          - backend/tear
-          - backend/plugins
-          - edge/registrar
-          - edge/vercel
-          - admin-ui/lab/core
-          - admin-ui/lab/virt-rpc
-          - admin-ui/lab/render
-          - admin-ui/tui
-          - edge/contracts/solana
+        include:
+          - id: backend
+            crates: backend
+          - id: edge
+            crates: edge/registrar edge/vercel edge/contracts/solana
+          - id: small
+            crates: backend/access backend/edge-path backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -290,18 +283,27 @@ jobs:
       # whitespace, so it can change behaviour and sometimes wants human
       # judgement; unreviewed code changes have no business landing on main by
       # robot. Contrast fmt-bot below, which only reformats.
-      # One matrix leg runs rustfmt for every crate so PRs do not spawn a dozen
+      # One shard runs rustfmt for every crate so PRs do not spawn a dozen
       # identical fmt gates.
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo clippy --manifest-path ${{ matrix.crate }}/Cargo.toml --all-targets -- -D warnings
+            failed=""
+            for crate in ${{ matrix.crates }}; do
+              if ! cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets -- -D warnings; then
+                failed="$failed $crate"
+              fi
+            done
+            if [ -n "$failed" ]; then
+              echo "::error::clippy failed for:$failed"
+              exit 1
+            fi
           '
       # rustfmt is only *checked* on pull requests. On a push to main fmt-bot
       # fixes it instead — checking it here too would mean this job goes red
       # for something another job repairs a minute later, leaving a permanent
       # failure on a commit that is already fine.
       - name: rustfmt (pull requests only)
-        if: github.event_name == 'pull_request' && matrix.crate == 'backend'
+        if: github.event_name == 'pull_request' && matrix.id == 'backend'
         run: |
           nix develop .#ci -c bash -euo pipefail -c '
             cargo fmt --manifest-path backend/Cargo.toml --check
@@ -332,46 +334,54 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include:
-          - id: plugins
-            manifest: backend/plugins/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --all-targets
-          - id: mdx
-            manifest: backend/mdx/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --features wasm
-          - id: sheets-core
-            manifest: backend/sheets-core/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --features wasm
-          - id: lab-render-webgl2
+          - id: libs
+          - id: render-webgl2
             manifest: admin-ui/lab/render/Cargo.toml
             clippy_args: --target wasm32-unknown-unknown --all-targets --no-default-features --features webgl2
-          - id: lab-render-webgpu
+          - id: render-webgpu
             manifest: admin-ui/lab/render/Cargo.toml
             clippy_args: --target wasm32-unknown-unknown --all-targets --no-default-features --features webgpu
-          - id: tui
-            manifest: admin-ui/tui/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --all-targets
     # Mirrors devenv.nix's `lint-wasm`. admin-ui/lab/render takes Bevy only
     # on wasm32, so the clippy job above lints its plain Rust and never sees
     # src/app or src/web.rs. WebGL2 and WebGPU are separate matrix legs so
     # each runner holds one multi-gigabyte Bevy target tree instead of
     # cleaning between backends on a single VM.
-    # Then admin-ui/tui, whose wasm32 build is the browser bundle nix's
-    # losos-tui-wasm packages (the crate's own window is wasm32-only: the
-    # target table in Cargo.toml switches the sources over). Same toolchain
-    # as the clippy job; nixpkgs' rustc carries the wasm32 standard library.
+    # `libs`, in sequence, covers plugins, mdx, sheets-core and admin-ui/tui:
+    # its wasm32 build is the browser bundle nix's losos-tui-wasm packages
+    # (the crate's own window is wasm32-only: the target table in Cargo.toml
+    # switches the sources over). Same toolchain as the clippy job; nixpkgs'
+    # rustc carries the wasm32 standard library.
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo clippy --manifest-path ${{ matrix.manifest }} \
-              ${{ matrix.clippy_args }} -- -D warnings
+            failed=""
+            check() {
+              name="$1"; manifest="$2"; shift 2
+              if ! cargo clippy --manifest-path "$manifest" "$@" -- -D warnings; then
+                failed="$failed $name"
+              fi
+            }
+            if [ "${{ matrix.id }}" = libs ]; then
+              check plugins backend/plugins/Cargo.toml --target wasm32-unknown-unknown --all-targets
+              check mdx backend/mdx/Cargo.toml --target wasm32-unknown-unknown --features wasm
+              check sheets-core backend/sheets-core/Cargo.toml --target wasm32-unknown-unknown --features wasm
+              check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
+            else
+              check "${{ matrix.id }}" "${{ matrix.manifest }}" ${{ matrix.clippy_args }}
+            fi
+            if [ -n "$failed" ]; then
+              echo "::error::clippy-wasm failed for:$failed"
+              exit 1
+            fi
           '
 
   test:
-    name: "rust: test (${{ matrix.crate }})"
+    name: "rust: test (${{ matrix.id }})"
     needs: [changes]
     if: ${{ needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-latest
@@ -379,20 +389,13 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        crate:
-          - backend
-          - backend/access
-          - backend/edge-path
-          - backend/mdx
-          - backend/sheets-core
-          - backend/tear
-          - backend/plugins
-          - edge/registrar
-          - edge/vercel
-          - admin-ui/lab/core
-          - admin-ui/lab/virt-rpc
-          - admin-ui/lab/render
-          - admin-ui/tui
+        include:
+          - id: backend
+            crates: backend
+          - id: edge
+            crates: edge/registrar edge/vercel
+          - id: small
+            crates: backend/access backend/edge-path backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -439,7 +442,16 @@ jobs:
           export LOSOS_TEST_MONEROD="$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#monero-cli)/bin/monerod"
           export LOSOS_TEST_TANG="$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#tang^out')"
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo test --manifest-path ${{ matrix.crate }}/Cargo.toml
+            failed=""
+            for crate in ${{ matrix.crates }}; do
+              if ! cargo test --manifest-path "$crate/Cargo.toml"; then
+                failed="$failed $crate"
+              fi
+            done
+            if [ -n "$failed" ]; then
+              echo "::error::test failed for:$failed"
+              exit 1
+            fi
           '
       # The hit rate, so a cache that stopped being taken is visible in the
       # log rather than as a job that quietly got slower.

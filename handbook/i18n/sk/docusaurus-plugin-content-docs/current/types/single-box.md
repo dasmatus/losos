@@ -27,7 +27,7 @@ a telefóny v tej sieti a nič iné.
   zdieľanie úložiska, ktoré závisí od siete, takže prepínač omylom nezapnete.
 - **Žiadny trh.**
 
-![Panel Mesh na zariadení bez edge: Žiadny edge gateway sa nenašiel, s tým, čo zariadenie skúsilo, a prepínače mesh sivé s textom Vyžaduje dostupný edge gateway.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh na zariadení bez edge: Hľadajú sa okrajové brány, s tým, kedy zariadenie naposledy hľadalo, a prepínače mesh sivé s textom Vyžaduje dostupnú okrajovú bránu.](@site/docs/img/mesh-none-sk.png)
 
 ## Kedy je to správny typ \{#when-this-is-the-right-type}
 

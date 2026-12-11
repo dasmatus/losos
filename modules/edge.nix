@@ -1222,16 +1222,25 @@ let
   # modules/edge-inference.nix): the catalogue, the loopback ports the
   # lending boxes' RPC tunnels are bound on, and where the registrar writes
   # each head's environment and finds its socket.
-  inferenceArgs = lib.optionals cfg.inference.enable [
-    "--inference-models"
-    "/etc/losos/inference-models.json"
-    "--llm-port-range"
-    "${toString cfg.inference.portRange.from}-${toString cfg.inference.portRange.to}"
-    "--llm-env-dir"
-    "/run/losos-llm-env"
-    "--llm-socket-dir"
-    "/run/losos-llm-heads"
-  ];
+  inferenceArgs =
+    lib.optionals cfg.inference.enable [
+      "--inference-models"
+      "/etc/losos/inference-models.json"
+      "--llm-port-range"
+      "${toString cfg.inference.portRange.from}-${toString cfg.inference.portRange.to}"
+      "--llm-env-dir"
+      "/run/losos-llm-env"
+      "--llm-socket-dir"
+      "/run/losos-llm-heads"
+    ]
+    # With SkyPilot on, heads are SkyPilot services on the cluster
+    # (modules/skypilot.nix), asked through the API server on loopback.
+    ++
+      lib.optionals (cfg.inference.enable && cfg.skypilot.enable && !(config.losos.ai.disable or false))
+        [
+          "--skypilot-api"
+          "http://127.0.0.1:${toString cfg.skypilot.port}"
+        ];
 
   # The page boxes are managed from (losos.edgeGateway.manage, server/manage.rs in
   # the registrar). The key is made by the registrar on its first start.

@@ -87,9 +87,9 @@ stattdessen den Verbindungsfehler seines Browsers.
 ## Appliance {#appliance}
 
 Setze `losos.edgeGateway.tunnel.enable = true` und die Optionen `losos.edgeGateway.*`
-(`hostname`, `applianceId`, `tokenFile`). Die Box findet das Edge-Gateway
-selbst über mDNS. Setze `registrarUrl` und `tunnelEndpoint` nur als
-optionale Überschreibung, wenn das Edge-Gateway nicht im selben LAN ist.
+(`hostname`, `applianceId`, `tokenFile`). Die Box findet die Edge selbst
+per mDNS. `registrarUrl` und `tunnelEndpoint` setzt du nur als
+freiwillige Vorgabe, wenn die Edge nicht im selben LAN ist.
 
 ## Der Tunnel {#the-tunnel}
 
@@ -213,10 +213,10 @@ losos.edge = {
 };
 ```
 
-Die Boxen brauchen nichts. Das ISO installiert die veröffentlichte
-`install`-Konfiguration, der Mesh-Bereich zeigt "Edge-Gateway gefunden: … In diesem
-Netzwerk", sobald die Edge antwortet,
-und das Teilen lässt sich einschalten.
+Die Boxen brauchen nichts: sie bringen keine Registrar-URL mit. Das ISO
+installiert die veröffentlichte `install`-Konfiguration, der Mesh-Bereich
+zeigt "Edge-Gateway gefunden: … In diesem Netzwerk", sobald die Edge
+antwortet, und das Teilen lässt sich einschalten.
 
 So bündelt auch ein LAN ohne Internet seinen Speicher. Eine Box vergrößert
 ihre eigene Festplatte ganz ohne Edge (**Reserve nutzen** im Bereich Speicher, Modus Local). Das
@@ -226,13 +226,11 @@ Eine Edge auf einem PC im LAN ist also das, was einen Offline-Standort zum
 Laufen bringt. Das WAN kann abgezogen werden, denn die Boxen finden sie
 ausschließlich per mDNS.
 
-:::note[Derzeit zwei Einschränkungen]
-- Die Registrierungsadresse des Tunnels (`losos.edgeGateway.registrarUrl`) ist
-  eine Build-Option, die standardmäßig noch auf die öffentliche Edge zeigt.
-  Ein Standort, an dem der Tunnel auf der eigenen Edge enden soll, setzt sie
-  in seinem eigenen Flake.
-- Die Ankündigung läuft über mDNS, daher müssen Edge und Boxen eine
-  Broadcast-Domäne teilen (ein VLAN).
+:::note[Derzeit eine Einschränkung]
+Die Ankündigung läuft über mDNS, daher müssen Edge und Boxen eine
+Broadcast-Domäne teilen (ein VLAN). Eine Edge, die nicht in diesem LAN
+ist, erreichst du nur, wenn du `losos.edgeGateway.registrarUrl` selbst setzt;
+einen Standard-Host gibt es nicht.
 :::
 
 `nix/demo/edge-lan/run.ts` baut diese ganze Anordnung auf einem Rechner als VMs
@@ -579,8 +577,8 @@ Mainnet und dem Gateway von ENS.
 
 `edge/vercel/` betreibt die API des Registrars, denselben Router und dieselbe
 Token-Prüfung, als Vercel Function, für Präsentationen. Eine Box nutzt diesen
-Host nicht, solange du `losos.edgeGateway.registrarUrl` nicht selbst setzt;
-Entdeckung läuft über mDNS. Die Registry liegt in einer Neon
+Host nicht, es sei denn, du setzt `losos.edgeGateway.registrarUrl` darauf; die
+Suche läuft über mDNS. Die Registry liegt in einer Neon
 Postgres, und eine Statusseite unter `/` zeigt die registrierten Boxen und
 die Traefik-Konfiguration, die die Edge für sie schreiben würde. Es ist nur
 die Control Plane. Der Tunnel, das TLS von Traefik, das Mesh und der

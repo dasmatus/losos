@@ -27,25 +27,27 @@ kann auch auf dem Markt des Edge-Gateways handeln. Das Projekt betreibt das
 Alle 20 Sekunden sucht die Box selbst nach einem Edge-Gateway. Standardmäßig
 horcht sie im lokalen Netz; eine Adresse ist nur ein optionales Extra.
 
-![Wie eine Box ein Edge-Gateway findet: Sie sucht alle 20 Sekunden im LAN per mDNS und, wenn du eine setzt, unter einer konfigurierten Adresse; keine Antwort heißt, dass das Teilen verweigert bleibt.](@site/docs/img/edge-discovery-de.svg)
+![Wie eine Box eine Edge findet: Sie sucht alle 20 Sekunden im LAN per mDNS, fordert jede antwortende Edge heraus, und vier Prüfungen entscheiden, ob die Edge offiziell ist; keine Antwort heißt, dass das Teilen verweigert bleibt.](@site/docs/img/edge-discovery-de.svg)
 
-- **Im lokalen Netz**, per DNS-SD. Ein Edge-Gateway, das so eingerichtet ist,
-  dass es sich ankündigt, veröffentlicht `_losos-edge._tcp` per mDNS mit der
-  Adresse seiner API. Die Box findet es auf dieselbe Weise, wie sie ihren
-  eigenen `.local`-Namen findet. Es gibt keine Adresse einzutippen.
-- **Unter einer Adresse, die du setzt**. Wenn du unter Einstellungen →
-  Erweitert `losos.edgeGateway.registrarUrl` setzt, fragt die Box auch diese
-  Adresse. So erreicht sie ein LosOS-Edge-Gateway oder ein Firmen-Edge-Gateway,
-  das nicht im selben LAN ist. Es gibt keinen Standard-Host.
+- **Im lokalen Netz**, per DNS-SD, ohne Adresse einzutippen. Eine Edge, die
+  so eingerichtet ist, dass sie sich ankündigt, veröffentlicht
+  `_losos-edge._tcp` per mDNS mit der Adresse ihrer API. Die Box findet sie
+  auf dieselbe Weise, wie sie ihren eigenen `.local`-Namen findet. Das ist
+  der Standard.
+- **Unter einer Adresse, die du setzt**. `losos.edgeGateway.registrarUrl` ist leer,
+  bis du sie unter Einstellungen → Erweitert setzt. Setze sie nur für eine
+  Edge, die nicht im LAN ist. Die Box fragt dort nach, egal ob **Auch von
+  außerhalb erreichbar** an ist oder nicht.
 
-Ein Edge-Gateway gilt als gefunden, sobald sein `/health` antwortet. Es
-können mehrere zugleich erreichbar sein, zum Beispiel das Edge-Gateway einer
-Firma im LAN und ein LosOS-Edge-Gateway über das Internet. Der Bereich Mesh
-zeigt eine Zeile pro Edge-Gateway, markiert mit **In diesem Netzwerk** oder
-**Über das Internet**, und mit einem Zeichen dafür, ob das Edge-Gateway
-offiziell ist. Der nächste Abschnitt erklärt dieses Zeichen. Antwortet
-nichts, zeigt der Bereich **Kein Edge-Gateway gefunden** und was die Box
-versucht hat: „Diese Box hat ihr Netzwerk durchsucht, und nichts hat
+Eine Edge gilt als gefunden, sobald ihr `/health` antwortet. Es können
+mehrere zugleich erreichbar sein, zum Beispiel die Edge einer Firma im LAN
+und die LosOS-Edge über das Internet. Der Bereich Mesh zeigt sie wie eine
+WLAN-Liste: das verbundene Edge-Gateway oben mit Häkchen, darunter
+**Verfügbar in diesem Netzwerk**, markiert mit **In diesem Netzwerk** oder
+**Über das Internet**, und mit einem Zeichen dafür, ob die Edge offiziell
+ist. Der nächste Abschnitt erklärt dieses Zeichen. Antwortet nichts, zeigt
+der Bereich **Suche nach Edge-Gateways…** und was die Box versucht hat:
+„Diese Box hat ihr Netzwerk durchsucht und `<address>` gefragt; nichts hat
 geantwortet.“
 
 ![Der Bereich Mesh mit der offiziellen LosOS-Edge, gefunden über das Internet, markiert mit einem Häkchen.](@site/docs/img/mesh-official-de.png)
@@ -212,7 +214,7 @@ Edge gefunden hat.
 | --------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
 | Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und ein Stripe-Konto, das Stripe geprüft hat |
-| Erweitert | `losos.edgeGateway.registrarUrl`             | die Adresse der Edge, die neben dem lokalen Netz über das Internet gefragt wird |
+| Erweitert | `losos.edgeGateway.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
 | Mesh      | Dem Mesh beitreten                     | nimmt diese Box in den Cluster der Edge auf; braucht eine erreichbare Edge, den Tunnel an und einen eigenen Namen |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |
 | Mesh      | Stunden                                | das tägliche Zeitfenster, in der eigenen Zeitzone dieser Box            |

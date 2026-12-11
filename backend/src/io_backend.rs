@@ -17,7 +17,7 @@ use anyhow::Context;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Where everything lives. Resolved once from the environment.
@@ -673,29 +673,38 @@ impl VarlinkConn {
     }
 }
 
+/// One `/health` probe: how long it took and what version the body named.
+struct EdgeProbe {
+    latency_ms: u32,
+    version: Option<String>,
+}
+
 /// Whether `url` is a live edge registrar: its `/health` answers 2xx inside
 /// the probe budget. Plain curl, no `--proto` pin: a LAN edge is reached
 /// over http by design (there is no CA for `.local`), and the probe carries
-/// nothing but the request line.
-fn edge_answers(url: &str) -> bool {
+/// nothing but the request line. The Mesh pane draws a signal from the
+/// time, and a version from the body when it is JSON.
+fn edge_probe(url: &str) -> Option<EdgeProbe> {
+    let start = std::time::Instant::now();
     let out = std::process::Command::new("curl")
-        .args([
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--output",
-            "/dev/null",
-        ])
+        .args(["--silent", "--show-error", "--fail"])
         .args(["--max-time", &crate::edge::PROBE_TIMEOUT_SECS.to_string()])
         .args(["--max-redirs", "0"])
         .arg(format!("{url}/health"))
         .stdin(std::process::Stdio::null())
         .output();
     match out {
-        Ok(out) => out.status.success(),
+        Ok(out) if out.status.success() => {
+            let latency_ms = start.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+            Some(EdgeProbe {
+                latency_ms,
+                version: crate::edge::parse_health_version(&String::from_utf8_lossy(&out.stdout)),
+            })
+        }
+        Ok(_) => None,
         Err(e) => {
             tracing::info!(error = %e, "curl could not run (is it on lososd's unit path? see modules/daemon.nix)");
-            false
+            None
         }
     }
 }
@@ -872,11 +881,22 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
     let nonce = fresh_nonce();
     let mut vetter = vetter().lock().unwrap_or_else(|p| p.into_inner());
     let mut ledger_changed = false;
+    let probes = std::sync::Mutex::new(std::collections::HashMap::<String, EdgeProbe>::new());
+    let answered = |url: &str| match edge_probe(url) {
+        Some(p) => {
+            probes
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .insert(url.to_string(), p);
+            true
+        }
+        None => false,
+    };
     let mut status = crate::edge::assemble_with(
         browse_lan().as_deref(),
         configured.as_deref(),
         configured_tunnel.as_deref(),
-        edge_answers,
+        answered,
         edge_describe,
         |url| {
             if nonce.is_empty() {
@@ -893,6 +913,13 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
         },
         now,
     );
+    let probed = probes.into_inner().unwrap_or_else(|p| p.into_inner());
+    for edge in &mut status.edges {
+        if let Some(p) = probed.get(&edge.url) {
+            edge.latency_ms = Some(p.latency_ms);
+            edge.version = p.version.clone();
+        }
+    }
     if ledger_changed {
         let body = serde_json::to_vec_pretty(&vetter.ledger).unwrap_or_default();
         if let Err(e) = atomic_write(&gateways_file(), &body) {
@@ -2067,32 +2094,61 @@ pub struct IoLosos {
     pub paths: Paths,
     state_lock: Arc<Mutex<()>>,
     /// The latest edge scan (`crate::edge`), shared by every clone. `None`
-    /// until the scanner thread has run once; `edge_status` then scans
-    /// inline rather than answer "unknown" to the first caller.
+    /// until the scanner thread has run once; `GET /api/edge` then answers
+    /// `discovery.state = searching` rather than blocking on a browse.
     edge: Arc<Mutex<Option<crate::edge::EdgeStatus>>>,
+    /// True while `scan_edge` is in a browse. The Mesh pane's spinner
+    /// reads this through `discovery.state`.
+    scanning: Arc<AtomicBool>,
+    /// Bumped when the cached scan or the in-flight flag changes, so
+    /// `GET /api/edge/watch` can push the Mesh pane a new list.
+    edge_watch: tokio::sync::watch::Sender<u64>,
 }
 
 impl IoLosos {
     /// A backend and a fresh lock. Call this **once** per process and clone the
     /// result; two separately constructed backends do not serialise each other.
     pub fn new(paths: Paths) -> Self {
+        let (edge_watch, _) = tokio::sync::watch::channel(0);
         IoLosos {
             paths,
             state_lock: Arc::new(Mutex::new(())),
             edge: Arc::new(Mutex::new(None)),
+            scanning: Arc::new(AtomicBool::new(false)),
+            edge_watch,
         }
+    }
+
+    /// Tell watchers the list of edge gateways may have changed.
+    fn notify_edge(&self) {
+        self.edge_watch.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// A receiver that fires whenever [`IoLosos::notify_edge`] runs.
+    pub fn subscribe_edge(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.edge_watch.subscribe()
     }
 
     /// Look for an edge gateway now and remember the answer. What the scanner
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
     pub fn scan_edge(&self) -> crate::edge::EdgeStatus {
+        self.scanning.store(true, Ordering::Release);
+        self.notify_edge();
+        let status = self.scan_edge_inner();
+        self.scanning.store(false, Ordering::Release);
+        self.notify_edge();
+        status
+    }
+
+    fn scan_edge_inner(&self) -> crate::edge::EdgeStatus {
         // An edgeless box (modules/edgeless.nix) looks for no edge: no
         // registrar probe, no LAN browse, and no path files for units it
         // does not run.
         if crate::edge::edgeless() {
             let status = crate::edge::edgeless_status();
             *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+            self.notify_edge();
             return status;
         }
         let mut status = scan_edge_now();
@@ -2120,6 +2176,18 @@ impl IoLosos {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
+    }
+
+    /// The registrar URL the owner last connected to (`POST /api/edge/path`).
+    fn edge_prefer_file(&self) -> PathBuf {
+        self.paths.state_dir.join("edge-prefer")
+    }
+
+    fn edge_prefer(&self) -> Option<String> {
+        std::fs::read_to_string(self.edge_prefer_file())
+            .ok()
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| crate::edge::plain_http_url(s))
     }
 
     fn edge_hold_file(&self) -> PathBuf {
@@ -2165,10 +2233,12 @@ impl IoLosos {
     fn route_edge(&self, status: &mut crate::edge::EdgeStatus) {
         let member_of = self.edge_cluster();
         let current_env = edge_path_file().and_then(|f| std::fs::read_to_string(f).ok());
-        let current = current_env
-            .as_deref()
-            .and_then(|env| crate::edge::env_value(env, "LOSOS_EDGE_PATH_URL"))
-            .map(str::to_string);
+        let current = self.edge_prefer().or_else(|| {
+            current_env
+                .as_deref()
+                .and_then(|env| crate::edge::env_value(env, "LOSOS_EDGE_PATH_URL"))
+                .map(str::to_string)
+        });
         let hold = self.edge_hold(current_env.as_deref());
         let seed = std::env::var("LOSOS_APPLIANCE_ID").unwrap_or_default();
         let bans = edge_bans();
@@ -2233,6 +2303,39 @@ impl IoLosos {
         *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
         drive_edge_path(&status);
         self.publish_managed();
+        self.notify_edge();
+        Ok(status)
+    }
+
+    /// The owner connects to the discovered gateway at `url`, or forgets
+    /// that preference (`None`). A local gateway also becomes this box's
+    /// cluster. The last scan is routed again and the tunnel units follow.
+    pub fn set_edge_path(&self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        match url {
+            Some(u) => {
+                let status = self.edge_cached();
+                let edge = crate::edge::check_path_connect(&status, u)?;
+                atomic_write(
+                    &self.edge_prefer_file(),
+                    format!("{}\n", edge.url).as_bytes(),
+                )?;
+                if edge.tier == crate::edge::Tier::Secondary {
+                    let cluster = crate::edge::cluster_key(edge);
+                    atomic_write(&self.edge_cluster_file(), format!("{cluster}\n").as_bytes())?;
+                }
+            }
+            None => match std::fs::remove_file(self.edge_prefer_file()) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            },
+        }
+        let mut status = self.edge_cached();
+        self.route_edge(&mut status);
+        *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+        drive_edge_path(&status);
+        self.publish_managed();
+        self.notify_edge();
         Ok(status)
     }
 
@@ -2271,13 +2374,14 @@ impl IoLosos {
         }
     }
 
-    /// The cached scan, or a fresh one when there is none yet.
+    /// The cached scan, or unknown before the first. GET /api/edge must
+    /// not wait for a browse: it reports searching until this is filled.
     fn edge_cached(&self) -> crate::edge::EdgeStatus {
-        let cached = self.edge.lock().unwrap_or_else(|p| p.into_inner()).clone();
-        match cached {
-            Some(status) => status,
-            None => self.scan_edge(),
-        }
+        self.edge
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+            .unwrap_or_else(crate::edge::EdgeStatus::unknown)
     }
 
     /// Take the state lock.
@@ -2321,11 +2425,23 @@ impl Losos for IoLosos {
         Ok(self.edge_cached())
     }
 
+    fn edge_scanning(&self) -> bool {
+        self.scanning.load(Ordering::Acquire)
+    }
+
     fn set_edge_cluster(
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus> {
         IoLosos::set_edge_cluster(self, cluster)
+    }
+
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        IoLosos::set_edge_path(self, url)
+    }
+
+    fn edge_preferred(&self) -> Option<String> {
+        self.edge_prefer()
     }
 
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls> {

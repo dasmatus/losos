@@ -69,8 +69,9 @@ In short:
 4. On each box, give the box a name of its own and turn **Reachable from
    outside your home** on, both under Network, then turn **Join the mesh**
    on. The box signs in to the edge with its tunnel key, and every box
-   starts with the same name, which the edge accepts only once. If the edge
-   is *not* on the same network, first enter its address under Settings →
+   starts with the same name, which the edge accepts only once. Boxes on
+   the same network find the edge gateway over mDNS with nothing configured. If the
+   edge is *not* on the same network, enter its address under Settings →
    Advanced, in `losos.edgeGateway.registrarUrl`. mDNS announcements do not cross
    routers.
 

@@ -83,11 +83,10 @@ option it turns on, `losos.edgeGateway.lan.advertise`, is the one a real site se
 - There is no public DNS and no certificate: ACME fails in the VM and is
   logged, not fatal. A site with a public name gets Let's Encrypt as the
   edge module always did.
-- The box's `losos.edgeGateway.registrarUrl` (the address the tunnel enrols at)
-  is a build-time option that still defaults to the public edge. Discovery
-  opens the sharing gate; a site that wants the tunnel to terminate on its
-  LAN edge sets that option to the edge's URL in its own flake. Feeding the
-  discovered URL into the tunnel is not done yet.
+- The box's `losos.edgeGateway.registrarUrl` is unset by default. Discovery over
+  mDNS both opens the sharing gate and is the path the tunnel enrols at
+  (`/run/losos/edge-path.env`). Set the option only for an edge that is not
+  on the LAN.
 - The demo edge is not an open gateway (`losos.edgeGateway.passport.enable` is
   off), so the box shows it with a warning sign ("Not an official LosOS
   edge"): discovery and sharing work, the market stays off. That is also what

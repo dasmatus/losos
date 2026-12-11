@@ -80,9 +80,9 @@ a box that is off gets the browser's own connection error instead.
 ## Appliance
 
 Set `losos.edgeGateway.tunnel.enable = true` and the `losos.edgeGateway.*` options
-(`hostname`, `applianceId`, `tokenFile`). The box finds the edge gateway over
+(`hostname`, `applianceId`, `tokenFile`). The box finds the edge over
 mDNS on its own. Set `registrarUrl` and `tunnelEndpoint` only as an
-opt-in override when the edge gateway is not on the same LAN.
+opt-in override when the edge is not on the same LAN.
 
 ## The tunnel
 
@@ -196,9 +196,10 @@ losos.edge = {
 };
 ```
 
-The boxes need nothing. The ISO installs the published `install`
-configuration, the Mesh pane shows "Edge gateway found: … On this network" once
-the edge answers, and sharing can be switched on.
+The boxes need nothing: they do not ship a registrar URL. The ISO installs
+the published `install` configuration, the Mesh pane shows "Edge gateway
+found: … On this network" once the edge answers, and sharing can be
+switched on.
 
 This is also how a LAN with no internet pools storage. A box grows its own
 disk without any edge (**Use the reserve** on the Storage pane, Local mode). Pooling across boxes is
@@ -207,12 +208,10 @@ registrar) lives on the edge machine. So an edge on a LAN PC is what makes an
 offline site work. The WAN can be unplugged, since mDNS is all the boxes use
 to find it.
 
-:::note[Two limits today]
-- The tunnel's enrolment address (`losos.edgeGateway.registrarUrl`) is a
-  build-time option that still defaults to the public edge. A site that
-  wants the tunnel to end on its own edge sets it in its own flake.
-- The advert is mDNS, so the edge and the boxes must share a broadcast
-  domain (one VLAN).
+:::note[One limit today]
+The advert is mDNS, so the edge and the boxes must share a broadcast
+domain (one VLAN). An edge that is not on that LAN is reached only if you
+set `losos.edgeGateway.registrarUrl` yourself; there is no default host.
 :::
 
 `nix/demo/edge-lan/run.ts` stands this whole arrangement up on one machine as VMs

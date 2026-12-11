@@ -138,6 +138,13 @@ pub trait Losos {
     /// daemon answers from its scanner's cache; the fake answers what a test
     /// put there. Never an error for "nothing found": that is a status.
     fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus>;
+    /// Whether a browse for an edge gateway is in flight right now. `GET
+    /// /api/edge` reports `discovery.state = searching` while this is true
+    /// and nothing has answered yet; the scanner's cache is otherwise the
+    /// last finished look.
+    fn edge_scanning(&self) -> bool {
+        false
+    }
     /// Whether this box was built edgeless (`losos.edgeless`,
     /// modules/edgeless.nix): then nothing an edge serves may be turned on.
     fn edgeless(&self) -> bool {
@@ -150,6 +157,19 @@ pub trait Losos {
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus>;
+    /// Prefer the discovered gateway at `url` as the path, or (`None`)
+    /// forget that preference and let the path rule choose again. The
+    /// gateway must have answered the last scan. Returns the status with
+    /// the new path.
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        let _ = url;
+        anyhow::bail!("choosing an edge gateway is not available here")
+    }
+    /// The registrar URL the owner last connected to, if they did
+    /// (`POST /api/edge/path`). The Mesh pane's Forget only names this one.
+    fn edge_preferred(&self) -> Option<String> {
+        None
+    }
     /// The box's own TLS on its public names (`crate::edge::PublicTls`):
     /// what modules/public-tls.nix wrote. Absent files are a status.
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls>;
@@ -1748,7 +1768,38 @@ pub fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
     // so instead of "no edge gateway found".
     out["edgeless"] = json!(l.edgeless());
+    // Searching / found / none, plus when the last browse finished. The
+    // UI draws the animated look from this, never from a baked-in host.
+    out["discovery"] = crate::edge::discovery_json(&status, l.edge_scanning(), l.edgeless());
+    // The gateway the owner connected to, if they did. Forget only names
+    // this one; an auto-chosen path has none.
+    out["preferredUrl"] = json!(l.edge_preferred());
     Ok(out)
+}
+
+/// The owner connects to a discovered edge gateway, or forgets that
+/// preference (`POST /api/edge/path`, `{"url": "http://office.local:8443"}`
+/// or `{"url": null}`). Connecting to a local gateway also moves the box
+/// into that gateway's cluster. The path is chosen again from the last
+/// scan and the tunnel units follow at once.
+///
+/// # Errors
+/// [`crate::edge::PathNotInReach`] when `url` did not answer,
+/// [`crate::edge::PathNotUsable`] when it cannot be the path, and
+/// [`crate::edge::HeldByDomain`] while a custom domain holds the box
+/// elsewhere.
+pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<Value> {
+    if let Some(u) = url {
+        crate::edge::check_path_connect(&l.edge_status()?, u)?;
+    } else if let Some(held) = l.edge_status()?.held {
+        return Err(crate::edge::HeldByDomain(held).into());
+    }
+    let status = l.set_edge_path(url)?;
+    Ok(json!({
+        "cluster": status.cluster,
+        "path": status.path,
+        "preferredUrl": l.edge_preferred(),
+    }))
 }
 
 /// The owner moves the box to another secondary cluster in reach, or lets it
@@ -3712,6 +3763,108 @@ mod tests {
         let doc = cmd_edge(&mut fake).unwrap();
         assert_eq!(doc["reachable"], false);
         assert_eq!(doc["edges"], serde_json::json!([]));
+        assert_eq!(doc["discovery"]["state"], "none");
+        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "GET /api/edge must not invent a host, got {body}"
+        );
+    }
+
+    #[test]
+    fn the_edge_document_says_when_the_box_is_searching_for_a_gateway() {
+        let mut fake = FakeLosos::new();
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["discovery"]["state"], "found");
+        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
+        assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
+
+        let mut fake = FakeLosos::new().searching_for_edge();
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["discovery"]["state"], "searching");
+        assert_eq!(doc["discovery"]["lastLookedAt"], Value::Null);
+        assert_eq!(doc["reachable"], false);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "a searching document must not name a host, got {body}"
+        );
+
+        let mut fake = FakeLosos::new().without_edge();
+        fake.edgeless = true;
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["edgeless"], true);
+        assert_eq!(doc["discovery"]["state"], "none");
+    }
+
+    #[test]
+    fn the_edge_document_lists_every_discovered_gateway() {
+        use crate::edge::{Edge, EdgeStatus, Source, Tier};
+        let mut fake = FakeLosos::new();
+        fake.edge = EdgeStatus::found(
+            vec![
+                Edge {
+                    name: "office".into(),
+                    url: "http://office.local:8443".into(),
+                    source: Source::Lan,
+                    official: false,
+                    gateway: None,
+                    tunnel: Some("office.local:2333".into()),
+                    on_network: true,
+                    tier: Tier::Secondary,
+                    cluster: Some("office".into()),
+                    member: Some("office".into()),
+                    official_cluster: None,
+                    latency_ms: Some(12),
+                    version: Some("0.6.0".into()),
+                },
+                Edge {
+                    name: "garage".into(),
+                    url: "http://garage.local:8443".into(),
+                    source: Source::Lan,
+                    official: false,
+                    gateway: None,
+                    tunnel: Some("garage.local:2333".into()),
+                    on_network: true,
+                    tier: Tier::Secondary,
+                    cluster: Some("lab".into()),
+                    member: Some("garage".into()),
+                    official_cluster: None,
+                    latency_ms: Some(40),
+                    version: None,
+                },
+            ],
+            true,
+            None,
+        );
+        fake.edge.checked_at = Some(1);
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["edges"].as_array().map(|a| a.len()), Some(2));
+        assert_eq!(doc["edges"][0]["url"], "http://office.local:8443");
+        assert_eq!(doc["edges"][1]["name"], "garage");
+        assert_eq!(doc["edges"][0]["latencyMs"], 12);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "the list must not invent a host, got {body}"
+        );
+
+        cmd_edge_path(&mut fake, Some("http://garage.local:8443")).unwrap();
+        assert_eq!(
+            fake.preferred_url.as_deref(),
+            Some("http://garage.local:8443")
+        );
+        assert_eq!(
+            cmd_edge(&mut fake).unwrap()["path"]["url"],
+            "http://garage.local:8443"
+        );
+        cmd_edge_path(&mut fake, None).unwrap();
+        assert_eq!(fake.preferred_url, None);
+        assert!(cmd_edge_path(&mut fake, Some("http://gone.local:8443"))
+            .unwrap_err()
+            .downcast_ref::<crate::edge::PathNotInReach>()
+            .is_some());
     }
 
     #[test]
@@ -3766,6 +3919,8 @@ mod tests {
             cluster: Some(cluster.into()),
             member: Some(member.into()),
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         };
         let mut fake = FakeLosos::new();
         fake.edge = EdgeStatus::found(

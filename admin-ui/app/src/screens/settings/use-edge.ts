@@ -1,28 +1,26 @@
 import * as React from "react";
 import {
-  getEdge,
   hasToken,
-  isAbort,
-  isUnauthorized,
   subscribeAuth,
+  watchEdge,
   type EdgeResponse,
 } from "@/lib/api";
 
-/* The edge gateway, as the box last saw it.
+/* The edge gateways, as the box last saw them.
  *
- * lososd looks for an edge every few seconds, on the LAN (DNS-SD) and at the
- * configured registrar, and GET /api/edge is its latest answer. The Mesh pane
- * shows it and the two sharing switches read it, because the daemon refuses
- * to turn sharing on without one (a 409 with `edgeRequired`, or `edgeless`
+ * lososd looks for an edge gateway every few seconds on the LAN (DNS-SD)
+ * and, only when the owner set one, at an opt-in registrar. GET /api/edge
+ * is its latest answer, including `discovery` (searching, found, or none,
+ * with when it last looked) and the full `edges` list. GET /api/edge/watch
+ * pushes a new document when a gateway appears or vanishes; this hook
+ * follows that stream, and polls GET /api/edge when the stream is missing
+ * (the tests' catch-all). The Mesh pane draws the animated search and the
+ * Wi-Fi-style list from that, never from a baked-in host.
+ *
+ * The two sharing switches also read it, because the daemon refuses to
+ * turn sharing on without one (a 409 with `edgeRequired`, or `edgeless`
  * on a box built with no edge): a switch that is going to be refused should
- * say so before it is touched, in the same words the refusal would use.
- *
- * Polled, not fetched once: the whole point of the reading is that it moves
- * when an edge appears or goes away, and the demo of exactly that is what
- * the pane exists to show. The period is the daemon's own scan cadence,
- * roughly; faster would only re-read the same cached scan. */
-
-export const EDGE_PERIOD_MS = 10000;
+ * say so before it is touched, in the same words the refusal would use. */
 
 export type EdgeState =
   | { kind: "loading" }
@@ -56,27 +54,12 @@ export function useEdge(): EdgeView {
       return;
     }
     const controller = new AbortController();
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const ask = async (): Promise<void> => {
-      try {
-        const edge = await getEdge({ signal: controller.signal });
-        if (cancelled) return;
-        setState({ kind: "known", edge });
-      } catch (error) {
-        if (cancelled || isAbort(error) || isUnauthorized(error)) return;
-        setState({ kind: "failed", message: describe(error) });
-      }
-      if (!cancelled) timer = setTimeout(() => void ask(), EDGE_PERIOD_MS);
-    };
-    void ask();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (timer !== null) clearTimeout(timer);
-    };
+    watchEdge(
+      (edge) => setState({ kind: "known", edge }),
+      (error) => setState({ kind: "failed", message: describe(error) }),
+      controller.signal,
+    );
+    return () => controller.abort();
   }, [signedIn, tick]);
 
   const refresh = React.useCallback(() => setTick((n) => n + 1), []);

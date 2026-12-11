@@ -25,7 +25,7 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge,
+    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path,
     cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
     cmd_state, cmd_status, cmd_storage,
 };
@@ -373,6 +373,12 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
     // A move to a secondary cluster with no gateway in reach, or one a
     // custom domain holds the box against.
     if let Some(why) = e.downcast_ref::<crate::edge::ClusterNotInReach>() {
+        return err(StatusCode::CONFLICT, &why.to_string());
+    }
+    if let Some(why) = e.downcast_ref::<crate::edge::PathNotInReach>() {
+        return err(StatusCode::CONFLICT, &why.to_string());
+    }
+    if let Some(why) = e.downcast_ref::<crate::edge::PathNotUsable>() {
         return err(StatusCode::CONFLICT, &why.to_string());
     }
     if let Some(why) = e.downcast_ref::<crate::edge::HeldByDomain>() {
@@ -4288,6 +4294,69 @@ async fn get_status(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 /// What the daemon found when it last looked for an edge gateway.
 async fn get_edge(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/edge", false, || run(&api, cmd_edge))
+}
+
+/// Live list of edge gateways: Server-Sent Events, one `edge` event whenever
+/// the scan cache or the in-flight browse flag changes. The Mesh pane
+/// follows this so a gateway appearing or vanishing does not need a reload.
+/// Falls back to polling GET /api/edge when this route is missing.
+async fn get_edge_watch(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    if let Err(refused) = gate_at(&api, &req, "/api/edge/watch", None, false) {
+        return *refused;
+    }
+    let backend = api.backend.clone();
+    let rx = backend.subscribe_edge();
+    let stream =
+        futures_util::stream::unfold((backend, rx, true), |(backend, mut rx, first)| async move {
+            if !first {
+                tokio::select! {
+                    changed = rx.changed() => {
+                        if changed.is_err() {
+                            return None;
+                        }
+                    }
+                    _ = tokio::time::sleep(std::time::Duration::from_secs(15)) => {
+                        return Some((
+                            Ok::<_, std::io::Error>(web::Bytes::from_static(b": keepalive\n\n")),
+                            (backend, rx, false),
+                        ));
+                    }
+                }
+            }
+            let doc = match backend.serialized(cmd_edge) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = ?e, "edge watch could not read the scan");
+                    return None;
+                }
+            };
+            let chunk = format!("event: edge\ndata: {doc}\n\n");
+            Some((Ok(web::Bytes::from(chunk)), (backend, rx, false)))
+        });
+    HttpResponse::Ok()
+        .content_type("text/event-stream")
+        .insert_header(("Cache-Control", "no-cache"))
+        .insert_header(("X-Accel-Buffering", "no"))
+        .streaming(stream)
+}
+
+/// The owner connects to a discovered edge gateway, or forgets that
+/// preference: `{"url": "http://office.local:8443"}` or `{"url": null}`.
+async fn post_edge_path(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    guarded(&api, &req, "/api/edge/path", true, || {
+        let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
+        let url = match parsed.as_ref().and_then(|v| v.get("url")) {
+            Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::String(u)) if crate::edge::plain_http_url(u) => Some(u.clone()),
+            _ => {
+                return err(
+                    StatusCode::BAD_REQUEST,
+                    r#"body must be JSON: {"url": "<http(s) url>"|null}"#,
+                )
+            }
+        };
+        run(&api, |l| cmd_edge_path(l, url.as_deref()))
+    })
 }
 
 /// The owner lets the company edge in use manage LosOS Cloud, LosOS Git and
@@ -8433,8 +8502,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/settings", web::get().to(get_settings))
                 .route("/api/status", web::get().to(get_status))
                 .route("/api/edge", web::get().to(get_edge))
+                .route("/api/edge/watch", web::get().to(get_edge_watch))
                 .route("/api/edge/manage", web::post().to(post_edge_manage))
                 .route("/api/edge/cluster", web::post().to(post_edge_cluster))
+                .route("/api/edge/path", web::post().to(post_edge_path))
                 .route("/api/change", web::post().to(post_change))
                 .route("/api/apply", web::post().to(post_apply))
                 .route("/api/factory-reset", web::post().to(post_factory_reset))
