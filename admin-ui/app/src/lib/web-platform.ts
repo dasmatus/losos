@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 
-/* The web shell's platform, without importing react-native. The companion's
+/* The web shell's platform, on the browser alone. The retired
  * `src/mobile/platform.ts` resolves the same names from Platform.OS on a
  * native build; here the only signals are the platform override (the same
  * four sources that module reads) and the user agent. Keeping the DOM tree
- * free of react-native is what lets Bun bundle the admin SPA directly. */
+ * free of phone-only imports is what lets Bun bundle the admin SPA directly. */
 
 export type WebPlatform =
   | "ios"

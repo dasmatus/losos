@@ -642,10 +642,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
       # Compiles only; the registrar's tests run in the test job.
-      # losos-admin-ui is an Expo build: node_modules from the committed
-      # bun.lock (nix/bun-deps.nix), then `tsc --noEmit` twice and
-      # `expo export --platform web` (Metro, src/app). So this step is also
-      # the typecheck gate for admin-ui/app, and the one place in
+      # losos-admin-ui is node_modules from the committed bun.lock
+      # (nix/bun-deps.nix), then `tsc --noEmit` twice and `bun build.ts`
+      # (Bun's bundler). So this step is also the typecheck gate for admin-ui/app, and the one place in
       # CI that proves the dependency fetch still resolves. losos-handbook is
       # the same shape: its bun.lock, then `docusaurus build` of handbook/, rooted at
       # /handbook/ for the box (the public site is handbook.yml's build of the
@@ -660,20 +659,17 @@ jobs:
         run: |
           set -o pipefail
           nix build .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-lab-virt -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
-      # The phone typecheck, the static operator binary and the Playwright
+      # The typecheck, the static operator binary and the Playwright
       # suite are not what a channel cut or a GitHub release waits on. A
       # failure must not fail this job: publish-cache, the ISO and
       # release-media all need the job, and they need the store exports
       # below, which a failed step would otherwise skip.
-      - name: typecheck the admin UI's mobile tree
+      - name: typecheck the admin UI
         continue-on-error: true
         run: |
           set -o pipefail
           nix develop .#ci -c bash -euo pipefail -c '
-            # admin-ui/app'"'"'s own tsc — one tsconfig now covers both targets,
-            # the SPA'"'"'s DOM tree and the mobile shell'"'"'s react-native one. The
-            # native builds are Expo SDK 54'"'"'s dev-client flow (CNG output is
-            # not committed), so this is what the ui lane runs for them.
+            # admin-ui/app'"'"'s own tsc, the same two passes `bun run build` runs.
             cd admin-ui/app
             bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -2
             # tsc resolves the gitignored lab/mdx wasm pkg dirs (nix and
@@ -767,212 +763,6 @@ jobs:
           # from source instead, quietly, which is the exact failure this
           # export exists to prevent.
           include-hidden-files: true
-
-  # ── Expo Application Services: the development client, both phone targets ─
-  #
-  # The phone targets' sign-and-test artefacts, on Expo's cloud
-  # (docs/develop/development-builds, buildenv=build-with-expo-services), not
-  # a nix product: the ui lane above ships the web target's static export,
-  # and this one builds the dev client (`expo-dev-client` is in admin-ui/
-  # app's deps) for Android and iOS in one EAS submission —
-  # `--platform all` over eas.json's development profile. `--no-wait` leaves
-  # the cloud-side build logs on the expo.dev dashboard, this job green the
-  # moment the two submissions take. EXPO_TOKEN is the owner's API token: a
-  # fork's pull request and a repo that has not set it yet get the notice
-  # and a clean skip — the ISO signing job's guard is the pattern (`is not
-  # available here (fork or missing secret)`) — because the credential
-  # belongs to the user, not the tree (eas.json's comment says the same).
-  expo-eas:
-    name: "expo: EAS development client for android and ios (cloud)"
-    # Mobile lane: advisory, never blocks.
-    continue-on-error: true
-    needs: [changes]
-    if: ${{ needs.changes.outputs.ui == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-      - name: skip cleanly when the token is not here
-        id: token
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::notice::EXPO_TOKEN is not available here (fork or missing secret): the EAS development build is skipped until the token lands"
-            echo "eas=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "eas=true" >> "$GITHUB_OUTPUT"
-      - name: the repo's node_modules, the expo-dev-client included
-        if: steps.token.outputs.eas == 'true'
-        run: |
-          cd admin-ui/app
-          bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -2
-      # Quota, not the tree: a submission can die past upload with "This
-      # account has used its Android builds from the Free plan this
-      # month" (the plan's monthly allowance, or the credits meter) — the
-      # CLI then exits with a bare "Error: build command failed." That is
-      # the missing-token case's class — the cloud cannot build right
-      # now, through no fault of the tree — so it ends green with a loud
-      # warning; any other submission failure stays red.
-      - name: eas build (both phone targets, one submission)
-        if: steps.token.outputs.eas == 'true'
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
-          cd admin-ui/app
-          if ! out=$(npx eas-cli@latest build --platform all --profile development \
-              --non-interactive --no-wait 2>&1); then
-            printf '%s\n' "$out" | tail -30
-            if printf '%s' "$out" | grep -qiE "free plan this month|build credits|upgrade (your|the) plan|quota|billing"; then
-              echo "::warning::EAS turned the submission away on the account's plan: the Free-plan build allowance is exhausted (resets monthly; 'eas billing:subscribe starter' upgrades). The job is green because nothing in-tree can change this — the expo.dev dashboard keeps every cloud build's own log, and the next successful window builds with eas.json's bun pin."
-              exit 0
-            fi
-            echo "::error::eas build submission failed — the CLI's output is above; this is not a plan-quota rejection."
-            exit 1
-          fi
-
-  # ── Expo development clients, built here, published as artifacts ───────────
-  #
-  # The EAS job above submits to Expo's cloud, whose Free-plan allowance can
-  # be exhausted (it is, this month); expo-dev-client builds the very same dev
-  # clients on GitHub's runners instead — prebuild + gradle / xcodebuild, no
-  # EAS at all — and upload the installables as artifacts, so a dev client
-  # exists regardless of the account's billing. The same CNG flow the docs'
-  # local route uses (npx expo run:ios / run:android minus the device): a
-  # debug APK installs beside the launcher on a phone, and the simulator
-  # .app (zipped) is what `npx expo start` serves its JS to. Neither embeds
-  # a JS bundle: the dev client loads it from the dev server, so no metro
-  # run and no generated wasm packages are needed here — the artifacts are
-  # the shells, and `bun install --frozen-lockfile` proves the tree still
-  # resolves for the phone targets. The result gate does not depend on
-  # these (same as expo-eas): a first build of this shape is allowed to
-  # fail without blocking every ui change.
-  expo-dev-client:
-    # No `name:`, as the discovery job below: a skipped matrix job shows its
-    # `name:` template literally — the matrix is never expanded when the
-    # job-level `if` is false, so there is no label to interpolate and the
-    # run page read `expo: ${{ matrix.label }}` raw. GitHub's default leg
-    # labels (the matrix keys) read fine both skipped and running.
-    needs: [changes]
-    if: ${{ needs.changes.outputs.ui == 'true' }}
-    runs-on: ${{ matrix.runner }}
-    # Mobile lane: advisory, never blocks.
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: android
-            runner: ubuntu-latest
-          # macos-15, not latest: the migrated image carries only Xcode 26, whose
-          # clang cannot compile RN 0.81's fmt (the Xcode 16 step below names the
-          # error); the 15 image keeps a 16.x around for DEVELOPER_DIR to pick.
-          - target: ios
-            runner: macos-15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: admin-ui/app/package.json
-      - name: the workspace (the lockfile's tree, dev client included)
-        working-directory: admin-ui/app
-        run: bun install --frozen-lockfile --ignore-scripts
-      # CNG: the android/ project is generated, never committed (the
-      # config's own header says so), and autolinks the native modules.
-      - name: prebuild android
-        if: matrix.target == 'android'
-        working-directory: admin-ui/app
-        run: bunx expo prebuild --platform android --no-install
-      # Java comes after the prebuild: setup-java's gradle cache resolves
-      # against the generated gradle files, which exist only past it.
-      - uses: actions/setup-java@v6
-        if: matrix.target == 'android'
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - name: gradle assembleDebug (the phone's debug APK)
-        if: matrix.target == 'android'
-        working-directory: admin-ui/app/android
-        run: ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v7
-        if: matrix.target == 'android'
-        with:
-          name: losos-dev-client-android
-          path: admin-ui/app/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-      # React Native 0.81's fmt (React-Folly's bundled copy) cannot compile
-      # under Xcode 26's clang — every FMT_COMPILE_STRING consteval call in
-      # Pods/fmt/format-inl.h dies before one app file builds (the run of
-      # 2026-11-10 10:57). RN 0.81's supported toolchain is Xcode 16, so
-      # pods and xcodebuild both run under the newest 16.x the image has.
-      - name: pick Xcode 16 (RN 0.81's supported clang)
-        if: matrix.target == 'ios'
-        run: |
-          xcode16=$(ls -d -- /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$xcode16" ] || {
-            echo "::error::no Xcode 16 on this runner image — RN 0.81's fmt does not compile under Xcode 26; pin a macos-15 runner (or the RN bump that carries a newer fmt) before this lane can build"
-            exit 1
-          }
-          echo "DEVELOPER_DIR=$xcode16/Contents/Developer" >> "$GITHUB_ENV"
-          echo "building with $(xcodebuild -version 2>/dev/null || DEVELOPER_DIR=$xcode16/Contents/Developer xcodebuild -version)"
-      - name: prebuild ios (cocoapods run by prebuild)
-        if: matrix.target == 'ios'
-        working-directory: admin-ui/app
-        run: bunx expo prebuild --platform ios --no-install
-      - name: pod install
-        if: matrix.target == 'ios'
-        working-directory: admin-ui/app/ios
-        run: pod install
-      # The simulator needs no Apple signing (the eas.json comment carries
-      # the same reasoning for the EAS side); CODE_SIGNING_ALLOWED=NO keeps
-      # xcodebuild from asking for an identity on a keyless runner.
-      - name: xcodebuild for the simulator
-        if: matrix.target == 'ios'
-        working-directory: admin-ui/app/ios
-        run: |
-          # ls -d, not ls: on a single match plain ls lists the workspace's
-          # *contents*, and the run of 2026-11-10 10:33 handed xcodebuild
-          # '-workspace contents.xcworkspacedata' for its trouble.
-          workspace=$(ls -d -- *.xcworkspace | head -1)
-          echo "workspace: $workspace"
-          listout=$(xcodebuild -list -json -workspace "$workspace")
-          printf '%s\n' "$listout"
-          # The -list JSON nests under .workspace (not .project), and the
-          # app's own scheme is named like the workspace — the only way to
-          # stand out from the sea of per-pod schemes (AsyncStorage, boost,
-          # RCT-Folly, …) pod install generates alongside Pods-*.
-          scheme=$(jq -r '.workspace as $w |
-            ($w.schemes | map(select(. == $w.name))[0])
-            // ($w.schemes | map(select(test("^Pods-") | not))[0])' <<<"$listout")
-          [ -n "$scheme" ] || { echo "::error::no app scheme in $workspace — the -list output is above"; exit 1; }
-          echo "scheme: $scheme"
-          # The simulator needs no Apple signing; CODE_SIGNING_ALLOWED=NO
-          # keeps xcodebuild from asking for an identity on a keyless runner.
-          CODE_SIGNING_ALLOWED=NO xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            build
-      - name: zip the .app for the artifact
-        if: matrix.target == 'ios'
-        working-directory: admin-ui/app/ios/build/Build/Products/Debug-iphonesimulator
-        run: |
-          app=$(ls -d *.app | head -1)
-          echo "app: $app"
-          zip -r -y "$RUNNER_TEMP/losos-dev-client-ios-simulator.zip" "$app"
-      - uses: actions/upload-artifact@v7
-        if: matrix.target == 'ios'
-        with:
-          name: losos-dev-client-ios-simulator
-          path: ${{ runner.temp }}/losos-dev-client-ios-simulator.zip
-          if-no-files-found: error
-          retention-days: 14
 
   images:
     name: "nix: OCI images for the local cluster"
