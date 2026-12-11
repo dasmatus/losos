@@ -136,7 +136,12 @@ pub fn parse(source: &str) -> Result<Expr, String> {
         return Err("empty formula".to_string());
     }
     let toks = lex(source)?;
-    let mut p = Parser { toks, at: 0 };
+    let mut p = Parser {
+        toks,
+        at: 0,
+        depth: 0,
+        operations: 0,
+    };
     let expr = p.comparison()?;
     if p.at != p.toks.len() {
         return Err(format!(
@@ -281,12 +286,41 @@ fn lex(src: &str) -> Result<Vec<Tok>, String> {
     Ok(out)
 }
 
+// Bound nesting so recursion cannot overflow the stack.
+const MAX_DEPTH: usize = 64;
+
+// Bounds the height of the tree, so evaluating, compiling and dropping it
+// cannot overflow the stack.
+const MAX_OPERATIONS: usize = 256;
+
 struct Parser {
     toks: Vec<Tok>,
     at: usize,
+    depth: usize,
+    operations: usize,
 }
 
 impl Parser {
+    fn enter(&mut self) -> Result<(), String> {
+        if self.depth >= MAX_DEPTH {
+            return Err("formula is nested too deeply".to_string());
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    fn node(&mut self) -> Result<(), String> {
+        if self.operations >= MAX_OPERATIONS {
+            return Err("formula has too many operations".to_string());
+        }
+        self.operations += 1;
+        Ok(())
+    }
+
     fn eat_op(&mut self, op: &str) -> bool {
         if matches!(self.toks.get(self.at), Some(Tok::Op(o)) if *o == op) {
             self.at += 1;
@@ -310,6 +344,7 @@ impl Parser {
             };
             self.at += 1;
             let right = self.concat()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -319,6 +354,7 @@ impl Parser {
         let mut left = self.add()?;
         while self.eat_op("&") {
             let right = self.add()?;
+            self.node()?;
             left = Expr::Binary(BinaryOp::Concat, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -335,6 +371,7 @@ impl Parser {
                 break;
             };
             let right = self.mul()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -353,6 +390,7 @@ impl Parser {
                 break;
             };
             let right = self.power()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -361,7 +399,11 @@ impl Parser {
     fn power(&mut self) -> Result<Expr, String> {
         let left = self.unary()?;
         if self.eat_op("^") {
-            let right = self.power()?;
+            self.enter()?;
+            let right = self.power();
+            self.leave();
+            let right = right?;
+            self.node()?;
             Ok(Expr::Binary(BinaryOp::Pow, Box::new(left), Box::new(right)))
         } else {
             Ok(left)
@@ -381,7 +423,12 @@ impl Parser {
             None
         };
         if let Some(op) = op {
-            Ok(Expr::Unary(op, Box::new(self.unary()?)))
+            self.enter()?;
+            let inner = self.unary();
+            self.leave();
+            let inner = inner?;
+            self.node()?;
+            Ok(Expr::Unary(op, Box::new(inner)))
         } else {
             self.primary()
         }
@@ -403,7 +450,10 @@ impl Parser {
             }
             Some(Tok::Open) => {
                 self.at += 1;
-                let e = self.comparison()?;
+                self.enter()?;
+                let e = self.comparison();
+                self.leave();
+                let e = e?;
                 match self.toks.get(self.at) {
                     Some(Tok::Close) => {
                         self.at += 1;
@@ -419,7 +469,10 @@ impl Parser {
                     let mut args = Vec::new();
                     if !matches!(self.toks.get(self.at), Some(Tok::Close)) {
                         loop {
-                            args.push(self.comparison()?);
+                            self.enter()?;
+                            let arg = self.comparison();
+                            self.leave();
+                            args.push(arg?);
                             if matches!(self.toks.get(self.at), Some(Tok::Comma)) {
                                 self.at += 1;
                             } else {
@@ -437,6 +490,7 @@ impl Parser {
                     if args.len() < min || args.len() > max {
                         return Err(format!("{name} takes {min} to {max} arguments"));
                     }
+                    self.node()?;
                     Ok(Expr::Call(f, args))
                 } else if name.eq_ignore_ascii_case("TRUE") {
                     Ok(Expr::Bool(true))
