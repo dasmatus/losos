@@ -701,13 +701,12 @@ await check('a .paper opens in Office from its menu, with its text one item away
   await page.getByRole('menuitem', { name: 'Edit together' }).waitFor();
   const item = page.getByRole('menuitem', { name: 'Open', exact: true });
   await item.waitFor();
-  // Openers open the file in a tab of its own.
-  const [tab] = await Promise.all([context.waitForEvent('page'), item.click()]);
-  await tab.waitForURL(/\/cloud\/office\/77$/);
-  await tab.locator('[data-testid=paper-editor][data-ready]').waitFor();
-  await tab.locator('[data-testid=office-saved][data-connection=live]').waitFor();
-  await tab.waitForTimeout(400);
-  assert.deepEqual(await violations(tab), BASELINE);
+  // A /cloud/ opener stays in this document (entry-menu navigate).
+  await item.click();
+  await page.waitForURL(/\/cloud\/office\/77$/);
+  await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
+  await page.locator('[data-testid=office-saved][data-connection=live]').waitFor();
+  await page.waitForTimeout(400);
   assert.deepEqual(await violations(page), BASELINE);
   assert.deepEqual(errors, []);
   await context.close();
