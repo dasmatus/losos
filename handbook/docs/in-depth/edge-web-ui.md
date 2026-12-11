@@ -58,6 +58,41 @@ A box says on each heartbeat whether its owner allows it, so a change on the
 box shows here within one heartbeat. A box that stops sending heartbeats drops
 off the list.
 
+## Edge settings
+
+On an [edge gateway](edge-federation.md), **Edge settings** holds the
+edge's own choices. Until the gateway is claimed, claim it with an
+owner-signed settings file first.
+
+Every field may be left empty; an empty field keeps the published image's
+value. Fields already set in the current owner-signed settings are filled
+in, and each field shows the image's default.
+
+- **Drop a silent box after (seconds)** is how long a box may stay silent
+  before its routes go.
+- **Re-check routes every (seconds)** is how often the edge re-checks its
+  routes.
+- **Market** applies where the published image runs the market: market fee
+  in basis points, coin fee limit, refund an offline buyer after, currency,
+  return address after checkout, and pay sellers directly. Pay sellers
+  directly can keep the image default, or be switched on or off.
+
+**Draft the settings** returns a complete `settings.json`. The passport and
+fees are unchanged; only the edge settings are replaced. Save it, sign it on
+your own computer with your current owner OpenPGP key as a detached signature
+(for example `gpg --detach-sign --armor settings.json`, producing
+`settings.json.asc`), then choose **Change the settings** above, provide
+`settings.json` and `settings.json.asc`, and save. Signing settings for an
+unclaimed gateway makes the signer its owner; afterwards, changes need a
+signature from the same owner.
+
+Nothing changes on the running edge. A change is a new owner-signed settings
+file and a restart, not an in-place edit: the edge writes the file, reboots,
+and measures it into PCR 15. The published image itself stays unchanged;
+fields left unset keep the image's values. The Nix image values, such as
+`losos.edge.heartbeatTtl`, `losos.edge.reconcileInterval` and
+`losos.edge.market.feeBps`, are the defaults this page can override.
+
 ## Statistics
 
 The **Statistics** card above the list counts the requests the edge's
