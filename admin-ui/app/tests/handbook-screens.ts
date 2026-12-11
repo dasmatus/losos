@@ -1031,8 +1031,12 @@ function chatWithEva(typing: boolean): ChatScene {
   };
 }
 
+const SUPER_DUPER_SENSITIVE_ROOM_ID = `!super-duper-sensitive:${HS}`;
+const SUPER_DUPER_TAX_MESSAGE = "Can you check my tax return before Friday?";
+const SUPER_DUPER_INVITATION_LINK = "https://smp.example/i#super-duper-invitation";
+
 function chatSuperDuperSecureSensitive(): ChatScene {
-  const dm = `!super-duper-sensitive:${HS}`;
+  const dm = SUPER_DUPER_SENSITIVE_ROOM_ID;
   const t0 = CHAT_AT(-20);
   return {
     direct: { [EVA]: [dm] },
@@ -1043,7 +1047,7 @@ function chatSuperDuperSecureSensitive(): ChatScene {
         timeline: [
           member("super-duper-sensitive", MATUS, "Matus", t0),
           member("super-duper-sensitive", EVA, "Eva", t0 + 60_000),
-          said(EVA, "Can you check my tax return before Friday?", CHAT_AT(0), "$super-duper-tax"),
+          said(EVA, SUPER_DUPER_TAX_MESSAGE, CHAT_AT(0), "$super-duper-tax"),
         ],
       },
     ],
@@ -1144,7 +1148,7 @@ async function chatRoutes(page: Page, scene: ChatScene) {
       return json(route, 200, { versions: ["v1.1", "v1.2", "v1.3", "v1.4", "v1.5", "v1.6", "v1.7", "v1.8", "v1.9", "v1.10", "v1.11", "v1.12"], unstable_features: {} });
     if (p.endsWith("/account/whoami")) return json(route, 200, { user_id: MATUS, device_id: "HANDBOOK" });
     if (p.endsWith("/sync")) {
-      if (synced) {
+      if (synced && url.searchParams.get("since") !== null) {
         // The long poll: nothing new, after a while.
         await new Promise((r) => setTimeout(r, 20_000));
         return json(route, 200, { next_batch: "s2" }).catch(() => undefined);
@@ -2845,7 +2849,61 @@ const SHOTS: Shot[] = [
     stub: async (page) => {
       await page.route("**/api/chat/super-duper-secure", (route) => json(route, 200, { on: true, suggestions: true, model: false }));
       await page.route("**/api/chat/super-duper-secure/chats", (route) => json(route, 200, { chats: [] }));
-      await page.route("**/api/chat/super-duper-secure/invite", (route) => json(route, 200, { link: "https://smp.example/i#super-duper-invitation" }));
+      await page.route("**/api/ai", (route) => json(route, 200, { disable: true }));
+    },
+    act: async (page, t) => {
+      const roomId = SUPER_DUPER_SENSITIVE_ROOM_ID;
+      const flaggedStorageKey = `losos.sssm.flagged.${roomId}`;
+      await openRoom(page, t, "Eva");
+      const popup = page.locator("[data-super-duper-secure-suggestion]").first();
+      await popup.waitFor({ timeout: 15_000 });
+      await page.getByText(SUPER_DUPER_TAX_MESSAGE, { exact: true }).first().waitFor();
+      await popup.getByText(t("superDuperSecureMessaging.reason.tax"), { exact: true }).waitFor();
+
+      if ((await popup.getByRole("button", { name: "Not now", exact: true }).count()) !== 0) throw new Error("Not now button found");
+      if ((await popup.getByRole("button", { name: /not now|close|dismiss/i }).count()) !== 0) throw new Error("dismissable button found");
+      const buttonNames = await popup.locator("button").evaluateAll((buttons) =>
+        buttons.map((button) => `${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""} ${button.getAttribute("title") ?? ""}`.trim()),
+      );
+      for (const name of buttonNames) {
+        if (/not now|close|dismiss/i.test(name)) throw new Error(`dismissable button: ${name}`);
+      }
+
+      const composer = page.locator('[data-slot="mention-field"], textarea').first();
+      await composer.waitFor();
+      if (!(await composer.isEnabled())) throw new Error("composer disabled");
+      if (!(await composer.isEditable())) throw new Error("composer not editable");
+      const popupBox = await popup.boundingBox();
+      const composerBox = await composer.boundingBox();
+      if (popupBox === null || composerBox === null || popupBox.y >= composerBox.y) throw new Error("popup not above composer");
+
+      const flagged = await page.evaluate((key) => localStorage.getItem(key), flaggedStorageKey);
+      if (flagged !== "tax") throw new Error(`flagged storage: ${flagged}`);
+      await page.reload();
+      await openRoom(page, t, "Eva");
+      const popupAfterReload = page.locator("[data-super-duper-secure-suggestion]").first();
+      await popupAfterReload.waitFor({ timeout: 15_000 });
+      await popupAfterReload.getByText(t("superDuperSecureMessaging.reason.tax"), { exact: true }).waitFor();
+      await page.getByText(SUPER_DUPER_TAX_MESSAGE, { exact: true }).first().waitFor();
+      if ((await page.evaluate((key) => localStorage.getItem(key), flaggedStorageKey)) !== "tax") throw new Error("flag not persisted");
+      const composerAfterReload = page.locator('[data-slot="mention-field"], textarea').first();
+      await composerAfterReload.waitFor();
+      if (!(await composerAfterReload.isEnabled())) throw new Error("composer disabled after reload");
+      if (!(await composerAfterReload.isEditable())) throw new Error("composer not editable after reload");
+      await settle(page, 800);
+    },
+  },
+  {
+    name: "chat-super-duper-secure-switched",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatSuperDuperSecureSensitive(),
+    stub: async (page) => {
+      await page.route("**/api/chat/super-duper-secure", (route) => json(route, 200, { on: true, suggestions: true, model: false }));
+      await page.route("**/api/chat/super-duper-secure/chats", (route) =>
+        json(route, 200, { chats: [{ kind: "contact", id: 1, name: "Eva", ready: true }] }),
+      );
+      await page.route("**/api/chat/super-duper-secure/invite", (route) => json(route, 200, { link: SUPER_DUPER_INVITATION_LINK }));
       await page.route("**/api/ai", (route) => json(route, 200, { disable: true }));
       await page.route("**/_matrix/**/send/**", (route) => json(route, 200, { event_id: "$super-duper-invitation-sent" }));
     },
@@ -2854,21 +2912,60 @@ const SHOTS: Shot[] = [
       const popup = page.locator("[data-super-duper-secure-suggestion]").first();
       await popup.waitFor({ timeout: 15_000 });
       await popup.getByText(t("superDuperSecureMessaging.reason.tax"), { exact: true }).waitFor();
-      await page.getByRole("button", { name: "Not now", exact: true }).count().then((count) => {
-        if (count !== 0) throw new Error("Not now button found");
-      });
-      const buttonNames = await popup.locator("button").evaluateAll((buttons) =>
-        buttons.map((button) => `${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""} ${button.getAttribute("title") ?? ""}`.trim()),
-      );
-      for (const name of buttonNames) {
-        if (/not now|close|dismiss/i.test(name)) throw new Error(`dismissable button: ${name}`);
-      }
+
       const invitation = page.waitForResponse(
         (response) => response.url().endsWith("/api/chat/super-duper-secure/invite") && response.request().method() === "POST",
       );
+      const matrixSend = page.waitForRequest((request) => {
+        if (request.method() !== "PUT" && request.method() !== "POST") return false;
+        if (!new URL(request.url()).pathname.includes("/send/")) return false;
+        return (request.postData() ?? "").includes(SUPER_DUPER_INVITATION_LINK);
+      });
       await popup.getByRole("button", { name: t("superDuperSecureMessaging.switch"), exact: true }).click();
+      const invitationResponse = await invitation;
+      if (!invitationResponse.ok()) throw new Error("invite request failed");
+      const matrixRequest = await matrixSend;
+      const matrixBody = matrixRequest.postData() ?? "";
+      if (!matrixBody.includes("Super duper secure messaging mode")) throw new Error("Matrix send missing invitation text");
+      if (!matrixBody.includes("invites you to Super duper secure messaging mode")) throw new Error("Matrix send missing invitation");
+      if (!matrixBody.includes(SUPER_DUPER_INVITATION_LINK)) throw new Error("Matrix send missing link");
+
+      const switchedLine = page.getByText(t("superDuperSecureMessaging.switched"), { exact: true }).first();
+      const simpleXConversation = page.getByText(`${t("superDuperSecureMessaging.title")} · ${t("superDuperSecureMessaging.badge")}`, { exact: true }).first();
+      await Promise.any([switchedLine.waitFor(), simpleXConversation.waitFor()]);
+      await settle(page, 800);
+    },
+  },
+  {
+    name: "chat-super-duper-secure-invite",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    stub: async (page) => {
+      await page.route("**/api/chat/super-duper-secure", (route) => json(route, 200, { on: true, suggestions: true, model: false }));
+      await page.route("**/api/chat/super-duper-secure/chats", (route) => json(route, 200, { chats: [] }));
+      await page.route("**/api/chat/super-duper-secure/invite", (route) => json(route, 200, { link: SUPER_DUPER_INVITATION_LINK }));
+      await page.route("**/api/ai", (route) => json(route, 200, { disable: true }));
+    },
+    act: async (page, t) => {
+      const invitation = page.waitForResponse(
+        (response) => response.url().endsWith("/api/chat/super-duper-secure/invite") && response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: t("superDuperSecureMessaging.newChat"), exact: true }).first().click();
       await invitation;
-      await page.getByText(t("superDuperSecureMessaging.switched"), { exact: true }).waitFor();
+      const dialog = page.getByRole("dialog", { name: t("superDuperSecureMessaging.newChat"), exact: true });
+      await dialog.waitFor();
+      const makeInvitation = dialog.getByRole("tab", { name: t("superDuperSecureMessaging.makeInvitation"), exact: true });
+      await makeInvitation.waitFor();
+      if ((await makeInvitation.getAttribute("aria-selected")) !== "true") throw new Error("Make an invitation not selected");
+      const link = dialog.locator("code").first();
+      await link.waitFor();
+      if ((await link.textContent())?.trim() !== SUPER_DUPER_INVITATION_LINK) throw new Error("one-time link missing");
+      const qr = dialog.getByRole("img", { name: t("superDuperSecureMessaging.qr"), exact: true });
+      await qr.waitFor();
+      const qrPath = await qr.locator("path").getAttribute("d");
+      if (qrPath === null || qrPath.trim() === "") throw new Error("QR code missing");
+      await dialog.getByText(t("superDuperSecureMessaging.invitationOnce"), { exact: true }).waitFor();
       await settle(page, 800);
     },
   },

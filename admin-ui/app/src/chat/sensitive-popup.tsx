@@ -167,7 +167,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
       await sendContent(client, roomId, { msgtype: "m.text", body: message });
       setSwitched(roomId, ref);
       setVersion((n) => n + 1);
-      switchedOpen(ref);
+      if (ref.kind !== "invitation") switchedOpen(ref);
     } catch {
       setFailed(true);
     } finally {
