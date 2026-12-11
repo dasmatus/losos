@@ -28,6 +28,7 @@ import {
   stopAssistantAsk,
   type AssistantAsk,
   type AssistantSource,
+  type AssistantStatus,
 } from "@/lib/api";
 import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -37,26 +38,41 @@ import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
 
-let status: Promise<boolean> | null = null;
+let status: Promise<AssistantStatus | null> | null = null;
 
-/** Whether the box's AI answers, asked once per page. */
-export function assistantReady(): Promise<boolean> {
+function loadAssistant(): Promise<AssistantStatus | null> {
   status ??= getAssistant().then(
-    (s) => s.available && s.ready === true,
-    () => false,
+    (s) => s,
+    () => null,
   );
   return status;
 }
 
-export function useAssistant(): boolean {
+/** Whether this context may ask: Office is its own switch; the rest share
+ *  Ask AI in the other apps. An older box that does not send the flags
+ *  still answers. */
+function contextOn(s: AssistantStatus, context: AskContext): boolean {
+  const flag = context === "office" ? s.office : s.assistant;
+  return flag !== false;
+}
+
+/** Whether the box's AI answers this context, asked once per page. */
+export function assistantReady(context: AskContext): Promise<boolean> {
+  return loadAssistant().then(
+    (s) => s !== null && s.available && s.ready === true && contextOn(s, context),
+    () => false,
+  );
+}
+
+export function useAssistant(context: AskContext): boolean {
   const [ready, setReady] = React.useState(false);
   React.useEffect(() => {
     let live = true;
-    void assistantReady().then((yes) => live && setReady(yes));
+    void assistantReady(context).then((yes) => live && setReady(yes));
     return () => {
       live = false;
     };
-  }, []);
+  }, [context]);
   return ready;
 }
 
@@ -69,7 +85,7 @@ export interface AskAiProps {
 }
 
 export function AskAiButton({ compact = false, label, ...ask }: AskAiProps & { compact?: boolean; label: string }) {
-  const ready = useAssistant();
+  const ready = useAssistant(ask.context);
   const [open, setOpen] = React.useState(false);
   if (!ready) return null;
   const icon = <KeylineIcon icon={WandSparkles} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
@@ -159,7 +175,7 @@ export function AskAiDialog({
         let ask: AssistantAsk | null = null;
         while (ask === null) {
           try {
-            ask = await askAssistant({ question: q, sources: material, lang }, { signal });
+            ask = await askAssistant({ question: q, sources: material, lang, context }, { signal });
           } catch (error) {
             if (!(error instanceof ApiError && error.status === 429)) throw error;
             setRun({ state: "waiting" });
@@ -187,7 +203,7 @@ export function AskAiDialog({
         setRun({ state: "error", message: error instanceof Error ? error.message : "" });
       }
     },
-    [sources, lang, t],
+    [sources, lang, t, context],
   );
 
   // Opening with a preset question asks it at once; closing stops waiting.

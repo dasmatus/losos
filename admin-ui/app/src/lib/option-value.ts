@@ -235,4 +235,13 @@ export const ON_PANE: Readonly<Record<string, SettingsPaneId>> = {
   "hidden.tor.enable": "network",
   "hidden.i2p.enable": "network",
   "updates.channel": "history",
+  "ai.disable": "ai",
+  "ai.office.enable": "ai",
+  "ai.review.enable": "ai",
+  "ai.issues.enable": "ai",
+  "assistant.enable": "ai",
+  "builder.enable": "ai",
+  "tag.enable": "ai",
+  "calls.agent.enable": "ai",
+  "cloud.photos.faces": "ai",
 };

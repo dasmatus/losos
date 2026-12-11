@@ -29,7 +29,7 @@ let
   };
 in
 {
-  config = lib.mkIf (config.losos.edge.enable && cfg.enable) {
+  config = lib.mkIf (config.losos.edge.enable && cfg.enable && !config.losos.ai.disable) {
     # Drop the pinned manifest into rke2's auto-applied manifests dir.
     environment.etc."rancher/rke2/server/manifests/skypilot.yaml".source = skypilotManifest;
 

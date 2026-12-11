@@ -20,10 +20,12 @@ It is off for every repository until someone turns it on.
 Open the repository in LosOS Git, then **Settings**, and turn on **AI
 review**. Only the repository's administrators see the switch.
 
-You can't turn the switch on while Build with AI is off on the box
-(`losos.builder.enable`), because that setting installs the model. A new box
-downloads the model once, the first time it is online. Until the download
-finishes, reviews wait in the queue and the pull request says so.
+You can't turn the switch on while **LosOS Reviewer** is off on
+[Settings → AI](./ai.md) (`losos.ai.review.enable`). That switch is
+experimental and off until you turn it on, and it needs the master switch
+off too. A new box downloads the model once, the first time it is online.
+Until the download finishes, reviews wait in the queue and the pull request
+says so.
 
 ![A repository's Settings with AI review turned on: LosOS Reviewer comments on every pull request and never approves or merges.](../img/git-settings.png)
 

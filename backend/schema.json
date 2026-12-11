@@ -2287,6 +2287,11 @@
         "out": "{\"available\": true, \"content\", \"finishReason\", \"tokensIn\", \"tokensOut\", \"costE6\", \"billedE6\"}",
         "note": "One request to a running model, billed per token on the meter (registrar POST /market/llm/chat). An answer can take up to 16 minutes; lososd waits 17, off its HTTP worker and without its state lock. The boxes running the model can read the prompt and the answer. Refusals keep the edge's sentence: 402 when the balance or the hourly limit cannot cover the request, 429 while another request runs on the meter, 503 while the model loads or a box restarts, 409 when the meter is not open. A failed answer is not billed. Audited when the answer is back."
       },
+      "GET /api/ai": {
+        "auth": true,
+        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"skypilot\", \"callsAgent\", \"faces\"}",
+        "note": "The AI master switch and each feature as they are now (`modules/ai.nix`). disable true means every feature is off. Each other field is whether that feature may run: the master switch is off and its own toggle is on. A 200 in every case."
+      },
       "GET /api/builder": {
         "auth": true,
         "out": "{\"available\": false, \"reason\": \"off|starting|downloading\", \"model\"?} | {\"available\": true, \"model\", \"builds\": [buildSummary]}",

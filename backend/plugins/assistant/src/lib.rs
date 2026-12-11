@@ -82,11 +82,42 @@ fn mine(req: &Request) -> Result<Kept, Response> {
     }
 }
 
+fn env_flag(name: &str) -> Option<bool> {
+    match config::get_or(name, "").trim() {
+        "1" | "true" | "yes" => Some(true),
+        "0" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+fn master_off() -> bool {
+    env_flag("disable") != Some(true)
+}
+
+fn office_ok() -> bool {
+    master_off() && env_flag("office") != Some(false)
+}
+
+fn assistant_ok() -> bool {
+    master_off() && env_flag("assistant") != Some(false)
+}
+
 /// Whether the model is there, for the page to show "Ask AI" at all.
 fn status() -> Value {
     let Some(url) = base_url() else {
-        return json!({ "available": false });
+        return json!({
+            "available": false,
+            "office": office_ok(),
+            "assistant": assistant_ok(),
+        });
     };
+    if !office_ok() && !assistant_ok() {
+        return json!({
+            "available": false,
+            "office": false,
+            "assistant": false,
+        });
+    }
     let wanted = model_name();
     let ready = http::Request::get(&format!("{url}/api/tags"))
         .timeout_ms(3000)
@@ -95,7 +126,13 @@ fn status() -> Value {
         .filter(http::Response::is_success)
         .and_then(|r| r.json::<Value>())
         .is_some_and(|tags| model::has_model(&tags, &wanted));
-    json!({ "available": true, "ready": ready, "model": wanted })
+    json!({
+        "available": true,
+        "ready": ready,
+        "model": wanted,
+        "office": office_ok(),
+        "assistant": assistant_ok(),
+    })
 }
 
 fn start(req: &Request) -> Response {
@@ -109,6 +146,19 @@ fn start(req: &Request) -> Response {
         Ok(ask) => ask,
         Err(model::Invalid(why)) => return Response::error(400, &why),
     };
+    let office = ask.context == "office";
+    if office && !office_ok() {
+        return Response::error(
+            403,
+            "Ask AI in LosOS Office is off. Turn it on under Settings → AI.",
+        );
+    }
+    if !office && !assistant_ok() {
+        return Response::error(
+            403,
+            "Ask AI outside LosOS Office is experimental and off. Turn it on under Settings → AI.",
+        );
+    }
     let id = random::hex(12);
     let kept = Kept {
         owner: who,

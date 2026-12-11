@@ -175,10 +175,12 @@ Kalender-Abo unter `https://<box>.local/git/api/v1/tracker/calendar.ics`.
 Eine Kalender-App abonniert es mit deinem Namen und einem Zugriffstoken von
 LosOS Git mit dem Bereich für Issues als Passwort.
 
-Ist Build with AI an, kann **Die KI der Box** an einem Issue es **In
-Schritte zerlegen**, die du ankreuzt, um sie zu Unter-Issues zu machen,
-oder **Zusammenfassen**, was gesagt wurde. Das Modell läuft auf der Box,
-und nichts ändert sich, bis du wählst, was bleibt.
+Ist unter [Einstellungen → KI](./ai.md) **Issue-Aufteilung** an, kann
+**Die KI der Box** an einem Issue es **In Schritte zerlegen**, die du
+ankreuzt, um sie zu Unter-Issues zu machen, oder **Zusammenfassen**, was
+gesagt wurde. Der Schalter ist experimentell und bleibt aus, bis du ihn
+einschaltest. Das Modell läuft auf der Box, und nichts ändert sich, bis du
+wählst, was bleibt.
 
 ## Wer was darf \{#who-may-do-what}
 

@@ -42,6 +42,15 @@ options in full.
 | Security | Hardened memory allocator   | `losos.hardening.malloc`                            | off                     |
 | Security | No SMT                      | `losos.hardening.nosmt`                             | off                     |
 | Security | USBGuard                    | `losos.hardening.usbguard`                          | off                     |
+| AI       | Turn off all AI             | `losos.ai.disable`                                  | on                      |
+| AI       | Ask AI in LosOS Office      | `losos.ai.office.enable`                            | on                      |
+| AI       | Ask AI in the other apps    | `losos.assistant.enable`                            | off, experimental       |
+| AI       | Build with AI               | `losos.builder.enable`                              | off, experimental       |
+| AI       | LosOS Tag                   | `losos.tag.enable`                                  | off, experimental       |
+| AI       | LosOS Reviewer              | `losos.ai.review.enable`                            | off, experimental       |
+| AI       | Issue breakdown             | `losos.ai.issues.enable`                            | off, experimental       |
+| AI       | Voice agent in calls        | `losos.calls.agent.enable`                          | off, experimental       |
+| AI       | Face grouping in photos     | `losos.cloud.photos.faces`                          | off, experimental       |
 
 ## Not on the panes
 

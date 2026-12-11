@@ -41,6 +41,15 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Zabezpečenie | Prísnejšia správa pamäte    | `losos.hardening.malloc`                            | vypnuté                 |
 | Zabezpečenie | Polovičný procesor na uzavretie úniku medzi úlohami (bez SMT) | `losos.hardening.nosmt` | vypnuté         |
 | Zabezpečenie | Ignorovať neskôr pripojené USB zariadenia (USBGuard) | `losos.hardening.usbguard` | vypnuté            |
+| AI           | Vypnúť všetku AI            | `losos.ai.disable`                                  | zapnuté                 |
+| AI           | Spýtať sa AI v LosOS Office | `losos.ai.office.enable`                            | zapnuté                 |
+| AI           | Spýtať sa AI v ostatných aplikáciách | `losos.assistant.enable`                   | vypnuté, experimentálne |
+| AI           | Stavať s AI                 | `losos.builder.enable`                              | vypnuté, experimentálne |
+| AI           | LosOS Tag                   | `losos.tag.enable`                                  | vypnuté, experimentálne |
+| AI           | LosOS Reviewer              | `losos.ai.review.enable`                            | vypnuté, experimentálne |
+| AI           | Rozdelenie úloh             | `losos.ai.issues.enable`                            | vypnuté, experimentálne |
+| AI           | Hlasový agent v hovoroch    | `losos.calls.agent.enable`                          | vypnuté, experimentálne |
+| AI           | Zoskupovanie tvárí na fotkách | `losos.cloud.photos.faces`                        | vypnuté, experimentálne |
 
 ## Mimo panelov \{#not-on-the-panes}
 

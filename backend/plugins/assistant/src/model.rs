@@ -36,6 +36,10 @@ pub struct Ask {
     pub lang: String,
     /// Some of the sources did not fit and were cut.
     pub cut: bool,
+    /// Where the ask came from: `"office"` is Ask AI in LosOS Office;
+    /// anything else is the experimental Ask AI in the other apps.
+    #[serde(default)]
+    pub context: String,
 }
 
 /// The sentence a refusal carries.
@@ -104,11 +108,18 @@ pub fn parse_ask(doc: &Value) -> Result<Ask, Invalid> {
         .find(|(code, _)| *code == lang)
         .map_or("en", |(code, _)| code)
         .to_string();
+    let context = doc
+        .get("context")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
     Ok(Ask {
         question,
         sources,
         lang,
         cut,
+        context,
     })
 }
 
