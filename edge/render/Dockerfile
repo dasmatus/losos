@@ -21,11 +21,13 @@ RUN cargo build --release --locked \
  && cp edge/registrar/target/release/losos-registrar /losos-registrar
 
 FROM debian:bookworm-slim
-# python3-minimal only runs the entrypoint (stdlib json/os); the binary
-# itself is static-enough Rust on rustls webpki roots, no CA store needed
-# beyond what slim ships.
+# Full python3, not python3-minimal: minimal omits stdlib modules the
+# entrypoint imports (json) and dies at startup -- found by the first
+# Render deploy, which built fine and exited 1 on `import json`. The
+# binary itself is Rust on rustls webpki roots, no CA store needed beyond
+# what slim ships.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends python3-minimal ca-certificates \
+ && apt-get install -y --no-install-recommends python3 ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --create-home --home-dir /var/lib/losos-edge losos
 COPY --from=build /losos-registrar /usr/local/bin/losos-registrar
