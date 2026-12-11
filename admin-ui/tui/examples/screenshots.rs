@@ -44,6 +44,8 @@ const ROWS: u16 = 36;
 const WIDTH: u32 = 1116;
 const HEIGHT: u32 = 676;
 
+type FixtureRoute = fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value);
+
 fn host(kind: HostKind) -> HostRecord {
     let (url, fingerprint) = match kind {
         HostKind::Box => (
@@ -75,7 +77,7 @@ fn app_frame_route(
     pane: PaneId,
     keys: &[Key],
     theme: Theme,
-    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+    route: FixtureRoute,
 ) -> Buffer {
     let mut app = App::new(host(kind), Arc::new(Fixture::new(route))).with_computer(computer());
     app.boot();
@@ -347,10 +349,7 @@ fn main() {
         .unwrap_or_else(|_| root.join(".github/screenshots/mdns-discovery/after"));
     std::fs::create_dir_all(&mdns).unwrap();
     let theme = Theme::new(Mode::Dark, true);
-    let discovery: [(
-        &str,
-        fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
-    ); 3] = [
+    let discovery: [(&str, FixtureRoute); 3] = [
         ("tui-searching", box_route_searching),
         ("tui-found", box_route_found_lan),
         ("tui-list", box_route_found_lan),
