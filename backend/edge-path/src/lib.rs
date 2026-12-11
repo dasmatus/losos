@@ -414,22 +414,29 @@ pub fn clusters(edges: &[Edge]) -> Vec<ClusterView> {
 /// cluster, is never chosen ([`Bans`]). A box on one moves by itself under
 /// the rules above, a held box included: a ban outranks the hold. Nor is
 /// an edge this box disabled for tampering ([`Edge::disabled`]).
+///
+/// The answer does not depend on the order of `edges`; edges that share a
+/// url are told apart by their other fields.
 #[must_use]
 pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
     let no_bans = Bans::default();
     let bans = rule.bans.unwrap_or(&no_bans);
-    let open: Vec<&Edge> = edges
+    let mut open: Vec<&Edge> = edges
         .iter()
         .filter(|e| e.tunnel.is_some() && !e.disabled())
         .filter(|e| !bans.banned(&e.url, e.official_cluster.as_deref()))
         .collect();
+    // Canonical order, so no pick below depends on the order edges arrived in.
+    open.sort_by_cached_key(|e| (e.url.clone(), format!("{e:?}")));
     let current_banned = rule.current.filter(|cur| {
-        edges
-            .iter()
-            .find(|e| e.url == *cur)
-            .map_or(bans.banned(cur, None), |e| {
-                bans.banned(&e.url, e.official_cluster.as_deref())
-            })
+        let mut matching = edges.iter().filter(|e| e.url == *cur);
+        match matching.next() {
+            None => bans.banned(cur, None),
+            Some(first) => {
+                bans.banned(&first.url, first.official_cluster.as_deref())
+                    || matching.any(|e| bans.banned(&e.url, e.official_cluster.as_deref()))
+            }
+        }
     });
     let mut left_banned = current_banned.map(str::to_string);
     let current = rule.current.filter(|_| current_banned.is_none());
