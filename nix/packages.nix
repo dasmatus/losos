@@ -205,12 +205,6 @@ let
     mkdir -p src/mdx/pkg
     cp ${losos-mdx-wasm}/* src/mdx/pkg/
     chmod -R u+w src/mdx/pkg
-    # The wasm-URL twin metro.config.js resolves the ?url import to (nix/
-    # packages.nix's preBuild repeats it for the lab copies; here the
-    # parser's own: scripts/lab-core.ts is the checkout's hand).
-    mkdir -p public/wasm
-    cp src/mdx/pkg/losos_mdx_bg.wasm public/wasm/mdx.wasm
-    printf 'export default "/wasm/mdx.wasm";\n' > src/mdx/pkg/losos_mdx_bg.wasm.url.ts
   '';
 
   # The formula engine of LosOS Sheets (backend/sheets-core), built for
@@ -227,9 +221,6 @@ let
     mkdir -p src/sheets/pkg
     cp ${losos-sheets-wasm}/* src/sheets/pkg/
     chmod -R u+w src/sheets/pkg
-    mkdir -p public/wasm
-    cp src/sheets/pkg/losos_sheets_core_bg.wasm public/wasm/sheets.wasm
-    printf 'export default "/wasm/sheets.wasm";\n' > src/sheets/pkg/losos_sheets_core_bg.wasm.url.ts
   '';
 
   # The Lab's libvirt client (admin-ui/lab/virt-rpc/README.md), loaded
@@ -514,8 +505,7 @@ images
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
     # source this derivation gets is admin-ui/app alone: ../nix does not
-    # exist beside it, and app.config.ts respects the env first for that
-    # reason. The dependencies, from admin-ui/app/bun.lock alone
+    # exist beside it. The dependencies, from admin-ui/app/bun.lock alone
     # (nix/bun-deps.nix).
     env.LOSOS_VERSION = version;
     configurePhase = ''
@@ -533,24 +523,6 @@ images
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
-        # The virtual modules bundler.ts answers on Bun (`losos:pages`,
-        # `losos:build`): the generated files metro.config.cjs's resolver
-        # points the imports at; `bun run virtuals` is the checkout's hand.
-        bun scripts/gen-virtuals.ts
-        # The wasm-URL twins metro.config.js resolves the loaders' ?url
-        # imports to, and the public/wasm/ copies they name (mdxPkg wrote
-        # the parser's; scripts/lab-core.ts is the checkout's hand). The
-        # Bun build.ts copies public/. over dist/ as before, so the twin
-        # URL is served by both bundlers' outputs.
-        mkdir -p public/wasm
-        cp src/lab/core-pkg/losos_lab_core_bg.wasm public/wasm/core.wasm
-        printf 'export default "/wasm/core.wasm";\n' > src/lab/core-pkg/losos_lab_core_bg.wasm.url.ts
-        cp src/lab/virt-pkg/losos_lab_virt_bg.wasm public/wasm/virt.wasm
-        printf 'export default "/wasm/virt.wasm";\n' > src/lab/virt-pkg/losos_lab_virt_bg.wasm.url.ts
-        for backend in webgpu webgl2; do
-          cp src/lab/render-pkg/$backend/losos_lab_render_bg.wasm public/wasm/render-$backend.wasm
-          printf 'export default "/wasm/render-$backend.wasm";\n' > src/lab/render-pkg/$backend/losos_lab_render_bg.wasm.url.ts
-        done
       '';
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
@@ -588,7 +560,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-OsARSs8BcevS+Xru/N7I3K8h/VKiFutO7ngzg0nxTdA=";
+        hash = "sha256-m4A7ym5q90lZiHCkVSwaeY1wD2VgsmlsvZZcFEdnsgM=";
       };
     };
   });
@@ -758,6 +730,12 @@ images
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
     doCheck = false;
+    # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was
+    # started under): build the installer from source, with or without the
+    # edge.
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The same client for any x86_64 Linux machine, which is where the curl
@@ -769,6 +747,9 @@ images
     cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
     env.LOSOS_VERSION = version;
     doCheck = false;
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The browser build the web UI loads (admin-ui/tui/Cargo.toml's

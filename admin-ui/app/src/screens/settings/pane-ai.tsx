@@ -74,6 +74,8 @@ export function AiPane({ form }: { form: SiteForm }) {
   const backend = engine.backend ?? (deviceCapability().webgpu ? "webgpu" : "wasm");
   const backendName = backend === "webgpu" ? t("settings.ai.onDevice.webgpu") : t("settings.ai.onDevice.wasm");
 
+  if (master === null && office === null && experimental.length === 0) return null;
+
   return (
     <>
       {master !== null && (

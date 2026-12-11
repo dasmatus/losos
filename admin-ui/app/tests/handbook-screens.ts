@@ -45,11 +45,7 @@ const platformOut = `${outDir}/${platform}`;
 // TV is the 10-foot view (src/tv/), not the desk photographed again. Shots
 // marked onlyPlatform: "tv" force that view and a 1080p window; every other
 // shot is the desk and is skipped when the matrix asks for tv, so a set of
-// arrows is not pointed at a sidebar that is not there. EXPO_TV stays set
-// for the native marker the matrix already exports.
-if (platform === "tv") {
-  process.env.EXPO_TV = process.env.EXPO_TV || "1";
-}
+// arrows is not pointed at a sidebar that is not there.
 
 const TOKEN =
   "7c1e4a9d02f6b38e5d71c0a4e9b2f86d3a5c17e0b94d62f8c3e1a07d5b9f4c26"; // a fixture, not a key
@@ -86,6 +82,16 @@ const EDGE_NONE = {
   lanSearched: true,
   configuredUrl: "https://losos-edge.dasmat.us",
   checkedAt: 1760000000,
+};
+/** A box built with losos.edgeless: it looks for no edge, so no host is named. */
+const EDGE_EDGELESS = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  edgeless: true,
 };
 const EDGE_OFFICIAL = {
   ...EDGE_NONE,
@@ -2270,6 +2276,22 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "mesh-none", path: "/mesh", crop: "fit", langs: true },
+  { name: "mesh-none-dark", path: "/mesh", theme: "dark", crop: "fit", langs: true },
+  {
+    name: "mesh-edgeless",
+    path: "/mesh",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-edgeless-dark",
+    path: "/mesh",
+    theme: "dark",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
   {
     name: "mesh-official",
     path: "/mesh",

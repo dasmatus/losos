@@ -30,6 +30,7 @@ export const HANDBOOK_ENTRIES = {
   "apply-fails": "troubleshooting/apply-fails/",
   "out-of-room": "troubleshooting/out-of-room/",
   "edge-not-found": "troubleshooting/edge-not-found/",
+  edgeless: "in-depth/edgeless/",
   "sharing-refused": "troubleshooting/sharing-refused/",
   "storage-modes": "types/storage-modes/",
   "getting-help": "troubleshooting/getting-help/",

@@ -201,6 +201,7 @@ impl PaneId {
             ],
             PaneId::Storage => &["/api/storage", "/api/storage/disks"],
             PaneId::Mesh => &["/api/edge"],
+            PaneId::Network => &["/api/edge"],
             PaneId::Apps => &["/api/apps"],
             PaneId::History => &["/api/config"],
             PaneId::Backup => &["/api/backup"],
@@ -782,6 +783,9 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
     let mut sections = Vec::new();
     let reachable = edge.data().map(|e| e["reachable"] == Value::Bool(true));
 
+    let edgeless = edge
+        .data()
+        .is_some_and(|e| e["edgeless"] == Value::Bool(true));
     if let (Some(true), Some(e)) = (reachable, edge.data()) {
         let rows = e["edges"]
             .as_array()
@@ -834,6 +838,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
                 row.title = t("panes.mesh.edge.unknown");
                 row = row.detail(message.clone());
             }
+            Resource::Ok(e) if e["edgeless"] == Value::Bool(true) => {
+                row = Row::new("edge-edgeless", t("panes.mesh.edge.edgeless"))
+                    .detail(t("panes.mesh.edge.edgelessDetail"))
+                    .value(t("panes.mesh.edge.edgelessValue"));
+            }
             Resource::Ok(e) => {
                 row.title = t("panes.mesh.edge.none");
                 let detail = if e["lanSearched"] == Value::Bool(true) {
@@ -855,7 +864,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
             Section::new("edge")
                 .title(t("panes.mesh.edge.title"))
                 .row(row)
-                .caption(t("panes.mesh.edge.caption")),
+                .caption(t(if edgeless {
+                    "panes.mesh.edge.edgelessCaption"
+                } else {
+                    "panes.mesh.edge.caption"
+                })),
         );
     }
 
@@ -874,7 +887,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
         key: SettingKey::ClusterEnable,
     });
     if join_refused {
-        join = join.detail(t("panes.mesh.edge.needed"));
+        join = join.detail(t(if edgeless {
+            "panes.mesh.edge.edgelessNeeded"
+        } else {
+            "panes.mesh.edge.needed"
+        }));
     }
     sections.push(
         Section::new("join")
@@ -1233,12 +1250,23 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
             .caption(t("panes.network.nameCaption")),
         Section::new("reach")
             .title(t("panes.network.reaching"))
-            .rows(vec![Row::new("outside", t("panes.network.outside"))
-                .control(Control::Toggle {
-                    on: draft.proxy_enable,
-                    disabled: false,
-                    key: SettingKey::ProxyEnable,
-                })])
+            .rows(vec![{
+                let edgeless = ctx
+                    .res
+                    .get("/api/edge")
+                    .data()
+                    .is_some_and(|e| e["edgeless"] == Value::Bool(true));
+                let mut row =
+                    Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
+                        on: draft.proxy_enable,
+                        disabled: edgeless && !draft.proxy_enable,
+                        key: SettingKey::ProxyEnable,
+                    });
+                if edgeless && !draft.proxy_enable {
+                    row = row.detail(t("panes.network.edgeless"));
+                }
+                row
+            }])
             .caption(t("panes.network.reachCaption")),
     ])
 }

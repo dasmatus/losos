@@ -34,7 +34,10 @@ import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
 
-/** Whether anything answers this context, asked once per page. */
+/** Whether anything answers this context, asked once per page. The route
+ *  applies the master switch and this context's own switch (Office, or Ask
+ *  AI in the other apps) and, for the box route, its assistant status, so
+ *  Off means no button on this device or on the box. */
 export function assistantReady(context: AskContext): Promise<boolean> {
   return checkAiRoute(featureForAskContext(context)).then(
     (info) => info.route !== "off",
