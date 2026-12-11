@@ -540,3 +540,76 @@ async fn the_gateway_is_set_up_from_the_page_with_the_key() {
     assert!(!edge.dir.join("uplink-tunnel.json").exists());
     edge.shutdown().await;
 }
+
+/// The edge settings the owner signs: the page shows what was measured and
+/// drafts a new settings file with the passport and fees as they are. It
+/// writes nothing and signs nothing; values out of range are refused, and
+/// an edge nobody has claimed has nothing to draft from.
+#[tokio::test]
+async fn the_page_drafts_edge_settings_for_the_owner_to_sign() {
+    let edge = Edge::start_custom("manage-edge-settings", &[], |opts, dir| {
+        opts.manage = Some(ManageOpts {
+            key_file: dir.path_str("manage-key"),
+            ui_dir: None,
+            traefik_metrics: None,
+        });
+        opts.gateway = Some(common::claimed_gateway(&dir.join("gateway")));
+    })
+    .await;
+    let key = key(&edge);
+    let measured = edge.dir.join("gateway/measured-settings.json");
+    let old = r#"{"version":1,"passport":{"statement":"s","signature":"g","key":"k"},"fees":{"losos_bps":200,"owner_bps":200,"losos":{}}}"#;
+    std::fs::write(&measured, old).unwrap();
+    let draft = |k: Option<&str>, body: serde_json::Value| {
+        let mut req = edge
+            .client
+            .post(format!("{}/manage/api/gateway/settings/draft", edge.base))
+            .json(&body);
+        if let Some(k) = k {
+            req = req.bearer_auth(k);
+        }
+        async move {
+            let resp = req.send().await.unwrap();
+            (resp.status().as_u16(), resp.text().await.unwrap())
+        }
+    };
+    let wanted = serde_json::json!({ "edge": {
+        "heartbeat_ttl_secs": 600,
+        "market": { "fee_bps": 50, "currency": "eur" },
+    }});
+
+    let (status, body) = get(&edge, "/manage/api/gateway", Some(&key)).await;
+    assert_eq!(status, 200, "{body}");
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["edge"]["measured"], serde_json::json!({}), "{v}");
+
+    assert_eq!(draft(None, wanted.clone()).await.0, 401);
+
+    let (status, body) = draft(Some(&key), wanted.clone()).await;
+    assert_eq!(status, 200, "{body}");
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let text = v["settings"].as_str().unwrap();
+    assert!(text.ends_with('\n'));
+    let file: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert_eq!(file["passport"]["statement"], "s");
+    assert_eq!(file["fees"]["owner_bps"], 200);
+    assert_eq!(file["edge"]["heartbeat_ttl_secs"], 600);
+    assert_eq!(file["edge"]["market"]["fee_bps"], 50);
+    assert_eq!(std::fs::read_to_string(&measured).unwrap(), old);
+    assert!(!edge.dir.join("gateway/settings.json").exists());
+
+    // Signed and measured, the page shows it.
+    std::fs::write(&measured, text).unwrap();
+    let (_, body) = get(&edge, "/manage/api/gateway", Some(&key)).await;
+    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["edge"]["measured"]["market"]["currency"], "eur", "{v}");
+
+    let bad = serde_json::json!({ "edge": { "market": { "fee_bps": 5000 } } });
+    assert_eq!(draft(Some(&key), bad).await.0, 400);
+    let unknown = serde_json::json!({ "edge": { "landing": "x" } });
+    assert_eq!(draft(Some(&key), unknown).await.0, 422);
+
+    std::fs::remove_file(&measured).unwrap();
+    assert_eq!(draft(Some(&key), wanted).await.0, 409);
+    edge.shutdown().await;
+}
