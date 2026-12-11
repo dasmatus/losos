@@ -55,6 +55,8 @@ pub struct Probe {
     pub pinned: Option<String>,
     /// The box shows another certificate than the pinned one.
     pub changed: bool,
+    #[serde(skip)]
+    pub certificate_der: Option<Vec<u8>>,
 }
 
 /// The app's handle on the keychain and the boxes in it.
@@ -141,6 +143,11 @@ impl Client {
                 other => unreachable(&url, other),
             })?;
         let certificate = http.taken_certificate();
+        let certificate_der = if certificate.is_some() {
+            http.taken_certificate_der()
+        } else {
+            None
+        };
         let pinned = self.vault().get_host(&url)?.and_then(|h| h.tls_pin);
         let changed =
             matches!((&pinned, &certificate), (Some(old), Some(new)) if !same_pin(old, new));
@@ -149,6 +156,7 @@ impl Client {
             certificate,
             pinned,
             changed,
+            certificate_der,
         })
     }
 

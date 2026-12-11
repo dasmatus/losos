@@ -428,6 +428,11 @@ messages! {
         sk: "{url} ukazuje certifikát, ktorý losos ešte nevidel. Potvrďte ho pred prihlásením.",
         de: "{url} zeigt ein Zertifikat, das losos noch nicht gesehen hat. Bestätige es vor der Anmeldung.",
     },
+    "tui.app.switchBox" => {
+        en: "Switch box",
+        sk: "Prepnúť zariadenie",
+        de: "Box wechseln",
+    },
     "tui.logout.login" => {
         en: "Signed out of {url}. Both tokens were handed back to LosOS Login and forgotten.",
         sk: "Odhlásené z {url}. Oba tokeny boli vrátené do LosOS Login a zabudnuté.",
