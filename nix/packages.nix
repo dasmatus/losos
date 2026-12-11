@@ -662,6 +662,11 @@ images
   # what tests/voice-agent.browser.mjs runs in Chromium.
   losos-voice = import ./voice.nix { inherit pkgs; };
 
+  # Gemma 3 270M instruction-tuned, 4-bit ONNX (nix/on-device-ai.nix):
+  # served at /ai-model/ by modules/on-device-ai.nix; what on-device AI in
+  # admin-ui/app/src/ai/on-device runs on. Gemma Terms of Use.
+  losos-on-device-ai = import ./on-device-ai.nix { inherit pkgs; };
+
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against
   # (nix/gateway/tpm-roots.nix, losos.proxy.gateways.tpmRoots).
