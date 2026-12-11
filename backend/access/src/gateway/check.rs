@@ -144,7 +144,10 @@ impl EdgeSettings {
         }
         if let Some(u) = &m.return_url {
             let rest = u.strip_prefix("https://").unwrap_or("");
-            if rest.is_empty() || rest.starts_with('/') || u.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            if rest.is_empty()
+                || rest.starts_with('/')
+                || u.chars().any(|c| c.is_whitespace() || c.is_control())
+            {
                 return Err("the return address must be an https:// address".into());
             }
         }
