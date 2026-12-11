@@ -11,8 +11,9 @@
 //! a model without tools never receives a `tools` field and one without
 //! thinking never receives a reasoning one. A model the box has not pulled
 //! yet starts a background `/api/pull` on its first ask; that ask is told
-//! to come back ([`Unsloth::ensure_model`]). No model is pulled while the
-//! master switch is on.
+//! to come back ([`Unsloth::ensure_model`]). No model is pulled while
+//! [`crate::ai::blocked`] returns true for `"TAG"`.
+//!
 //! The endpoint is **loopback only** and keyless, so queries and material
 //! stay on the box. See `modules/tag.nix` and `modules/builder.nix`.
 //!
@@ -119,29 +120,6 @@ pub fn is_loopback(url: &str) -> bool {
             .unwrap_or(false)
 }
 
-/// Whether the box's AI master switch forbids fetching a model.
-///
-/// `disable` is `LOSOS_AI_DISABLE`, `tag` is `LOSOS_AI_TAG`; `None`
-/// (unset) means "not blocked here". Values are trimmed. Blocked when
-/// `disable` is `"1"`, `"true"` or `"yes"`, or `tag` is `"0"`, `"false"`
-/// or `"no"`.
-fn ai_blocks_pull(disable: Option<&str>, tag: Option<&str>) -> bool {
-    let disable = disable.map(str::trim).unwrap_or("");
-    let tag = tag.map(str::trim).unwrap_or("");
-    matches!(disable, "1" | "true" | "yes") || matches!(tag, "0" | "false" | "no")
-}
-
-/// [`ai_blocks_pull`] reading `LOSOS_AI_DISABLE` and `LOSOS_AI_TAG`
-/// from the environment.
-///
-/// Mirrors `ai::blocked("TAG")` from #1215; should become that call
-/// once it lands.
-fn ai_pull_blocked() -> bool {
-    let disable = std::env::var("LOSOS_AI_DISABLE").ok();
-    let tag = std::env::var("LOSOS_AI_TAG").ok();
-    ai_blocks_pull(disable.as_deref(), tag.as_deref())
-}
-
 impl Unsloth {
     /// Build a client. Refuses any non-loopback base URL: nothing
     /// confidential is ever sent to a third party or hosted endpoint.
@@ -230,7 +208,7 @@ impl Unsloth {
         if self.has_model() != Some(false) {
             return Ok(());
         }
-        if ai_pull_blocked() {
+        if crate::ai::blocked("TAG") {
             return Err(
                 "AI is switched off on this box (losos.ai.disable); LosOS Tag's model is not fetched"
                     .into(),
@@ -248,7 +226,7 @@ impl Unsloth {
     /// Start a background pull unless one for this model is running.
     /// Whether this call started it.
     fn start_pull(&self) -> bool {
-        if ai_pull_blocked() {
+        if crate::ai::blocked("TAG") {
             return false;
         }
         static PULLING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -824,35 +802,6 @@ mod tests {
     }
 
     #[test]
-    fn ai_blocks_pull_truth_table() {
-        // unset
-        assert!(!ai_blocks_pull(None, None));
-        // master on
-        assert!(ai_blocks_pull(Some("1"), None));
-        assert!(ai_blocks_pull(Some("true"), None));
-        assert!(ai_blocks_pull(Some("yes"), None));
-        // tag off
-        assert!(ai_blocks_pull(None, Some("0")));
-        assert!(ai_blocks_pull(None, Some("false")));
-        assert!(ai_blocks_pull(None, Some("no")));
-        // tag on
-        assert!(!ai_blocks_pull(None, Some("1")));
-        assert!(!ai_blocks_pull(None, Some("true")));
-        assert!(!ai_blocks_pull(Some("0"), Some("1")));
-        // "0" / "1" / "true"
-        assert!(!ai_blocks_pull(Some("0"), None));
-        assert!(ai_blocks_pull(Some("1"), None));
-        assert!(ai_blocks_pull(Some("true"), None));
-        assert!(ai_blocks_pull(None, Some("0")));
-        assert!(!ai_blocks_pull(None, Some("1")));
-        assert!(!ai_blocks_pull(None, Some("true")));
-        // trimmed
-        assert!(ai_blocks_pull(Some(" 1 "), None));
-        assert!(ai_blocks_pull(None, Some("\t0\n")));
-        assert!(!ai_blocks_pull(Some(""), Some("")));
-    }
-
-    #[test]
     fn a_missing_model_is_pulled_in_the_background_and_the_ask_told_to_wait() {
         let _env = env_lock();
         let (base, seen) = fake_ollama(vec![
@@ -910,6 +859,29 @@ mod tests {
         assert!(!missing.start_pull());
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert_eq!(pulls(&seen), 0);
+
+        restore_env("LOSOS_AI_DISABLE", old_disable);
+        restore_env("LOSOS_AI_TAG", old_tag);
+    }
+
+    #[test]
+    fn a_blocked_tag_toggle_starts_no_pull() {
+        let _env = env_lock();
+        let old_disable = std::env::var("LOSOS_AI_DISABLE").ok();
+        let old_tag = std::env::var("LOSOS_AI_TAG").ok();
+        std::env::set_var("LOSOS_AI_DISABLE", "0");
+        std::env::set_var("LOSOS_AI_TAG", "0");
+
+        let (base, seen) = fake_ollama(vec![
+            ("/api/tags", r#"{"models":[]}"#.into()),
+            ("/api/pull", r#"{"status":"success"}"#.into()),
+        ]);
+        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
+        let err = missing.ensure_model(&|_| {}).unwrap_err();
+        assert!(err.contains("AI is switched off"), "{err}");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(pulls(&seen), 0);
+        assert!(!missing.start_pull());
 
         restore_env("LOSOS_AI_DISABLE", old_disable);
         restore_env("LOSOS_AI_TAG", old_tag);

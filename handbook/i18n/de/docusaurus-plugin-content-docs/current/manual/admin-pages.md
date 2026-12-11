@@ -48,7 +48,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 
 **Einstellungen** enthält diese Bereiche in dieser Reihenfolge: Netzwerk,
 Aussehen, Hardware, Statistik, Sicherheit, Dein Konto, Benutzer, Moderation,
-Zugriffstokens, Zugangsdaten, Probleme, LosOS Tag, Erweitert, Historie,
+Zugriffstokens, Zugangsdaten, Probleme, LosOS Tag, KI, Erweitert, Historie,
 Protokolle, Sicherung, Über und Zurücksetzen. Welche davon du siehst, hängt
 von deinen Bereichen ab; eine Administratorin oder ein Administrator sieht
 alle, und Dein Konto, Benutzer und Moderation brauchen eine Box, die selbst
@@ -166,7 +166,8 @@ Nächstes tust, damit du es nicht in der Werkzeugleiste suchen musst.
 
 Laufen Mail oder Chat auf der Box, schickt die Leiste über Text die Wörter
 auch per Mail oder im Chat. **KI fragen** erscheint nur, solange die KI der
-Box eingeschaltet ist; bei Text, den du bearbeiten kannst, setzt **Auswahl
+Box eingeschaltet ist (der Hauptschalter unter [Einstellungen → KI](./ai.md)
+ist aus und die passende Funktion an); bei Text, den du bearbeiten kannst, setzt **Auswahl
 ersetzen** die Antwort an die Stelle der Wörter.
 
 Mit der Tastatur bringt dich Alt+F10 in die Leiste, die Pfeiltasten
