@@ -92,7 +92,7 @@ pkgs.testers.nixosTest {
       cores = 2;
     };
 
-    specialisation.noBuilder.configuration.losos.builder.enable = false;
+    specialisation.noBuilder.configuration.losos.builder.enable = lib.mkForce false;
   };
 
   testScript = ''
