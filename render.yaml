@@ -1,0 +1,38 @@
+# Render Blueprint for the edge gateway control plane (`losos-registrar
+# serve`, edge/render/). The service named here was created directly via
+# the Render API (curl) with the matching payload in edge/render/README.md;
+# this file is the same configuration in declarative form, so the service
+# can be adopted by a Blueprint sync instead of staying API-only. It is
+# deliberately not wired to auto-create a second copy on sync: adopt the
+# existing `losos-edge` service when connecting it.
+services:
+  - type: web
+    name: losos-edge
+    runtime: docker
+    dockerfilePath: ./edge/render/Dockerfile
+    dockerContext: .
+    # Free for now: at deploy time the workspace had no payment method
+    # (Render validates starter with need_payment_info). Upgrade to
+    # starter after adding one in the dashboard -- free services spin
+    # down after ~15 minutes without traffic.
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      # Render generates this once at service creation and persists it
+      # across deploys. Copy it from the service's Environment page in the
+      # dashboard into the box's `losos.proxy.tokenFile` (trimmed) -- that
+      # file's content is the appliance token the registrar compares
+      # against. There is no signing step: tenant auth is a token compare.
+      - key: LOSOS_TENANT_TOKEN
+        generateValue: true
+      - key: LOSOS_APPLIANCE_ID
+        value: mattbox
+      - key: LOSOS_HOSTNAME
+        value: mattbox.losos.cfd
+      - key: LOSOS_HEARTBEAT_TTL
+        value: 120s
+      - key: LOSOS_PORT_RANGE
+        value: 50000-50100
+      - key: RUST_LOG
+        value: info
