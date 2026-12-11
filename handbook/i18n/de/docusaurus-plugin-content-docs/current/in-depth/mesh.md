@@ -55,27 +55,34 @@ Fenster in der Zeitzone der Appliance aus.
 
 Das Mesh sind andere Boxen hinter einer Edge. Eine Box ohne erreichbare Edge
 kann nichts teilen, egal was ihre Schalter sagen, deshalb sucht `lososd` alle
-20 Sekunden nach einer, an zwei Stellen:
+20 Sekunden nach einer:
 
-- **im lokalen Netzwerk**, per DNS-SD. Eine Edge, die mit
-  `losos.edge.lan.advertise = true` konfiguriert ist, veröffentlicht
-  `_losos-edge._tcp` über mDNS mit einem `url=`-Eintrag, der ihre
-  Registrar-API nennt, und die Box findet sie über systemd-resolved.
-- **unter der konfigurierten Adresse**, `losos.proxy.registrarUrl`, die auf
-  einer Box mit Internet die öffentliche Edge ist. Die Box prüft sie, ob der
+- **im lokalen Netzwerk**, per DNS-SD, ohne Konfiguration. Eine Edge mit
+  `losos.edge.lan.advertise = true` veröffentlicht `_losos-edge._tcp` über
+  mDNS mit einem `url=`-Eintrag, der ihre Registrar-API nennt, und die Box
+  findet sie über systemd-resolved. Das ist der Standard.
+- **unter einer Adresse, die du setzt**, `losos.proxy.registrarUrl`, nur als
+  freiwillige Vorgabe, wenn die Edge nicht in diesem LAN ist. Standardmäßig
+  leer; einen eingebauten Host gibt es nicht. Die Box prüft sie, ob der
   Master-Proxy eingeschaltet ist oder nicht.
 
 Ein Kandidat zählt erst, wenn sein `/health` antwortet. Mehrere können
 gleichzeitig erreichbar sein, etwa die Edge einer Firma im LAN und die
 öffentliche über das Internet. `GET /api/edge` listet sie alle auf, LAN
-zuerst, und der Bereich Mesh zeigt eine Zeile pro Edge, oder "Kein Edge-Proxy
-gefunden" samt dem, was versucht wurde. Teilen ist
-erlaubt, solange irgendeine davon antwortet. Die eigene Festplatte einer Box
-zu vergrößern braucht überhaupt keine Edge. Speicher über Boxen hinweg zu
-bündeln schon, weil die Control Plane des Mesh auf der Edge läuft. In einem
-LAN ohne Internet ist diese Edge ein ständig eingeschalteter PC mit dem
-Edge-Modul, siehe [Master-Proxy, Edge im selben
-LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+zuerst, und der Bereich Mesh zeigt sie wie eine WLAN-Liste: das verbundene
+Edge-Gateway oben mit Häkchen, darunter **Verfügbar in diesem Netzwerk**
+für die übrigen, oder "Suche nach Edge-Gateways…" samt dem, wann zuletzt
+gesucht wurde. Die Liste ändert sich, wenn Gateways erscheinen oder
+verschwinden. Teilen ist erlaubt, solange irgendeine davon antwortet. Die
+eigene Festplatte einer Box zu vergrößern braucht überhaupt keine Edge.
+Speicher über Boxen hinweg zu bündeln schon, weil die Control Plane des
+Mesh auf der Edge läuft. In einem LAN ohne Internet ist diese Edge ein
+ständig eingeschalteter PC mit dem Edge-Modul, siehe [Master-Proxy, Edge
+im selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+
+![Der Bereich Mesh sucht nach Edge-Gateways.](@site/docs/img/mesh-searching-de.png)
+
+![Der Bereich Mesh mit einem verbundenen Edge-Gateway und weiteren in diesem Netzwerk.](@site/docs/img/mesh-list-de.png)
 
 Solange nichts antwortet, weigert sich die Box, netzwerkabhängiges Teilen
 einzuschalten. Der Wechsel in den Mesh-Modus und jedes Apply, das

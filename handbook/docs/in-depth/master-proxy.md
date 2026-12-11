@@ -80,8 +80,9 @@ a box that is off gets the browser's own connection error instead.
 ## Appliance
 
 Set `losos.proxy.enable = true` and the `losos.proxy.*` options
-(`registrarUrl`, `edgeTunnelEndpoint`, `hostname`, `applianceId`,
-`tokenFile`).
+(`hostname`, `applianceId`, `tokenFile`). The box finds the edge over
+mDNS on its own. Set `registrarUrl` and `edgeTunnelEndpoint` only as an
+opt-in override when the edge is not on the same LAN.
 
 ## The tunnel
 
@@ -195,9 +196,10 @@ losos.edge = {
 };
 ```
 
-The boxes need nothing. The ISO installs the published `install`
-configuration, the Mesh pane shows "Edge proxy found: … On this network" once
-the edge answers, and sharing can be switched on.
+The boxes need nothing: they do not ship a registrar URL. The ISO installs
+the published `install` configuration, the Mesh pane shows "Edge proxy
+found: … On this network" once the edge answers, and sharing can be
+switched on.
 
 This is also how a LAN with no internet pools storage. A box grows its own
 disk without any edge (**Use the reserve** on the Storage pane, Local mode). Pooling across boxes is
@@ -206,12 +208,10 @@ registrar) lives on the edge machine. So an edge on a LAN PC is what makes an
 offline site work. The WAN can be unplugged, since mDNS is all the boxes use
 to find it.
 
-:::note[Two limits today]
-- The tunnel's enrolment address (`losos.proxy.registrarUrl`) is a
-  build-time option that still defaults to the public edge. A site that
-  wants the tunnel to end on its own edge sets it in its own flake.
-- The advert is mDNS, so the edge and the boxes must share a broadcast
-  domain (one VLAN).
+:::note[One limit today]
+The advert is mDNS, so the edge and the boxes must share a broadcast
+domain (one VLAN). An edge that is not on that LAN is reached only if you
+set `losos.proxy.registrarUrl` yourself; there is no default host.
 :::
 
 `nix/demo/edge-lan/run.ts` stands this whole arrangement up on one machine as VMs
@@ -530,8 +530,9 @@ lookup recorded from Ethereum mainnet and ENS's gateway.
 ## Demo deployment on Vercel
 
 `edge/vercel/` runs the registrar's API, the same router and the same token
-check, as a Vercel Function, for presentations. The default
-`losos.proxy.registrarUrl` is the live edge, `https://register.dasmat.us`. The registry lives in a Neon Postgres,
+check, as a Vercel Function, for presentations. A box does not use that
+host unless you set `losos.proxy.registrarUrl` to it; discovery is mDNS.
+The registry lives in a Neon Postgres,
 and a status page at `/` shows the registered boxes and the Traefik
 configuration the edge would write for them. It is the control plane only.
 The tunnel, Traefik's TLS, the mesh and the market cannot run on a
