@@ -61,7 +61,7 @@ network that blocks UDP keeps working over TCP. Open UDP 443 in any
 firewall in front of the edge; the edge's own firewall opens it.
 
 A box that ends TLS itself (see
-[The edge cannot read the traffic](#the-edge-cannot-read-the-traffic)) is
+[The edge gateway cannot read the traffic](#the-edge-cannot-read-the-traffic)) is
 served over HTTP/2 and HTTP/1.1 on TCP only. HTTP/3 stays on the edge's own
 names.
 
@@ -110,7 +110,7 @@ certificate and no other. To pin it out of band, put the file there
 beforehand; the appliance never overwrites it. Each service the box serves
 is claimed with the box's token, compared in constant time.
 
-## The edge cannot read the traffic
+## The edge gateway cannot read the traffic {#the-edge-cannot-read-the-traffic}
 
 The box gets its own Let's Encrypt certificate for each of its public names
 and ends TLS itself. The edge routes each connection by the name in the TLS

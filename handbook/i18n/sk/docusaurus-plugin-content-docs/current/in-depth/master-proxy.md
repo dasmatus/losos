@@ -61,7 +61,7 @@ blokuje UDP, ďalej funguje cez TCP. Vo firewalle pred edge otvorte UDP 443;
 vlastný firewall edge ho otvára sám.
 
 Box, ktorý TLS ukončuje sám (pozri
-[Edge nevidí do prevádzky](#the-edge-cannot-read-the-traffic)), beží iba cez
+[Edge gateway nevidí do prevádzky](#the-edge-cannot-read-the-traffic)), beží iba cez
 HTTP/2 a HTTP/1.1 na TCP. HTTP/3 zostáva na vlastných názvoch edge.
 
 ## Keď box nie je dostupný {#when-a-box-cant-be-reached}
@@ -108,7 +108,7 @@ mimo tohto kanála, vložte súbor na to miesto vopred; zariadenie ho nikdy
 neprepíše. Každú službu, ktorú zariadenie poskytuje, si nárokuje tokenom
 zariadenia, porovnaným v konštantnom čase.
 
-## Edge nevidí do prevádzky {#the-edge-cannot-read-the-traffic}
+## Edge gateway nevidí do prevádzky {#the-edge-cannot-read-the-traffic}
 
 Box si pre každý svoj verejný názov vybaví vlastný certifikát od Let's
 Encrypt a TLS ukončuje sám. Edge smeruje každé spojenie podľa názvu v TLS

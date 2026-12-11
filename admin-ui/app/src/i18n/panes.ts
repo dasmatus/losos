@@ -387,9 +387,9 @@ export default defineMessages({
     de: "Das Edge-Gateway kann den Verkehr dieser Box lesen",
   },
   "panes.mesh.tls.edgeReadsDetail": {
-    en: "This box has no certificate of its own for its public name yet, so the edge ends TLS and passes requests on unencrypted. The box asks for one every hour.",
-    sk: "Zariadenie zatiaľ nemá vlastný certifikát pre svoje verejné meno, preto TLS končí na edgi a požiadavky idú ďalej nešifrované. Zariadenie oň žiada každú hodinu.",
-    de: "Diese Box hat noch kein eigenes Zertifikat für ihren öffentlichen Namen, also beendet das Edge TLS und reicht Anfragen unverschlüsselt weiter. Die Box fragt jede Stunde danach.",
+    en: "This box has no certificate of its own for its public name yet, so the edge gateway ends TLS and passes requests on unencrypted. The box asks for one every hour.",
+    sk: "Zariadenie zatiaľ nemá vlastný certifikát pre svoje verejné meno, preto TLS končí na edge gateway a požiadavky idú ďalej nešifrované. Zariadenie oň žiada každú hodinu.",
+    de: "Diese Box hat noch kein eigenes Zertifikat für ihren öffentlichen Namen, also beendet das Edge-Gateway TLS und reicht Anfragen unverschlüsselt weiter. Die Box fragt jede Stunde danach.",
   },
   "panes.mesh.tls.readable": {
     en: "Readable",
@@ -397,14 +397,14 @@ export default defineMessages({
     de: "Lesbar",
   },
   "panes.mesh.tls.sealed": {
-    en: "The edge cannot read this box's traffic",
-    sk: "Edge nemôže čítať prevádzku tohto zariadenia",
-    de: "Das Edge kann den Verkehr dieser Box nicht lesen",
+    en: "The edge gateway cannot read this box's traffic",
+    sk: "Edge gateway nemôže čítať prevádzku tohto zariadenia",
+    de: "Das Edge-Gateway kann den Verkehr dieser Box nicht lesen",
   },
   "panes.mesh.tls.sealedDetail": {
-    en: "This box holds its own certificate for {names}. The edge passes the encrypted connection through without opening it.",
-    sk: "Zariadenie má vlastný certifikát pre {names}. Edge šifrované spojenie len preposiela a neotvára ho.",
-    de: "Diese Box hat ein eigenes Zertifikat für {names}. Das Edge reicht die verschlüsselte Verbindung durch, ohne sie zu öffnen.",
+    en: "This box holds its own certificate for {names}. The edge gateway passes the encrypted connection through without opening it.",
+    sk: "Zariadenie má vlastný certifikát pre {names}. Edge gateway šifrované spojenie len preposiela a neotvára ho.",
+    de: "Diese Box hat ein eigenes Zertifikat für {names}. Das Edge-Gateway reicht die verschlüsselte Verbindung durch, ohne sie zu öffnen.",
   },
   "panes.mesh.tls.checked": {
     en: "Checked from outside at {time}.",
@@ -442,9 +442,9 @@ export default defineMessages({
     de: "Das Zertifikat dieser Box ist abgelaufen",
   },
   "panes.mesh.tls.lapsedDetail": {
-    en: "Visitors see a certificate warning until the box renews it. The edge does not take TLS back, so it still cannot read the traffic.",
-    sk: "Návštevníci uvidia varovanie o certifikáte, kým ho zariadenie neobnoví. Edge TLS späť nepreberá, takže prevádzku ani teraz čítať nemôže.",
-    de: "Besucher sehen eine Zertifikatswarnung, bis die Box es erneuert. Das Edge übernimmt TLS nicht wieder und kann den Verkehr weiterhin nicht lesen.",
+    en: "Visitors see a certificate warning until the box renews it. The edge gateway does not take TLS back, so it still cannot read the traffic.",
+    sk: "Návštevníci uvidia varovanie o certifikáte, kým ho zariadenie neobnoví. Edge gateway TLS späť nepreberá, takže prevádzku ani teraz čítať nemôže.",
+    de: "Besucher sehen eine Zertifikatswarnung, bis die Box es erneuert. Das Edge-Gateway übernimmt TLS nicht wieder und kann den Verkehr weiterhin nicht lesen.",
   },
   "panes.mesh.tls.renewing": {
     en: "Renewing",

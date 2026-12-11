@@ -67,7 +67,7 @@ wechselt. Ein Netz, das UDP sperrt, funktioniert weiter über TCP. Öffne UDP
 443 in jeder Firewall vor der Edge; die Firewall der Edge selbst öffnet ihn.
 
 Eine Box, die TLS selbst beendet (siehe
-[Die Edge kann den Verkehr nicht lesen](#the-edge-cannot-read-the-traffic)),
+[Das Edge-Gateway kann den Verkehr nicht lesen](#the-edge-cannot-read-the-traffic)),
 läuft nur über HTTP/2 und HTTP/1.1 auf TCP. HTTP/3 bleibt auf den eigenen
 Namen der Edge.
 
@@ -119,7 +119,7 @@ festlegen, leg die Datei vorher dort ab; die Appliance überschreibt sie nie.
 Jeden Dienst, den die Box anbietet, beansprucht sie mit ihrem Token, das in
 konstanter Zeit verglichen wird.
 
-## Die Edge kann den Verkehr nicht lesen {#the-edge-cannot-read-the-traffic}
+## Das Edge-Gateway kann den Verkehr nicht lesen {#the-edge-cannot-read-the-traffic}
 
 Die Box holt sich für jeden ihrer öffentlichen Namen ein eigenes Zertifikat
 von Let's Encrypt und beendet TLS selbst. Die Edge leitet jede Verbindung

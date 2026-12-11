@@ -20,7 +20,7 @@ can argue with it.
    connections stay encrypted to the box's own certificate: the edge routes
    them by name and cannot read them. It still sees which name was asked
    for, when, how much data passed, and the box's home address. See
-   [The edge cannot read the traffic](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+   [The edge gateway cannot read the traffic](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → box.** The box serves HTTPS with its own certificate, which you
    trust once per computer. Until you do, someone on the same Wi-Fi who can
    intercept traffic could intercept first use.
