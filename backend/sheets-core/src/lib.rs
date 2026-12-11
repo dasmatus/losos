@@ -605,18 +605,16 @@ fn sql(e: &Expr, table: &str, aggregate: Option<Function>) -> Result<String, Str
                     sql(&args[2], table, None)?
                 ));
             }
+            // An aggregate over a whole range is one SQL statement,
+            // not a subquery of a subquery.
+            if f.is_aggregate() && args.len() == 1 {
+                if let Expr::Range { .. } = &args[0] {
+                    return range_sql(&args[0], table, *f);
+                }
+            }
             let parts = args
                 .iter()
-                .map(|a| {
-                    // An aggregate over a whole range is one SQL statement,
-                    // not a subquery of a subquery.
-                    if let Expr::Range { .. } = a {
-                        if f.is_aggregate() {
-                            return range_sql(a, table, *f);
-                        }
-                    }
-                    sql(a, table, None)
-                })
+                .map(|a| sql(a, table, None))
                 .collect::<Result<Vec<_>, _>>()?;
             format!("{}({})", f.name(), parts.join(", "))
         }
@@ -719,7 +717,7 @@ fn eval(e: &Expr, row: &Value, rows: &Value) -> Result<Value, String> {
             Some(at) => value(col, at, rows),
             None => column(row, col).unwrap_or(Value::Null),
         },
-        Expr::Range { .. } => range_eval(e, rows)?,
+        Expr::Range { .. } => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
         Expr::Unary(op, e) => {
             let v = eval(e, row, rows)?;
             match op {
@@ -809,6 +807,11 @@ fn eval(e: &Expr, row: &Value, rows: &Value) -> Result<Value, String> {
                     eval(&args[2], row, rows)
                 };
             }
+            if f.is_aggregate() && args.len() == 1 {
+                if let Expr::Range { .. } = &args[0] {
+                    return range_eval(&args[0], rows, *f);
+                }
+            }
             let vals = args
                 .iter()
                 .map(|a| eval(a, row, rows))
@@ -870,7 +873,7 @@ fn text(v: &Value) -> String {
     }
 }
 
-fn range_eval(e: &Expr, rows: &Value) -> Result<Value, String> {
+fn range_eval(e: &Expr, rows: &Value, f: Function) -> Result<Value, String> {
     let Expr::Range { col, from, to } = e else {
         return Err("not a range".to_string());
     };
@@ -884,9 +887,37 @@ fn range_eval(e: &Expr, rows: &Value) -> Result<Value, String> {
                 .is_some_and(|n| n >= *from as u64 && n <= *to as u64)
         })
         .filter_map(|r| column(r, col))
+        .filter(|v| !matches!(v, Value::Null))
         .map(|v| num(&v))
         .collect::<Vec<_>>();
-    Ok(json_number(numbers.iter().sum()))
+    let result = match f {
+        // An empty f64 sum is -0.0; adding 0.0 makes it a plain zero.
+        Function::Sum => Some(0.0 + numbers.iter().sum::<f64>()),
+        Function::Avg => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().sum::<f64>() / numbers.len() as f64)
+            }
+        }
+        Function::Min => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().copied().fold(f64::INFINITY, f64::min))
+            }
+        }
+        Function::Max => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+            }
+        }
+        Function::Count => Some(numbers.len() as f64),
+        _ => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
+    };
+    Ok(result.map(json_number).unwrap_or(Value::Null))
 }
 
 /// The parsed tree as JSON, for the editor's formula hints and tests.
