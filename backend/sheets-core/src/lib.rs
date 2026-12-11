@@ -137,7 +137,7 @@ pub fn parse(source: &str) -> Result<Expr, String> {
     }
     let toks = lex(source)?;
     let mut p = Parser { toks, at: 0 };
-    let expr = p.comparison()?;
+    let expr = p.or_expr()?;
     if p.at != p.toks.len() {
         return Err(format!(
             "unexpected {:?} at character {}",
@@ -296,6 +296,34 @@ impl Parser {
         }
     }
 
+    fn eat_keyword(&mut self, keyword: &str) -> bool {
+        if matches!(self.toks.get(self.at), Some(Tok::Ident(s)) if s.eq_ignore_ascii_case(keyword))
+        {
+            self.at += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn or_expr(&mut self) -> Result<Expr, String> {
+        let mut left = self.and_expr()?;
+        while self.eat_keyword("OR") {
+            let right = self.and_expr()?;
+            left = Expr::Binary(BinaryOp::Or, Box::new(left), Box::new(right));
+        }
+        Ok(left)
+    }
+
+    fn and_expr(&mut self) -> Result<Expr, String> {
+        let mut left = self.comparison()?;
+        while self.eat_keyword("AND") {
+            let right = self.comparison()?;
+            left = Expr::Binary(BinaryOp::And, Box::new(left), Box::new(right));
+        }
+        Ok(left)
+    }
+
     fn comparison(&mut self) -> Result<Expr, String> {
         let mut left = self.concat()?;
         loop {
@@ -403,7 +431,7 @@ impl Parser {
             }
             Some(Tok::Open) => {
                 self.at += 1;
-                let e = self.comparison()?;
+                let e = self.or_expr()?;
                 match self.toks.get(self.at) {
                     Some(Tok::Close) => {
                         self.at += 1;
@@ -413,13 +441,16 @@ impl Parser {
                 }
             }
             Some(Tok::Ident(name)) => {
+                if name.eq_ignore_ascii_case("AND") || name.eq_ignore_ascii_case("OR") {
+                    return Err(format!("unexpected {name}"));
+                }
                 self.at += 1;
                 if matches!(self.toks.get(self.at), Some(Tok::Open)) {
                     self.at += 1;
                     let mut args = Vec::new();
                     if !matches!(self.toks.get(self.at), Some(Tok::Close)) {
                         loop {
-                            args.push(self.comparison()?);
+                            args.push(self.or_expr()?);
                             if matches!(self.toks.get(self.at), Some(Tok::Comma)) {
                                 self.at += 1;
                             } else {
