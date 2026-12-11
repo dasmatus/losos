@@ -51,6 +51,18 @@ function ConvertTo-BfsEdge([string]$Value) {
   }
 }
 
+# Windows, including Windows PowerShell 5.1, which has no $IsWindows.
+function Test-BfsOnWindows {
+  param(
+    [Alias('IsWindows')]
+    [bool]$OnWindows = [bool]$IsWindows,
+    [Alias('PSEdition')]
+    [string]$Edition = [string]($PSVersionTable.PSEdition),
+    [string]$OS = [string]$env:OS
+  )
+  return $OnWindows -or $Edition -eq 'Desktop' -or $OS -eq 'Windows_NT'
+}
+
 function Get-BfsAttr([bool]$WithEdge) {
   if ($WithEdge) { 'nixosConfigurations.iso.config.system.build.isoImage' }
   else { 'nixosConfigurations.iso-edgeless.config.system.build.isoImage' }
@@ -85,9 +97,28 @@ function Get-BfsWslScript([string]$Target, [string]$WslOut, [bool]$InstallNix) {
     "mkdir -p '$WslOut'; for f in `"`$out`"/iso/*.iso; do cp `"`$f`" '$WslOut/'; echo `"ISO: `${f##*/}`"; done"
 }
 
+# A script as one base64 word, safe on any native command line.
+function ConvertTo-BfsPayload([string]$Script) {
+  return [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($Script))
+}
+
+# One shell argument: unpack the payload to /tmp/bfs.sh and run it with $ScriptArgs.
+function Get-BfsShellLine([string]$Script, [string[]]$ScriptArgs) {
+  foreach ($arg in $ScriptArgs) {
+    if ($null -eq $arg) { throw "bfs: script argument is null" }
+    if ($arg -match '\s' -or $arg.Contains('"') -or $arg.Contains("'")) {
+      throw "bfs: script argument contains whitespace or a quote: '$arg'"
+    }
+  }
+  $payload = ConvertTo-BfsPayload $Script
+  $tail = ''
+  if ($ScriptArgs -and $ScriptArgs.Count -gt 0) { $tail = ' ' + ($ScriptArgs -join ' ') }
+  return "echo $payload | base64 -d > /tmp/bfs.sh && sh /tmp/bfs.sh$tail"
+}
+
 function Get-BfsContainerArgs([string]$Target, [string]$Out) {
   return @('run', '--rm', '-v', "${BfsVolume}:/nix", '-v', "${Out}:/out", $BfsImage,
-    'sh', '-c', $BfsContainerScript, 'bfs', $Target)
+    'sh', '-c', (Get-BfsShellLine $BfsContainerScript @($Target)))
 }
 
 function Find-BfsEngine {
@@ -111,13 +142,14 @@ function Invoke-Bfs {
   $kind = if ($withEdge) { 'edge-capable' } else { 'edgeless' }
   Write-Host "Building the $kind LosOS installer from $Flake"
   # Only Windows has WSL; on Linux or macOS wsl is absent anyway.
-  $onWindows = $Windows.IsPresent -or $IsWindows
+  $onWindows = $Windows.IsPresent -or (Test-BfsOnWindows)
   $route = Select-BfsRoute ($onWindows -and (Test-BfsWsl)) (Find-BfsEngine) $NoWsl.IsPresent
   switch ($route) {
     'wsl' {
       $install = $Yes.IsPresent
       if (-not $install -and -not $DryRun) {
-        $has = & wsl.exe -- sh -lc 'command -v nix || [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ] && echo yes'
+        $check = 'command -v nix || [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ] && echo yes'
+        $has = & wsl.exe --exec sh -lc (Get-BfsShellLine $check @())
         if (-not $has) {
           $answer = Read-Host 'Nix is not in your WSL distribution. Install it there now (single-user, from nixos.org)? [y/N]'
           $install = $answer -match '^[yY]'
@@ -125,8 +157,9 @@ function Invoke-Bfs {
       }
       $out = if ($DryRun) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir) } else { Resolve-BfsDir $OutDir }
       $script = Get-BfsWslScript $target (ConvertTo-BfsWslPath $out) $install
-      if ($DryRun) { Write-Host "wsl.exe -- sh -lc `"$script`""; return 0 }
-      & wsl.exe -- sh -lc $script
+      $line = Get-BfsShellLine $script @()
+      if ($DryRun) { Write-Host "wsl.exe --exec sh -lc '$line'"; return 0 }
+      & wsl.exe --exec sh -lc $line
       if ($LASTEXITCODE -ne 0) { Write-Error "nix build failed (exit $LASTEXITCODE)."; return 1 }
       Write-Host "Copied to $OutDir"
       return 0
