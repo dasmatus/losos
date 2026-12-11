@@ -18,7 +18,17 @@ use crate::overrides::parse_line;
 
 /// The options this route may read and write, by name or by prefix (a name
 /// ending in `.`), without the `losos.` prefix.
-pub const OPTIONS: &[&str] = &["cloud.trashDays", "git.site."];
+pub const OPTIONS: &[&str] = &[
+    "cloud.trashDays",
+    "git.site.",
+    "ai.",
+    "assistant.enable",
+    "builder.enable",
+    "tag.enable",
+    "inference.lend.enable",
+    "calls.agent.enable",
+    "cloud.photos.faces",
+];
 
 pub fn is_site(name: &str) -> bool {
     OPTIONS.iter().any(|o| match o.strip_suffix('.') {
@@ -46,7 +56,7 @@ pub fn view(doc: &OptionsDoc, overrides: &str) -> Value {
 pub fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(), Rejected> {
     if !is_site(name) {
         return Err(Rejected(format!(
-            "losos.{name} is not a setting of LosOS Cloud or LosOS Git"
+            "losos.{name} is not a setting of LosOS Cloud, LosOS Git or AI"
         )));
     }
     let Some(opt) = doc.find(name) else {
@@ -160,6 +170,10 @@ mod tests {
     fn only_the_two_apps_settings_are_site_settings() {
         assert!(is_site("cloud.trashDays"));
         assert!(is_site("git.site.defaultPrivate"));
+        assert!(is_site("ai.disable"));
+        assert!(is_site("ai.office.enable"));
+        assert!(is_site("assistant.enable"));
+        assert!(is_site("builder.enable"));
         assert!(!is_site("git.site."));
         assert!(!is_site("git.siteX.a"));
         assert!(!is_site("cloud.trashDaysX"));

@@ -5,6 +5,7 @@ const script = join(import.meta.dir, "ci-changes.ts");
 
 const lanes = [
   "rust",
+  "tear",
   "wasm",
   "solana",
   "evm",
@@ -17,7 +18,6 @@ const lanes = [
   "iso",
   "install",
   "discovery",
-  "mobile",
 ] as const;
 
 async function runCiChanges(files: string[], args: string[] = []): Promise<Record<string, string>> {
@@ -56,7 +56,11 @@ test("a backend source change: rust, narrowed without --pr only", async () => {
   expect(pr.iso).toBe("false");
   expect(pr.install).toBe("false");
   expect(pr.ui).toBe("false");
-  expect(pr.mobile).toBe("false");
+});
+
+test("a sheets-core change turns tear on", async () => {
+  const out = await runCiChanges(["backend/sheets-core/src/lib.rs"]);
+  expect(out.tear).toBe("true");
 });
 
 test("backend/Cargo.lock with --pr turns ctl on", async () => {
@@ -64,18 +68,12 @@ test("backend/Cargo.lock with --pr turns ctl on", async () => {
   expect(pr.ctl).toBe("true");
 });
 
-test("an ordinary UI source change with --pr: ui on, mobile off", async () => {
+test("an ordinary UI source change with --pr: ui on", async () => {
   const pr = await runCiChanges(["admin-ui/app/src/x.ts"], ["--pr"]);
   expect(pr.ui).toBe("true");
-  expect(pr.mobile).toBe("false");
 });
 
-test("admin-ui/app/package.json with --pr turns mobile on", async () => {
-  const pr = await runCiChanges(["admin-ui/app/package.json"], ["--pr"]);
-  expect(pr.mobile).toBe("true");
-});
-
-test("--full turns every lane on, mobile included", async () => {
+test("--full turns every lane on", async () => {
   const out = await runCiChanges([], ["--full", "asked in test"]);
   expect(out.full).toBe("true");
   for (const lane of lanes) expect(out[lane]).toBe("true");

@@ -15,6 +15,7 @@ import { appendFileSync } from "node:fs";
 
 const lanes = [
   "rust",
+  "tear",
   "wasm",
   "solana",
   "evm",
@@ -27,7 +28,6 @@ const lanes = [
   "iso",
   "install",
   "discovery",
-  "mobile",
 ] as const;
 type Lane = (typeof lanes)[number];
 
@@ -67,6 +67,11 @@ const installer = [
 ];
 
 const lanePatterns: Record<Lane, string[]> = {
+  tear: [
+    "backend/tear/*",
+    "backend/edge-path/*",
+    "backend/sheets-core/*",
+  ],
   rust: [
     "backend/*",
     "edge/registrar/*",
@@ -186,16 +191,6 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/src/bin/losos-cloud.rs",
     "backend/Cargo.toml",
     "backend/Cargo.lock",
-    ...pkgs,
-  ],
-  mobile: [
-    "admin-ui/app/package.json",
-    "admin-ui/app/bun.lock",
-    "admin-ui/app/eas.json",
-    "admin-ui/app/app.config.ts",
-    "admin-ui/app/metro.config.cjs",
-    "admin-ui/app/babel.config.mjs",
-    "admin-ui/app/plugins/*",
     ...pkgs,
   ],
 };

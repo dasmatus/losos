@@ -40,7 +40,8 @@ lanes, one per group of jobs:
 
 | Lane | Jobs | Turned on by |
 |---|---|---|
-| `rust` | clippy, rustfmt, the crate suites | the thirteen crates, and the web UI files `admin-ui/tui/build.rs` reads |
+| `rust` | clippy, rustfmt, the crate suites | the fourteen crates, and the web UI files `admin-ui/tui/build.rs` reads |
+| `tear` | the tear property suites | `backend/tear/`, `backend/edge-path/`, `backend/sheets-core/` |
 | `wasm` | clippy for wasm32 | `backend/plugins/`, `backend/mdx/`, `backend/sheets-core/`, `admin-ui/lab/` |
 | `solana`, `evm` | the escrow programs | `edge/contracts/`, `edge/registrar/` |
 | `eval` | the flake evaluation | anything but Markdown, Rust, pictures, `docs/` and `.github/` |
@@ -52,7 +53,6 @@ lanes, one per group of jobs:
 | `iso` | the ISO and its boot legs | the modules the ISO imports, the installer, the signing tool |
 | `install` | install from the medium and boot the installed disk | the modules the installed system imports, the installer, the signing tool |
 | `discovery` | the discovery box and its three runners | the modules `nix/tests/discovery/box.nix` imports, LosOS Cloud, the Windows share |
-| `mobile` | Expo EAS and dev-client builds (advisory) | `admin-ui/app/package.json`, `admin-ui/app/bun.lock`, `admin-ui/app/eas.json`, `admin-ui/app/app.config.ts`, `admin-ui/app/metro.config.cjs`, `admin-ui/app/babel.config.mjs`, `admin-ui/app/plugins/*`, `flake.nix`, `nix/packages.nix`, `nix/bun-deps.nix` |
 
 `flake.nix`, `nix/packages.nix` and `nix/bun-deps.nix` turn on every lane
 that builds with Nix. A change to CI itself or the toolchain (`ci.yml`,
@@ -70,9 +70,9 @@ passes when every job that ran passed, so it is the one check worth
 requiring on `main`.
 
 Matrices are sharded to keep the job count low: `clippy` runs 3 shards
-for the thirteen crates, `test` runs 3 shards, `clippy-wasm` runs 3 legs;
-`expo-dev-client` has two phone targets. A backend source pull request
-runs 10 runner jobs; a `ci: full` pull request runs 31.
+for the fourteen crates, `test` runs 3 shards, `clippy-wasm` runs 3 legs.
+A backend source pull request runs 10 runner jobs; a `ci: full` pull
+request runs 29.
 
 Everything runs on pushes to `main`, on tags, on merge groups, on the
 weekly run, on a manual run from the Actions tab, and on a pull request
@@ -174,7 +174,7 @@ under Settings, Rules, Rulesets, New branch ruleset:
   GitHub cancelled because a newer push superseded it does not run
   `result` at all (`if: always() && !cancelled()`), so it does not leave
   a red required check. Every other lane is reported as a warning only,
-  and the screenshot, handbook and mobile lanes run with
+  and the screenshot and handbook lanes run with
   `continue-on-error: true`.
   Two pull requests that each pass alone can still break `main` together
   (one removes an option, the other adds a test that sets it), and only a
