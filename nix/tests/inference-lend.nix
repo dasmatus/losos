@@ -48,6 +48,7 @@ pkgs.testers.nixosTest {
 
       losos = {
         hostName = "lendbox";
+        ai.disable = false;
         proxy = {
           enable = true;
           edgeTunnelEndpoint = "edge.invalid:2333";
