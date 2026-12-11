@@ -171,7 +171,7 @@ jobs:
   # ── Which jobs a change needs ───────────────────────────────────────────────
   #
   # A pull request runs only the lanes its files reach:
-  # .github/scripts/ci-changes.ts maps paths to lanes (rust, wasm, solana,
+  # .github/scripts/ci-changes.ts maps paths to lanes (rust, tear, wasm, solana,
   # evm, eval, ctl, ui, tui, images, mail, iso, install, discovery) and each job
   # below waits on its lane. A handbook page builds the handbook and nothing
   # else; a Rust file skips the ISO; docs/ and screenshots run nothing but
@@ -191,6 +191,7 @@ jobs:
     outputs:
       full: ${{ steps.pick.outputs.full }}
       rust: ${{ steps.pick.outputs.rust }}
+      tear: ${{ steps.pick.outputs.tear }}
       wasm: ${{ steps.pick.outputs.wasm }}
       solana: ${{ steps.pick.outputs.solana }}
       evm: ${{ steps.pick.outputs.evm }}
@@ -252,6 +253,7 @@ jobs:
           - backend/edge-path
           - backend/mdx
           - backend/sheets-core
+          - backend/tear
           - backend/plugins
           - edge/registrar
           - edge/vercel
@@ -307,6 +309,7 @@ jobs:
             cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
+            cargo fmt --manifest-path backend/tear/Cargo.toml --check
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml --check
             cargo fmt --manifest-path edge/registrar/Cargo.toml --check
             cargo fmt --manifest-path edge/vercel/Cargo.toml --check
@@ -382,6 +385,7 @@ jobs:
           - backend/edge-path
           - backend/mdx
           - backend/sheets-core
+          - backend/tear
           - backend/plugins
           - edge/registrar
           - edge/vercel
@@ -442,6 +446,82 @@ jobs:
       - name: compiler cache statistics
         if: always()
         run: nix develop .#ci -c bash -euo pipefail -c 'sccache --show-stats; ccache --show-stats'
+
+  tear:
+    name: "rust: tear property suites"
+    needs: [changes]
+    if: ${{ needs.changes.outputs.tear == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-nix
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/sccache
+            ~/.cache/ccache
+          key: ${{ runner.os }}-tear-compiler-cache-${{ hashFiles('backend/tear/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-tear-compiler-cache-
+      - run: |
+          nix develop .#ci -c bash -euo pipefail -c '
+            cargo test --manifest-path backend/tear/Cargo.toml
+          '
+      - name: print replay commands for saved tear failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          failure_dir = Path("backend/tear/.tear-failures")
+          test_dir = Path("backend/tear/tests")
+          replays = []
+
+          if failure_dir.is_dir():
+              for saved in sorted(failure_dir.glob("*.jsonl")):
+                  for line in saved.read_text(encoding="utf-8", errors="replace").splitlines():
+                      if not line.strip():
+                          continue
+                      try:
+                          entry = json.loads(line)
+                      except json.JSONDecodeError:
+                          continue
+                      token = entry.get("token")
+                      test_id = str(entry.get("testId") or "")
+                      name = test_id.split("::")[-1]
+                      if not token or not name:
+                          continue
+                      test_file = None
+                      for test in sorted(test_dir.glob("*.rs")):
+                          text = test.read_text(encoding="utf-8", errors="replace")
+                          if re.search(rf"\bfn\s+{re.escape(name)}\s*\(", text):
+                              test_file = test.stem
+                              break
+                      test_file = test_file or saved.stem
+                      replays.append(
+                          f"PBT_REPLAY={token} cargo test --manifest-path backend/tear/Cargo.toml --test {test_file} {name}"
+                      )
+
+          if replays:
+              output = "\n".join(replays)
+              print(output)
+              summary = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as handle:
+                      handle.write("\n## tear replay commands\n\n```sh\n" + output + "\n```\n")
+          else:
+              print("no saved tear failures found")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: tear-failures
+          path: backend/tear/.tear-failures
+          if-no-files-found: ignore
+          include-hidden-files: true
 
   solana-escrow:
     name: "solana: build and test the escrow program"
@@ -642,10 +722,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
       # Compiles only; the registrar's tests run in the test job.
-      # losos-admin-ui is an Expo build: node_modules from the committed
-      # bun.lock (nix/bun-deps.nix), then `tsc --noEmit` twice and
-      # `expo export --platform web` (Metro, src/app). So this step is also
-      # the typecheck gate for admin-ui/app, and the one place in
+      # losos-admin-ui is node_modules from the committed bun.lock
+      # (nix/bun-deps.nix), then `tsc --noEmit` twice and `bun build.ts`
+      # (Bun's bundler). So this step is also the typecheck gate for admin-ui/app, and the one place in
       # CI that proves the dependency fetch still resolves. losos-handbook is
       # the same shape: its bun.lock, then `docusaurus build` of handbook/, rooted at
       # /handbook/ for the box (the public site is handbook.yml's build of the
@@ -660,20 +739,17 @@ jobs:
         run: |
           set -o pipefail
           nix build .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-lab-virt -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
-      # The phone typecheck, the static operator binary and the Playwright
+      # The typecheck, the static operator binary and the Playwright
       # suite are not what a channel cut or a GitHub release waits on. A
       # failure must not fail this job: publish-cache, the ISO and
       # release-media all need the job, and they need the store exports
       # below, which a failed step would otherwise skip.
-      - name: typecheck the admin UI's mobile tree
+      - name: typecheck the admin UI
         continue-on-error: true
         run: |
           set -o pipefail
           nix develop .#ci -c bash -euo pipefail -c '
-            # admin-ui/app'"'"'s own tsc — one tsconfig now covers both targets,
-            # the SPA'"'"'s DOM tree and the mobile shell'"'"'s react-native one. The
-            # native builds are Expo SDK 54'"'"'s dev-client flow (CNG output is
-            # not committed), so this is what the ui lane runs for them.
+            # admin-ui/app'"'"'s own tsc, the same two passes `bun run build` runs.
             cd admin-ui/app
             bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -2
             # tsc resolves the gitignored lab/mdx wasm pkg dirs (nix and
@@ -1145,6 +1221,7 @@ jobs:
             cargo fmt --manifest-path backend/edge-path/Cargo.toml
             cargo fmt --manifest-path backend/mdx/Cargo.toml
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml
+            cargo fmt --manifest-path backend/tear/Cargo.toml
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml
@@ -1628,6 +1705,7 @@ jobs:
       - clippy
       - clippy-wasm
       - test
+      - tear
       - solana-escrow
       - evm-escrow
       - eval
@@ -1650,15 +1728,16 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS" | sort
-          # The Rust gates block: `test` (cargo test), `clippy` (cargo clippy
-          # --all-targets -- -D warnings, plus cargo fmt --check on pull
-          # requests) and `clippy-wasm`. A red or cancelled one fails this
-          # check, and with it the merge and (on a tag) the release.
-          # release-media needs those three jobs by id. Every other lane stays
-          # advisory and is reported as a warning (PR #673 had made all of
-          # them advisory). A red advisory job must not fail this check: the
-          # channel cut reads this job, not the workflow conclusion.
-          blocking='["clippy","clippy-wasm","test"]'
+          # The Rust gates block: `test` (cargo test), `tear` (tear property
+          # suites), `clippy` (cargo clippy --all-targets -- -D warnings, plus
+          # cargo fmt --check on pull requests) and `clippy-wasm`. A red or
+          # cancelled one fails this check, and with it the merge and (on a tag)
+          # the release. release-media needs `test`, `clippy` and `clippy-wasm`
+          # by id. Every other lane stays advisory and is reported as a warning
+          # (PR #673 had made all of them advisory). A red advisory job must not
+          # fail this check: the channel cut reads this job, not the workflow
+          # conclusion.
+          blocking='["clippy","clippy-wasm","test","tear"]'
           bad=$(jq -r --argjson b "$blocking" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | select(.key as $k | $b | index($k)) | .key' <<<"$NEEDS")
           soft=$(jq -r --argjson b "$blocking" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | select(.key as $k | $b | index($k) | not) | .key' <<<"$NEEDS")
           if [ -n "$soft" ]; then

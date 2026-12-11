@@ -4,16 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "license": "EUPL-1.2",
-  "description": "LosOS appliance admin UI: the web SPA, built with Expo for web and served by the front Nginx vhost. The phone and desktop app is the LosOS app (src-tauri).",
-  "main": "expo-router/entry",
+  "description": "LosOS admin UI: the box's admin SPA, built by Bun into static files served by the front Nginx vhost, and the LosOS app frontend.",
   "scripts": {
     "dev": "bun dev.ts",
     "tauri": "bunx @tauri-apps/cli@2.13.0",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
-    "build:web": "expo export --platform web --output-dir dist",
     "build:native": "bun scripts/build-native.ts",
-    "virtuals": "bun scripts/gen-virtuals.ts",
-    "web": "expo start --web",
+    "tokens": "bun scripts/gen-tokens.ts",
     "typecheck": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
     "lab:core": "bun scripts/lab-core.ts core",
     "lab:virt": "bun scripts/lab-core.ts virt",
@@ -43,13 +40,10 @@
     "@radix-ui/react-toast": "^1.3.1",
     "@scure/base": "2.4.0",
     "@scure/bip39": "2.4.0",
-    "@tailwindcss/postcss": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "d3-force": "3.0.1",
     "dompurify": "3.5.0",
-    "expo": "~58.1.1",
-    "expo-router": "~58.0.34",
     "highlight.js": "11.12.0",
     "katex": "0.19.1",
     "matrix-js-sdk": "45.2.0",
@@ -73,11 +67,6 @@
     "react": "19.3.1",
     "react-aria-components": "1.22.1",
     "react-dom": "19.3.1",
-    "react-native": "npm:react-native-tvos@0.81.5-2",
-    "react-native-gesture-handler": "~3.5.1",
-    "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.16.0",
-    "react-native-web": "^0.21.4",
     "react-router-dom": "^7.18.7",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
@@ -89,7 +78,6 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "react-native-windows": "0.85.2",
     "@types/bun": "1.4.5",
     "@types/d3-force": "3.0.10",
     "@types/react": "~19.3.3",
@@ -99,12 +87,5 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2"
   },
-  "packageManager": "bun@1.4.2",
-  "expo": {
-    "install": {
-      "exclude": [
-        "react-native"
-      ]
-    }
-  }
+  "packageManager": "bun@1.4.2"
 }

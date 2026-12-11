@@ -78,6 +78,7 @@ pub enum PaneId {
     Apps,
     Network,
     Security,
+    Ai,
     Advanced,
     History,
     Backup,
@@ -88,13 +89,14 @@ pub enum PaneId {
 }
 
 impl PaneId {
-    pub const BOX: [PaneId; 11] = [
+    pub const BOX: [PaneId; 12] = [
         PaneId::Overview,
         PaneId::Storage,
         PaneId::Mesh,
         PaneId::Apps,
         PaneId::Network,
         PaneId::Security,
+        PaneId::Ai,
         PaneId::Advanced,
         PaneId::History,
         PaneId::Backup,
@@ -111,6 +113,7 @@ impl PaneId {
             PaneId::Apps => "apps",
             PaneId::Network => "network",
             PaneId::Security => "security",
+            PaneId::Ai => "ai",
             PaneId::Advanced => "advanced",
             PaneId::History => "history",
             PaneId::Backup => "backup",
@@ -130,6 +133,7 @@ impl PaneId {
             PaneId::Backup => "backup",
             PaneId::Mesh
             | PaneId::Security
+            | PaneId::Ai
             | PaneId::Advanced
             | PaneId::History
             | PaneId::About
@@ -197,6 +201,7 @@ impl PaneId {
             ],
             PaneId::Storage => &["/api/storage", "/api/storage/disks"],
             PaneId::Mesh => &["/api/edge"],
+            PaneId::Network => &["/api/edge"],
             PaneId::Apps => &["/api/apps"],
             PaneId::History => &["/api/config"],
             PaneId::Backup => &["/api/backup"],
@@ -306,6 +311,7 @@ pub fn build(pane: PaneId, ctx: &Ctx<'_>, cols: usize) -> PaneModel {
         PaneId::Apps => apps(ctx),
         PaneId::Network => network(ctx),
         PaneId::Security => security(ctx),
+        PaneId::Ai => ai(ctx),
         PaneId::Advanced => advanced(ctx),
         PaneId::History => history(ctx),
         PaneId::Backup => backup(ctx),
@@ -777,6 +783,9 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
     let mut sections = Vec::new();
     let reachable = edge.data().map(|e| e["reachable"] == Value::Bool(true));
 
+    let edgeless = edge
+        .data()
+        .is_some_and(|e| e["edgeless"] == Value::Bool(true));
     if let (Some(true), Some(e)) = (reachable, edge.data()) {
         let rows = e["edges"]
             .as_array()
@@ -829,6 +838,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
                 row.title = t("panes.mesh.edge.unknown");
                 row = row.detail(message.clone());
             }
+            Resource::Ok(e) if e["edgeless"] == Value::Bool(true) => {
+                row = Row::new("edge-edgeless", t("panes.mesh.edge.edgeless"))
+                    .detail(t("panes.mesh.edge.edgelessDetail"))
+                    .value(t("panes.mesh.edge.edgelessValue"));
+            }
             Resource::Ok(e) => {
                 row.title = t("panes.mesh.edge.none");
                 let detail = if e["lanSearched"] == Value::Bool(true) {
@@ -850,7 +864,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
             Section::new("edge")
                 .title(t("panes.mesh.edge.title"))
                 .row(row)
-                .caption(t("panes.mesh.edge.caption")),
+                .caption(t(if edgeless {
+                    "panes.mesh.edge.edgelessCaption"
+                } else {
+                    "panes.mesh.edge.caption"
+                })),
         );
     }
 
@@ -869,7 +887,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
         key: SettingKey::ClusterEnable,
     });
     if join_refused {
-        join = join.detail(t("panes.mesh.edge.needed"));
+        join = join.detail(t(if edgeless {
+            "panes.mesh.edge.edgelessNeeded"
+        } else {
+            "panes.mesh.edge.needed"
+        }));
     }
     sections.push(
         Section::new("join")
@@ -1228,12 +1250,23 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
             .caption(t("panes.network.nameCaption")),
         Section::new("reach")
             .title(t("panes.network.reaching"))
-            .rows(vec![Row::new("outside", t("panes.network.outside"))
-                .control(Control::Toggle {
-                    on: draft.proxy_enable,
-                    disabled: false,
-                    key: SettingKey::ProxyEnable,
-                })])
+            .rows(vec![{
+                let edgeless = ctx
+                    .res
+                    .get("/api/edge")
+                    .data()
+                    .is_some_and(|e| e["edgeless"] == Value::Bool(true));
+                let mut row =
+                    Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
+                        on: draft.proxy_enable,
+                        disabled: edgeless && !draft.proxy_enable,
+                        key: SettingKey::ProxyEnable,
+                    });
+                if edgeless && !draft.proxy_enable {
+                    row = row.detail(t("panes.network.edgeless"));
+                }
+                row
+            }])
             .caption(t("panes.network.reachCaption")),
     ])
 }
@@ -1268,6 +1301,95 @@ fn security(ctx: &Ctx<'_>) -> PaneModel {
         section = section.notice(Tone::Warn, Some(t("ui.noTpm.title")), t("ui.noTpm.body"));
     }
     base.with(vec![section])
+}
+
+// ── AI: master switch and each feature's own toggle ──────────────────────
+
+fn ai(ctx: &Ctx<'_>) -> PaneModel {
+    let base = settings_base(PaneId::Ai);
+    if let Some(waiting) = form_loading(ctx.form) {
+        return base.with(waiting);
+    }
+    let master = ctx.form.extra_on("ai.disable");
+    let switch = |name: &str, title: &str, detail: &str, gated: bool| {
+        Row::new(name, t(title))
+            .detail(if gated {
+                t("settings.ai.needsMaster")
+            } else {
+                t(detail)
+            })
+            .control(Control::ExtraToggle {
+                name: name.to_string(),
+                on: ctx.form.extra_on(name),
+                disabled: gated,
+            })
+    };
+    base.with(vec![
+        Section::new("master")
+            .title(t("settings.ai.master.group"))
+            .rows(vec![switch(
+                "ai.disable",
+                "settings.ai.master.title",
+                "settings.ai.master.detail",
+                false,
+            )])
+            .caption(t("settings.ai.master.caption")),
+        Section::new("office")
+            .title(t("settings.ai.office.group"))
+            .rows(vec![switch(
+                "ai.office.enable",
+                "settings.ai.office.title",
+                "settings.ai.office.detail",
+                master,
+            )]),
+        Section::new("experimental")
+            .title(t("settings.ai.experimental.group"))
+            .rows(vec![
+                switch(
+                    "assistant.enable",
+                    "settings.ai.assistant.title",
+                    "settings.ai.assistant.detail",
+                    master,
+                ),
+                switch(
+                    "builder.enable",
+                    "settings.ai.builder.title",
+                    "settings.ai.builder.detail",
+                    master,
+                ),
+                switch(
+                    "tag.enable",
+                    "settings.ai.tag.title",
+                    "settings.ai.tag.detail",
+                    master,
+                ),
+                switch(
+                    "ai.review.enable",
+                    "settings.ai.review.title",
+                    "settings.ai.review.detail",
+                    master,
+                ),
+                switch(
+                    "ai.issues.enable",
+                    "settings.ai.issues.title",
+                    "settings.ai.issues.detail",
+                    master,
+                ),
+                switch(
+                    "calls.agent.enable",
+                    "settings.ai.callsAgent.title",
+                    "settings.ai.callsAgent.detail",
+                    master,
+                ),
+                switch(
+                    "cloud.photos.faces",
+                    "settings.ai.faces.title",
+                    "settings.ai.faces.detail",
+                    master,
+                ),
+            ])
+            .caption(t("settings.ai.experimental.caption")),
+    ])
 }
 
 // ── Advanced: every option, read only ────────────────────────────────────

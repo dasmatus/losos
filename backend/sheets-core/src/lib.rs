@@ -136,7 +136,12 @@ pub fn parse(source: &str) -> Result<Expr, String> {
         return Err("empty formula".to_string());
     }
     let toks = lex(source)?;
-    let mut p = Parser { toks, at: 0 };
+    let mut p = Parser {
+        toks,
+        at: 0,
+        depth: 0,
+        operations: 0,
+    };
     let expr = p.comparison()?;
     if p.at != p.toks.len() {
         return Err(format!(
@@ -281,12 +286,41 @@ fn lex(src: &str) -> Result<Vec<Tok>, String> {
     Ok(out)
 }
 
+// Bound nesting so recursion cannot overflow the stack.
+const MAX_DEPTH: usize = 64;
+
+// Bounds the height of the tree, so evaluating, compiling and dropping it
+// cannot overflow the stack.
+const MAX_OPERATIONS: usize = 256;
+
 struct Parser {
     toks: Vec<Tok>,
     at: usize,
+    depth: usize,
+    operations: usize,
 }
 
 impl Parser {
+    fn enter(&mut self) -> Result<(), String> {
+        if self.depth >= MAX_DEPTH {
+            return Err("formula is nested too deeply".to_string());
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    fn node(&mut self) -> Result<(), String> {
+        if self.operations >= MAX_OPERATIONS {
+            return Err("formula has too many operations".to_string());
+        }
+        self.operations += 1;
+        Ok(())
+    }
+
     fn eat_op(&mut self, op: &str) -> bool {
         if matches!(self.toks.get(self.at), Some(Tok::Op(o)) if *o == op) {
             self.at += 1;
@@ -310,6 +344,7 @@ impl Parser {
             };
             self.at += 1;
             let right = self.concat()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -319,6 +354,7 @@ impl Parser {
         let mut left = self.add()?;
         while self.eat_op("&") {
             let right = self.add()?;
+            self.node()?;
             left = Expr::Binary(BinaryOp::Concat, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -335,6 +371,7 @@ impl Parser {
                 break;
             };
             let right = self.mul()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -353,6 +390,7 @@ impl Parser {
                 break;
             };
             let right = self.power()?;
+            self.node()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
         Ok(left)
@@ -361,7 +399,11 @@ impl Parser {
     fn power(&mut self) -> Result<Expr, String> {
         let left = self.unary()?;
         if self.eat_op("^") {
-            let right = self.power()?;
+            self.enter()?;
+            let right = self.power();
+            self.leave();
+            let right = right?;
+            self.node()?;
             Ok(Expr::Binary(BinaryOp::Pow, Box::new(left), Box::new(right)))
         } else {
             Ok(left)
@@ -381,7 +423,12 @@ impl Parser {
             None
         };
         if let Some(op) = op {
-            Ok(Expr::Unary(op, Box::new(self.unary()?)))
+            self.enter()?;
+            let inner = self.unary();
+            self.leave();
+            let inner = inner?;
+            self.node()?;
+            Ok(Expr::Unary(op, Box::new(inner)))
         } else {
             self.primary()
         }
@@ -403,7 +450,10 @@ impl Parser {
             }
             Some(Tok::Open) => {
                 self.at += 1;
-                let e = self.comparison()?;
+                self.enter()?;
+                let e = self.comparison();
+                self.leave();
+                let e = e?;
                 match self.toks.get(self.at) {
                     Some(Tok::Close) => {
                         self.at += 1;
@@ -419,7 +469,10 @@ impl Parser {
                     let mut args = Vec::new();
                     if !matches!(self.toks.get(self.at), Some(Tok::Close)) {
                         loop {
-                            args.push(self.comparison()?);
+                            self.enter()?;
+                            let arg = self.comparison();
+                            self.leave();
+                            args.push(arg?);
                             if matches!(self.toks.get(self.at), Some(Tok::Comma)) {
                                 self.at += 1;
                             } else {
@@ -437,6 +490,7 @@ impl Parser {
                     if args.len() < min || args.len() > max {
                         return Err(format!("{name} takes {min} to {max} arguments"));
                     }
+                    self.node()?;
                     Ok(Expr::Call(f, args))
                 } else if name.eq_ignore_ascii_case("TRUE") {
                     Ok(Expr::Bool(true))
@@ -605,18 +659,16 @@ fn sql(e: &Expr, table: &str, aggregate: Option<Function>) -> Result<String, Str
                     sql(&args[2], table, None)?
                 ));
             }
+            // An aggregate over a whole range is one SQL statement,
+            // not a subquery of a subquery.
+            if f.is_aggregate() && args.len() == 1 {
+                if let Expr::Range { .. } = &args[0] {
+                    return range_sql(&args[0], table, *f);
+                }
+            }
             let parts = args
                 .iter()
-                .map(|a| {
-                    // An aggregate over a whole range is one SQL statement,
-                    // not a subquery of a subquery.
-                    if let Expr::Range { .. } = a {
-                        if f.is_aggregate() {
-                            return range_sql(a, table, *f);
-                        }
-                    }
-                    sql(a, table, None)
-                })
+                .map(|a| sql(a, table, None))
                 .collect::<Result<Vec<_>, _>>()?;
             format!("{}({})", f.name(), parts.join(", "))
         }
@@ -719,7 +771,7 @@ fn eval(e: &Expr, row: &Value, rows: &Value) -> Result<Value, String> {
             Some(at) => value(col, at, rows),
             None => column(row, col).unwrap_or(Value::Null),
         },
-        Expr::Range { .. } => range_eval(e, rows)?,
+        Expr::Range { .. } => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
         Expr::Unary(op, e) => {
             let v = eval(e, row, rows)?;
             match op {
@@ -809,6 +861,11 @@ fn eval(e: &Expr, row: &Value, rows: &Value) -> Result<Value, String> {
                     eval(&args[2], row, rows)
                 };
             }
+            if f.is_aggregate() && args.len() == 1 {
+                if let Expr::Range { .. } = &args[0] {
+                    return range_eval(&args[0], rows, *f);
+                }
+            }
             let vals = args
                 .iter()
                 .map(|a| eval(a, row, rows))
@@ -870,7 +927,7 @@ fn text(v: &Value) -> String {
     }
 }
 
-fn range_eval(e: &Expr, rows: &Value) -> Result<Value, String> {
+fn range_eval(e: &Expr, rows: &Value, f: Function) -> Result<Value, String> {
     let Expr::Range { col, from, to } = e else {
         return Err("not a range".to_string());
     };
@@ -884,9 +941,37 @@ fn range_eval(e: &Expr, rows: &Value) -> Result<Value, String> {
                 .is_some_and(|n| n >= *from as u64 && n <= *to as u64)
         })
         .filter_map(|r| column(r, col))
+        .filter(|v| !matches!(v, Value::Null))
         .map(|v| num(&v))
         .collect::<Vec<_>>();
-    Ok(json_number(numbers.iter().sum()))
+    let result = match f {
+        // An empty f64 sum is -0.0; adding 0.0 makes it a plain zero.
+        Function::Sum => Some(0.0 + numbers.iter().sum::<f64>()),
+        Function::Avg => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().sum::<f64>() / numbers.len() as f64)
+            }
+        }
+        Function::Min => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().copied().fold(f64::INFINITY, f64::min))
+            }
+        }
+        Function::Max => {
+            if numbers.is_empty() {
+                None
+            } else {
+                Some(numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max))
+            }
+        }
+        Function::Count => Some(numbers.len() as f64),
+        _ => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
+    };
+    Ok(result.map(json_number).unwrap_or(Value::Null))
 }
 
 /// The parsed tree as JSON, for the editor's formula hints and tests.

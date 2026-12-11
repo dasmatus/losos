@@ -275,6 +275,9 @@ in
   '';
   scripts.test-rust.description = "Unit tests for every Rust crate.";
 
+  scripts.test-tear.exec = "cargo test --manifest-path backend/tear/Cargo.toml";
+  scripts.test-tear.description = "tear property suites";
+
   # The escrow program built for the Solana VM, its suite in LiteSVM, then the
   # registrar against a real solana-test-validator running it. Needs Anza's
   # tool suite on PATH (cargo-build-sbf, solana-test-validator), which nixpkgs
@@ -490,6 +493,7 @@ in
     . "$DEVENV_ROOT/nix/dev-cache.sh"
     echo "losos dev shell"
     echo "  fmt · lint · test-rust        Rust"
+    echo "  test-tear                     tear property suites"
     echo "  lint-nix                      nixfmt, deadnix, statix"
     echo "  test-tui                      the static losos in a pseudo-terminal"
     echo "  test-solana-escrow            the Solana escrow program (needs Anza's tools)"
