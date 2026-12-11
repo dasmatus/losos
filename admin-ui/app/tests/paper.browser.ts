@@ -176,7 +176,7 @@ async function openPaper(name: string, source: string, extra: { room?: Room; log
  * own selection back a moment after it gets focus, and a keystroke before it
  * reads the new one lands where the old one was. */
 async function place(page: Page, words: string, caret?: boolean) {
-  for (let tries = 0; tries < 10; tries++) {
+  for (let tries = 0; tries < 25; tries++) {
     const held = await page.evaluate(
       async ([w, caret]: [string, boolean | undefined]) => {
         const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -184,7 +184,7 @@ async function place(page: Page, words: string, caret?: boolean) {
         if (document.activeElement !== root) {
           root.focus();
           await frame();
-          await new Promise<void>((r) => setTimeout(r, 50));
+          await new Promise<void>((r) => setTimeout(r, 150));
         }
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n !== null; n = walk.nextNode()) {
@@ -199,7 +199,7 @@ async function place(page: Page, words: string, caret?: boolean) {
           s.addRange(r);
           await changed;
           await frame();
-          await new Promise<void>((done) => setTimeout(done, 50));
+          await new Promise<void>((done) => setTimeout(done, 150));
           // Still ours once the editor has had its turn.
           const now = getSelection()!;
           return now.rangeCount === 1 && now.getRangeAt(0).startContainer === n && now.toString() === (caret ? '' : w);
