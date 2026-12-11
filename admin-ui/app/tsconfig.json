@@ -1,5 +1,5 @@
 {
-  "//": "One tsconfig for the Bun-built SPA; the excluded paths are the old phone screens kept until the LosOS app port has them, not built.",
+  "//": "One tsconfig for the Bun-built SPA and the LosOS app frontend (src/native); the retired Expo phone screens are deleted, so nothing is excluded.",
   "compilerOptions": {
     "jsx": "react-jsx",
     "target": "ES2022",
@@ -36,15 +36,5 @@
   },
   "include": [
     "src"
-  ],
-  "exclude": [
-    "src/mobile",
-    "src/app",
-    "src/api/discovery.ts",
-    "src/api/transport.ts",
-    "src/api/probe.ts",
-    "src/api/api.ts",
-    "src/api/wire.ts",
-    "src/store/config.ts"
   ]
 }

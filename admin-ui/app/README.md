@@ -20,10 +20,9 @@ bun run dev        # dev.ts on Bun.serve, hot reload; proxies APIs to a box
 `bun build.ts`. `bun run dev` serves every page, with `LOSOS_API_ORIGIN`
 naming the box to proxy APIs to.
 
-`src/mobile/`, `src/app/(mobile)/`, the phone parts of `src/api/` and
-`src/store/`, and `plugins/services.js` are the retired Expo phone
-screens: not built or typechecked, kept only until the LosOS app has
-ported them (`src/mobile/README.md`).
+The retired Expo phone screens (`src/mobile/`, `src/app/(mobile)/`, the
+phone parts of `src/api/` and `src/store/`, and `plugins/services.js`) are
+gone: the LosOS app in `src-tauri` + `src/native` below replaced them.
 
 ## TV
 
