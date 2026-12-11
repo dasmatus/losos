@@ -2502,6 +2502,79 @@ in
       description = "The largest file one person can send in chat, in MiB.";
     };
 
+    # ── Super duper secure messaging mode (modules/super-duper-secure-messaging.nix) ──
+    superDuperSecureMessaging.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Run Super duper secure messaging mode: separate, opt-in conversations
+        in chat beside the Matrix rooms, carried by SimpleX relays. No user
+        identifiers at all: no phone number, no username, no ID; contacts are
+        added only by a one-time invitation link (or its QR code) passed out
+        of band. Messages are end-to-end encrypted; relay (SMP) servers
+        cannot read them; nothing touches Synapse or Matrix, and nothing
+        leaves the box except encrypted to SimpleX relays. Opt-in, sits
+        alongside ordinary chat, which is unchanged. Only takes effect with
+        losos.chat.enable. Text only for now.
+      '';
+    };
+
+    superDuperSecureMessaging.port = lib.mkOption {
+      type = lib.types.port;
+      default = 5225;
+      description = ''
+        Loopback port simplex-chat's WebSocket API listens on. Only lososd
+        reaches it; no port is opened on the network.
+      '';
+    };
+
+    superDuperSecureMessaging.smpServers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        SimpleX SMP relay servers to use instead of SimpleX's preset ones.
+        Empty keeps the preset servers. Each entry is a server address such
+        as "smp://fingerprint@host". Private message routing stays on
+        ("always") whichever relays are used.
+      '';
+    };
+
+    superDuperSecureMessaging.tor.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Route every connection to SimpleX relays through this box's Tor
+        client, preferring the relays' .onion addresses, so no relay sees
+        this box's IP address. Tor is on by default; turning it off is an
+        explicit choice: with it off the SimpleX relays see this box's IP
+        address. Private message routing stays on either way.
+      '';
+    };
+
+    superDuperSecureMessaging.tor.socksPort = lib.mkOption {
+      type = lib.types.port;
+      default = 9065;
+      description = ''
+        Loopback SOCKS port of the box's Tor client, for simplex-chat
+        alone. An iptables owner rule keeps everything else on the box
+        away from it. Only takes effect with
+        superDuperSecureMessaging.tor.enable.
+      '';
+    };
+
+    superDuperSecureMessaging.suggestions.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Suggest switching a chat to Super duper secure messaging mode when
+        it looks sensitive; a dismissible suggestion on which the person
+        decides, never a switch by itself. The check runs in the person's
+        browser, never on the box: message text is not sent to lososd or
+        anywhere else for it. Sensitive-topic model files are served by
+        this box. Only takes effect with superDuperSecureMessaging.enable.
+      '';
+    };
+
     # ── Standalone admin endpoint (lososd HTTP API + static admin UI) ──────
     admin.enable = lib.mkOption {
       type = lib.types.bool;

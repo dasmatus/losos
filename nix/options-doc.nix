@@ -115,6 +115,8 @@ let
     "inference.lend.enable" = "proxy.enable";
     # The Order button buys from the official edge's catalogue.
     "lab.ordering.enable" = "proxy.enable";
+    # Super duper secure messaging mode rides on LosOS Chat.
+    "superDuperSecureMessaging.enable" = "chat.enable";
   };
 
   # The two integer bounds a NixOS int type carries only in its description.

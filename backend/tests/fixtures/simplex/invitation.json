@@ -1,0 +1,70 @@
+{
+ "corrId": "15225-1",
+ "resp": {
+  "type": "invitation",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "alice",
+   "profile": {
+    "profileId": 1,
+    "displayName": "alice",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 1,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "connLinkInvitation": {
+   "connFullLink": "simplex:/invitation#/?v=6-8&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FYaWrFVarJ4G6YmocpYFJQsIINYzJXJNO%23%2F%3Fv%3D1-4%26dh%3DMCowBQYDK2VuAyEAj_6o9IZPB2ypP_6JFpe0YbjM6x1MgYWR9HzTjT8CIyo%253D%26q%3Dm%26k%3Ds%26srv%3Dbylepyau3ty4czmn77q4fglvperknl4bi2eb2fdy2bh4jxtf32kf73yd.onion&e2e=v%3D3%26x3dh%3DMEIwBQYDK2VvAzkAERST0SLCaGtxlRioFyiLip2yEwCv5pEoQ7rDU6bG6GWooztqOjC__mt8Ou2rp6N3cKO-VLai5e8%3D%2CMEIwBQYDK2VvAzkArzp8BenOw4fCsxbE433_JUVWOC7mzphdhGC30NMW_ksYlT8VRasi-u6GtPresZJ6q43x61gMYoU%3D%26kem_key%3DOrU9pE94qGKbWR_X1NMLLT-8oXL2_dCvGn3_0OMeSidtWnD2cyFwZ2J5q5Xu4Lb6LRJ6tTr38aWBa3pCZvpompoHospKl1GmXfPkDIqJJqco2J2PmV5Wbf-ckb_y022tu-sobcSrKem0fmpvGwRIPnc0Ah3Rxy8WlPgfCqPE9Ihs2loXlavfc6IMbEooVdzuW34pPAsoHo69QOEsKJrv9dBdFIbjGLKNYpvpVqEGZrLOJWddWHplUzWSb1yZHeisnJaqp7-KguGENzOOYaUKJ0uI8rhs3wKr_Sxgb3Xn3QvcG0YzRPPjz5yOtrJB2fvzATXY4PQlJI0pjDVcGBbmTShKe-lcZy52SxZWD_fqnyIiX9peaDH9TcKamv6hw_qYKOioKxqy0e53CHuou6VW43Auu10KR_FtqhPcL1xIR6sZ05SYy4Yy1ngVYDCw-5XO_xIYtrzblvgP9HvELSpjhgJXugqMXZwk14-CDcXB6QnX0oG4d2y1HxA90WJU8gSKrzk_rjp3twV2Xfxc0Tegt4cRwx7-blJW4OWPjHdeyhbY4ZveEO8Yfc5OC90Jbk7eVc3z7RPEk5IfSuJ_P_srTMoEjD-Qmobrqx0STDbfNahc0VDrnsH0WrfMb84mStHkIwG-URz1xR8xgg833ybYDK21v_jYudXr0jvMHtyXATsmsXL0QCAzicreOnExlUre4nRCzmHNnbJNcfhAiRuKlI6grOVrdq4-F6mRgDkZe-46mHfuRJ2wd5KY-B2_v5hok7gm60-k1c-YfFZ6lDmiCN2R1yGhp9sSDR0a3Y_FgAoTnK55ps8_VeNcZGhOaiSBh7RnmdjDdyMLadxhntkvUvF2TjcHpQoElx2RV5bZMGHl9kjKFJZ11EdC3abGzZXL-r8I69O7Hz5EmxkcxxyhYRROTc_e0MZHfu_8CB1G3ogHgHCazZcfEuSzZJ0uiNGEcPLcejOPkkQFdRiIw5t0IpZb_sWkPC3U7EckUmmIHbUOQJOnE8yY_7DBXCyEDURaxh_3pw3LJ7rvx4PxbdPT1yTfb3YQq606yri0U7vLplcbWfDgny8Anaw1to65A4xxt7uKsx9kX4HcuvP7s0maNt1GyG1A2wd8LKXST_jbBfYTjkTC_AuSGCQOAAjm2HkZod4S0z2hU5EZXen9n9ilYcQbkdYAUc6OGdvhePs8RDjvife5JMYt7XcFwaPQBTFsNsDi9LWNLIL14-4zSQj79GOR1nz6Mx587vSVDRP93NfC2hmbGmzNv2rzB4OXLZ-0pTfq0hYb3TT0KJ_71T8s5ESVxursuXnQ3oTcZv4mrzO-n8UtTIhRTZbv5r544EDvuud_oAfga1E9t2vPe2ke1wffThJi7AGxJBhQqjzXBBIhZEnk2SqJGYxk7XM_XQ1sIcd_rOM4kWfEywpj2LFRZT0F0MeX_QOSy3wjL-AU2-aFCNNrNeZ0bhIlop0mAgEWhyh6ZrcMvvZKmvQbiRlJZYN3BF8JadHnkKGJs4UQaT4k2p6YmQ0FHiFBrXdcrF_mVHmzyOgA",
+   "connShortLink": "https://smp6.simplex.im/i#SSfIclbOMQ1t6z_AmU-7p_3WBd5qwDbA/Uvl8jpZVrREkCc7e3NM0koTNo6DpMXZsYMni9tIeca0"
+  },
+  "connection": {
+   "pccConnId": 4,
+   "pccAgentConnId": "QmpobXM2MUNXSGVmSUtfUg==",
+   "pccConnStatus": {
+    "type": "new"
+   },
+   "viaContactUri": false,
+   "connLinkInv": {
+    "connFullLink": "simplex:/invitation#/?v=6-8&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FYaWrFVarJ4G6YmocpYFJQsIINYzJXJNO%23%2F%3Fv%3D1-4%26dh%3DMCowBQYDK2VuAyEAj_6o9IZPB2ypP_6JFpe0YbjM6x1MgYWR9HzTjT8CIyo%253D%26q%3Dm%26k%3Ds%26srv%3Dbylepyau3ty4czmn77q4fglvperknl4bi2eb2fdy2bh4jxtf32kf73yd.onion&e2e=v%3D3%26x3dh%3DMEIwBQYDK2VvAzkAERST0SLCaGtxlRioFyiLip2yEwCv5pEoQ7rDU6bG6GWooztqOjC__mt8Ou2rp6N3cKO-VLai5e8%3D%2CMEIwBQYDK2VvAzkArzp8BenOw4fCsxbE433_JUVWOC7mzphdhGC30NMW_ksYlT8VRasi-u6GtPresZJ6q43x61gMYoU%3D%26kem_key%3DOrU9pE94qGKbWR_X1NMLLT-8oXL2_dCvGn3_0OMeSidtWnD2cyFwZ2J5q5Xu4Lb6LRJ6tTr38aWBa3pCZvpompoHospKl1GmXfPkDIqJJqco2J2PmV5Wbf-ckb_y022tu-sobcSrKem0fmpvGwRIPnc0Ah3Rxy8WlPgfCqPE9Ihs2loXlavfc6IMbEooVdzuW34pPAsoHo69QOEsKJrv9dBdFIbjGLKNYpvpVqEGZrLOJWddWHplUzWSb1yZHeisnJaqp7-KguGENzOOYaUKJ0uI8rhs3wKr_Sxgb3Xn3QvcG0YzRPPjz5yOtrJB2fvzATXY4PQlJI0pjDVcGBbmTShKe-lcZy52SxZWD_fqnyIiX9peaDH9TcKamv6hw_qYKOioKxqy0e53CHuou6VW43Auu10KR_FtqhPcL1xIR6sZ05SYy4Yy1ngVYDCw-5XO_xIYtrzblvgP9HvELSpjhgJXugqMXZwk14-CDcXB6QnX0oG4d2y1HxA90WJU8gSKrzk_rjp3twV2Xfxc0Tegt4cRwx7-blJW4OWPjHdeyhbY4ZveEO8Yfc5OC90Jbk7eVc3z7RPEk5IfSuJ_P_srTMoEjD-Qmobrqx0STDbfNahc0VDrnsH0WrfMb84mStHkIwG-URz1xR8xgg833ybYDK21v_jYudXr0jvMHtyXATsmsXL0QCAzicreOnExlUre4nRCzmHNnbJNcfhAiRuKlI6grOVrdq4-F6mRgDkZe-46mHfuRJ2wd5KY-B2_v5hok7gm60-k1c-YfFZ6lDmiCN2R1yGhp9sSDR0a3Y_FgAoTnK55ps8_VeNcZGhOaiSBh7RnmdjDdyMLadxhntkvUvF2TjcHpQoElx2RV5bZMGHl9kjKFJZ11EdC3abGzZXL-r8I69O7Hz5EmxkcxxyhYRROTc_e0MZHfu_8CB1G3ogHgHCazZcfEuSzZJ0uiNGEcPLcejOPkkQFdRiIw5t0IpZb_sWkPC3U7EckUmmIHbUOQJOnE8yY_7DBXCyEDURaxh_3pw3LJ7rvx4PxbdPT1yTfb3YQq606yri0U7vLplcbWfDgny8Anaw1to65A4xxt7uKsx9kX4HcuvP7s0maNt1GyG1A2wd8LKXST_jbBfYTjkTC_AuSGCQOAAjm2HkZod4S0z2hU5EZXen9n9ilYcQbkdYAUc6OGdvhePs8RDjvife5JMYt7XcFwaPQBTFsNsDi9LWNLIL14-4zSQj79GOR1nz6Mx587vSVDRP93NfC2hmbGmzNv2rzB4OXLZ-0pTfq0hYb3TT0KJ_71T8s5ESVxursuXnQ3oTcZv4mrzO-n8UtTIhRTZbv5r544EDvuud_oAfga1E9t2vPe2ke1wffThJi7AGxJBhQqjzXBBIhZEnk2SqJGYxk7XM_XQ1sIcd_rOM4kWfEywpj2LFRZT0F0MeX_QOSy3wjL-AU2-aFCNNrNeZ0bhIlop0mAgEWhyh6ZrcMvvZKmvQbiRlJZYN3BF8JadHnkKGJs4UQaT4k2p6YmQ0FHiFBrXdcrF_mVHmzyOgA",
+    "connShortLink": "https://smp6.simplex.im/i#SSfIclbOMQ1t6z_AmU-7p_3WBd5qwDbA/Uvl8jpZVrREkCc7e3NM0koTNo6DpMXZsYMni9tIeca0"
+   },
+   "localAlias": "",
+   "createdAt": "2026-12-11T10:09:57.407486764Z",
+   "updatedAt": "2026-12-11T10:09:57.407486764Z"
+  }
+ }
+}

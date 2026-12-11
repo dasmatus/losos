@@ -571,6 +571,9 @@
             # LosOS Chat: Synapse as the shared user while the box shares
             # its storage in a mesh, behind LosOS Login (backend/src/chat.rs).
             ./modules/chat.nix
+            # Super duper secure messaging mode: SimpleX CLI beside Matrix,
+            # opt-in (losos.superDuperSecureMessaging), behind LosOS Login.
+            ./modules/super-duper-secure-messaging.nix
             # Calls from chat rooms and DMs: the SFU, as the shared user, which
             # forwards only frames the browsers encrypted (backend/src/calls/).
             ./modules/calls.nix
@@ -1058,6 +1061,15 @@
                 }
               ];
             }).config;
+        };
+        # Not a VM: Super duper secure messaging mode (SimpleX beside Matrix,
+        # Tor by default, sensitive-topic suggestions) on the install
+        # configuration, plus tor.enable = false and suggestions on/off
+        # variants; the stock install has no such service
+        # (nix/tests/super-duper-secure-eval.nix).
+        losos-super-duper-secure-eval = import ./nix/tests/super-duper-secure-eval.nix {
+          inherit pkgs self;
+          inherit (nixpkgs) lib;
         };
         # Not a VM: evaluates the install configuration and asserts on the
         # merged option values, so `nix flake check --no-build` turns red the

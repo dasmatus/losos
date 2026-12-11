@@ -472,4 +472,118 @@ export default defineMessages({
   "chat.share.failed": { en: "Could not send the files", sk: "Súbory sa nepodarilo poslať", de: "Die Dateien konnten nicht gesendet werden" },
   "chat.media.openSaved": { en: "Open {name} from LosOS Cloud", sk: "Otvoriť {name} z LosOS Cloud", de: "{name} aus LosOS Cloud öffnen" },
   "chat.media.save": { en: "Save {name} to LosOS Cloud", sk: "Uložiť {name} do LosOS Cloud", de: "{name} in LosOS Cloud speichern" },
+
+  "superDuperSecureMessaging.title": {
+    en: "Super duper secure messaging mode",
+    sk: "Super duper bezpečný režim správ",
+    de: "Super-duper-sicherer Nachrichtenmodus",
+  },
+  "superDuperSecureMessaging.badge": { en: "SimpleX", sk: "SimpleX", de: "SimpleX" },
+  "superDuperSecureMessaging.newChat": {
+    en: "New super duper secure chat",
+    sk: "Nový super duper bezpečný chat",
+    de: "Neuer super-duper-sicherer Chat",
+  },
+  "superDuperSecureMessaging.newChatLead": {
+    en: "Add someone by a one-time invitation, or use an invitation someone sent you.",
+    sk: "Pridajte niekoho jednorazovou pozvánkou, alebo použite pozvánku, ktorú vám niekto poslal.",
+    de: "Füge jemanden mit einer Einmal-Einladung hinzu, oder nimm eine Einladung an, die du erhalten hast.",
+  },
+  "superDuperSecureMessaging.makeInvitation": {
+    en: "Make an invitation",
+    sk: "Vytvoriť pozvánku",
+    de: "Einladung erstellen",
+  },
+  "superDuperSecureMessaging.useInvitation": {
+    en: "Use an invitation",
+    sk: "Použiť pozvánku",
+    de: "Einladung verwenden",
+  },
+  "superDuperSecureMessaging.invitationLead": {
+    en: "Share this one-time link or QR code with the person or people who should connect.",
+    sk: "Zdieľajte tento jednorazový odkaz alebo QR kód s človekom alebo ľuďmi, ktorí sa majú pripojiť.",
+    de: "Teile diesen Einmal-Link oder QR-Code mit den Personen, die sich verbinden sollen.",
+  },
+  "superDuperSecureMessaging.invitationOnce": {
+    en: "This invitation works once.",
+    sk: "Táto pozvánka funguje raz.",
+    de: "Diese Einladung funktioniert einmal.",
+  },
+  "superDuperSecureMessaging.pasteLink": {
+    en: "Paste an invitation link",
+    sk: "Vložte odkaz na pozvánku",
+    de: "Füge einen Einladungslink ein",
+  },
+  "superDuperSecureMessaging.useInvitationLead": {
+    en: "Paste a SimpleX invitation link. You can also open a link someone sent you in the LosOS app.",
+    sk: "Vložte odkaz na pozvánku SimpleX. Odkaz, ktorý vám niekto poslal, môžete otvoriť aj v aplikácii LosOS app.",
+    de: "Füge einen SimpleX-Einladungslink ein. Einen Link, den du erhalten hast, kannst du auch in der LosOS app öffnen.",
+  },
+  "superDuperSecureMessaging.copy": { en: "Copy", sk: "Kopírovať", de: "Kopieren" },
+  "superDuperSecureMessaging.copied": { en: "Copied", sk: "Skopírované", de: "Kopiert" },
+  "superDuperSecureMessaging.qr": { en: "Invitation QR code", sk: "QR kód pozvánky", de: "QR-Code der Einladung" },
+  "superDuperSecureMessaging.loading": { en: "Loading…", sk: "Načítava sa…", de: "Wird geladen…" },
+  "superDuperSecureMessaging.failed": { en: "That did not work. Try again.", sk: "To sa nepodarilo. Skúste to znova.", de: "Das hat nicht funktioniert. Versuch es noch einmal." },
+  "superDuperSecureMessaging.noChats": { en: "No conversations yet.", sk: "Zatiaľ žiadne konverzácie.", de: "Noch keine Unterhaltungen." },
+  "superDuperSecureMessaging.emptyTitle": { en: "No messages yet.", sk: "Zatiaľ žiadne správy.", de: "Noch keine Nachrichten." },
+  "superDuperSecureMessaging.emptyLead": {
+    en: "Messages in this conversation stay out of Matrix. Write something to start.",
+    sk: "Správy v tejto konverzácii neprejdú cez Matrix. Napíšte niečo a začnite.",
+    de: "Nachrichten in dieser Unterhaltung bleiben aus Matrix heraus. Schreib etwas, um anzufangen.",
+  },
+  "superDuperSecureMessaging.placeholder": { en: "Message", sk: "Správa", de: "Nachricht" },
+  "superDuperSecureMessaging.send": { en: "Send", sk: "Odoslať", de: "Senden" },
+  "superDuperSecureMessaging.guarantees": {
+    en: "No user identifiers; contacts join only by one-time invitation. End-to-end encrypted with double ratchet and post-quantum KEM; relays cannot read. Tor by default, preferring .onion relays, so no relay sees the box's IP; private routing always on. Database encrypted at rest. Messages never touch Matrix/Synapse; nothing leaves except encrypted to SimpleX relays; no message content is logged.",
+    sk: "Žiadne používateľské identifikátory; kontakty sa pripájajú iba jednorazovou pozvánkou. End-to-end šifrovanie s double ratchet a post-kvantovým KEM; prenosové servery nemôžu čítať. Predvolene Tor, s uprednostnením .onion relays, takže žiadny relay nevidí IP boxu; súkromné smerovanie je vždy zapnuté. Databáza je šifrovaná v kľude. Správy sa nikdy nedotýkajú Matrix/Synapse; von ide len šifrované na SimpleX relays; obsah správ sa nezaznamenáva.",
+    de: "Keine Nutzerkennungen; Kontakte kommen nur per Einmal-Einladung dazu. Ende-zu-Ende-Verschlüsselung mit Double Ratchet und Post-Quantum-KEM; Relays können nicht mitlesen. Tor ist standardmäßig an, .onion-Relays werden bevorzugt, damit kein Relay die IP der Box sieht; private Routing ist immer an. Datenbank im Ruhezustand verschlüsselt. Nachrichten berühren nie Matrix/Synapse; nichts verlässt die Box außer verschlüsselt zu SimpleX-Relays; keine Nachrichteninhalte werden protokolliert.",
+  },
+  "superDuperSecureMessaging.switch": { en: "Switch to Super duper secure messaging mode", sk: "Prepnúť na Super duper bezpečný režim správ", de: "Wechseln zu Super-duper-sicherer Nachrichtenmodus" },
+  "superDuperSecureMessaging.switchFailed": { en: "The switch did not work. Try again.", sk: "Prepnutie sa nepodarilo. Skúste to znova.", de: "Der Wechsel hat nicht funktioniert. Versuch es noch einmal." },
+  "superDuperSecureMessaging.switched": {
+    en: "This conversation continues in Super duper secure messaging mode",
+    sk: "Táto konverzácia pokračuje: Super duper bezpečný režim správ",
+    de: "Diese Unterhaltung wird fortgesetzt: Super-duper-sicherer Nachrichtenmodus",
+  },
+  "superDuperSecureMessaging.openSwitched": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
+  "superDuperSecureMessaging.matrixInvitation": {
+    en: "{name} invites you to Super duper secure messaging mode. Open Chat > Super duper secure messaging mode > Use an invitation and paste: {link}\n{join}",
+    sk: "{name} vás pozýva na Super duper bezpečný režim správ. Otvorte Chat > Super duper bezpečný režim správ > Použiť pozvánku a vložte: {link}\n{join}",
+    de: "{name} lädt dich ein: Super-duper-sicherer Nachrichtenmodus. Öffne Chat > Super-duper-sicherer Nachrichtenmodus > Einladung verwenden und füge ein: {link}\n{join}",
+  },
+  "superDuperSecureMessaging.reason.tax": {
+    en: "This looks like it contains tax details",
+    sk: "Zdá sa, že obsahuje daňové údaje",
+    de: "Das sieht nach Steuerangaben aus",
+  },
+  "superDuperSecureMessaging.reason.finance": {
+    en: "This looks like it contains banking or salary details",
+    sk: "Zdá sa, že obsahuje bankové údaje alebo údaje o mzde",
+    de: "Das sieht nach Bank- oder Gehaltsdaten aus",
+  },
+  "superDuperSecureMessaging.reason.personal": {
+    en: "This looks like it contains personal data (ID numbers, addresses, birth dates)",
+    sk: "Zdá sa, že obsahuje osobné údaje (čísla dokladov, adresy, dátumy narodenia)",
+    de: "Das sieht nach persönlichen Daten aus (Ausweisnummern, Adressen, Geburtsdaten)",
+  },
+  "superDuperSecureMessaging.reason.employment": {
+    en: "This looks like it is about employment or HR records",
+    sk: "Zdá sa, že ide o zamestnanie alebo personálne záznamy",
+    de: "Das sieht nach Arbeitsplatz- oder Personalakten aus",
+  },
+  "superDuperSecureMessaging.reason.health": {
+    en: "This looks like it contains health data",
+    sk: "Zdá sa, že obsahuje zdravotné údaje",
+    de: "Das sieht nach Gesundheitsdaten aus",
+  },
+  "superDuperSecureMessaging.reason.credentials": {
+    en: "This looks like it contains a password or login",
+    sk: "Zdá sa, že obsahuje heslo alebo prihlasovacie údaje",
+    de: "Das sieht nach einem Passwort oder Login aus",
+  },
+  "superDuperSecureMessaging.reason.legal": {
+    en: "This looks legally confidential (e.g. NDA, health data, legal advice, criminal records or family matters)",
+    sk: "Zdá sa byť právne dôverné (napr. NDA, zdravotné údaje, právne poradenstvo, súdne osobné záznamy alebo rodinné záležitosti)",
+    de: "Das sieht rechtlich vertraulich aus (z. B. NDA, Gesundheitsdaten, Rechtsberatung, Strafregister oder Familiensachen)",
+  },
 });

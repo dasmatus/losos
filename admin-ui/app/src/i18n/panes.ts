@@ -3289,6 +3289,36 @@ export default defineMessages({
     sk: "Chat na /chat/: miestnosti, priame správy, súbory a end-to-end šifrovanie pre každého s účtom LosOS Login.",
     de: "Der Chat unter /chat/: Räume, Direktnachrichten, Dateien und Ende-zu-Ende-Verschlüsselung, für alle mit einem LosOS-Login-Konto.",
   },
+  "panes.features.superDuperSecureMessaging.title": {
+    en: "Super duper secure messaging mode",
+    sk: "Super duper bezpečný režim správ",
+    de: "Super-duper-sicherer Nachrichtenmodus",
+  },
+  "panes.features.superDuperSecureMessaging.detail": {
+    en: "Separate private conversations through SimpleX, alongside Matrix; contacts and groups are added only by one-time invitation.",
+    sk: "Samostatné súkromné konverzácie cez SimpleX popri Matrix; kontakty a skupiny sa pridávajú iba jednorazovou pozvánkou.",
+    de: "Separate private Unterhaltungen über SimpleX neben Matrix; Kontakte und Gruppen kommen nur per Einmal-Einladung dazu.",
+  },
+  "panes.features.superDuperSecureMessaging.tor.title": {
+    en: "Tor routing",
+    sk: "Smerovanie Tor",
+    de: "Tor-Routing",
+  },
+  "panes.features.superDuperSecureMessaging.tor.detail": {
+    en: "Route SimpleX relays through Tor by default; without Tor, SimpleX relays see the box's IP address.",
+    sk: "Smerovať SimpleX relays cez Tor predvolene; bez Tor SimpleX relays vidia IP adresu boxu.",
+    de: "SimpleX-Relays standardmäßig über Tor leiten; ohne Tor sehen SimpleX-Relays die IP-Adresse der Box.",
+  },
+  "panes.features.superDuperSecureMessaging.suggestions.title": {
+    en: "Sensitive-topic suggestions",
+    sk: "Návrhy pri citlivých témach",
+    de: "Vorschläge bei sensiblen Themen",
+  },
+  "panes.features.superDuperSecureMessaging.suggestions.detail": {
+    en: "Suggest Super duper secure messaging mode when a conversation looks sensitive. The check runs in your browser; text never leaves your device for it.",
+    sk: "Navrhnúť Super duper bezpečný režim správ, keď konverzácia pôsobí citlivo. Kontrola beží vo vašom prehliadači; text na ňu z vášho zariadenia neodchádza.",
+    de: "Super-duper-sicherer Nachrichtenmodus vorschlagen, wenn eine Unterhaltung sensibel aussieht. Die Prüfung läuft in deinem Browser; Text verlässt für sie dein Gerät nicht.",
+  },
   "panes.features.git.title": {
     en: "LosOS Git",
     sk: "LosOS Git",

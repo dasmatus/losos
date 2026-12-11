@@ -87,6 +87,11 @@ struct Api {
     share: crate::cloud_share::Share,
     /// LosOS Chat's homeserver, as far as lososd runs it (`crate::chat`).
     chat: crate::chat::Chat,
+    /// Super duper secure messaging mode: per-person SimpleX profiles
+    /// (`crate::super_duper_secure`); `None` when the mode is off.
+    super_duper_secure: Option<
+        std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
+    >,
     /// The chat rooms lososd made for LosOS Git repositories
     /// (`crate::git_rooms`).
     git_rooms: crate::git_rooms::Rooms,
@@ -3098,6 +3103,280 @@ fn chat_person(
         )),
     });
     person.ok_or_else(|| Box::new(refused))
+}
+
+fn super_duper_secure_off() -> HttpResponse {
+    err(StatusCode::NOT_FOUND, "off")
+}
+
+fn super_duper_secure_refused(e: crate::super_duper_secure::Error) -> HttpResponse {
+    let invalid = matches!(e, crate::super_duper_secure::Error::Invalid(_));
+    let status = if invalid {
+        StatusCode::BAD_REQUEST
+    } else {
+        StatusCode::BAD_GATEWAY
+    };
+    err(status, &e.to_string())
+}
+
+fn super_duper_secure_blocking() -> HttpResponse {
+    err(StatusCode::BAD_GATEWAY, "SimpleX error")
+}
+
+fn super_duper_secure_shown_name(person: &crate::people::Person) -> String {
+    match person.display_name.trim() {
+        "" => person.name.clone(),
+        shown => shown.to_string(),
+    }
+}
+
+type SuperDuperSecure = crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>;
+
+fn super_duper_secure_bridge(api: &web::Data<Api>) -> Option<std::sync::Arc<SuperDuperSecure>> {
+    api.super_duper_secure.clone()
+}
+
+/// `GET /api/chat/super-duper-secure`: Super duper secure messaging
+/// mode is on; `suggestions` when sensitive-topic suggestions are on.
+async fn get_super_duper_secure(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    if let Err(refused) = chat_person(&api, &req, "/api/chat/super-duper-secure", false) {
+        return *refused;
+    }
+    if super_duper_secure_bridge(&api).is_none() {
+        return super_duper_secure_off();
+    }
+    let suggestions = std::env::var("LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS").as_deref() == Ok("1");
+    HttpResponse::Ok().json(serde_json::json!({ "on": true, "suggestions": suggestions }))
+}
+
+/// `GET /api/chat/super-duper-secure/contacts`: the person's own
+/// SimpleX contacts.
+async fn get_super_duper_secure_contacts(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/contacts", false) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.contacts(&name, &shown)).await {
+        Ok(Ok(contacts)) => HttpResponse::Ok().json(serde_json::json!({ "contacts": contacts })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `GET /api/chat/super-duper-secure/chats`: the person's own SimpleX
+/// contacts and groups.
+async fn get_super_duper_secure_chats(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/chats", false) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.chats(&name, &shown)).await {
+        Ok(Ok(chats)) => HttpResponse::Ok().json(serde_json::json!({ "chats": chats })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `POST /api/chat/super-duper-secure/group` `{"name": "..."}`: make
+/// a SimpleX group named `name`; returns its id and a join link.
+async fn post_super_duper_secure_group(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/group", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let doc = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(doc) => doc,
+        Err(_) => {
+            return err(
+                StatusCode::BAD_REQUEST,
+                r#"body must be JSON: {"name": "..."}"#,
+            )
+        }
+    };
+    let Some(group_name) = doc.get("name").and_then(serde_json::Value::as_str) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"name": "..."}"#,
+        );
+    };
+    let group_name = group_name.to_string();
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.create_group(&name, &shown, &group_name)).await {
+        Ok(Ok((id, link))) => {
+            HttpResponse::Ok().json(serde_json::json!({ "id": id, "link": link }))
+        }
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `POST /api/chat/super-duper-secure/invite`: a fresh one-time
+/// invitation link.
+async fn post_super_duper_secure_invite(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/invite", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.invite(&name, &shown)).await {
+        Ok(Ok(link)) => HttpResponse::Ok().json(serde_json::json!({ "link": link })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `POST /api/chat/super-duper-secure/connect` `{"link": "..."}`:
+/// connect the person's profile to a SimpleX invitation, address or
+/// group link.
+async fn post_super_duper_secure_connect(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/connect", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let doc = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(doc) => doc,
+        Err(_) => {
+            return err(
+                StatusCode::BAD_REQUEST,
+                r#"body must be JSON: {"link": "..."}"#,
+            )
+        }
+    };
+    let Some(link) = doc.get("link").and_then(serde_json::Value::as_str) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            r#"body must be JSON: {"link": "..."}"#,
+        );
+    };
+    let link = link.to_string();
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.connect(&name, &shown, &link)).await {
+        Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `GET /api/chat/super-duper-secure/messages?kind=contact|group&id=<id>[&after=<itemId>]`.
+async fn get_super_duper_secure_messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/messages", false) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let query = match web::Query::<std::collections::HashMap<String, String>>::from_query(
+        req.query_string(),
+    ) {
+        Ok(query) => query.into_inner(),
+        Err(_) => return err(StatusCode::BAD_REQUEST, "invalid query"),
+    };
+    let kind = match query.get("kind") {
+        Some(kind) => kind.as_str(),
+        None => return err(StatusCode::BAD_REQUEST, "kind must be contact or group"),
+    };
+    if kind != "contact" && kind != "group" {
+        return err(StatusCode::BAD_REQUEST, "kind must be contact or group");
+    }
+    let id = match query.get("id").and_then(|v| v.parse::<i64>().ok()) {
+        Some(id) => id,
+        None => return err(StatusCode::BAD_REQUEST, "id must be an integer"),
+    };
+    let after = match query.get("after") {
+        Some(after) => match after.parse::<i64>() {
+            Ok(after) => Some(after),
+            Err(_) => return err(StatusCode::BAD_REQUEST, "after must be an integer"),
+        },
+        None => None,
+    };
+    let chat = match crate::super_duper_secure::ChatRef::from_kind(kind, id) {
+        Ok(chat) => chat,
+        Err(e) => return super_duper_secure_refused(e),
+    };
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.messages(&name, &shown, chat, after)).await {
+        Ok(Ok(messages)) => HttpResponse::Ok().json(serde_json::json!({ "messages": messages })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
+}
+
+/// `POST /api/chat/super-duper-secure/send` `{"kind": "contact"|"group", "id": i64, "text": str}`.
+async fn post_super_duper_secure_send(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    let person = match chat_person(&api, &req, "/api/chat/super-duper-secure/send", true) {
+        Ok(p) => p,
+        Err(refused) => return *refused,
+    };
+    let Some(bridge) = super_duper_secure_bridge(&api) else {
+        return super_duper_secure_off();
+    };
+    let doc = match serde_json::from_slice::<serde_json::Value>(&body) {
+        Ok(doc) => doc,
+        Err(_) => {
+            return err(
+                StatusCode::BAD_REQUEST,
+                r#"body must be JSON: {"kind": "contact"|"group", "id": i64, "text": str}"#,
+            )
+        }
+    };
+    let kind = match doc.get("kind").and_then(serde_json::Value::as_str) {
+        Some(kind @ ("contact" | "group")) => kind,
+        _ => return err(StatusCode::BAD_REQUEST, "kind must be contact or group"),
+    };
+    let Some(id) = doc.get("id").and_then(serde_json::Value::as_i64) else {
+        return err(StatusCode::BAD_REQUEST, "id must be an integer");
+    };
+    let Some(text) = doc.get("text").and_then(serde_json::Value::as_str) else {
+        return err(StatusCode::BAD_REQUEST, "text must be a string");
+    };
+    let chat = match crate::super_duper_secure::ChatRef::from_kind(kind, id) {
+        Ok(chat) => chat,
+        Err(e) => return super_duper_secure_refused(e),
+    };
+    let text = text.to_string();
+    let name = person.name.clone();
+    let shown = super_duper_secure_shown_name(&person);
+    match web::block(move || bridge.send(&name, &shown, chat, &text)).await {
+        Ok(Ok(message)) => HttpResponse::Ok().json(serde_json::json!({ "message": message })),
+        Ok(Err(e)) => super_duper_secure_refused(e),
+        Err(_) => super_duper_secure_blocking(),
+    }
 }
 
 /// `GET /api/chat/people`: everyone on the box chat can reach, each with
@@ -8325,6 +8604,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             login,
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
+            super_duper_secure: crate::super_duper_secure::from_env().map(std::sync::Arc::new),
             git_rooms: crate::git_rooms::Rooms::from_env(),
             office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
@@ -8663,6 +8943,38 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // (crate::cloud_share, modules/identity.nix).
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
+                .route(
+                    "/api/chat/super-duper-secure",
+                    web::get().to(get_super_duper_secure),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/contacts",
+                    web::get().to(get_super_duper_secure_contacts),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/chats",
+                    web::get().to(get_super_duper_secure_chats),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/group",
+                    web::post().to(post_super_duper_secure_group),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/invite",
+                    web::post().to(post_super_duper_secure_invite),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/connect",
+                    web::post().to(post_super_duper_secure_connect),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/messages",
+                    web::get().to(get_super_duper_secure_messages),
+                )
+                .route(
+                    "/api/chat/super-duper-secure/send",
+                    web::post().to(post_super_duper_secure_send),
+                )
                 .route("/api/chat/session", web::post().to(post_chat_session))
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))

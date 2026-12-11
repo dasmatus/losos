@@ -1031,6 +1031,25 @@ function chatWithEva(typing: boolean): ChatScene {
   };
 }
 
+function chatSuperDuperSecureSensitive(): ChatScene {
+  const dm = `!super-duper-sensitive:${HS}`;
+  const t0 = CHAT_AT(-20);
+  return {
+    direct: { [EVA]: [dm] },
+    rooms: [
+      {
+        id: dm,
+        state: created("super-duper-sensitive", t0),
+        timeline: [
+          member("super-duper-sensitive", MATUS, "Matus", t0),
+          member("super-duper-sensitive", EVA, "Eva", t0 + 60_000),
+          said(EVA, "Can you check my tax return before Friday?", CHAT_AT(0), "$super-duper-tax"),
+        ],
+      },
+    ],
+  };
+}
+
 type ToolCallFixture = { id: string; name: string; arguments: string };
 
 /* A room where Matus tagged @LosOS: the one status line while the ask runs
@@ -2786,6 +2805,70 @@ const SHOTS: Shot[] = [
     act: async (page, t) => {
       await openRoom(page, t, "Eva");
       await page.getByText(t("chat.typing.one", { name: "Eva" })).first().waitFor();
+      await settle(page, 800);
+    },
+  },
+  {
+    name: "chat-super-duper-secure",
+    path: "/chat/#/super-duper-secure/contact/1",
+    me: CHAT_ME,
+    chat: chatWithEva(false),
+    stub: async (page) => {
+      await page.route("**/api/chat/super-duper-secure", (route) => json(route, 200, { on: true, suggestions: false, model: false }));
+      await page.route("**/api/chat/super-duper-secure/chats", (route) =>
+        json(route, 200, { chats: [{ kind: "contact", id: 1, name: "Eva", ready: true }] }),
+      );
+      await page.route("**/api/chat/super-duper-secure/messages**", (route) =>
+        json(route, 200, {
+          messages: [
+            { id: 1, at: new Date(CHAT_AT(0)).toISOString(), mine: false, text: "Can you check the numbers?", from: "Eva" },
+            { id: 2, at: new Date(CHAT_AT(1)).toISOString(), mine: true, text: "Sure, sending them now.", from: "" },
+            { id: 3, at: new Date(CHAT_AT(2)).toISOString(), mine: false, text: "Thanks, that is all.", from: "Eva" },
+          ],
+        }),
+      );
+    },
+    act: async (page, t) => {
+      await page.getByText(`${t("superDuperSecureMessaging.title")} · SimpleX`, { exact: true }).first().waitFor();
+      await page.getByText("Can you check the numbers?").first().waitFor();
+      await page.getByText("Sure, sending them now.").first().waitFor();
+      await page.getByText("Thanks, that is all.").first().waitFor();
+      await page.getByText(t("superDuperSecureMessaging.guarantees")).first().waitFor();
+      await settle(page, 800);
+    },
+  },
+  {
+    name: "chat-super-duper-secure-popup",
+    path: "/chat/",
+    me: CHAT_ME,
+    chat: chatSuperDuperSecureSensitive(),
+    stub: async (page) => {
+      await page.route("**/api/chat/super-duper-secure", (route) => json(route, 200, { on: true, suggestions: true, model: false }));
+      await page.route("**/api/chat/super-duper-secure/chats", (route) => json(route, 200, { chats: [] }));
+      await page.route("**/api/chat/super-duper-secure/invite", (route) => json(route, 200, { link: "https://smp.example/i#super-duper-invitation" }));
+      await page.route("**/api/ai", (route) => json(route, 200, { disable: true }));
+      await page.route("**/_matrix/**/send/**", (route) => json(route, 200, { event_id: "$super-duper-invitation-sent" }));
+    },
+    act: async (page, t) => {
+      await openRoom(page, t, "Eva");
+      const popup = page.locator("[data-super-duper-secure-suggestion]").first();
+      await popup.waitFor({ timeout: 15_000 });
+      await popup.getByText(t("superDuperSecureMessaging.reason.tax"), { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Not now", exact: true }).count().then((count) => {
+        if (count !== 0) throw new Error("Not now button found");
+      });
+      const buttonNames = await popup.locator("button").evaluateAll((buttons) =>
+        buttons.map((button) => `${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""} ${button.getAttribute("title") ?? ""}`.trim()),
+      );
+      for (const name of buttonNames) {
+        if (/not now|close|dismiss/i.test(name)) throw new Error(`dismissable button: ${name}`);
+      }
+      const invitation = page.waitForResponse(
+        (response) => response.url().endsWith("/api/chat/super-duper-secure/invite") && response.request().method() === "POST",
+      );
+      await popup.getByRole("button", { name: t("superDuperSecureMessaging.switch"), exact: true }).click();
+      await invitation;
+      await page.getByText(t("superDuperSecureMessaging.switched"), { exact: true }).waitFor();
       await settle(page, 800);
     },
   },

@@ -37,6 +37,7 @@ pub mod builder;
 pub mod calls;
 pub mod catalogue;
 pub mod chat;
+pub mod super_duper_secure;
 pub mod ci;
 pub mod cloud;
 pub mod cloud_share;

@@ -35,6 +35,7 @@ export interface ComposerProps {
    *  once, then handed back cleared. */
   seed?: { text: string; nonce: number } | null;
   onSeedApplied?: () => void;
+  onDraftChange?: (text: string) => void;
 }
 
 /** Where a new message points: a reply, a thread, both, or nowhere. */
@@ -53,7 +54,7 @@ function relationFor(threadRoot: string | null, threadLatest: string | null, rep
 }
 
 /** Type, attach and record a message. Enter sends, Shift+Enter breaks a line. */
-export function Composer({ client, room, threadRoot = null, threadLatest = null, replyTo, editing, onDone, placeholder, seed = null, onSeedApplied }: ComposerProps) {
+export function Composer({ client, room, threadRoot = null, threadLatest = null, replyTo, editing, onDone, placeholder, seed = null, onSeedApplied, onDraftChange }: ComposerProps) {
   const t = useT();
   // A share link from LosOS Cloud may leave words for this room's composer.
   const [text, setText] = React.useState(() => (threadRoot === null ? takeDraft(room.roomId) : ""));
@@ -88,6 +89,10 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
   React.useEffect(() => {
     if (replyTo !== null) area.current?.focus();
   }, [replyTo]);
+
+  React.useEffect(() => {
+    onDraftChange?.(text);
+  }, [onDraftChange, text]);
 
   // A seed lands once, into whatever is typed already, and tells the
   // giver it was taken.

@@ -1,0 +1,486 @@
+{
+ "corrId": "15226-4",
+ "resp": {
+  "type": "apiChat",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "bob",
+   "profile": {
+    "profileId": 1,
+    "displayName": "bob",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 1,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "chat": {
+   "chatInfo": {
+    "type": "direct",
+    "contact": {
+     "contactId": 3,
+     "localDisplayName": "alice",
+     "profile": {
+      "profileId": 3,
+      "displayName": "alice",
+      "fullName": "",
+      "preferences": {
+       "timedMessages": {
+        "allow": "yes"
+       },
+       "fullDelete": {
+        "allow": "no"
+       },
+       "reactions": {
+        "allow": "yes"
+       },
+       "voice": {
+        "allow": "yes"
+       },
+       "files": {
+        "allow": "always"
+       },
+       "calls": {
+        "allow": "yes"
+       },
+       "sessions": {
+        "allow": "no"
+       },
+       "commands": []
+      },
+      "localAlias": ""
+     },
+     "activeConn": {
+      "connId": 1,
+      "agentConnId": "d1FaWVR5VEtBQmZPdWVaQw==",
+      "connChatVersion": 22,
+      "peerChatVRange": {
+       "minVersion": 9,
+       "maxVersion": 22
+      },
+      "connLevel": 0,
+      "viaGroupLink": false,
+      "connType": "contact",
+      "connStatus": {
+       "type": "ready"
+      },
+      "contactConnInitiated": false,
+      "localAlias": "",
+      "entityId": 3,
+      "pqSupport": true,
+      "pqEncryption": true,
+      "pqSndEnabled": true,
+      "pqRcvEnabled": true,
+      "authErrCounter": 0,
+      "quotaErrCounter": 0,
+      "createdAt": "2026-12-11T10:09:58.113498454Z"
+     },
+     "contactUsed": true,
+     "contactStatus": "active",
+     "chatSettings": {
+      "enableNtfs": "all",
+      "favorite": false
+     },
+     "userPreferences": {},
+     "mergedPreferences": {
+      "timedMessages": {
+       "enabled": {
+        "forUser": true,
+        "forContact": true
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "yes"
+        }
+       },
+       "contactPreference": {
+        "allow": "yes"
+       }
+      },
+      "fullDelete": {
+       "enabled": {
+        "forUser": false,
+        "forContact": false
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "no"
+        }
+       },
+       "contactPreference": {
+        "allow": "no"
+       }
+      },
+      "reactions": {
+       "enabled": {
+        "forUser": true,
+        "forContact": true
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "yes"
+        }
+       },
+       "contactPreference": {
+        "allow": "yes"
+       }
+      },
+      "voice": {
+       "enabled": {
+        "forUser": true,
+        "forContact": true
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "yes"
+        }
+       },
+       "contactPreference": {
+        "allow": "yes"
+       }
+      },
+      "files": {
+       "enabled": {
+        "forUser": true,
+        "forContact": true
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "always"
+        }
+       },
+       "contactPreference": {
+        "allow": "always"
+       }
+      },
+      "calls": {
+       "enabled": {
+        "forUser": true,
+        "forContact": true
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "yes"
+        }
+       },
+       "contactPreference": {
+        "allow": "yes"
+       }
+      },
+      "sessions": {
+       "enabled": {
+        "forUser": false,
+        "forContact": false
+       },
+       "userPreference": {
+        "type": "user",
+        "preference": {
+         "allow": "no"
+        }
+       },
+       "contactPreference": {
+        "allow": "no"
+       }
+      },
+      "commands": []
+     },
+     "createdAt": "2026-12-11T10:09:59.538619827Z",
+     "updatedAt": "2026-12-11T10:09:59.538619827Z",
+     "chatTs": "2026-12-11T10:10:14.042346008Z",
+     "contactGrpInvSent": false,
+     "chatTags": [],
+     "chatDeleted": false
+    }
+   },
+   "chatItems": [
+    {
+     "chatDir": {
+      "type": "directSnd"
+     },
+     "meta": {
+      "itemId": 1,
+      "itemTs": "1970-01-01T00:00:00Z",
+      "itemText": "chat banner",
+      "itemStatus": {
+       "type": "sndNew"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.542936874Z",
+      "updatedAt": "2026-12-11T10:09:59.542936874Z"
+     },
+     "content": {
+      "type": "chatBanner"
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 2,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "This conversation is protected by quantum resistant end-to-end encryption. It has perfect forward secrecy, repudiation and quantum resistant break-in recovery.",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.545840686Z",
+      "updatedAt": "2026-12-11T10:09:59.545840686Z"
+     },
+     "content": {
+      "type": "rcvDirectE2EEInfo",
+      "e2eeInfo": {
+       "pqEnabled": true
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 3,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "Disappearing messages: allowed",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.548516592Z",
+      "updatedAt": "2026-12-11T10:09:59.548516592Z"
+     },
+     "content": {
+      "type": "rcvChatFeature",
+      "feature": "timedMessages",
+      "enabled": {
+       "forUser": true,
+       "forContact": true
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 4,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "Full deletion: off",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.55096427Z",
+      "updatedAt": "2026-12-11T10:09:59.55096427Z"
+     },
+     "content": {
+      "type": "rcvChatFeature",
+      "feature": "fullDelete",
+      "enabled": {
+       "forUser": false,
+       "forContact": false
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 5,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "Message reactions: enabled",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.552956847Z",
+      "updatedAt": "2026-12-11T10:09:59.552956847Z"
+     },
+     "content": {
+      "type": "rcvChatFeature",
+      "feature": "reactions",
+      "enabled": {
+       "forUser": true,
+       "forContact": true
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 6,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "Voice messages: enabled",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.55514743Z",
+      "updatedAt": "2026-12-11T10:09:59.55514743Z"
+     },
+     "content": {
+      "type": "rcvChatFeature",
+      "feature": "voice",
+      "enabled": {
+       "forUser": true,
+       "forContact": true
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 7,
+      "itemTs": "2026-12-11T10:09:59Z",
+      "itemText": "Audio/video calls: enabled",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:09:59.557184871Z",
+      "updatedAt": "2026-12-11T10:09:59.557184871Z"
+     },
+     "content": {
+      "type": "rcvChatFeature",
+      "feature": "calls",
+      "enabled": {
+       "forUser": true,
+       "forContact": true
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "directRcv"
+     },
+     "meta": {
+      "itemId": 8,
+      "itemTs": "2026-12-11T10:10:13Z",
+      "itemText": "hello bob",
+      "itemStatus": {
+       "type": "rcvNew"
+      },
+      "itemSharedMsgId": "QWVPR2JVL2lpYklzUHFDQQ==",
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:10:14.042346008Z",
+      "updatedAt": "2026-12-11T10:10:14.042346008Z"
+     },
+     "content": {
+      "type": "rcvMsgContent",
+      "msgContent": {
+       "type": "text",
+       "text": "hello bob"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    }
+   ],
+   "chatStats": {
+    "unreadCount": 0,
+    "unreadMentions": 0,
+    "reportsCount": 0,
+    "minUnreadItemId": 0,
+    "unreadChat": false
+   }
+  }
+ }
+}

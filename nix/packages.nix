@@ -656,11 +656,18 @@ images
   # The mail server, Stalwart 1.0 (nix/stalwart.nix), for modules/mail.nix.
   losos-stalwart = pkgs.callPackage ./stalwart.nix { };
 
+  # The SimpleX Chat CLI (nix/simplex-chat.nix), for Super duper secure messaging mode.
+  losos-simplex-chat = pkgs.callPackage ./simplex-chat.nix { };
+
   # Photos' face models (nix/face-models.nix), read by losos-cloud-photos.
   # The call agent's speech models and the whisper.cpp engine built to
   # WebAssembly (nix/voice.nix): served at /voice/ by modules/calls.nix, and
   # what tests/voice-agent.browser.mjs runs in Chromium.
   losos-voice = import ./voice.nix { inherit pkgs; };
+
+  # The sensitive-topic suggestions' in-browser model (nix/sensitive-model.nix):
+  # served at /sensitive/ by modules/super-duper-secure-messaging.nix.
+  losos-sensitive-model = import ./sensitive-model.nix { inherit pkgs; };
 
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against

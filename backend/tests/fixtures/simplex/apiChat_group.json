@@ -1,0 +1,1025 @@
+{
+ "corrId": "15226-g3",
+ "resp": {
+  "type": "apiChat",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "bob",
+   "profile": {
+    "profileId": 1,
+    "displayName": "bob",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 1,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "chat": {
+   "chatInfo": {
+    "type": "group",
+    "groupInfo": {
+     "groupId": 1,
+     "useRelays": false,
+     "localDisplayName": "tax talk",
+     "groupProfile": {
+      "displayName": "tax talk",
+      "fullName": ""
+     },
+     "localAlias": "",
+     "fullGroupPreferences": {
+      "timedMessages": {
+       "enable": "off",
+       "ttl": 86400
+      },
+      "directMessages": {
+       "enable": "off"
+      },
+      "fullDelete": {
+       "enable": "off"
+      },
+      "reactions": {
+       "enable": "on"
+      },
+      "voice": {
+       "enable": "on"
+      },
+      "files": {
+       "enable": "on"
+      },
+      "simplexLinks": {
+       "enable": "on"
+      },
+      "reports": {
+       "enable": "on"
+      },
+      "history": {
+       "enable": "off"
+      },
+      "support": {
+       "enable": "on"
+      },
+      "sessions": {
+       "enable": "off"
+      },
+      "comments": {
+       "enable": "off"
+      },
+      "signMessages": {
+       "enable": "off"
+      },
+      "commands": []
+     },
+     "membership": {
+      "groupMemberId": 2,
+      "groupId": 1,
+      "indexInGroup": 1,
+      "memberId": "ellLa3dMNHM5VE15L2Z6Nw==",
+      "memberRole": "member",
+      "memberCategory": "user",
+      "memberStatus": "connected",
+      "memberSettings": {
+       "showMessages": true
+      },
+      "blockedByAdmin": false,
+      "invitedBy": {
+       "type": "unknown"
+      },
+      "invitedByGroupMemberId": 1,
+      "localDisplayName": "bob",
+      "memberProfile": {
+       "profileId": 1,
+       "displayName": "bob",
+       "fullName": "",
+       "localAlias": ""
+      },
+      "memberContactId": 1,
+      "memberContactProfileId": 1,
+      "memberChatVRange": {
+       "minVersion": 9,
+       "maxVersion": 22
+      },
+      "createdAt": "2026-12-11T10:19:37.814556167Z",
+      "updatedAt": "2026-12-11T10:19:38.228498119Z",
+      "memberPubKey": "MCowBQYDK2VwAyEAgDrnRP_OaEMARx4W-xDNPH-C_GaGUWH8buRRg6gQ0dw="
+     },
+     "chatSettings": {
+      "enableNtfs": "all",
+      "favorite": false
+     },
+     "createdAt": "2026-12-11T10:19:37.814556167Z",
+     "updatedAt": "2026-12-11T10:19:37.814556167Z",
+     "chatTs": "2026-12-11T10:19:57.153945873Z",
+     "userMemberProfileSentAt": "2026-12-11T10:19:37.814556167Z",
+     "chatTags": [],
+     "groupSummary": {
+      "currentMembers": 2
+     },
+     "membersRequireAttention": 0,
+     "viaGroupLinkUri": "simplex:/contact#/?v=6-8&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FtU_iXmviAD3OQuFFN_OwSHpnDwX6GDL-%23%2F%3Fv%3D1-4%26dh%3DMCowBQYDK2VuAyEAQf7CnJUybBVO1bengGZh1228XiodRRGnFDtToKc2W2Y%253D%26q%3Dc%26srv%3Dbylepyau3ty4czmn77q4fglvperknl4bi2eb2fdy2bh4jxtf32kf73yd.onion&data=%7B%22groupLinkId%22%3A%22Bbx-dL1903X2PbJvXTatrw%3D%3D%22%7D"
+    }
+   },
+   "chatItems": [
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 12,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Full deletion: off",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.236315364Z",
+      "updatedAt": "2026-12-11T10:19:38.236315364Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "fullDelete",
+      "preference": {
+       "enable": "off"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 13,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Message reactions: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.238492553Z",
+      "updatedAt": "2026-12-11T10:19:38.238492553Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "reactions",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 14,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Voice messages: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.240442336Z",
+      "updatedAt": "2026-12-11T10:19:38.240442336Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "voice",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 15,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Files and media: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.242532257Z",
+      "updatedAt": "2026-12-11T10:19:38.242532257Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "files",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 16,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "SimpleX links: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.244780306Z",
+      "updatedAt": "2026-12-11T10:19:38.244780306Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "simplexLinks",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 17,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Member reports: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.246893123Z",
+      "updatedAt": "2026-12-11T10:19:38.246893123Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "reports",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 18,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Recent history: off",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.248887769Z",
+      "updatedAt": "2026-12-11T10:19:38.248887769Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "history",
+      "preference": {
+       "enable": "off"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 19,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "Chat with admins: on",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.250898759Z",
+      "updatedAt": "2026-12-11T10:19:38.250898759Z"
+     },
+     "content": {
+      "type": "rcvGroupFeature",
+      "groupFeature": "support",
+      "preference": {
+       "enable": "on"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 20,
+      "itemTs": "2026-12-11T10:19:38Z",
+      "itemText": "connected",
+      "itemStatus": {
+       "type": "rcvRead"
+      },
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:38.252835298Z",
+      "updatedAt": "2026-12-11T10:19:38.252835298Z"
+     },
+     "content": {
+      "type": "rcvGroupEvent",
+      "rcvGroupEvent": {
+       "type": "memberConnected"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    },
+    {
+     "chatDir": {
+      "type": "groupRcv",
+      "groupMember": {
+       "groupMemberId": 1,
+       "groupId": 1,
+       "indexInGroup": 0,
+       "memberId": "aWxxYldxNE5DWnBabnN2Vg==",
+       "memberRole": "owner",
+       "memberCategory": "host",
+       "memberStatus": "connected",
+       "memberSettings": {
+        "showMessages": true
+       },
+       "blockedByAdmin": false,
+       "invitedBy": {
+        "type": "unknown"
+       },
+       "localDisplayName": "alice",
+       "memberProfile": {
+        "profileId": 3,
+        "displayName": "alice",
+        "fullName": "",
+        "preferences": {
+         "timedMessages": {
+          "allow": "yes"
+         },
+         "fullDelete": {
+          "allow": "no"
+         },
+         "reactions": {
+          "allow": "yes"
+         },
+         "voice": {
+          "allow": "yes"
+         },
+         "files": {
+          "allow": "always"
+         },
+         "calls": {
+          "allow": "yes"
+         },
+         "sessions": {
+          "allow": "no"
+         },
+         "commands": []
+        },
+        "localAlias": ""
+       },
+       "memberContactId": 3,
+       "memberContactProfileId": 3,
+       "memberChatVRange": {
+        "minVersion": 9,
+        "maxVersion": 22
+       },
+       "createdAt": "2026-12-11T10:19:37.814556167Z",
+       "updatedAt": "2026-12-11T10:19:39.035335308Z",
+       "memberPubKey": "MCowBQYDK2VwAyEAaxNhA7N2xg4KtA3V3dph7kEiKEQNLFo6RRreCgo3DM8="
+      }
+     },
+     "meta": {
+      "itemId": 21,
+      "itemTs": "2026-12-11T10:19:56Z",
+      "itemText": "hello group",
+      "itemStatus": {
+       "type": "rcvNew"
+      },
+      "itemSharedMsgId": "R0orVnZnT3BrdkRxc3QzeQ==",
+      "itemEdited": false,
+      "userMention": false,
+      "hasLink": false,
+      "deletable": false,
+      "editable": false,
+      "showGroupAsSender": false,
+      "createdAt": "2026-12-11T10:19:57.153945873Z",
+      "updatedAt": "2026-12-11T10:19:57.153945873Z"
+     },
+     "content": {
+      "type": "rcvMsgContent",
+      "msgContent": {
+       "type": "text",
+       "text": "hello group"
+      }
+     },
+     "mentions": {},
+     "reactions": []
+    }
+   ],
+   "chatStats": {
+    "unreadCount": 0,
+    "unreadMentions": 0,
+    "reportsCount": 0,
+    "minUnreadItemId": 0,
+    "unreadChat": false
+   }
+  }
+ }
+}

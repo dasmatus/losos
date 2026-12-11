@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { isStartNotice } from "./rtc";
 import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, spaceChildren, unread, useEmitted } from "./model";
+import { SuperDuperSecureList } from "./super-duper-secure";
 import { typingLabel, typingMembers } from "./typing";
 import { Plus, UserPlus, Users } from "@keyline-icons/react";
 
@@ -136,6 +137,7 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <SuperDuperSecureList />
         {invites.length > 0 && (
           <Section title={t("chat.list.invites")}>
             {invites.map((room) => (
