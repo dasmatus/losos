@@ -75,6 +75,24 @@ fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer
         HostKind::Box => box_route,
         HostKind::Edge => edge_route,
     };
+    app_frame_on(kind, route, pane, keys, theme)
+}
+
+fn app_frame_route(
+    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+    pane: PaneId,
+    theme: Theme,
+) -> Buffer {
+    app_frame_on(HostKind::Box, route, pane, &[], theme)
+}
+
+fn app_frame_on(
+    kind: HostKind,
+    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+    pane: PaneId,
+    keys: &[Key],
+    theme: Theme,
+) -> Buffer {
     let mut app = App::new(host(kind), Arc::new(Fixture::new(route))).with_computer(computer());
     app.boot();
     app.now = Some(1_791_960_021.0);
@@ -294,6 +312,18 @@ fn main() {
             Box::new(|t| app_frame(HostKind::Box, PaneId::About, &[], t)),
         ),
         (
+            "mesh",
+            Box::new(|t| app_frame(HostKind::Box, PaneId::Mesh, &[], t)),
+        ),
+        (
+            "mesh-none",
+            Box::new(|t| app_frame_route(fixtures::box_route_no_edge, PaneId::Mesh, t)),
+        ),
+        (
+            "mesh-edgeless",
+            Box::new(|t| app_frame_route(fixtures::box_route_edgeless, PaneId::Mesh, t)),
+        ),
+        (
             "computer",
             Box::new(|t| app_frame(HostKind::Box, PaneId::Computer, &[], t)),
         ),
@@ -316,21 +346,39 @@ fn main() {
             }),
         ),
     ];
+    let filter = std::env::var("LOSOS_SHOT_FILTER").unwrap_or_default();
     let mut shot_any = false;
     for (name, frame) in &shots {
-        for (mode, word) in [(Mode::Dark, "dark"), (Mode::Light, "light")] {
-            let theme = Theme::new(mode, true);
-            let html = out.join(format!("{name}-{word}.html"));
-            std::fs::write(&html, page(&frame(theme), &theme)).unwrap();
-            let png = out.join(format!("{name}-{word}.png"));
-            if shoot(&chromium, &html, &png) {
-                std::fs::remove_file(&html).unwrap();
-                shot_any = true;
-                println!("screenshots: {}", png.display());
-            } else {
-                println!("screenshots: {} (no Chromium to shoot it)", html.display());
+        if !filter.is_empty() && !name.contains(&filter) {
+            continue;
+        }
+        let langs: &[(&str, Locale)] = if matches!(*name, "mesh" | "mesh-none" | "mesh-edgeless") {
+            &[("en", Locale::En), ("sk", Locale::Sk), ("de", Locale::De)]
+        } else {
+            &[("en", Locale::En)]
+        };
+        for (lang, locale) in langs {
+            set_locale(*locale);
+            for (mode, word) in [(Mode::Dark, "dark"), (Mode::Light, "light")] {
+                let theme = Theme::new(mode, true);
+                let stem = if *lang == "en" {
+                    format!("{name}-{word}")
+                } else {
+                    format!("{name}-{lang}-{word}")
+                };
+                let html = out.join(format!("{stem}.html"));
+                std::fs::write(&html, page(&frame(theme), &theme)).unwrap();
+                let png = out.join(format!("{stem}.png"));
+                if shoot(&chromium, &html, &png) {
+                    std::fs::remove_file(&html).unwrap();
+                    shot_any = true;
+                    println!("screenshots: {}", png.display());
+                } else {
+                    println!("screenshots: {} (no Chromium to shoot it)", html.display());
+                }
             }
         }
+        set_locale(Locale::En);
     }
     if !shot_any {
         eprintln!(

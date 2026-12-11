@@ -13,9 +13,9 @@ import {
  * lososd looks for an edge every few seconds, on the LAN (DNS-SD) and at the
  * configured registrar, and GET /api/edge is its latest answer. The Mesh pane
  * shows it and the two sharing switches read it, because the daemon refuses
- * to turn sharing on without one (a 409 with `edgeRequired`): a switch that
- * is going to be refused should say so before it is touched, in the same
- * words the refusal would use.
+ * to turn sharing on without one (a 409 with `edgeRequired`, or `edgeless`
+ * on a box built with no edge): a switch that is going to be refused should
+ * say so before it is touched, in the same words the refusal would use.
  *
  * Polled, not fetched once: the whole point of the reading is that it moves
  * when an edge appears or goes away, and the demo of exactly that is what

@@ -340,6 +340,31 @@ export default defineMessages({
     sk: "Cez internet",
     de: "Über das Internet",
   },
+  "panes.mesh.edge.edgeless": {
+    en: "This box runs without an edge",
+    sk: "Toto zariadenie beží bez okrajového servera",
+    de: "Diese Box läuft ohne Edge",
+  },
+  "panes.mesh.edge.edgelessDetail": {
+    en: "It was installed that way: no tunnel, no mesh cluster, and this box does not look for an edge. Boxes on this network still find each other by name and share files.",
+    sk: "Bolo tak nainštalované: bez tunela, bez mesh klastra, a toto zariadenie okrajový server nehľadá. Zariadenia v tejto sieti sa stále nájdu podľa mena a zdieľajú súbory.",
+    de: "So wurde sie installiert: kein Tunnel, kein Mesh-Cluster, und diese Box sucht nicht nach einem Edge. Boxen in diesem Netzwerk finden sich weiterhin per Name und teilen Dateien.",
+  },
+  "panes.mesh.edge.edgelessValue": {
+    en: "Runs without an edge",
+    sk: "Beží bez okrajového servera",
+    de: "Läuft ohne Edge",
+  },
+  "panes.mesh.edge.edgelessCaption": {
+    en: "The pooled storage and compute mesh needs an edge, so joining it and sharing disk that way stay off. Sharing files and editing together with people on other boxes of this network still works.",
+    sk: "Zdieľané úložisko a výpočtová sieť mesh potrebujú okrajový server, preto sa k nim nedá pripojiť ani zdieľať disk týmto spôsobom. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
+    de: "Das gemeinsame Speicher- und Rechen-Mesh braucht ein Edge, darum bleiben Beitritt und das Teilen der Festplatte auf diesem Weg aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
+  },
+  "panes.mesh.edge.edgelessNeeded": {
+    en: "This box runs without an edge, so that stays off.",
+    sk: "Toto zariadenie beží bez okrajového servera, preto to zostane vypnuté.",
+    de: "Diese Box läuft ohne Edge, darum bleibt das aus.",
+  },
   "panes.mesh.edge.none": {
     en: "No edge proxy found",
     sk: "Žiadny okrajový proxy server sa nenašiel",
@@ -835,6 +860,11 @@ export default defineMessages({
     en: "Reachable from outside your home",
     sk: "Dostupné aj mimo domova",
     de: "Auch von außerhalb erreichbar",
+  },
+  "panes.network.edgeless": {
+    en: "This box runs without an edge, so it cannot be reached from the internet through one.",
+    sk: "Toto zariadenie beží bez okrajového servera, preto cez neho z internetu nie je dostupné.",
+    de: "Diese Box läuft ohne Edge, darum kann sie über keines aus dem Internet erreicht werden.",
   },
   "panes.network.reachCaption": {
     en: "With \"reachable from outside\" on, this box opens a way out to a small relay so you can get at it from anywhere. Nothing on your router needs opening.",

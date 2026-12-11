@@ -240,6 +240,31 @@ pub fn edge() -> Value {
     })
 }
 
+/// GET /api/edge when the search found nothing (not edgeless).
+pub fn edge_none() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": true,
+      "configuredUrl": null,
+      "checkedAt": 1791960000
+    })
+}
+
+/// GET /api/edge on a box built with `losos.edgeless`.
+pub fn edge_edgeless() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": false,
+      "configuredUrl": null,
+      "checkedAt": 1791960000,
+      "edgeless": true
+    })
+}
+
 pub fn config() -> Value {
     json!({
       "enabled": true,
@@ -423,6 +448,46 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
             json!({ "chart": search()["results"][0]["chart"], "release": "immich", "valuesYaml": "", "values": {}, "schema": null }),
         ),
         ("GET", "/api/edge") => (200, edge()),
+        _ => box_route_rest(method, path, body),
+    }
+}
+
+/// The box's routes, with GET /api/edge as a search that found nothing.
+pub fn box_route_no_edge(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_none());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+/// The box's routes, with GET /api/edge as an edgeless box answers it.
+/// Cluster join and the tunnel stay off: modules/edgeless.nix holds them.
+pub fn box_route_edgeless(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_edgeless());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    match (method, p) {
         ("GET", "/api/config") => (200, config()),
         ("GET", "/api/backup") => (200, backup()),
         ("POST", "/api/apply") => match body.as_str() {

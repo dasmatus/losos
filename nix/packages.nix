@@ -753,6 +753,12 @@ images
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
     doCheck = false;
+    # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was
+    # started under): build the installer from source, with or without the
+    # edge.
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The same client for any x86_64 Linux machine, which is where the curl
@@ -764,6 +770,9 @@ images
     cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
     env.LOSOS_VERSION = version;
     doCheck = false;
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The browser build the web UI loads (admin-ui/tui/Cargo.toml's
