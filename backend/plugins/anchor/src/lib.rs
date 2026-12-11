@@ -692,10 +692,28 @@ fn iso_now() -> String {
     format!("unix {}", clock::now())
 }
 
+fn env_flag(name: &str) -> Option<bool> {
+    match config::get_or(name, "").trim() {
+        "1" | "true" | "yes" => Some(true),
+        "0" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+fn assistant_ok() -> bool {
+    env_flag("disable") != Some(true) && env_flag("assistant") != Some(false)
+}
+
 pub struct AnchorPlugin;
 
 impl Plugin for AnchorPlugin {
     fn handle(req: Request) -> Response {
+        if !assistant_ok() && req.method != "GET" {
+            return Response::error(
+                403,
+                "Anchor bots are experimental and off. Turn on Ask AI outside LosOS Office under Settings → AI.",
+            );
+        }
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/anchor/agents") => list_agents(),
             ("POST", "/api/anchor/agents") => put_agent(&req),

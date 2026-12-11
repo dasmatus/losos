@@ -203,6 +203,7 @@ let
       ];
       losos = {
         hostName = name;
+        ai.disable = false;
         proxy = {
           enable = true;
           edgeTunnelEndpoint = "edge:2333";
