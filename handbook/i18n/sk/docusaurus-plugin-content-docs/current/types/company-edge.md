@@ -70,8 +70,9 @@ Stručne:
 4. Na každom zariadení mu dajte vlastný názov a zapnite **Dostupné aj mimo
    domova**, obe na paneli Sieť, a potom zapnite **Pripojiť sa k sieti
    mesh**. Zariadenie sa k edge prihlási svojím kľúčom tunela. Každé
-   zariadenie začína s rovnakým názvom a edge ho prijme iba raz. Ak edge
-   *nie je* v tej istej sieti, najprv zadajte jeho adresu v Nastavenia →
+   zariadenie začína s rovnakým názvom a edge ho prijme iba raz. Zariadenia
+   v tej istej sieti nájdu edge cez mDNS bez akejkoľvek konfigurácie. Ak
+   edge *nie je* v tej istej sieti, zadajte jeho adresu v Nastavenia →
    Rozšírené, v `losos.proxy.registrarUrl`. Ohlasovania mDNS neprejdú cez
    routery.
 

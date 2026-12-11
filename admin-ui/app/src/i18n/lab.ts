@@ -469,9 +469,9 @@ export default defineMessages({
   "lab.toast.poweredOff": { en: "{name} powered off.", sk: "{name} je vypnuté.", de: "{name} ausgeschaltet." },
   "lab.toast.moved": { en: "{name} moved to {room}.", sk: "{name} presunuté: {room}.", de: "{name} nach {room} gestellt." },
   "lab.toast.scanning": {
-    en: "Scanning: mDNS on the LAN, then the configured address.",
-    sk: "Hľadá sa: mDNS v LAN, potom nastavená adresa.",
-    de: "Suche läuft: mDNS im LAN, dann die eingestellte Adresse.",
+    en: "Scanning: mDNS on the LAN, then an address you set.",
+    sk: "Hľadá sa: mDNS v LAN, potom adresa, ktorú nastavíte.",
+    de: "Suche läuft: mDNS im LAN, dann eine Adresse, die du setzt.",
   },
 
   // ── ordering the setup's hardware (losos.lab.ordering.enable) ──

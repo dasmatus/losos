@@ -234,10 +234,19 @@ let
   # so they are safe on a command line that lands in the world-readable store —
   # which this one does twice over, in the unit's script and in joinArgsFile
   # below. Same shape as modules/proxy.nix's announceArgs.
+  # The discovered edge when the box has no override: lososd writes it to
+  # /run/losos/edge-path.env. An explicit registrarUrl still wins, so tests
+  # that name an edge keep working with no lososd path file.
+  joinRegistrar =
+    if config.losos.proxy.registrarUrl != null then
+      lib.escapeShellArg config.losos.proxy.registrarUrl
+    else
+      "\"$LOSOS_EDGE_PATH_URL\"";
+
   joinArgs = lib.concatStringsSep " " [
     "join"
     "--registrar-url"
-    (lib.escapeShellArg config.losos.proxy.registrarUrl)
+    joinRegistrar
     "--appliance-id"
     (lib.escapeShellArg applianceId)
     "--node-name"
@@ -796,6 +805,8 @@ in
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          # The discovered registrar when losos.proxy.registrarUrl is unset.
+          EnvironmentFile = "-/run/losos/edge-path.env";
           # The client gives up after roughly five minutes so it cannot hold the
           # boot open; this outer retry is what turns a longer edge outage into
           # a box that has a token by the time it next boots, rather than one

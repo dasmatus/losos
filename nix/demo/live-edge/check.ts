@@ -2,7 +2,13 @@
 // Probe an edge the way a box meets it.
 import { spawnSync } from "node:child_process";
 
-const edge = (Bun.argv[2] || "https://register.dasmat.us").replace(/\/$/, "");
+const given = Bun.argv[2];
+if (!given) {
+  console.error("usage: bun nix/demo/live-edge/check.ts <edge-url>");
+  console.error("Pass the edge to probe; there is no default host.");
+  process.exit(2);
+}
+const edge = given.replace(/\/$/, "");
 const host = edge.replace(/^[^:]+:\/\//, "").replace(/[/:].*$/, "");
 const tunnelPort = Bun.env.TUNNEL_PORT || "2333";
 let fails = 0;

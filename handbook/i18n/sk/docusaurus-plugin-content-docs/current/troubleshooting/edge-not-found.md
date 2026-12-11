@@ -8,26 +8,28 @@ slug: /troubleshooting/edge-not-found
 
 <div className="losos-symptom">
 
-**Čo vidíte:** panel Mesh hlási **Žiadny okrajový proxy server sa nenašiel**
-a **Zdieľanie je vypnuté**; prepínače mesh a zdieľania disku sú sivé
-s textom „Vyžaduje dostupný okrajový proxy server.“; použitie zmien bolo
-odmietnuté s hláškou „no edge proxy is reachable from this box“; verejné
-meno zariadenia prestalo odpovedať.
+**Čo vidíte:** panel Mesh hlási **Hľadajú sa okrajové brány…** a kedy
+naposledy hľadal; prepínače mesh a zdieľania disku sú sivé s textom
+„Vyžaduje dostupnú okrajovú bránu.“; použitie zmien bolo odmietnuté
+s hláškou „no edge proxy is reachable from this box“; verejné meno
+zariadenia prestalo odpovedať.
 
 </div>
 
 ## Čo zariadenie hľadá \{#what-the-box-looks-for}
 
-![Čo zariadenie skúša každých 20 sekúnd: LAN cez DNS-SD a nastavenú adresu; keď neodpovie ani jedno, výsledok je Žiadny okrajový proxy server sa nenašiel.](@site/docs/img/edge-discovery-sk.svg)
+![Čo zariadenie skúša každých 20 sekúnd: LAN cez mDNS; URL, ktorú nastavíte, je navyše; keď nič neodpovie, výsledok je Hľadajú sa okrajové brány.](@site/docs/img/edge-discovery-sk.svg)
 
-Každých 20 sekúnd zariadenie hľadá edge na dvoch miestach. Počúva ohlásenia
-v lokálnej sieti, a tak nájde [firemný edge](../types/company-edge) v tej
-istej LAN. Okrem toho sa pýta nastavenej adresy, a tak sa dostane k
-[edge LosOS](../types/official-edge) alebo k firemnému edge inde. Edge sa
-počíta, len čo odpovie jeho `/health`. Panel Mesh vypíše každý edge, ktorý
-zariadenie našlo, a pri každom značku, či preukázal, že je oficiálny. Ak
-nenašlo žiadny, veta pod **Žiadny okrajový proxy server sa nenašiel** hovorí,
-čo zariadenie skúsilo:
+Každých 20 sekúnd zariadenie hľadá edge samo. Predvolene počúva ohlásenia
+v lokálnej sieti (`_losos-edge._tcp`), a tak nájde
+[firemný edge](../types/company-edge) v tej istej LAN, bez adresy na
+písanie. Ak nastavíte `losos.proxy.registrarUrl`, pýta sa aj tej adresy, a
+tak sa dostane k [edge LosOS](../types/official-edge) alebo k firemnému edge
+inde. Predvolený hostiteľ nie je. Edge sa počíta, len čo odpovie jeho
+`/health`. Panel Mesh vypíše každú okrajovú bránu, ktorú zariadenie našlo,
+ako zoznam Wi-Fi: pripojenú navrchu, potom **Dostupné v tejto sieti**. Ak
+nenašlo žiadnu, veta pod **Hľadajú sa okrajové brány…** hovorí, čo
+zariadenie skúsilo:
 
 | Panel hlási                                                                | Význam                                                                        |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -37,20 +39,21 @@ nenašlo žiadny, veta pod **Žiadny okrajový proxy server sa nenašiel** hovor
 
 ## Z LAN \{#from-the-lan}
 
-![Panel Mesh s hlásením Žiadny okrajový proxy server sa nenašiel a s tým, čo zariadenie prehľadalo a koho oslovilo.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh s hlásením Hľadajú sa okrajové brány a s tým, kedy zariadenie naposledy hľadalo.](@site/docs/img/mesh-searching-sk.png)
 
 1. **Má zariadenie internet?** Edge na internete ho potrebuje, firemný edge
    v LAN nie. Prehľad ukazuje, či zariadenie odpovedá, ale kontrolku
    „internet“ zariadenie nemá. Skúste adresu edge vo vlastnom prehliadači
    z tej istej siete. Ak funguje iba lokálna sieť, pozrite
    [Funguje iba lokálna sieť](only-the-lan-works).
-2. **Je adresa správna?** Otvorte Nastavenia → Rozšírené a nájdite
-   `losos.proxy.registrarUrl`. Je to základná adresa API edge, pre riadiacu
-   vrstvu edge LosOS `https://register.dasmat.us`. Firemný edge v LAN
-   ohlasuje svoju vlastnú, zvyčajne `http://<edge>.local:8443`.
+2. **Je adresa nastavená, keď treba?** Otvorte Nastavenia → Rozšírené a
+   nájdite `losos.proxy.registrarUrl`. Ak nie je nastavená, zariadenie
+   prehľadáva iba lokálnu sieť. Nastavte ju iba pre edge, ktorý v tej sieti
+   nie je. Firemný edge v LAN ohlasuje svoju vlastnú, zvyčajne
+   `http://<edge>.local:8443`.
 3. **Firemný edge v LAN: ten istý segment siete?** Ohlásenia mDNS
-   neprechádzajú cez routery ani VLAN. Namiesto spoliehania sa na
-   vyhľadávanie zadajte adresu edge.
+   neprechádzajú cez routery ani VLAN. Adresu edge zadajte ako náhradu,
+   namiesto spoliehania sa na vyhľadávanie.
 4. **Ohlasuje sa edge?** Zariadenia nájdu firemný edge v LAN iba vtedy, keď
    je zapnuté `losos.edge.lan.advertise`. Bez neho zariadenia potrebujú
    adresu edge. Túto možnosť nastavuje ten, kto edge prevádzkuje.
