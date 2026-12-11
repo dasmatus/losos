@@ -60,7 +60,7 @@ summary** in LosOS Git. They run a small model, **Gemma 3 270M
 instruction-tuned**, in your browser, exported to **4-bit ONNX**. About
 **330 MB** is downloaded once from your box, kept in the browser on this
 device, and can be removed again. The model's use is subject to the **Gemma
-Terms of Use**: <https://ai.google.dev/gemma/terms>.
+Terms of Use**: [ai.google.dev/gemma/terms](https://ai.google.dev/gemma/terms).
 
 On this device **nothing leaves the device or the box, and nothing is sent to
 anyone else**. When an answer runs on the box, what you asked and what the
