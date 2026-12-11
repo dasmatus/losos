@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 const CLOSING_KEYWORDS = [
   "close",
   "closes",
@@ -190,6 +192,125 @@ export function addClosingReference(body: string, issueNumber: number): string {
     return body.slice(0, index) + replacement + body.slice(index + match[0].length);
   }
   return `${body}\n\nCloses #${issueNumber}`;
+}
+
+// ── Finding pull requests from a workflow_run payload ─────────────────────
+
+export type HeadQuery = {
+  readonly owner: string;
+  readonly branch: string;
+};
+
+function looseRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+}
+
+function positiveInteger(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function pullRequestsField(workflowRun: unknown): unknown[] {
+  const source = looseRecord(workflowRun);
+  if (source === null || !Array.isArray(source.pull_requests)) return [];
+  return source.pull_requests;
+}
+
+export function isPullRequestWorkflowRun(workflowRun: unknown): boolean {
+  return looseRecord(workflowRun)?.event === "pull_request";
+}
+
+// Numbers of open pull requests listed in a `workflow_run` payload. GitHub
+// leaves this list empty for pull requests from forks; `findPrsForWorkflowRun`
+// then looks the pull request up by head repository and branch.
+export function prNumbersFromWorkflowRun(workflowRun: unknown): number[] {
+  if (!isPullRequestWorkflowRun(workflowRun)) return [];
+  const numbers: number[] = [];
+  for (const raw of pullRequestsField(workflowRun)) {
+    const entry = looseRecord(raw);
+    if (entry === null) continue;
+    const number = positiveInteger(entry.number);
+    if (number === null) continue;
+    const state = stringField(entry, "state");
+    if (state !== "" && state !== "open") continue;
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+  return numbers;
+}
+
+// What to query GET /repos/{repo}/pulls?head=<owner>:<branch>&state=open
+// with when `workflow_run.pull_requests` lists nothing. `owner` is the head
+// repository's owner, `branch` is `workflow_run.head_branch`.
+export function headQueryFromWorkflowRun(workflowRun: unknown): HeadQuery | null {
+  if (!isPullRequestWorkflowRun(workflowRun)) return null;
+  const source = looseRecord(workflowRun);
+  if (source === null) return null;
+  const branch = stringField(source, "head_branch");
+  if (branch === "") return null;
+  const headRepo = looseRecord(source.head_repository);
+  if (headRepo === null) return null;
+  let owner = "";
+  const headOwner = looseRecord(headRepo.owner);
+  if (headOwner !== null) owner = stringField(headOwner, "login");
+  if (owner === "") {
+    const fullName = stringField(headRepo, "full_name");
+    owner = fullName.split("/")[0] ?? "";
+  }
+  if (owner === "") return null;
+  return { owner, branch };
+}
+
+export function prNumbersFromPullsList(entries: unknown): number[] {
+  if (!Array.isArray(entries)) return [];
+  const numbers: number[] = [];
+  for (const raw of entries) {
+    const entry = looseRecord(raw);
+    if (entry === null) continue;
+    const number = positiveInteger(entry.number);
+    if (number === null) continue;
+    const state = stringField(entry, "state");
+    if (state !== "" && state !== "open") continue;
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+  return numbers;
+}
+
+async function findPrsForWorkflowRun(token: string, repo: string, workflowRun: unknown): Promise<number[]> {
+  if (!isPullRequestWorkflowRun(workflowRun)) return [];
+  const numbers = prNumbersFromWorkflowRun(workflowRun);
+  if (numbers.length > 0) return numbers;
+  const query = headQueryFromWorkflowRun(workflowRun);
+  if (query === null) return [];
+  const head = `${query.owner}:${query.branch}`;
+  const path = `/repos/${repo}/pulls?head=${encodeURIComponent(head)}&state=open`;
+  return prNumbersFromPullsList(await pages(token, path));
+}
+
+async function listOpenPullRequestNumbers(token: string, repo: string): Promise<number[]> {
+  return prNumbersFromPullsList(await pages(token, `/repos/${repo}/pulls?state=open`));
+}
+
+// ── Can this pull_request run write? ───────────────────────────────────────
+
+export function pullRequestSkipReason(prPayload: unknown, repo: string, actor: string): string | null {
+  const pr = looseRecord(prPayload);
+  const head = pr === null ? null : looseRecord(pr.head);
+  const headRepo = head === null ? null : looseRecord(head.repo);
+  const headFullName = headRepo === null ? "" : stringField(headRepo, "full_name");
+  if (headFullName.toLowerCase() !== repo.toLowerCase()) {
+    return `pull request head repository is ${headFullName === "" ? "unknown" : headFullName}, not ${repo}`;
+  }
+  if (actor === "dependabot[bot]") return "Dependabot pull requests get a read-only token";
+  return null;
+}
+
+function readEventPayload(): unknown {
+  const eventPath = process.env.GITHUB_EVENT_PATH ?? "";
+  if (eventPath === "") return null;
+  try {
+    return JSON.parse(readFileSync(eventPath, "utf8")) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 type PullRequestInfo = {
@@ -411,20 +532,23 @@ async function updatePullRequestBody(token: string, repo: string, prNumber: numb
   }
 }
 
-function notice(message: string): void {
-  console.log(`::notice::${message}`);
+function escapeWorkflowData(text: string): string {
+  return text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 }
 
-async function main(): Promise<void> {
-  const token = env("GH_TOKEN");
-  const repo = process.env.REPO ?? process.env.GITHUB_REPOSITORY ?? "";
-  if (repo === "") throw new Error("REPO is required");
-  splitRepo(repo);
+function notice(message: string): void {
+  console.log(`::notice::${escapeWorkflowData(message)}`);
+}
 
-  const rawPrNumber = env("PR_NUMBER");
-  const prNumber = Number(rawPrNumber);
-  if (!Number.isInteger(prNumber) || prNumber < 1) throw new Error("PR_NUMBER must be a positive integer");
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
+// Link one open pull request. Does nothing when it already has a closing
+// reference, when it was closed or merged, or when another run got there
+// first. Re-checks for an already created, marked issue right before
+// creating a new one.
+async function processPullRequest(token: string, repo: string, prNumber: number): Promise<void> {
   const pr = await getPullRequest(token, repo, prNumber);
   if (pr.state !== "open" || pr.merged) {
     notice(`pull request #${prNumber} is closed or merged; nothing to do`);
@@ -440,12 +564,31 @@ async function main(): Promise<void> {
     return;
   }
 
-  let issueNumber = await findCreatedIssue(token, repo, prNumber, pr.body);
-  if (issueNumber === null) {
-    issueNumber = await createIssue(token, repo, prNumber, pr.title);
-    console.log(`created issue #${issueNumber} for pull request #${prNumber}`);
-  } else {
+  let issueNumber: number;
+  const found = await findCreatedIssue(token, repo, prNumber, pr.body);
+  if (found !== null) {
+    issueNumber = found;
     console.log(`reusing issue #${issueNumber} for pull request #${prNumber}`);
+  } else {
+    // Re-check for an existing marked issue before creating: another run
+    // may have created it since the check above.
+    const recheck = await getPullRequest(token, repo, prNumber);
+    if (recheck.state !== "open" || recheck.merged) {
+      notice(`pull request #${prNumber} was closed or merged; leaving its body unchanged`);
+      return;
+    }
+    if (hasClosingReference(recheck.body, repo)) {
+      console.log(`pull request #${prNumber} already has a closing reference to an issue; leaving body unchanged`);
+      return;
+    }
+    const foundAgain = await findCreatedIssue(token, repo, prNumber, recheck.body);
+    if (foundAgain !== null) {
+      issueNumber = foundAgain;
+      console.log(`reusing issue #${issueNumber} for pull request #${prNumber}`);
+    } else {
+      issueNumber = await createIssue(token, repo, prNumber, pr.title);
+      console.log(`created issue #${issueNumber} for pull request #${prNumber}`);
+    }
   }
 
   const fresh = await getPullRequest(token, repo, prNumber);
@@ -461,6 +604,117 @@ async function main(): Promise<void> {
   const nextBody = addClosingReference(fresh.body, issueNumber);
   await updatePullRequestBody(token, repo, prNumber, nextBody);
   console.log(`added Closes #${issueNumber} to pull request #${prNumber}`);
+}
+
+type PrFailure = {
+  readonly number: number;
+  readonly message: string;
+};
+
+// Process every pull request; a failure on one pull request does not stop
+// the rest. Failures are reported at the end and fail the run.
+async function processMany(token: string, repo: string, numbers: number[]): Promise<void> {
+  const failures: PrFailure[] = [];
+  const seen = new Set<number>();
+  for (const number of numbers) {
+    if (seen.has(number)) continue;
+    seen.add(number);
+    try {
+      await processPullRequest(token, repo, number);
+    } catch (error) {
+      const message = errorMessage(error);
+      failures.push({ number, message });
+      console.error(`pr-issue-link: pull request #${number} failed: ${message}`);
+    }
+  }
+
+  if (failures.length === 0) return;
+  console.error(`pr-issue-link: ${failures.length} pull request(s) failed:`);
+  for (const failure of failures) console.error(`  pull request #${failure.number}: ${failure.message}`);
+  for (const failure of failures) {
+    console.log(`::error::pull request #${failure.number}: ${escapeWorkflowData(failure.message)}`);
+  }
+  const detail = failures.map((failure) => `pull request #${failure.number}: ${failure.message}`).join("\n");
+  throw new Error(`${failures.length} pull request(s) failed\n${detail}`);
+}
+
+async function processAll(token: string, repo: string): Promise<void> {
+  const numbers = await listOpenPullRequestNumbers(token, repo);
+  console.log(`checking ${numbers.length} open pull request(s)`);
+  await processMany(token, repo, numbers);
+}
+
+async function processWorkflowRun(token: string, repo: string): Promise<void> {
+  const payload = looseRecord(readEventPayload());
+  const workflowRun = payload === null ? null : (payload.workflow_run ?? null);
+  if (!isPullRequestWorkflowRun(workflowRun)) {
+    notice("workflow run was not triggered by a pull request; nothing to do");
+    return;
+  }
+  const numbers = await findPrsForWorkflowRun(token, repo, workflowRun);
+  if (numbers.length === 0) {
+    notice("no open pull request found for this workflow run; nothing to do");
+    return;
+  }
+  console.log(`checking ${numbers.length} pull request(s) for this workflow run`);
+  await processMany(token, repo, numbers);
+}
+
+function parsePrNumber(raw: string): number {
+  if (!/^[1-9][0-9]*$/.test(raw)) throw new Error("PR_NUMBER must be a positive integer or 'all'");
+  const number = Number(raw);
+  if (!Number.isInteger(number) || number < 1) throw new Error("PR_NUMBER must be a positive integer or 'all'");
+  return number;
+}
+
+function pullRequestEventSkipReason(repo: string): string | null {
+  const payload = looseRecord(readEventPayload());
+  const prPayload = payload === null ? null : payload.pull_request;
+  return pullRequestSkipReason(prPayload, repo, process.env.GITHUB_ACTOR ?? "");
+}
+
+async function main(): Promise<void> {
+  const token = env("GH_TOKEN");
+  const repo = process.env.REPO ?? process.env.GITHUB_REPOSITORY ?? "";
+  if (repo === "") throw new Error("REPO is required");
+  splitRepo(repo);
+
+  const eventName = process.env.GITHUB_EVENT_NAME ?? "";
+  const rawPrNumber = (process.env.PR_NUMBER ?? "").trim();
+
+  if (rawPrNumber === "all") {
+    await processAll(token, repo);
+    return;
+  }
+
+  if (rawPrNumber !== "") {
+    if (eventName === "pull_request") {
+      const skip = pullRequestEventSkipReason(repo);
+      if (skip !== null) {
+        notice(`${skip}; the pull_request token cannot write; the workflow_run pass will link it.`);
+        return;
+      }
+    }
+    await processPullRequest(token, repo, parsePrNumber(rawPrNumber));
+    return;
+  }
+
+  if (eventName === "workflow_run") {
+    await processWorkflowRun(token, repo);
+    return;
+  }
+  if (eventName === "schedule") {
+    await processAll(token, repo);
+    return;
+  }
+  if (eventName === "pull_request") {
+    const skip = pullRequestEventSkipReason(repo);
+    if (skip !== null) {
+      notice(`${skip}; the pull_request token cannot write; the workflow_run pass will link it.`);
+      return;
+    }
+  }
+  throw new Error("PR_NUMBER is required: a positive integer, 'all', or a workflow_run event");
 }
 
 if (import.meta.main) {
