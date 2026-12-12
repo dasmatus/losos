@@ -226,7 +226,17 @@ def boot_until_shell(args, client, attempts=BOOT_ATTEMPTS, timeout=BOOT_TIMEOUT)
         qemu = boot(args, attempt)
         serial = None
         try:
-            until("the link to the box is up", client.link_up, timeout=300)
+            def link_and_alive():
+                code = qemu.poll()
+                if code is not None:
+                    log = (WORK / "qemu.log").read_text()[-2000:]
+                    raise SystemExit(
+                        f"QEMU exited {code} before the link came up"
+                        + (f":\n{log}" if log.strip() else " (qemu.log empty)")
+                    )
+                return client.link_up()
+
+            until("the link to the box is up", link_and_alive, timeout=300)
             serial = Serial()
             serial.wait_shell(timeout=timeout)
             return qemu, serial
