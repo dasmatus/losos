@@ -13,7 +13,7 @@
 #
 # What only an edge can serve is held off with mkForce, so neither the
 # admin pages nor a hand-edited overrides.nix can turn it back on in a way
-# that half-works: the tunnel and the announce (losos.proxy.enable), the
+# that half-works: the tunnel and the announce (losos.edgeGateway.tunnel.enable), the
 # mesh cluster whose server is the edge VPS (losos.cluster.enable, and
 # Longhorn under losos.sharingMyStorage), the local gateway's secondary
 # cluster (losos.sharingLocally), and the llama.cpp RPC server the edge
@@ -39,7 +39,7 @@ let
 in
 {
   config = lib.mkIf on {
-    losos.proxy.enable = lib.mkForce false;
+    losos.edgeGateway.tunnel.enable = lib.mkForce false;
     losos.cluster.enable = lib.mkForce false;
     losos.cluster.shareCompute = lib.mkForce false;
     losos.sharingMyStorage = lib.mkForce false;

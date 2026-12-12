@@ -37,7 +37,7 @@
 #                             from 127.0.0.1 (the tunnel client's local address), so
 #                             allowing loopback would publish the entire admin
 #                             surface to the internet whenever
-#                             losos.proxy.enable is on. A version of this test
+#                             losos.edgeGateway.tunnel.enable is on. A version of this test
 #                             that expects 200 here is testing the bug.
 #   LAN (192.168.1.x)      -> admin routes 200, including paths that exist
 #                             only as client-side routes and are answered by
@@ -133,7 +133,7 @@ pkgs.testers.nixosTest {
       # Behind an edge, so the terminal's two routes take the tunnel's
       # loopback connections (losos.access.throughEdge). modules/proxy.nix
       # is not imported: nothing else here reads the flag.
-      losos.proxy.enable = true;
+      losos.edgeGateway.tunnel.enable = true;
     };
 
     # Same box with the dashboard switched off. losos.admin.ui stays null,

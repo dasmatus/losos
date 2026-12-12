@@ -19,7 +19,7 @@
 //! not cleared for it) is not an error: it is the common case, and the screen
 //! should say "not offered here" rather than show a failure. Both become
 //! [`Outcome::Unavailable`]. So does an appliance with no registrar configured
-//! at all (`losos.proxy.enable = false`).
+//! at all (`losos.edgeGateway.tunnel.enable = false`).
 //!
 //! # What reaches the owner
 //!
@@ -131,7 +131,7 @@ fn eth_signature(raw: &str) -> bool {
 }
 
 /// Where the registrar is and who this appliance is to it. `None` from
-/// [`Config::from_env`] means the box has no master proxy configured.
+/// [`Config::from_env`] means the box has no edge gateway configured.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// `https://register.<domain>`, no trailing slash.

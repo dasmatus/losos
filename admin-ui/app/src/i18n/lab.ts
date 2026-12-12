@@ -204,7 +204,7 @@ export default defineMessages({
   "lab.empty.step4": {
     en: "Pull a cable, power off the gateway or the official edge, and watch the boxes pick a new path.",
     sk: "Vytiahnite kábel, vypnite bránu alebo oficiálny edge a sledujte, ako si zariadenia vyberú novú cestu.",
-    de: "Zieh ein Kabel, schalte das Gateway oder die offizielle Edge aus und sieh zu, wie die Boxen einen neuen Weg wählen.",
+    de: "Zieh ein Kabel, schalte das Edge-Gateway oder die offizielle Edge aus und sieh zu, wie die Boxen einen neuen Weg wählen.",
   },
   "lab.empty.realTitle": { en: "What is real here.", sk: "Čo je tu skutočné.", de: "Was hier echt ist." },
   "lab.empty.realEmulated": {
@@ -252,7 +252,7 @@ export default defineMessages({
     de: "nur ausgehend: Nichts im Internet kann eine Verbindung in dieses LAN öffnen",
   },
   "lab.status.edgesSect": { en: "Edges in reach", sk: "Dostupné edge", de: "Erreichbare Edges" },
-  "lab.status.noEdge": { en: "No edge proxy found", sk: "Nenašiel sa žiadny edge proxy", de: "Kein Edge-Proxy gefunden" },
+  "lab.status.noEdge": { en: "No edge gateway found", sk: "Nenašiel sa žiadny edge gateway", de: "Kein Edge-Gateway gefunden" },
   "lab.status.noEdgeBody": {
     en: "Tried mDNS `_losos-edge._tcp` on this network. Turning sharing on is refused (409 edgeRequired); the box's own apps don't care.",
     sk: "Skúšané mDNS `_losos-edge._tcp` v tejto sieti. Zapnutie zdieľania je odmietnuté (409 edgeRequired); vlastným aplikáciám zariadenia to neprekáža.",
@@ -301,9 +301,9 @@ export default defineMessages({
   "lab.cfg.device": { en: "Device", sk: "Zariadenie", de: "Gerät" },
   "lab.cfg.remove": { en: "Remove {name}", sk: "Odstrániť {name}", de: "{name} entfernen" },
   "lab.cfg.box.proxy": {
-    en: "Master proxy (`losos.proxy.enable`)",
-    sk: "Hlavný proxy (`losos.proxy.enable`)",
-    de: "Master-Proxy (`losos.proxy.enable`)",
+    en: "Edge gateway (`losos.edgeGateway.tunnel.enable`)",
+    sk: "Edge gateway (`losos.edgeGateway.tunnel.enable`)",
+    de: "Edge-Gateway (`losos.edgeGateway.tunnel.enable`)",
   },
   "lab.cfg.box.proxy.help": {
     en: "Tunnel to an edge so the box is reachable from outside without opening a port.",
@@ -316,9 +316,9 @@ export default defineMessages({
     de: "Als Mandant auf der offiziellen Edge eingetragen",
   },
   "lab.cfg.box.tenantOnHub.help": {
-    en: "The hub only routes ids in `losos.edge.tenants`.",
-    sk: "Hub smeruje len identifikátory v `losos.edge.tenants`.",
-    de: "Der Hub leitet nur IDs aus `losos.edge.tenants` weiter.",
+    en: "The hub only routes ids in `losos.edgeGateway.tenants`.",
+    sk: "Hub smeruje len identifikátory v `losos.edgeGateway.tenants`.",
+    de: "Der Hub leitet nur IDs aus `losos.edgeGateway.tenants` weiter.",
   },
   "lab.cfg.box.joinMesh": { en: "Join the mesh", sk: "Pripojiť sa k mesh", de: "Dem Mesh beitreten" },
   "lab.cfg.box.joinMesh.help": {

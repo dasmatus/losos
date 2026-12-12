@@ -204,9 +204,9 @@ let
       losos = {
         hostName = name;
         ai.disable = false;
-        proxy = {
-          enable = true;
-          edgeTunnelEndpoint = "edge:2333";
+        edgeGateway = {
+          tunnel.enable = true;
+          tunnelEndpoint = "edge:2333";
           registrarUrl = "http://edge:8443";
           hostname = "${name}.losos.cfd";
           applianceId = name;
@@ -245,7 +245,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
 
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";
@@ -412,9 +412,9 @@ pkgs.testers.nixosTest {
             enable = true;
             ui = adminUi;
           };
-          proxy = {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = edgeUrl;
             hostname = "mattbox.losos.cfd";
             applianceId = "mattbox";

@@ -109,8 +109,8 @@ let
       # nix/tests/cluster-vm.nix owns that question, and dragging it in here
       # would add two runtimes per box to a test about storage prerequisites.
       losos = {
-        proxy = {
-          enable = true; # asserted by cluster.nix when the mesh is enabled
+        edgeGateway = {
+          tunnel.enable = true; # asserted by cluster.nix when the mesh is enabled
           inherit applianceId;
           tokenFile = proxyTokenFile;
           registrar.package = lososPkgs.losos-registrar;

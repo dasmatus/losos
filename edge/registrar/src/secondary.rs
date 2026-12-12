@@ -6,7 +6,7 @@
 //! * **primary**: the main cluster, edges joined to edges: every local
 //!   gateway with an uplink and the official edges it relays through
 //!   ([`crate::relay`]);
-//! * **secondary**: a secondary cluster, boxes joined to the local gateways
+//! * **secondary**: a secondary cluster, boxes joined to the local edge gateways
 //!   of their LAN;
 //! * **tertiary**: a box talking to an official edge directly, which a box
 //!   does only when no gateway of its own cluster answers.
@@ -67,7 +67,7 @@ const MAC_CONTEXT: &[u8] = b"losos-secondary-v1\n";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClusterFile {
     pub name: String,
-    /// This gateway's name in the cluster (its host name).
+    /// This edge gateway's name in the cluster (its host name).
     pub member: String,
     pub secret: String,
     /// Registrar URLs of the gateways this one was joined through. The
@@ -102,10 +102,10 @@ pub struct SecondaryOpts {
     /// Where the [`ClusterFile`] is. Re-read every pass, so writing or
     /// removing it needs no restart.
     pub file: String,
-    /// This gateway's registrar URL as its peers and boxes reach it
-    /// (`losos.edge.lan.url`).
+    /// This edge gateway's registrar URL as its peers and boxes reach it
+    /// (`losos.edgeGateway.lan.url`).
     pub self_url: String,
-    /// Where this gateway's tunnel listens (`losos.edge.lan.tunnelEndpoint`).
+    /// Where this edge gateway's tunnel listens (`losos.edgeGateway.lan.tunnelEndpoint`).
     pub self_tunnel: String,
     /// How often peers are synced. Well under the heartbeat TTL.
     pub interval: Duration,
@@ -151,13 +151,13 @@ impl SyncMsg {
         if self.cluster != own.name {
             Some("it is for another cluster")
         } else if self.member == own.member {
-            Some("it carries this gateway's own name")
+            Some("it carries this edge gateway's own name")
         } else if !dns_label(&self.member) {
             Some("the member name is not a DNS label")
         } else if !plain_url(&self.url) {
             Some("the sender's URL is not an http(s) URL")
         } else if !fresh(self.at, now) {
-            Some("its clock is more than five minutes from this gateway's")
+            Some("its clock is more than five minutes from this edge gateway's")
         } else if self.boxes.len() > MAX_RELAYED {
             Some("it lists more boxes than a gateway serves")
         } else {
@@ -167,7 +167,7 @@ impl SyncMsg {
 }
 
 /// The tier of one connection. Which one a link is follows from the two
-/// ends: edge to edge is primary, box to a local gateway secondary, box to an
+/// ends: edge to edge is primary, box to a local edge gateway secondary, box to an
 /// official edge (any edge that is not a gateway) tertiary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -181,7 +181,7 @@ pub enum Tier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
-    /// A local gateway: it enrols boxes on its LAN or belongs to a
+    /// A local edge gateway: it enrols boxes on its LAN or belongs to a
     /// secondary cluster. A box's link to it is secondary.
     Gateway,
     /// Any other edge, an official one above all. A box's link to it is
@@ -210,13 +210,13 @@ pub struct Info {
     /// The tier of the box links this edge serves (`role.box_tier()`), given
     /// so a reader need not know the rule.
     pub tier: Option<Tier>,
-    /// The cluster this gateway belongs to; `None` when it is in none.
+    /// The cluster this edge gateway belongs to; `None` when it is in none.
     pub cluster: Option<String>,
-    /// This gateway's name in it.
+    /// This edge gateway's name in it.
     pub member: Option<String>,
     /// The gateways of the cluster that are answering, this one first.
     pub gateways: Vec<GatewayView>,
-    /// Whether this gateway relays to a hub, i.e. holds a primary link into
+    /// Whether this edge gateway relays to a hub, i.e. holds a primary link into
     /// the main cluster.
     pub main: bool,
     /// The official cluster an official edge sits in (`crate::official`).
@@ -312,7 +312,7 @@ struct PeerState {
     seen: HashMap<String, Instant>,
 }
 
-/// The peers of this gateway's cluster, as their messages describe them.
+/// The peers of this edge gateway's cluster, as their messages describe them.
 /// In memory only: a restarted gateway learns them again on the first pass
 /// (the founder from its joiners' first sync, a joiner from its file).
 #[derive(Debug, Default)]
@@ -379,7 +379,7 @@ impl Peers {
     }
 
     /// Every peer URL to sync with: the file's and the learned ones, without
-    /// this gateway's own, sorted and capped.
+    /// this edge gateway's own, sorted and capped.
     #[must_use]
     pub fn urls(&self, file: &ClusterFile, self_url: &str) -> Vec<String> {
         let mut inner = self.lock();
@@ -410,7 +410,7 @@ impl Peers {
             .collect()
     }
 
-    /// Whether this gateway (`member`), which last heard `box_id` at
+    /// Whether this edge gateway (`member`), which last heard `box_id` at
     /// `mine`, is the one that relays it: no peer heard it more recently,
     /// and on a tie the lower name wins.
     #[must_use]

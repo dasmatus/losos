@@ -33,7 +33,7 @@ _:
   losos.sharingLocally = false;
   losos.hostName = "losos";
   losos.gpu.enable = false;
-  losos.proxy.enable = false;
+  losos.edgeGateway.tunnel.enable = false;
   losos.cluster.enable = false;
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";

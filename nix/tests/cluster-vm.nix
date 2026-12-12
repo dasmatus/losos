@@ -82,7 +82,7 @@
 # ── What this test does NOT cover ───────────────────────────────────────────
 #
 #   * modules/edge.nix. The edge here is a hand-rolled services.rke2 server, not
-#     losos.edge.cluster.enable, because that module also brings Traefik, ACME,
+#     losos.edgeGateway.cluster.enable, because that module also brings Traefik, ACME,
 #     the tunnel and the registrar — four failure modes orthogonal to the question
 #     being asked, three of which nix/tests/edge-vm.nix already covers. The cost is
 #     real and worth naming: nothing asserts that edge.nix's server options and
@@ -350,13 +350,13 @@ pkgs.testers.nixosTest {
         ];
 
         losos = {
-          proxy = {
+          edgeGateway = {
             # cluster.nix asserts this at eval time: the mesh join authenticates
             # with the master-proxy token, which nothing on the appliance
             # creates, so flipping the mesh toggle on a proxy-less box must fail
             # the rebuild rather than wedge a unit. Nothing else here consumes
             # it, because modules/proxy.nix is not imported.
-            enable = true;
+            tunnel.enable = true;
             inherit applianceId;
             tokenFile = proxyTokenFile;
             # Also an eval-time requirement, and used only in the ExecStart of a

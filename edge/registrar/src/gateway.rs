@@ -143,7 +143,7 @@ impl Gateway {
                 write_private(path, &pkcs8)?;
                 tracing::info!(
                     target: Action::Passport.target(),
-                    "made this gateway's edge key at {} (public key {public})",
+                    "made this edge gateway's edge key at {} (public key {public})",
                     path.display()
                 );
                 load_key(&pkcs8)?

@@ -58,9 +58,9 @@ keinen eingehenden Port öffnest.
 | Port         | Protokoll | Was                                                    |
 | ------------ | --------- | ------------------------------------------------------ |
 | 80, 443      | HTTP(S)   | Traefik: der öffentliche Name jeder Box                 |
-| 2333 (UDP)   | QUIC      | Der Tunnel, den Boxen anwählen (`losos.edge.tunnelBindPort`) |
+| 2333 (UDP)   | QUIC      | Der Tunnel, den Boxen anwählen (`losos.edgeGateway.tunnelBindPort`) |
 | 2333 (TCP)   | TLS       | Derselbe Tunnel für Boxen in einem Netz, das UDP verwirft |
-| 7883 (UDP)   | QUIC      | Das Relay für Anrufe (`losos.edge.calls.relay.port`)    |
+| 7883 (UDP)   | QUIC      | Das Relay für Anrufe (`losos.edgeGateway.calls.relay.port`)    |
 
 ## Namen \{#names}
 
@@ -68,7 +68,7 @@ keinen eingehenden Port öffnest.
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | Die Box, in ihrem eigenen Netzwerk, über mDNS            |
 | `<name>.<edge domain>`      | Die Box über ihre Edge, für LosOS Cloud und LosOS Git    |
-| `register.dasmat.us`        | Die Steuerebene der Live-LosOS-Edge (freiwillig; Boxen finden eine Edge per mDNS, bis du `losos.proxy.registrarUrl` setzt) |
+| `register.dasmat.us`        | Die Steuerebene des Live-LosOS-Edge-Gateways (optional; Boxen finden ein Edge-Gateway per mDNS, solange du `losos.edgeGateway.registrarUrl` nicht setzt) |
 | `losos-edge.dasmat.us`      | Die Seite „Find my box“ |
 | `proxy.losos.dasmat.us`     | Der Binär-Cache, aus dem sich die Box aktualisiert       |
 | `127.0.0.1:8787`            | Lokaler GHCR-Nix-Cache auf Gerät und Installationsmedium |

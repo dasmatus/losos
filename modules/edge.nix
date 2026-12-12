@@ -10,11 +10,11 @@
 #     Traefik discovers the boxes from (its HTTP provider polls the
 #     registrar's loopback provider listener) and that writes the tunnel's
 #     file from a tenant registry.
-#   * the MESH CONTROL PLANE (`losos.edge.cluster.enable`) — an rke2 server
+#   * the MESH CONTROL PLANE (`losos.edgeGateway.cluster.enable`) — an rke2 server
 #     that appliances join as agents, carrying Longhorn and mesh compute.
 #
 # The two halves are deliberately separable: an edge with
-# `losos.edge.cluster.enable = false` is exactly the proxy-only edge that
+# `losos.edgeGateway.cluster.enable = false` is exactly the proxy-only edge that
 # shipped before the mesh existed, and every mesh unit here is gated so that
 # stays true. Nothing in the proxy path may grow a hard dependency on the
 # cluster path — an apiserver that is down must not take the tunnels with it.
@@ -56,7 +56,7 @@
 }:
 
 let
-  cfg = config.losos.edge;
+  cfg = config.losos.edgeGateway;
   enabled = cfg.enable;
   registrar = cfg.registrar.package;
 
@@ -374,7 +374,7 @@ let
   );
 
   # ── Federation (handbook/docs/in-depth/edge-federation.md) ───────────────
-  # Where TOFU-enrolled boxes are kept (losos.edge.lan.openEnrolment): a
+  # Where TOFU-enrolled boxes are kept (losos.edgeGateway.lan.openEnrolment): a
   # second whitelist-shaped file plus one token file per box, under the
   # registrar's StateDirectory so it survives a restart like the registry.
   enrolDir = "/var/lib/losos-registrar/enrolled";
@@ -434,7 +434,7 @@ let
     ]) cfg.official.peers
     ++ [
       "--bans-file"
-      cfg.bansFile
+      cfg.registrar.bansFile
     ];
 
   # RBAC for the registrar's stale-node cleanup, shipped as an rke2
@@ -799,7 +799,7 @@ let
 
   # Mesh half of `serve`. Every one of these is optional in the registrar's
   # parser, and without --mesh-agent-token-file the join route answers 503 —
-  # which is what makes a proxy-only edge (losos.edge.cluster.enable = false)
+  # which is what makes a proxy-only edge (losos.edgeGateway.cluster.enable = false)
   # keep working with no other change.
   meshServeArgs = lib.optionals meshEnabled [
     "--mesh-agent-token-file"
@@ -837,7 +837,7 @@ let
 
   # The hardware the edge sells, read by both the registrar and the gate.
   # The Stripe gate runs only for an edge that takes cards; a coins-only
-  # edge (losos.edge.market.cards.enable = false) has no Stripe account.
+  # edge (losos.edgeGateway.market.cards.enable = false) has no Stripe account.
   gateOn = cfg.market.enable && cfg.market.cards.enable;
   hardwareOn = cfg.market.enable && cfg.market.hardware.enable;
   hardwareCatalogue = pkgs.writeText "losos-hardware.json" (
@@ -897,7 +897,7 @@ let
     ++ xmrServeArgs
     ++ zecServeArgs;
 
-  # Bitcoin (losos.edge.market.bitcoin): the edge's own node, on loopback,
+  # Bitcoin (losos.edgeGateway.market.bitcoin): the edge's own node, on loopback,
   # signed in with the cookie it writes into its chain's directory. The
   # registrar runs as root and reads the cookie on every call, because the
   # node writes a new one each time it starts.
@@ -914,7 +914,7 @@ let
     btcCookie
   ];
 
-  # Monero (losos.edge.market.monero): the edge's own pruned node and a
+  # Monero (losos.edgeGateway.market.monero): the edge's own pruned node and a
   # wallet service beside it, both on loopback. The wallet service holds the
   # sellers' view-only wallets and signs in with a `user:password` it writes
   # on its first start; the registrar runs as root and reads the same file.
@@ -933,7 +933,7 @@ let
     "http://127.0.0.1:${toString xmrDaemonPort}"
   ];
 
-  # Zcash (losos.edge.market.zcash): no node on the edge. The registrar asks
+  # Zcash (losos.edgeGateway.market.zcash): no node on the edge. The registrar asks
   # the public lightwalletd servers for compact blocks and decrypts them
   # itself, so the sellers' viewing keys stay here.
   zecOn = usdcOn && cfg.market.zcash.enable;
@@ -955,7 +955,7 @@ let
     ]
   );
 
-  # USDC (losos.edge.market.usdc). The RPC URL is a systemd credential of
+  # USDC (losos.edgeGateway.market.usdc). The RPC URL is a systemd credential of
   # the registrar, not a flag: a flag would put the provider key in the
   # unit's command line.
   usdcOn = cfg.market.enable && cfg.market.usdc.enable;
@@ -1018,14 +1018,14 @@ let
       "--onramp-binance-token-file"
       "${credDir}/binance-connect-token"
     ];
-  # Buying USDC with euros at Binance (losos.edge.market.usdc.binance,
+  # Buying USDC with euros at Binance (losos.edgeGateway.market.usdc.binance,
   # edge/registrar/src/onramp.rs). The partner key and token are credentials
   # like the RPC URLs; the client id, API origin and Binance's webhook key
   # are public.
   binance = cfg.market.usdc.binance;
   binanceOn = usdcOn && binance.enable;
 
-  # Machines (losos.edge.vms, modules/edge-vms.nix): the shape of a replica,
+  # Machines (losos.edgeGateway.vms, modules/edge-vms.nix): the shape of a replica,
   # where its disk is claimed from, and the origin CDI's importer fetches an
   # uploaded image back from, which is this registrar's public name.
   vmServeArgs = lib.optionals cfg.vms.enable (
@@ -1052,7 +1052,7 @@ let
     ]
   );
 
-  # The DNS half of `serve` (losos.edge.dns.*). Without --dns-zone every
+  # The DNS half of `serve` (losos.edgeGateway.dns.*). Without --dns-zone every
   # /domains/* route answers 503 and no zone file is written.
   dnsCfg = cfg.dns;
   dnsZoneFile = "/var/lib/losos-dns/${dnsCfg.zone}.zone";
@@ -1095,7 +1095,7 @@ let
   # both in the registrar's StateDirectory, the key made on its first start.
   relayRoutes = dnsCfg.enable && dnsCfg.relayRoutes.enable;
 
-  # Encrypted Client Hello (losos.edge.dns.ech, edge/registrar/src/ech.rs):
+  # Encrypted Client Hello (losos.edgeGateway.dns.ech, edge/registrar/src/ech.rs):
   # one key, made on the first start by losos-ech-key below, published in
   # the zone's HTTPS records by the registrar and decrypted with by Traefik.
   # The directory is setgid traefik, so the file the registrar (root) writes
@@ -1175,7 +1175,7 @@ let
     ++ tangArgs
   );
 
-  # Call media for this edge's boxes (losos.edge.calls.relay,
+  # Call media for this edge's boxes (losos.edgeGateway.calls.relay,
   # edge/registrar/src/calls_relay.rs). The QUIC port is dual-stack like
   # the tunnel's; media ports bind per address.
   relayCfg = cfg.calls.relay;
@@ -1206,7 +1206,7 @@ let
     "/var/lib/losos-registrar/ci"
   ];
 
-  # The boxes' Tang keys (losos.edge.tang, edge/registrar/src/tang.rs): a
+  # The boxes' Tang keys (losos.edgeGateway.tang, edge/registrar/src/tang.rs): a
   # key pair per box in the registrar's StateDirectory, answered by Tang's
   # own tangd, one run per request.
   tangArgs = lib.optionals cfg.tang.enable [
@@ -1218,7 +1218,7 @@ let
     "${pkgs.tang}/libexec/tangd-keygen"
   ];
 
-  # Models split across boxes (losos.edge.inference,
+  # Models split across boxes (losos.edgeGateway.inference,
   # modules/edge-inference.nix): the catalogue, the loopback ports the
   # lending boxes' RPC tunnels are bound on, and where the registrar writes
   # each head's environment and finds its socket.
@@ -1242,7 +1242,7 @@ let
           "http://127.0.0.1:${toString cfg.skypilot.port}"
         ];
 
-  # The page boxes are managed from (losos.edge.manage, server/manage.rs in
+  # The page boxes are managed from (losos.edgeGateway.manage, server/manage.rs in
   # the registrar). The key is made by the registrar on its first start.
   manageArgs = lib.optionals cfg.manage.enable (
     [
@@ -1273,7 +1273,7 @@ let
     "${config.systemd.package}/bin/systemd-run"
   ];
 
-  # The open gateway's passport (losos.edge.passport.enable,
+  # The open gateway's passport (losos.edgeGateway.passport.enable,
   # modules/edge-passport.nix): the edge key the registrar makes on its
   # first start, the owner's settings it accepts and the copy measured at
   # boot, and the TPM objects losos-gateway-tpm made.
@@ -1302,8 +1302,8 @@ in
     # registrar package here (gated on `enabled`, which is always true for the
     # edge system) keeps edge.nix self-contained — mirrors defaults.nix wiring
     # losos.backend.package on the appliance.
-    losos.edge.registrar.package = self.packages.x86_64-linux.losos-registrar;
-    losos.edge.manage.ui = lib.mkIf cfg.manage.enable (
+    losos.edgeGateway.registrar.package = self.packages.x86_64-linux.losos-registrar;
+    losos.edgeGateway.manage.ui = lib.mkIf cfg.manage.enable (
       lib.mkDefault self.packages.x86_64-linux.losos-admin-ui
     );
 
@@ -1312,19 +1312,19 @@ in
         # A lending box's second tunnel service is `<id>:llm`
         # (edge/registrar/src/config.rs); a colon in an id could take it.
         assertion = lib.all (id: !lib.hasInfix ":" id) (lib.attrNames cfg.tenants);
-        message = "losos.edge.tenants: an appliance id may not contain a colon.";
+        message = "losos.edgeGateway.tenants: an appliance id may not contain a colon.";
       }
       {
         # The offline page's middleware and service (edge/registrar's
         # config.rs, OFFLINE_MIDDLEWARE) sit beside the tenants' own.
         assertion = !(cfg.tenants ? losos_offline);
-        message = "losos.edge.tenants: `losos_offline` is the name of the edge's offline page.";
+        message = "losos.edgeGateway.tenants: `losos_offline` is the name of the edge's offline page.";
       }
       {
         assertion = dnsCfg.enable -> (dnsCfg.ipv4 != [ ] || dnsCfg.ipv6 != [ ]);
         message = ''
-          losos.edge.dns.enable requires losos.edge.dns.ipv4 and/or
-          losos.edge.dns.ipv6: the edge's public addresses, which every name
+          losos.edgeGateway.dns.enable requires losos.edgeGateway.dns.ipv4 and/or
+          losos.edgeGateway.dns.ipv6: the edge's public addresses, which every name
           in the zone resolves to.
         '';
       }
@@ -1334,22 +1334,22 @@ in
         # are signed and hide which box a browser asks for.
         assertion = dnsCfg.enable -> (dnsCfg.dnssec.enable && dnsCfg.ech.enable);
         message = ''
-          losos.edge.dns.enable requires losos.edge.dns.dnssec.enable and
-          losos.edge.dns.ech.enable: an official edge's zone is signed and
+          losos.edgeGateway.dns.enable requires losos.edgeGateway.dns.dnssec.enable and
+          losos.edgeGateway.dns.ech.enable: an official edge's zone is signed and
           carries its Encrypted Client Hello key.
         '';
       }
       {
         assertion = dnsCfg.relayRoutes.enable -> dnsCfg.enable;
         message = ''
-          losos.edge.dns.relayRoutes.enable requires losos.edge.dns.enable:
+          losos.edgeGateway.dns.relayRoutes.enable requires losos.edgeGateway.dns.enable:
           only an edge that routes custom domains keeps the route table.
         '';
       }
       {
         assertion = dnsCfg.enable -> cfg.passport.enable;
         message = ''
-          losos.edge.dns.enable requires losos.edge.passport.enable: only an
+          losos.edgeGateway.dns.enable requires losos.edgeGateway.passport.enable: only an
           open gateway that boxes can check hands out names, and the domain
           routes answer 503 until its owner has claimed it.
         '';
@@ -1357,7 +1357,7 @@ in
       {
         assertion = gateOn -> cfg.market.returnUrl != "";
         message = ''
-          losos.edge.market.cards.enable requires losos.edge.market.returnUrl:
+          losos.edgeGateway.market.cards.enable requires losos.edgeGateway.market.returnUrl:
           the page Stripe sends buyers and sellers back to after Checkout and
           onboarding.
         '';
@@ -1365,33 +1365,33 @@ in
       {
         assertion = (cfg.market.enable && !cfg.market.cards.enable) -> cfg.market.usdc.enable;
         message = ''
-          losos.edge.market.cards.enable = false needs losos.edge.market.usdc.enable:
+          losos.edgeGateway.market.cards.enable = false needs losos.edgeGateway.market.usdc.enable:
           without cards the market takes coins, and USDC is the checkout they ride on.
         '';
       }
       {
         assertion = hardwareOn -> cfg.market.cards.enable;
-        message = "losos.edge.market.hardware.enable needs losos.edge.market.cards.enable: hardware is paid by card.";
+        message = "losos.edgeGateway.market.hardware.enable needs losos.edgeGateway.market.cards.enable: hardware is paid by card.";
       }
       {
         assertion = cfg.market.usdc.enable -> cfg.market.enable;
-        message = "losos.edge.market.usdc.enable requires losos.edge.market.enable.";
+        message = "losos.edgeGateway.market.usdc.enable requires losos.edgeGateway.market.enable.";
       }
       {
         assertion = cfg.market.usdc.enable -> cfg.market.currency == "usd";
         message = ''
-          losos.edge.market.usdc.enable requires losos.edge.market.currency = "usd":
+          losos.edgeGateway.market.usdc.enable requires losos.edgeGateway.market.currency = "usd":
           a price in cents is that many USDC cents.
         '';
       }
       {
         assertion = cfg.market.usdc.enable -> usdcNetworks != { };
-        message = "losos.edge.market.usdc.enable needs at least one network in losos.edge.market.usdc.networks.";
+        message = "losos.edgeGateway.market.usdc.enable needs at least one network in losos.edgeGateway.market.usdc.networks.";
       }
       {
         assertion = lib.all (name: lib.elem name usdcKnown) (lib.attrNames usdcNetworks);
         message = ''
-          losos.edge.market.usdc.networks takes ${lib.concatStringsSep ", " usdcKnown}; got
+          losos.edgeGateway.market.usdc.networks takes ${lib.concatStringsSep ", " usdcKnown}; got
           ${lib.concatStringsSep ", " (lib.attrNames usdcNetworks)}.
         '';
       }
@@ -1404,7 +1404,7 @@ in
           in
           lib.length modes <= 1;
         message = ''
-          losos.edge.market.usdc.networks mixes test and live networks; one edge
+          losos.edgeGateway.market.usdc.networks mixes test and live networks; one edge
           settles in the mode of its Stripe key.
         '';
       }
@@ -1425,7 +1425,7 @@ in
           ) usdcNetworks
         );
         message = ''
-          losos.edge.market.usdc.networks: an EVM network needs `pay` and an
+          losos.edgeGateway.market.usdc.networks: an EVM network needs `pay` and an
           `0x` treasury that differ; a Solana network needs a base58 treasury
           and, for its escrow, a base58 `pay` that differs from it. Only
           `solana-devnet` takes `genesisHash`.
@@ -1434,7 +1434,7 @@ in
       {
         assertion = binance.enable -> usdcOn && usdcNetworks ? base;
         message = ''
-          losos.edge.market.usdc.binance.enable needs losos.edge.market.usdc
+          losos.edgeGateway.market.usdc.binance.enable needs losos.edgeGateway.market.usdc
           with the live `base` network: Binance sends the USDC on Base.
         '';
       }
@@ -1443,7 +1443,7 @@ in
           binance.enable
           -> binance.apiUrl != null && binance.clientId != null && binance.webhookPublicKeyFile != null;
         message = ''
-          losos.edge.market.usdc.binance.enable needs apiUrl, clientId and
+          losos.edgeGateway.market.usdc.binance.enable needs apiUrl, clientId and
           webhookPublicKeyFile, the details Binance gives with the partner
           account.
         '';
@@ -1451,35 +1451,35 @@ in
       {
         assertion = cfg.market.zcash.enable -> cfg.market.usdc.enable;
         message = ''
-          losos.edge.market.zcash.enable requires losos.edge.market.usdc.enable:
+          losos.edgeGateway.market.zcash.enable requires losos.edgeGateway.market.usdc.enable:
           Zcash is offered beside USDC, priced in the same dollars.
         '';
       }
       {
         assertion = cfg.market.zcash.enable -> builtins.length cfg.market.zcash.servers >= 2;
         message = ''
-          losos.edge.market.zcash.servers needs at least two servers, of
+          losos.edgeGateway.market.zcash.servers needs at least two servers, of
           different operators: a payment counts only when two agree.
         '';
       }
       {
         assertion = cfg.market.monero.enable -> cfg.market.usdc.enable;
         message = ''
-          losos.edge.market.monero.enable requires losos.edge.market.usdc.enable:
+          losos.edgeGateway.market.monero.enable requires losos.edgeGateway.market.usdc.enable:
           Monero is offered beside USDC, priced in the same dollars.
         '';
       }
       {
         assertion = cfg.market.bitcoin.enable -> cfg.market.usdc.enable;
         message = ''
-          losos.edge.market.bitcoin.enable requires losos.edge.market.usdc.enable:
+          losos.edgeGateway.market.bitcoin.enable requires losos.edgeGateway.market.usdc.enable:
           Bitcoin is offered beside USDC, priced in the same dollars.
         '';
       }
       {
         assertion = cfg.market.enable -> meshEnabled;
         message = ''
-          losos.edge.market.enable requires losos.edge.cluster.enable so paid
+          losos.edgeGateway.market.enable requires losos.edgeGateway.cluster.enable so paid
           storage orders can be fulfilled by the mesh.
         '';
       }
@@ -1487,8 +1487,8 @@ in
         assertion =
           (cfg.market.enable && cfg.market.storageClass == "longhorn") -> cfg.cluster.longhornChart != null;
         message = ''
-          losos.edge.market.storageClass is "longhorn" but
-          losos.edge.cluster.longhornChart is null: no Longhorn means no such
+          losos.edgeGateway.market.storageClass is "longhorn" but
+          losos.edgeGateway.cluster.longhornChart is null: no Longhorn means no such
           storage class, so every paid storage order would wait for a volume
           that never comes and be refunded. Keep the default chart, or name a
           storage class this cluster has.
@@ -1496,12 +1496,12 @@ in
       }
       {
         assertion = cfg.acmeEmail != null;
-        message = "losos.edge.enable requires losos.edge.acmeEmail (Let's Encrypt account email).";
+        message = "losos.edgeGateway.enable requires losos.edgeGateway.acmeEmail (Let's Encrypt account email).";
       }
       {
         assertion = cfg.lan.openEnrolment -> cfg.lan.advertise;
         message = ''
-          losos.edge.lan.openEnrolment requires losos.edge.lan.advertise: open
+          losos.edgeGateway.lan.openEnrolment requires losos.edgeGateway.lan.advertise: open
           enrolment accepts any box that can reach the registrar with the
           token it brought, which is a LAN posture. On an edge the internet
           reaches it would let anyone publish a hostname through it.
@@ -1510,22 +1510,22 @@ in
       {
         assertion = cfg.secondary.enable -> cfg.lan.advertise;
         message = ''
-          losos.edge.secondary.enable requires losos.edge.lan.advertise: boxes
+          losos.edgeGateway.secondary.enable requires losos.edgeGateway.lan.advertise: boxes
           find the gateways of a secondary cluster by their adverts.
         '';
       }
       {
         assertion = lib.length cfg.official.peers <= 64;
-        message = "losos.edge.official.peers lists more than 64 edges.";
+        message = "losos.edgeGateway.official.peers lists more than 64 edges.";
       }
       {
         assertion =
           cfg.uplink.enable
           -> (cfg.uplink.configFile != null || (cfg.uplink.registrarUrl != "" && cfg.uplink.id != ""));
         message = ''
-          losos.edge.uplink.enable needs the hub: either
-          losos.edge.uplink.configFile (a runtime JSON the owner fills in) or
-          both losos.edge.uplink.registrarUrl and losos.edge.uplink.id.
+          losos.edgeGateway.uplink.enable needs the hub: either
+          losos.edgeGateway.uplink.configFile (a runtime JSON the owner fills in) or
+          both losos.edgeGateway.uplink.registrarUrl and losos.edgeGateway.uplink.id.
         '';
       }
       {
@@ -1535,7 +1535,7 @@ in
             cfg.uplink.id == "" || builtins.match "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" cfg.uplink.id != null
           );
         message = ''
-          losos.edge.uplink.id must be a DNS label (lowercase letters, digits
+          losos.edgeGateway.uplink.id must be a DNS label (lowercase letters, digits
           and hyphens): it is this edge's tenant id on the hub and the prefix
           of every relayed service name.
         '';
@@ -1543,7 +1543,7 @@ in
       {
         assertion = meshEnabled -> cfg.cluster.advertiseAddr != "";
         message = ''
-          losos.edge.cluster.enable requires losos.edge.cluster.advertiseAddr.
+          losos.edgeGateway.cluster.enable requires losos.edgeGateway.cluster.advertiseAddr.
           It is what appliances are told to dial and what goes into the
           server's TLS SAN list; a control plane behind NAT that advertises a
           private address is unjoinable, and it fails at the agent, on a box
@@ -1560,7 +1560,7 @@ in
       {
         assertion = meshEnabled -> cfg.cluster.apiPort == 6443;
         message = ''
-          losos.edge.cluster.apiPort must stay 6443: rke2 has no flag to move
+          losos.edgeGateway.cluster.apiPort must stay 6443: rke2 has no flag to move
           the apiserver, so any other value only mis-programs the firewall and
           the registrar's --kube-api.
         '';
@@ -1568,7 +1568,7 @@ in
       {
         assertion = meshEnabled -> cfg.cluster.supervisorPort == 9345;
         message = ''
-          losos.edge.cluster.supervisorPort must stay 9345: rke2 has no flag to
+          losos.edgeGateway.cluster.supervisorPort must stay 9345: rke2 has no flag to
           move the supervisor, so any other value only mis-programs the
           firewall and the serverAddr handed to joining appliances.
         '';
@@ -1695,7 +1695,7 @@ in
       };
     };
 
-    # ── bitcoind (Bitcoin orders, losos.edge.market.bitcoin) ─────────────
+    # ── bitcoind (Bitcoin orders, losos.edgeGateway.market.bitcoin) ─────────────
     # A pruned node on loopback only. The wallet it holds is watch-only and
     # made by the registrar on first use; nothing on this machine can spend.
     services.bitcoind.losos = lib.mkIf btcOn {
@@ -1715,7 +1715,7 @@ in
       ];
     };
 
-    # ── monerod + wallet service (Monero orders, losos.edge.market.monero) ─
+    # ── monerod + wallet service (Monero orders, losos.edgeGateway.market.monero) ─
     # A pruned node with restricted RPC on loopback. The registrar asks it
     # which network it follows; the wallet service syncs through it.
     services.monero = lib.mkIf xmrOn {
@@ -1945,7 +1945,7 @@ in
       };
     };
 
-    # ── The uplink: this edge as a spoke (losos.edge.uplink) ─────────────
+    # ── The uplink: this edge as a spoke (losos.edgeGateway.uplink) ─────────────
     # The tunnel client, the one a box runs, on the file the registrar's
     # uplink loop keeps at /etc/losos-tunnel/uplink.json: one service per box
     # the hub accepted, each pointed at that box's local port here, so a
@@ -2101,7 +2101,7 @@ in
     # ── On the LAN: let appliances find this edge ────────────────────────
     # DNS-SD over systemd-resolved's mDNS (modules/mdns.nix), which also
     # gives the edge its `.local` name — the one the default
-    # losos.edge.lan.url points at. The service carries the registrar API
+    # losos.edgeGateway.lan.url points at. The service carries the registrar API
     # port and a `url=` record; the appliance side (backend/src/edge.rs)
     # prefers the record and falls back to the resolved address and port,
     # then probes /health before believing either. `tunnel=` is where a box
@@ -2123,7 +2123,7 @@ in
         } txtvers=1
       '';
     };
-    losos.edge.registrarApiBind = lib.mkIf cfg.lan.advertise (lib.mkDefault "::");
+    losos.edgeGateway.registrarApiBind = lib.mkIf cfg.lan.advertise (lib.mkDefault "::");
 
     # ── Firewall: public web (TCP and QUIC) + the tunnel's port, UDP and TCP ─
     # The registrar API is loopback-only in production (Traefik fronts it at

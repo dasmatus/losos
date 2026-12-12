@@ -54,7 +54,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
 
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";
@@ -95,9 +95,9 @@ pkgs.testers.nixosTest {
 
         losos = {
           hostName = "box";
-          proxy = {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = "http://edge:8443";
             hostname = "box.losos.cfd";
             applianceId = "box";

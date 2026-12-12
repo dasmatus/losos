@@ -1,5 +1,5 @@
 # Traefik with Encrypted Client Hello, for an official edge
-# (losos.edge.dns.ech). No released Traefik decrypts ECH yet; this is the head
+# (losos.edgeGateway.dns.ech). No released Traefik decrypts ECH yet; this is the head
 # of traefik/traefik#13758, which adds the TLS options `echKeys` and
 # `echDecryptOnlyKeys` (RFC 9934 PEM files) on TCP and HTTP/3 and
 # `traefik ech generate`. Built the way nixpkgs builds Traefik — its

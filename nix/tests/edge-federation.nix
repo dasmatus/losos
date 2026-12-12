@@ -5,7 +5,7 @@
 #               with closed enrolment and two tenant rows, the spoke (`acme`,
 #               with relayZone acme.losos.cfd) and the box itself (`mattbox`,
 #               the direct row it falls back to). No LAN advert.
-#   * `spoke` — the gateway: `losos.edge.gateway.enable`, i.e. LAN advert, open
+#   * `spoke` — the gateway: `losos.edgeGateway.appliance.enable`, i.e. LAN advert, open
 #               enrolment, the uplink read from /var/lib/losos-edge/uplink.json
 #               that the manage page writes, and no shell: no login prompt,
 #               no SSH, the manage page's address and key on tty1.
@@ -61,7 +61,7 @@ let
   };
   selfShim = {
     _module.args.self = {
-      # The gateway preset turns on losos.edge.manage, whose page is the
+      # The gateway preset turns on losos.edgeGateway.manage, whose page is the
       # admin UI's manage/ build.
       packages.x86_64-linux = {
         inherit (lososPkgs) losos-registrar losos-admin-ui;
@@ -84,7 +84,7 @@ pkgs.testers.nixosTest {
           selfShim
         ];
         networking.hostName = "hub";
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           # The test framework resolves node names to IPv6 (2001:db8::/64);
@@ -137,8 +137,8 @@ pkgs.testers.nixosTest {
         # preset's mkDefault 3), so the image's quiet console is restored
         # here or the kernel's chatter lands across the banner.
         boot.consoleLogLevel = lib.mkForce 3;
-        losos.edge = {
-          gateway.enable = true;
+        losos.edgeGateway = {
+          appliance.enable = true;
           registrarApiPort = 8443;
           tunnelPortRange = "50000-50010";
           reconcileInterval = "2s";
@@ -162,12 +162,12 @@ pkgs.testers.nixosTest {
         ];
         networking.hostName = "mattbox";
         losos.backend.package = lososPkgs.losos-ctl;
-        losos.proxy = {
-          enable = true;
+        losos.edgeGateway = {
+          tunnel.enable = true;
           # The official edge, as a real box has it configured: dialled by
           # node name over the test's IPv6, which both hub listeners bind.
           registrarUrl = "http://hub:8443";
-          edgeTunnelEndpoint = "hub:2333";
+          tunnelEndpoint = "hub:2333";
           hostname = "mattbox.acme.losos.cfd";
           applianceId = "mattbox";
           tokenFile = proxyToken;

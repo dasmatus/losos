@@ -6,7 +6,7 @@
 #   * `net` runs a private Tor network (three directory authorities and two
 #     relays, each its own tor process on its own ports, as chutney does) and
 #     an I2P floodfill router on network id 77, nothing like the real ones;
-#   * `edge` is an edge with losos.edge.hidden.{tor,i2p}.enable;
+#   * `edge` is an edge with losos.edgeGateway.hidden.{tor,i2p}.enable;
 #   * `box` is a box behind it with losos.hidden.{tor,i2p}.enable, the real
 #     lososd, nginx, LosOS Login, LosOS Git and the admin UI;
 #   * `client` is a visitor with a Tor client, an I2P router and a browser.
@@ -286,7 +286,7 @@ pkgs.testers.runNixOSTest (
           _module.args.self = {
             packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
           };
-          losos.edge = {
+          losos.edgeGateway = {
             enable = true;
             acmeEmail = "test@losos.cfd";
             registrarApiBind = "::";
@@ -338,9 +338,9 @@ pkgs.testers.runNixOSTest (
             git.enable = true;
             hidden.tor.enable = true;
             hidden.i2p.enable = true;
-            proxy = {
-              enable = true;
-              edgeTunnelEndpoint = "edge:2333";
+            edgeGateway = {
+              tunnel.enable = true;
+              tunnelEndpoint = "edge:2333";
               registrarUrl = "http://edge:8443";
               hostname = "mattbox.losos.cfd";
               applianceId = "mattbox";

@@ -1,7 +1,7 @@
-# The edge as a way out to the internet (losos.edge.exit.enable,
+# The edge as a way out to the internet (losos.edgeGateway.exit.enable,
 # handbook/docs/in-depth/edge-exit.md).
 #
-# A tenant marked `exit` (losos.edge.tenants.<id>.exit) enrols a WireGuard
+# A tenant marked `exit` (losos.edgeGateway.tenants.<id>.exit) enrols a WireGuard
 # key with the registrar's `POST /exit` and gets one address on the
 # `losos-exit` interface. What it sends there leaves from the edge's public
 # address through NAT, the way a VPN's traffic does. LosOS Desktop's network
@@ -28,9 +28,9 @@
 }:
 
 let
-  cfg = config.losos.edge.exit;
-  on = config.losos.edge.enable && cfg.enable;
-  registrar = config.losos.edge.registrar.package;
+  cfg = config.losos.edgeGateway.exit;
+  on = config.losos.edgeGateway.enable && cfg.enable;
+  registrar = config.losos.edgeGateway.registrar.package;
 
   dir = "/var/lib/losos-exit";
   keyDir = "/var/lib/losos-exit-key";

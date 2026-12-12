@@ -42,7 +42,7 @@ edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
 
 Edge vypína jedna voľba: `losos.edgeless`. Predvolene je vypnutá. Keď je
 zapnutá, drží vypnuté všetko, čo vie obslúžiť iba edge, nech ostatné
-nastavenia hovoria čokoľvek: `losos.proxy.enable`, `losos.cluster.enable`,
+nastavenia hovoria čokoľvek: `losos.edgeGateway.tunnel.enable`, `losos.cluster.enable`,
 `losos.cluster.shareCompute`, `losos.sharingMyStorage`,
 `losos.sharingLocally` a `losos.inference.lend.enable`. Konfigurácia, ktorá
 pečatí disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri

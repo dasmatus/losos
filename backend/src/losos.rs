@@ -128,13 +128,13 @@ pub trait Losos {
     fn escrow_keys(&mut self) -> anyhow::Result<Option<crate::escrow_key::Keys>>;
 
     /// The edge this box trades through and its id there, or `None` with no
-    /// master proxy configured.
+    /// edge gateway configured.
     fn market_config(&mut self) -> Option<crate::market::Config> {
         crate::market::Config::from_env()
     }
 
-    // ── Finding an edge proxy ───────────────────────────────────────────
-    /// What the last scan for an edge proxy found (`crate::edge`). The real
+    // ── Finding an edge gateway ───────────────────────────────────────────
+    /// What the last scan for an edge gateway found (`crate::edge`). The real
     /// daemon answers from its scanner's cache; the fake answers what a test
     /// put there. Never an error for "nothing found": that is a status.
     fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus>;
@@ -570,7 +570,7 @@ pub fn sharing_tick<L: Losos>(
 }
 
 /// [`sharing_tick`] for `losos.sharingLocally`, the `kindashared` side:
-/// pause when no local gateway has answered for `pause_after` seconds, share
+/// pause when no local edge gateway has answered for `pause_after` seconds, share
 /// again once one is back. `clock` observes [`crate::edge::EdgeStatus::
 /// local_gateway`], not plain reachability: an official edge answering does
 /// not keep this kind of sharing on.
@@ -614,7 +614,7 @@ pub fn local_sharing_tick<L: Losos>(
             set_local_sharing(
                 l,
                 false,
-                "Pause local sharing: no local gateway answers",
+                "Pause local sharing: no local edge gateway answers",
                 |s| {
                     s.local_sharing_paused_at = Some(now);
                 },
@@ -624,7 +624,7 @@ pub fn local_sharing_tick<L: Losos>(
             set_local_sharing(
                 l,
                 true,
-                "Resume local sharing: a local gateway answers again",
+                "Resume local sharing: a local edge gateway answers again",
                 |s| {
                     s.local_sharing_paused_at = None;
                     s.local_sharing_edge_seen = true;
@@ -636,7 +636,7 @@ pub fn local_sharing_tick<L: Losos>(
 }
 
 /// Write `losos.sharingLocally` and rebuild: the box's own pause and resume
-/// of sharing with its local gateways. Unlike [`set_sharing`] it leaves
+/// of sharing with its local edge gateways. Unlike [`set_sharing`] it leaves
 /// `mode`, which is about the mesh, alone.
 fn set_local_sharing<L: Losos>(
     l: &mut L,
@@ -750,7 +750,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     crate::edge::check_edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::check_gate(&now, &want, &edge)?;
-    // Sharing as `kindashared` needs more than any edge: a local gateway.
+    // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::check_local_gate(&now, &want, &edge)?;
     crate::edge::check_mesh(nix_code)?;
     let body = crate::overrides::drop_retired(nix_code);
@@ -765,7 +765,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         l.save_state(&s)?;
     }
     if now.sharing_locally != want.sharing_locally {
-        // The same for sharing with the local gateways: the gate above just
+        // The same for sharing with the local edge gateways: the gate above just
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
         s.local_sharing_paused_at = None;
@@ -1761,12 +1761,12 @@ pub fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // Sharing the box turned off itself while no edge answered, and turns
     // back on once one does (`sharing_tick`).
     out["sharingPausedAt"] = json!(state.sharing_paused_at);
-    // The same for sharing with the local gateways (`local_sharing_tick`).
+    // The same for sharing with the local edge gateways (`local_sharing_tick`).
     out["localSharingPausedAt"] = json!(state.local_sharing_paused_at);
     // Whether the edge can read what passes through it.
     out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
     // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
-    // so instead of "no edge proxy found".
+    // so instead of "no edge gateway found".
     out["edgeless"] = json!(l.edgeless());
     // Searching / found / none, plus when the last browse finished. The
     // UI draws the animated look from this, never from a baked-in host.
@@ -2788,7 +2788,7 @@ mod tests {
     #[test]
     fn settings_reflects_an_applied_body() {
         let mut f = FakeLosos::new();
-        let code = "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n  losos.proxy.enable = true;\n}\n";
+        let code = "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n  losos.edgeGateway.tunnel.enable = true;\n}\n";
         cmd_apply(&mut f, code).unwrap();
         let out = cmd_settings(&mut f).unwrap();
         assert_eq!(out["hostName"], "box2");
@@ -3541,7 +3541,7 @@ mod tests {
         assert_eq!(fake.state, State::default(), "nothing was saved");
     }
 
-    // ── Sharing with the local gateways (kindashared) ───────────────────
+    // ── Sharing with the local edge gateways (kindashared) ───────────────────
 
     fn locally_body(fake: &FakeLosos, on: bool) -> String {
         crate::overrides::inject_bool("sharingLocally", on, &fake.config).join("\n")
@@ -3554,7 +3554,7 @@ mod tests {
     #[test]
     fn sharing_locally_is_refused_through_an_official_edge_alone() {
         // The default fake's edge is official and tertiary: any edge, but
-        // not a local gateway.
+        // not a local edge gateway.
         let mut fake = FakeLosos::new();
         let before = fake.config.clone();
         let body = locally_body(&fake, true);
@@ -3708,7 +3708,10 @@ mod tests {
             err.downcast_ref::<crate::edge::MeshNotReady>(),
             Some(&crate::edge::MeshNotReady::ProxyOff)
         );
-        let proxied = join.replace("losos.proxy.enable = false;", "losos.proxy.enable = true;");
+        let proxied = join.replace(
+            "losos.edgeGateway.tunnel.enable = false;",
+            "losos.edgeGateway.tunnel.enable = true;",
+        );
         let err = cmd_apply(&mut fake, &proxied).unwrap_err();
         assert_eq!(
             err.downcast_ref::<crate::edge::MeshNotReady>(),
@@ -3866,7 +3869,7 @@ mod tests {
 
     #[test]
     fn only_a_lan_edge_in_use_can_be_let_manage_the_box() {
-        // The fake's edge passed the gateway checks, and a checked gateway
+        // The fake's edge passed the edge gateway checks, and a checked edge gateway
         // manages the boxes its owner lets it like any other LAN edge.
         let mut fake = FakeLosos::new();
         cmd_edge_manage(&mut fake, true).unwrap();

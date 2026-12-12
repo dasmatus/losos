@@ -271,7 +271,7 @@ async function open({
     }
     if (turnsOn && !edge.reachable) {
       return json(route, 409, {
-        error: 'no edge proxy is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
+        error: 'no edge gateway is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
         edgeRequired: true,
         setting: 'losos.cluster.enable',
       });
@@ -546,7 +546,7 @@ const EDGE_COMPANY = {
   edges: [{ ...EDGE_FOUND.edges[0], official: false }],
 };
 /* Two edges at once: the company's on the LAN, which shows no passport, and
- * the public one over the internet, which passed the gateway checks. */
+ * the public one over the internet, which passed the edge gateway checks. */
 const TRUSTED = { state: 'trusted', owner: 'Ada Gateway <ada@example.net>', fingerprint: 'ABCDEF0123456789', image: 'losos-edge-gateway 0.6.0' };
 const EDGE_BOTH = {
   ...EDGE_FOUND,
@@ -2273,7 +2273,7 @@ await check('a seller whose coin fees are overdue is told coin payments stopped 
   await page.close();
 });
 
-await check('the Mesh pane names the edge proxy the box found, and the join switch is live', async () => {
+await check('the Mesh pane names the edge gateway the box found, and the join switch is live', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, settings: JOINABLE });
   const row = page.locator('[data-edge="found"]');
   await row.waitFor();
@@ -2304,16 +2304,16 @@ await check('each edge in reach gets a row; an unchecked edge wears a warning si
   const warning = company.locator('[data-edge-sign="warning"]');
   assert.equal(await warning.count(), 1, 'the company edge has no warning sign');
   assert.equal(await official.locator('[data-edge-sign="official"]').count(), 1, 'the official edge has no check');
-  assert.match(await warning.getAttribute('aria-label'), /shows no gateway passport/);
+  assert.match(await warning.getAttribute('aria-label'), /shows no edge gateway passport/);
   assert.match(
     await official.locator('[data-edge-sign="official"]').getAttribute('aria-label'),
-    /Checked gateway, run by Ada Gateway.*losos-edge-gateway 0\.6\.0/,
+    /Checked edge gateway, run by Ada Gateway.*losos-edge-gateway 0\.6\.0/,
   );
   await warning.hover();
   const tip = page.locator('[data-slot="tooltip-content"]');
   await tip.waitFor({ timeout: 3000 });
   const text = await tip.innerText();
-  assert.match(text, /shows no gateway passport/);
+  assert.match(text, /shows no edge gateway passport/);
   assert.match(text, /buying storage or compute on the market/);
   assert.match(text, /selling this box's spare storage and compute/);
   assert.match(text, /Sharing storage through it works/);
@@ -2326,7 +2326,7 @@ await check('each edge in reach gets a row; an unchecked edge wears a warning si
   // Only a company edge: same sign, and the caption says the market waits.
   const alone = await open({ path: '/mesh', stored: true, edge: EDGE_COMPANY });
   await alone.page.locator('[data-edge-sign="warning"]').waitFor();
-  assert.match(await body(alone.page), /None of these passed the gateway checks, so the market/);
+  assert.match(await body(alone.page), /None of these passed the edge gateway checks, so the market/);
   assert.equal(await alone.page.locator('[data-edge-sign="official"]').count(), 0);
   assert.deepEqual(alone.errors, []);
   await alone.page.close();
@@ -2356,7 +2356,7 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   await link.waitFor();
   assert.equal(await link.getAttribute('data-link-tier'), 'secondary');
   assert.match(await link.innerText(), /Secondary connection through gw-a/);
-  assert.match(await link.innerText(), /A local gateway of the cluster office/);
+  assert.match(await link.innerText(), /A local edge gateway of the cluster office/);
   const inUse = page.locator('[data-edge-in-use="yes"]');
   assert.equal(await inUse.count(), 1);
   assert.match(await inUse.innerText(), /Secondary, in use/);
@@ -2364,7 +2364,7 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   assert.match(await page.locator('[data-edge-tier="tertiary"]').innerText(), /Tertiary/);
   const office = page.locator('[data-cluster="office"]');
   assert.equal(await office.getAttribute('data-cluster-mine'), 'yes');
-  assert.match(await office.innerText(), /Gateways: gw-a, gw-b/);
+  assert.match(await office.innerText(), /Edge gateways: gw-a, gw-b/);
   assert.match(await office.innerText(), /This box's cluster/);
 
   const posts: unknown[] = [];
@@ -2383,9 +2383,9 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   const tertiary = away.page.locator('[data-link-tier="tertiary"]');
   await tertiary.waitFor();
   assert.match(await tertiary.innerText(), /Tertiary connection to losos-edge\.dasmat\.us/);
-  assert.match(await tertiary.innerText(), /no gateway of the cluster office answers/);
+  assert.match(await tertiary.innerText(), /no edge gateway of the cluster office answers/);
   const gone = away.page.locator('[data-cluster="office"]');
-  assert.match(await gone.innerText(), /None of its gateways answers right now/);
+  assert.match(await gone.innerText(), /None of its edge gateways answers right now/);
   assert.equal(await gone.getAttribute('data-cluster-mine'), 'yes');
   assert.deepEqual(away.errors, []);
   await away.page.close();
@@ -2597,13 +2597,13 @@ await check('the daemon\'s refusal reaches the owner in the daemon\'s own words'
   await page.route('**/api/apply', (route) => {
     applies.push(route.request().postData() ?? '');
     return json(route, 409, {
-      error: 'no edge proxy is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
+      error: 'no edge gateway is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
       edgeRequired: true,
       setting: 'losos.cluster.enable',
     });
   });
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  const toast = page.locator('[data-toast]').filter({ hasText: /no edge proxy is reachable/ });
+  const toast = page.locator('[data-toast]').filter({ hasText: /no edge gateway is reachable/ });
   await toast.waitFor({ timeout: 5000 });
   assert.match(await toast.innerText(), /Local use keeps working/);
   assert.equal(applies.length, 1, 'Apply did not post exactly once');
@@ -2617,7 +2617,7 @@ await check('the Network pane says why a box gets no custom domain', async () =>
   const none = await open({ path: '/settings/network', stored: true, domains: { available: false, reason: 'noOfficialEdge' } });
   const section = none.page.getByTestId('custom-domains');
   await section.getByText('Not offered to this box').waitFor();
-  assert.match(await section.innerText(), /checked LosOS gateway, and none is in reach/);
+  assert.match(await section.innerText(), /checked LosOS edge gateway, and none is in reach/);
   assert.equal(await section.getByRole('textbox').count(), 0, 'a box with no official edge got a domain field');
   assert.deepEqual(none.errors, []);
   await none.page.close();

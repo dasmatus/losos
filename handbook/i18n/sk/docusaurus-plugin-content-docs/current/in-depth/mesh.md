@@ -7,7 +7,7 @@ mdx:
 
 # Mesh
 
-![Panel Mesh na zariadení bez dostupného okrajového proxy servera.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh na zariadení bez dostupného edge gateway.](@site/docs/img/mesh-none-sk.png)
 
 Zariadenie môže požičať voľný disk a CPU iným zariadeniam losos. Pripojenie je predvolene
 vypnuté. Panel Mesh má dva prepínače: pripojiť sa k sieti mesh a zdieľať výpočtový
@@ -48,20 +48,20 @@ zastarané hlásenie alebo edge, ktorý sa práve reštartoval. Edge vyhodnocuje
 okno v časovom pásme zariadenia.
 :::
 
-## Hľadanie edge {#finding-the-edge}
+## Hľadanie edge gateway {#finding-the-edge}
 
 Mesh sú iné zariadenia za edge. Zariadenie bez edge v dosahu nemôže zdieľať nič, nech
 jeho prepínače hovoria čokoľvek, preto `lososd` každých 20 sekúnd nejaký
 hľadá:
 
 - **v lokálnej sieti**, cez DNS-SD, bez akejkoľvek konfigurácie. Edge so
-  `losos.edge.lan.advertise = true` publikuje `_losos-edge._tcp` cez mDNS so
+  `losos.edgeGateway.lan.advertise = true` publikuje `_losos-edge._tcp` cez mDNS so
   záznamom `url=`, ktorý uvádza jeho API registrátora, a zariadenie ho nájde
   cez systemd-resolved. Toto je predvolené.
-- **na adrese, ktorú nastavíte**, `losos.proxy.registrarUrl`, iba ako voliteľná
+- **na adrese, ktorú nastavíte**, `losos.edgeGateway.registrarUrl`, iba ako voliteľná
   náhrada, keď edge nie je v tej LAN. Predvolene nie je nastavená; žiadny
-  vložený hostiteľ nie je. Zariadenie ho skúša bez ohľadu na to, či je master
-  proxy zapnutá.
+  vložený hostiteľ nie je. Zariadenie ho skúša bez ohľadu na to, či je
+  tunel zapnutý.
 
 Kandidát sa počíta, až keď odpovie jeho `/health`. Naraz ich môže byť v
 dosahu viac, napríklad firemný edge v LAN a verejný cez internet.
@@ -73,7 +73,7 @@ alebo miznú. Zdieľanie je povolené, kým odpovedá ktorýkoľvek z nich.
 Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
 naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN
 bez internetu je týmto edge jeden stále zapnutý počítač s modulom edge,
-pozri [Master proxy, edge v tej istej
+pozri [Edge gateway, edge v tej istej
 LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Panel Mesh, ktorý hľadá okrajové brány.](@site/docs/img/mesh-searching-sk.png)
@@ -91,7 +91,7 @@ Zariadenie, ktoré zdieľa úložisko a potom desať minút nenájde žiadny edg
 samo vypne zdieľanie, rovnako ako by to urobil jeho prepínač, a panel Mesh
 ukáže **Zdieľanie pozastavené**. Keď edge minútu odpovedá, zariadenie
 zdieľanie znova zapne. Vráti iba vlastné pozastavenie: ak medzitým
-zdieľanie zapnete alebo vypnete, platí vaša voľba. `losos.proxy.pauseSharingAfter`
+zdieľanie zapnete alebo vypnete, platí vaša voľba. `losos.edgeGateway.pauseSharingAfter`
 nastavuje čakanie v sekundách a `0` pozastavenie vypína.
 
 Nájsť edge a zveriť mu peniaze sú dve rôzne otázky. Zdieľanie otvorí
@@ -103,7 +103,7 @@ každom skenovaní. Riadok každého edge nesie vedľa mena značku, fajku pre
 overenú bránu a varovanie pre akýkoľvek iný edge. Tooltip varovania vypíše, čo tento edge
 pre toto zariadenie urobiť nemôže: nakupovať na markete a predávať voľné
 úložisko a výpočtový výkon tohto zariadenia. Vlastný edge firmy nesie varovanie a
-nie je to chyba. Pozri [Master proxy, oficiálne
+nie je to chyba. Pozri [Edge gateway, oficiálne
 edge](/in-depth/master-proxy.md#official-edges).
 
 :::note[Vyskúšajte to na virtuálnych strojoch]
@@ -126,7 +126,7 @@ chráni zariadenie, keď je vypnuté; fscrypt chráni tento adresár, keď je za
 Prispené súbory sú oddelené menným priestorom podľa stroja.
 
 Edge spúšťa v mesh klastri Longhorn, nainštalovaný zo zafixovaného chartu
-(`losos.edge.cluster.longhornChart`). Jeho disky majú len zariadenia:
+(`losos.edgeGateway.cluster.longhornChart`). Jeho disky majú len zariadenia:
 zariadenie, ktoré sa pripojí do mesh, dostane štítok
 `node.longhorn.io/create-default-disk=true`, a edge, ktorý ho nemá, žiadne
 repliky neukladá. Objednávky úložiska z trhu si berú zväzky z triedy

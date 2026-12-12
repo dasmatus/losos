@@ -1,4 +1,4 @@
-//! Finding an edge proxy, and refusing to share storage without one.
+//! Finding an edge gateway, and refusing to share storage without one.
 //!
 //! The mesh is other people's boxes behind an edge: the rke2 server that
 //! Longhorn replicates to, the tunnel that makes the box reachable,
@@ -11,7 +11,7 @@
 //!
 //!   * **the LAN**, by DNS-SD. This is the default: nothing to configure.
 //!     The edge publishes `_losos-edge._tcp` over mDNS
-//!     (`losos.edge.lan.advertise` in `modules/edge.nix`), with a `url=`
+//!     (`losos.edgeGateway.lan.advertise` in `modules/edge.nix`), with a `url=`
 //!     TXT record naming its registrar API. The box already runs
 //!     systemd-resolved with MulticastDNS on for its own `.local` name, so
 //!     the browse is two Varlink calls on resolved's socket
@@ -19,9 +19,9 @@
 //!     instance): no extra binary on the unit path, and nothing the box was
 //!     not already running. The scan keeps running, so a new advert or a
 //!     gone edge is picked up without a restart.
-//!   * **an opt-in URL**, `losos.proxy.registrarUrl`, only when the owner
+//!   * **an opt-in URL**, `losos.edgeGateway.registrarUrl`, only when the owner
 //!     set one. There is no default and no baked-in host. It is probed
-//!     whether or not the master proxy is switched on, because the question
+//!     whether or not the tunnel is switched on, because the question
 //!     here is "is there an edge anywhere", not "is this box enrolled".
 //!
 //! A candidate from either road counts only once its `/health` answers: a TXT
@@ -38,7 +38,7 @@
 //! touches LosOS Cloud, LosOS Git or the box's own disk.
 //!
 //! **Pausing** is [`sharing_step`]: a box that shares through an edge and
-//! then finds none for `losos.proxy.pauseSharingAfter` seconds turns sharing
+//! then finds none for `losos.edgeGateway.pauseSharingAfter` seconds turns sharing
 //! off by itself, the way the owner's switch would, and remembers that it
 //! did (`State::sharing_pause`). Once an edge has answered for
 //! [`RESUME_AFTER`] it turns sharing back on. Only a pause it made itself is
@@ -117,7 +117,7 @@ pub const PROBE_TIMEOUT_SECS: u64 = 5;
 /// sentence the owner reads.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "no edge proxy is reachable from this box, so {setting} cannot be turned on: \
+    "no edge gateway is reachable from this box, so {setting} cannot be turned on: \
      storage can only be shared through an edge. Local use keeps working."
 )]
 pub struct EdgeRequired {
@@ -246,26 +246,26 @@ pub fn check_edgeless(
     }
     if desired.proxy_enable && !current.proxy_enable {
         return Err(EdgelessRefusal {
-            setting: "losos.proxy.enable",
+            setting: "losos.edgeGateway.tunnel.enable",
         });
     }
     Ok(())
 }
 
-/// Refused: `losos.sharingLocally` was being turned on with no local gateway
+/// Refused: `losos.sharingLocally` was being turned on with no local edge gateway
 /// in reach. Sharing as `kindashared` goes to the gateways of the box's own
 /// network and nowhere else, so an official edge does not open it. Rendered
 /// as a 409 by the HTTP layer.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "no local gateway is reachable from this box, so losos.sharingLocally cannot be \
+    "no local edge gateway is reachable from this box, so losos.sharingLocally cannot be \
      turned on: sharing with this network goes only through a gateway on it, never \
      through an official edge. Local use keeps working."
 )]
 pub struct LocalGatewayRequired;
 
 /// The local half of the gate: `Ok` unless `desired` turns
-/// `losos.sharingLocally` on while no local gateway answers. Settings already
+/// `losos.sharingLocally` on while no local edge gateway answers. Settings already
 /// on pass, like [`check_gate`]'s, so a box can always switch it off.
 ///
 /// # Errors
@@ -285,7 +285,7 @@ pub fn check_local_gate(
 /// three scans, so an edge that flaps does not cost a rebuild each way.
 pub const RESUME_AFTER: u64 = 60;
 
-/// The default of `losos.proxy.pauseSharingAfter`: ten minutes without an
+/// The default of `losos.edgeGateway.pauseSharingAfter`: ten minutes without an
 /// edge, long enough that an edge's own reboot or a router's does not pause
 /// anything, short enough that a box whose edge is gone stops waiting on it
 /// within the hour.
@@ -392,8 +392,8 @@ pub fn sharing_step(
 /// that fails before it builds anything.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MeshNotReady {
-    /// `losos.cluster.enable` without `losos.proxy.enable`: the join signs
-    /// in with the tunnel's token, which only the master proxy sets up.
+    /// `losos.cluster.enable` without `losos.edgeGateway.tunnel.enable`: the join signs
+    /// in with the tunnel's token, which only the edge gateway sets up.
     #[error(
         "joining the mesh needs \"Reachable from outside your home\" on in Network: \
          the box signs in to the edge with the same key as the tunnel"
@@ -419,12 +419,13 @@ pub const STOCK_NAME: &str = "losos";
 pub const LEGACY_STOCK_NAME: &str = "mattbox";
 
 /// The name this box joins the mesh under, as `modules/options.nix` derives
-/// it: `losos.cluster.nodeName`, else `losos.proxy.applianceId`, else
-/// `losos.hostName`.
+/// it: `losos.cluster.nodeName`, else `losos.edgeGateway.applianceId`
+/// (or the retired `losos.edgeGateway.applianceId`), else `losos.hostName`.
 #[must_use]
 pub fn mesh_node_name(overrides: &str) -> String {
     let unquote = |v: String| v.trim().trim_matches('"').to_string();
     crate::overrides::lookup_nix("cluster.nodeName", overrides)
+        .or_else(|| crate::overrides::lookup_nix("edgeGateway.applianceId", overrides))
         .or_else(|| crate::overrides::lookup_nix("proxy.applianceId", overrides))
         .or_else(|| crate::overrides::lookup_nix("hostName", overrides))
         .map_or_else(|| STOCK_NAME.to_string(), unquote)
@@ -1002,7 +1003,7 @@ pub trait Wire {
     fn attest(&self, url: &str, body: &str) -> Result<String, String>;
 }
 
-/// The box's gateway checks across scans: what it trusts (`anchors`, `None`
+/// The box's edge gateway checks across scans: what it trusts (`anchors`, `None`
 /// when it ships none, and then no edge is asked anything), what it
 /// disabled, and whom it trusted lately.
 pub struct Vetter {
@@ -1244,7 +1245,7 @@ pub fn hold_to_domain(
     gateway
 }
 
-/// Refused: trading was asked of a box with no checked gateway in reach.
+/// Refused: trading was asked of a box with no checked edge gateway in reach.
 /// Rendered as a 409 by the HTTP layer; the message is the sentence the
 /// owner reads.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -1256,7 +1257,7 @@ pub fn hold_to_domain(
 )]
 pub struct OfficialEdgeRequired;
 
-/// The market gate: trading needs a checked gateway.
+/// The market gate: trading needs a checked edge gateway.
 ///
 /// # Errors
 /// [`OfficialEdgeRequired`] when none is reachable.
@@ -1473,7 +1474,7 @@ mod tests {
             super::check_edgeless(&off, &proxy, true)
                 .unwrap_err()
                 .setting,
-            "losos.proxy.enable"
+            "losos.edgeGateway.tunnel.enable"
         );
         assert!(super::check_edgeless(&share, &off, true).is_ok());
         assert!(super::check_edgeless(&off, &off, true).is_ok());
@@ -1901,7 +1902,10 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     fn the_mesh_join_needs_the_proxy_and_a_name_of_its_own() {
         let body = |lines: &str| format!("{{ ... }}:\n{{\n{lines}}}\n");
         // Not joining: nothing to check, stock name and all.
-        assert_eq!(check_mesh(&body("  losos.proxy.enable = false;\n")), Ok(()));
+        assert_eq!(
+            check_mesh(&body("  losos.edgeGateway.tunnel.enable = false;\n")),
+            Ok(())
+        );
         // A fresh box: proxy off, stock name.
         assert_eq!(
             check_mesh(&body("  losos.cluster.enable = true;\n")),
@@ -1909,26 +1913,26 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"mattbox\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"mattbox\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"losos\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"losos\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
         // No hostName line at all is the stock name too.
         assert_eq!(
             check_mesh(&body(
-                "  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"kitchen\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"kitchen\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
             )),
             Ok(())
         );
@@ -1936,13 +1940,13 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         // as in modules/options.nix.
         assert_eq!(
             check_mesh(&body(
-                "  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n  losos.proxy.applianceId = \"kitchen\";\n"
+                "  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n  losos.edgeGateway.applianceId = \"kitchen\";\n"
             )),
             Ok(())
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"kitchen\";\n  losos.proxy.enable = true;\n  losos.cluster.enable = true;\n  losos.cluster.nodeName = \"\";\n"
+                "  losos.hostName = \"kitchen\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n  losos.cluster.nodeName = \"\";\n"
             )),
             Err(MeshNotReady::StockName)
         );
@@ -2290,7 +2294,9 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         assert_eq!(gateway.to_json()["localGateway"], true);
 
         let err = check_local_gate(&locally(false), &locally(true), &none).unwrap_err();
-        assert!(err.to_string().contains("no local gateway is reachable"));
+        assert!(err
+            .to_string()
+            .contains("no local edge gateway is reachable"));
         // An official edge answers, and it is not enough.
         assert!(check_local_gate(&locally(false), &locally(true), &official).is_err());
         assert!(check_local_gate(&locally(false), &locally(true), &gateway).is_ok());
@@ -2587,7 +2593,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     }
 
     /// A gateway edge's resolve reply, with the `tunnel=` record and the
-    /// other TXT strings `losos.edge.lan.advertise` publishes.
+    /// other TXT strings `losos.edgeGateway.lan.advertise` publishes.
     fn gateway(tunnel: &str) -> Vec<Advert> {
         let reply = resolved(
             "gw.local",

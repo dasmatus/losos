@@ -26,8 +26,8 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | ------------ | --------------------------- | --------------------------------------------------- | ----------------------- |
 | Sieť         | Názov                       | `losos.hostName`                                    | `losos`                 |
 | Sieť         | Šifrovať pripojenie         | `losos.tls.enable`                                  | zapnuté                 |
-| Sieť         | Dostupné aj mimo domova     | `losos.proxy.enable`                                | vypnuté                 |
-| Sieť         | Adresa edge                 | `losos.proxy.registrarUrl`                          | nie je (mDNS)           |
+| Sieť         | Dostupné aj mimo domova     | `losos.edgeGateway.tunnel.enable`                                | vypnuté                 |
+| Sieť         | Adresa edge                 | `losos.edgeGateway.registrarUrl`                    | nenastavené (mDNS)      |
 | Aplikácie    | LosOS Git                   | `losos.git.enable`                                  | zapnuté                 |
 | Aplikácie    | LosOS Cloud, dni v koši     | `losos.cloud.trashDays`                             | 30                      |
 | Aplikácie    | LosOS Git, nastavenia pre všetkých | `losos.git.site.*` | ako ho dodáva LosOS Git |

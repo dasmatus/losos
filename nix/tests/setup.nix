@@ -165,7 +165,7 @@ pkgs.testers.nixosTest {
         # Not because a certificate is secret — it is not — but because
         # master-proxy tunnel traffic reaches this vhost from 127.0.0.1, so a
         # route that answers loopback is a route on the public internet the
-        # moment losos.proxy.enable is on. A version of this subtest expecting
+        # moment losos.edgeGateway.tunnel.enable is on. A version of this subtest expecting
         # 200 here is testing that bug.
         for path in (CERT_URL, STATE_URL, SH_URL, PS1_URL):
             got = code(f"http://127.0.0.1{path}")

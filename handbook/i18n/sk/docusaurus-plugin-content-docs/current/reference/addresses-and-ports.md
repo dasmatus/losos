@@ -58,9 +58,9 @@ prichádzajúci port.
 | Port         | Protokol | Čo                                                      |
 | ------------ | -------- | ------------------------------------------------------- |
 | 80, 443      | HTTP(S)  | Traefik: verejné meno každého zariadenia                 |
-| 2333 (UDP)   | QUIC     | Tunel, ktorý zariadenia vytáčajú (`losos.edge.tunnelBindPort`) |
+| 2333 (UDP)   | QUIC     | Tunel, ktorý zariadenia vytáčajú (`losos.edgeGateway.tunnelBindPort`) |
 | 2333 (TCP)   | TLS      | Ten istý tunel pre zariadenia v sieti, ktorá zahadzuje UDP |
-| 7883 (UDP)   | QUIC     | Relay hovorov (`losos.edge.calls.relay.port`)            |
+| 7883 (UDP)   | QUIC     | Relay hovorov (`losos.edgeGateway.calls.relay.port`)            |
 
 ## Názvy \{#names}
 
@@ -68,7 +68,7 @@ prichádzajúci port.
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | Zariadenie vo vlastnej sieti, cez mDNS                   |
 | `<name>.<edge domain>`      | Zariadenie cez svoj edge, pre LosOS Cloud a LosOS Git    |
-| `register.dasmat.us`        | Riadiaca časť živého edge LosOS (voliteľné; zariadenia hľadajú edge cez mDNS, kým nenastavíte `losos.proxy.registrarUrl`) |
+| `register.dasmat.us`        | Riadiaca časť živého edge gateway LosOS (voliteľné; zariadenia si edge gateway nájdu cez mDNS, kým nenastavíte `losos.edgeGateway.registrarUrl`) |
 | `losos-edge.dasmat.us`      | Stránka „find my box“         |
 | `proxy.losos.dasmat.us`     | Binárna cache, z ktorej sa zariadenie aktualizuje        |
 | `127.0.0.1:8787`            | Lokálna Nix cache z GHCR na zariadení a inštalačnom médiu |

@@ -1,10 +1,10 @@
 # A box with nothing configured finds an edge over mDNS.
 #
 # Boots two VMs on one virtual network:
-#   * `edge` — losos.edge.enable with lan.advertise, so it publishes
+#   * `edge` — losos.edgeGateway.enable with lan.advertise, so it publishes
 #              `_losos-edge._tcp` with a `url=` record (modules/edge.nix).
 #   * `box`  — lososd and the box's mDNS (modules/mdns.nix). It does not set
-#              losos.proxy.registrarUrl or edgeTunnelEndpoint: those stay at
+#              losos.edgeGateway.registrarUrl or tunnelEndpoint: those stay at
 #              the published null default.
 #
 # Asserts:
@@ -37,7 +37,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
         networking.hostName = "edge";
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiPort = 8443;
@@ -73,12 +73,12 @@ pkgs.testers.nixosTest {
         # The point of the test: no registrarUrl, no tunnel endpoint.
         assertions = [
           {
-            assertion = config.losos.proxy.registrarUrl == null;
-            message = "mdns-discovery box must not set losos.proxy.registrarUrl";
+            assertion = config.losos.edgeGateway.registrarUrl == null;
+            message = "mdns-discovery box must not set losos.edgeGateway.registrarUrl";
           }
           {
-            assertion = config.losos.proxy.edgeTunnelEndpoint == null;
-            message = "mdns-discovery box must not set losos.proxy.edgeTunnelEndpoint";
+            assertion = config.losos.edgeGateway.tunnelEndpoint == null;
+            message = "mdns-discovery box must not set losos.edgeGateway.tunnelEndpoint";
           }
         ];
         environment.systemPackages = [

@@ -4,7 +4,7 @@
 # `local_sharing_tick`).
 #
 # Three VMs on one LAN:
-#   * `gateway` — a LosOS edge gateway (losos.edge.gateway.enable, the shape
+#   * `gateway` — a LosOS edge gateway (losos.edgeGateway.appliance.enable, the shape
 #                 of the losos-disk-edge-qcow2 image): it advertises itself
 #                 over mDNS and answers GET /cluster/secondary with role
 #                 `gateway`, so the box's link to it is secondary. Beside it,
@@ -23,7 +23,7 @@
 #      accepted and overrides.nix carries the switch, and a market listing
 #      is refused: nothing shared only with this network is sold (this box
 #      runs no apps; backend/src/apps.rs tests that kindashared is offered);
-#   3. the gateway goes away for longer than losos.proxy.pauseSharingAfter
+#   3. the gateway goes away for longer than losos.edgeGateway.pauseSharingAfter
 #      (60 s here): the box turns it off by itself and /api/edge says since
 #      when, while the bare edge, which is not a local gateway, stays;
 #   4. the gateway comes back and a minute later the box shares again.
@@ -138,8 +138,8 @@ pkgs.testers.nixosTest {
         };
         networking.hostName = "gateway";
         users.users.root.initialPassword = lib.mkForce null;
-        losos.edge = {
-          gateway.enable = true;
+        losos.edgeGateway = {
+          appliance.enable = true;
           manage.enable = true;
           manage.ui = null;
           registrarApiPort = 8443;

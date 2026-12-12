@@ -1,17 +1,17 @@
 ---
-title: A box with the LosOS edge
+title: A box with the LosOS edge gateway
 sidebar_position: 2
 ---
 
-# A box with the LosOS edge
+# A box with the LosOS edge gateway
 
-An **edge** is a server on the internet that a box keeps a tunnel open to.
-Through it, the box gets a public address without opening a port at home,
-and joins the mesh of other boxes. The box can trade on the edge's market
-too. The project runs the **LosOS edge**, and only that edge's market
-pays out.
+An **edge gateway** is a server on the internet that a box keeps a tunnel
+open to. Through it, the box gets a public address without opening a port
+at home, and joins the mesh of other boxes. The box can trade on the edge
+gateway's market too. The project runs the **LosOS edge gateway**, and only
+that edge gateway's market pays out.
 
-## What the edge does for a box
+## What the edge gateway does for a box \{#what-the-edge-does-for-a-box}
 
 | Feature                | How                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -22,23 +22,24 @@ pays out.
 
 ![The Market pane: what this box has bought, storage and compute to buy from other boxes, and payouts through Stripe.](../img/market-open.png)
 
-## How a box finds its edge
+## How a box finds its edge gateway \{#how-a-box-finds-its-edge}
 
-Every 20 seconds the box looks for an edge in two places:
+Every 20 seconds the box looks for an edge gateway by itself. By default it
+listens on the local network; an address is only an opt-in extra.
 
-![How a box finds an edge: it looks on the LAN by mDNS every 20 seconds, challenges each edge that answers, and four checks decide whether the edge is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
+![How a box finds an edge gateway: it looks on the LAN by mDNS every 20 seconds, challenges each edge gateway that answers, and four checks decide whether the edge gateway is official; no answer means sharing stays refused.](../img/edge-discovery.svg)
 
 - **On the local network**, by DNS-SD, with nothing to type. An edge set up
   to announce itself publishes `_losos-edge._tcp` over mDNS with the address
   of its API. The box finds it the same way it finds its own `.local` name.
   This is the default.
-- **At an address you set**. `losos.proxy.registrarUrl` is unset unless the
+- **At an address you set**. `losos.edgeGateway.registrarUrl` is unset unless the
   owner sets it under Settings → Advanced. Set it only for an edge that is
   not on the LAN. The box asks it whether or not **Reachable from
   outside your home** is on.
 
-An edge counts as found once its `/health` answers. Several can be in reach
-at once, for example a company's edge on the LAN and the LosOS edge over the
+An edge gateway counts as found once its `/health` answers. Several can be in reach
+at once, for example a company's edge gateway on the LAN and the LosOS edge gateway over the
 internet. The Mesh pane lists them like Wi-Fi: the connected edge gateway
 at the top with a checkmark, then **Available on this network**, marked
 **On this network** or **Over the internet**, with a sign saying whether
@@ -65,7 +66,7 @@ Any edge that answers opens sharing. Only an edge that passes the gateway
 checks may run the market, so a box has to tell it apart from any other
 edge. Finding an edge and trusting it with money are separate questions.
 Anyone may run such an edge. It proves itself on every scan: its owner's
-signed passport names it, its TPM shows that a published LosOS gateway image
+signed passport names it, its TPM shows that a published LosOS edge gateway image
 booted untouched, and its settings pay LosOS's share to the addresses every
 box ships. The box checks all of it, and the edge counts as official only if
 everything passes.
@@ -77,8 +78,8 @@ buy on the market, or sell this box's spare storage and compute. An edge the
 box caught tampered with gets a stop sign, and the box no longer uses it for
 anything. An edge that shows no passport is treated as a
 [company edge](company-edge). Discovery, remote access and sharing work,
-trading does not, and the Market pane says "The edge proxy this box found did
-not pass the gateway checks."
+trading does not, and the Market pane says "The edge gateway this box found did
+not pass the edge gateway checks."
 
 ![The warning sign beside an edge that is not official, with its tooltip listing what that edge cannot do for this box.](../img/mesh-warning-tooltip.png)
 
@@ -191,7 +192,7 @@ The pane says which of these the edge found.
 | -------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a Stripe account Stripe has checked |
-| Advanced | `losos.proxy.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
+| Advanced | `losos.edgeGateway.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
 | Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |

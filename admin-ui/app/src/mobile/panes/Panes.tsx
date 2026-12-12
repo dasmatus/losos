@@ -266,7 +266,7 @@ export function LendBody({ tokens, d }: { tokens: LososTokens; d: JsonBody }) {
           sharing
             ? joined
               ? "Replicated into the pool."
-              : "Waiting for a gateway of the box's cluster."
+              : "Waiting for an edge gateway of the box's cluster."
             : "Kept to this box alone."
         }
         value={sharing ? "on" : "off"}

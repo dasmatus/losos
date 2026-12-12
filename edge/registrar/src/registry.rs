@@ -322,7 +322,7 @@ impl Registry {
     ///
     /// Each listed box is upserted under the key `<spoke>.<id>`: a known key
     /// keeps its port and gets its hostname and `last_seen` refreshed, a new
-    /// one is allocated a port. Every key this gateway relayed before and did
+    /// one is allocated a port. Every key this edge gateway relayed before and did
     /// not list now is removed, while another gateway of the same spoke keeps
     /// its own; a listed key held by another gateway moves to this one, so the hub's picture of a site is always the
     /// spoke's latest list and nothing else — a box that left the site is
@@ -468,7 +468,7 @@ impl Registry {
     ///
     /// The operator whitelist is the authority for hostnames and for tunnels,
     /// and it is the authority here too: a tenant the operator has deleted from
-    /// `losos.edge.tenants` must not keep steering the taint on a node it owns.
+    /// `losos.edgeGateway.tenants` must not keep steering the taint on a node it owns.
     /// Without this the map only ever grows, since nothing else ages a window
     /// out — a window has no `last_seen` and outlives the heartbeat TTL by
     /// design.

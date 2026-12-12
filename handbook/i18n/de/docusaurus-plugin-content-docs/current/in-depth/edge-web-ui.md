@@ -20,16 +20,16 @@ Box, ob die Edge sie überhaupt verwalten darf.
 
 ## Einschalten
 
-Setzen Sie auf der Edge `losos.edge.manage.enable`. Ein
+Setze auf der Edge `losos.edgeGateway.manage.enable`. Ein
 [Edge-Gateway-Rechner](edge-federation.md) hat es schon an.
 
 Beim ersten Start erzeugt die Edge einen Verwaltungsschlüssel: 64 Zeichen,
 `0` bis `9` und `a` bis `f`, abgelegt in
 `/var/lib/losos-registrar/manage-key`. Wer den Schlüssel hat, kann die Seite
-benutzen, also bewahren Sie ihn bei den anderen Admin-Passwörtern der Firma
+benutzen, also bewahre ihn bei den anderen Admin-Passwörtern der Firma
 auf. Ein Edge-Gateway-Rechner zeigt den Schlüssel mit der Adresse der Seite
 auf seinem Bildschirm; eine Konsolenanmeldung hat er nicht. Um den Schlüssel
-auf einer einfachen Edge zu wechseln, löschen Sie die Datei und starten den Registrar neu. Die Edge
+auf einer einfachen Edge zu wechseln, lösche die Datei und starte den Registrar neu. Die Edge
 erzeugt einen neuen, und der alte gilt nicht mehr.
 
 Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
@@ -39,11 +39,11 @@ die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
 
 Die Seite fragt nach dem Verwaltungsschlüssel und prüft ihn bei der Edge,
 bevor sie weitermacht. Sie behält den Schlüssel nur im Browser-Tab, also
-meldet das Schließen des Tabs Sie ab. **Abmelden** oben tut dasselbe sofort.
+meldet das Schließen des Tabs dich ab. **Abmelden** in der Seitenleiste tut dasselbe sofort.
 
 Sagt die Edge, sie kenne den Schlüssel nicht, ist er vertippt oder wurde
 gewechselt. Sagt sie, sie verwalte keine Boxen, ist
-`losos.edge.manage.enable` aus.
+`losos.edgeGateway.manage.enable` aus.
 
 ## Die Liste der Boxen
 
@@ -58,7 +58,7 @@ neu.
   öffnet die Box.
 - **Nicht eingeschaltet** heißt, der Besitzer hat das nicht getan. Die Edge
   leitet die Box weiter, kann sie aber nicht ändern. Braucht die Firma das,
-  fragen Sie den Besitzer.
+  frage den Besitzer.
 
 Eine Box sagt bei jedem Heartbeat, ob ihr Besitzer es erlaubt, also zeigt
 sich eine Änderung auf der Box hier innerhalb eines Heartbeats. Eine Box,
@@ -101,8 +101,8 @@ vom Besitzer signierte Einstellungsdatei und ein Neustart, keine Änderung
 an Ort und Stelle: die Edge schreibt die Datei, startet neu und misst sie in
 PCR 15. Das veröffentlichte Image selbst bleibt unverändert; Felder, die
 nicht gesetzt sind, behalten die Werte des Images. Nix-Image-Werte wie
-`losos.edge.heartbeatTtl`, `losos.edge.reconcileInterval` und
-`losos.edge.market.feeBps` sind Vorgaben, die diese Seite überschreiben
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` und
+`losos.edgeGateway.market.feeBps` sind Vorgaben, die diese Seite überschreiben
 kann.
 
 ## Statistik
@@ -116,7 +116,7 @@ die die Edge weiterleitet, mit Anfragen, Fehlern, gesendeten Bytes und dem
 95. Perzentil der Antwortzeit.
 
 Der Registrar liest die Prometheus-Zähler von Traefik alle 15 Sekunden auf
-einem Loopback-Port (`losos.edge.traefikMetricsPort`, 8091), den von
+einem Loopback-Port (`losos.edgeGateway.traefikMetricsPort`, 8091), den von
 außerhalb der Maschine niemand erreicht, und hält die letzten 60 Minuten im
 Speicher. Ein Neustart des Registrars beginnt die Stunde von vorn; die
 Zeilen der Routen zählen seit dem Start von Traefik, wie die Seite darunter

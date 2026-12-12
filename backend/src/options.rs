@@ -144,12 +144,54 @@ pub fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
 /// `tag.unslothUrl` the assistants' endpoint from before they asked the
 /// box's own Ollama.
 const ALIASES: &[(&str, &str)] = &[
-    ("cfd.enable", "proxy.enable"),
+    ("cfd.enable", "edgeGateway.tunnel.enable"),
+    ("proxy.enable", "edgeGateway.tunnel.enable"),
+    ("proxy.edgeTunnelEndpoint", "edgeGateway.tunnelEndpoint"),
+    ("proxy.edgeRatholeEndpoint", "edgeGateway.tunnelEndpoint"),
+    ("proxy.bansFile", "edgeGateway.bansFile"),
+    ("proxy.registrarUrl", "edgeGateway.registrarUrl"),
+    ("proxy.hostname", "edgeGateway.hostname"),
+    ("proxy.applianceId", "edgeGateway.applianceId"),
+    ("proxy.tokenFile", "edgeGateway.tokenFile"),
+    ("proxy.tunnelPinFile", "edgeGateway.tunnelPinFile"),
+    (
+        "proxy.tlsPassthrough.enable",
+        "edgeGateway.tlsPassthrough.enable",
+    ),
+    (
+        "proxy.tlsPassthrough.acmeServer",
+        "edgeGateway.tlsPassthrough.acmeServer",
+    ),
+    (
+        "proxy.tlsPassthrough.acmeEmail",
+        "edgeGateway.tlsPassthrough.acmeEmail",
+    ),
+    ("proxy.pauseSharingAfter", "edgeGateway.pauseSharingAfter"),
+    ("proxy.gateways.tpmRoots", "edgeGateway.trust.tpmRoots"),
+    ("proxy.gateways.images", "edgeGateway.trust.images"),
+    ("proxy.gateways.payouts", "edgeGateway.trust.payouts"),
+    (
+        "proxy.gateways.domain.enable",
+        "edgeGateway.trust.domain.enable",
+    ),
+    (
+        "proxy.gateways.domain.server",
+        "edgeGateway.trust.domain.server",
+    ),
+    (
+        "proxy.gateways.domain.trustAnchors",
+        "edgeGateway.trust.domain.trustAnchors",
+    ),
+    (
+        "proxy.gateways.domain.trustAnchorRoot",
+        "edgeGateway.trust.domain.trustAnchorRoot",
+    ),
+    ("proxy.heartbeatInterval", "edgeGateway.heartbeatInterval"),
+    ("proxy.registrar.package", "edgeGateway.registrar.package"),
     ("forgejo.enable", "git.enable"),
     ("forgejo.site.requireSignIn", "git.site.requireSignIn"),
     ("forgejo.site.defaultPrivate", "git.site.defaultPrivate"),
     ("forgejo.site.pushCreate", "git.site.pushCreate"),
-    ("proxy.edgeRatholeEndpoint", "proxy.edgeTunnelEndpoint"),
     ("tag.unslothUrl", "tag.url"),
     ("ai.assistant.enable", "assistant.enable"),
     ("ai.builder.enable", "builder.enable"),
@@ -157,7 +199,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("ai.lend.enable", "inference.lend.enable"),
     ("ai.callsAgent.enable", "calls.agent.enable"),
     ("ai.faces.enable", "cloud.photos.faces"),
-    ("ai.skypilot.enable", "edge.skypilot.enable"),
+    ("ai.skypilot.enable", "edgeGateway.skypilot.enable"),
 ];
 
 fn canonical(key: &str) -> &str {
@@ -457,14 +499,14 @@ pub(crate) mod tests {
                  "default":["https://proxy.losos.dasmat.us"],"current":["https://proxy.losos.dasmat.us"],"danger":true,"fixed":null,"readOnly":false},
                 {"name":"tls.certFile","group":"tls","editor":{"kind":"nullable","inner":{"kind":"str","form":"path"}},"nixType":"null or string",
                  "default":null,"current":"/var/secrets/x","danger":false,"fixed":null,"readOnly":false},
-                {"name":"proxy.enable","group":"proxy","editor":{"kind":"bool"},"nixType":"boolean",
+                {"name":"edgeGateway.tunnel.enable","group":"edgeGateway","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":false,"current":false,"danger":true,"fixed":null,"readOnly":false},
                 {"name":"tpm.enable","group":"tpm","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":true,"current":true,"danger":false,"fixed":"installer","readOnly":true},
                 {"name":"backend.package","group":"backend","editor":{"kind":"opaque","reason":"null or package"},"nixType":"null or package",
                  "default":{"package":"losos-ctl"},"current":{"package":"losos-ctl"},"danger":true,"fixed":null,"readOnly":true}
               ],
-              "excluded": {"edge": "the VPS side"}
+              "excluded": {"edgeGateway.server": "the VPS side"}
             }"#,
         )
         .unwrap()
@@ -522,7 +564,7 @@ pub(crate) mod tests {
         assert_eq!(by("git.enable")["set"], Value::Null);
         // The legacy spelling lands on the option it became, and a retired
         // one is no stray: lososd drops it on the next write.
-        assert_eq!(by("proxy.enable")["set"], "true");
+        assert_eq!(by("edgeGateway.tunnel.enable")["set"], "true");
         assert_eq!(out["stray"], json!([{"key": "ghost", "value": "1"}]));
         assert_eq!(out["available"], true);
         let out = join(&doc, "{ ... }:\n{\n  losos.forgejo.enable = false;\n}\n");
@@ -550,7 +592,7 @@ pub(crate) mod tests {
                     losos.cluster.idleLoadThreshold = 0.5;\n  \
                     losos.cache.substituters = [ \"https://a\" \"https://b\" ];\n  \
                     losos.tls.certFile = null;\n  losos.cfd.enable = true;\n}\n";
-        // `cfd.enable` is checked as proxy.enable, the option it became.
+        // `cfd.enable` is checked as edgeGateway.tunnel.enable, the option it became.
         assert_eq!(check_body(&doc, body), Ok(()));
         let body = body.replace("losos.cfd.enable = true", "losos.cfd.enable = 1");
         let err = check_body(&doc, &body).unwrap_err();

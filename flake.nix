@@ -337,7 +337,7 @@
         # with no chip stops with the reason, it does not install weaker
         # than the medium was built for.
         #
-        # The medium's edge is `losos.proxy.registrarUrl` here — what
+        # The medium's edge is `losos.edgeGateway.registrarUrl` here — what
         # `--tang-edge` with no address asks. Like LOSOS_ABRT_VAR in `iso`
         # above, an env read so a build can name it: `LOSOS_EDGE_URL` sets
         # it. Pure evaluation sees "" and leaves the URL unset (there is no
@@ -359,7 +359,7 @@
               in
               {
                 losos.installer.tangEdge = named;
-                losos.proxy.registrarUrl = lib.mkIf named (lib.mkDefault url);
+                losos.edgeGateway.registrarUrl = lib.mkIf named (lib.mkDefault url);
                 image.baseName = lib.mkForce "losos-installer-edge";
                 isoImage.volumeID = lib.mkForce "LOSOS_EDGE";
               }
@@ -670,10 +670,10 @@
       # The master-proxy edge: Traefik (master), the QUIC tunnel server, and
       # losos-registrar (serve) on a public VPS. Exported as a module, not a
       # nixosConfiguration: the VPS flake imports this next to its own
-      # hardware/bootloader config and sets losos.edge.* (a bare
+      # hardware/bootloader config and sets losos.edgeGateway.* (a bare
       # nixosConfiguration would fail the root-fs/bootloader assertions and
       # could not be configured from outside anyway). `self` is baked in so
-      # losos.edge.registrar.package resolves to this flake's registrar.
+      # losos.edgeGateway.registrar.package resolves to this flake's registrar.
       # The edge of the two-VM LAN demo (nix/demo/edge-lan/): the edge module on a
       # QEMU VM that is also the LAN's router. `nix build
       # .#nixosConfigurations.edge-demo.config.system.build.vm` makes the
@@ -1044,6 +1044,37 @@
         # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
         # unlock or to run, and the stock box is untouched
         # (nix/tests/edgeless-eval.nix).
+        # Not a VM: the retired losos.proxy.* / losos.edge.* names still
+        # evaluate as losos.edgeGateway.* (nix/tests/edge-gateway-rename.nix).
+        losos-edge-gateway-rename = import ./nix/tests/edge-gateway-rename.nix {
+          inherit pkgs;
+          inherit (nixpkgs) lib;
+          box =
+            (self.nixosConfigurations.install.extendModules {
+              modules = [
+                {
+                  # overrides.nix assigns the new name; the alias copies the
+                  # old one at the same priority, so both must agree.
+                  losos.edgeGateway.tunnel.enable = nixpkgs.lib.mkForce true;
+                  losos.proxy.enable = true;
+                  losos.proxy.registrarUrl = nixpkgs.lib.mkForce "http://gw.test:8443";
+                  losos.proxy.edgeTunnelEndpoint = nixpkgs.lib.mkForce "gw.test:2333";
+                  losos.proxy.hostname = nixpkgs.lib.mkForce "box.example.test";
+                }
+              ];
+            }).config;
+          edge =
+            (self.nixosConfigurations.edge-gateway.extendModules {
+              modules = [
+                {
+                  losos.edge.enable = nixpkgs.lib.mkForce true;
+                  losos.edge.publicDomain = nixpkgs.lib.mkForce "acme.test";
+                  losos.edge.bansFile = nixpkgs.lib.mkForce "/tmp/edge-bans.json";
+                  losos.edge.gateway.enable = nixpkgs.lib.mkForce true;
+                }
+              ];
+            }).config;
+        };
         losos-edgeless-eval = import ./nix/tests/edgeless-eval.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;
@@ -1078,7 +1109,7 @@
             (self.nixosConfigurations.install.extendModules {
               modules = [
                 {
-                  losos.proxy.enable = nixpkgs.lib.mkForce true;
+                  losos.edgeGateway.tunnel.enable = nixpkgs.lib.mkForce true;
                   losos.hostName = nixpkgs.lib.mkForce "invariants";
                   losos.cluster.enable = nixpkgs.lib.mkForce true;
                 }

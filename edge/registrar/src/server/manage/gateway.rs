@@ -266,7 +266,7 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
 }
 
 /// The body of `PUT /manage/api/gateway/cluster`: a name alone starts a
-/// cluster with this gateway in it; a name, the founder's secret and the URL
+/// cluster with this edge gateway in it; a name, the founder's secret and the URL
 /// of a gateway already in it join that cluster.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ClusterForm {
@@ -330,7 +330,7 @@ impl ClusterForm {
     }
 }
 
-/// This gateway's name in a cluster: its host name, as a DNS label.
+/// This edge gateway's name in a cluster: its host name, as a DNS label.
 fn member_name(host: &str) -> String {
     let m = host.trim().to_ascii_lowercase();
     if dns_label(&m) {
@@ -360,7 +360,7 @@ async fn set_cluster(
     let Some(sec) = &st.secondary else {
         return plain(
             StatusCode::NOT_FOUND,
-            "this gateway runs no secondary cluster",
+            "this edge gateway runs no secondary cluster",
         );
     };
     let creating = form.secret.as_deref().is_none_or(|s| s.trim().is_empty());
@@ -369,7 +369,7 @@ async fn set_cluster(
             return plain(
                 StatusCode::CONFLICT,
                 &format!(
-                    "this gateway is in the cluster {} already: leave it first",
+                    "this edge gateway is in the cluster {} already: leave it first",
                     current.name
                 ),
             );
@@ -425,7 +425,7 @@ async fn leave_cluster(State(st): State<AppState>, headers: HeaderMap) -> Respon
     let Some(sec) = &st.secondary else {
         return plain(
             StatusCode::NOT_FOUND,
-            "this gateway runs no secondary cluster",
+            "this edge gateway runs no secondary cluster",
         );
     };
     match remove(Path::new(&sec.opts.file)).await {

@@ -158,7 +158,7 @@ in
         config.losos.hidden.tor.enable || config.losos.hidden.i2p.enable
       )
       ++ (import ./public-tls-lib.nix { inherit lib; }).frontListen (
-        config.losos.proxy.enable && config.losos.proxy.tlsPassthrough.enable
+        config.losos.edgeGateway.tunnel.enable && config.losos.edgeGateway.tlsPassthrough.enable
       );
       # GSO hands the kernel a burst of QUIC packets in one call, and a
       # stream buffer bigger than nginx's 64k default lets a download keep

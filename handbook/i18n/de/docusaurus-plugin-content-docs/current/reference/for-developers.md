@@ -9,7 +9,7 @@ Der größte Teil dieses Handbuchs ist für Besitzer. LosOS bauen, testen und
 ändern ist an zwei Stellen beschrieben:
 
 - das Kapitel [Im Detail](/in-depth/index.md): Installation im Detail,
-  Administration, Mesh, Marktplatz, Virtuelle Maschinen, Master-Proxy,
+  Administration, Mesh, Marktplatz, Virtuelle Maschinen, Edge-Gateway,
   Edge-Föderation, Diagramme, Härtung, Architektur;
 - [`.claude/CLAUDE.md`](https://github.com/dasmatus/losos/blob/main/.claude/CLAUDE.md) im
   Repository: die Build-Befehle, die dateiübergreifende Architektur und die

@@ -29,9 +29,9 @@ messages! {
         de: "Box",
     },
     "tui.kind.edge" => {
-        en: "edge",
-        sk: "edge",
-        de: "Edge",
+        en: "edge gateway",
+        sk: "edge gateway",
+        de: "Edge-Gateway",
     },
     "tui.loading" => {
         en: "Asking the box",
@@ -182,14 +182,14 @@ messages! {
     },
     // ── Hosts ───────────────────────────────────────────────────────────────
     "tui.host.none" => {
-        en: "No box or edge yet. Run losos login <url> first.",
-        sk: "Zatiaľ žiadne zariadenie ani edge. Najprv spustite losos login <url>.",
-        de: "Noch keine Box und keine Edge. Führe zuerst losos login <url> aus.",
+        en: "No box or edge gateway yet. Run losos login <url> first.",
+        sk: "Zatiaľ žiadne zariadenie ani edge gateway. Najprv spustite losos login <url>.",
+        de: "Noch keine Box und kein Edge-Gateway. Führe zuerst losos login <url> aus.",
     },
     "tui.host.noEdge" => {
-        en: "No edge yet. Run losos login https://register.<domain> first.",
-        sk: "Zatiaľ žiadny edge. Najprv spustite losos login https://register.<doména>.",
-        de: "Noch keine Edge. Führe zuerst losos login https://register.<Domain> aus.",
+        en: "No edge gateway yet. Run losos login <url> first.",
+        sk: "Zatiaľ žiadny edge gateway. Najprv spustite losos login <url>.",
+        de: "Noch kein Edge-Gateway. Führe zuerst losos login <url> aus.",
     },
     "tui.host.unknown" => {
         en: "You are not logged in to {url}. Run losos login {url}.",
@@ -1002,7 +1002,7 @@ messages! {
     "tui.edge.releaserNone" => {
         en: "This edge has no escrow key yet. Make one with losos edge escrow releaser --new.",
         sk: "Tento edge ešte nemá kľúč pre escrow. Vytvorte ho príkazom losos edge escrow releaser --new.",
-        de: "Diese Edge hat noch keinen Escrow-Schlüssel. Legen Sie ihn mit losos edge escrow releaser --new an.",
+        de: "Diese Edge hat noch keinen Escrow-Schlüssel. Lege ihn mit losos edge escrow releaser --new an.",
     },
     "tui.edge.releaserAddress" => {
         en: "The escrow takes release and refund calls from {address}.",
@@ -1050,14 +1050,14 @@ messages! {
         de: "Senden Sie {address} auf jedem EVM-Netz etwas ETH für Gas. Setzen Sie LososEscrow mit dieser Adresse als Releaser auf, oder lassen Sie die Treasury auf jedem bestehenden Escrow setReleaser({address}) aufrufen.",
     },
     "tui.edge.notEdge" => {
-        en: "{url} is a box, not an edge.",
-        sk: "{url} je zariadenie, nie edge.",
-        de: "{url} ist eine Box, keine Edge.",
+        en: "{url} is a box, not an edge gateway.",
+        sk: "{url} je zariadenie, nie edge gateway.",
+        de: "{url} ist eine Box, kein Edge-Gateway.",
     },
     "tui.edge.overviewSummary" => {
-        en: "The edge's health, its tenants and their last heartbeat, and what is switched on.",
-        sk: "Stav edge, jeho nájomníci s posledným signálom a čo je zapnuté.",
-        de: "Zustand der Edge, ihre Mandanten mit letztem Lebenszeichen und was eingeschaltet ist.",
+        en: "The edge gateway's health, its tenants and their last heartbeat, and what is switched on.",
+        sk: "Stav edge gateway, jeho nájomníci s posledným signálom a čo je zapnuté.",
+        de: "Zustand des Edge-Gateways, seine Mandanten mit letztem Lebenszeichen und was eingeschaltet ist.",
     },
     "tui.edge.overviewKeywords" => {
         en: "tenants heartbeat",
@@ -1065,9 +1065,9 @@ messages! {
         de: "mandanten lebenszeichen",
     },
     "tui.edge.thisEdge" => {
-        en: "This edge",
-        sk: "Tento edge",
-        de: "Diese Edge",
+        en: "This edge gateway",
+        sk: "Tento edge gateway",
+        de: "Dieses Edge-Gateway",
     },
     "tui.edge.official" => {
         en: "Holds a LosOS certificate",

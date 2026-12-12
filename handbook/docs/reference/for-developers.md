@@ -9,7 +9,7 @@ Most of this handbook is for owners. Building, testing and changing LosOS
 is covered in two places:
 
 - the [In depth](/in-depth/index.md) chapter: Install in depth,
-  Administration, Mesh, Market, Virtual machines, Master proxy, Edge
+  Administration, Mesh, Market, Virtual machines, Edge gateway, Edge
   federation, Diagrams, Hardening, Architecture;
 - [`.claude/CLAUDE.md`](https://github.com/dasmatus/losos/blob/main/.claude/CLAUDE.md) in the
   repository: the build commands, the cross-file architecture and the list of

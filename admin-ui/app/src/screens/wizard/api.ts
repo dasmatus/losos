@@ -90,7 +90,7 @@ export function isMissingRoute(error: unknown): boolean {
 }
 
 /** The LAN guard on /setup/* refused this request. Reached from loopback —
- *  which, on a box with the master proxy on, is where tunnelled traffic
+ *  which, on a box with the edge gateway on, is where tunnelled traffic
  *  arrives. See the `lanOnly` note in modules/setup.nix. */
 export function isForbidden(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;

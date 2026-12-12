@@ -19,7 +19,7 @@ import { getSetupState, isForbidden, isMissingRoute, type SetupState } from "./a
 export type SetupQuery =
   | { kind: "loading" }
   | { kind: "ready"; state: SetupState }
-  /** The LAN guard refused. Reached over the master proxy, or from loopback. */
+  /** The LAN guard refused. Reached over the edge gateway, or from loopback. */
   | { kind: "blocked" }
   /** This box's software predates modules/setup.nix. Nothing to install. */
   | { kind: "absent" }

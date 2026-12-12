@@ -72,7 +72,7 @@ let
   '';
   adminEnabled = config.losos.admin.enable && adminUi != null;
   # The terminal's routes answer through the edge too (see their locations).
-  accessThroughEdge = config.losos.proxy.enable && config.losos.access.throughEdge;
+  accessThroughEdge = config.losos.edgeGateway.tunnel.enable && config.losos.access.throughEdge;
   # The pages without JavaScript (backend/plugins/basic/): the routes a
   # visitor reaches before signing in, those of them that speak to LosOS
   # Login for the visitor, and what every /basic/ request carries to lososd.
@@ -174,7 +174,7 @@ let
   # other guarded locations are not secrets.
   #
   # And never "fix" any of this with `allow 127.0.0.1`: that hands the whole
-  # admin surface to the internet the moment losos.proxy.enable is on.
+  # admin surface to the internet the moment losos.edgeGateway.tunnel.enable is on.
   #
   # (A LAN that genuinely numbers itself inside RFC1918 is the normal case and
   # is what the allows are for; there is no longer a carve-out to collide with.)
@@ -190,7 +190,7 @@ let
     # And what the box's own TLS for its public names hands on
     # (modules/public-tls.nix), loopback too.
     ++ (import ./public-tls-lib.nix { inherit lib; }).frontListen (
-      config.losos.proxy.enable && config.losos.proxy.tlsPassthrough.enable
+      config.losos.edgeGateway.tunnel.enable && config.losos.edgeGateway.tlsPassthrough.enable
     );
 
   # ── Security response headers ─────────────────────────────────────────────

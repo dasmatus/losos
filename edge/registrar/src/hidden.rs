@@ -1,5 +1,5 @@
 //! Tor and I2P addresses for the boxes this edge routes
-//! (`losos.edge.hidden.*`, `modules/edge-hidden.nix`).
+//! (`losos.edgeGateway.hidden.*`, `modules/edge-hidden.nix`).
 //!
 //! The registrar keeps no Tor or I2P state. On every reconcile it writes the
 //! list of live boxes to `<dir>/services.json`; `losos-hidden-sync`

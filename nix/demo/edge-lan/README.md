@@ -1,7 +1,7 @@
 # Two boxes and an edge on one network
 
 This directory is the reference deployment of the two halves of LosOS on
-one network: an **edge proxy** (`modules/edge.nix`, the piece that holds a
+one network: an **edge gateway** (`modules/edge.nix`, the piece that holds a
 mesh together and makes boxes reachable) and **boxes** installed from the
 installer ISO beside it. `run.ts` stands the whole thing up on one machine,
 as QEMU VMs on a private virtual switch, and walks through what the boxes do
@@ -48,13 +48,13 @@ in the project's `nix/demo/edge-lan/` folder and are linked from Markdown.
 ## Pooling storage with no internet
 
 This is the answer to "can storage be expanded on the local network with no
-edge proxy reachable": a box's **own** disk grows without any edge
+edge gateway reachable": a box's **own** disk grows without any edge
 (`losos-ctl grow`, a bigger drive, Local mode are never gated), but
 **pooling** storage across boxes is the mesh, and the mesh's control plane
 (rke2 server, Longhorn, the registrar) runs on the edge machine, so there is
 nothing to pool into without one. For a site with no internet, the edge is
 one always-on PC on the LAN running `nixosModules.edge` with
-`losos.edge.lan.advertise = true`, exactly as `edge-vm.nix` does here: the
+`losos.edgeGateway.lan.advertise = true`, exactly as `edge-vm.nix` does here: the
 boxes find it over mDNS and pooling works with the WAN cable unplugged. That
 is the intended shape; a box acting as its own LAN's edge is not planned.
 
@@ -63,7 +63,7 @@ is the intended shape; a box acting as its own LAN's edge is not planned.
 | In the demo | On a company network |
 | --- | --- |
 | `vde_switch`, a unix socket | the office switch |
-| `edge-vm.nix`: `nixosModules.edge` with `losos.edge.lan.advertise = true`, plus DHCP, DNS and NAT for the LAN on its second NIC | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router, the demo's is only so the LAN has one) |
+| `edge-vm.nix`: `nixosModules.edge` with `losos.edgeGateway.lan.advertise = true`, plus DHCP, DNS and NAT for the LAN on its second NIC | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router, the demo's is only so the LAN has one) |
 | the boxes: the stock installer ISO, unattended, twice | the same ISO, written to a USB stick, one per mini-PC |
 | `run.ts walk` over `/api/*` | the Mesh pane in a browser on the same LAN, [CHECKLIST.md](CHECKLIST.md) in hand |
 
@@ -71,28 +71,28 @@ Nothing on a box is demo-specific: it is the published `install`
 configuration, and finding the edge is what every box does
 (`backend/src/edge.rs`, [Mesh — Finding the edge](https://losos.dasmat.us/in-depth/mesh#finding-the-edge)).
 `edge-vm.nix` is `modules/edge.nix` plus the LAN-side plumbing; the edge-side
-option it turns on, `losos.edge.lan.advertise`, is the one a real site sets
-([Master proxy — Edge on the same LAN](https://losos.dasmat.us/in-depth/master-proxy#edge-on-the-same-lan)).
+option it turns on, `losos.edgeGateway.lan.advertise`, is the one a real site sets
+([Edge gateway — Edge on the same LAN](https://losos.dasmat.us/in-depth/master-proxy#edge-on-the-same-lan)).
 
 ## What is demo-only
 
 - The tenant tokens are fixtures written by tmpfiles; a site issues real ones
-  (see the Master proxy page).
+  (see the Edge gateway page).
 - The edge's hostname is `edge`, so the advert names `http://edge.local:8443`;
-  a site picks its own, and `losos.edge.lan.url` follows the hostname.
+  a site picks its own, and `losos.edgeGateway.lan.url` follows the hostname.
 - There is no public DNS and no certificate: ACME fails in the VM and is
   logged, not fatal. A site with a public name gets Let's Encrypt as the
   edge module always did.
-- The box's `losos.proxy.registrarUrl` is unset by default. Discovery over
+- The box's `losos.edgeGateway.registrarUrl` is unset by default. Discovery over
   mDNS both opens the sharing gate and is the path the tunnel enrols at
   (`/run/losos/edge-path.env`). Set the option only for an edge that is not
   on the LAN.
-- The demo edge is not an open gateway (`losos.edge.passport.enable` is
+- The demo edge is not an open gateway (`losos.edgeGateway.passport.enable` is
   off), so the box shows it with a warning sign ("Not an official LosOS
   edge"): discovery and sharing work, the market stays off. That is also what
   a company's own edge looks like; only a gateway the box can check (an
   owner's passport, a TPM showing a published image, LosOS's payout
-  addresses) is official ([Master proxy, Official edges](https://losos.dasmat.us/in-depth/master-proxy#official-edges)).
+  addresses) is official ([Edge gateway, Official edges](https://losos.dasmat.us/in-depth/master-proxy#official-edges)).
 - The VMs talk over slirp to the outside: the edge NATs the LAN to its
   own user-mode network, so a box without the edge really has no internet.
 - `publish` names the boxes `boxa` and `boxb` and turns their edge path on
