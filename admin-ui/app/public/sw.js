@@ -1,6 +1,6 @@
 // LosOS web app service worker: keeps the app shell and the fingerprinted
 // static assets so the web app keeps working when the box is unreachable,
-// in a browser tab, an installed PWA, or the Tauri app's web view.
+// in a browser tab, an installed PWA, or the LosOS app's web view.
 //
 // It stays out of everything else on purpose. Answers from lososd, LosOS
 // Cloud's API, LosOS Login and the apps on the box must come from the box,
@@ -133,6 +133,157 @@ self.addEventListener("fetch", (event) => {
 
   if (isStatic(url.pathname)) event.respondWith(staticFile(req));
 });
+
+/* Background Sync: edits queued while offline are replayed. Pages holding
+ * the outbox are asked to send it; with no page open, this worker replays
+ * it itself (same IndexedDB, src/offline/db.ts). */
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "losos-outbox") return;
+  event.waitUntil(relayOutboxSync());
+});
+
+async function relayOutboxSync() {
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (clients.length > 0) {
+    for (const client of clients) client.postMessage({ type: "losos-outbox-replay" });
+    return;
+  }
+  await replayOutboxInWorker();
+}
+
+const OFFLINE_DB = "losos-offline";
+const OFFLINE_DB_VERSION = 1;
+const DOCS_STORE = "docs";
+const OUTBOX_STORE = "outbox";
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(OFFLINE_DB, OFFLINE_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(DOCS_STORE)) db.createObjectStore(DOCS_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function readAll(db, store) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, "readonly");
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function runWrite(db, store, fn) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, "readwrite");
+    fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function conflictCopyPath(path, when, variant) {
+  const slash = path.lastIndexOf("/");
+  const dir = slash < 0 ? "" : path.slice(0, slash + 1);
+  const name = slash < 0 ? path : path.slice(slash + 1);
+  const dot = name.lastIndexOf(".");
+  const stem = dot <= 0 ? name : name.slice(0, dot);
+  const ext = dot <= 0 ? "" : name.slice(dot);
+  const date = new Date(when).toISOString().slice(0, 10);
+  const infix = variant > 1 ? `offline copy from ${date} ${variant}` : `offline copy from ${date}`;
+  return `${dir}${stem} (${infix})${ext}`;
+}
+
+async function putContent(path, content, options) {
+  let url = `/cloud/api/files/content?path=${encodeURIComponent(path)}`;
+  if (options.ifMatch) url += `&ifMatch=${encodeURIComponent(options.ifMatch)}`;
+  if (options.ifNew === true) url += `&ifNew=1`;
+  const res = await fetch(url, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "Content-Type": "text/markdown; charset=utf-8" },
+    body: content,
+  });
+  if (!res.ok) throw Object.assign(new Error(res.statusText), { status: res.status });
+  try {
+    const body = await res.json();
+    if (body && typeof body.etag === "string") return body.etag;
+    if (body && body.entry && typeof body.entry.etag === "string") return body.entry.etag;
+  } catch {
+  }
+  return "";
+}
+
+async function uploadConflictCopy(entry) {
+  for (let variant = 1; variant <= 50; variant++) {
+    const candidate = conflictCopyPath(entry.path, entry.createdAt, variant);
+    try {
+      await putContent(candidate, entry.content, { ifNew: true });
+      return candidate;
+    } catch (err) {
+      if (err && (err.status === 412 || err.status === 409)) continue;
+      // A conflict reported as 409 by an older box would overwrite nothing;
+      // keep the entry for a later replay.
+      throw err;
+    }
+  }
+  throw Object.assign(new Error("no free name"), { status: 412 });
+}
+
+async function replayOutboxInWorker() {
+  let db;
+  try {
+    db = await idb();
+  } catch {
+    return;
+  }
+  let entries;
+  try {
+    entries = await readAll(db, OUTBOX_STORE);
+  } catch {
+    return;
+  }
+  entries.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
+  for (const entry of entries) {
+    try {
+      const etag = await putContent(entry.path, entry.content, {
+        ifMatch: entry.mode === "create" ? "" : entry.baseEtag || "",
+        ifNew: entry.mode === "create",
+      });
+      await runWrite(db, OUTBOX_STORE, (s) => s.delete(entry.id));
+      await runWrite(db, DOCS_STORE, (store) => {
+        const req = store.get(entry.key);
+        req.onsuccess = () => {
+          const cached = req.result;
+          if (!cached) return;
+          store.put({
+            ...cached,
+            content: entry.content,
+            etag: etag || cached.etag || entry.baseEtag || "",
+            dirty: false,
+            updatedAt: Date.now(),
+          });
+        };
+      });
+    } catch (err) {
+      if (err && (err.status === 412 || err.status === 409)) {
+        try {
+          await uploadConflictCopy(entry);
+          await runWrite(db, OUTBOX_STORE, (s) => s.delete(entry.id));
+          continue;
+        } catch {
+          break;
+        }
+      }
+      break;
+    }
+  }
+}
 
 /* Chunks the page loaded before this worker was in control (the lazy route
  * chunks of a first visit). The page sends their paths once it is controlled

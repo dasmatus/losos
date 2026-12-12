@@ -38,6 +38,24 @@ prihlasovaciu stránku, ktorá potrebuje zariadenie.
 Stránky offline ukazujú to, čo si prehliadač uložil. Všetko, čo od
 zariadenia žiada nové údaje, počká, kým bude znova dostupné.
 
+## Offline dokumenty \{#offline-documents}
+
+Dokumenty, ktoré ste otvorili, ostávajú uložené v tomto prehliadači,
+samostatne pre každý box a každú osobu. Keď box nie je dostupný, otvorí sa
+uložená kópia.
+
+Zmeny vykonané offline sa uložia do fronty a odošlú, keď box znova odpovie.
+Prehliadače s Background Sync ich môžu odoslať na pozadí, ostatné ich odošlú
+po obnovení spojenia. Malý stavový odznak ukazuje, čo čaká, čo sa odosiela a
+konflikty.
+
+Ak niekto iný zmenil dokument počas vašej offline práce, pôvodný súbor sa
+neprepíše. Vaša offline verzia sa uloží vedľa neho pod novým názvom
+`name (offline copy from <date>).ext`. Nič, čo už na boxe je, sa nezmaže.
+
+Pri odhlásení sa uložené kópie dokumentov aj neodoslané zmeny v tomto
+prehliadači vymažú.
+
 ## Nainštalovaná webová aplikácia a aplikácia LosOS \{#the-installed-web-app-and-the-losos-app}
 
 Nainštalovaná webová aplikácia a karta prehliadača sú tá istá webová

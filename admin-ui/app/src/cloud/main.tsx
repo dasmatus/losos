@@ -10,6 +10,7 @@ import { applyFavicon } from "@/lib/logo";
 import { registerServiceWorker } from "@/offline/register";
 import { watchInstallPrompt } from "@/offline/install";
 import { warmOfflineCache } from "@/offline/warm";
+import { startOfflineSync } from "@/offline/db";
 import { applyStoredTheme } from "@/lib/theme";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
@@ -28,6 +29,7 @@ applyFavicon();
 registerServiceWorker();
 watchInstallPrompt();
 warmOfflineCache();
+startOfflineSync();
 
 const container = document.getElementById("cloud");
 if (container === null) throw new Error("#cloud is missing from cloud/index.html");
