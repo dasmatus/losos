@@ -51,3 +51,45 @@ losos options set builder.enable true   # experimental
 ```
 
 `losos options set ai.builder.enable` is the same as `builder.enable`.
+
+## On this device
+
+Ask AI and the issue helpers can run on this device. That covers **Ask AI in
+LosOS Office**, **Ask AI in the other apps**, **Issue breakdown** and **Issue
+summary** in LosOS Git. They run a small model, **Gemma 3 270M
+instruction-tuned**, in your browser, exported to **4-bit ONNX**. About
+**330 MB** is downloaded once from your box, kept in the browser on this
+device, and can be removed again. The model's use is subject to the **Gemma
+Terms of Use**: [ai.google.dev/gemma/terms](https://ai.google.dev/gemma/terms).
+
+On this device **nothing leaves the device or the box, and nothing is sent to
+anyone else**. When an answer runs on the box, what you asked and what the
+model reads go to your own box, and nothing further. The dialog says whether
+an answer was **Answered on this device** or **Answered on the box**.
+
+**WebGPU** is used when the browser and device offer it; **WebAssembly** is
+the fallback. Either way it runs locally.
+
+The per-device setting in the **On this device** section on **Settings →
+AI** offers:
+
+- **Auto (default):** uses this device when it can and the box otherwise.
+- **On this device:** prefer the model in this browser.
+- **On the box:** always run on the box's own model.
+
+**Remove from this device** deletes the downloaded model from this browser;
+the box is untouched. The setting is stored in this browser only, not in the
+box's settings; it does not need Apply.
+
+Which AI features run on this device is a choice. **Build with AI** and
+**Assistants** always run on the box by choice, because they need the box's
+bigger models and tools; that includes **LosOS Tag**, and the **call agent**
+is an Assistant. **LosOS Git's AI review** runs on the box in the background on
+every push; there is no device in the loop. Other features run on this device when they are on and
+the routing above picks this device, otherwise on the box when it can answer,
+with a transparent fallback after a failure on this device.
+
+The master switch **Turn off all AI** on Settings → AI turns everything off:
+no model is loaded on this device or on the box, and nothing runs. With the
+master switch on, nothing is downloaded to this device. Each feature's own
+switch still applies when the master switch is off.

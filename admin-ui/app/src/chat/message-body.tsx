@@ -32,6 +32,7 @@ import { download, mediaUrl, type MediaSource } from "./media";
 import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
 import { mentionSegments } from "@/lib/mentions";
+import { MarkdownText } from "./markdown-body";
 import { KeylineIcon } from "@/lib/icon";
 import { Brain, CloudCheck, CloudUpload, Download, File, Lock, Wrench } from "@keyline-icons/react";
 
@@ -442,11 +443,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
           </p>
         );
       case "m.notice":
-        return (
-          <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap text-muted">
-            <RichText text={body} me={me} />
-          </p>
-        );
+        return <MarkdownText text={body} me={me} className="text-muted" />;
       case "m.location": {
         const geo = typeof content["geo_uri"] === "string" ? content["geo_uri"] : "";
         const [lat, lon] = geo.replace(/^geo:/, "").split(/[,;]/);
@@ -463,11 +460,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
         );
       }
       default:
-        return (
-          <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-wrap">
-            <RichText text={body} me={me} />
-          </p>
-        );
+        return <MarkdownText text={body} me={me} />;
     }
   })();
   return trace !== null ? <div>{trace}{answer}</div> : answer;

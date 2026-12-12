@@ -20,10 +20,10 @@
 
   <rect x="30" y="66" width="252" height="118" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="46" y="92" font-weight="650">Look for edges</text>
-  <text x="46" y="113" fill="#5c6a77" font-size="13">every 20 seconds, on two roads:</text>
-  <text x="46" y="138" font-size="13">on the LAN, by DNS-SD</text>
-  <text x="46" y="156" font-size="13">at the configured address,</text>
-  <text x="46" y="174" font-size="13">over the internet</text>
+  <text x="46" y="113" fill="#5c6a77" font-size="13">every 20 seconds, by mDNS:</text>
+  <text x="46" y="138" font-size="13">_losos-edge._tcp on the LAN</text>
+  <text x="46" y="156" font-size="13">a URL you set is extra,</text>
+  <text x="46" y="174" font-size="13">never a default host</text>
 
   <rect x="320" y="90" width="202" height="70" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="421" y="119" text-anchor="middle" font-weight="650">Ask each one</text>

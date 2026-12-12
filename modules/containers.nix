@@ -471,6 +471,7 @@ let
         ~^/assets/  "require-corp";
         ~^/voice/   "require-corp";
         ~^/ort/     "require-corp";
+        ~^/ai-model/ "require-corp";
         ~^/voice-worklet/ "require-corp";
     }
   '';

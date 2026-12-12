@@ -560,7 +560,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-m4A7ym5q90lZiHCkVSwaeY1wD2VgsmlsvZZcFEdnsgM=";
+        hash = "sha256-sqlV+/p+ykfGmmurUUfOyomkx79dxQwTfb/cpr0jHZc=";
       };
     };
   });
@@ -634,6 +634,11 @@ images
   # what tests/voice-agent.browser.mjs runs in Chromium.
   losos-voice = import ./voice.nix { inherit pkgs; };
 
+  # Gemma 3 270M instruction-tuned, 4-bit ONNX (nix/on-device-ai.nix):
+  # served at /ai-model/ by modules/on-device-ai.nix; what on-device AI in
+  # admin-ui/app/src/ai/on-device runs on. Gemma Terms of Use.
+  losos-on-device-ai = import ./on-device-ai.nix { inherit pkgs; };
+
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against
   # (nix/gateway/tpm-roots.nix, losos.proxy.gateways.tpmRoots).
@@ -657,7 +662,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-EP3ImMM8Nrcvos+68w720vcLlJuTLmt81a5qEJ/We90=";
+    cargoHash = "sha256-eIixMFjEAZXePORkMh1kTn4OMHzbfvQq+tx3YdNXv8E=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -683,7 +688,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-oHJ0V1T2faUiVcMT+oVlTE4gKllObPTqWIwc0AG88Zk=";
+    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -710,7 +715,7 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-oHJ0V1T2faUiVcMT+oVlTE4gKllObPTqWIwc0AG88Zk=";
+    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
     doCheck = false;
   };
 

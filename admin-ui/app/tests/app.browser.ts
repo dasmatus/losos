@@ -535,8 +535,9 @@ const EDGE_FOUND = {
   official: true,
   edges: [{ name: 'edge demo', url: 'http://edge.local:8443', source: 'lan', official: true }],
   lanSearched: true,
-  configuredUrl: 'https://losos-edge.dasmat.us',
+  configuredUrl: null,
   checkedAt: 1760000000,
+  discovery: { state: 'found', lastLookedAt: 1760000000 },
 };
 /* The same edge without the LosOS root's signature: a company's own. */
 const EDGE_COMPANY = {
@@ -549,6 +550,7 @@ const EDGE_COMPANY = {
 const TRUSTED = { state: 'trusted', owner: 'Ada Gateway <ada@example.net>', fingerprint: 'ABCDEF0123456789', image: 'losos-edge-gateway 0.6.0' };
 const EDGE_BOTH = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   edges: [
     { ...EDGE_FOUND.edges[0], official: false },
     { name: 'losos-edge.dasmat.us', url: 'https://losos-edge.dasmat.us', source: 'configured', official: true, gateway: TRUSTED },
@@ -557,6 +559,7 @@ const EDGE_BOTH = {
 /* A gateway this box caught tampered with, beside one whose fees changed. */
 const EDGE_TAMPERED = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   official: false,
   edges: [
     {
@@ -581,6 +584,7 @@ const gwEdge = (cluster: string, member: string) => ({
 });
 const EDGE_CLUSTERS = {
   ...EDGE_FOUND,
+  configuredUrl: 'https://losos-edge.dasmat.us',
   official: true,
   edges: [
     gwEdge('office', 'gw-a'),
@@ -604,8 +608,22 @@ const EDGE_NONE = {
   official: false,
   edges: [],
   lanSearched: true,
-  configuredUrl: 'https://losos-edge.dasmat.us',
+  configuredUrl: null,
   checkedAt: 1760000000,
+  discovery: { state: 'none', lastLookedAt: 1760000000 },
+};
+const EDGE_SEARCHING = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: null,
+  discovery: { state: 'searching', lastLookedAt: null },
+};
+const EDGE_NONE_CONFIGURED = {
+  ...EDGE_NONE,
+  configuredUrl: 'https://losos-edge.dasmat.us',
 };
 const EDGE_EDGELESS = {
   reachable: false,
@@ -2260,9 +2278,10 @@ await check('the Mesh pane names the edge proxy the box found, and the join swit
   const row = page.locator('[data-edge="found"]');
   await row.waitFor();
   const text = await row.innerText();
-  assert.match(text, /Edge proxy found: edge demo/);
+  assert.match(text, /edge demo/);
   assert.match(text, /http:\/\/edge\.local:8443/);
   assert.match(text, /On this network/);
+  assert.match(await page.locator('[data-edge-section="available"]').innerText(), /Available on this network/);
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
   assert.equal(await join.isDisabled(), false, 'the join switch is greyed with an edge in reach');
   assert.deepEqual(errors, []);
@@ -2276,7 +2295,7 @@ await check('each edge in reach gets a row; an unchecked edge wears a warning si
   assert.equal(await rows.count(), 2, 'one row per edge');
   const company = page.locator('[data-edge-official="no"]');
   const official = page.locator('[data-edge-official="yes"]');
-  assert.match(await company.innerText(), /Edge proxy found: edge demo/);
+  assert.match(await company.innerText(), /edge demo/);
   assert.match(await company.innerText(), /On this network/);
   assert.match(await official.innerText(), /losos-edge\.dasmat\.us/);
   assert.match(await official.innerText(), /Over the internet/);
@@ -2372,19 +2391,137 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   await away.page.close();
 });
 
-await check('with no edge proxy in reach the Mesh pane says so and the join switch is greyed with the reason', async () => {
+await check('with no edge gateway in reach the Mesh pane keeps searching and the join switch is greyed with the reason', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE });
-  const row = page.locator('[data-edge="none"]');
+  const row = page.locator('[data-edge="searching"]');
   await row.waitFor();
   const text = await row.innerText();
-  assert.match(text, /No edge proxy found/);
-  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
-  assert.match(text, /Sharing is off/);
+  assert.match(text, /Searching for edge gateways/);
+  assert.match(text, /Last looked/);
+  assert.match(text, /This box searched its network and nothing answered/);
+  assert.doesNotMatch(text, /dasmat|register\./);
+  assert.equal(await row.getAttribute('data-discovery'), 'none');
+  assert.equal(await row.locator('[data-slot="spinner"]').count(), 1, 'searching has no spinner');
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
   assert.equal(await join.isDisabled(), true, 'the join switch is live with no edge in reach');
-  assert.match(await body(page), /Needs an edge proxy in reach\./);
+  assert.match(await body(page), /Needs an edge gateway in reach\./);
   // The hours underneath depend on joining, so they are greyed too.
   assert.equal(await page.getByRole('switch', { name: 'Lend compute while this box is idle' }).count() >= 0, true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('while a browse is running the Mesh pane shows Searching for edge gateways and names no host', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_SEARCHING });
+  const row = page.locator('[data-edge="searching"]');
+  await row.waitFor();
+  const text = await row.innerText();
+  assert.match(text, /Searching for edge gateways/);
+  assert.match(text, /mDNS/);
+  assert.doesNotMatch(text, /Last looked/);
+  assert.doesNotMatch(text, /dasmat|register\./);
+  assert.equal(await row.getAttribute('data-discovery'), 'searching');
+  assert.equal(await row.locator('[data-slot="spinner"]').count(), 1);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('an opt-in registrarUrl is named when no edge answers, and is never invented', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE_CONFIGURED });
+  const text = await page.locator('[data-edge="searching"]').innerText();
+  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+const EDGE_LIST = {
+  reachable: true,
+  official: false,
+  lanSearched: true,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  discovery: { state: 'found', lastLookedAt: 1760000000 },
+  preferredUrl: 'http://office.local:8443',
+  path: {
+    name: 'office',
+    url: 'http://office.local:8443',
+    source: 'lan',
+    tunnel: 'office.local:2333',
+    tier: 'secondary',
+    member: 'office',
+    cluster: 'office',
+  },
+  cluster: 'office',
+  edges: [
+    {
+      name: 'office',
+      url: 'http://office.local:8443',
+      source: 'lan',
+      official: false,
+      tier: 'secondary',
+      member: 'office',
+      cluster: 'office',
+      latencyMs: 12,
+      version: '0.6.0',
+    },
+    {
+      name: 'garage',
+      url: 'http://garage.local:8443',
+      source: 'lan',
+      official: false,
+      tier: 'secondary',
+      member: 'garage',
+      cluster: 'lab',
+      latencyMs: 48,
+    },
+  ],
+};
+
+await check('the Mesh pane lists the connected edge gateway with a checkmark and the others under Available on this network', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_LIST, settings: JOINABLE });
+  const connected = page.locator('[data-edge-in-use="yes"]');
+  await connected.waitFor();
+  assert.match(await connected.innerText(), /office/);
+  assert.match(await page.locator('[data-edge-section="available"]').innerText(), /Available on this network/);
+  assert.match(await page.locator('[data-edge-url="http://garage.local:8443"]').innerText(), /garage/);
+  assert.doesNotMatch(await body(page), /dasmat|register\./);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('the info button opens a gateway\'s address, version and latency, and Connect posts the path', async () => {
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_LIST, settings: JOINABLE });
+  const posts: unknown[] = [];
+  await page.route('**/api/edge/path', (route) => {
+    posts.push(route.request().postDataJSON());
+    return json(route, 200, { cluster: 'lab', path: { ...EDGE_LIST.path, url: 'http://garage.local:8443', name: 'garage', member: 'garage' }, preferredUrl: 'http://garage.local:8443' });
+  });
+  await page.locator('[data-edge-info="http://garage.local:8443"]').click();
+  const detail = page.locator('[data-edge-detail="http://garage.local:8443"]');
+  await detail.waitFor();
+  assert.match(await detail.innerText(), /http:\/\/garage\.local:8443/);
+  assert.match(await detail.innerText(), /48 ms/);
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.locator('[data-toast]').filter({ hasText: /Connected to garage/ }).waitFor({ timeout: 5000 });
+  assert.deepEqual(posts, [{ url: 'http://garage.local:8443' }]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+await check('the Mesh pane adds and removes a gateway live without a reload', async () => {
+  const live = {
+    ...EDGE_SEARCHING,
+    edges: [] as typeof EDGE_LIST.edges,
+  };
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: live, settings: JOINABLE });
+  await page.locator('[data-edge="searching"]').waitFor();
+  Object.assign(live, EDGE_LIST);
+  await page.locator('[data-edge-in-use="yes"]').waitFor({ timeout: 8000 });
+  assert.match(await page.locator('[data-edge-url="http://garage.local:8443"]').innerText(), /garage/);
+  Object.assign(live, EDGE_SEARCHING, { edges: [] });
+  await page.locator('[data-edge="searching"]').waitFor({ timeout: 8000 });
+  assert.equal(await page.locator('[data-edge-url="http://garage.local:8443"]').count(), 0);
+  assert.doesNotMatch(await body(page), /dasmat|register\./);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -2435,7 +2572,7 @@ await check('a box already joined keeps its join switch live while the edge is a
   const { page } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE });
   await page.route('**/api/settings', (route) => json(route, 200, joined));
   await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('[data-edge="none"]').waitFor();
+  await page.locator('[data-edge="searching"]').waitFor();
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
   assert.equal(await join.isChecked(), true);
   assert.equal(await join.isDisabled(), false, 'a joined box cannot leave while the edge is away');

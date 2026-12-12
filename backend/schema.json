@@ -992,7 +992,7 @@
         "lan",
         "configured"
       ],
-      "description": "Where an edge proxy was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at losos.proxy.registrarUrl."
+      "description": "Where an edge proxy was found: by DNS-SD on the local network (`_losos-edge._tcp`), or at an opt-in losos.proxy.registrarUrl. Unset registrarUrl means LAN only; there is no default host."
     },
     "edgeProxy": {
       "type": "object",
@@ -1088,6 +1088,14 @@
         "member": {
           "type": "string",
           "description": "This gateway's name in its cluster."
+        },
+        "latencyMs": {
+          "type": "integer",
+          "description": "How long GET /health took, in milliseconds, on the scan that listed this edge. The Mesh pane draws a signal from it. Absent when the edge was never probed on this box."
+        },
+        "version": {
+          "type": "string",
+          "description": "What /health named as its version, when the body was JSON with that field. Absent when the edge said only `ok`."
         }
       }
     },
@@ -1145,7 +1153,8 @@
         "checkedAt",
         "path",
         "clusters",
-        "cluster"
+        "cluster",
+        "discovery"
       ],
       "properties": {
         "manage": {
@@ -1253,7 +1262,7 @@
             "string",
             "null"
           ],
-          "description": "losos.proxy.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Probed whether or not the master proxy is enabled."
+          "description": "losos.proxy.registrarUrl as probed ($LOSOS_EDGE_URL), or null when none is set. Unset by default: the box discovers the edge over mDNS. Probed whether or not the master proxy is enabled."
         },
         "checkedAt": {
           "type": [
@@ -1261,6 +1270,39 @@
             "null"
           ],
           "description": "Unix seconds of the scan this document describes; null before the first scan."
+        },
+        "discovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "lastLookedAt"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "searching",
+                "found",
+                "none"
+              ],
+              "description": "searching while a browse for an edge gateway is in flight or none has run yet; found once at least one answered; none after a finished browse with nothing in reach. An edgeless box is none. Never names a host."
+            },
+            "lastLookedAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Unix seconds of the last browse; null before the first. The same instant as checkedAt."
+            }
+          },
+          "description": "Whether the box is looking for an edge gateway over mDNS. The Mesh pane and the LosOS app draw searching from this, not from a baked-in address."
+        },
+        "preferredUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The registrar URL the owner last connected to (POST /api/edge/path), or null when the path is chosen automatically. Forget in the Mesh pane only names this one."
         },
         "clusters": {
           "type": "array",
@@ -2589,6 +2631,17 @@
         "in": "{\"cluster\": \"<name>\"|null}",
         "out": "{\"cluster\": \"<name>\"|null, \"path\": <GET /api/edge's path>}",
         "note": "The owner moves the box to another secondary cluster in reach (backend/src/edge.rs, choose_path), or with null lets it settle anew. Kept in $LOSOS_STATE_DIR/edge-cluster. The path is chosen again from the last scan at once and the tunnel units follow; the mesh join runs again against the new cluster. 400 for a name that is not a DNS label or a gateway's host, 409 when no gateway of that cluster answered the last scan, and 409 `{\"error\":\"...\",\"heldByDomain\":true}` while a live custom domain holds the box to its edge (`held`). Admin."
+      },
+      "GET /api/edge/watch": {
+        "auth": true,
+        "out": "text/event-stream of edgeResponse",
+        "note": "Server-Sent Events: an `edge` event whenever the scan cache or the in-flight browse flag changes, so the Mesh pane can show a gateway appearing or vanishing without a reload. The first event is the current document. Keepalive comments every 15 s. Signed-in. Poll GET /api/edge when this route is missing."
+      },
+      "POST /api/edge/path": {
+        "auth": true,
+        "in": "{\"url\": \"<http(s) url>\"|null}",
+        "out": "{\"cluster\": \"<name>\"|null, \"path\": <GET /api/edge's path>, \"preferredUrl\": \"<url>\"|null}",
+        "note": "Connect to a discovered edge gateway, or with null forget that preference and let the path rule choose again. A local gateway also becomes this box's cluster. 400 for a URL that is not plain http(s), 409 PathNotInReach when it did not answer the last scan, 409 PathNotUsable when it has no tunnel or is disabled, and 409 heldByDomain while a custom domain holds the box elsewhere. Admin."
       },
       "GET /api/options": {
         "auth": true,

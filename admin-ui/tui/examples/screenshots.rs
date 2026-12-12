@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use fixtures::{box_route, edge_route, Fixture};
+use fixtures::{box_route, box_route_found_lan, box_route_searching, edge_route, Fixture};
 use losos::computer::Computer;
 use losos::i18n::{set_locale, Locale};
 use losos::keychain::MemoryKeychain;
@@ -43,6 +43,8 @@ const ROWS: u16 = 36;
 /// padding. The window is the terminal and nothing else.
 const WIDTH: u32 = 1116;
 const HEIGHT: u32 = 676;
+
+type FixtureRoute = fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value);
 
 fn host(kind: HostKind) -> HostRecord {
     let (url, fingerprint) = match kind {
@@ -78,17 +80,13 @@ fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer
     app_frame_on(kind, route, pane, keys, theme)
 }
 
-fn app_frame_route(
-    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
-    pane: PaneId,
-    theme: Theme,
-) -> Buffer {
+fn app_frame_route(route: FixtureRoute, pane: PaneId, theme: Theme) -> Buffer {
     app_frame_on(HostKind::Box, route, pane, &[], theme)
 }
 
 fn app_frame_on(
     kind: HostKind,
-    route: fn(&str, &str, &serde_json::Value) -> (u16, serde_json::Value),
+    route: FixtureRoute,
     pane: PaneId,
     keys: &[Key],
     theme: Theme,
@@ -380,6 +378,34 @@ fn main() {
         }
         set_locale(Locale::En);
     }
+    let mdns = std::env::var("LOSOS_MDNS_SHOTS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| root.join(".github/screenshots/mdns-discovery/after"));
+    std::fs::create_dir_all(&mdns).unwrap();
+    let theme = Theme::new(Mode::Dark, true);
+    let discovery: [(&str, FixtureRoute); 3] = [
+        ("tui-searching", box_route_searching),
+        ("tui-found", box_route_found_lan),
+        ("tui-list", box_route_found_lan),
+    ];
+    for (name, route) in discovery {
+        for locale in Locale::ALL {
+            set_locale(locale);
+            let frame = app_frame_route(route, PaneId::Mesh, theme);
+            let stem = format!("{name}-{}", locale.code());
+            let html = mdns.join(format!("{stem}.html"));
+            std::fs::write(&html, page(&frame, &theme)).unwrap();
+            let png = mdns.join(format!("{stem}.png"));
+            if shoot(&chromium, &html, &png) {
+                std::fs::remove_file(&html).unwrap();
+                shot_any = true;
+                println!("screenshots: {}", png.display());
+            } else {
+                println!("screenshots: {} (no Chromium to shoot it)", html.display());
+            }
+        }
+    }
+    set_locale(Locale::En);
     if !shot_any {
         eprintln!(
             "screenshots: {chromium} did not start; the HTML pages are in {}",

@@ -632,9 +632,17 @@ in
     };
 
     proxy.edgeTunnelEndpoint = lib.mkOption {
-      type = lib.types.str;
-      default = "edge.losos.cfd:2333";
-      description = "host:port the tunnel client dials, QUIC on UDP or, where UDP is blocked, TLS on TCP: the edge's losos.edge.tunnelBindPort.";
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "edge.example:2333";
+      description = ''
+        host:port the tunnel client dials when this box uses the configured
+        registrar (losos.proxy.registrarUrl), QUIC on UDP or, where UDP is
+        blocked, TLS on TCP: the edge's losos.edge.tunnelBindPort. Unset by
+        default: the box finds the tunnel endpoint from the edge's mDNS
+        advert (`tunnel=`), not from a baked-in host. Set it only with
+        registrarUrl, as an opt-in override.
+      '';
     };
 
     proxy.bansFile = lib.mkOption {
@@ -650,16 +658,23 @@ in
     };
 
     proxy.registrarUrl = lib.mkOption {
-      type = lib.types.str;
-      # The official edge's control plane, register.<losos.edge.publicDomain>
-      # of the live edge (/health, /register, /tunnel-pin; its manage page is
-      # /manage/). Not losos-edge.dasmat.us: that name pointed at the Vercel
-      # demo host (edge/vercel/) and now lands on the edge server's Traefik,
-      # which has no router for it (404, self-signed certificate). Not
-      # proxy.losos.dasmat.us either: that is the Nix binary cache proxy
-      # (`losos.cache.substituters`).
-      default = "https://register.dasmat.us";
-      description = "Base URL of the edge losos-registrar HTTP API (fronted by Traefik at a static hostname, or the Vercel demo host).";
+      type = lib.types.nullOr lib.types.str;
+      # Unset on purpose: a box finds its edge over mDNS
+      # (`_losos-edge._tcp`, backend/src/edge.rs). Never default this to a
+      # host (register.dasmat.us, losos-edge.dasmat.us, proxy.losos.dasmat.us
+      # or any other). An explicit URL is an opt-in override the owner sets
+      # when the edge is not on the same LAN. nix/tests/no-hardcoded-edge.nix
+      # fails if a URL default comes back.
+      default = null;
+      example = "https://register.example";
+      description = ''
+        Base URL of an edge losos-registrar HTTP API, as an opt-in override.
+        Unset by default: the box discovers the edge on its own over mDNS
+        (DNS-SD `_losos-edge._tcp`) at boot and on every scan, and follows
+        it when the advert changes. Set this only when you want a specific
+        edge that is not on the LAN, never as a fallback. An edgeless box
+        (losos.edgeless) looks for no edge at all.
+      '';
     };
 
     proxy.hostname = lib.mkOption {
@@ -691,10 +706,11 @@ in
       type = secretPath;
       default = "/var/secrets/losos-tunnel-pin";
       description = ''
-        Where the appliance keeps the SHA-256 of the configured edge's
+        Where the appliance keeps the SHA-256 of a configured edge's
         tunnel certificate (64 hex characters). Nothing to provision: before
-        the tunnel first dials, losos-tunnel-client fetches it from
-        losos.proxy.registrarUrl and keeps it here, and the tunnel accepts
+        the tunnel first dials, losos-tunnel-client fetches it from the
+        edge lososd chose (a LAN advert, or losos.proxy.registrarUrl when
+        that override is set) and keeps it here, and the tunnel accepts
         that certificate and no other from then on (trust on first use, over
         the registrar's TLS). A file already present is never overwritten,
         so a pin distributed out of band pins the edge from the start. An
@@ -4214,23 +4230,28 @@ in
 
     # ── Edge on the LAN ─────────────────────────────────────────────────────
     # The appliance looks for an edge proxy before it lets anyone share
-    # storage (backend/src/edge.rs): at losos.proxy.registrarUrl, and on its
-    # own network by DNS-SD. This is the network half: the edge publishes
-    # `_losos-edge._tcp` over mDNS with a `url=` TXT record naming its
-    # registrar API, and the box's browse through resolved finds it. Off by default
-    # because a production edge is a VPS with no LAN to speak of; on for an
-    # edge that sits beside the boxes (a home server, the two-VM demo in
-    # nix/demo/edge-lan/), where it is what lets a box with no internet share.
+    # storage (backend/src/edge.rs): on its own network by DNS-SD, and at
+    # losos.proxy.registrarUrl only when that override is set. This is the
+    # network half: the edge publishes `_losos-edge._tcp` over mDNS with a
+    # `url=` TXT record naming its registrar API, and the box's browse
+    # through resolved finds it. Off by default on a VPS edge (no LAN, and
+    # advertising would bind the registrar off-loopback); on for an edge
+    # that sits beside the boxes (a home server, the gateway image, the
+    # two-VM demo in nix/demo/edge-lan/), where it is how a box with nothing
+    # configured finds the edge.
     edge.lan.advertise = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Advertise this edge on the local network over mDNS/DNS-SD as
         `_losos-edge._tcp`, so appliances on the same LAN find it without
-        any configuration. Also opens the registrar API port in the firewall
-        and binds it off-loopback when losos.edge.registrarApiBind is still
-        the loopback default: a box that found the edge dials the advertised
-        URL directly, there being no Traefik hostname on a LAN.
+        any configuration (no registrarUrl on the box). Also opens the
+        registrar API port in the firewall and binds it off-loopback when
+        losos.edge.registrarApiBind is still the loopback default: a box
+        that found the edge dials the advertised URL directly, there being
+        no Traefik hostname on a LAN. Off on a VPS so the registrar stays
+        loopback-only behind Traefik; the gateway image turns it on
+        (modules/edge-gateway.nix).
       '';
     };
 
