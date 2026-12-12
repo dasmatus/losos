@@ -120,6 +120,30 @@ uloží sa dešifrovaný do priečinka **Chat** vo vašom Cloude a tlačidlo ho
 potom otvorí tam. Keď v LosOS Cloud pošlete súbor do chatu, chat sa spýta,
 do ktorej konverzácie má ísť.
 
+## Formátovanie správy
+
+Pole na písanie rozumie Markdownu, rovnakému písaniu ako Notes. Vidíte to
+hneď počas písania: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`,
+`` `code` ``, ohraničené bloky kódu, zoznamy, zoznamy úloh `- [ ]`, citáty
+`>`, nadpisy, odkazy, tabuľky, matematika `$x^2$` a callouty `> [!tip]`.
+Značky zostávajú v texte; sú stlmené, kým je kurzor vnútri, a zmiznú, keď
+pokračujete ďalej. Žiadny panel nástrojov.
+
+Enter odošle, Shift+Enter začne nový riadok (a pokračuje v zozname).
+
+Správy prídu vykreslené rovnako: tučné, zoznamy, tabuľky, zoznamy úloh
+(len na čítanie), matematika, callouty a farebný kód v jazykoch, ktoré
+Notes farbí.
+
+Čo Chat zámerne vynecháva z Notes a zobrazuje tak, ako je napísané:
+`[[wikilinks]]` a `![[embeds]]` (chat nemá vault; pomocou @ prepojíte
+osobu, súbor alebo issue), vlastnosti na začiatku, `%%comments%%` (skryli
+by slová pred čitateľom), `#tags`, poznámky pod čiarou, komponenty MDX a
+obrázky z webu (zobrazia sa ako odkaz).
+
+Odoslaný je samotný Markdown, takže iné aplikácie pre Matrix ho zobrazia
+ako obyčajný text.
+
 Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
 ![Konverzácia s Evou v LosOS Chat, kým píše: Eva píše… pod jej menom v zozname a nad poľom na písanie, reakcia a odpoveď vo vlákne pod jej správou, obrázok, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)

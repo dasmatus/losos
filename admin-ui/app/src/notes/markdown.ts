@@ -95,7 +95,7 @@ export function readProperties(yaml: string | null): { properties: Record<string
 
 /** Fenced code, line by line: which lines are inside a fence. Comments,
  * tags and links are never read there. */
-function fencedLines(lines: readonly string[]): boolean[] {
+export function fencedLines(lines: readonly string[]): boolean[] {
   const inside: boolean[] = [];
   let fence: string | null = null;
   for (const line of lines) {

@@ -117,6 +117,29 @@ decrypted, in the **Chat** folder of your Cloud, and the button then
 opens it there. From LosOS Cloud, sending a file in chat asks which
 conversation it goes to.
 
+## Formatting a message
+
+The box you write in understands Markdown, the same writing Notes uses. You
+see it as you type: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`,
+`` `code` ``, fenced code blocks, lists, task lists `- [ ]`, quotes `>`,
+headings, links, tables, maths `$x^2$` and callouts `> [!tip]`. The marks
+stay in your text; they are dimmed while the caret is inside and fade away
+when you move on. There is no toolbar.
+
+Enter sends, Shift+Enter starts a new line (and continues a list).
+
+Messages arrive drawn the same way: bold, lists, tables, task lists (read
+only), maths, callouts and coloured code in the languages Notes colours.
+
+What Chat leaves out of Notes on purpose, and shows as typed:
+`[[wikilinks]]` and `![[embeds]]` (chat has no vault; use @ to link a
+person, file or issue), properties at the top, `%%comments%%` (they would
+hide words from the reader), `#tags`, footnotes, MDX components, and
+pictures from the web (shown as a link).
+
+The text that is sent is the Markdown itself, so other Matrix apps show it
+as plain text.
+
 A small row of faces under a message shows who has read up to there.
 
 ![A conversation with Eva in LosOS Chat while she writes: Eva is typing… under her name in the list and above the box you write in, a reaction and a reply in a thread under her message, a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
