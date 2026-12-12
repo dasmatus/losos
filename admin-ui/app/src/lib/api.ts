@@ -895,8 +895,6 @@ export interface EdgeResponse {
   /** The registrar URL the owner last connected to, or null when the path
    *  is chosen automatically. Missing from an older lososd. */
   preferredUrl?: string | null;
-  /** Built without an edge at all (`losos.edgeless`). */
-  edgeless?: boolean;
   /** The edge this box uses, or null when none answers. */
   path?: EdgePath | null;
   /** The secondary clusters in reach. */
