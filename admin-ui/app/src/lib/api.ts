@@ -478,8 +478,10 @@ export function signOut(): void {
   const session = me !== null && !me.spareKey;
   dropToken();
   forgetRemembered();
-  void forgetOfflineData();
-  if (session) signOutTo("/");
+  void (async () => {
+    await forgetOfflineData().catch(() => undefined);
+    if (session) signOutTo("/");
+  })();
 }
 
 /** End the LosOS Login session and come back to `path` on this box, which
