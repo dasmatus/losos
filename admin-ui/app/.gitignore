@@ -33,17 +33,9 @@ src/sheets/pkg/
 src/styles/basic-classes.txt
 src/styles/basic-classes.db
 .cache/
-# Expo's own working cache (read by `expo start`, nothing user-visible in a
-# checkout).
-.expo/
-# The CNG output prebuild generates (`npx expo prebuild`, then expo run:ios /
-# run:android): app.config.ts's own header says git never carries it, and an
-# android/ that slips into a commit would reach EAS's archive and have the
-# cloud build the stale native project instead of running its own prebuild.
-android/
-ios/
 # The LosOS app's frontend (scripts/build-native.ts); ignored for the same
 # Tailwind reason as dist/. src-tauri builds into its own target/.
 dist-native/
 src-tauri/target/
+src-tauri/gen/
 src-tauri/gen/schemas/

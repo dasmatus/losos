@@ -7,6 +7,7 @@
   "description": "LosOS admin UI: the box's admin SPA, built by Bun into static files served by the front Nginx vhost, and the LosOS app frontend.",
   "scripts": {
     "dev": "bun dev.ts",
+    "tauri": "bunx @tauri-apps/cli@2.13.0",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
     "build:native": "bun scripts/build-native.ts",
     "tokens": "bun scripts/gen-tokens.ts",
