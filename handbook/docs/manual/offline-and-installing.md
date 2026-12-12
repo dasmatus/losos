@@ -39,6 +39,24 @@ browser sees the sign-in page, which needs the box.
 What the pages show offline is what the browser saved. Anything that asks
 the box for new data waits until it is back.
 
+## Offline documents
+
+Documents you have opened are kept in this browser, separately for each box
+and person. When the box cannot be reached, a saved copy opens.
+
+Changes made while offline are held in an outbox and sent when the box
+answers again. Browsers with Background Sync can send them in the
+background; others send them when the connection returns. A small status
+badge shows what is waiting, what is being sent, and conflicts.
+
+If someone else changed a document while you were offline, the original is
+not overwritten. Your offline version is saved beside it under a new name
+like `name (offline copy from <date>).ext`. Nothing already on the box is
+deleted.
+
+When you sign out, saved documents and unsent changes are wiped from this
+browser.
+
 ## The installed web app and the LosOS app
 
 The installed web app and a browser tab are the same web app, with the same

@@ -5,6 +5,7 @@ import { applyFavicon } from "@/lib/logo";
 import { registerServiceWorker } from "@/offline/register";
 import { watchInstallPrompt } from "@/offline/install";
 import { warmOfflineCache } from "@/offline/warm";
+import { startOfflineSync } from "@/offline/db";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
 /* Sonner's stylesheet, as a file in the bundle: the library would inject it
@@ -26,6 +27,7 @@ applyFavicon();
 registerServiceWorker();
 watchInstallPrompt();
 warmOfflineCache();
+startOfflineSync();
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root is missing from index.html");
