@@ -920,9 +920,6 @@ export interface EdgeResponse {
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
    *  older lososd. */
   publicTls?: PublicTls;
-  /** True on a box built with `losos.edgeless`: it looks for no edge, and
-   *  settings only an edge can serve stay off. Missing from an older lososd. */
-  edgeless?: boolean;
 }
 
 /** What a look at one public name from outside found: this box's own
