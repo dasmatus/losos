@@ -107,7 +107,7 @@ pub enum RunAs {
     /// while the box does not share its disk (`modules/fscrypt.nix`), so an
     /// app can run as it only then.
     Shared,
-    /// uid 1004, the side lent to the local gateways of this box's own
+    /// uid 1004, the side lent to the local edge gateways of this box's own
     /// network and nothing further. Its domain is locked while the box does
     /// not share with them (`losos.sharingLocally`); like `shared`, its apps
     /// run in the box's own cluster.

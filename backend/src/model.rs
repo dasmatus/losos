@@ -151,10 +151,10 @@ pub struct State {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sharing_edge_seen: bool,
     /// The same as `sharing_paused_at`, for `losos.sharingLocally`: when the
-    /// box turned sharing with its local gateways off because none answered.
+    /// box turned sharing with its local edge gateways off because none answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_sharing_paused_at: Option<u64>,
-    /// A local gateway has answered since `losos.sharingLocally` was last
+    /// A local edge gateway has answered since `losos.sharingLocally` was last
     /// turned on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_sharing_edge_seen: bool,

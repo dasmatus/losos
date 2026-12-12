@@ -42,7 +42,7 @@ einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
 
 Eine Option schaltet die Edge ab: `losos.edgeless`. Sie ist standardmäßig
 aus. Eingeschaltet hält sie alles ab, was nur eine Edge leisten kann, egal
-was die anderen Einstellungen sagen: `losos.proxy.enable`,
+was die anderen Einstellungen sagen: `losos.edgeGateway.tunnel.enable`,
 `losos.cluster.enable`, `losos.cluster.shareCompute`,
 `losos.sharingMyStorage`, `losos.sharingLocally` und
 `losos.inference.lend.enable`. Eine Konfiguration, die die Festplatte an

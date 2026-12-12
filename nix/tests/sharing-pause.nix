@@ -38,7 +38,7 @@ let
       losos.sharingMyStorage = false;
       losos.hostName = "kitchenbox";
       losos.gpu.enable = false;
-      losos.proxy.enable = true;
+      losos.edgeGateway.tunnel.enable = true;
       losos.cluster.enable = false;
       losos.cluster.shareCompute = false;
       losos.cluster.computeWindow.start = "23:00";

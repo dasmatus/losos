@@ -139,7 +139,9 @@ await check('an empty folder says so, and a failed list offers to try again', as
   await context.close();
   ({ page, context } = await open({ files: 503 }));
   await page.getByText('Office is still starting. Try again in a minute.').waitFor();
-  await page.getByRole('button', { name: 'Try again' }).waitFor();
+  // The offline banner also says Try again when /api/me's probe times out on
+  // a loaded runner; the office error is the dialog.
+  await page.getByRole('dialog').getByRole('button', { name: 'Try again' }).waitFor();
   await context.close();
 });
 

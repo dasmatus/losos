@@ -56,6 +56,18 @@ in
           use = x: x;
           withPriority = true;
         };
+      # Old option name, new option name, evaluation warning. Used for the
+      # edge-gateway merge: losos.proxy.* and losos.edge.* still evaluate.
+      rename =
+        from: to:
+        lib.doRename {
+          from = [ "losos" ] ++ from;
+          to = [ "losos" ] ++ to;
+          visible = true;
+          warn = true;
+          use = x: x;
+          withPriority = false;
+        };
       gone =
         path:
         lib.mkRemovedOptionModule ([ "losos" ] ++ path)
@@ -77,12 +89,6 @@ in
       ]
     ]
     ++ [
-      (alias [ "proxy" "edgeRatholeEndpoint" ] [ "proxy" "edgeTunnelEndpoint" ])
-      (alias [ "edge" "ratholeBindAddr" ] [ "edge" "tunnelBindAddr" ])
-      (alias [ "edge" "ratholeBindPort" ] [ "edge" "tunnelBindPort" ])
-      (alias [ "edge" "ratholePortRange" ] [ "edge" "tunnelPortRange" ])
-      (alias [ "edge" "lan" "ratholeEndpoint" ] [ "edge" "lan" "tunnelEndpoint" ])
-      (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edge" "uplink" "tunnelEndpoint" ])
       # Tag asked a hand-started Unsloth server; it asks the box's Ollama now.
       (alias [ "tag" "unslothUrl" ] [ "tag" "url" ])
       # Nested names for the AI pane and `losos options set ai.<feature>.enable`.
@@ -92,7 +98,210 @@ in
       (alias [ "ai" "lend" "enable" ] [ "inference" "lend" "enable" ])
       (alias [ "ai" "callsAgent" "enable" ] [ "calls" "agent" "enable" ])
       (alias [ "ai" "faces" "enable" ] [ "cloud" "photos" "faces" ])
-      (alias [ "ai" "skypilot" "enable" ] [ "edge" "skypilot" "enable" ])
+      (alias [ "ai" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
+    ]
+    ++ [
+      # Edge gateway: old names keep evaluating with a deprecation warning.
+      # losos.proxy.* was the box's tunnel; losos.edge.* was the server.
+      # Both are losos.edgeGateway.* now (handbook: edge gateway).
+      (rename [ "proxy" "enable" ] [ "edgeGateway" "tunnel" "enable" ])
+      (rename [ "proxy" "edgeTunnelEndpoint" ] [ "edgeGateway" "tunnelEndpoint" ])
+      (rename [ "proxy" "bansFile" ] [ "edgeGateway" "bansFile" ])
+      (rename [ "proxy" "registrarUrl" ] [ "edgeGateway" "registrarUrl" ])
+      (rename [ "proxy" "hostname" ] [ "edgeGateway" "hostname" ])
+      (rename [ "proxy" "applianceId" ] [ "edgeGateway" "applianceId" ])
+      (rename [ "proxy" "tokenFile" ] [ "edgeGateway" "tokenFile" ])
+      (rename [ "proxy" "tunnelPinFile" ] [ "edgeGateway" "tunnelPinFile" ])
+      (rename [ "proxy" "tlsPassthrough" "enable" ] [ "edgeGateway" "tlsPassthrough" "enable" ])
+      (rename [ "proxy" "tlsPassthrough" "acmeServer" ] [ "edgeGateway" "tlsPassthrough" "acmeServer" ])
+      (rename [ "proxy" "tlsPassthrough" "acmeEmail" ] [ "edgeGateway" "tlsPassthrough" "acmeEmail" ])
+      (rename [ "proxy" "pauseSharingAfter" ] [ "edgeGateway" "pauseSharingAfter" ])
+      (rename [ "proxy" "gateways" "tpmRoots" ] [ "edgeGateway" "trust" "tpmRoots" ])
+      (rename [ "proxy" "gateways" "images" ] [ "edgeGateway" "trust" "images" ])
+      (rename [ "proxy" "gateways" "payouts" ] [ "edgeGateway" "trust" "payouts" ])
+      (rename [ "proxy" "gateways" "domain" "enable" ] [ "edgeGateway" "trust" "domain" "enable" ])
+      (rename [ "proxy" "gateways" "domain" "server" ] [ "edgeGateway" "trust" "domain" "server" ])
+      (rename
+        [ "proxy" "gateways" "domain" "trustAnchors" ]
+        [ "edgeGateway" "trust" "domain" "trustAnchors" ]
+      )
+      (rename
+        [ "proxy" "gateways" "domain" "trustAnchorRoot" ]
+        [ "edgeGateway" "trust" "domain" "trustAnchorRoot" ]
+      )
+      (rename [ "proxy" "heartbeatInterval" ] [ "edgeGateway" "heartbeatInterval" ])
+      (rename [ "proxy" "registrar" "package" ] [ "edgeGateway" "registrar" "package" ])
+      (rename [ "edge" "enable" ] [ "edgeGateway" "enable" ])
+      (rename [ "edge" "publicDomain" ] [ "edgeGateway" "publicDomain" ])
+      (rename [ "edge" "landing" "hosts" ] [ "edgeGateway" "landing" "hosts" ])
+      (rename [ "edge" "landing" "url" ] [ "edgeGateway" "landing" "url" ])
+      (rename [ "edge" "tunnelBindAddr" ] [ "edgeGateway" "tunnelBindAddr" ])
+      (rename [ "edge" "tunnelBindPort" ] [ "edgeGateway" "tunnelBindPort" ])
+      (rename [ "edge" "tunnelPortRange" ] [ "edgeGateway" "tunnelPortRange" ])
+      (rename [ "edge" "calls" "relay" "enable" ] [ "edgeGateway" "calls" "relay" "enable" ])
+      (rename [ "edge" "calls" "relay" "port" ] [ "edgeGateway" "calls" "relay" "port" ])
+      (rename [ "edge" "calls" "relay" "mediaPorts" ] [ "edgeGateway" "calls" "relay" "mediaPorts" ])
+      (rename [ "edge" "calls" "relay" "addresses" ] [ "edgeGateway" "calls" "relay" "addresses" ])
+      (rename [ "edge" "heartbeatTtl" ] [ "edgeGateway" "heartbeatTtl" ])
+      (rename [ "edge" "reconcileInterval" ] [ "edgeGateway" "reconcileInterval" ])
+      (rename [ "edge" "registrarApiPort" ] [ "edgeGateway" "registrarApiPort" ])
+      (rename [ "edge" "traefikProviderPort" ] [ "edgeGateway" "traefikProviderPort" ])
+      (rename [ "edge" "traefikMetricsPort" ] [ "edgeGateway" "traefikMetricsPort" ])
+      (rename [ "edge" "registrarApiBind" ] [ "edgeGateway" "registrarApiBind" ])
+      (rename [ "edge" "acmeEmail" ] [ "edgeGateway" "acmeEmail" ])
+      (rename [ "edge" "passport" "enable" ] [ "edgeGateway" "passport" "enable" ])
+      (rename [ "edge" "tenants" ] [ "edgeGateway" "tenants" ])
+      (rename [ "edge" "ci" "enable" ] [ "edgeGateway" "ci" "enable" ])
+      (rename [ "edge" "tang" "enable" ] [ "edgeGateway" "tang" "enable" ])
+      (rename [ "edge" "market" "enable" ] [ "edgeGateway" "market" "enable" ])
+      (rename [ "edge" "market" "cards" "enable" ] [ "edgeGateway" "market" "cards" "enable" ])
+      (rename
+        [ "edge" "market" "stripeSecretKeySealed" ]
+        [ "edgeGateway" "market" "stripeSecretKeySealed" ]
+      )
+      (rename [ "edge" "market" "webhookSecretSealed" ] [ "edgeGateway" "market" "webhookSecretSealed" ])
+      (rename [ "edge" "market" "usdc" "enable" ] [ "edgeGateway" "market" "usdc" "enable" ])
+      (rename [ "edge" "market" "usdc" "networks" ] [ "edgeGateway" "market" "usdc" "networks" ])
+      (rename
+        [ "edge" "market" "usdc" "releaserKeySealed" ]
+        [ "edgeGateway" "market" "usdc" "releaserKeySealed" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "ensRpcUrlSealed" ]
+        [ "edgeGateway" "market" "usdc" "ensRpcUrlSealed" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "binance" "apiUrl" ]
+        [ "edgeGateway" "market" "usdc" "binance" "apiUrl" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "binance" "clientId" ]
+        [ "edgeGateway" "market" "usdc" "binance" "clientId" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "binance" "webhookPublicKeyFile" ]
+        [ "edgeGateway" "market" "usdc" "binance" "webhookPublicKeyFile" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "binance" "keySealed" ]
+        [ "edgeGateway" "market" "usdc" "binance" "keySealed" ]
+      )
+      (rename
+        [ "edge" "market" "usdc" "binance" "tokenSealed" ]
+        [ "edgeGateway" "market" "usdc" "binance" "tokenSealed" ]
+      )
+      (rename [ "edge" "market" "bitcoin" "enable" ] [ "edgeGateway" "market" "bitcoin" "enable" ])
+      (rename [ "edge" "market" "bitcoin" "chain" ] [ "edgeGateway" "market" "bitcoin" "chain" ])
+      (rename [ "edge" "market" "bitcoin" "pruneMiB" ] [ "edgeGateway" "market" "bitcoin" "pruneMiB" ])
+      (rename [ "edge" "market" "monero" "enable" ] [ "edgeGateway" "market" "monero" "enable" ])
+      (rename [ "edge" "market" "monero" "network" ] [ "edgeGateway" "market" "monero" "network" ])
+      (rename [ "edge" "market" "zcash" "enable" ] [ "edgeGateway" "market" "zcash" "enable" ])
+      (rename [ "edge" "market" "zcash" "servers" ] [ "edgeGateway" "market" "zcash" "servers" ])
+      (rename [ "edge" "market" "zcash" "network" ] [ "edgeGateway" "market" "zcash" "network" ])
+      (rename [ "edge" "credentials" "secrets" ] [ "edgeGateway" "credentials" "secrets" ])
+      (rename [ "edge" "credentials" "deployKey" ] [ "edgeGateway" "credentials" "deployKey" ])
+      (rename [ "edge" "credentials" "sealPackage" ] [ "edgeGateway" "credentials" "sealPackage" ])
+      (rename [ "edge" "access" "gpgKeys" ] [ "edgeGateway" "access" "gpgKeys" ])
+      (rename [ "edge" "market" "feeBps" ] [ "edgeGateway" "market" "feeBps" ])
+      (rename [ "edge" "market" "offlineRefundAfter" ] [ "edgeGateway" "market" "offlineRefundAfter" ])
+      (rename [ "edge" "market" "directPay" ] [ "edgeGateway" "market" "directPay" ])
+      (rename [ "edge" "market" "coinFeeLimit" ] [ "edgeGateway" "market" "coinFeeLimit" ])
+      (rename [ "edge" "market" "currency" ] [ "edgeGateway" "market" "currency" ])
+      (rename [ "edge" "market" "backups" "enable" ] [ "edgeGateway" "market" "backups" "enable" ])
+      (rename [ "edge" "market" "storageClass" ] [ "edgeGateway" "market" "storageClass" ])
+      (rename [ "edge" "market" "returnUrl" ] [ "edgeGateway" "market" "returnUrl" ])
+      (rename [ "edge" "market" "stripeApi" ] [ "edgeGateway" "market" "stripeApi" ])
+      (rename [ "edge" "market" "hardware" "enable" ] [ "edgeGateway" "market" "hardware" "enable" ])
+      (rename
+        [ "edge" "market" "hardware" "countries" ]
+        [ "edgeGateway" "market" "hardware" "countries" ]
+      )
+      (rename [ "edge" "market" "hardware" "items" ] [ "edgeGateway" "market" "hardware" "items" ])
+      (rename [ "edge" "vms" "enable" ] [ "edgeGateway" "vms" "enable" ])
+      (rename [ "edge" "vms" "useEmulation" ] [ "edgeGateway" "vms" "useEmulation" ])
+      (rename [ "edge" "vms" "cpu" ] [ "edgeGateway" "vms" "cpu" ])
+      (rename [ "edge" "vms" "memoryMiB" ] [ "edgeGateway" "vms" "memoryMiB" ])
+      (rename [ "edge" "vms" "diskGiB" ] [ "edgeGateway" "vms" "diskGiB" ])
+      (rename [ "edge" "vms" "hostPath" ] [ "edgeGateway" "vms" "hostPath" ])
+      (rename [ "edge" "vms" "domain" ] [ "edgeGateway" "vms" "domain" ])
+      (rename [ "edge" "vms" "uploadMaxGiB" ] [ "edgeGateway" "vms" "uploadMaxGiB" ])
+      (rename [ "edge" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
+      (rename [ "edge" "skypilot" "port" ] [ "edgeGateway" "skypilot" "port" ])
+      (rename [ "edge" "skypilot" "rentableImages" ] [ "edgeGateway" "skypilot" "rentableImages" ])
+      (rename
+        [ "edge" "skypilot" "computePricePerCpuHour" ]
+        [ "edgeGateway" "skypilot" "computePricePerCpuHour" ]
+      )
+      (rename
+        [ "edge" "skypilot" "computePricePerMibHour" ]
+        [ "edgeGateway" "skypilot" "computePricePerMibHour" ]
+      )
+      (rename [ "edge" "inference" "enable" ] [ "edgeGateway" "inference" "enable" ])
+      (rename [ "edge" "inference" "package" ] [ "edgeGateway" "inference" "package" ])
+      (rename [ "edge" "inference" "models" ] [ "edgeGateway" "inference" "models" ])
+      (rename [ "edge" "inference" "portRange" "from" ] [ "edgeGateway" "inference" "portRange" "from" ])
+      (rename [ "edge" "inference" "portRange" "to" ] [ "edgeGateway" "inference" "portRange" "to" ])
+      (rename [ "edge" "lan" "advertise" ] [ "edgeGateway" "lan" "advertise" ])
+      (rename [ "edge" "lan" "url" ] [ "edgeGateway" "lan" "url" ])
+      (rename [ "edge" "dns" "enable" ] [ "edgeGateway" "dns" "enable" ])
+      (rename [ "edge" "dns" "zone" ] [ "edgeGateway" "dns" "zone" ])
+      (rename [ "edge" "dns" "nameservers" ] [ "edgeGateway" "dns" "nameservers" ])
+      (rename [ "edge" "dns" "hostmaster" ] [ "edgeGateway" "dns" "hostmaster" ])
+      (rename [ "edge" "dns" "ipv4" ] [ "edgeGateway" "dns" "ipv4" ])
+      (rename [ "edge" "dns" "ipv6" ] [ "edgeGateway" "dns" "ipv6" ])
+      (rename [ "edge" "dns" "listen" ] [ "edgeGateway" "dns" "listen" ])
+      (rename [ "edge" "dns" "checkUrl" ] [ "edgeGateway" "dns" "checkUrl" ])
+      (rename [ "edge" "dns" "dnssec" "enable" ] [ "edgeGateway" "dns" "dnssec" "enable" ])
+      (rename [ "edge" "dns" "ech" "enable" ] [ "edgeGateway" "dns" "ech" "enable" ])
+      (rename [ "edge" "dns" "ech" "publicName" ] [ "edgeGateway" "dns" "ech" "publicName" ])
+      (rename [ "edge" "dns" "relayRoutes" "enable" ] [ "edgeGateway" "dns" "relayRoutes" "enable" ])
+      (rename [ "edge" "lan" "tunnelEndpoint" ] [ "edgeGateway" "lan" "tunnelEndpoint" ])
+      (rename [ "edge" "lan" "openEnrolment" ] [ "edgeGateway" "lan" "openEnrolment" ])
+      (rename [ "edge" "secondary" "enable" ] [ "edgeGateway" "secondary" "enable" ])
+      (rename [ "edge" "secondary" "file" ] [ "edgeGateway" "secondary" "file" ])
+      (rename [ "edge" "secondary" "interval" ] [ "edgeGateway" "secondary" "interval" ])
+      (rename [ "edge" "official" "cluster" ] [ "edgeGateway" "official" "cluster" ])
+      (rename [ "edge" "official" "peers" ] [ "edgeGateway" "official" "peers" ])
+      (rename [ "edge" "bansFile" ] [ "edgeGateway" "registrar" "bansFile" ])
+      (rename [ "edge" "manage" "enable" ] [ "edgeGateway" "manage" "enable" ])
+      (rename [ "edge" "hidden" "tor" "enable" ] [ "edgeGateway" "hidden" "tor" "enable" ])
+      (rename [ "edge" "hidden" "i2p" "enable" ] [ "edgeGateway" "hidden" "i2p" "enable" ])
+      (rename [ "edge" "exit" "enable" ] [ "edgeGateway" "exit" "enable" ])
+      (rename [ "edge" "exit" "port" ] [ "edgeGateway" "exit" "port" ])
+      (rename [ "edge" "exit" "subnet" ] [ "edgeGateway" "exit" "subnet" ])
+      (rename [ "edge" "exit" "endpoint" ] [ "edgeGateway" "exit" "endpoint" ])
+      (rename [ "edge" "exit" "onion" "enable" ] [ "edgeGateway" "exit" "onion" "enable" ])
+      (rename [ "edge" "exit" "onion" "port" ] [ "edgeGateway" "exit" "onion" "port" ])
+      (rename [ "edge" "exit" "socksPort" ] [ "edgeGateway" "exit" "socksPort" ])
+      (rename [ "edge" "manage" "ui" ] [ "edgeGateway" "manage" "ui" ])
+      (rename [ "edge" "uplink" "enable" ] [ "edgeGateway" "uplink" "enable" ])
+      (rename [ "edge" "uplink" "configFile" ] [ "edgeGateway" "uplink" "configFile" ])
+      (rename [ "edge" "uplink" "registrarUrl" ] [ "edgeGateway" "uplink" "registrarUrl" ])
+      (rename [ "edge" "uplink" "tunnelEndpoint" ] [ "edgeGateway" "uplink" "tunnelEndpoint" ])
+      (rename [ "edge" "uplink" "id" ] [ "edgeGateway" "uplink" "id" ])
+      (rename [ "edge" "uplink" "tokenFile" ] [ "edgeGateway" "uplink" "tokenFile" ])
+      (rename [ "edge" "uplink" "pinFile" ] [ "edgeGateway" "uplink" "pinFile" ])
+      (rename [ "edge" "uplink" "interval" ] [ "edgeGateway" "uplink" "interval" ])
+      (rename [ "edge" "registrar" "package" ] [ "edgeGateway" "registrar" "package" ])
+      (rename [ "edge" "cluster" "enable" ] [ "edgeGateway" "cluster" "enable" ])
+      (rename [ "edge" "cluster" "package" ] [ "edgeGateway" "cluster" "package" ])
+      (rename [ "edge" "cluster" "agentTokenFile" ] [ "edgeGateway" "cluster" "agentTokenFile" ])
+      (rename [ "edge" "cluster" "advertiseAddr" ] [ "edgeGateway" "cluster" "advertiseAddr" ])
+      (rename [ "edge" "cluster" "apiPort" ] [ "edgeGateway" "cluster" "apiPort" ])
+      (rename [ "edge" "cluster" "supervisorPort" ] [ "edgeGateway" "cluster" "supervisorPort" ])
+      (rename [ "edge" "cluster" "cni" ] [ "edgeGateway" "cluster" "cni" ])
+      (rename [ "edge" "cluster" "longhornChart" ] [ "edgeGateway" "cluster" "longhornChart" ])
+      (rename [ "edge" "gateway" "enable" ] [ "edgeGateway" "appliance" "enable" ])
+      (rename [ "edge" "gateway" "skypilot" "enable" ] [ "edgeGateway" "appliance" "skypilot" "enable" ])
+      (rename [ "edge" "gateway" "skypilot" "port" ] [ "edgeGateway" "appliance" "skypilot" "port" ])
+      # Rathole names already warned once when the tunnel moved to QUIC; they
+      # now point at the unified edge-gateway options, still silently.
+      (alias [ "proxy" "edgeRatholeEndpoint" ] [ "edgeGateway" "tunnelEndpoint" ])
+      (alias [ "edge" "ratholeBindAddr" ] [ "edgeGateway" "tunnelBindAddr" ])
+      (alias [ "edge" "ratholeBindPort" ] [ "edgeGateway" "tunnelBindPort" ])
+      (alias [ "edge" "ratholePortRange" ] [ "edgeGateway" "tunnelPortRange" ])
+      (alias [ "edge" "lan" "ratholeEndpoint" ] [ "edgeGateway" "lan" "tunnelEndpoint" ])
+      (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edgeGateway" "uplink" "tunnelEndpoint" ])
     ]
     ++ map gone [
       [
@@ -185,7 +394,7 @@ in
               default = false;
               description = ''
                 This server is the box's edge (`losos-install --tang-edge`,
-                losos.edge.tang), at `<registrar>/tang/<id>`: a key made for
+                losos.edgeGateway.tang), at `<registrar>/tang/<id>`: a key made for
                 this box alone, which the edge stops answering for once the
                 owner reports the box stolen there. It is required on its
                 own, not one of the servers any one of which will do.
@@ -590,12 +799,12 @@ in
       '';
     };
 
-    # ── Master proxy (appliance side) ───────────────────────────────────────
+    # ── Edge gateway (appliance / box side) ─────────────────────────────────
     # Replaces the retired losos.cfd (Cloudflare Tunnel). The appliance dials
     # out to the edge over a QUIC tunnel (no inbound public port) and
     # announces itself to the edge's losos-registrar, which rewrites Traefik
     # and the tunnel's services there. See docs/superpowers/specs/2026-08-17-master-proxy-design.md
-    # and modules/proxy.nix. The edge side of the contract is losos.edge.*
+    # and modules/proxy.nix. The edge side of the contract is losos.edgeGateway.*
     # (below). The on-box Nginx stays the slave proxy on :80.
     # The fallback that needs no edge at all (modules/edgeless.nix,
     # handbook/docs/in-depth/edgeless.md). Built as
@@ -611,19 +820,19 @@ in
         at `<name>.local/mesh/v1/link` (mDNS), with its own key, so sharing
         files and editing together across boxes keeps working
         (losos.cloud.mesh.enable is on by default here). Settings that only
-        an edge can serve (losos.proxy.enable, losos.cluster.enable,
+        an edge can serve (losos.edgeGateway.tunnel.enable, losos.cluster.enable,
         losos.sharingMyStorage, losos.sharingLocally,
         losos.inference.lend.enable) are held off, and the disk key may not
         be sealed to an edge's Tang server.
       '';
     };
 
-    proxy.enable = lib.mkOption {
+    edgeGateway.tunnel.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Enable the master-proxy appliance side: a QUIC tunnel client that
-        dials out to the edge (losos.proxy.edgeTunnelEndpoint) and a
+        dials out to the edge (losos.edgeGateway.tunnelEndpoint) and a
         losos-registrar announce service that registers/heartbeats this
         appliance with the edge. The on-box Nginx stays the slave proxy on
         :80; the tunnel delivers each connection to it. No inbound public port is
@@ -631,21 +840,21 @@ in
       '';
     };
 
-    proxy.edgeTunnelEndpoint = lib.mkOption {
+    edgeGateway.tunnelEndpoint = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "edge.example:2333";
       description = ''
         host:port the tunnel client dials when this box uses the configured
-        registrar (losos.proxy.registrarUrl), QUIC on UDP or, where UDP is
-        blocked, TLS on TCP: the edge's losos.edge.tunnelBindPort. Unset by
+        registrar (losos.edgeGateway.registrarUrl), QUIC on UDP or, where UDP is
+        blocked, TLS on TCP: the edge's losos.edgeGateway.tunnelBindPort. Unset by
         default: the box finds the tunnel endpoint from the edge's mDNS
         advert (`tunnel=`), not from a baked-in host. Set it only with
         registrarUrl, as an opt-in override.
       '';
     };
 
-    proxy.bansFile = lib.mkOption {
+    edgeGateway.bansFile = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/losos/edge-bans.json";
       description = ''
@@ -657,7 +866,7 @@ in
       '';
     };
 
-    proxy.registrarUrl = lib.mkOption {
+    edgeGateway.registrarUrl = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       # Unset on purpose: a box finds its edge over mDNS
       # (`_losos-edge._tcp`, backend/src/edge.rs). Never default this to a
@@ -677,39 +886,39 @@ in
       '';
     };
 
-    proxy.hostname = lib.mkOption {
+    edgeGateway.hostname = lib.mkOption {
       type = lib.types.str;
       default = "${config.losos.hostName}.losos.cfd";
       defaultText = lib.literalExpression "\${config.losos.hostName}.losos.cfd";
       description = "Public hostname this appliance registers; Traefik routes Host(<hostname>) through the tunnel to this box's Nginx.";
     };
 
-    proxy.applianceId = lib.mkOption {
+    edgeGateway.applianceId = lib.mkOption {
       type = lib.types.str;
       default = config.losos.hostName;
       defaultText = lib.literalExpression "config.losos.hostName";
       description = "Stable appliance id; the registry key and the tunnel service name.";
     };
 
-    proxy.tokenFile = lib.mkOption {
+    edgeGateway.tokenFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-proxy-token";
       description = ''
         Per-appliance shared secret (0600, persisted via /var). Used both to
         authenticate /register and as the tunnel service token. Must match
-        losos.edge.tenants.<applianceId>.tokenFile on the edge. Provision out
+        losos.edgeGateway.tenants.<applianceId>.tokenFile on the edge. Provision out
         of band (agenix or a manual write), not via the nix store.
       '';
     };
 
-    proxy.tunnelPinFile = lib.mkOption {
+    edgeGateway.tunnelPinFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-tunnel-pin";
       description = ''
         Where the appliance keeps the SHA-256 of a configured edge's
         tunnel certificate (64 hex characters). Nothing to provision: before
         the tunnel first dials, losos-tunnel-client fetches it from the
-        edge lososd chose (a LAN advert, or losos.proxy.registrarUrl when
+        edge lososd chose (a LAN advert, or losos.edgeGateway.registrarUrl when
         that override is set) and keeps it here, and the tunnel accepts
         that certificate and no other from then on (trust on first use, over
         the registrar's TLS). A file already present is never overwritten,
@@ -720,7 +929,7 @@ in
       '';
     };
 
-    proxy.tlsPassthrough = {
+    edgeGateway.tlsPassthrough = {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
@@ -747,7 +956,7 @@ in
       };
     };
 
-    proxy.pauseSharingAfter = lib.mkOption {
+    edgeGateway.pauseSharingAfter = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 600;
       example = 1800;
@@ -761,7 +970,7 @@ in
       '';
     };
 
-    proxy.gateways = {
+    edgeGateway.trust = {
       tpmRoots = lib.mkOption {
         type = lib.types.path;
         default = "${import ../nix/gateway/tpm-roots.nix { inherit pkgs; }}/tpm-roots.pem";
@@ -860,13 +1069,13 @@ in
       };
     };
 
-    proxy.heartbeatInterval = lib.mkOption {
+    edgeGateway.heartbeatInterval = lib.mkOption {
       type = lib.types.str;
       default = "30s";
-      description = "Cadence losos-registrar announce POSTs /heartbeat. Must be well under losos.edge.heartbeatTtl.";
+      description = "Cadence losos-registrar announce POSTs /heartbeat. Must be well under losos.edgeGateway.heartbeatTtl.";
     };
 
-    proxy.registrar.package = lib.mkOption {
+    edgeGateway.registrar.package = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
       default = null;
       description = ''
@@ -950,8 +1159,8 @@ in
 
     cluster.nodeName = lib.mkOption {
       type = lib.types.str;
-      default = config.losos.proxy.applianceId;
-      defaultText = lib.literalExpression "config.losos.proxy.applianceId";
+      default = config.losos.edgeGateway.applianceId;
+      defaultText = lib.literalExpression "config.losos.edgeGateway.applianceId";
       description = ''
         This box's node name in the mesh cluster. Defaults to the appliance id
         rather than losos.hostName, because every appliance ships the same
@@ -1507,7 +1716,7 @@ in
 
     # mDNS and DNS-SD through systemd-resolved (modules/mdns.nix). Set by the
     # box's own modules/configuration.nix and by an edge that advertises
-    # itself (losos.edge.lan.advertise), never by an owner: nix/options-doc.nix
+    # itself (losos.edgeGateway.lan.advertise), never by an owner: nix/options-doc.nix
     # leaves the whole prefix out of the Advanced pane and /api/apply, because
     # a box with mDNS off is a box nobody can find.
     mdns.enable = lib.mkOption {
@@ -1577,8 +1786,8 @@ in
       description = ''
         The UDP port call media arrives on, on a box that tunnels through
         no edge. It is opened on the box's firewall while calls are on. A
-        box with `losos.proxy.enable` opens no port: its media goes
-        through the edge over QUIC (`losos.edge.calls.relay`).
+        box with `losos.edgeGateway.tunnel.enable` opens no port: its media goes
+        through the edge over QUIC (`losos.edgeGateway.calls.relay`).
       '';
     };
 
@@ -1650,8 +1859,11 @@ in
     cloud.mesh.name = lib.mkOption {
       type = lib.types.str;
       default =
-        if config.losos.proxy.enable then config.losos.proxy.hostname else "${config.losos.hostName}.local";
-      defaultText = lib.literalExpression ''if config.losos.proxy.enable then config.losos.proxy.hostname else "''${config.losos.hostName}.local"'';
+        if config.losos.edgeGateway.tunnel.enable then
+          config.losos.edgeGateway.hostname
+        else
+          "${config.losos.hostName}.local";
+      defaultText = lib.literalExpression ''if config.losos.edgeGateway.tunnel.enable then config.losos.edgeGateway.hostname else "''${config.losos.hostName}.local"'';
       description = ''
         The name other boxes reach this one by, the part after the @ in
         people's addresses here (eva@kitchenbox.local). Other boxes keep
@@ -1662,8 +1874,8 @@ in
 
     cloud.mesh.selfSigned = lib.mkOption {
       type = lib.types.bool;
-      default = !config.losos.proxy.enable;
-      defaultText = lib.literalExpression "!config.losos.proxy.enable";
+      default = !config.losos.edgeGateway.tunnel.enable;
+      defaultText = lib.literalExpression "!config.losos.edgeGateway.tunnel.enable";
       description = ''
         Accept another box's self-signed certificate when dialling it. Who a
         box is rests on its own key, checked in the link's handshake, either
@@ -2034,7 +2246,8 @@ in
         from the owner's data, and cannot take more than
         `inference.lend.memoryMiB`: a request for more stops the lending
         server, never LosOS Cloud. Needs the edge proxy
-        (losos.proxy.enable) and the master switch off (`ai.disable`).
+        (losos.edgeGateway.tunnel.enable) and the master switch off
+        (`ai.disable`).
       '';
     };
 
@@ -2108,7 +2321,7 @@ in
         lososd turns it on only while a local gateway answers (an edge whose
         link from this box is secondary, backend/src/edge.rs): an official
         edge alone is refused with 409 `localGatewayRequired`. With no local
-        gateway for losos.proxy.pauseSharingAfter seconds the box turns it
+        gateway for losos.edgeGateway.pauseSharingAfter seconds the box turns it
         off by itself, and back on a minute after one answers again. It is
         independent of losos.sharingMyStorage: a box can share with its
         local gateway and keep everything from the official edges.
@@ -2624,10 +2837,10 @@ in
         while it is away from the box's network. The terminal's two routes,
         `/api/access/host-key` and `/api/access/call`, then answer through
         the tunnel as well as on the LAN, and the host key's answer names
-        the edge address (`https://` and `losos.proxy.hostname`) for the
+        the edge address (`https://` and `losos.edgeGateway.hostname`) for the
         client to remember at login. A call is signed by a seeded key,
         carries a token and is encrypted to this box's own key, so the edge
-        carries it without reading it. Only while `losos.proxy.enable`; off,
+        carries it without reading it. Only while `losos.edgeGateway.tunnel.enable`; off,
         both routes are LAN-only like the rest of `/api/`. See
         docs/terminal-access.md.
       '';
@@ -2848,7 +3061,7 @@ in
         Show the Order button in LosOS Diagrams, which buys the parts of a
         diagram from the official edge's hardware catalogue through a
         Stripe Checkout. It needs the box to be joined to the edge
-        (`losos.proxy.enable`); without that the button says the shop is
+        (`losos.edgeGateway.tunnel.enable`); without that the button says the shop is
         out of reach.
       '';
     };
@@ -2946,7 +3159,7 @@ in
       description = ''
         The edge-prefilled medium: the autorun install runs with
         `--tang-edge`, sealing the disk key to the TPM2 AND the medium's edge
-        (`losos.proxy.registrarUrl`, which `--tang-edge` with no address
+        (`losos.edgeGateway.registrarUrl`, which `--tang-edge` with no address
         asks). The edge then stops answering for the box once its owner
         reports it stolen (modules/network-unlock.nix,
         nix/tests/edge-unlock.nix). The prefilled flag sits ahead of every
@@ -3051,26 +3264,61 @@ in
       '';
     };
 
-    # ── Master proxy (edge side) ───────────────────────────────────────────
+    # ── Edge gateway (server side) ──────────────────────────────────────────
     # Options for the edge system (flake output `nixosModules.edge`), which
     # runs Traefik (master proxy), the QUIC tunnel server, and losos-registrar
-    # (serve). Only used by that module; the appliance uses losos.proxy.* above.
-    edge.enable = lib.mkOption {
+    # (serve). Only used by that module; the appliance uses losos.edgeGateway.* above.
+    edgeGateway.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Configure this system as the losos master-proxy edge (Traefik + tunnel server + losos-registrar).";
+      description = "Configure this system as a LosOS edge gateway (Traefik + tunnel server + losos-registrar).";
     };
 
-    edge.publicDomain = lib.mkOption {
+    # Declared here so the `losos.edge.gateway.*` aliases in `imports` exist
+    # on the appliance too (options.nix is in every configuration). The
+    # config that turns the machine into the LAN appliance lives in
+    # modules/edge-gateway.nix and does nothing unless this is on.
+    edgeGateway.appliance.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Make this machine a LosOS edge gateway
+        (handbook/docs/in-depth/edge-federation.md): the edge module with LAN
+        advertising, open enrolment and the manage page on, the uplink read
+        from a runtime file (written from the manage page), and no shell.
+        The shape of the `losos-disk-edge-qcow2` image. Import
+        nixosModules.edge and set this on an existing NixOS machine for the
+        same thing without the image.
+      '';
+    };
+
+    edgeGateway.appliance.skypilot = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Run a gateway-local SkyPilot API server over a k3s cluster, so
+          kinda-shared capacity in this network is schedulable without
+          involving the official edge (Phase 3).
+        '';
+      };
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 46581;
+        description = "Port the gateway-local SkyPilot API server listens on.";
+      };
+    };
+
+    edgeGateway.publicDomain = lib.mkOption {
       type = lib.types.str;
       default = "losos.cfd";
       description = "Apex domain. The static registration router is register.<publicDomain>; per-appliance hostnames live under it.";
     };
 
-    edge.landing.hosts = lib.mkOption {
+    edgeGateway.landing.hosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "edge.${config.losos.edge.publicDomain}" ];
-      defaultText = lib.literalExpression ''[ "edge.''${config.losos.edge.publicDomain}" ]'';
+      default = [ "edge.${config.losos.edgeGateway.publicDomain}" ];
+      defaultText = lib.literalExpression ''[ "edge.''${config.losos.edgeGateway.publicDomain}" ]'';
       example = [
         "edge.example.org"
         "example.org"
@@ -3086,13 +3334,13 @@ in
       '';
     };
 
-    edge.landing.url = lib.mkOption {
+    edgeGateway.landing.url = lib.mkOption {
       type = lib.types.str;
       default = "https://losos.dasmat.us";
       description = "Where `edge.landing.hosts` send a browser: the handbook, which says what an edge is.";
     };
 
-    edge.tunnelBindAddr = lib.mkOption {
+    edgeGateway.tunnelBindAddr = lib.mkOption {
       type = lib.types.str;
       default = "::";
       description = ''
@@ -3107,19 +3355,19 @@ in
       '';
     };
 
-    edge.tunnelBindPort = lib.mkOption {
+    edgeGateway.tunnelBindPort = lib.mkOption {
       type = lib.types.port;
       default = 2333;
       description = "UDP port boxes dial the tunnel on (QUIC).";
     };
 
-    edge.tunnelPortRange = lib.mkOption {
+    edgeGateway.tunnelPortRange = lib.mkOption {
       type = lib.types.str;
       default = "50000-50100";
       description = "lo-hi range of loopback TCP ports the registrar gives each box's tunnel service on the edge, where Traefik reaches it.";
     };
 
-    edge.calls.relay.enable = lib.mkOption {
+    edgeGateway.calls.relay.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -3132,19 +3380,19 @@ in
       '';
     };
 
-    edge.calls.relay.port = lib.mkOption {
+    edgeGateway.calls.relay.port = lib.mkOption {
       type = lib.types.port;
       default = 7883;
       description = "UDP port boxes reach the calls relay on (QUIC).";
     };
 
-    edge.calls.relay.mediaPorts = lib.mkOption {
+    edgeGateway.calls.relay.mediaPorts = lib.mkOption {
       type = lib.types.str;
       default = "40000-40999";
       description = "lo-hi range of UDP ports the calls relay gives boxes, one each, for browsers to send call media to.";
     };
 
-    edge.calls.relay.addresses = lib.mkOption {
+    edgeGateway.calls.relay.addresses = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "10.0.0.5=203.0.113.7" ];
@@ -3155,7 +3403,7 @@ in
       '';
     };
 
-    edge.heartbeatTtl = lib.mkOption {
+    edgeGateway.heartbeatTtl = lib.mkOption {
       type = lib.types.str;
       default = "120s";
       description = ''
@@ -3166,7 +3414,7 @@ in
       '';
     };
 
-    edge.reconcileInterval = lib.mkOption {
+    edgeGateway.reconcileInterval = lib.mkOption {
       type = lib.types.str;
       default = "15s";
       description = ''
@@ -3177,13 +3425,13 @@ in
       '';
     };
 
-    edge.registrarApiPort = lib.mkOption {
+    edgeGateway.registrarApiPort = lib.mkOption {
       type = lib.types.port;
       default = 8443;
       description = "Loopback port the losos-registrar HTTP API listens on; Traefik forwards register.<publicDomain> here.";
     };
 
-    edge.traefikProviderPort = lib.mkOption {
+    edgeGateway.traefikProviderPort = lib.mkOption {
       type = lib.types.port;
       default = 8090;
       description = ''
@@ -3194,7 +3442,7 @@ in
       '';
     };
 
-    edge.traefikMetricsPort = lib.mkOption {
+    edgeGateway.traefikMetricsPort = lib.mkOption {
       type = lib.types.port;
       default = 8091;
       description = ''
@@ -3204,7 +3452,7 @@ in
       '';
     };
 
-    edge.registrarApiBind = lib.mkOption {
+    edgeGateway.registrarApiBind = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1";
       description = ''
@@ -3216,13 +3464,13 @@ in
       '';
     };
 
-    edge.acmeEmail = lib.mkOption {
+    edgeGateway.acmeEmail = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Let's Encrypt account email for the on-demand cert resolver. Required when losos.edge.enable.";
+      description = "Let's Encrypt account email for the on-demand cert resolver. Required when losos.edgeGateway.enable.";
     };
 
-    edge.passport.enable = lib.mkOption {
+    edgeGateway.passport.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -3238,7 +3486,7 @@ in
       '';
     };
 
-    edge.tenants = lib.mkOption {
+    edgeGateway.tenants = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
@@ -3250,7 +3498,7 @@ in
               type = secretPath;
               description = ''
                 Path to this appliance's token (0600); must match the
-                appliance's losos.proxy.tokenFile. Use an agenix/runtime secret
+                appliance's losos.edgeGateway.tokenFile. Use an agenix/runtime secret
                 path, not a store path, so the token stays out of the
                 world-readable nix store.
               '';
@@ -3260,11 +3508,11 @@ in
               default = false;
               description = ''
                 Permit this appliance to buy and sell storage and compute on
-                the edge's Stripe Connect market (losos.edge.market). Separate
+                the edge's Stripe Connect market (losos.edgeGateway.market). Separate
                 from registration and from `cluster`: being published through
                 the proxy, or lending compute to the mesh, does not mean the
                 operator agreed to settle money with this box. Inert unless
-                losos.edge.market.enable is set.
+                losos.edgeGateway.market.enable is set.
 
                 Like `cluster`, this reaches the registrar only because
                 modules/edge.nix renders it into tenants.json.
@@ -3307,11 +3555,11 @@ in
               default = false;
               description = ''
                 Let this tenant send its traffic out through this edge
-                (losos.edge.exit). A fifth bit, apart from the others: the
+                (losos.edgeGateway.exit). A fifth bit, apart from the others: the
                 edge's address becomes the tenant's on the internet, which
                 publishing a website through it never meant. Rendered into
                 tenants.json like `cluster` and `market`. Inert unless
-                losos.edge.exit.enable is set.
+                losos.edgeGateway.exit.enable is set.
               '';
             };
           };
@@ -3322,7 +3570,7 @@ in
     };
 
     # ── Mesh CI (edge side) ─────────────────────────────────────────────────
-    edge.ci.enable = lib.mkOption {
+    edgeGateway.ci.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -3333,7 +3581,7 @@ in
       '';
     };
 
-    edge.tang.enable = lib.mkOption {
+    edgeGateway.tang.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -3356,18 +3604,18 @@ in
     # The edge is the Stripe platform account: buyers pay it, the seller's share
     # is forwarded to the seller's connected account, and `feeBps` stays behind.
     # Off by default; see handbook/docs/in-depth/market.md.
-    edge.market.enable = lib.mkOption {
+    edgeGateway.market.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Serve the /market/* routes of losos-registrar. Without this every one
-        of them answers 503. With `losos.edge.market.cards.enable` (the
+        of them answers 503. With `losos.edgeGateway.market.cards.enable` (the
         default) it needs a Stripe platform account with Connect enabled; see
         handbook/docs/in-depth/market.md for the one-time dashboard setup.
       '';
     };
 
-    edge.market.cards.enable = lib.mkOption {
+    edgeGateway.market.cards.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -3376,12 +3624,12 @@ in
         Monero when they are on) and needs no Stripe account: no
         `losos-stripe-gate` unit runs, no Stripe key is sealed, and the
         market's mode is that of its USDC networks, so a live edge lists the
-        mainnet ones. Needs `losos.edge.market.usdc.enable`. Hardware sales
+        mainnet ones. Needs `losos.edgeGateway.market.usdc.enable`. Hardware sales
         are paid by card, so they need it on.
       '';
     };
 
-    edge.market.stripeSecretKeySealed = lib.mkOption {
+    edgeGateway.market.stripeSecretKeySealed = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-stripe-secret-key.cred";
       description = ''
@@ -3402,7 +3650,7 @@ in
       '';
     };
 
-    edge.market.webhookSecretSealed = lib.mkOption {
+    edgeGateway.market.webhookSecretSealed = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-stripe-webhook-secret.cred";
       description = ''
@@ -3418,19 +3666,19 @@ in
       '';
     };
 
-    edge.market.usdc.enable = lib.mkOption {
+    edgeGateway.market.usdc.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Settle storage, compute and machine orders in USDC instead of Stripe,
-        on the networks in `losos.edge.market.usdc.networks`; the buyer picks
+        on the networks in `losos.edgeGateway.market.usdc.networks`; the buyer picks
         one per order. Hardware checkouts stay on Stripe. Needs
-        `losos.edge.market.currency = "usd"`: a price in cents is that many
+        `losos.edgeGateway.market.currency = "usd"`: a price in cents is that many
         USDC cents. See handbook/docs/in-depth/market.md.
       '';
     };
 
-    edge.market.usdc.networks = lib.mkOption {
+    edgeGateway.market.usdc.networks = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (
           { name, ... }:
@@ -3446,7 +3694,7 @@ in
                   this treasury must name the releaser
                   `losos edge escrow releaser` shows. A Solana network
                   without it takes direct transfers to the seller, offered only
-                  with `losos.edge.market.directPay`.
+                  with `losos.edgeGateway.market.directPay`.
                 '';
               };
               treasury = lib.mkOption {
@@ -3504,7 +3752,7 @@ in
       '';
     };
 
-    edge.market.usdc.releaserKeySealed = lib.mkOption {
+    edgeGateway.market.usdc.releaserKeySealed = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-usdc-releaser-key.cred";
       description = ''
@@ -3520,7 +3768,7 @@ in
       '';
     };
 
-    edge.market.usdc.ensRpcUrlSealed = lib.mkOption {
+    edgeGateway.market.usdc.ensRpcUrlSealed = lib.mkOption {
       type = lib.types.nullOr secretPath;
       default = null;
       example = "/var/secrets/losos-ens-rpc.cred";
@@ -3532,14 +3780,14 @@ in
       '';
     };
 
-    edge.market.usdc.binance = {
+    edgeGateway.market.usdc.binance = {
       enable = lib.mkEnableOption ''
         buying USDC with euros at Binance from the box's wallet. The edge
         signs each order with its Binance Connect partner key and hands the box
         Binance's checkout; the buyer signs in to Binance, passes its identity
         checks and pays there, and Binance withdraws the USDC on Base to the
         box's wallet. Needs the live `base` network in
-        `losos.edge.market.usdc.networks` and a Binance Connect partner
+        `losos.edgeGateway.market.usdc.networks` and a Binance Connect partner
         account, whose details fill the options below
       '';
       apiUrl = lib.mkOption {
@@ -3589,7 +3837,7 @@ in
       };
     };
 
-    edge.market.bitcoin.enable = lib.mkOption {
+    edgeGateway.market.bitcoin.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -3599,12 +3847,12 @@ in
         extended public key, so the coins go straight to the seller and the
         edge never holds a private key. The platform fee on these orders is
         owed by the seller and settled in USDC (`coinFeeLimit`). Needs
-        `losos.edge.market.usdc.enable`, and buyers see it only with
+        `losos.edgeGateway.market.usdc.enable`, and buyers see it only with
         `directPay`. See handbook/docs/in-depth/market.md.
       '';
     };
 
-    edge.market.bitcoin.chain = lib.mkOption {
+    edgeGateway.market.bitcoin.chain = lib.mkOption {
       type = lib.types.enum [
         "main"
         "testnet4"
@@ -3621,7 +3869,7 @@ in
       '';
     };
 
-    edge.market.bitcoin.pruneMiB = lib.mkOption {
+    edgeGateway.market.bitcoin.pruneMiB = lib.mkOption {
       type = lib.types.ints.between 550 1000000;
       default = 10240;
       description = ''
@@ -3631,7 +3879,7 @@ in
       '';
     };
 
-    edge.market.monero.enable = lib.mkOption {
+    edgeGateway.market.monero.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -3642,12 +3890,12 @@ in
         fresh subaddress of the seller's own wallet, so the coins go straight
         to the seller and nothing on the edge can spend them. The platform
         fee on these orders is owed by the seller and settled in USDC
-        (`coinFeeLimit`). Needs `losos.edge.market.usdc.enable`, and buyers
+        (`coinFeeLimit`). Needs `losos.edgeGateway.market.usdc.enable`, and buyers
         see it only with `directPay`. See handbook/docs/in-depth/market.md.
       '';
     };
 
-    edge.market.monero.network = lib.mkOption {
+    edgeGateway.market.monero.network = lib.mkOption {
       type = lib.types.enum [
         "mainnet"
         "stagenet"
@@ -3662,7 +3910,7 @@ in
       '';
     };
 
-    edge.market.zcash.enable = lib.mkOption {
+    edgeGateway.market.zcash.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -3676,12 +3924,12 @@ in
         itself, so the key never leaves the edge, and counts a payment only
         when servers of two different operators agree on it. The platform fee
         on these orders is owed by the seller and settled in USDC
-        (`coinFeeLimit`). Needs `losos.edge.market.usdc.enable`, and buyers
+        (`coinFeeLimit`). Needs `losos.edgeGateway.market.usdc.enable`, and buyers
         see it only with `directPay`. See handbook/docs/in-depth/market.md.
       '';
     };
 
-    edge.market.zcash.servers = lib.mkOption {
+    edgeGateway.market.zcash.servers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
         "https://zec-node.cakewallet.com:443"
@@ -3699,7 +3947,7 @@ in
       '';
     };
 
-    edge.market.zcash.network = lib.mkOption {
+    edgeGateway.market.zcash.network = lib.mkOption {
       type = lib.types.enum [
         "mainnet"
         "testnet"
@@ -3721,7 +3969,7 @@ in
     # `losos-seal-credential` on the edge, which seals it with systemd-creds.
     # The deploy key can run nothing else. See "Edge keys from Actions secrets"
     # in docs/ci-and-releases.md.
-    edge.credentials.secrets = lib.mkOption {
+    edgeGateway.credentials.secrets = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
@@ -3759,11 +4007,11 @@ in
         name. The edge module lists `stripe-secret-key`,
         `stripe-webhook-secret` and the USDC ones; a module that needs
         another secret adds an entry, or adds its unit to an entry's `units`
-        (`losos.edge.credentials.secrets.stripe-webhook-secret.units = [ "x.service" ]`).
+        (`losos.edgeGateway.credentials.secrets.stripe-webhook-secret.units = [ "x.service" ]`).
       '';
     };
 
-    edge.credentials.deployKey = lib.mkOption {
+    edgeGateway.credentials.deployKey = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "ssh-ed25519 AAAAC3Nza... losos-edge-credentials";
@@ -3773,13 +4021,13 @@ in
         it turns sshd on and lets that key in as root with
         `restrict,command="losos-seal-credential"`: it gets no shell, no
         forwarding and no terminal, and can only seal one of the secrets in
-        `losos.edge.credentials.secrets`, named by the command it sends. Null (the
+        `losos.edgeGateway.credentials.secrets`, named by the command it sends. Null (the
         default), nothing is added and secrets are sealed by hand as
         handbook/docs/in-depth/market.md describes (Operator setup).
       '';
     };
 
-    edge.credentials.sealPackage = lib.mkOption {
+    edgeGateway.credentials.sealPackage = lib.mkOption {
       type = lib.types.package;
       internal = true;
       readOnly = true;
@@ -3789,7 +4037,7 @@ in
       '';
     };
 
-    edge.access.gpgKeys = lib.mkOption {
+    edgeGateway.access.gpgKeys = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = lib.literalExpression "[ (builtins.readFile ./operator.pub.asc) ]";
@@ -3803,7 +4051,7 @@ in
       '';
     };
 
-    edge.market.feeBps = lib.mkOption {
+    edgeGateway.market.feeBps = lib.mkOption {
       type = lib.types.ints.between 0 2000;
       default = 400;
       description = ''
@@ -3817,7 +4065,7 @@ in
       '';
     };
 
-    edge.market.offlineRefundAfter = lib.mkOption {
+    edgeGateway.market.offlineRefundAfter = lib.mkOption {
       type = lib.types.ints.between 60 604800;
       default = 86400;
       description = ''
@@ -3834,7 +4082,7 @@ in
       '';
     };
 
-    edge.market.directPay = lib.mkOption {
+    edgeGateway.market.directPay = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -3849,7 +4097,7 @@ in
       '';
     };
 
-    edge.market.coinFeeLimit = lib.mkOption {
+    edgeGateway.market.coinFeeLimit = lib.mkOption {
       type = lib.types.ints.between 0 100000;
       default = 1000;
       description = ''
@@ -3864,7 +4112,7 @@ in
       '';
     };
 
-    edge.market.currency = lib.mkOption {
+    edgeGateway.market.currency = lib.mkOption {
       type = lib.types.enum [
         "aud"
         "cad"
@@ -3884,7 +4132,7 @@ in
       '';
     };
 
-    edge.market.backups.enable = lib.mkOption {
+    edgeGateway.market.backups.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -3896,7 +4144,7 @@ in
       '';
     };
 
-    edge.market.storageClass = lib.mkOption {
+    edgeGateway.market.storageClass = lib.mkOption {
       # A DNS-1123 subdomain, as Kubernetes requires of the name: at most
       # 253 characters, each dot-separated label at most 63. The registrar
       # applies the same check to --market-storage-class.
@@ -3912,7 +4160,7 @@ in
       '';
     };
 
-    edge.market.returnUrl = lib.mkOption {
+    edgeGateway.market.returnUrl = lib.mkOption {
       type = lib.types.str;
       default = "";
       example = "https://losos.cfd/market";
@@ -3925,7 +4173,7 @@ in
       '';
     };
 
-    edge.market.stripeApi = lib.mkOption {
+    edgeGateway.market.stripeApi = lib.mkOption {
       type = lib.types.str;
       default = "https://api.stripe.com";
       visible = false;
@@ -3935,14 +4183,14 @@ in
       '';
     };
 
-    edge.market.hardware.enable = lib.mkOption {
+    edgeGateway.market.hardware.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       visible = false;
       description = "Sell `hardware.items` through the market's Stripe account.";
     };
 
-    edge.market.hardware.countries = lib.mkOption {
+    edgeGateway.market.hardware.countries = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[A-Z]{2}");
       default = [
         "SK"
@@ -3956,7 +4204,7 @@ in
       description = "Countries a hardware order may ship to (ISO 3166-1 alpha-2).";
     };
 
-    edge.market.hardware.items = lib.mkOption {
+    edgeGateway.market.hardware.items = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {
@@ -3994,7 +4242,7 @@ in
     # the replica (edge/registrar/src/vms.rs,
     # handbook/docs/in-depth/virtual-machines.md). Boxes host them only while
     # they share their storage.
-    edge.vms.enable = lib.mkOption {
+    edgeGateway.vms.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4004,11 +4252,11 @@ in
         and the registrar's machine routes. A box hosts machines only while
         it shares its storage (losos.sharingMyStorage). Each sale is split
         evenly between the hosting box's owner and the platform. Needs
-        losos.edge.market.enable.
+        losos.edgeGateway.market.enable.
       '';
     };
 
-    edge.vms.useEmulation = lib.mkOption {
+    edgeGateway.vms.useEmulation = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4019,25 +4267,25 @@ in
       '';
     };
 
-    edge.vms.cpu = lib.mkOption {
+    edgeGateway.vms.cpu = lib.mkOption {
       type = lib.types.ints.between 1 16;
       default = 1;
       description = "Virtual CPUs of every replica.";
     };
 
-    edge.vms.memoryMiB = lib.mkOption {
+    edgeGateway.vms.memoryMiB = lib.mkOption {
       type = lib.types.ints.between 512 65536;
       default = 2048;
       description = "Memory of every replica, in MiB. An image that needs more (LosOS asks for 4096) gets what it needs.";
     };
 
-    edge.vms.diskGiB = lib.mkOption {
+    edgeGateway.vms.diskGiB = lib.mkOption {
       type = lib.types.ints.between 1 512;
       default = 20;
       description = "Disk of every replica, in GiB. An image that needs more gets what it needs.";
     };
 
-    edge.vms.hostPath = lib.mkOption {
+    edgeGateway.vms.hostPath = lib.mkOption {
       type = lib.types.strMatching "/[-_./a-zA-Z0-9]+";
       default = "/home/shared/vms";
       description = ''
@@ -4046,7 +4294,7 @@ in
       '';
     };
 
-    edge.vms.domain = lib.mkOption {
+    edgeGateway.vms.domain = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "vms.losos.cfd";
@@ -4058,14 +4306,14 @@ in
       '';
     };
 
-    edge.vms.uploadMaxGiB = lib.mkOption {
+    edgeGateway.vms.uploadMaxGiB = lib.mkOption {
       type = lib.types.ints.between 1 512;
       default = 32;
       description = "The largest QCOW2 image a buyer may upload, in GiB. Uploads are kept in the registrar's state directory.";
     };
 
     # ── SkyPilot on the edge (modules/skypilot.nix) ────────────────────────
-    edge.skypilot.enable = lib.mkOption {
+    edgeGateway.skypilot.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4076,13 +4324,13 @@ in
       '';
     };
 
-    edge.skypilot.port = lib.mkOption {
+    edgeGateway.skypilot.port = lib.mkOption {
       type = lib.types.port;
       default = 46580;
       description = "Port the SkyPilot API server listens on.";
     };
 
-    edge.skypilot.rentableImages = lib.mkOption {
+    edgeGateway.skypilot.rentableImages = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
@@ -4092,7 +4340,7 @@ in
       '';
     };
 
-    edge.skypilot.computePricePerCpuHour = lib.mkOption {
+    edgeGateway.skypilot.computePricePerCpuHour = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 0;
       description = ''
@@ -4101,7 +4349,7 @@ in
       '';
     };
 
-    edge.skypilot.computePricePerMibHour = lib.mkOption {
+    edgeGateway.skypilot.computePricePerMibHour = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 0;
       description = ''
@@ -4114,7 +4362,7 @@ in
     # Boxes lend memory (losos.inference.lend on the box); the registrar
     # groups lending boxes until a model fits, starts a llama.cpp head here
     # over their RPC servers through the tunnels, and bills buyers per token.
-    edge.inference.enable = lib.mkOption {
+    edgeGateway.inference.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4126,14 +4374,14 @@ in
       '';
     };
 
-    edge.inference.package = lib.mkOption {
+    edgeGateway.inference.package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.llama-cpp.override { rpcSupport = true; };
       defaultText = lib.literalExpression "pkgs.llama-cpp.override { rpcSupport = true; }";
       description = "The llama.cpp build the edge's heads run: its `llama-server`, with RPC.";
     };
 
-    edge.inference.models = lib.mkOption {
+    edgeGateway.inference.models = lib.mkOption {
       type = lib.types.listOf (
         lib.types.submodule {
           options = {
@@ -4212,7 +4460,7 @@ in
       '';
     };
 
-    edge.inference.portRange = {
+    edgeGateway.inference.portRange = {
       from = lib.mkOption {
         type = lib.types.port;
         default = 23000;
@@ -4229,9 +4477,9 @@ in
     };
 
     # ── Edge on the LAN ─────────────────────────────────────────────────────
-    # The appliance looks for an edge proxy before it lets anyone share
+    # The appliance looks for an edge gateway before it lets anyone share
     # storage (backend/src/edge.rs): on its own network by DNS-SD, and at
-    # losos.proxy.registrarUrl only when that override is set. This is the
+    # losos.edgeGateway.registrarUrl only when that override is set. This is the
     # network half: the edge publishes `_losos-edge._tcp` over mDNS with a
     # `url=` TXT record naming its registrar API, and the box's browse
     # through resolved finds it. Off by default on a VPS edge (no LAN, and
@@ -4239,7 +4487,7 @@ in
     # that sits beside the boxes (a home server, the gateway image, the
     # two-VM demo in nix/demo/edge-lan/), where it is how a box with nothing
     # configured finds the edge.
-    edge.lan.advertise = lib.mkOption {
+    edgeGateway.lan.advertise = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4247,7 +4495,7 @@ in
         `_losos-edge._tcp`, so appliances on the same LAN find it without
         any configuration (no registrarUrl on the box). Also opens the
         registrar API port in the firewall and binds it off-loopback when
-        losos.edge.registrarApiBind is still the loopback default: a box
+        losos.edgeGateway.registrarApiBind is still the loopback default: a box
         that found the edge dials the advertised URL directly, there being
         no Traefik hostname on a LAN. Off on a VPS so the registrar stays
         loopback-only behind Traefik; the gateway image turns it on
@@ -4255,10 +4503,10 @@ in
       '';
     };
 
-    edge.lan.url = lib.mkOption {
+    edgeGateway.lan.url = lib.mkOption {
       type = lib.types.str;
-      default = "http://${config.networking.hostName}.local:${toString config.losos.edge.registrarApiPort}";
-      defaultText = lib.literalExpression ''"http://''${config.networking.hostName}.local:''${toString config.losos.edge.registrarApiPort}"'';
+      default = "http://${config.networking.hostName}.local:${toString config.losos.edgeGateway.registrarApiPort}";
+      defaultText = lib.literalExpression ''"http://''${config.networking.hostName}.local:''${toString config.losos.edgeGateway.registrarApiPort}"'';
       description = ''
         The registrar API URL the advertisement carries (`url=` TXT record).
         Appliances probe `<url>/health` before they count the edge as found,
@@ -4279,7 +4527,7 @@ in
     # names only with the market on (that is where the Stripe data lives).
     # See edge/registrar/src/domains.rs and
     # handbook/docs/in-depth/master-proxy.md.
-    edge.dns.enable = lib.mkOption {
+    edgeGateway.dns.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4291,10 +4539,10 @@ in
       '';
     };
 
-    edge.dns.zone = lib.mkOption {
+    edgeGateway.dns.zone = lib.mkOption {
       type = lib.types.str;
-      default = "boxes.${config.losos.edge.publicDomain}";
-      defaultText = lib.literalExpression ''"boxes.''${config.losos.edge.publicDomain}"'';
+      default = "boxes.${config.losos.edgeGateway.publicDomain}";
+      defaultText = lib.literalExpression ''"boxes.''${config.losos.edgeGateway.publicDomain}"'';
       description = ''
         The zone this edge is authoritative for. Each box Stripe has checked
         gets `<label>.<zone>`, a 16-hex-character label derived from its box
@@ -4304,10 +4552,10 @@ in
       '';
     };
 
-    edge.dns.nameservers = lib.mkOption {
+    edgeGateway.dns.nameservers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "ns1.${config.losos.edge.dns.zone}" ];
-      defaultText = lib.literalExpression ''[ "ns1.''${config.losos.edge.dns.zone}" ]'';
+      default = [ "ns1.${config.losos.edgeGateway.dns.zone}" ];
+      defaultText = lib.literalExpression ''[ "ns1.''${config.losos.edgeGateway.dns.zone}" ]'';
       description = ''
         The zone's NS names. One inside the zone gets the edge's addresses as
         glue; the parent zone needs the same NS records (and glue) to
@@ -4315,28 +4563,28 @@ in
       '';
     };
 
-    edge.dns.hostmaster = lib.mkOption {
+    edgeGateway.dns.hostmaster = lib.mkOption {
       type = lib.types.str;
-      default = "hostmaster.${config.losos.edge.dns.zone}";
-      defaultText = lib.literalExpression ''"hostmaster.''${config.losos.edge.dns.zone}"'';
+      default = "hostmaster.${config.losos.edgeGateway.dns.zone}";
+      defaultText = lib.literalExpression ''"hostmaster.''${config.losos.edgeGateway.dns.zone}"'';
       description = "SOA contact mailbox, written as a domain (`hostmaster.example.org` for hostmaster@example.org).";
     };
 
-    edge.dns.ipv4 = lib.mkOption {
+    edgeGateway.dns.ipv4 = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "203.0.113.7" ];
       description = "The edge's public IPv4 addresses. Every name in the zone resolves to these.";
     };
 
-    edge.dns.ipv6 = lib.mkOption {
+    edgeGateway.dns.ipv6 = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "2001:db8::7" ];
       description = "The edge's public IPv6 addresses. Every name in the zone resolves to these.";
     };
 
-    edge.dns.listen = lib.mkOption {
+    edgeGateway.dns.listen = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
         "0.0.0.0@53"
@@ -4345,7 +4593,7 @@ in
       description = "Knot `server.listen` addresses (`address@port`).";
     };
 
-    edge.dns.checkUrl = lib.mkOption {
+    edgeGateway.dns.checkUrl = lib.mkOption {
       type = lib.types.str;
       default = "https://cloudflare-dns.com/dns-query";
       description = ''
@@ -4355,7 +4603,7 @@ in
       '';
     };
 
-    edge.dns.dnssec.enable = lib.mkOption {
+    edgeGateway.dns.dnssec.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -4368,7 +4616,7 @@ in
       '';
     };
 
-    edge.dns.ech.enable = lib.mkOption {
+    edgeGateway.dns.ech.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
@@ -4381,7 +4629,7 @@ in
       '';
     };
 
-    edge.dns.ech.publicName = lib.mkOption {
+    edgeGateway.dns.ech.publicName = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "edge.example.org";
@@ -4399,12 +4647,12 @@ in
     # state and sends a domain to the local edge whose box proved it, once the
     # box has vouched for that local edge with a relay pass and joined this
     # edge's mesh. See edge/registrar/src/routes.rs.
-    edge.dns.relayRoutes.enable = lib.mkOption {
+    edgeGateway.dns.relayRoutes.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Route custom domains to boxes that reach this edge through a local
-        edge (a spoke relaying under losos.edge.tenants.<id>.relayZone).
+        edge (a spoke relaying under losos.edgeGateway.tenants.<id>.relayZone).
         The registrar keeps the route table itself, in
         /var/lib/losos-registrar/relay-routes.json beside its registry.
         Only a box in this edge's mesh is routed, and only through the local
@@ -4412,25 +4660,25 @@ in
       '';
     };
 
-    edge.lan.tunnelEndpoint = lib.mkOption {
+    edgeGateway.lan.tunnelEndpoint = lib.mkOption {
       type = lib.types.str;
-      default = "${config.networking.hostName}.local:${toString config.losos.edge.tunnelBindPort}";
-      defaultText = lib.literalExpression ''"''${config.networking.hostName}.local:''${toString config.losos.edge.tunnelBindPort}"'';
+      default = "${config.networking.hostName}.local:${toString config.losos.edgeGateway.tunnelBindPort}";
+      defaultText = lib.literalExpression ''"''${config.networking.hostName}.local:''${toString config.losos.edgeGateway.tunnelBindPort}"'';
       description = ''
         The `host:port` a box on the LAN dials its tunnel to, carried by the
         advertisement as the `tunnel=` TXT record beside `url=`. A box that
         picks this edge as its path (backend/src/edge.rs) points its tunnel
-        client here instead of at losos.proxy.edgeTunnelEndpoint. Same
-        default and same caveat as losos.edge.lan.url.
+        client here instead of at losos.edgeGateway.tunnelEndpoint. Same
+        default and same caveat as losos.edgeGateway.lan.url.
       '';
     };
 
-    edge.lan.openEnrolment = lib.mkOption {
+    edgeGateway.lan.openEnrolment = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Enrol unknown appliances trust-on-first-use: an id not in
-        losos.edge.tenants that registers is accepted with the token and
+        losos.edgeGateway.tenants that registers is accepted with the token and
         hostname it presented, both kept under
         /var/lib/losos-registrar/enrolled/, and every later request for that id
         must carry the same token. An enrolled box gets a route and nothing
@@ -4438,7 +4686,7 @@ in
         gateway nobody provisioned tokens for
         (handbook/docs/in-depth/edge-federation.md), and exactly as dangerous as
         it sounds on an edge the internet can reach, so it requires
-        losos.edge.lan.advertise and is refused without it. `losos-registrar
+        losos.edgeGateway.lan.advertise and is refused without it. `losos-registrar
         enrol list|forget --dir /var/lib/losos-registrar/enrolled` on the edge
         shows and drops enrolled boxes; a box that is still heartbeating
         re-enrols with the token it holds, so forgetting is for a box that left.
@@ -4447,21 +4695,21 @@ in
 
     # ── Clusters and bans (handbook/docs/in-depth/edge-federation.md,
     # "Three tiers") ─────────────────────────────────────────────────────
-    edge.secondary.enable = lib.mkOption {
+    edgeGateway.secondary.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Let this gateway join a secondary cluster: gateways on one network
         that serve the same boxes and fail over for each other. Which
         cluster is runtime state, written from the manage page (start a
-        cluster, or join one) into losos.edge.secondary.file and re-read every pass;
+        cluster, or join one) into losos.edgeGateway.secondary.file and re-read every pass;
         with no file the gateway is a cluster of its own. Requires
-        losos.edge.lan.advertise, because boxes find the members by their
+        losos.edgeGateway.lan.advertise, because boxes find the members by their
         adverts.
       '';
     };
 
-    edge.secondary.file = lib.mkOption {
+    edgeGateway.secondary.file = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/losos-edge/cluster.json";
       description = ''
@@ -4471,13 +4719,13 @@ in
       '';
     };
 
-    edge.secondary.interval = lib.mkOption {
+    edgeGateway.secondary.interval = lib.mkOption {
       type = lib.types.str;
       default = "10s";
-      description = "How often the gateways of a secondary cluster sync their boxes. Well under losos.edge.heartbeatTtl.";
+      description = "How often the gateways of a secondary cluster sync their boxes. Well under losos.edgeGateway.heartbeatTtl.";
     };
 
-    edge.official.cluster = lib.mkOption {
+    edgeGateway.official.cluster = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "eu";
@@ -4489,7 +4737,7 @@ in
       '';
     };
 
-    edge.official.peers = lib.mkOption {
+    edgeGateway.official.peers = lib.mkOption {
       type = lib.types.listOf (
         lib.types.submodule {
           options = {
@@ -4516,7 +4764,7 @@ in
       '';
     };
 
-    edge.bansFile = lib.mkOption {
+    edgeGateway.registrar.bansFile = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/losos-registrar/bans.json";
       description = ''
@@ -4527,7 +4775,7 @@ in
       '';
     };
 
-    edge.manage.enable = lib.mkOption {
+    edgeGateway.manage.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4542,7 +4790,7 @@ in
       '';
     };
 
-    edge.hidden.tor.enable = lib.mkOption {
+    edgeGateway.hidden.tor.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4554,7 +4802,7 @@ in
       '';
     };
 
-    edge.hidden.i2p.enable = lib.mkOption {
+    edgeGateway.hidden.i2p.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4568,7 +4816,7 @@ in
     # handbook/docs/in-depth/edge-exit.md. A tenant with `exit` sends its
     # traffic out through this edge over WireGuard, or over Tor to a SOCKS5
     # server on the edge's onion address; the registrar enrols it.
-    edge.exit.enable = lib.mkOption {
+    edgeGateway.exit.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4582,13 +4830,13 @@ in
       '';
     };
 
-    edge.exit.port = lib.mkOption {
+    edgeGateway.exit.port = lib.mkOption {
       type = lib.types.port;
       default = 51820;
       description = "The UDP port the exit's WireGuard interface listens on. Opened in the firewall.";
     };
 
-    edge.exit.subnet = lib.mkOption {
+    edgeGateway.exit.subnet = lib.mkOption {
       type = lib.types.str;
       default = "10.153.0.0/16";
       description = ''
@@ -4597,10 +4845,10 @@ in
       '';
     };
 
-    edge.exit.endpoint = lib.mkOption {
+    edgeGateway.exit.endpoint = lib.mkOption {
       type = lib.types.str;
-      default = "${config.losos.edge.publicDomain}:${toString config.losos.edge.exit.port}";
-      defaultText = lib.literalExpression ''"''${losos.edge.publicDomain}:''${toString losos.edge.exit.port}"'';
+      default = "${config.losos.edgeGateway.publicDomain}:${toString config.losos.edgeGateway.exit.port}";
+      defaultText = lib.literalExpression ''"''${losos.edgeGateway.publicDomain}:''${toString losos.edgeGateway.exit.port}"'';
       description = ''
         Where a tenant dials the exit, as it writes it in WireGuard's
         `Endpoint =`: a name or address of this edge that the internet
@@ -4608,7 +4856,7 @@ in
       '';
     };
 
-    edge.exit.onion.enable = lib.mkOption {
+    edgeGateway.exit.onion.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4620,25 +4868,25 @@ in
       '';
     };
 
-    edge.exit.onion.port = lib.mkOption {
+    edgeGateway.exit.onion.port = lib.mkOption {
       type = lib.types.port;
       default = 1080;
       description = "The SOCKS5 port on the exit's onion address.";
     };
 
-    edge.exit.socksPort = lib.mkOption {
+    edgeGateway.exit.socksPort = lib.mkOption {
       type = lib.types.port;
       default = 1081;
       description = "The loopback port Tor delivers the onion's SOCKS5 connections to.";
     };
 
-    edge.manage.ui = lib.mkOption {
+    edgeGateway.manage.ui = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
       description = ''
         The built admin UI whose `manage/` page the registrar serves. Null
         serves only the JSON routes. Set by modules/edge.nix to this flake's
-        admin UI when losos.edge.manage.enable is on.
+        admin UI when losos.edgeGateway.manage.enable is on.
       '';
     };
 
@@ -4649,7 +4897,7 @@ in
     # for all of it (`--uplink-file`), rendered from the options below, or
     # pointed at a runtime path (`configFile`) so one gateway image can serve
     # every site.
-    edge.uplink.enable = lib.mkOption {
+    edgeGateway.uplink.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -4657,12 +4905,12 @@ in
         the live tenant list to `<registrarUrl>/relay` every `interval` and
         keeps /etc/losos-tunnel/uplink.json, a tunnel *client* file with one
         service per relayed box, which `losos-tunnel-uplink.service` runs.
-        The hub must name this edge in its losos.edge.tenants with a
+        The hub must name this edge in its losos.edgeGateway.tenants with a
         relayZone; the boxes here must be named one label under that zone.
       '';
     };
 
-    edge.uplink.configFile = lib.mkOption {
+    edgeGateway.uplink.configFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/var/lib/losos-edge/uplink.json";
@@ -4676,37 +4924,37 @@ in
       '';
     };
 
-    edge.uplink.registrarUrl = lib.mkOption {
+    edgeGateway.uplink.registrarUrl = lib.mkOption {
       type = lib.types.str;
       default = "";
       example = "https://register.losos.cfd";
       description = "The hub's registrar API base URL. Required unless configFile is set.";
     };
 
-    edge.uplink.tunnelEndpoint = lib.mkOption {
+    edgeGateway.uplink.tunnelEndpoint = lib.mkOption {
       type = lib.types.str;
       default = "edge.losos.cfd:2333";
       description = "The hub's tunnel server, `host:port` (UDP), that the uplink client dials.";
     };
 
-    edge.uplink.id = lib.mkOption {
+    edgeGateway.uplink.id = lib.mkOption {
       type = lib.types.str;
       default = "";
       example = "acme";
-      description = "This edge's tenant id on the hub (the attribute name under the hub's losos.edge.tenants). A DNS label. Required unless configFile is set.";
+      description = "This edge's tenant id on the hub (the attribute name under the hub's losos.edgeGateway.tenants). A DNS label. Required unless configFile is set.";
     };
 
-    edge.uplink.tokenFile = lib.mkOption {
+    edgeGateway.uplink.tokenFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-uplink-token";
       description = ''
         0600 file holding this edge's tenant token on the hub (the hub's
-        losos.edge.tenants.<id>.tokenFile). Authenticates `/relay` and is the
+        losos.edgeGateway.tenants.<id>.tokenFile). Authenticates `/relay` and is the
         token of every relayed tunnel service. Provision out of band.
       '';
     };
 
-    edge.uplink.pinFile = lib.mkOption {
+    edgeGateway.uplink.pinFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-uplink-tunnel-pin";
       description = ''
@@ -4718,16 +4966,10 @@ in
       '';
     };
 
-    edge.uplink.interval = lib.mkOption {
+    edgeGateway.uplink.interval = lib.mkOption {
       type = lib.types.str;
       default = "30s";
-      description = "How often the spoke posts `/relay` to the hub. Must be well under the hub's losos.edge.heartbeatTtl: the hub drops a silent spoke's boxes with the spoke.";
-    };
-
-    edge.registrar.package = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = null;
-      description = "The losos-registrar derivation (Rust). Wired by the edge module to self.packages.<system>.losos-registrar.";
+      description = "How often the spoke posts `/relay` to the hub. Must be well under the hub's losos.edgeGateway.heartbeatTtl: the hub drops a silent spoke's boxes with the spoke.";
     };
 
     # ── Mesh control plane (edge side) ──────────────────────────────────────
@@ -4738,20 +4980,20 @@ in
     # LOCAL cluster and rke2 for the MESH one without the two colliding on
     # /var/lib/rancher/<name>, on the systemd unit name, or on the module's
     # singleton-ness. See the spec for the full argument.
-    edge.cluster.enable = lib.mkOption {
+    edgeGateway.cluster.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = "Run the mesh control plane (rke2 server) on this edge, and Longhorn on top of it.";
     };
 
-    edge.cluster.package = lib.mkOption {
+    edgeGateway.cluster.package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.rke2;
       defaultText = lib.literalExpression "pkgs.rke2";
       description = "rke2 derivation for the edge-side mesh server.";
     };
 
-    edge.cluster.agentTokenFile = lib.mkOption {
+    edgeGateway.cluster.agentTokenFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-mesh-agent-token";
       description = ''
@@ -4761,24 +5003,24 @@ in
       '';
     };
 
-    edge.cluster.advertiseAddr = lib.mkOption {
+    edgeGateway.cluster.advertiseAddr = lib.mkOption {
       type = lib.types.str;
       default = "";
       description = ''
         Address appliances reach this control plane on, passed as
         --node-external-ip and returned to appliances as their serverAddr.
-        Required when losos.edge.cluster.enable is set — an rke2 server behind
+        Required when losos.edgeGateway.cluster.enable is set — an rke2 server behind
         NAT that advertises a private address is unjoinable.
       '';
     };
 
-    edge.cluster.apiPort = lib.mkOption {
+    edgeGateway.cluster.apiPort = lib.mkOption {
       type = lib.types.port;
       default = 6443;
       description = "Kubernetes apiserver port on the edge.";
     };
 
-    edge.cluster.supervisorPort = lib.mkOption {
+    edgeGateway.cluster.supervisorPort = lib.mkOption {
       type = lib.types.port;
       default = 9345;
       description = ''
@@ -4787,7 +5029,7 @@ in
       '';
     };
 
-    edge.cluster.cni = lib.mkOption {
+    edgeGateway.cluster.cni = lib.mkOption {
       type = lib.types.str;
       default = "canal";
       description = ''
@@ -4798,7 +5040,7 @@ in
       '';
     };
 
-    edge.cluster.longhornChart = lib.mkOption {
+    edgeGateway.cluster.longhornChart = lib.mkOption {
       type = lib.types.nullOr lib.types.attrs;
       # The newest release Longhorn lists as stable. The hash is the .tgz's
       # own sha256, the digest charts.longhorn.io/index.yaml publishes for it.
@@ -5183,18 +5425,20 @@ in
     let
       secrets = {
         "losos.admin.tokenFile" = config.losos.admin.tokenFile;
-        "losos.proxy.tokenFile" = config.losos.proxy.tokenFile;
+        "losos.edgeGateway.tokenFile" = config.losos.edgeGateway.tokenFile;
         "losos.cluster.tokenFile" = config.losos.cluster.tokenFile;
         "losos.shared.fscrypt.keyFile" = config.losos.shared.fscrypt.keyFile;
         "losos.kindashared.fscrypt.keyFile" = config.losos.kindashared.fscrypt.keyFile;
-        "losos.edge.cluster.agentTokenFile" = config.losos.edge.cluster.agentTokenFile;
-        "losos.edge.market.stripeSecretKeySealed" = config.losos.edge.market.stripeSecretKeySealed;
-        "losos.edge.market.webhookSecretSealed" = config.losos.edge.market.webhookSecretSealed;
-        "losos.edge.uplink.tokenFile" = config.losos.edge.uplink.tokenFile;
+        "losos.edgeGateway.cluster.agentTokenFile" = config.losos.edgeGateway.cluster.agentTokenFile;
+        "losos.edgeGateway.market.stripeSecretKeySealed" =
+          config.losos.edgeGateway.market.stripeSecretKeySealed;
+        "losos.edgeGateway.market.webhookSecretSealed" =
+          config.losos.edgeGateway.market.webhookSecretSealed;
+        "losos.edgeGateway.uplink.tokenFile" = config.losos.edgeGateway.uplink.tokenFile;
       }
       // lib.mapAttrs' (
-        id: tenant: lib.nameValuePair "losos.edge.tenants.${id}.tokenFile" tenant.tokenFile
-      ) config.losos.edge.tenants;
+        id: tenant: lib.nameValuePair "losos.edgeGateway.tenants.${id}.tokenFile" tenant.tokenFile
+      ) config.losos.edgeGateway.tenants;
     in
     lib.mapAttrsToList (name: value: ''
       ${name} = "${value}" points into ${builtins.storeDir}, which is

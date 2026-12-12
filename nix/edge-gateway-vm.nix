@@ -15,7 +15,7 @@
 {
   imports = [ (modulesPath + "/profiles/qemu-guest.nix") ];
 
-  losos.edge.gateway.enable = true;
+  losos.edgeGateway.appliance.enable = true;
   networking.hostName = "losos-edge";
   system.stateVersion = "26.11";
 

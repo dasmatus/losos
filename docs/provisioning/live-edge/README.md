@@ -20,12 +20,13 @@ Negotiation. Any `FAIL` names what is closed.
 
 ## 2. Let a test box in
 
-The edge registers only boxes in `losos.edge.tenants`. Add one to the edge's
+The edge registers only boxes in `losos.edgeGateway.tenants`. Add one to the edge's
 configuration (an id, a hostname under the zone, a token file) and deploy it.
 That is a change to the live edge, so it is the operator's to make. On the
-box, `losos.proxy.registrarUrl` is unset by default (the box finds an edge
-over mDNS). Set it to this edge only when the box cannot see the advert, and
-the box's token is the one in the tenant's token file (`losos.proxy.tokenFile`).
+box, `losos.edgeGateway.registrarUrl` is unset by default (the box finds an
+edge gateway over mDNS). Set it to this edge only when the box cannot see
+the advert, and the box's token is the one in the tenant's token file
+(`losos.edgeGateway.tokenFile`).
 
 ## 3. A file through the edge
 

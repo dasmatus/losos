@@ -1,4 +1,4 @@
-# Virtual machines on the mesh — edge side (losos.edge.vms).
+# Virtual machines on the mesh — edge side (losos.edgeGateway.vms).
 #
 # KubeVirt runs the machines and CDI imports their disks, both on the edge's
 # rke2 cluster, deployed the way Longhorn is: pinned upstream manifests that
@@ -14,7 +14,7 @@
 #     around the clock; CDI's importer pods tolerate it too, or a disk could
 #     only be imported inside the owner's sharing window.
 #   * `losos-vm-local`, a local-path storage class whose volumes live on the
-#     box that runs the machine, under losos.edge.vms.hostPath (the shared
+#     box that runs the machine, under losos.edgeGateway.vms.hostPath (the shared
 #     user's home by default). WaitForFirstConsumer, so a disk is made only
 #     once its machine has a node, and Retain, so nothing the provisioner
 #     does deletes a buyer's disk. rke2 ships no storage class of its own.
@@ -28,7 +28,7 @@
   ...
 }:
 let
-  cfg = config.losos.edge;
+  cfg = config.losos.edgeGateway;
   inherit (cfg) vms;
 
   # KubeVirt v1.9.0 (2026-07-30) and CDI v1.66.1 (2026-09-06), the operator
@@ -395,8 +395,8 @@ in
       {
         assertion = cfg.market.enable && cfg.cluster.enable;
         message = ''
-          losos.edge.vms.enable requires losos.edge.market.enable and
-          losos.edge.cluster.enable: machines are sold on the market and run
+          losos.edgeGateway.vms.enable requires losos.edgeGateway.market.enable and
+          losos.edgeGateway.cluster.enable: machines are sold on the market and run
           on the mesh.
         '';
       }

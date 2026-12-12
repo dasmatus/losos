@@ -1,15 +1,15 @@
 ---
-title: Zariadenie s edge LosOS
+title: Zariadenie s edge gateway LosOS
 sidebar_position: 2
 ---
 
-# Zariadenie s edge LosOS
+# Zariadenie s edge gateway LosOS
 
-**Edge** je server na internete, ku ktorému si zariadenie udržiava otvorený
-tunel. Cez neho zariadenie dostane verejnú adresu bez otvárania portu doma
-a pripojí sa k mesh ďalších zariadení. Zariadenie môže obchodovať aj na trhu
-edge. Projekt prevádzkuje **edge LosOS** a vyplácať peniaze môže iba trh
-tohto edge.
+**Edge gateway** je server na internete, ku ktorému si zariadenie udržiava
+otvorený tunel. Cez neho zariadenie dostane verejnú adresu bez otvárania
+portu doma a pripojí sa k mesh ďalších zariadení. Zariadenie môže obchodovať
+aj na trhu edge gateway. Projekt prevádzkuje **edge gateway LosOS** a
+vyplácať peniaze môže iba trh tohto edge gateway.
 
 ## Čo edge robí pre zariadenie \{#what-the-edge-does-for-a-box}
 
@@ -24,7 +24,8 @@ tohto edge.
 
 ## Ako zariadenie nájde svoj edge \{#how-a-box-finds-its-edge}
 
-Každých 20 sekúnd zariadenie hľadá edge na dvoch miestach:
+Každých 20 sekúnd si zariadenie hľadá edge gateway samo. Predvolene počúva
+v lokálnej sieti; adresa je len voliteľný doplnok.
 
 ![Ako zariadenie nájde edge: každých 20 sekúnd hľadá v LAN cez mDNS, vyzve každý edge, ktorý odpovie, a štyri kontroly rozhodnú, či je edge oficiálny; bez odpovede zostáva zdieľanie odmietnuté.](@site/docs/img/edge-discovery-sk.svg)
 
@@ -32,7 +33,7 @@ Každých 20 sekúnd zariadenie hľadá edge na dvoch miestach:
   aby sa ohlasoval, zverejňuje cez mDNS `_losos-edge._tcp` s adresou svojho
   API. Zariadenie ho nájde rovnako, ako nachádza svoj vlastný názov `.local`.
   Toto je predvolené.
-- **Na adrese, ktorú nastavíte**. `losos.proxy.registrarUrl` nie je nastavená,
+- **Na adrese, ktorú nastavíte**. `losos.edgeGateway.registrarUrl` nie je nastavená,
   kým ju vlastník nenastaví v Nastavenia → Rozšírené. Nastavte ju iba pre
   edge, ktorý nie je v LAN. Zariadenie sa jej pýta bez ohľadu na to, či je
   zapnuté **Dostupné aj mimo domova**.
@@ -51,7 +52,7 @@ svoju sieť a oslovilo `<address>`; nič neodpovedalo.“
 Kým nič neodpovedá, zariadenie odmieta zapnúť zdieľanie, ktoré závisí od
 siete. Prepnutie úložiska do režimu mesh, **Pripojiť sa k sieti mesh**
 a **Zdieľať disk tohto zariadenia so sieťou mesh** sú sivé s textom
-„Vyžaduje dostupnú okrajovú bránu.“ a zariadenie s rovnakým dôvodom
+„Vyžaduje dostupný edge gateway.“ a zariadenie s rovnakým dôvodom
 odmietne aj každé použitie nastavení, ktoré by niektoré z nich napriek tomu
 zaplo. Zariadenie, ktorému edge zmizol, môže naďalej meniť všetko ostatné a
 zdieľanie môže vždy *vypnúť*. Po desiatich minútach bez edge zdieľanie samo
@@ -62,7 +63,7 @@ pripojí, keď edge opäť odpovie.
 ## Oficiálny alebo nie \{#official-or-not}
 
 Zdieľanie otvorí akýkoľvek edge, ktorý odpovie. Trh smie prevádzkovať iba
-edge, ktorý prejde overením brány, takže ho zariadenie musí vedieť rozlíšiť
+edge, ktorý prejde overením edge brány, takže ho zariadenie musí vedieť rozlíšiť
 od akéhokoľvek iného edge. Nájsť edge a zveriť mu peniaze sú dve rôzne
 otázky. Takýto edge môže prevádzkovať ktokoľvek. Preukazuje sa pri každom
 prehľadávaní: menuje ho pas podpísaný jeho vlastníkom, jeho TPM ukazuje, že
@@ -78,7 +79,7 @@ tohto zariadenia. Edge, ktorý zariadenie pristihlo pri manipulácii, dostane
 stopku a zariadenie ho už na nič nepoužíva. Edge, ktorý neukazuje pas, berie
 zariadenie ako [firemný edge](company-edge). Vyhľadávanie, vzdialený prístup
 a zdieľanie fungujú, obchodovanie nie, a panel Trh hlási „Okrajový proxy
-server, ktorý toto zariadenie našlo, neprešiel overením brány.“
+server, ktorý toto zariadenie našlo, neprešiel overením edge brány.“
 
 ![Výstražný znak vedľa edge, ktorý nie je oficiálny, s popisom, ktorý vymenúva, čo tento edge pre zariadenie urobiť nedokáže.](@site/docs/img/mesh-warning-tooltip-sk.png)
 
@@ -190,7 +191,7 @@ Panel ukazuje, čo z toho edge našiel.
 | ---------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
 | Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a účet Stripe, ktorý Stripe overil |
-| Rozšírené  | `losos.proxy.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
+| Rozšírené  | `losos.edgeGateway.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
 | Mesh       | Pripojiť sa k sieti mesh               | zaregistruje toto zariadenie v klastri edge; vyžaduje dostupný edge, zapnutý tunel a vlastný názov |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |
 | Mesh       | Hodiny                                 | denné časové okno, v časovom pásme tohto zariadenia                     |

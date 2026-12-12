@@ -1723,7 +1723,7 @@ fn ci_setup(io: &mut Io, edge: &str, repo: &str, print: bool) -> Result<u8> {
     io.line(ci_key.armored_public().trim());
     io.line("");
     io.line(tr!("tui.ci.seed"));
-    io.line("  losos.edge.access.gpgKeys");
+    io.line("  losos.edgeGateway.access.gpgKeys");
     io.line(tr!("tui.ci.token"));
     io.line(format!(
         "  losos-registrar provision token create --edge {url} --name ci --key {fingerprint} --scope full"

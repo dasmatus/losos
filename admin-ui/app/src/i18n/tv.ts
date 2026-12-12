@@ -139,7 +139,7 @@ export default defineMessages({
     sk: "Zdieľa v tejto sieti",
     de: "Teilt im lokalen Netz",
   },
-  "tv.settings.proxy": { en: "Edge proxy", sk: "Okrajový proxy", de: "Edge-Proxy" },
+  "tv.settings.proxy": { en: "Edge gateway", sk: "Okrajový proxy", de: "Edge-Gateway" },
   "tv.settings.cluster": { en: "Cluster", sk: "Klastre", de: "Cluster" },
   "tv.settings.compute": {
     en: "Shares compute",

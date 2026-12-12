@@ -31,7 +31,7 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
   losos.sharingLocally = false;
   losos.hostName = "losos";
   losos.gpu.enable = false;
-  losos.proxy.enable = false;
+  losos.edgeGateway.tunnel.enable = false;
   losos.cluster.enable = false;
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";
@@ -94,7 +94,7 @@ pub fn drop_retired(body: &str) -> String {
 /// line is not an assignment of a `losos.*` option.
 ///
 /// The left side must BE an option, not merely contain it: matching on
-/// `contains` made `losos.proxy.enable` also match `losos.proxy.enabled`, and
+/// `contains` made `losos.edgeGateway.tunnel.enable` also match `losos.edgeGateway.tunnel.enabled`, and
 /// `losos.gpu.enable = true; # see losos.hostName` match hostName. A compact
 /// one-line body (`{ losos.hostName = "x"; }`) puts a brace before the key,
 /// so that is stripped before the key is read. A trailing comment is dropped
@@ -300,9 +300,10 @@ fn read_str(default: &str, v: Option<String>) -> String {
 /// Parse a whole `overrides.nix` body into [`Settings`].
 ///
 /// Missing keys fall back to [`Settings::default`] field by field, so a partial
-/// file is still readable. `losos.proxy.enable` carries a legacy alias that is
-/// honoured only when the current spelling is absent: `losos.cfd.enable` (the
-/// retired Cloudflare tunnel, whose role the master proxy took over).
+/// file is still readable. `losos.edgeGateway.tunnel.enable` carries legacy
+/// aliases honoured only when the current spelling is absent: `losos.edgeGateway.tunnel.enable`
+/// (the box tunnel before the edge-gateway merge) and `losos.cfd.enable` (the
+/// retired Cloudflare tunnel, whose role the tunnel took over).
 pub fn parse_settings(content: &str) -> Settings {
     let d = Settings::default();
     Settings {
@@ -315,7 +316,9 @@ pub fn parse_settings(content: &str) -> Settings {
         gpu_enable: read_bool(d.gpu_enable, lookup_nix("gpu.enable", content)),
         proxy_enable: read_bool(
             d.proxy_enable,
-            lookup_nix("proxy.enable", content).or_else(|| lookup_nix("cfd.enable", content)),
+            lookup_nix("edgeGateway.tunnel.enable", content)
+                .or_else(|| lookup_nix("proxy.enable", content))
+                .or_else(|| lookup_nix("cfd.enable", content)),
         ),
         // No legacy aliases below: these four keys have never had an earlier
         // spelling, so an `.or_else` fallback here would only be a place for a
@@ -581,6 +584,19 @@ mod tests {
     }
 
     #[test]
+    fn legacy_proxy_enable_feeds_the_tunnel_switch() {
+        let s = parse_settings("{\n  losos.edgeGateway.tunnel.enable = true;\n}");
+        assert!(s.proxy_enable);
+        let s = parse_settings(
+            "{\n  losos.edgeGateway.tunnel.enable = false;\n  losos.edgeGateway.tunnel.enable = true;\n}",
+        );
+        assert!(
+            !s.proxy_enable,
+            "the current spelling wins over the retired proxy.enable"
+        );
+    }
+
+    #[test]
     fn retired_lines_are_dropped_and_nothing_else() {
         let old = "{ ... }:\n{\n  losos.nextcloud.mode = \"container\";\n  losos.hostName = \"box2\";\n  losos.keyring.enable = true; losos.aio.apachePort = 1;\n  losos.nextcloud.https = false; losos.gpu.enable = false;\n  # losos.nextcloud.mode is gone\n}\n";
         let new = drop_retired(old);
@@ -597,13 +613,14 @@ mod tests {
 
     #[test]
     fn rathole_settings_are_retired_and_the_tunnel_ones_are_not() {
-        let old = "{\n  losos.proxy.bootstrapTokenFile = \"/var/secrets/b\";\n  losos.proxy.noisePublicKeyFile = \"/var/secrets/n.pub\";\n  losos.proxy.tunnelPinFile = \"/var/secrets/p\";\n}\n";
+        let old = "{\n  losos.proxy.bootstrapTokenFile = \"/var/secrets/b\";\n  losos.proxy.noisePublicKeyFile = \"/var/secrets/n.pub\";\n  losos.edgeGateway.tunnelPinFile = \"/var/secrets/p\";\n}\n";
         assert_eq!(
             drop_retired(old),
-            "{\n  losos.proxy.tunnelPinFile = \"/var/secrets/p\";\n}\n"
+            "{\n  losos.edgeGateway.tunnelPinFile = \"/var/secrets/p\";\n}\n"
         );
         assert!(is_retired("proxy.rathole.package"));
         assert!(!is_retired("proxy.edgeTunnelEndpoint"));
+        assert!(!is_retired("edgeGateway.tunnelEndpoint"));
     }
 
     #[test]
@@ -684,8 +701,8 @@ mod tests {
 
     #[test]
     fn a_key_is_not_matched_by_a_longer_key_that_contains_it() {
-        // `contains("losos.proxy.enable")` also matched `losos.proxy.enabled`.
-        let s = parse_settings("{\n  losos.proxy.enabled = true;\n}\n");
+        // `contains("losos.edgeGateway.tunnel.enable")` also matched `losos.edgeGateway.tunnel.enabled`.
+        let s = parse_settings("{\n  losos.edgeGateway.tunnel.enabled = true;\n}\n");
         assert!(!s.proxy_enable, "a different option must not be read");
     }
 

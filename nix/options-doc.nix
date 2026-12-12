@@ -26,10 +26,12 @@
 # here AND an editor in the pane (lib/option-value.ts) to let it through.
 #
 # What is left out, and why:
-#   * losos.edge.* — the VPS side of the master proxy (modules/edge.nix is
-#     imported by the `nixosModules.edge` output, never by `install`).
-#     Nothing on the appliance reads them, so a switch for one on this pane
-#     would flip nothing and say it had.
+#   * losos.edgeGateway.* except the box's tunnel and trust settings — the
+#     VPS / LAN-appliance side (modules/edge.nix, modules/edge-gateway.nix)
+#     is imported by the `nixosModules.edge` output, never by `install`.
+#     Nothing on the appliance reads those, so a switch for one on this pane
+#     would flip nothing and say it had. The box's own names
+#     (tunnel.enable, registrarUrl, trust.*, …) stay.
 #   * the installer's three (targetDrives, tpm.enable, bios) are *shown* but
 #     not editable: losos-install writes them into modules/install-target.nix
 #     at normal priority, so a line for one in overrides.nix would make the
@@ -46,12 +48,45 @@ let
   # Prefixes left out of the document entirely, with the reason (kept here so
   # the omission is a decision rather than an accident of the walk).
   excluded = {
-    edge = "declared for the edge VPS (nixosModules.edge); nothing on the appliance reads it";
+    # Former names of losos.edgeGateway.*: the box tunnel (proxy) and the
+    # server (edge). They still evaluate, with a warning. Walking them
+    # would hit removed rathole options and would duplicate every row.
+    proxy = "renamed to losos.edgeGateway.* (the box's tunnel); still evaluates with a warning";
+    edge = "renamed to losos.edgeGateway.* (the edge gateway server); still evaluates with a warning";
     mdns = "set by modules/configuration.nix and modules/edge.nix; with it off nothing on the LAN finds the box";
     credentials = "declared by the module that owns each secret; the Credentials pane lists them and makes new values";
     nextcloud = "retired with Nextcloud; accepted from an older overrides.nix and ignored";
     keyring = "retired: every secret is in the credential store (modules/credentials.nix); accepted and ignored";
+    # Server-side edge gateway keys. The box's tunnel/trust names under
+    # edgeGateway.* are kept (edgeGatewayBox below).
+    "edgeGateway.enable" =
+      "declared for the edge gateway VPS (nixosModules.edge); nothing on the appliance reads it";
   };
+
+  # Prefixes under losos.edgeGateway that the appliance does read (the
+  # former losos.proxy.*). Everything else under edgeGateway is the
+  # server, left out like the old top-level `edge` tree.
+  edgeGatewayBox = [
+    "edgeGateway.tunnel"
+    "edgeGateway.tunnelEndpoint"
+    "edgeGateway.bansFile"
+    "edgeGateway.registrarUrl"
+    "edgeGateway.hostname"
+    "edgeGateway.applianceId"
+    "edgeGateway.tokenFile"
+    "edgeGateway.tunnelPinFile"
+    "edgeGateway.tlsPassthrough"
+    "edgeGateway.pauseSharingAfter"
+    "edgeGateway.trust"
+    "edgeGateway.heartbeatInterval"
+    "edgeGateway.registrar.package"
+  ];
+
+  keepEdgeGateway =
+    name:
+    name == "edgeGateway"
+    || name == "edgeGateway.registrar"
+    || lib.any (p: name == p || lib.hasPrefix "${p}." name) edgeGatewayBox;
 
   # Retired options below the top level, left out the same way.
   retired = {
@@ -99,8 +134,8 @@ let
     "storage"
     "tls"
     "upgradeFlakeUri"
-    "proxy.tokenFile"
-    "proxy.tunnelPinFile"
+    "edgeGateway.tokenFile"
+    "edgeGateway.tunnelPinFile"
     "cache"
   ];
 
@@ -112,9 +147,9 @@ let
   # enforced in the modules, not here (modules/cluster.nix for the first).
   needs = {
     "vms.host" = "sharingMyStorage";
-    "inference.lend.enable" = "proxy.enable";
+    "inference.lend.enable" = "edgeGateway.tunnel.enable";
     # The Order button buys from the official edge's catalogue.
-    "lab.ordering.enable" = "proxy.enable";
+    "lab.ordering.enable" = "edgeGateway.tunnel.enable";
   };
 
   # The two integer bounds a NixOS int type carries only in its description.
@@ -279,7 +314,14 @@ let
 
   walk =
     path: v:
-    if retired ? ${lib.concatStringsSep "." path} then
+    let
+      name = lib.concatStringsSep "." path;
+    in
+    if retired ? ${name} then
+      [ ]
+    else if path != [ ] && excluded ? ${name} then
+      [ ]
+    else if path != [ ] && lib.hasPrefix "edgeGateway" name && !keepEdgeGateway name then
       [ ]
     else if lib.isOption v then
       [ (leaf path v) ]

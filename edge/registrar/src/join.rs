@@ -15,11 +15,11 @@
 //! [`GIVE_UP_AFTER`] turns that into a failed unit with a journal line naming
 //! the reason, and the agent simply never starts. The named failure this
 //! protects against is an appliance whose `/var/secrets/losos-proxy-token` was
-//! never provisioned: the box was never enrolled with the master proxy, so it
+//! never provisioned: the box was never enrolled with the edge gateway, so it
 //! has nothing to authenticate a join with.
 //!
 //! A 4xx is not retried. `401` means the token is wrong, `403` means the
-//! operator has not set `losos.edge.tenants.<id>.cluster`, and `400` means the
+//! operator has not set `losos.edgeGateway.tenants.<id>.cluster`, and `400` means the
 //! compute window is malformed — none of which five more minutes of requests
 //! will change, and all of which are clearer in the journal as one line than as
 //! sixty.
@@ -113,7 +113,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
     if token.is_empty() {
         // Fatal rather than a warning, unlike `announce`: there is no useful
         // partial outcome here, and this is the exact shape of "the box was
-        // never enrolled with the master proxy".
+        // never enrolled with the edge gateway".
         return Err(miette!(
             "token file {} is empty; this appliance has no master-proxy token to enrol with",
             opts.token_file,
@@ -210,7 +210,7 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
             opts.node_name,
         ));
     }
-    // A mismatch is the operator having changed `losos.edge.cluster.advertiseAddr`
+    // A mismatch is the operator having changed `losos.edgeGateway.cluster.advertiseAddr`
     // without updating `losos.cluster.serverAddr` on this box. Not fatal — the
     // edge is the authority on its own address, and `services.rke2.serverAddr`
     // is what the agent will actually dial — but silence here is a box that

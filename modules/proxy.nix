@@ -11,15 +11,16 @@
 #
 # Which edge: lososd decides (backend/src/edge.rs, "the path"), and tells
 # the two units here through /run/losos/edge-path.env — an edge found on the
-# LAN first, a configured override (losos.proxy.registrarUrl,
-# losos.proxy.edgeTunnelEndpoint) when the owner set one and the LAN has
+# LAN first, a configured override (losos.edgeGateway.registrarUrl,
+# losos.edgeGateway.tunnelEndpoint) when the owner set one and the LAN has
 # none, and when neither answers it writes /run/losos/edge-none and stops
 # both units, so a box with no edge in reach runs no tunnel at all. Both
 # files live on /run and are gone at boot. With no override, the units wait
 # for lososd's first scan rather than dial a baked-in host. With an
 # override, they dial that edge until the scan, which is also what they do
 # on a box that runs no lososd (nix/tests/edge-vm.nix). The daemon only
-# writes the files when losos.proxy.enable is on; see modules/daemon.nix.
+# writes the files when losos.edgeGateway.tunnel.enable is on; see
+# modules/daemon.nix.
 #
 # See handbook/docs/in-depth/master-proxy.md, the edge side in
 # modules/edge.nix, and handbook/docs/in-depth/edge-federation.md for the
@@ -37,8 +38,8 @@
 }:
 
 let
-  cfg = config.losos.proxy;
-  enabled = cfg.enable;
+  cfg = config.losos.edgeGateway;
+  enabled = cfg.tunnel.enable;
   registrar = cfg.registrar.package;
   lend = config.losos.inference.lend.enable && !config.losos.ai.disable;
 
@@ -88,10 +89,7 @@ let
   pathUrlDefault =
     if cfg.registrarUrl != null then ":-${cfg.registrarUrl}" else ":?no edge discovered yet";
   pathTunnelDefault =
-    if cfg.edgeTunnelEndpoint != null then
-      ":-${cfg.edgeTunnelEndpoint}"
-    else
-      ":?no edge discovered yet";
+    if cfg.tunnelEndpoint != null then ":-${cfg.tunnelEndpoint}" else ":?no edge discovered yet";
 
   genClientConf = pkgs.writeShellScript "losos-tunnel-client-conf" ''
     set -eu
@@ -196,7 +194,7 @@ in
     assertions = [
       {
         assertion = registrar != null;
-        message = "losos.proxy.enable needs losos.proxy.registrar.package (wired by defaults.nix).";
+        message = "losos.edgeGateway.tunnel.enable needs losos.edgeGateway.registrar.package (wired by defaults.nix).";
       }
     ];
 
@@ -229,7 +227,7 @@ in
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         # The pins are written under /var/secrets by ExecStartPre; the
-        # configured edge's at losos.proxy.tunnelPinFile, a LAN edge's
+        # configured edge's at losos.edgeGateway.tunnelPinFile, a LAN edge's
         # under losos-edge-pins/ (named by lososd).
         ReadWritePaths = [
           confDir

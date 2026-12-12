@@ -46,7 +46,7 @@ in
   losos.lab.ordering.enable = lib.mkDefault false;
 
   # The appliance side of the master proxy.
-  losos.proxy.registrar.package = lib.mkDefault pkgs'.losos-registrar;
+  losos.edgeGateway.registrar.package = lib.mkDefault pkgs'.losos-registrar;
 
   # ── Workload images ───────────────────────────────────────────────────────
   # The OCI images the local k3s cluster runs. modules/cluster.nix lists them

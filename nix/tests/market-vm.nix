@@ -28,7 +28,7 @@
 #   7. with a blob missing, the gate is skipped, the registrar stays up, and
 #      the market answers 503.
 #
-# The market requires the mesh (`losos.edge.market.enable -> cluster.enable`),
+# The market requires the mesh (`losos.edgeGateway.market.enable -> cluster.enable`),
 # because paid storage is fulfilled there. The mesh itself is not what this
 # file is about, and rke2's control plane cannot start in a VM without its
 # airgap images, so rke2 and the RBAC extractor are switched off here. The
@@ -128,7 +128,7 @@ pkgs.testers.nixosTest {
         packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
       };
 
-      losos.edge = {
+      losos.edgeGateway = {
         enable = true;
         acmeEmail = "test@losos.cfd";
         cluster = {

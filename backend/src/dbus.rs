@@ -63,7 +63,7 @@ impl Control {
         reply(&self.backend, cmd_status)
     }
 
-    /// What the last scan for an edge proxy found.
+    /// What the last scan for an edge gateway found.
     fn edge(&self) -> fdo::Result<String> {
         reply(&self.backend, cmd_edge)
     }

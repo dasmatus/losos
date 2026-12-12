@@ -40,7 +40,7 @@ default (`losos.cloud.mesh.enable`).
 
 One option turns the edge off: `losos.edgeless`. It is off by default. On,
 it holds off everything only an edge can serve, whatever the other settings
-say: `losos.proxy.enable`, `losos.cluster.enable`,
+say: `losos.edgeGateway.tunnel.enable`, `losos.cluster.enable`,
 `losos.cluster.shareCompute`, `losos.sharingMyStorage`,
 `losos.sharingLocally` and `losos.inference.lend.enable`. A configuration
 that seals the disk to an edge's Tang server is refused when it is

@@ -1,34 +1,34 @@
 ---
-title: Master proxy
+title: Edge gateway
 sidebar_position: 5
 mdx:
   format: md
 ---
 
-# Master proxy
+# Edge gateway
 
 Optional. It makes the box reachable from the internet without opening a port
 at home.
 
 ![internet → Traefik (VPS, :443) → tunnel server ⇐ QUIC tunnel ⇐ tunnel client (box) → nginx](/img/diagrams/master-proxy-en.svg)
 
-## Edge (VPS)
+## Edge gateway (VPS)
 
 Import the `nixosModules.edge` flake output into the VPS configuration and set
-`losos.edge.*`:
+`losos.edgeGateway.*`:
 
-- `losos.edge.publicDomain` is the domain appliances are served under.
-- `losos.edge.landing.hosts` (default `edge.<publicDomain>`) are the names
+- `losos.edgeGateway.publicDomain` is the domain appliances are served under.
+- `losos.edgeGateway.landing.hosts` (default `edge.<publicDomain>`) are the names
   people type into a browser that are neither a box nor the registrar. Each
-  gets its own certificate and redirects to `losos.edge.landing.url`, the
+  gets its own certificate and redirects to `losos.edgeGateway.landing.url`, the
   handbook, instead of a bare 404 under a self-signed certificate. Each needs
   a DNS record that reaches the edge.
-- `losos.edge.tenants` is the allow-list of appliances, each with a hostname
+- `losos.edgeGateway.tenants` is the allow-list of appliances, each with a hostname
   and a token file. The registrar creates routes and certificates only for
   ids listed here.
-- `losos.edge.cluster.enable` also runs the [mesh](mesh.md) control plane, an
-  rke2 server with Longhorn. The proxy works without it.
-- `losos.edge.tang.enable` (on by default) lets boxes installed with
+- `losos.edgeGateway.cluster.enable` also runs the [mesh](mesh.md) control plane, an
+  rke2 server with Longhorn. The tunnel works without it.
+- `losos.edgeGateway.tang.enable` (on by default) lets boxes installed with
   `--tang-edge` open their disk through the edge, with a Tang key pair per
   box under `/var/lib/losos-registrar/tang` and a page at `/tang/lost` where
   an owner reports a stolen box. [TPM and the disk key](../reference/tpm.md)
@@ -40,7 +40,7 @@ appliances, and Traefik finds them through the registrar.
 ## How Traefik finds the boxes
 
 Traefik discovers the boxes through its HTTP provider. Every two seconds it
-asks the registrar, on a loopback-only port (`losos.edge.traefikProviderPort`,
+asks the registrar, on a loopback-only port (`losos.edgeGateway.traefikProviderPort`,
 default 8090), for the current routes: one per live box name, custom domain
 and published machine, each pointing at that box's end of the tunnel. A box
 that registers is reachable within seconds, and one whose heartbeats stop
@@ -61,7 +61,7 @@ network that blocks UDP keeps working over TCP. Open UDP 443 in any
 firewall in front of the edge; the edge's own firewall opens it.
 
 A box that ends TLS itself (see
-[The edge cannot read the traffic](#the-edge-cannot-read-the-traffic)) is
+[The edge gateway cannot read the traffic](#the-edge-cannot-read-the-traffic)) is
 served over HTTP/2 and HTTP/1.1 on TCP only. HTTP/3 stays on the edge's own
 names.
 
@@ -79,15 +79,15 @@ a box that is off gets the browser's own connection error instead.
 
 ## Appliance
 
-Set `losos.proxy.enable = true` and the `losos.proxy.*` options
+Set `losos.edgeGateway.tunnel.enable = true` and the `losos.edgeGateway.*` options
 (`hostname`, `applianceId`, `tokenFile`). The box finds the edge over
-mDNS on its own. Set `registrarUrl` and `edgeTunnelEndpoint` only as an
+mDNS on its own. Set `registrarUrl` and `tunnelEndpoint` only as an
 opt-in override when the edge is not on the same LAN.
 
 ## The tunnel
 
 The box keeps one QUIC connection to the edge, on UDP port 2333
-(`losos.edge.tunnelBindPort`). Each visitor's connection travels as its own
+(`losos.edgeGateway.tunnelBindPort`). Each visitor's connection travels as its own
 stream inside it, so a slow download does not hold up other requests, a new
 request needs no new handshake, and the connection survives the box's
 address changing. The box only dials out, so it works behind NAT and
@@ -105,19 +105,19 @@ The tunnel is TLS 1.3 on both transports. The edge makes a self-signed
 certificate on its first start and keeps it in `/var/lib/losos-tunnel`. Each
 appliance fetches the certificate's SHA-256 from the registrar
 (`GET /tunnel-pin`) before its first dial and stores it at
-`losos.proxy.tunnelPinFile`; from then on the tunnel accepts that
+`losos.edgeGateway.tunnelPinFile`; from then on the tunnel accepts that
 certificate and no other. To pin it out of band, put the file there
 beforehand; the appliance never overwrites it. Each service the box serves
 is claimed with the box's token, compared in constant time.
 
-## The edge cannot read the traffic
+## The edge gateway cannot read the traffic {#the-edge-cannot-read-the-traffic}
 
 The box gets its own Let's Encrypt certificate for each of its public names
 and ends TLS itself. The edge routes each connection by the name in the TLS
 hello and passes the encrypted bytes through to the box without opening
 them, so whoever runs the edge, or the machine it runs on, cannot read
 sign-ins, files or pages. This is on by default
-(`losos.proxy.tlsPassthrough.enable`).
+(`losos.edgeGateway.tlsPassthrough.enable`).
 
 1. The edge routes `http://<name>/.well-known/acme-challenge/` on port 80
    to every box, so the box can answer Let's Encrypt's HTTP-01 challenge
@@ -176,9 +176,9 @@ reachable from the internet.
 
 ## Edge on the same LAN
 
-An edge does not have to be a VPS. With `losos.edge.lan.advertise = true` it
+An edge does not have to be a VPS. With `losos.edgeGateway.lan.advertise = true` it
 also announces itself over mDNS as `_losos-edge._tcp`, with the registrar URL
-in a `url=` record (`losos.edge.lan.url`, default `http://<edge>.local:8443`).
+in a `url=` record (`losos.edgeGateway.lan.url`, default `http://<edge>.local:8443`).
 It binds the registrar API off-loopback and opens its port. A box on the same
 network then finds it with no configuration and may share storage through
 it, see [Mesh](mesh.md#finding-the-edge). This is what an on-premises
@@ -197,7 +197,7 @@ losos.edge = {
 ```
 
 The boxes need nothing: they do not ship a registrar URL. The ISO installs
-the published `install` configuration, the Mesh pane shows "Edge proxy
+the published `install` configuration, the Mesh pane shows "Edge gateway
 found: … On this network" once the edge answers, and sharing can be
 switched on.
 
@@ -211,7 +211,7 @@ to find it.
 :::note[One limit today]
 The advert is mDNS, so the edge and the boxes must share a broadcast
 domain (one VLAN). An edge that is not on that LAN is reached only if you
-set `losos.proxy.registrarUrl` yourself; there is no default host.
+set `losos.edgeGateway.registrarUrl` yourself; there is no default host.
 :::
 
 `nix/demo/edge-lan/run.ts` stands this whole arrangement up on one machine as VMs
@@ -228,13 +228,13 @@ A user-hosted edge can relay its boxes through an official edge, so two sites
 each behind their own local edge reach each other over the internet, and a
 box prefers its local edge, falls back to the official one and switches its
 edge-dependent features off when neither answers. The design, the hub-side
-tenant attribute (`relayZone`), the spoke-side `losos.edge.uplink.*`, open
+tenant attribute (`relayZone`), the spoke-side `losos.edgeGateway.uplink.*`, open
 LAN enrolment and the gateway VM image are on [Edge federation](edge-federation.md).
 
 ## Official edges
 
 Any edge can be found and can relay storage. Only an edge that passes the
-gateway checks may process P2P storage and compute trading (the
+edge gateway checks may process P2P storage and compute trading (the
 [market](market.md)). Anyone may run such an edge, an open gateway, as long
 as it proves what it runs. The box checks that itself, on every scan, and an
 edge that does not pass gets everything except the market.
@@ -249,14 +249,14 @@ What a box asks of an edge:
   the edge's owner.
 - **The fees.** The settings beside the passport split each sale 2% to LosOS
   and 2% to the owner, and LosOS's addresses are exactly the ones the box
-  ships (`losos.proxy.gateways.payouts`).
+  ships (`losos.edgeGateway.trust.payouts`).
 - **A TPM.** The edge's TPM endorsement key carries its maker's certificate,
   and the box checks it against the makers it ships
-  (`losos.proxy.gateways.tpmRoots`, Microsoft's TrustedTpm bundle by
+  (`losos.edgeGateway.trust.tpmRoots`, Microsoft's TrustedTpm bundle by
   default). The box makes a credential only that TPM can open.
 - **A quote.** The TPM quotes PCRs 4, 11 and 15 over the box's fresh nonce
   and the edge's key. PCRs 4 and 11 must show one of the published gateway
-  images (`losos.proxy.gateways.images`), and PCR 15 must hold the hash of
+  images (`losos.edgeGateway.trust.images`), and PCR 15 must hold the hash of
   exactly the settings the edge sent. The edge measures its settings at boot,
   before the registrar starts, and PCR 15 cannot be reset, so the quote shows
   the settings that boot started with.
@@ -267,7 +267,7 @@ the edge's half `edge/registrar/src/gateway.rs`.
 
 The result is `official` per edge on `GET /api/edge`, with the gateway's
 state beside it, and a sign beside each edge's name on the Mesh pane: a
-check for a checked gateway, with its owner and image in the tooltip; a
+check for a checked edge gateway, with its owner and image in the tooltip; a
 warning for any other edge, with a tooltip listing what that edge cannot do
 for the box; a stop sign for an edge the box caught tampered. A box may have
 several edges in reach. Sharing works through any of them, trading only
@@ -283,14 +283,14 @@ changed after the edge booted, or firmware that started a program outside
 the published image, disables the edge
 on that box for good, by its URL, its TPM and its owner's key, in
 `/var/lib/losos/gateways.json`. The box then uses that edge for nothing,
-sharing included. A checked gateway is believed for ten minutes before the
+sharing included. A checked edge gateway is believed for ten minutes before the
 box asks again.
 
 The owner of an edge claims it with `POST /passport/settings`, signed with
 their OpenPGP key (`losos-registrar passport statement` prints the text to
 sign, `passport settings` assembles the file). The edge writes the file and
 reboots to measure it. Until then it answers `/passport` with 404 and is not
-checked. An edge without `losos.edge.passport.enable` serves no passport at
+checked. An edge without `losos.edgeGateway.passport.enable` serves no passport at
 all; a company's own edge usually looks like that, including the one
 `nix/demo/edge-lan/` boots.
 
@@ -307,10 +307,10 @@ image, the settings or the fee addresses gets an edge no box trades through.
 ## DNS zone and custom domains
 
 An official edge can serve a DNS zone of its own and route domains that box
-owners already have. It is off unless `losos.edge.dns.enable` is set.
+owners already have. It is off unless `losos.edgeGateway.dns.enable` is set.
 
 ```nix
-losos.edge.dns = {
+losos.edgeGateway.dns = {
   enable = true;
   zone = "boxes.losos.dasmat.us";   # default: "boxes.${publicDomain}"
   ipv4 = [ "203.0.113.7" ];         # the edge's public addresses; one family at least
@@ -344,7 +344,7 @@ treat the zone as unsigned, and a browser has no reason to trust the ECH key
 below either.
 
 :::note[Only on a claimed gateway]
-The zone needs `losos.edge.passport.enable`, and nothing is handed out until
+The zone needs `losos.edgeGateway.passport.enable`, and nothing is handed out until
 the edge's owner has claimed it, with settings signed by the owner's key and
 measured at this boot. Before that the zone is only SOA, NS and glue, and
 `/domains/*` answers 503.
@@ -361,10 +361,10 @@ mattbox IN HTTPS 1 . alpn="h3,h2" ech="AEz+DQBI…"
 
 A browser that finds the record encrypts the part of its TLS hello that names
 the box, and shows the network only the edge's public name,
-`register.<publicDomain>` unless `losos.edge.dns.ech.publicName` names
+`register.<publicDomain>` unless `losos.edgeGateway.dns.ech.publicName` names
 another. Someone watching the line sees that the browser went to the edge,
 not which box it asked for. ECH is on with the zone
-(`losos.edge.dns.ech.enable`), and the module refuses a zone without DNSSEC
+(`losos.edgeGateway.dns.ech.enable`), and the module refuses a zone without DNSSEC
 or without ECH: an unsigned record could be changed on its way to the
 browser.
 
@@ -386,7 +386,7 @@ which check failed, and it turns into a check mark on the next scan after
 the zone is fixed.
 The URL is the one the edge's passport names, so that name belongs in the
 zone: an edge whose zone is its whole `publicDomain` gets
-`register.<publicDomain>` there with the rest. `losos.proxy.gateways.domain`
+`register.<publicDomain>` there with the rest. `losos.edgeGateway.trust.domain`
 turns the check off, or points it at another resolver and trust anchor.
 
 :::note[How this is tested]
@@ -419,7 +419,7 @@ two records:
 - `<domain> CNAME <label>.<zone>`, or A/AAAA records with the edge's
   addresses at a zone apex.
 
-The registrar looks both up over DNS-over-HTTPS (`losos.edge.dns.checkUrl`,
+The registrar looks both up over DNS-over-HTTPS (`losos.edgeGateway.dns.checkUrl`,
 Cloudflare's JSON API by default), at most 16 per pass, every 30 s while a
 claim waits and hourly once it is live. Only when both records are right does
 the domain get a Traefik router with Let's Encrypt, routed through the
@@ -442,7 +442,7 @@ edge, once it has vouched for the local edge with a relay pass and joined
 this edge's mesh. The registrar keeps those routes itself, in
 `relay-routes.json` beside its registry. [Edge
 federation](edge-federation.md#custom-domains-behind-a-local-edge) has the
-details and `losos.edge.dns.relayRoutes`.
+details and `losos.edgeGateway.dns.relayRoutes`.
 
 ### Wallets at box names
 
@@ -483,13 +483,13 @@ edge, which signs the zone, from serving something else. The name is as
 trustworthy as the edge.
 
 ENS only reads a signed zone, so Knot signs this one
-(`losos.edge.dns.dnssec.enable`, on by default) with its default policy,
+(`losos.edgeGateway.dns.dnssec.enable`, on by default) with its default policy,
 ECDSA P-256 with keys in `/var/lib/knot`. Resolvers trust the signatures once
 the parent zone publishes the zone's DS record, which `keymgr <zone> ds`
 prints on the edge. Publish it next to the NS records above.
 
 Knot answering is not a wallet finding the name. While a wallet is bound,
-the reconciler asks the DNS-over-HTTPS resolver (`losos.edge.dns.checkUrl`)
+the reconciler asks the DNS-over-HTTPS resolver (`losos.edgeGateway.dns.checkUrl`)
 for the TXT record at each of the box's names, as ENS's gateway would, and
 reports it per name in `wallet.published`: `found` once the record validates
 (the resolver's AD bit), `unsigned` while the parent zone publishes no DS,
@@ -531,7 +531,7 @@ lookup recorded from Ethereum mainnet and ENS's gateway.
 
 `edge/vercel/` runs the registrar's API, the same router and the same token
 check, as a Vercel Function, for presentations. A box does not use that
-host unless you set `losos.proxy.registrarUrl` to it; discovery is mDNS.
+host unless you set `losos.edgeGateway.registrarUrl` to it; discovery is mDNS.
 The registry lives in a Neon Postgres,
 and a status page at `/` shows the registered boxes and the Traefik
 configuration the edge would write for them. It is the control plane only.

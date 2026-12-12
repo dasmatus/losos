@@ -136,14 +136,19 @@ console.log('admin-ui notification centre checks');
 
 await check('the bell opens a history beside the avatar, grouped by day, and raises no toast', async () => {
   const now = Date.now();
+  const today = (() => {
+    const date = new Date(now);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  })();
   const { page, errors } = await open({
     stored: {
       dnd: false,
       entries: [
         entry('today-assistant', 'Assistant answered', 'assistant', now - 10 * 60_000),
         entry('today-person', 'New message', 'person', now - 30 * 60_000, { description: 'Chat: matus: hello' }),
-        entry('yesterday-system', 'Changes applied', 'system', now - 26 * 60 * 60_000, { read: true }),
-        entry('earlier-system', 'Copied', 'system', now - 5 * 24 * 60 * 60_000, { read: true }),
+        entry('yesterday-system', 'Changes applied', 'system', today - 12 * 60 * 60_000, { read: true }),
+        entry('earlier-system', 'Copied', 'system', today - 5 * 24 * 60 * 60_000, { read: true }),
       ],
     },
   });

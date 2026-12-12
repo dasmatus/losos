@@ -24,7 +24,7 @@ fn off() -> Response {
     (
         StatusCode::NOT_FOUND,
         Json(
-            serde_json::json!({ "error": "this edge has no terminal access (losos.edge.access)" }),
+            serde_json::json!({ "error": "this edge has no terminal access (losos.edgeGateway.access)" }),
         ),
     )
         .into_response()

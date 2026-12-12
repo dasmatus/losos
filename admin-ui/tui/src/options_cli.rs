@@ -401,7 +401,7 @@ fn owned(name: &str) -> Option<(SettingKey, OwnedKind)> {
         "sharingMyStorage" => (SettingKey::SharingMyStorage, OwnedKind::Bool),
         "hostName" => (SettingKey::HostName, OwnedKind::HostName),
         "gpu.enable" => (SettingKey::GpuEnable, OwnedKind::Bool),
-        "proxy.enable" => (SettingKey::ProxyEnable, OwnedKind::Bool),
+        "edgeGateway.tunnel.enable" => (SettingKey::ProxyEnable, OwnedKind::Bool),
         "cluster.enable" => (SettingKey::ClusterEnable, OwnedKind::Bool),
         "cluster.shareCompute" => (SettingKey::ShareCompute, OwnedKind::Bool),
         "cluster.computeWindow.start" => (SettingKey::ComputeWindowStart, OwnedKind::Time),

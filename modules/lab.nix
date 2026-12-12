@@ -36,7 +36,7 @@
 
 let
   cfg = config.losos.lab.libvirt;
-  registrar = config.losos.proxy.registrar.package;
+  registrar = config.losos.edgeGateway.registrar.package;
   enabled = cfg.enable && registrar != null && config.losos.backend.package != null;
   port = toString cfg.port;
 in

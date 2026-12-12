@@ -163,8 +163,8 @@ let
 
   meshEnabled = cfg.enable;
 
-  registrar = config.losos.proxy.registrar.package;
-  applianceId = config.losos.proxy.applianceId;
+  registrar = config.losos.edgeGateway.registrar.package;
+  applianceId = config.losos.edgeGateway.applianceId;
 
   # A literal, never derived from losos.hostName: every appliance ships the
   # stock "losos", and this name is only ever seen by this box's own
@@ -238,8 +238,8 @@ let
   # /run/losos/edge-path.env. An explicit registrarUrl still wins, so tests
   # that name an edge keep working with no lososd path file.
   joinRegistrar =
-    if config.losos.proxy.registrarUrl != null then
-      lib.escapeShellArg config.losos.proxy.registrarUrl
+    if config.losos.edgeGateway.registrarUrl != null then
+      lib.escapeShellArg config.losos.edgeGateway.registrarUrl
     else
       "\"$LOSOS_EDGE_PATH_URL\"";
 
@@ -252,7 +252,7 @@ let
     "--node-name"
     (lib.escapeShellArg cfg.nodeName)
     "--token-file"
-    (lib.escapeShellArg (toString config.losos.proxy.tokenFile))
+    (lib.escapeShellArg (toString config.losos.edgeGateway.tokenFile))
     "--out-token-file"
     (lib.escapeShellArg (toString cfg.tokenFile))
     "--share-compute"
@@ -278,7 +278,7 @@ let
     (lib.escapeShellArg cfg.computeWindow.end)
     # The edge answers with the supervisor endpoint it believes in. Handing it
     # ours lets the client warn when the two disagree, which is what an
-    # operator who moved losos.edge.cluster.advertiseAddr without updating
+    # operator who moved losos.edgeGateway.cluster.advertiseAddr without updating
     # losos.cluster.serverAddr gets instead of a box that silently joins
     # nothing.
     "--expect-server-addr"
@@ -567,7 +567,7 @@ in
         {
           assertion = registrar != null;
           message = ''
-            losos.cluster.enable needs losos.proxy.registrar.package (wired by
+            losos.cluster.enable needs losos.edgeGateway.registrar.package (wired by
             modules/defaults.nix): losos-mesh-join runs the registrar binary's
             `join` subcommand to fetch this box's rke2 node token.
           '';
@@ -579,11 +579,11 @@ in
           # mesh toggle flipped on a proxy-less appliance has no credential to
           # present, and would otherwise show up as a join unit failing and an
           # agent crash-looping on a token file that never appears.
-          assertion = config.losos.proxy.enable;
+          assertion = config.losos.edgeGateway.tunnel.enable;
           message = ''
-            losos.cluster.enable requires losos.proxy.enable. The mesh join
+            losos.cluster.enable requires losos.edgeGateway.tunnel.enable. The mesh join
             authenticates to the edge registrar with the appliance's existing
-            per-appliance secret (losos.proxy.tokenFile, default
+            per-appliance secret (losos.edgeGateway.tokenFile, default
             /var/secrets/losos-proxy-token), which is provisioned out of band
             with the master proxy — nothing on the appliance creates it. Set up
             the master proxy first, or leave the mesh toggle off.
@@ -596,7 +596,7 @@ in
             or "mattbox" which older appliances shipped): every appliance
             ships losos.hostName = "losos", so the second box
             to join collides and the edge rejects it permanently as a duplicate.
-            Set losos.proxy.applianceId (or losos.cluster.nodeName) to something
+            Set losos.edgeGateway.applianceId (or losos.cluster.nodeName) to something
             unique.
           '';
         }
@@ -678,7 +678,7 @@ in
       # Requires, not Wants — settled here so it stops being re-litigated.
       #
       # With Wants, a box whose join failed (no proxy token, edge unreachable,
-      # or a 403 because losos.edge.tenants.<id>.cluster was never set) starts
+      # or a 403 because losos.edgeGateway.tenants.<id>.cluster was never set) starts
       # the agent anyway. nixpkgs' rancher generator gives every agent
       # Restart = "always" with RestartSec = "5s" and no condition on the token
       # file, so what Wants actually produces is rke2-agent crash-looping every
@@ -805,7 +805,7 @@ in
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
-          # The discovered registrar when losos.proxy.registrarUrl is unset.
+          # The discovered registrar when losos.edgeGateway.registrarUrl is unset.
           EnvironmentFile = "-/run/losos/edge-path.env";
           # The client gives up after roughly five minutes so it cannot hold the
           # boot open; this outer retry is what turns a longer edge outage into
@@ -868,7 +868,7 @@ in
     # on every node with the appliance label) and needs the host's KVM,
     # tap devices and vhost-net. Loaded only while the box hosts machines.
     # Without KVM in the CPU (a box that is itself a guest with no nested
-    # virtualisation) the edge's losos.edge.vms.useEmulation is the only way
+    # virtualisation) the edge's losos.edgeGateway.vms.useEmulation is the only way
     # a machine starts.
     (lib.mkIf (meshEnabled && config.lososInternal.vmHost) {
       boot.kernelModules = [

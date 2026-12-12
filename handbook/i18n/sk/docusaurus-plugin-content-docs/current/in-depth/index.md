@@ -43,7 +43,7 @@ oddiele `/persist`.
 - [Vytvoriť s AI](/in-depth/widget-builder.md). Jazykový model na zariadení
   napíše widget alebo aplikáciu podľa opisu a zariadenie ich skontroluje a
   vyskúša.
-- [Master proxy](/in-depth/master-proxy.md). Prístup k zariadeniu z internetu bez
+- [Edge gateway](/in-depth/master-proxy.md). Prístup k zariadeniu z internetu bez
   otvorenia portu.
 - [Federácia edge](/in-depth/edge-federation.md). Vlastný edge v LAN, preposielaný cez oficiálne.
 - [Webová stránka edge](/in-depth/edge-web-ui.md). Stránka na `/manage/`, z ktorej firemný edge spravuje svoje zariadenia.

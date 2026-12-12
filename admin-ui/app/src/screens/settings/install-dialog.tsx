@@ -60,7 +60,7 @@ export interface InstallTarget {
 export interface InstallDialogProps {
   target: InstallTarget | null;
   sharedAvailable: boolean;
-  /** The box shares with its local gateways, so an app may run as
+  /** The box shares with its local edge gateways, so an app may run as
    *  kindashared. */
   kindasharedAvailable: boolean;
   onOpenChange: (open: boolean) => void;

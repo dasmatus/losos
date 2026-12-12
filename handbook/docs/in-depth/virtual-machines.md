@@ -39,7 +39,7 @@ Two more reasons the page can give:
 | Reason           | Meaning                                                     |
 | ---------------- | ----------------------------------------------------------- |
 | `noOfficialEdge` | No edge in reach is one LosOS runs, so nothing can be sold. |
-| `notOffered`     | The edge does not run machines (`losos.edge.vms.enable`).   |
+| `notOffered`     | The edge does not run machines (`losos.edgeGateway.vms.enable`).   |
 
 ## What you can start
 
@@ -83,7 +83,7 @@ bar. lososd streams it through without buffering it and without holding its
 lock, and the edge checks it as it arrives:
 
 - it must start with the QCOW2 header, or the edge answers 415;
-- it must fit the edge's limit (`losos.edge.vms.uploadMaxGiB`, 32 GiB by
+- it must fit the edge's limit (`losos.edgeGateway.vms.uploadMaxGiB`, 32 GiB by
   default), or 413, and its virtual disk may be at most 512 GiB;
 - it must keep moving, since a minute without a byte drops it.
 
@@ -101,7 +101,7 @@ replicas it is willing to run (at most 50). A buyer picks a system, a name, a
 host's offer and a number of replicas (at most 10, and no more than the host
 has free), and pays on Stripe's page in a new tab.
 
-Every replica on one edge has the same size: `losos.edge.vms.cpu` vCPU,
+Every replica on one edge has the same size: `losos.edgeGateway.vms.cpu` vCPU,
 `memoryMiB` of memory and `diskGiB` of disk (1, 2048 and 20 by default), or
 more where an image asks for more.
 
@@ -109,7 +109,7 @@ more where an image asks for more.
 other market sale until the buyer's month ends, with a fee of exactly half
 of the total; if the host goes offline for too long, the buyer gets back
 the share not delivered (see
-[Paid periods and refunds](market.md#paid-periods-and-refunds)). The operator's `losos.edge.market.feeBps` does not apply to
+[Paid periods and refunds](market.md#paid-periods-and-refunds)). The operator's `losos.edgeGateway.market.feeBps` does not apply to
 machines, and the Stripe gate refuses a machine checkout with any other fee.
 At 6.00 EUR per replica-month, three replicas cost 18.00 EUR; the hosting
 box's owner receives 9.00 and LosOS keeps 9.00.
@@ -124,7 +124,7 @@ Once Stripe confirms the payment, the registrar's reconciler:
    with its own disk imported by CDI into the `losos-vm-local` storage class;
 3. creates one `Service` in front of the replicas, on port 80.
 
-With `losos.edge.vms.domain` set, the edge's Traefik serves that Service at
+With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves that Service at
 `https://vm-<order>.<domain>`, spread over the replicas, with a certificate
 from Let's Encrypt. Without it the machines have no public address.
 
@@ -144,7 +144,7 @@ A box hosts machines while it is enrolled in the mesh, shares its disk, and
 has `losos.vms.host` on (the default). It then joins with `--host-vms true`,
 and the edge lets it list machines. On such a box the `kvm-intel`, `kvm-amd`,
 `tun` and `vhost_net` kernel modules are loaded, and the replicas' disks live
-under `losos.edge.vms.hostPath` (`/home/shared/vms` by default), in the shared
+under `losos.edgeGateway.vms.hostPath` (`/home/shared/vms` by default), in the shared
 user's home and so inside the shared data domain.
 
 :::warning[Machines ignore the compute window]
@@ -160,7 +160,7 @@ KubeVirt needs `/dev/kvm` on the hosting box. On a real mini-PC that is the
 processor's VT-x or AMD-V. A box that is itself a virtual machine needs
 **nested virtualisation** from its host (`kvm_intel nested=1` or
 `kvm_amd nested=1`, and `-cpu host` in QEMU). Without it the operator can set
-`losos.edge.vms.useEmulation`, which runs the replicas in software. They boot,
+`losos.edgeGateway.vms.useEmulation`, which runs the replicas in software. They boot,
 but slowly, and it is meant for trying the feature out, not for selling it.
 
 ## Operator setup

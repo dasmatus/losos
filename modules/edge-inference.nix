@@ -1,4 +1,4 @@
-# Models split across boxes, edge side (losos.edge.inference).
+# Models split across boxes, edge side (losos.edgeGateway.inference).
 #
 # Boxes lend memory (losos.inference.lend, modules/inference-lend.nix): each
 # runs a llama.cpp RPC server on its own loopback, and its tunnel client
@@ -31,7 +31,7 @@
 }:
 
 let
-  edge = config.losos.edge;
+  edge = config.losos.edgeGateway;
   cfg = edge.inference;
 
   # What the registrar reads (--inference-models): one object per model,
@@ -214,23 +214,23 @@ in
           # The registrar refuses --inference-models without a USDC market and
           # would not start at all, tunnels and registration included.
           assertion = edge.market.enable && edge.market.usdc.enable;
-          message = "losos.edge.inference needs losos.edge.market.enable and losos.edge.market.usdc.enable: buyers pay for models in USDC.";
+          message = "losos.edgeGateway.inference needs losos.edgeGateway.market.enable and losos.edgeGateway.market.usdc.enable: buyers pay for models in USDC.";
         }
         {
           assertion = cfg.portRange.from <= cfg.portRange.to;
-          message = "losos.edge.inference.portRange: `from` is above `to`.";
+          message = "losos.edgeGateway.inference.portRange: `from` is above `to`.";
         }
         {
           assertion = rangeSize cfg.portRange >= rangeSize tunnelRange;
-          message = "losos.edge.inference.portRange holds ${toString (rangeSize cfg.portRange)} ports, fewer than the ${toString (rangeSize tunnelRange)} of losos.edge.tunnelPortRange: every box needs one.";
+          message = "losos.edgeGateway.inference.portRange holds ${toString (rangeSize cfg.portRange)} ports, fewer than the ${toString (rangeSize tunnelRange)} of losos.edgeGateway.tunnelPortRange: every box needs one.";
         }
         {
           assertion = cfg.portRange.to < tunnelRange.from || cfg.portRange.from > tunnelRange.to;
-          message = "losos.edge.inference.portRange overlaps losos.edge.tunnelPortRange.";
+          message = "losos.edgeGateway.inference.portRange overlaps losos.edgeGateway.tunnelPortRange.";
         }
         {
           assertion = lib.length ids == lib.length (lib.unique ids);
-          message = "losos.edge.inference.models: two models have the same id.";
+          message = "losos.edgeGateway.inference.models: two models have the same id.";
         }
       ];
 

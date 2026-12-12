@@ -84,7 +84,7 @@ let
   cloudDb = "/var/lib/losos-cloud/cloud.db";
   # LosOS Git's records (modules/git.nix), copied whole the same way.
   gitDb = "/var/lib/losos-git/git.db";
-  proxyToken = toString config.losos.proxy.tokenFile;
+  proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
   # beside the shared folder, not inside it, so the folder's copy misses
   # it; RocksDB files copied under a running server need not agree with

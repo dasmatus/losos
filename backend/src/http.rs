@@ -322,11 +322,11 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
         );
         return resp;
     }
-    // Sharing turned on with no edge proxy in reach (`crate::edge`):
+    // Sharing turned on with no edge gateway in reach (`crate::edge`):
     // 409 with the reason and a flag the Mesh pane keys on, so the switch
     // can say why it did not take rather than "command failed".
     if let Some(why) = e.downcast_ref::<crate::edge::EdgeRequired>() {
-        tracing::warn!(setting = why.setting, "refused: no edge proxy reachable");
+        tracing::warn!(setting = why.setting, "refused: no edge gateway reachable");
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": why.to_string(),
             "edgeRequired": true,
@@ -342,9 +342,9 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             "setting": why.setting,
         }));
     }
-    // Sharing with this network turned on with no local gateway in reach.
+    // Sharing with this network turned on with no local edge gateway in reach.
     if let Some(why) = e.downcast_ref::<crate::edge::LocalGatewayRequired>() {
-        tracing::warn!("refused: no local gateway reachable");
+        tracing::warn!("refused: no local edge gateway reachable");
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": why.to_string(),
             "localGatewayRequired": true,
@@ -4291,7 +4291,7 @@ async fn get_status(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/status", false, || run(&api, cmd_status))
 }
 
-/// What the daemon found when it last looked for an edge proxy.
+/// What the daemon found when it last looked for an edge gateway.
 async fn get_edge(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/edge", false, || run(&api, cmd_edge))
 }

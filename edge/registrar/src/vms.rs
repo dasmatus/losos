@@ -3,7 +3,7 @@
 //! A box that shares its storage with the mesh (`losos.sharingMyStorage`)
 //! can also host other people's virtual machines, and any market tenant can
 //! rent them. The hypervisor is KubeVirt on the edge's mesh cluster, with CDI
-//! importing the disk images (`modules/edge.nix`, `losos.edge.vms`); this
+//! importing the disk images (`modules/edge.nix`, `losos.edgeGateway.vms`); this
 //! module is what the market needs to sell and fulfil them.
 //!
 //! How it fits the market (`crate::market`):

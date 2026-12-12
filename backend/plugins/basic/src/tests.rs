@@ -229,7 +229,7 @@ fn a_switch_applies_only_what_changed() {
         .any(|c| c.starts_with("losos_basic_job=j1.1000;")));
     let nix = f.posted("/api/apply").unwrap();
     assert!(nix.contains("  losos.gpu.enable = true;\n"));
-    assert!(nix.contains("  losos.proxy.enable = true;\n"));
+    assert!(nix.contains("  losos.edgeGateway.tunnel.enable = true;\n"));
     assert!(nix.contains("  losos.cloud.trashDays = 30;\n"));
 }
 
