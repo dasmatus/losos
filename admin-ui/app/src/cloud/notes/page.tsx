@@ -10,6 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -30,6 +31,7 @@ import type { PresenceUser } from "../collab/cursors";
 import { Faces } from "../collab/faces";
 import { accentFor } from "../collab/people";
 import { explain } from "../dialogs";
+import { getReach, subscribeReach } from "@/offline/reachability";
 import { cloudSource, notes, readText, writeText } from "./api";
 import { onText, wikilinkCompletion } from "./editing";
 import { EditorQuickActions, ReaderQuickActions } from "../quick-text";
@@ -144,6 +146,83 @@ function useText(root: string, path: string | null, etag: string | undefined, pa
 /** Whether a task line's box is ticked, written into its line. */
 function tick(line: string, done: boolean): string {
   return line.replace(/^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)(.)(\])/, (_m, a: string, _c: string, b: string) => `${a}${done ? "x" : " "}${b}`);
+}
+
+function OfflineNoteEditor({
+  file,
+  name,
+  path,
+  onLive,
+  preview,
+}: {
+  file: number;
+  name: string;
+  path: string;
+  onLive: (text: string) => void;
+  preview: React.ReactNode;
+}) {
+  const t = useT();
+  const [value, setValue] = React.useState<string | null>(null);
+  const [etag, setEtag] = React.useState("");
+  const [error, setError] = React.useState<unknown>(null);
+  const etagRef = React.useRef(etag);
+  etagRef.current = etag;
+
+  React.useEffect(() => {
+    let live = true;
+    readText(path).then(
+      (r) => {
+        if (!live) return;
+        setValue(r.text);
+        setEtag(r.etag);
+        onLive(r.text);
+      },
+      (err: unknown) => {
+        if (live && !isAbort(err)) setError(err);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [file, path, onLive]);
+
+  const change = (next: string) => {
+    setValue(next);
+    onLive(next);
+    const options = etagRef.current !== "" ? { etag: etagRef.current } : {};
+    void writeText(path, next, options).catch((err: unknown) => {
+      if (!isAbort(err)) toast.error(t("notes.error.save"), explain(err), { help: "index" });
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-3" data-note-editor data-note-editor-offline>
+      <p className="text-[12.5px] text-muted">{t("offline.sync.offline")}</p>
+      {error !== null ? (
+        <Alert variant="crit">
+          <AlertDescription>{explain(error)}</AlertDescription>
+        </Alert>
+      ) : value === null ? (
+        <div className="flex min-h-40 items-center gap-2 text-[13px] text-muted" role="status">
+          <Spinner size={16} />
+          {t("notes.loading")}
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Textarea
+            value={value}
+            onChange={(event) => change(event.target.value)}
+            aria-label={t("collab.label", { name })}
+            placeholder={t("notes.edit.placeholder")}
+            className="min-h-[55dvh]"
+          />
+          <div className="max-xl:hidden rounded-card border border-hair bg-surface px-7 py-5" aria-label={t("notes.edit.preview")}>
+            {preview}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function NotesPage() {
@@ -773,6 +852,8 @@ function NoteEditor({
   preview: React.ReactNode;
 }) {
   const t = useT();
+  const reach = React.useSyncExternalStore(subscribeReach, getReach, () => "unknown" as const);
+  const offline = reach === "offline";
   const [me, setMe] = React.useState<PresenceUser | null>(null);
   const [connection, setConnection] = React.useState<Connection>("connecting");
   const [people, setPeople] = React.useState<Presence[]>([]);
@@ -793,6 +874,7 @@ function NoteEditor({
   );
 
   React.useEffect(() => {
+    if (offline) return;
     const controller = new AbortController();
     collab.doc(file, undefined, controller.signal).then(
       (meta) => setMe({ ...meta.me, accent: accentFor(meta.me.name) }),
@@ -801,7 +883,11 @@ function NoteEditor({
       },
     );
     return () => controller.abort();
-  }, [file]);
+  }, [file, offline]);
+
+  if (offline) {
+    return <OfflineNoteEditor file={file} name={name} path={path} onLive={onLive} preview={preview} />;
+  }
 
   if (error !== null) {
     return (
