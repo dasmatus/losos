@@ -1,13 +1,13 @@
 import * as React from "react";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
+import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
 import { collab } from "./api";
 import { remoteCursors, type PresenceUser } from "./cursors";
@@ -58,21 +58,6 @@ const theme = EditorView.theme({
   },
   ".cm-placeholder": { color: "var(--faint)" },
 });
-
-const highlight = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: "1.45em", fontWeight: "650", letterSpacing: "-0.01em" },
-  { tag: tags.heading2, fontSize: "1.2em", fontWeight: "650" },
-  { tag: [tags.heading3, tags.heading4, tags.heading5, tags.heading6], fontWeight: "650" },
-  { tag: tags.strong, fontWeight: "650" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: tags.link, color: "var(--accent)", textDecoration: "underline" },
-  { tag: tags.url, color: "var(--muted)" },
-  { tag: [tags.monospace], fontFamily: "var(--font-code)", fontSize: "0.9em" },
-  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: "var(--faint)" },
-  { tag: tags.quote, color: "var(--muted)" },
-  { tag: tags.list, color: "var(--accent)" },
-]);
 
 export interface CollabEditorProps {
   file: number;
@@ -177,7 +162,7 @@ export function CollabEditor({
           drawSelection(),
           EditorView.lineWrapping,
           markdown(),
-          syntaxHighlighting(highlight),
+          syntaxHighlighting(markdownHighlight),
           theme,
           placeholder(placeholderText),
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),

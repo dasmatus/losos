@@ -4,7 +4,8 @@ import { KeylineIcon } from "@/lib/icon";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CloudPicker } from "@/components/cloud-picker";
 import { Masked, useDetailsCheck } from "@/components/details";
-import { MentionField, type MentionFieldHandle } from "@/components/mention-field";
+import { MarkdownField } from "@/components/markdown-field";
+import { type MentionFieldHandle } from "@/components/mention-field";
 import { useMentions } from "@/components/mention-picker";
 import { useSendCheck } from "@/components/send-check";
 import { toast } from "@/components/ui/toast";
@@ -127,6 +128,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
     // Card and ID numbers are asked about first; "Don't send" keeps the text.
     if (!(await detailsCheck.check(body))) return;
     setText("");
+    area.current?.focus();
     typing(false);
     const replyId = replyTo?.getSender() !== undefined && replyTo.getSender() !== client.getUserId() ? [replyTo.getSender() as string] : [];
     const payload = chatMessagePayload(body.startsWith("/me ") ? body.slice(4) : body, names, replyId);
@@ -261,7 +263,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
               .catch((error: unknown) => toast.error(t("chat.share.failed"), error instanceof Error ? error.message : String(error), { help: "chat" }));
           }}
         />
-        <MentionField
+        <MarkdownField
           ref={area}
           rows={1}
           value={text}
@@ -269,7 +271,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           placeholder={recording !== null ? t("chat.composer.recording") : placeholder}
           aria-label={placeholder}
           disabled={recording !== null}
-          className="max-h-[33vh] min-h-9 flex-1 resize-none bg-ground text-[14.5px] leading-snug"
+          className="max-h-[33vh] min-h-9 flex-1 text-[14.5px] leading-snug"
           onChange={(next) => {
             setText(next);
             mentions.sync();
