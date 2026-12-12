@@ -13,6 +13,8 @@ fn edge(name: &str, url: &str) -> Edge {
         cluster: None,
         member: None,
         official_cluster: None,
+        latency_ms: None,
+        version: None,
     }
 }
 

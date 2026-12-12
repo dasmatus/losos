@@ -72,6 +72,17 @@ in
   # sees it because its boot leg stops at GRUB. Real mini-PCs never load
   # these, so they cost nothing there, and a VM is a supported way to try
   # this system without putting a box on a network.
+  #
+  # The same trap, with VMware. Its default Workstation disk controller is
+  # "lsilogic" (LSI Logic Parallel, PCI 1000:0030), whose driver is mptspi;
+  # the other two adapters it offers are "lsilogicsas" (1000:0072, mpt3sas)
+  # and PVSCSI (15AD:07C0, vmw_pvscsi). None was listed, so a VM installed
+  # from the ISO (the live medium has every driver) rebooted into an initrd
+  # that could not see its own disk: stage 1 waited for
+  # /dev/persist-vg/persist until the device timed out and fell into the
+  # locked emergency shell. All three are listed here so every controller
+  # VMware offers for a virtual disk is reachable from stage 1, exactly as
+  # virtio already was for QEMU.
   boot.initrd.availableKernelModules = lib.optional useTpm "tpm_tis" ++ [
     "dm_mod"
     "dm-snapshot"
@@ -83,6 +94,9 @@ in
     "virtio_pci"
     "virtio_blk"
     "virtio_scsi"
+    "mptspi"
+    "mpt3sas"
+    "vmw_pvscsi"
   ];
 
   # Keyfile path: inject the keyfile from the host into the initrd. The TPM

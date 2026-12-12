@@ -152,6 +152,8 @@ fn edge_gen() -> Gen<Edge> {
             cluster,
             member,
             official_cluster,
+            latency_ms: None,
+            version: None,
         }
     })
 }
@@ -187,6 +189,8 @@ fn arbitrary_edge_gen() -> Gen<Edge> {
             cluster,
             member,
             official_cluster,
+            latency_ms: None,
+            version: None,
         }
     })
 }
@@ -204,6 +208,8 @@ fn blank_edge() -> Edge {
         cluster: None,
         member: None,
         official_cluster: None,
+        latency_ms: None,
+        version: None,
     }
 }
 
