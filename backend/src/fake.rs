@@ -96,6 +96,13 @@ pub struct FakeLosos {
     /// reach, so the happy path is the default and a test of the gate puts
     /// an empty scan here on purpose.
     pub edge: crate::edge::EdgeStatus,
+    /// A browse for an edge gateway is in flight (`GET /api/edge`
+    /// `discovery.state = searching` while nothing has answered).
+    pub edge_scanning: bool,
+    /// The registrar URL the owner last connected to (`POST /api/edge/path`).
+    pub preferred_url: Option<String>,
+    /// Stands in for `losos.edgeless`: the fake does not read the env.
+    pub edgeless: bool,
     /// How often the status was asked for: the gate must read it on every
     /// turn-on, and a read-only command must not.
     pub edge_asked: usize,
@@ -343,23 +350,32 @@ impl FakeLosos {
             public_names: None,
             public_tls: crate::edge::PublicTls::default(),
             relay_pass: None,
-            edge: crate::edge::EdgeStatus::found(
-                vec![crate::edge::Edge {
-                    name: "edge".to_string(),
-                    url: "http://edge.local:8443".to_string(),
-                    source: crate::edge::Source::Lan,
-                    official: true,
-                    gateway: None,
-                    tunnel: Some("edge.local:2333".to_string()),
-                    on_network: true,
-                    tier: crate::edge::Tier::Tertiary,
-                    cluster: None,
-                    member: None,
-                    official_cluster: None,
-                }],
-                true,
-                None,
-            ),
+            edge: {
+                let mut status = crate::edge::EdgeStatus::found(
+                    vec![crate::edge::Edge {
+                        name: "edge".to_string(),
+                        url: "http://edge.local:8443".to_string(),
+                        source: crate::edge::Source::Lan,
+                        official: true,
+                        gateway: None,
+                        tunnel: Some("edge.local:2333".to_string()),
+                        on_network: true,
+                        tier: crate::edge::Tier::Tertiary,
+                        cluster: None,
+                        member: None,
+                        official_cluster: None,
+                        latency_ms: None,
+                        version: None,
+                    }],
+                    true,
+                    None,
+                );
+                status.checked_at = Some(1);
+                status
+            },
+            edge_scanning: false,
+            preferred_url: None,
+            edgeless: false,
             edge_asked: 0,
             user_apps: crate::user_apps::UserApps::default(),
             app_data: std::collections::BTreeMap::new(),
@@ -425,7 +441,18 @@ impl FakeLosos {
     /// A fake whose scan found nothing: the box with no edge in reach.
     #[must_use]
     pub fn without_edge(mut self) -> Self {
-        self.edge = crate::edge::EdgeStatus::found(Vec::new(), true, None);
+        let mut status = crate::edge::EdgeStatus::found(Vec::new(), true, None);
+        status.checked_at = Some(1);
+        self.edge = status;
+        self.edge_scanning = false;
+        self
+    }
+
+    /// A browse is in flight and nothing has answered yet.
+    #[must_use]
+    pub fn searching_for_edge(mut self) -> Self {
+        self.edge = crate::edge::EdgeStatus::unknown();
+        self.edge_scanning = true;
         self
     }
 
@@ -628,12 +655,23 @@ impl Losos for FakeLosos {
         Ok(self.edge.clone())
     }
 
+    fn edge_scanning(&self) -> bool {
+        self.edge_scanning
+    }
+
+    fn edgeless(&self) -> bool {
+        self.edgeless
+    }
+
     /// The real path rule, over the scripted scan.
     fn set_edge_cluster(
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus> {
-        let current = self.edge.path.as_ref().map(|p| p.url.clone());
+        let current = self
+            .preferred_url
+            .clone()
+            .or_else(|| self.edge.path.as_ref().map(|p| p.url.clone()));
         self.edge.route(&crate::edge::PathRule {
             member_of: cluster,
             current: current.as_deref(),
@@ -641,6 +679,42 @@ impl Losos for FakeLosos {
             ..crate::edge::PathRule::default()
         });
         Ok(self.edge.clone())
+    }
+
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        match url {
+            Some(u) => {
+                let (preferred, cluster) = {
+                    let edge = crate::edge::check_path_connect(&self.edge, u)?;
+                    let cluster = (edge.tier == crate::edge::Tier::Secondary)
+                        .then(|| crate::edge::cluster_key(edge));
+                    (edge.url.clone(), cluster)
+                };
+                let member_of = cluster.or_else(|| self.edge.cluster.clone());
+                self.preferred_url = Some(preferred);
+                self.edge.route(&crate::edge::PathRule {
+                    member_of: member_of.as_deref(),
+                    current: Some(u),
+                    seed: "box",
+                    ..crate::edge::PathRule::default()
+                });
+            }
+            None => {
+                self.preferred_url = None;
+                let member_of = self.edge.cluster.clone();
+                self.edge.route(&crate::edge::PathRule {
+                    member_of: member_of.as_deref(),
+                    current: None,
+                    seed: "box",
+                    ..crate::edge::PathRule::default()
+                });
+            }
+        }
+        Ok(self.edge.clone())
+    }
+
+    fn edge_preferred(&self) -> Option<String> {
+        self.preferred_url.clone()
     }
 
     fn market_config(&mut self) -> Option<crate::market::Config> {

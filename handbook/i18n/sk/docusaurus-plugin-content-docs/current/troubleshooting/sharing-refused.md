@@ -16,11 +16,11 @@ odmietne s udaním dôvodu.
 
 ## Dôvody a ktorý je ten váš \{#the-reasons-and-which-one-you-have}
 
-![Panel Mesh bez dostupného edge: prepínače zdieľania sú sivé s textom Vyžaduje dostupný okrajový proxy server.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh bez dostupného edge: prepínače zdieľania sú sivé s textom Vyžaduje dostupnú okrajovú bránu.](@site/docs/img/mesh-none-sk.png)
 
 | Čo vidíte                                              | Dôvod                                                                                       | Čo robiť                                                                   |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Prepínač je sivý, „Vyžaduje dostupný okrajový proxy server.“; panel Mesh hlási **Žiadny okrajový proxy server sa nenašiel** | Zariadenie nenašlo žiadny edge. Zdieľanie úložiska a výpočtového výkonu potrebuje miesto, *kam* zdieľať. | [Nenašiel sa žiadny edge](edge-not-found).                                  |
+| Prepínač je sivý, „Vyžaduje dostupnú okrajovú bránu.“; panel Mesh hlási **Hľadajú sa okrajové brány…** | Zariadenie nenašlo žiadny edge. Zdieľanie úložiska a výpočtového výkonu potrebuje miesto, *kam* zdieľať. | [Nenašiel sa žiadny edge](edge-not-found).                                  |
 | Použitie zmien odmietnuté: „no edge proxy is reachable from this box, so `losos.sharingMyStorage` cannot be turned on …“ | Edge odpovedal, keď ste prepínač prepli, ale kým ste zmeny použili, zmizol. Zariadenie odmieta sľúbiť miesto spoločnému priestoru, na ktorý nedosiahne. | Počkajte, kým panel Mesh edge znova ukáže (kontroluje to každých 20 sekúnd), a zmeny použite znova. Nič sa nezmenilo. |
 | Prepínač „Zdieľať s bránami tejto siete“ je sivý, „Vyžaduje dostupnú lokálnu bránu. Oficiálny okrajový server nestačí.“ | Zdieľanie s touto sieťou potrebuje edge, na ktorý zariadenie dosiahne vo vlastnej sieti. Oficiálny edge ani edge dostupný len cez internet sa nepočíta. | Pripojte zariadenie do tej istej siete ako jeho bránu; panel Mesh ukazuje lokálne brány, ktoré vidí. Pozrite [režimy úložiska](../types/storage-modes#shared-with-this-network-only). |
 | Použitie zmien odmietnuté: „no local gateway is reachable from this box, so `losos.sharingLocally` cannot be turned on …“ | Lokálna brána zmizla medzi prepnutím a použitím zmien. | Počkajte, kým sa na paneli Mesh znova ukáže pod **Lokálne brány**, a zmeny použite znova. Nič sa nezmenilo. |

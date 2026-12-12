@@ -9,18 +9,20 @@
 //!
 //! So lososd *looks* for an edge, on two roads:
 //!
-//!   * **the LAN**, by DNS-SD. The edge publishes `_losos-edge._tcp` over
-//!     mDNS (`losos.edge.lan.advertise` in `modules/edge.nix`), with a `url=`
+//!   * **the LAN**, by DNS-SD. This is the default: nothing to configure.
+//!     The edge publishes `_losos-edge._tcp` over mDNS
+//!     (`losos.edge.lan.advertise` in `modules/edge.nix`), with a `url=`
 //!     TXT record naming its registrar API. The box already runs
 //!     systemd-resolved with MulticastDNS on for its own `.local` name, so
 //!     the browse is two Varlink calls on resolved's socket
 //!     (`io.systemd.Resolve.BrowseServices`, then `ResolveService` per
 //!     instance): no extra binary on the unit path, and nothing the box was
-//!     not already running.
-//!   * **the configured URL**, `losos.proxy.registrarUrl`, which on a box with
-//!     internet is the public edge. It is probed whether or not the master
-//!     proxy is switched on, because the question here is "is there an edge
-//!     anywhere", not "is this box enrolled".
+//!     not already running. The scan keeps running, so a new advert or a
+//!     gone edge is picked up without a restart.
+//!   * **an opt-in URL**, `losos.proxy.registrarUrl`, only when the owner
+//!     set one. There is no default and no baked-in host. It is probed
+//!     whether or not the master proxy is switched on, because the question
+//!     here is "is there an edge anywhere", not "is this box enrolled".
 //!
 //! A candidate from either road counts only once its `/health` answers: a TXT
 //! record is a claim anyone on the LAN can make, and a configured name may
@@ -177,6 +179,33 @@ pub fn edgeless() -> bool {
 pub fn edgeless_status() -> EdgeStatus {
     serde_json::from_value(json!({ "reachable": false, "edges": [], "lan_searched": false }))
         .expect("the empty edge status deserialises")
+}
+
+/// Whether the box is browsing for an edge gateway (`searching`), has at
+/// least one (`found`), or finished a browse with none (`none`). An
+/// edgeless box does not look, so it is `none` even before a scan. The
+/// words never name a host: the edges list does that once one answers.
+#[must_use]
+pub fn discovery_state(status: &EdgeStatus, scanning: bool, edgeless: bool) -> &'static str {
+    if edgeless {
+        "none"
+    } else if status.reachable {
+        "found"
+    } else if scanning || status.checked_at.is_none() {
+        "searching"
+    } else {
+        "none"
+    }
+}
+
+/// `discovery` on `GET /api/edge`: the state and when the last browse
+/// finished (`lastLookedAt`, the same instant as `checkedAt`).
+#[must_use]
+pub fn discovery_json(status: &EdgeStatus, scanning: bool, edgeless: bool) -> Value {
+    json!({
+        "state": discovery_state(status, scanning, edgeless),
+        "lastLookedAt": status.checked_at,
+    })
 }
 
 /// Refused: a setting only an edge can serve was being turned on on a box
@@ -791,6 +820,56 @@ pub struct ClusterNotInReach(pub String);
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("this box has a custom domain served through {0}, so it stays on that edge; remove the domain first to move the box")]
 pub struct HeldByDomain(pub String);
+
+/// Refused: the owner asked to connect to an edge gateway that did not
+/// answer the last scan.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("no edge gateway at {0} answers on this network, so this box cannot connect to it")]
+pub struct PathNotInReach(pub String);
+
+/// Refused: the gateway answered, but this box cannot use it (no tunnel,
+/// or it proved tampered).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "the edge gateway at {0} cannot be used: it has no tunnel, or this box has stopped using it"
+)]
+pub struct PathNotUsable(pub String);
+
+/// The version a `GET /health` body named, when it was JSON. The registrar
+/// usually answers the word `ok`; then this is `None`.
+#[must_use]
+pub fn parse_health_version(body: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(body.trim()).ok()?;
+    v.get("version")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 64)
+        .map(str::to_string)
+}
+
+/// Check a connect to `url` against the last scan: the gateway must have
+/// answered, must be usable as a path, and a live custom domain must not
+/// hold the box elsewhere.
+///
+/// # Errors
+/// [`HeldByDomain`], [`PathNotInReach`], or [`PathNotUsable`].
+pub fn check_path_connect<'a>(status: &'a EdgeStatus, url: &str) -> anyhow::Result<&'a Edge> {
+    let url = url.trim().trim_end_matches('/');
+    if let Some(held) = &status.held {
+        if held.trim_end_matches('/') != url {
+            return Err(HeldByDomain(held.clone()).into());
+        }
+    }
+    let edge = status
+        .edges
+        .iter()
+        .find(|e| e.url.trim_end_matches('/') == url)
+        .ok_or_else(|| PathNotInReach(url.to_string()))?;
+    if edge.disabled() || edge.tunnel.as_deref().is_none_or(|t| t.is_empty()) {
+        return Err(PathNotUsable(url.to_string()).into());
+    }
+    Ok(edge)
+}
 
 /// Check a move to `cluster` against the last scan.
 ///
@@ -1556,6 +1635,60 @@ mod tests {
     use super::*;
     use std::net::IpAddr;
 
+    #[test]
+    fn discovery_is_searching_until_a_browse_finishes() {
+        let unknown = EdgeStatus::unknown();
+        assert_eq!(discovery_state(&unknown, false, false), "searching");
+        assert_eq!(discovery_state(&unknown, true, false), "searching");
+        let mut empty = EdgeStatus::found(Vec::new(), true, None);
+        empty.checked_at = Some(42);
+        assert_eq!(discovery_state(&empty, false, false), "none");
+        assert_eq!(discovery_state(&empty, true, false), "searching");
+        let found = EdgeStatus::found(vec![lan_edge("http://edge.local:8443", false)], true, None);
+        assert_eq!(discovery_state(&found, true, false), "found");
+        assert_eq!(discovery_state(&found, false, true), "none");
+        let doc = discovery_json(&empty, false, false);
+        assert_eq!(doc["state"], "none");
+        assert_eq!(doc["lastLookedAt"], 42);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "discovery must not name a host, got {body}"
+        );
+    }
+
+    #[test]
+    fn health_version_is_read_from_json_and_ignored_when_the_edge_says_ok() {
+        assert_eq!(
+            parse_health_version(r#"{"version":"0.6.0"}"#).as_deref(),
+            Some("0.6.0")
+        );
+        assert_eq!(parse_health_version("ok"), None);
+        assert_eq!(parse_health_version(""), None);
+        assert_eq!(parse_health_version(r#"{"version":""}"#), None);
+    }
+
+    #[test]
+    fn connect_needs_a_usable_gateway_from_the_last_scan() {
+        let mut status = EdgeStatus::found(
+            vec![lan_edge("http://office.local:8443", false)],
+            true,
+            None,
+        );
+        assert_eq!(
+            check_path_connect(&status, "http://office.local:8443")
+                .expect("office is in reach")
+                .url
+                .as_str(),
+            "http://office.local:8443"
+        );
+        assert!(check_path_connect(&status, "http://gone.local:8443").is_err());
+        status.held = Some("http://office.local:8443".into());
+        assert!(check_path_connect(&status, "http://other.local:8443").is_err());
+        let body = format!("{}", PathNotInReach("http://gone.local:8443".into()));
+        assert!(!body.contains("dasmat") && !body.contains("register."));
+    }
+
     fn lan_edge(url: &str, official: bool) -> Edge {
         Edge {
             name: "office".into(),
@@ -1569,6 +1702,8 @@ mod tests {
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         }
     }
 
@@ -2086,6 +2221,30 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         assert_eq!(doc["configuredUrl"], Value::Null);
     }
 
+    #[test]
+    fn with_no_configured_url_the_box_uses_only_the_lan() {
+        let status = assemble(Some(&browse()), None, |_| true, |_| None, 1);
+        assert!(status.reachable);
+        assert!(status.lan_searched);
+        assert_eq!(status.configured_url, None);
+        assert_eq!(status.edges.len(), 1);
+        assert_eq!(status.edges[0].source, Source::Lan);
+        assert_eq!(status.edges[0].url, "http://edge.local:8443");
+        let path = status.path.as_ref().expect("a LAN path");
+        assert_eq!(path.source, Source::Lan);
+        assert_eq!(path.url, "http://edge.local:8443");
+        for e in &status.edges {
+            assert!(
+                !e.url.contains("dasmat") && !e.url.contains("register."),
+                "a missing registrarUrl must not invent a host, got {}",
+                e.url
+            );
+        }
+        let blank = assemble(Some(&browse()), Some("  "), |_| true, |_| None, 1);
+        assert_eq!(blank.configured_url, None);
+        assert!(blank.edges.iter().all(|e| e.source == Source::Lan));
+    }
+
     fn settings(sharing: bool, cluster: bool) -> Settings {
         Settings {
             sharing_my_storage: sharing,
@@ -2114,6 +2273,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         }
     }
 
@@ -2174,6 +2335,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
                 cluster: None,
                 member: None,
                 official_cluster: None,
+                latency_ms: None,
+                version: None,
             }],
             true,
             None,
@@ -2538,6 +2701,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             cluster: Some(cluster.into()),
             member: Some(member.into()),
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         }
     }
 
@@ -2554,6 +2719,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         }
     }
 
@@ -2755,6 +2922,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             cluster: None,
             member: None,
             official_cluster: Some(cluster.into()),
+            latency_ms: None,
+            version: None,
         }
     }
 

@@ -1,8 +1,15 @@
+import * as React from "react";
+import { deviceCapability, onDeviceAi } from "@/ai/on-device/engine";
+import { type Placement } from "@/ai/on-device/route";
+import { usePlacement } from "@/ai/on-device/use-placement";
+import { modelDownloaded } from "@/ai/on-device/use-ai-route";
+import { Button } from "@/components/ui/button";
 import { HelpLink } from "@/components/ui/help-link";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
-import { Group, GroupCaption, GroupTitle, PaneSection, SwitchRow } from "./rows";
+import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
 
 /* The AI master switch and each feature's own toggle.
@@ -42,6 +49,31 @@ export function AiPane({ form }: { form: SiteForm }) {
     return slot === null ? [] : [{ row, slot }];
   });
   const masterOn = (master?.raw ?? "true") === "true";
+
+  const onDeviceId = React.useId();
+  const [placement, setPlacement] = usePlacement();
+  const [downloaded, setDownloaded] = React.useState(false);
+
+  const refreshDownloaded = React.useCallback(async () => {
+    setDownloaded(await modelDownloaded());
+  }, []);
+
+  React.useEffect(() => {
+    void refreshDownloaded();
+  }, [refreshDownloaded]);
+
+  const removeFromDevice = async () => {
+    try {
+      await onDeviceAi().forget();
+    } finally {
+      await refreshDownloaded();
+    }
+  };
+
+  const engine = onDeviceAi();
+  const backend = engine.backend ?? (deviceCapability().webgpu ? "webgpu" : "wasm");
+  const backendName = backend === "webgpu" ? t("settings.ai.onDevice.webgpu") : t("settings.ai.onDevice.wasm");
+
   if (master === null && office === null && experimental.length === 0) return null;
 
   return (
@@ -64,6 +96,44 @@ export function AiPane({ form }: { form: SiteForm }) {
           <GroupCaption>{t("settings.ai.master.caption")}</GroupCaption>
         </PaneSection>
       )}
+
+      <PaneSection data-testid="ai-on-device">
+        <GroupTitle>{t("settings.ai.onDevice.group")}</GroupTitle>
+        <Group>
+          <Row>
+            <RowText
+              htmlFor={onDeviceId}
+              title={t("settings.ai.onDevice.title")}
+              detail={masterOn ? t("settings.ai.onDevice.aiOff") : t("settings.ai.onDevice.detail")}
+            />
+            <NativeSelect
+              id={onDeviceId}
+              value={placement}
+              disabled={masterOn}
+              onChange={(event) => setPlacement(event.target.value as Placement)}
+            >
+              <NativeSelectOption value="auto">{t("settings.ai.onDevice.auto")}</NativeSelectOption>
+              <NativeSelectOption value="device">{t("settings.ai.onDevice.device")}</NativeSelectOption>
+              <NativeSelectOption value="box">{t("settings.ai.onDevice.box")}</NativeSelectOption>
+            </NativeSelect>
+          </Row>
+          <Row last>
+            <RowText
+              title={t("settings.ai.onDevice.status")}
+              detail={
+                <>
+                  {downloaded ? t("settings.ai.onDevice.downloaded") : t("settings.ai.onDevice.notDownloaded")}
+                  {" · "}
+                  {t("settings.ai.onDevice.backend", { backend: backendName })}
+                </>
+              }
+            />
+            <Button variant="secondary" size="sm" disabled={!downloaded} onClick={() => void removeFromDevice()}>
+              {t("settings.ai.onDevice.remove")}
+            </Button>
+          </Row>
+        </Group>
+      </PaneSection>
 
       {office !== null && (
         <PaneSection>

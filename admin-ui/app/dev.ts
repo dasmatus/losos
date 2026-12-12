@@ -21,6 +21,9 @@ import { devWorkers, settings, workers } from "./bundler";
 
 const root = import.meta.dirname;
 const api = Bun.env["LOSOS_API_ORIGIN"] ?? "http://127.0.0.1:8082";
+/* On-device AI's model files (nix build .#losos-on-device-ai), served at
+ * /ai-model/ when named; otherwise the dev server has none. */
+const onDeviceAiDir = Bun.env["LOSOS_ON_DEVICE_AI_DIR"];
 // LosOS Cloud's API: `losos-cloud serve --listen 127.0.0.1:8095
 // --trust-header` and a header-setting proxy, or a box.
 const cloudApi = Bun.env["LOSOS_CLOUD_ORIGIN"] ?? "http://127.0.0.1:8095";
@@ -88,6 +91,15 @@ const server = Bun.serve({
     "/app-frame/runtime.js": async () => new Response((await appFrame(false)).js, { headers: js }),
     "/app-frame/runtime.css": async () => new Response((await appFrame(false)).css, { headers: css }),
     ...Object.fromEntries(copiedFiles().map(([path, src]) => [`/${path}`, () => new Response(Bun.file(src))])),
+    "/ai-model/*": async (req: Request) => {
+      if (onDeviceAiDir === undefined || onDeviceAiDir === "") return new Response("not found", { status: 404 });
+      const url = new URL(req.url);
+      const rel = decodeURIComponent(url.pathname.slice("/ai-model/".length));
+      if (rel.includes("..") || rel.startsWith("/")) return new Response("no", { status: 403 });
+      const file = Bun.file(`${onDeviceAiDir}/${rel}`);
+      if (await file.exists()) return new Response(file);
+      return new Response("not found", { status: 404 });
+    },
     ...Object.fromEntries([...built.files].map(([path, blob]) => [path, () => new Response(blob, { headers: js })])),
     "/api/*": proxy(api),
     // The first-run wizard's step 1 reads /setup/state.json, the box's name

@@ -219,7 +219,9 @@ in
       environment = {
         RUST_LOG = "info";
         LOSOS_CI_APPLIANCE_ID = proxy.applianceId;
-        LOSOS_CI_REGISTRAR_URL = lib.optionalString proxy.enable proxy.registrarUrl;
+        LOSOS_CI_REGISTRAR_URL = lib.optionalString (
+          proxy.enable && proxy.registrarUrl != null
+        ) proxy.registrarUrl;
         LOSOS_EDGE_PATH_FILE = "/run/losos/edge-path.env";
         LOSOS_EDGE_NONE_FILE = "/run/losos/edge-none";
       };
