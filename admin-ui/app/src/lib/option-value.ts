@@ -178,7 +178,7 @@ export const OWNED: Readonly<Record<string, OwnedOption>> = {
   sharingLocally: { key: "sharingLocally", pane: "mesh" },
   hostName: { key: "hostName", pane: "network" },
   "gpu.enable": { key: "gpuEnable", pane: "hardware" },
-  "proxy.enable": { key: "proxyEnable", pane: "network" },
+  "edgeGateway.tunnel.enable": { key: "proxyEnable", pane: "network" },
   "cluster.enable": { key: "clusterEnable", pane: "mesh" },
   "cluster.shareCompute": { key: "shareCompute", pane: "mesh" },
   "cluster.computeWindow.start": { key: "computeWindowStart", pane: "mesh" },

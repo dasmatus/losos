@@ -14,7 +14,7 @@ pub const OWNED: &[(&str, &str, bool)] = &[
     ("sharingMyStorage", "sharingMyStorage", false),
     ("hostName", "hostName", true),
     ("gpu.enable", "gpuEnable", false),
-    ("proxy.enable", "proxyEnable", false),
+    ("edgeGateway.tunnel.enable", "proxyEnable", false),
     ("cluster.enable", "clusterEnable", false),
     ("cluster.shareCompute", "shareCompute", false),
     ("cluster.computeWindow.start", "computeWindowStart", true),

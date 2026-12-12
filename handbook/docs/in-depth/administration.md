@@ -11,7 +11,7 @@ mdx:
 
 Open `http://<ip>/` (the address on the box's tty1 banner) or
 `https://<host>.local/` from the LAN. The admin UI refuses anything
-outside the LAN, including traffic through the [master proxy](master-proxy.md).
+outside the LAN, including traffic through the [edge gateway](master-proxy.md).
 `<host>.local` is an mDNS name. A computer that does not resolve it, typically
 the host of a NAT'ed VM, uses the IP address, and every route below answers
 on it the same way.
@@ -258,7 +258,7 @@ refuses what the pane refuses, before it sends anything, and asks before a
 **Careful** option unless given `--yes`. lososd checks the result again.
 
 Everything written here goes through the same Apply and the same rebuild as
-the other panes. `losos.edge.*` is left out because the appliance never reads
+the other panes. `losos.edgeGateway.*` is left out because the appliance never reads
 it.
 
 ### History and LosOS Git

@@ -319,8 +319,8 @@ let
         # In a mesh as far as the gate goes; rke2 is not imported.
         cluster.enable = true;
         shared.fscrypt.enable = false;
-        proxy = {
-          enable = true;
+        edgeGateway = {
+          tunnel.enable = true;
           applianceId = id;
           registrarUrl = "http://192.168.1.3:8443";
           tokenFile = "/var/secrets/edge-token";

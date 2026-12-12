@@ -40,9 +40,9 @@
 }:
 
 let
-  cfg = config.losos.proxy.tlsPassthrough;
-  proxy = config.losos.proxy;
-  on = proxy.enable && cfg.enable && config.services.nginx.enable;
+  cfg = config.losos.edgeGateway.tlsPassthrough;
+  proxy = config.losos.edgeGateway;
+  on = proxy.tunnel.enable && cfg.enable && config.services.nginx.enable;
   lib' = import ./public-tls-lib.nix { inherit lib; };
   inherit (lib')
     state

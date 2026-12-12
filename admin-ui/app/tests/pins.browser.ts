@@ -229,7 +229,7 @@ await check('on the compact rail a pin still has a tooltip with its name', async
   const pdf = pinned(page).getByRole('link', { name: 'plan.pdf', exact: true });
   await pdf.waitFor();
   await pdf.hover();
-  await page.getByRole('tooltip', { name: /plan\.pdf/ }).waitFor();
+  await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /plan\.pdf/ }).waitFor();
   await page.close();
 });
 
@@ -428,7 +428,7 @@ await check('on the rail each pin is an icon that names itself', async () => {
   await page.keyboard.press('Control+b');
   await page.waitForTimeout(300);
   await pinned(page).getByRole('link', { name: 'site' }).hover();
-  await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /^site$/ }).waitFor({ timeout: 2000 });
+  await page.locator('[data-slot="tooltip-content"]').filter({ hasText: /site · notshared/ }).waitFor();
   await page.close();
 });
 

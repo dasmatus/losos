@@ -18,7 +18,7 @@
 //! boxes see their jobs as `lost` and say so on the commit.
 //!
 //! Who may: every route takes the appliance token, and the tenant must have
-//! the operator's `cluster` bit (`losos.edge.tenants.<id>.cluster`), the
+//! the operator's `cluster` bit (`losos.edgeGateway.tenants.<id>.cluster`), the
 //! same bit that lets a box join the mesh. A box reads and cancels only the
 //! jobs it sent, and reports only on the jobs it took.
 //!

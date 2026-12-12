@@ -1,15 +1,15 @@
 ---
-title: Eine Box mit der LosOS-Edge
+title: Eine Box mit dem LosOS-Edge-Gateway
 sidebar_position: 2
 ---
 
-# Eine Box mit der LosOS-Edge
+# Eine Box mit dem LosOS-Edge-Gateway
 
-Eine **Edge** ist ein Server im Internet, zu dem eine Box einen Tunnel offen
-hält. Über sie bekommt die Box eine öffentliche Adresse, ohne zu Hause einen
-Port zu öffnen, und tritt dem Mesh anderer Boxen bei. Die Box kann auch auf
-dem Markt der Edge handeln. Das Projekt betreibt die **LosOS-Edge**, und nur
-der Markt dieser Edge zahlt aus.
+Ein **Edge-Gateway** ist ein Server im Internet, zu dem eine Box einen
+Tunnel offen hält. Über es bekommt die Box eine öffentliche Adresse, ohne zu
+Hause einen Port zu öffnen, und tritt dem Mesh anderer Boxen bei. Die Box
+kann auch auf dem Markt des Edge-Gateways handeln. Das Projekt betreibt das
+**LosOS-Edge-Gateway**, und nur der Markt dieses Edge-Gateways zahlt aus.
 
 ## Was die Edge für eine Box tut \{#what-the-edge-does-for-a-box}
 
@@ -24,7 +24,8 @@ der Markt dieser Edge zahlt aus.
 
 ## Wie eine Box ihre Edge findet \{#how-a-box-finds-its-edge}
 
-Alle 20 Sekunden sucht die Box an zwei Stellen nach einer Edge:
+Alle 20 Sekunden sucht die Box selbst nach einem Edge-Gateway. Standardmäßig
+horcht sie im lokalen Netz; eine Adresse ist nur ein optionales Extra.
 
 ![Wie eine Box eine Edge findet: Sie sucht alle 20 Sekunden im LAN per mDNS, fordert jede antwortende Edge heraus, und vier Prüfungen entscheiden, ob die Edge offiziell ist; keine Antwort heißt, dass das Teilen verweigert bleibt.](@site/docs/img/edge-discovery-de.svg)
 
@@ -33,7 +34,7 @@ Alle 20 Sekunden sucht die Box an zwei Stellen nach einer Edge:
   `_losos-edge._tcp` per mDNS mit der Adresse ihrer API. Die Box findet sie
   auf dieselbe Weise, wie sie ihren eigenen `.local`-Namen findet. Das ist
   der Standard.
-- **Unter einer Adresse, die du setzt**. `losos.proxy.registrarUrl` ist leer,
+- **Unter einer Adresse, die du setzt**. `losos.edgeGateway.registrarUrl` ist leer,
   bis du sie unter Einstellungen → Erweitert setzt. Setze sie nur für eine
   Edge, die nicht im LAN ist. Die Box fragt dort nach, egal ob **Auch von
   außerhalb erreichbar** an ist oder nicht.
@@ -67,17 +68,17 @@ Edge wieder antwortet.
 ## Offiziell oder nicht \{#official-or-not}
 
 Jede Edge, die antwortet, öffnet das Teilen. Nur eine Edge, die die
-Gateway-Prüfung besteht, darf den Markt betreiben, also muss eine Box sie von
+Edge-Gateway-Prüfung besteht, darf den Markt betreiben, also muss eine Box sie von
 jeder anderen Edge unterscheiden. Eine Edge zu finden und ihr Geld
 anzuvertrauen sind zwei verschiedene Fragen. Eine solche Edge darf jeder
 betreiben. Sie weist sich bei jedem Suchlauf aus: Ein Pass, den ihr Betreiber
 signiert hat, nennt sie, ihr TPM zeigt, dass ein veröffentlichtes
-LosOS-Gateway-Image unverändert gestartet ist, und ihre Einstellungen zahlen
+LosOS-Edge-Gateway-Image unverändert gestartet ist, und ihre Einstellungen zahlen
 den Anteil von LosOS an die Adressen, die jede Box mitbringt. Die Box prüft
 all das, und die Edge gilt nur dann als offiziell, wenn alles besteht.
 
 Der Bereich Mesh zeigt das Ergebnis als Zeichen neben dem Namen jeder Edge.
-Ein geprüftes Gateway bekommt ein Häkchen, mit Betreiber und Image im
+Ein geprüftes Edge-Gateway bekommt ein Häkchen, mit Betreiber und Image im
 Tooltip. Jede andere Edge bekommt eine Warnung, mit einem Tooltip, der
 auflistet, was diese Edge für diese Box nicht tun kann: auf dem Markt kaufen
 oder den freien Speicher und die freie Rechenleistung dieser Box verkaufen.
@@ -85,7 +86,7 @@ Eine Edge, die die Box bei einer Manipulation ertappt hat, bekommt ein
 Stoppzeichen, und die Box nutzt sie für nichts mehr. Eine Edge ohne Pass
 behandelt die Box als [Firmen-Edge](company-edge). Erkennung, Fernzugriff und
 Teilen funktionieren, Handel nicht, und der Bereich Markt sagt: „Der
-Edge-Proxy, den diese Box gefunden hat, hat die Gateway-Prüfung nicht
+Edge-Gateway, den diese Box gefunden hat, hat die Edge-Gateway-Prüfung nicht
 bestanden.“
 
 ![Das Warnzeichen neben einer Edge, die nicht offiziell ist, mit seinem Tooltip, der auflistet, was diese Edge für diese Box nicht tun kann.](@site/docs/img/mesh-warning-tooltip-de.png)
@@ -213,7 +214,7 @@ Edge gefunden hat.
 | --------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
 | Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und ein Stripe-Konto, das Stripe geprüft hat |
-| Erweitert | `losos.proxy.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
+| Erweitert | `losos.edgeGateway.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
 | Mesh      | Dem Mesh beitreten                     | nimmt diese Box in den Cluster der Edge auf; braucht eine erreichbare Edge, den Tunnel an und einen eigenen Namen |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |
 | Mesh      | Stunden                                | das tägliche Zeitfenster, in der eigenen Zeitzone dieser Box            |

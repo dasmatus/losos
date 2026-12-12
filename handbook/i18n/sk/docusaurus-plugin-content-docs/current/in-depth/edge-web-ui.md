@@ -19,7 +19,7 @@ ho edge smie spravovať.
 
 ## Zapnutie
 
-Na edge nastavte `losos.edge.manage.enable`. Počítač s
+Na edge nastavte `losos.edgeGateway.manage.enable`. Počítač s
 [edge bránou](edge-federation.md) ho má zapnuté.
 
 Edge si pri prvom spustení vytvorí kľúč na správu: 64 znakov, `0` až `9` a
@@ -37,10 +37,10 @@ zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
 Stránka si vypýta kľúč na správu a overí ho na edge, až potom pokračuje.
 Kľúč drží len v danej karte prehliadača, takže zatvorením karty sa
-odhlásite. **Odhlásiť sa** hore urobí to isté hneď.
+odhlásite. **Odhlásiť sa** v bočnom paneli urobí to isté hneď.
 
 Ak edge odpovie, že kľúč nepozná, kľúč je preklepnutý alebo zmenený. Ak
-odpovie, že nespravuje zariadenia, je `losos.edge.manage.enable` vypnuté.
+odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnuté.
 
 ## Zoznam zariadení
 
@@ -50,7 +50,7 @@ odpovie, že nespravuje zariadenia, je `losos.edge.manage.enable` vypnuté.
 časom, kedy sa edge naposledy ozvalo. Zoznam sa obnovuje každých 10 sekúnd.
 
 - **Spravované tu** znamená, že vlastník zariadenia zapol na stránke Mesh
-  zariadenia **Nechať firemný okrajový server spravovať toto zariadenie**.
+  zariadenia **Nechať firemný edge gateway spravovať toto zariadenie**.
   **Spravovať** zariadenie otvorí.
 - **Nezapnuté** znamená, že vlastník to nezapol. Edge zariadenie smeruje,
   ale meniť ho nemôže. Ak to firma potrebuje, opýtajte sa vlastníka.
@@ -92,8 +92,8 @@ Na bežiacom edge sa nič nemení. Zmena je nový súbor s nastaveniami podpísa
 vlastníkom a reštart, nie úprava na mieste: edge súbor zapíše, reštartuje
 sa a zmeria ho do PCR 15. Samotný zverejnený obraz sa nemení; neprevzaté
 polia ponechajú hodnoty obrazu. Hodnoty v obraze Nix, ako
-`losos.edge.heartbeatTtl`, `losos.edge.reconcileInterval` a
-`losos.edge.market.feeBps`, sú predvolené, ktoré táto stránka môže prekryť.
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` a
+`losos.edgeGateway.market.feeBps`, sú predvolené, ktoré táto stránka môže prekryť.
 
 ## Štatistiky
 
@@ -106,7 +106,7 @@ smeruje, s počtom požiadaviek, chýb, odoslaných bajtov a 95. percentilom
 času odpovede.
 
 Registrátor číta počítadlá Prometheus z Traefiku každých 15 sekúnd na porte
-na loopbacku (`losos.edge.traefikMetricsPort`, 8091), na ktorý sa zvonka
+na loopbacku (`losos.edgeGateway.traefikMetricsPort`, 8091), na ktorý sa zvonka
 stroja nedostane nikto, a posledných 60 minút drží v pamäti. Reštart
 registrátora začne hodinu odznova; riadky trás počítajú od štartu Traefiku,
 ako stránka uvádza pod nimi, a čas odpovede berú z poslednej hodiny.

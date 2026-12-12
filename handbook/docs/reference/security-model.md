@@ -20,7 +20,7 @@ can argue with it.
    connections stay encrypted to the box's own certificate: the edge routes
    them by name and cannot read them. It still sees which name was asked
    for, when, how much data passed, and the box's home address. See
-   [The edge cannot read the traffic](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+   [The edge gateway cannot read the traffic](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → box.** The box serves HTTPS with its own certificate, which you
    trust once per computer. Until you do, someone on the same Wi-Fi who can
    intercept traffic could intercept first use.
@@ -33,7 +33,7 @@ can argue with it.
    only ciphertext.
 5. **An official edge ↔ any edge.** The box checks each edge for itself
    before it trades through it: the owner's OpenPGP passport, a TPM that
-   shows a published LosOS gateway image booted untouched, and settings that
+   shows a published LosOS edge gateway image booted untouched, and settings that
    pay LosOS's share to the addresses the box ships. Trading needs an edge
    that passes, and everything else works with any edge. No LosOS key
    makes an edge official, so there is no private key to steal. An edge caught

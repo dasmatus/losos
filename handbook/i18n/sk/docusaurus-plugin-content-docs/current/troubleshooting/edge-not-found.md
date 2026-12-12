@@ -11,7 +11,7 @@ slug: /troubleshooting/edge-not-found
 **Čo vidíte:** panel Mesh hlási **Hľadajú sa okrajové brány…** a kedy
 naposledy hľadal; prepínače mesh a zdieľania disku sú sivé s textom
 „Vyžaduje dostupnú okrajovú bránu.“; použitie zmien bolo odmietnuté
-s hláškou „no edge proxy is reachable from this box“; verejné meno
+s hláškou „no edge gateway is reachable from this box“; verejné meno
 zariadenia prestalo odpovedať.
 
 </div>
@@ -23,7 +23,7 @@ zariadenia prestalo odpovedať.
 Každých 20 sekúnd zariadenie hľadá edge samo. Predvolene počúva ohlásenia
 v lokálnej sieti (`_losos-edge._tcp`), a tak nájde
 [firemný edge](../types/company-edge) v tej istej LAN, bez adresy na
-písanie. Ak nastavíte `losos.proxy.registrarUrl`, pýta sa aj tej adresy, a
+písanie. Ak nastavíte `losos.edgeGateway.registrarUrl`, pýta sa aj tej adresy, a
 tak sa dostane k [edge LosOS](../types/official-edge) alebo k firemnému edge
 inde. Predvolený hostiteľ nie je. Edge sa počíta, len čo odpovie jeho
 `/health`. Panel Mesh vypíše každú okrajovú bránu, ktorú zariadenie našlo,
@@ -47,7 +47,7 @@ zariadenie skúsilo:
    z tej istej siete. Ak funguje iba lokálna sieť, pozrite
    [Funguje iba lokálna sieť](only-the-lan-works).
 2. **Je adresa nastavená, keď treba?** Otvorte Nastavenia → Rozšírené a
-   nájdite `losos.proxy.registrarUrl`. Ak nie je nastavená, zariadenie
+   nájdite `losos.edgeGateway.registrarUrl`. Ak nie je nastavená, zariadenie
    prehľadáva iba lokálnu sieť. Nastavte ju iba pre edge, ktorý v tej sieti
    nie je. Firemný edge v LAN ohlasuje svoju vlastnú, zvyčajne
    `http://<edge>.local:8443`.
@@ -55,7 +55,7 @@ zariadenie skúsilo:
    neprechádzajú cez routery ani VLAN. Adresu edge zadajte ako náhradu,
    namiesto spoliehania sa na vyhľadávanie.
 4. **Ohlasuje sa edge?** Zariadenia nájdu firemný edge v LAN iba vtedy, keď
-   je zapnuté `losos.edge.lan.advertise`. Bez neho zariadenia potrebujú
+   je zapnuté `losos.edgeGateway.lan.advertise`. Bez neho zariadenia potrebujú
    adresu edge. Túto možnosť nastavuje ten, kto edge prevádzkuje.
 5. **Je toto zariadenie zaregistrované?** Edge prijíma iba zariadenia zo
    svojho zoznamu povolených, každé s tokenom. Vyhľadávanie registráciu

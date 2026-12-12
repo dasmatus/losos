@@ -98,7 +98,7 @@ let
     "/api/access/call"
   ];
   lanPublicPaths =
-    if config.losos.proxy.enable && config.losos.access.throughEdge then
+    if config.losos.edgeGateway.tunnel.enable && config.losos.access.throughEdge then
       lib.subtractLists throughEdge publicPaths
     else
       publicPaths;
@@ -128,7 +128,7 @@ let
   # (backend/src/io_backend.rs, DEFAULT_PUBLIC_NAMES_FILE).
   publicNamesFile = "/var/lib/losos-public-names/domains.json";
   # The name the edge routes to this box through the tunnel.
-  tunnelName = lib.optionalString config.losos.proxy.enable config.losos.proxy.hostname;
+  tunnelName = lib.optionalString config.losos.edgeGateway.tunnel.enable config.losos.edgeGateway.hostname;
   # The box's own Tor and I2P addresses, and those an edge made for it
   # (modules/hidden-lib.nix).
   hidden = import ./hidden-lib.nix { inherit lib pkgs; };

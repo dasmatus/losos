@@ -23,7 +23,9 @@ let
   failing = c: builtins.filter (a: !a.assertion) c.assertions;
 in
 assert must l.edgeless "install-edgeless does not set losos.edgeless";
-assert must (!l.proxy.enable) "install-edgeless runs the tunnel (losos.proxy.enable)";
+assert must (
+  !l.edgeGateway.tunnel.enable
+) "install-edgeless runs the tunnel (losos.edgeGateway.tunnel.enable)";
 assert must (
   !l.cluster.enable
 ) "install-edgeless joins the edge's mesh cluster (losos.cluster.enable)";

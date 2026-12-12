@@ -1484,6 +1484,12 @@ async function open({
   await page.route("**/manage/api/boxes", (route) =>
     json(route, 200, MANAGED_BOXES),
   );
+  await page.route("**/manage/api/gateway**", (route) =>
+    json(route, 404, { error: "no such route" }),
+  );
+  await page.route("**/manage/api/statistics", (route) =>
+    json(route, 200, { available: false }),
+  );
   let pinned = pins;
   await page.route("**/api/pins", (route) => {
     if (route.request().method() === "PUT")
@@ -2470,12 +2476,11 @@ const SHOTS: Shot[] = [
     langs: true,
   },
   // ── A company edge's manage page ─────────────────────────────────────
-  { name: "edge-manage-boxes", path: "/manage/", crop: "fit", langs: true },
+  { name: "edge-manage-boxes", path: "/manage/", full: true, langs: true },
   {
     name: "edge-manage-box",
     path: "/manage/boxes/mattbox",
     full: true,
-    crop: "fit",
     langs: true,
   },
   {

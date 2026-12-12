@@ -47,7 +47,7 @@ const OWNED: Record<string, string> = {
   sharingLocally: 'mesh',
   hostName: 'network',
   'gpu.enable': 'hardware',
-  'proxy.enable': 'network',
+  'edgeGateway.tunnel.enable': 'network',
   'cluster.enable': 'mesh',
   'cluster.shareCompute': 'mesh',
   'cluster.computeWindow.start': 'mesh',
@@ -339,8 +339,8 @@ await check('a number outside its bounds is refused by the field and keeps Apply
 });
 
 await check('a text option set on the box shows Set here, and Use default drops its line', async () => {
-  const { page, applies } = await open({ overrides: { 'proxy.hostname': '"box.example"', 'tls.validityDays': '30' } });
-  const r = row(page, 'proxy.hostname');
+  const { page, applies } = await open({ overrides: { 'edgeGateway.hostname': '"box.example"', 'tls.validityDays': '30' } });
+  const r = row(page, 'edgeGateway.hostname');
   await r.getByText('Set here').waitFor();
   assert.equal(await r.getByRole('textbox').inputValue(), 'box.example');
   await r.getByRole('button', { name: 'Use default' }).click();
@@ -348,7 +348,7 @@ await check('a text option set on the box shows Set here, and Use default drops 
   await applyButton(page).click();
   await page.waitForTimeout(200);
   const lines = nixLines(applies[0]!);
-  assert.ok(!lines.some((line) => line.includes('proxy.hostname')), 'the dropped line was still written');
+  assert.ok(!lines.some((line) => line.includes('edgeGateway.hostname')), 'the dropped line was still written');
   assert.ok(lines.includes('  losos.tls.validityDays = 30;'), 'the other set line was lost');
   await page.close();
 });
@@ -372,10 +372,10 @@ await check('a list is one item per line and a nullable string is written quoted
 
 await check('${ in a value is refused by the field', async () => {
   const { page } = await open();
-  const field = row(page, 'proxy.hostname').getByRole('textbox');
+  const field = row(page, 'edgeGateway.hostname').getByRole('textbox');
   await field.fill('${builtins.readFile "/etc/shadow"}');
   await field.press('Enter');
-  await row(page, 'proxy.hostname').getByText('Must not contain ${.').waitFor();
+  await row(page, 'edgeGateway.hostname').getByText('Must not contain ${.').waitFor();
   assert.ok(await applyButton(page).isDisabled());
   await page.close();
 });
@@ -617,7 +617,7 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
   await page.close();
 });
 
-await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge proxy on', async () => {
+await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge gateway on', async () => {
   let { page, applies, errors, atLoad } = await open({ path: '/settings/market' });
   const lend = main(page).getByTestId('lend-memory');
   await lend.waitFor();

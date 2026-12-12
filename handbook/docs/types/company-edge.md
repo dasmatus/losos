@@ -1,9 +1,9 @@
 ---
-title: A company with its own edge
+title: A company with its own edge gateway
 sidebar_position: 3
 ---
 
-# A company with its own edge
+# A company with its own edge gateway
 
 A company runs several boxes on one network and an edge server of its own,
 either on that network or on a server it rents. Everything stays inside the
@@ -27,12 +27,12 @@ their own.
 
 ## What is different
 
-- **No market, unless it is a checked gateway.** A company's edge usually
-  shows no gateway passport, so every box treats it as unofficial;
+- **No market, unless it is a checked edge gateway.** A company's edge usually
+  shows no edge gateway passport, so every box treats it as unofficial;
   [official or not](official-edge#official-or-not) explains the check. Its
   row on the Mesh pane wears the warning sign, and the Market pane says "The
-  edge proxy this box found did not pass the gateway checks. Sharing storage
-  through it works; trading needs a checked LosOS gateway in reach." The
+  edge gateway this box found did not pass the edge gateway checks. Sharing storage
+  through it works; trading needs a checked LosOS edge gateway in reach." The
   company's own boxes share storage and compute among themselves for free,
   which is the point. A company that wants the market through its own edge
   runs the published gateway image on a machine with a TPM and signs a
@@ -49,7 +49,7 @@ The edge is a NixOS module that ships with LosOS, `nixosModules.edge`. You
 install the edge server the same way a box is configured, with a short Nix
 file. It names the public domain, the boxes allowed to connect, whether to
 run the mesh control plane, and whether to announce itself on the LAN. The
-operator's walkthrough is in [Master proxy](/in-depth/master-proxy.md)
+operator's walkthrough is in [Edge gateway](/in-depth/master-proxy.md)
 and [Mesh](/in-depth/mesh.md). The
 repository also carries a demonstration of exactly this setup under
 `nix/demo/edge-lan/`: two boxes and an edge on one virtual network. `run.ts`
@@ -60,9 +60,9 @@ boots it, and `CHECKLIST.md` is the order it walks through.
 In short:
 
 1. Install NixOS on the edge server and import the module.
-2. Set `losos.edge.publicDomain`, list each box under `losos.edge.tenants`
-   with a token file, and turn `losos.edge.cluster.enable` on for the mesh.
-3. For an edge on the company's own network, set `losos.edge.lan.advertise`
+2. Set `losos.edgeGateway.publicDomain`, list each box under `losos.edgeGateway.tenants`
+   with a token file, and turn `losos.edgeGateway.cluster.enable` on for the mesh.
+3. For an edge on the company's own network, set `losos.edgeGateway.lan.advertise`
    to `true`. The edge then announces itself over mDNS, by default as
    `http://<edge>.local:8443`, and opens its API to the LAN. Every box on
    that network finds it with no configuration.
@@ -70,9 +70,9 @@ In short:
    outside your home** on, both under Network, then turn **Join the mesh**
    on. The box signs in to the edge with its tunnel key, and every box
    starts with the same name, which the edge accepts only once. Boxes on
-   the same network find the edge over mDNS with nothing configured. If the
+   the same network find the edge gateway over mDNS with nothing configured. If the
    edge is *not* on the same network, enter its address under Settings →
-   Advanced, in `losos.proxy.registrarUrl`. mDNS announcements do not cross
+   Advanced, in `losos.edgeGateway.registrarUrl`. mDNS announcements do not cross
    routers.
 
 ## Managing the boxes from the edge
@@ -88,7 +88,7 @@ whether that edge may.
 
    ![The Mesh pane with the switch that lets the company edge manage the box turned on.](../img/mesh-manage.png)
 
-2. On the edge, set `losos.edge.manage.enable` (an edge gateway machine has
+2. On the edge, set `losos.edgeGateway.manage.enable` (an edge gateway machine has
    it on). The edge makes a manage key on its first start and keeps it in
    `/var/lib/losos-registrar/manage-key`. An edge gateway machine shows it on
    its screen with the page's address.

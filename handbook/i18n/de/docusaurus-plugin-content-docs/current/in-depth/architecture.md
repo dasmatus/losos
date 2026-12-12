@@ -15,7 +15,7 @@ mdx:
 | ----------------------------- | ------------------------------------------------ |
 | `nixosConfigurations.iso`     | Live-Installer-ISO (`options`, `disko`, `installer`) |
 | `nixosConfigurations.install` | Die installierte Appliance (alle Module)         |
-| `nixosModules.edge`           | Die VPS-Seite des [Master-Proxys](/in-depth/master-proxy.md) und des Mesh |
+| `nixosModules.edge`           | Die VPS-Seite des [Edge-Gateways](/in-depth/master-proxy.md) und des Mesh |
 
 Alle Projektoptionen liegen unter `losos.*` in `modules/options.nix`, mit
 Standardwerten in `defaults.nix`. Module lesen `config.losos.*`.
@@ -395,7 +395,7 @@ Standardwerten in `defaults.nix`: `targetDrive`, `tpm.enable`,
 `sharingMyStorage`, `git.enable`, `cloud.*`, `cluster.*`
 (Mesh-Beitritt, Rechenfenster), `shared.fscrypt.*`, `upgradeFlakeUri`,
 `backend.package`, `admin.{enable,port,apiPort,tokenFile,ui}`, `proxy.*`
-(die Appliance-Seite des Master-Proxys) und `edge.*` (die VPS-Seite, genutzt
+(die Appliance-Seite des Edge-Gateways) und `edge.*` (die VPS-Seite, genutzt
 über die Flake-Ausgabe `nixosModules.edge`). **Module lesen nie ein nacktes
 `config.X`; sie lesen `config.losos.X`.** Nur hier werden neue Optionen
 hinzugefügt. Älterer Code hat Optionen fälschlich innerhalb von

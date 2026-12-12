@@ -1,16 +1,16 @@
 ---
-title: No edge found
+title: No edge gateway found
 sidebar_position: 11
 slug: /troubleshooting/edge-not-found
 ---
 
-# No edge found
+# No edge gateway found
 
 <div className="losos-symptom">
 
 **What you see:** the Mesh pane says **Searching for edge gateways…** and
 when it last looked; the mesh and disk-sharing switches are greyed with
-"Needs an edge gateway in reach."; an apply was refused with "no edge proxy
+"Needs an edge gateway in reach."; an apply was refused with "no edge gateway
 is reachable from this box"; the public name of the box stops answering.
 
 </div>
@@ -22,7 +22,7 @@ is reachable from this box"; the public name of the box stops answering.
 Every 20 seconds the box looks for an edge by itself. By default it listens
 for an announcement on the local network (`_losos-edge._tcp`), which is how
 it finds a [company edge](../types/company-edge) on the same LAN, with no
-address to type. If you set `losos.proxy.registrarUrl`, it also asks that
+address to type. If you set `losos.edgeGateway.registrarUrl`, it also asks that
 address, which is how it reaches a [LosOS edge](../types/official-edge) or a
 company edge elsewhere. There is no default host. An edge counts once its
 `/health` answers. The Mesh pane lists every edge gateway the box found,
@@ -46,14 +46,14 @@ gateways…** says what the box tried:
    your own browser from the same network. If only the local network works,
    see [Only the local network works](only-the-lan-works).
 2. **Is an address set when it needs to be?** Open Settings → Advanced and
-   find `losos.proxy.registrarUrl`. Unset, the box searches only the local
-   network. Set it only for an edge that is not on that network. A company
-   edge on the LAN announces its own, usually `http://<edge>.local:8443`.
-3. **Company edge on the LAN: same network segment?** mDNS announcements
-   do not cross routers or VLANs. Enter the edge's address as an override
+   find `losos.edgeGateway.registrarUrl`. Unset, the box searches only the local
+   network. Set it only for an edge gateway that is not on that network. A
+   company edge gateway on the LAN announces its own, usually `http://<edge>.local:8443`.
+3. **Company edge gateway on the LAN: same network segment?** mDNS announcements
+   do not cross routers or VLANs. Enter the edge gateway's address as an override
    instead of relying on discovery.
 4. **Is the edge announcing itself?** Boxes find a company edge on the LAN
-   only when `losos.edge.lan.advertise` is on. Without it, boxes need the
+   only when `losos.edgeGateway.lan.advertise` is on. Without it, boxes need the
    edge's address. Whoever runs the edge sets that option.
 5. **Is this box enrolled?** An edge only accepts boxes on its allow-list,
    each with a token. Discovery does not need enrolment, but the tunnel

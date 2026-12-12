@@ -49,9 +49,9 @@ pkgs.testers.nixosTest {
       losos = {
         hostName = "lendbox";
         ai.disable = false;
-        proxy = {
-          enable = true;
-          edgeTunnelEndpoint = "edge.invalid:2333";
+        edgeGateway = {
+          tunnel.enable = true;
+          tunnelEndpoint = "edge.invalid:2333";
           registrarUrl = "http://edge.invalid:8443";
           hostname = "lendbox.losos.cfd";
           applianceId = "lendbox";

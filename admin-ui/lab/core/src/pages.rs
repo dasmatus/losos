@@ -281,7 +281,7 @@ impl LabCore {
         };
         let edges = match st {
             Some(s) if !s.edges.is_empty() => s.edges.iter().map(edge_row).collect::<String>(),
-            _ => "<div class=\"card\"><b>No edge proxy found.</b><br><span class=\"muted\">Tried mDNS <code>_losos-edge._tcp</code> on this network and the configured address. Sharing stays off.</span></div>".into(),
+            _ => "<div class=\"card\"><b>No edge gateway found.</b><br><span class=\"muted\">Tried mDNS <code>_losos-edge._tcp</code> on this network and the configured address. Sharing stays off.</span></div>".into(),
         };
         let path = match st.and_then(|s| s.path.as_ref()) {
             Some(p) => format!(

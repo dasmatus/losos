@@ -15,7 +15,7 @@ mdx:
 | ----------------------------- | ------------------------------------------------ |
 | `nixosConfigurations.iso`     | Live installer ISO (`options`, `disko`, `installer`) |
 | `nixosConfigurations.install` | The installed appliance (all modules)            |
-| `nixosModules.edge`           | The VPS side of the [master proxy](master-proxy.md) and mesh |
+| `nixosModules.edge`           | The VPS side of the [edge gateway](master-proxy.md) and mesh |
 
 All project options live under `losos.*` in `modules/options.nix`, with
 defaults in `defaults.nix`. Modules read `config.losos.*`.
@@ -365,7 +365,7 @@ knobs live under `options.losos`, with defaults in `defaults.nix`:
 `cloud.*`, `cluster.*` (mesh join, compute window), `shared.fscrypt.*`,
 `upgradeFlakeUri`, `backend.package`,
 `admin.{enable,port,apiPort,tokenFile,ui}`, `proxy.*` (the appliance side of
-the master proxy) and `edge.*` (the VPS side, consumed through the
+the edge gateway) and `edge.*` (the VPS side, consumed through the
 `nixosModules.edge` flake output). **Modules never read bare `config.X`; they
 read `config.losos.X`.** This is the only place to add new options. Earlier
 code wrongly declared options inside `config` blocks.

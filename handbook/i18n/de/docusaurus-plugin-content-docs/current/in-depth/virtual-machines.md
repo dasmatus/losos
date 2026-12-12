@@ -40,7 +40,7 @@ Zwei weitere Gründe, die die Seite nennen kann:
 | Grund            | Bedeutung                                                        |
 | ---------------- | ---------------------------------------------------------------- |
 | `noOfficialEdge` | Kein erreichbarer Edge wird von LosOS betrieben, also wird nichts verkauft. |
-| `notOffered`     | Der Edge betreibt keine Maschinen (`losos.edge.vms.enable`).     |
+| `notOffered`     | Der Edge betreibt keine Maschinen (`losos.edgeGateway.vms.enable`).     |
 
 ## Was du starten kannst {#what-you-can-start}
 
@@ -87,7 +87,7 @@ Fortschritt. lososd reicht sie durch, ohne sie zwischenzuspeichern und ohne
 seine Sperre zu halten, und der Edge prüft sie schon beim Empfang:
 
 - Sie muss mit dem QCOW2-Header beginnen, sonst antwortet er 415.
-- Sie muss in das Limit passen (`losos.edge.vms.uploadMaxGiB`, standardmäßig
+- Sie muss in das Limit passen (`losos.edgeGateway.vms.uploadMaxGiB`, standardmäßig
   32 GiB), sonst 413, und ihre virtuelle Festplatte darf höchstens 512 GiB
   groß sein.
 - Sie muss in Bewegung bleiben, denn eine Minute ohne ein Byte bricht ab.
@@ -108,7 +108,7 @@ kauft, wählt ein System, einen Namen, ein Angebot und eine Zahl von Replikaten
 (höchstens 10 und nicht mehr, als frei sind) und bezahlt auf der Seite von
 Stripe in einem neuen Tab.
 
-Alle Replikate auf einem Edge sind gleich groß: `losos.edge.vms.cpu` vCPU,
+Alle Replikate auf einem Edge sind gleich groß: `losos.edgeGateway.vms.cpu` vCPU,
 `memoryMiB` Arbeitsspeicher und `diskGiB` Festplatte (standardmäßig 1, 2048
 und 20), oder mehr, wo ein Image mehr verlangt.
 
@@ -118,7 +118,7 @@ Käuferin oder des Käufers endet, mit einer Gebühr von genau der Hälfte des
 Betrags; geht die betreibende Box zu lange offline, bekommt die Käuferin oder
 der Käufer den Anteil zurück, der nicht geliefert wurde (siehe
 [Bezahlte Zeiträume und Erstattungen](market.md#paid-periods-and-refunds)).
-Die `losos.edge.market.feeBps` des Betreibers gilt für Maschinen nicht, und das
+Die `losos.edgeGateway.market.feeBps` des Betreibers gilt für Maschinen nicht, und das
 Stripe-Gate lehnt eine Maschinenzahlung mit jeder anderen Gebühr ab. Bei
 6,00 EUR pro Replikat-Monat kosten drei Replikate 18,00 EUR; die betreibende
 Box bekommt 9,00 und LosOS behält 9,00.
@@ -136,7 +136,7 @@ Folgendes:
    `losos-vm-local` importiert.
 3. Er legt vor den Replikaten einen `Service` auf Port 80 an.
 
-Ist `losos.edge.vms.domain` gesetzt, stellt Traefik auf dem Edge diesen
+Ist `losos.edgeGateway.vms.domain` gesetzt, stellt Traefik auf dem Edge diesen
 Service unter `https://vm-<order>.<domain>` bereit, verteilt auf die
 Replikate, mit einem Zertifikat von Let's Encrypt. Ohne die Option haben die
 Maschinen keine öffentliche Adresse.
@@ -158,7 +158,7 @@ Eine Box betreibt Maschinen, solange sie im Mesh ist, ihre Festplatte teilt
 und `losos.vms.host` an ist (Standard). Sie tritt dann mit `--host-vms true`
 bei, und der Edge lässt sie Maschinen anbieten. Auf so einer Box werden die
 Kernelmodule `kvm-intel`, `kvm-amd`, `tun` und `vhost_net` geladen, und die
-Festplatten der Replikate liegen unter `losos.edge.vms.hostPath` (standardmäßig
+Festplatten der Replikate liegen unter `losos.edgeGateway.vms.hostPath` (standardmäßig
 `/home/shared/vms`), im Home des geteilten Benutzers und damit in der
 geteilten Datendomäne.
 
@@ -176,7 +176,7 @@ Mini-PC ist das VT-x oder AMD-V des Prozessors. Eine Box, die selbst eine
 virtuelle Maschine ist, braucht von ihrem Host **verschachtelte
 Virtualisierung** (`kvm_intel nested=1` oder `kvm_amd nested=1` und
 `-cpu host` in QEMU). Ohne sie kann der Betreiber
-`losos.edge.vms.useEmulation` setzen, dann laufen die Replikate in Software.
+`losos.edgeGateway.vms.useEmulation` setzen, dann laufen die Replikate in Software.
 Sie starten, aber langsam, und das ist zum Ausprobieren gedacht, nicht zum
 Verkaufen.
 

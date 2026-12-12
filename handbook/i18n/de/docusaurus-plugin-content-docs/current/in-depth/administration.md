@@ -11,7 +11,7 @@ mdx:
 
 Öffne aus dem LAN `http://<ip>/` (die Adresse im tty1-Banner der Box)
 oder `https://<host>.local/`. Die Admin-Oberfläche ist für alles außerhalb
-des LAN gesperrt, einschließlich Verkehr über den [Master-Proxy](/in-depth/master-proxy.md).
+des LAN gesperrt, einschließlich Verkehr über den [Edge-Gateway](/in-depth/master-proxy.md).
 `<host>.local` ist ein mDNS-Name. Ein Rechner, der ihn nicht auflöst,
 typischerweise der Host einer VM hinter NAT, verwendet die IP-Adresse, und
 jede der folgenden Routen antwortet dort genauso.
@@ -289,7 +289,7 @@ Option einmal nach, wenn nicht `--yes` gegeben ist. lososd prüft das Ergebnis
 noch einmal.
 
 Alles, was hier geschrieben wird, durchläuft dasselbe Apply und denselben
-Rebuild wie die anderen Bereiche. `losos.edge.*` ist ausgelassen, weil die
+Rebuild wie die anderen Bereiche. `losos.edgeGateway.*` ist ausgelassen, weil die
 Appliance es nie liest.
 
 ### Historie und LosOS Git {#history-and-losos-git}

@@ -1,4 +1,4 @@
-//! The edge as its boxes' Tang server (`losos.edge.tang`, the box side in
+//! The edge as its boxes' Tang server (`losos.edgeGateway.tang`, the box side in
 //! modules/network-unlock.nix).
 //!
 //! A box installed with `losos-install --tang-edge` seals its disk key to its

@@ -1,8 +1,8 @@
 # nixos-test-vms config for a company edge managing the box behind it.
 #
 # Boots three VMs on two virtual networks:
-#   * `edge` — losos.edge.enable with losos.edge.lan.advertise and
-#              losos.edge.manage.enable: the registrar serves the manage page
+#   * `edge` — losos.edgeGateway.enable with losos.edgeGateway.lan.advertise and
+#              losos.edgeGateway.manage.enable: the registrar serves the manage page
 #              and its API (edge/registrar/src/server/manage.rs) under a key
 #              it makes on first start. On both networks, routing between.
 #   * `far`  — the same edge, on the second network only: as far as the box
@@ -81,7 +81,7 @@ let
         };
       };
       networking.hostName = name;
-      losos.edge = {
+      losos.edgeGateway = {
         enable = true;
         acmeEmail = "test@losos.cfd";
         registrarApiPort = 8443;
@@ -114,7 +114,7 @@ pkgs.testers.nixosTest {
       { ... }:
       {
         imports = [ (anEdge "edge") ];
-        losos.edge.lan = {
+        losos.edgeGateway.lan = {
           advertise = true;
           url = edgeUrl;
           tunnelEndpoint = "edge:2333";
@@ -135,7 +135,7 @@ pkgs.testers.nixosTest {
       {
         imports = [ (anEdge "far") ];
         # Not advertised (no mDNS crosses a router) but dialable.
-        losos.edge.registrarApiBind = "::";
+        losos.edgeGateway.registrarApiBind = "::";
         virtualisation.vlans = [ 2 ];
         networking.interfaces.eth1 = {
           ipv4.routes = [
@@ -172,9 +172,9 @@ pkgs.testers.nixosTest {
           # No LosOS Git in this VM: the changes are committed nowhere.
           configRepo.enable = false;
           mdns.enable = true;
-          proxy = {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = edgeUrl;
             hostname = "office-box.example.test";
             applianceId = "office-box";

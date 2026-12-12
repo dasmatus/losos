@@ -54,8 +54,9 @@ const STOCK_NAMES = ["losos", "mattbox"];
  * turn joining on when none answers. The first group shows that reading —
  * an animated search while a browse is running or none has answered, the
  * found gateway once there is one — and the Join switch is greyed with the
- * same reason while nothing is in reach. A box already joined keeps its
- * switch live, so the owner can still leave while the edge is away.
+ * same reason while nothing is in reach — a switch the box is going to
+ * refuse should not look like it will take. A box already joined keeps
+ * its switch live, so the owner can still leave while the edge is away.
  */
 
 /* The first group: the edge gateways this box can see, like Wi-Fi.
@@ -68,10 +69,16 @@ const STOCK_NAMES = ["losos", "mattbox"];
  * still running. The list follows GET /api/edge/watch, so a gateway
  * appearing or vanishing does not need a reload.
  *
- * Sharing is allowed while ANY of them answers, and trading only through
- * one that passed the gateway checks. That sits next to each name as a
+ * One row per edge, because a box may have several in reach at once (its
+ * own network's and the public one, say): sharing is allowed while ANY of
+ * them answers, and trading only through one that passed the edge gateway
+ * checks (its TPM showed a published LosOS image, its owner's signed
+ * passport and LosOS's fee addresses). That sits next to each name as a
  * sign with a tooltip: a check for a trusted gateway, a warning for any
- * other, a stop sign for one this box caught tampered and stopped using. */
+ * other, a stop sign for one this box caught tampered and stopped using.
+ * The sign is a button so the same words are its accessible name — Base UI
+ * shows no tooltip on touch, and a settings row must not hide half its
+ * meaning in a hover. */
 
 type SignKind = "trusted" | "warning" | "disabled";
 
@@ -147,7 +154,7 @@ function trustedWord(t: ReturnType<typeof useT>, edge: EdgeProxy): string {
 
 /* Every link is one of three tiers (handbook in-depth/edge-federation,
  * "Three tiers"). Edges join edges in the main cluster: primary, which a box
- * never holds itself. A box joins a local gateway of its secondary cluster:
+ * never holds itself. A box joins a local edge gateway of its secondary cluster:
  * secondary. Only when no gateway of its own cluster answers does it go
  * straight to an official edge: tertiary. The first row says which one the
  * box is on now, each edge row which one that edge would be. */
@@ -663,7 +670,7 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
   );
 }
 
-/* Sharing as kindashared: the third data account, for the local gateways of
+/* Sharing as kindashared: the third data account, for the local edge gateways of
  * the network this box sits on and nothing further (losos.sharingLocally).
  * The daemon turns it on only while such a gateway answers, an official edge
  * not being one, so the switch is greyed with that reason when none does,

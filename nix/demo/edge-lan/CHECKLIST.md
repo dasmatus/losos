@@ -1,7 +1,7 @@
-# Verification checklist: the mesh, with and without the edge proxy
+# Verification checklist: the mesh, with and without the edge gateway
 
 This is the verification checklist: what to do, what to look at, and what has to be
-there, for two LosOS boxes on one network, first with **no edge proxy**
+there, for two LosOS boxes on one network, first with **no edge gateway**
 (scenario A) and then **with one** (scenario B). The same list is what
 `nix/demo/edge-lan/run.ts walk` performs over the API and what
 `nix/demo/edge-lan/two-boxes.nix` asserts as a check and photographs as a
@@ -10,27 +10,27 @@ recording (`record-driver.ts`, `compose.ts`).
 Setup for both scenarios: two boxes installed from the stock installer ISO,
 claimed in the first-run wizard, on one switch with no internet; one more
 machine that can run the edge module (`nixosModules.edge` with
-`losos.edge.lan.advertise = true`, or the edge gateway image), switched off
+`losos.edgeGateway.lan.advertise = true`, or the edge gateway image), switched off
 until B1. The Mesh pane is `http://<box>.local/mesh` (or the box's IP) after
 signing in; the API lines use the box's admin key as a Bearer token.
 
-## Scenario A: no edge proxy
+## Scenario A: no edge gateway
 
 | # | Do | Look at | Expected |
 | --- | --- | --- | --- |
 | A1 | Boot both boxes; open each one's admin UI and Mesh pane. | Mesh pane, "Edge gateway" group. `GET /api/edge`. | Each box says **Searching for edge gateways…** / "This box searched its network and asked `<configured URL>`; nothing answered." The API answers `reachable: false`, `edges: []`, `lanSearched: true`, `discovery.state: none`. Both admin UIs load; LosOS Cloud answers on each box. |
-| A2 | On each box try to turn **Join the mesh** or disk sharing on. Then `POST /api/change {"mode":"mesh"}`. | The two switches; the API status and body. | The switches are greyed with **Needs an edge gateway in reach.** The API answers **409** with `edgeRequired: true` and the sentence "no edge proxy is reachable from this box … Local use keeps working." `losos-ctl change --mode mesh` prints the same sentence and exits non-zero. `/var/lib/losos/state.json` is byte for byte what it was. |
+| A2 | On each box try to turn **Join the mesh** or disk sharing on. Then `POST /api/change {"mode":"mesh"}`. | The two switches; the API status and body. | The switches are greyed with **Needs an edge gateway in reach.** The API answers **409** with `edgeRequired: true` and the sentence "no edge gateway is reachable from this box … Local use keeps working." `losos-ctl change --mode mesh` prints the same sentence and exits non-zero. `/var/lib/losos/state.json` is byte for byte what it was. |
 | A3 | Wait two scan periods (about a minute) and read the pane again. Change something unrelated (`GET /api/settings`, or rename the box). | Mesh pane; `GET /api/settings`. | Nothing changed: still **Searching for edge gateways…**; settings read back; a hostname-only apply is accepted (the gate is about sharing, nothing else). |
 | A4 | Reboot one box. | Its Mesh pane and `/api/edge` after the restart. | The same state as before the reboot: local services up, no edge, sharing still refused with the same 409. Nothing tried to join anything. |
 
 Result of A: a box with no edge is a complete local appliance and **never
 starts sharing its disk into a network that has no trusted edge in it**.
 
-## Scenario B: with the edge proxy
+## Scenario B: with the edge gateway
 
 | # | Do | Look at | Expected |
 | --- | --- | --- | --- |
-| B1 | Switch the edge on (the same LAN, `lan.advertise` on). | Both Mesh panes; `GET /api/edge` on both. | Within one scan (20 s; the pane refreshes every 10 s) both boxes show **Edge proxy found: losos edge on edge** with **On this network**, a check sign for an official edge or a warning sign for any other. The API lists it with `source: "lan"` and the advertised URL. |
+| B1 | Switch the edge on (the same LAN, `lan.advertise` on). | Both Mesh panes; `GET /api/edge` on both. | Within one scan (20 s; the pane refreshes every 10 s) both boxes show **Edge gateway found: losos edge on edge** with **On this network**, a check sign for an official edge or a warning sign for any other. The API lists it with `source: "lan"` and the advertised URL. |
 | B2 | On both boxes turn **Join the mesh** on and Apply (or `POST /api/change {"mode":"mesh"}`). | The API status; the box's status line; on the edge `kubectl get nodes`. | **200**; the box rebuilds into mesh mode; afterwards `kubectl get nodes` on the edge lists both boxes (their appliance ids) as Ready. |
 | B3 | On both boxes turn disk sharing on. | The edge: `kubectl -n longhorn-system get nodes.longhorn.io`; on a box the Storage pane. | Longhorn lists both boxes as schedulable nodes with their allocated capacity; `/home/shared` on each box is unlocked (fscrypt) while sharing is on. |
 | B4 | Create a volume in the pool with two replicas and write data into it. | `kubectl -n longhorn-system get volumes,replicas`; the data after one box is unplugged. | The volume has one replica on each box; the data is still readable with one box off. This is what "storage pooled and visible from both" means. |
@@ -60,7 +60,7 @@ end to end:
 
 1. **The join follows discovery for the registrar, not yet for rke2.**
    `losos-mesh-join` enrols at the edge lososd chose (`LOSOS_EDGE_PATH_URL`)
-   when `losos.proxy.registrarUrl` is unset. `losos.cluster.serverAddr` is
+   when `losos.edgeGateway.registrarUrl` is unset. `losos.cluster.serverAddr` is
    still the rke2 supervisor the agent dials; a LAN site sets that in its
    own flake for now. The enrolment credential a box needs for that route
    is being added by open LAN enrolment (the edge gateway).

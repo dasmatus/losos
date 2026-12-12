@@ -7,7 +7,7 @@ mdx:
 
 # Edge federation
 
-Anyone may run an edge beside their boxes ([Master proxy, Edge on the same
+Anyone may run an edge beside their boxes ([Edge gateway, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan)). This page is how such a **local
 edge** plugs into the **official edges** so that a box behind it is reachable
 from anywhere, how a box chooses which edge to use, and how a local edge is
@@ -39,7 +39,7 @@ the hub all report it:
 | Tier      | Link                                                   | Cluster                     |
 | --------- | ------------------------------------------------------ | --------------------------- |
 | primary   | edge to edge: a gateway's uplink to an official edge   | the **main cluster**        |
-| secondary | box to a local gateway of its own cluster              | a **secondary cluster**     |
+| secondary | box to a local edge gateway of its own cluster              | a **secondary cluster**     |
 | tertiary  | box straight to an official edge                       | none: the fallback          |
 
 A box never holds a primary link itself. It sees its own link as
@@ -60,12 +60,12 @@ gateway, with those three. The page calls `PUT /manage/api/gateway/cluster`
 (a name alone starts a cluster; a name, the secret and another member's
 address join it) and **Leave** calls `DELETE` on the same path.
 
-The cluster file (`losos.edge.secondary.file`, by default
+The cluster file (`losos.edgeGateway.secondary.file`, by default
 `/var/lib/losos-edge/cluster.json`, mode 0600) holds the name, this
 gateway's member name, the shared secret and the gateways it was joined
 through. The registrar re-reads it on every pass, so starting, joining and
 leaving need no restart. The members sync every
-`losos.edge.secondary.interval` over `POST /cluster/secondary/sync`, each
+`losos.edgeGateway.secondary.interval` over `POST /cluster/secondary/sync`, each
 message signed with an HMAC of the secret. Every member learns the boxes the
 others enrolled, so a box's token works on all of them, and the time each
 member last heard each box. Only the member that heard a box most recently
@@ -84,7 +84,7 @@ The official edges behind one load balancer form an **official cluster**.
 Each names it and lists the official edges boxes may use:
 
 ```nix
-losos.edge.official = {
+losos.edgeGateway.official = {
   cluster = "eu";
   peers = [
     { cluster = "eu"; url = "https://eu-1.losos.cfd"; tunnel = "eu-1.losos.cfd:2333"; }
@@ -107,8 +107,8 @@ A ban names single edges, whole official clusters, or both:
 { "edges": ["https://eu-1.losos.cfd"], "clusters": ["us"] }
 ```
 
-A box reads it from `losos.proxy.bansFile` on every scan, and an edge from
-`losos.edge.bansFile` on every uplink pass. A missing or unreadable file
+A box reads it from `losos.edgeGateway.bansFile` on every scan, and an edge from
+`losos.edgeGateway.registrar.bansFile` on every uplink pass. A missing or unreadable file
 bans nothing. A banned edge is never chosen. A box on one moves on its own
 to another edge of the same tier, and `GET /api/edge` names the edge it
 left as `leftBanned`. A gateway whose hub, or the hub's official cluster, is
@@ -132,7 +132,7 @@ it may relay under:
 
 ```nix
 # on the hub (an official edge)
-losos.edge.tenants.acme = {
+losos.edgeGateway.tenants.acme = {
   hostname = "acme.losos.cfd";           # the spoke's own name, as any tenant
   tokenFile = "/var/secrets/tenant-acme";
   relayZone = "acme.losos.cfd";          # it may relay <label>.acme.losos.cfd
@@ -226,8 +226,8 @@ picks one path by this rule:
    the Mesh page (`POST /api/edge/cluster`). A gateway that names no cluster
    is used but never written down;
 4. **an official edge** (tertiary), by [load balancing](#official-clusters-and-load-balancing),
-   or the configured edge (`losos.proxy.registrarUrl` and
-   `losos.proxy.edgeTunnelEndpoint`) when none is proved official;
+   or the configured edge (`losos.edgeGateway.registrarUrl` and
+   `losos.edgeGateway.tunnelEndpoint`) when none is proved official;
 5. **none**. Every edge-dependent feature is off. lososd stops the tunnel
    and announce units, and the sharing gate and the market relay refuse.
 
@@ -235,7 +235,7 @@ picks one path by this rule:
 source, tier}`, with `cluster` and `member` on a secondary link and
 `officialCluster` on a tertiary one, or `null`), beside every edge's
 `tunnel` endpoint, the clusters in reach and the box's own `cluster`. With
-`losos.proxy.enable` on, `lososd` writes the path to
+`losos.edgeGateway.tunnel.enable` on, `lososd` writes the path to
 `/run/losos/edge-path.env` (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`,
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) and drives the two
 tunnel units from it. A change of path restarts `losos-tunnel-client` and
@@ -246,13 +246,13 @@ tunnel units from it. A change of path restarts `losos-tunnel-client` and
 an edge is back. Both files are on `/run`, so until the first scan after a
 boot the units dial the configured edge. The client's own
 `ExecStartPre` pins each edge's tunnel certificate in a file of its own:
-the configured edge's at `losos.proxy.tunnelPinFile`, any other edge's (a
+the configured edge's at `losos.edgeGateway.tunnelPinFile`, any other edge's (a
 LAN gateway, or an official peer) under
 `/var/secrets/losos-edge-pins/<host>_<port>.pin`. A second edge therefore
 never inherits the first one's certificate. The box's token is the same on
 every road. The hub has it in its whitelist, a gateway learns it on first
 contact, and `lososd` mints it on first start when the file is missing. Its
-public name is the same too. The owner's `losos.proxy.hostname` must be one
+public name is the same too. The owner's `losos.edgeGateway.hostname` must be one
 label under the site's zone (`mattbox.acme.losos.cfd`) for the relay to
 accept it, and that is also the name the box's apps answer to. A box that
 falls back to the official edge keeps the same name through its direct
@@ -271,12 +271,12 @@ ban on an edge for the box and for a gateway, and the custom domain's hold.
 
 - **The mesh.** Longhorn replication and mesh compute run inside one rke2
   cluster, and that cluster is the edge the box joined. A spoke with
-  `losos.edge.cluster.enable` pools its own site's boxes; the hub does not
+  `losos.edgeGateway.cluster.enable` pools its own site's boxes; the hub does not
   bridge two sites' clusters, and nothing here forwards 9345/6443 over the
   uplink. Cross-site pooling is a follow-up with its own design.
 - **The market.** The box refuses trading unless an *official* edge is
   in reach ([Official edges](master-proxy.md#official-edges)); a spoke is
-  official only if it passes the gateway checks itself, and a relayed box is not a hub tenant, so no `/market/*` call
+  official only if it passes the edge gateway checks itself, and a relayed box is not a hub tenant, so no `/market/*` call
   can be made on its behalf. The relay carries HTTP reachability, nothing
   else.
 - **The passport.** A spoke does not forward the hub's `/passport`; a box
@@ -368,7 +368,7 @@ Nothing on the local edge routes by it.
 On the official edge:
 
 ```nix
-losos.edge.dns = {
+losos.edgeGateway.dns = {
   enable = true;                 # the zone and custom domains
   relayRoutes.enable = true;     # and the route table
 };
@@ -393,7 +393,7 @@ Two forms, one configuration:
    .#losos-disk-edge-qcow2-run` boots it in QEMU), attached to every tagged
    release as `losos-edge-gateway-<tag>.qcow2`. It is
    `nixosConfigurations.edge-gateway`: the edge module with
-   `losos.edge.gateway.enable` (`modules/edge-gateway.nix`), which sets
+   `losos.edgeGateway.appliance.enable` (`modules/edge-gateway.nix`), which sets
    `lan.advertise` and `lan.openEnrolment`, reads the uplink at runtime from
    `/var/lib/losos-edge/uplink.json` so one image serves every site, and
    makes its own tunnel certificate on first boot. Like a box it has no
@@ -406,7 +406,7 @@ Two forms, one configuration:
    tunnel endpoint (`edge.losos.cfd:2333`) and the token. **Stop relaying**
    clears it. The page calls `PUT` and `DELETE /manage/api/gateway/uplink`.
 2. **An existing NixOS machine**: import `nixosModules.edge` and either set
-   `losos.edge.gateway.enable = true` (the image's shape) or write the
+   `losos.edgeGateway.appliance.enable = true` (the image's shape) or write the
    options above by hand, as the two-VM demo and `nix/tests/edge-lan.nix` do.
 
 The hub side for the official edges is one tenant row per site. The Vercel
