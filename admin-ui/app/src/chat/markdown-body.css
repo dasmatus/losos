@@ -1,0 +1,122 @@
+/* Chat-friendly sizing on top of the Notes renderer. Classes only. */
+
+.note-body.chat-md {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.note-body.chat-md > :first-child {
+  margin-top: 0;
+}
+
+.note-body.chat-md > :last-child {
+  margin-bottom: 0;
+}
+
+.note-body.chat-md p {
+  margin: 0.35em 0;
+}
+
+.note-body.chat-md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.35em 0 0.2em;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+}
+
+.note-body.chat-md h1 {
+  font-size: 1.2em;
+}
+
+.note-body.chat-md h2 {
+  font-size: 1.1em;
+}
+
+.note-body.chat-md :is(h3, h4, h5, h6) {
+  font-size: 1em;
+}
+
+.note-body.chat-md :is(ul, ol) {
+  margin: 0.35em 0;
+  padding-left: 1.4em;
+}
+
+.note-body.chat-md li {
+  margin: 0.1em 0;
+}
+
+.note-body.chat-md li > p {
+  margin: 0;
+}
+
+.note-body.chat-md blockquote {
+  margin: 0.35em 0;
+  padding: 0.1em 0 0.1em 0.75em;
+}
+
+.note-body.chat-md pre {
+  margin: 0.35em 0;
+  padding: 0.55em 0.7em;
+  border-radius: 6px;
+}
+
+.note-body.chat-md pre code {
+  font-size: 0.86em;
+}
+
+.note-body.chat-md code {
+  padding: 0.02em 0.25em;
+}
+
+.note-body.chat-md pre code {
+  padding: 0;
+}
+
+.note-body.chat-md table {
+  display: block;
+  max-width: 100%;
+  margin: 0.35em 0;
+  overflow-x: auto;
+}
+
+.note-body.chat-md :is(th, td) {
+  padding: 0.25em 0.5em;
+}
+
+.note-body.chat-md hr {
+  margin: 0.55em 0;
+}
+
+.note-body.chat-md .callout {
+  margin: 0.35em 0;
+  padding: 0.45em 0.7em;
+}
+
+.note-body.chat-md .callout-title {
+  margin: 0;
+}
+
+.note-body.chat-md .callout-content {
+  margin-top: 0.25em;
+}
+
+.note-body.chat-md ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.4em;
+}
+
+.note-body.chat-md li.task-list-item {
+  display: block;
+  list-style: none;
+}
+
+.note-body.chat-md li.task-list-item > p {
+  display: inline;
+}
+
+.note-body.chat-md .math-block {
+  margin: 0.35em 0;
+  overflow-x: auto;
+}
