@@ -1,0 +1,92 @@
+import { test, expect } from "bun:test";
+import { join } from "node:path";
+
+const script = join(import.meta.dir, "ci-changes.ts");
+
+const lanes = [
+  "rust",
+  "tear",
+  "wasm",
+  "solana",
+  "evm",
+  "eval",
+  "ctl",
+  "ui",
+  "tui",
+  "images",
+  "mail",
+  "iso",
+  "install",
+  "discovery",
+] as const;
+
+async function runCiChanges(files: string[], args: string[] = []): Promise<Record<string, string>> {
+  const proc = Bun.spawn(["bun", script, ...args], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  proc.stdin.write(files.map((f) => `${f}\n`).join(""));
+  proc.stdin.end();
+  const [out, err] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  const code = await proc.exited;
+  if (code !== 0) throw new Error(`ci-changes.ts exited ${code}: ${err}`);
+  const parsed: Record<string, string> = {};
+  for (const line of out.split("\n")) {
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    parsed[line.slice(0, eq)] = line.slice(eq + 1);
+  }
+  return parsed;
+}
+
+test("a backend source change: rust, narrowed without --pr only", async () => {
+  const plain = await runCiChanges(["backend/src/http.rs"]);
+  expect(plain.rust).toBe("true");
+  expect(plain.ctl).toBe("true");
+  expect(plain.discovery).toBe("true");
+
+  const pr = await runCiChanges(["backend/src/http.rs"], ["--pr"]);
+  expect(pr.rust).toBe("true");
+  expect(pr.ctl).toBe("false");
+  expect(pr.discovery).toBe("false");
+  expect(pr.iso).toBe("false");
+  expect(pr.install).toBe("false");
+  expect(pr.ui).toBe("false");
+});
+
+test("a sheets-core change turns tear on", async () => {
+  const out = await runCiChanges(["backend/sheets-core/src/lib.rs"]);
+  expect(out.tear).toBe("true");
+});
+
+test("backend/Cargo.lock with --pr turns ctl on", async () => {
+  const pr = await runCiChanges(["backend/Cargo.lock"], ["--pr"]);
+  expect(pr.ctl).toBe("true");
+});
+
+test("an ordinary UI source change with --pr: ui on", async () => {
+  const pr = await runCiChanges(["admin-ui/app/src/x.ts"], ["--pr"]);
+  expect(pr.ui).toBe("true");
+});
+
+test("--full turns every lane on", async () => {
+  const out = await runCiChanges([], ["--full", "asked in test"]);
+  expect(out.full).toBe("true");
+  for (const lane of lanes) expect(out[lane]).toBe("true");
+});
+
+test("a change to ci.yml itself runs everything", async () => {
+  const out = await runCiChanges([".github/workflows/ci.yml"]);
+  expect(out.full).toBe("true");
+  for (const lane of lanes) expect(out[lane]).toBe("true");
+});
+
+test("a docs-only change runs nothing", async () => {
+  const out = await runCiChanges(["docs/ci-and-releases.md"], ["--pr"]);
+  expect(out.full).toBe("false");
+  for (const lane of lanes) expect(out[lane]).toBe("false");
+});

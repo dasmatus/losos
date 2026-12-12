@@ -76,10 +76,12 @@ a separate crate meant to be torn down after the demonstration.
    never crosses the internet in the clear. Without a database the registry
    lives in one function instance's memory: fine for a five-minute demo, but
    a cold start forgets every box and two instances can disagree.
-4. **Domain**: Settings → Domains → add `losos-edge.dasmat.us`, the
-   appliance default (`losos.proxy.registrarUrl`, and the origin the box
-   lets read its setup document, `losos.setup.finderOrigins`). `dasmat.us`
-   uses third-party nameservers, so the name needs a CNAME to
+4. **Domain**: Settings → Domains → add the name this demo should answer
+   on (the origin the box lets read its setup document,
+   `losos.setup.finderOrigins`). A stock box does not dial this host:
+   `losos.proxy.registrarUrl` is unset, and discovery is mDNS. Set the
+   option on a box that should use this demo. If that name is under
+   `dasmat.us`, it uses third-party nameservers, so it needs a CNAME to
    `cname.vercel-dns.com` there; Vercel shows the exact record. (Not
    `proxy.losos.dasmat.us`: that one is the Nix cache proxy.) Until the
    domain resolves the deployment is reachable at its

@@ -838,6 +838,10 @@ export interface EdgeProxy {
   /** The official cluster (edges behind one load balancer) an official
    *  edge sits in. */
   officialCluster?: string;
+  /** How long GET /health took, in milliseconds. */
+  latencyMs?: number;
+  /** What /health named as its version, when it said. */
+  version?: string;
 }
 
 /** The edge this box uses (backend/src/edge.rs, choose_path). */
@@ -858,6 +862,15 @@ export interface EdgeCluster {
   gateways: string[];
 }
 
+/** Whether the box is browsing for an edge gateway over mDNS. */
+export type EdgeDiscoveryState = "searching" | "found" | "none";
+
+export interface EdgeDiscovery {
+  state: EdgeDiscoveryState;
+  /** Unix seconds of the last browse; null before the first. */
+  lastLookedAt: number | null;
+}
+
 export interface EdgeResponse {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
@@ -875,6 +888,15 @@ export interface EdgeResponse {
   configuredUrl: string | null;
   /** Unix seconds of the scan; null before the first. */
   checkedAt: number | null;
+  /** Searching / found / none, plus when the last browse finished.
+   *  Missing from an older lososd: the pane derives it from reachable and
+   *  checkedAt. Never names a host. */
+  discovery?: EdgeDiscovery;
+  /** The registrar URL the owner last connected to, or null when the path
+   *  is chosen automatically. Missing from an older lososd. */
+  preferredUrl?: string | null;
+  /** Built without an edge at all (`losos.edgeless`). */
+  edgeless?: boolean;
   /** The edge this box uses, or null when none answers. */
   path?: EdgePath | null;
   /** The secondary clusters in reach. */
@@ -962,6 +984,85 @@ export function postEdgeCluster(
     contentType: "application/json",
     body: JSON.stringify({ cluster }),
   });
+}
+
+/** POST /api/edge/path — connect to a discovered edge gateway, or with
+ *  null forget that preference. Takes effect at once. */
+export function postEdgePath(
+  url: string | null,
+  options: RequestOptions = {},
+): Promise<{ cluster: string | null; path: EdgePath | null; preferredUrl: string | null }> {
+  return call("/api/edge/path", {
+    ...options,
+    method: "POST",
+    contentType: "application/json",
+    body: JSON.stringify({ url }),
+  });
+}
+
+/** How often GET /api/edge is polled when the watch stream is missing. */
+export const EDGE_POLL_MS = 2000;
+
+/** GET /api/edge/watch — Server-Sent Events of the edge document. Falls
+ *  back to polling GET /api/edge when the stream is not there. */
+export function watchEdge(
+  onEdge: (edge: EdgeResponse) => void,
+  onError: (error: unknown) => void,
+  signal: AbortSignal,
+): void {
+  const poll = (): void => {
+    if (signal.aborted) return;
+    void getEdge({ signal })
+      .then((edge) => {
+        if (!signal.aborted) onEdge(edge);
+      })
+      .catch((error: unknown) => {
+        if (!isAbort(error) && !isUnauthorized(error) && !signal.aborted) onError(error);
+      })
+      .finally(() => {
+        if (!signal.aborted) window.setTimeout(poll, EDGE_POLL_MS);
+      });
+  };
+
+  const headers: Record<string, string> = { Accept: "text/event-stream" };
+  const bearer = getToken();
+  if (bearer !== null) headers.Authorization = `Bearer ${bearer}`;
+  void fetch(apiPath("/api/edge/watch"), { headers, signal, cache: "no-store" })
+    .then(async (response) => {
+      const type = response.headers.get("content-type") ?? "";
+      if (!response.ok || !type.includes("text/event-stream") || response.body === null) {
+        poll();
+        return;
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() ?? "";
+        for (const part of parts) {
+          const data = part
+            .split("\n")
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trimStart())
+            .join("\n");
+          if (data.length === 0) continue;
+          try {
+            onEdge(JSON.parse(data) as EdgeResponse);
+          } catch {
+            /* a keepalive comment, or a truncated frame */
+          }
+        }
+      }
+      if (!signal.aborted) poll();
+    })
+    .catch((error: unknown) => {
+      if (isAbort(error) || isUnauthorized(error) || signal.aborted) return;
+      poll();
+    });
 }
 
 /** POST /api/apply — overwrite overrides.nix with `nix` and rebuild.

@@ -142,7 +142,7 @@ actix-ws = "0.4"
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"
-futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std", "async-await"] }
 
 # LosOS Cloud (src/cloud/, the losos-cloud binary): WebDAV bodies are XML,
 # read with namespaces resolved, and downloads go through actix-files for

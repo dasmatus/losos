@@ -410,8 +410,9 @@ this is the reasoning behind it.
     derivative of the recovery code (`backend/src/boxid.rs`), never the code
     itself.
 - **Any edge opens sharing; only an *official* edge opens the market.**
-  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`
-  plus `losos.proxy.registrarUrl`, probed on `/health`). With none in reach
+  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
+  plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).
+  With none in reach
   it refuses to turn `sharingMyStorage` or `cluster.enable` on (409
   `edgeRequired`). The refusal applies only to turning things on, so a box
   can always leave. Joining the mesh also needs the tunnel on and a name
