@@ -50,6 +50,13 @@ assert must config.boot.initrd.systemd.tpm2.enable
   "boot.initrd.systemd.tpm2.enable is off: the initrd cannot read the sealed LUKS2 token and every boot stops at a passphrase prompt";
 assert must (lib.elem "tpm2-device=auto" config.boot.initrd.luks.devices.persist.crypttabExtraOpts)
   "crypttab for `persist` has no tpm2-device=auto (${toString config.boot.initrd.luks.devices.persist.crypttabExtraOpts}): the enrolled token is never consulted";
+assert must
+  (lib.all (m: lib.elem m config.boot.initrd.availableKernelModules) [
+    "mptspi"
+    "mpt3sas"
+    "vmw_pvscsi"
+  ])
+  "boot.initrd.availableKernelModules lacks a VMware SCSI driver (mptspi/mpt3sas/vmw_pvscsi): a VMware VM's disk is invisible in stage 1, decrypting /persist times out waiting for its device and the boot drops to an emergency shell no one can log in to";
 assert must (lib.elem "--impure" config.system.autoUpgrade.flags)
   "system.autoUpgrade does not pass --impure (${toString config.system.autoUpgrade.flags}): a remote upgradeFlakeUri then evaluates the published tree without this box's install-target.nix and overrides.nix, flips a keyfile box to the TPM shape and resets every setting";
 assert must

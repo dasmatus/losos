@@ -445,11 +445,6 @@ export default defineMessages({
     sk: "Cez internet",
     de: "Über das Internet",
   },
-  "panes.mesh.edge.edgeless": {
-    en: "This box runs without an edge",
-    sk: "Toto zariadenie beží bez okrajového servera",
-    de: "Diese Box läuft ohne Edge",
-  },
   "panes.mesh.edge.edgelessDetail": {
     en: "It was installed that way: no tunnel, no mesh cluster, and this box does not look for an edge. Boxes on this network still find each other by name and share files.",
     sk: "Bolo tak nainštalované: bez tunela, bez mesh klastra, a toto zariadenie okrajový server nehľadá. Zariadenia v tejto sieti sa stále nájdu podľa mena a zdieľajú súbory.",
