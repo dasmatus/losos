@@ -62,3 +62,41 @@ it is on), and the in-app slider is an optional on-device override.
 
 Typecheck is `bun run typecheck`. The admin browser tests are
 `bun run test:browser`.
+
+## Android emulation
+
+The app can be tested on an Android emulator. One-time host setup
+(official SDK in `~/Android/Sdk`, a `losos` AVD with the API 37
+`google_apis` x86_64 image, and the Rust Android targets; needs a JDK
+17+, e.g. `mise use --global java@17` or the distro `jdk17` package):
+
+```sh
+# from admin-ui/app; then export ANDROID_HOME and NDK_HOME as it prints
+scripts/android-setup.sh
+```
+
+On Arch/Omarchy the emulator needs a writable `/dev/kvm`: if it is not,
+add yourself to the `kvm` group and re-login (`sudo usermod -aG kvm
+$USER`), or prefix the emulator command with `newgrp kvm`.
+
+Boot the emulator, build a debug APK for it and install it (the CLI
+version is the one `.github/workflows/native-app.yml` builds desktop
+with; `beforeBuildCommand` bundles the frontend as usual):
+
+```sh
+export ANDROID_HOME="$HOME/Android/Sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/29.0.13846066"
+emulator -avd losos &            # add `newgrp kvm` before this if needed
+adb wait-for-device
+bunx @tauri-apps/cli@2.13.0 android build --target x86_64 --apk --debug
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
+The `tauri` script in `package.json` is the same pinned CLI, and it is
+load-bearing for Android: the generated Gradle Rust plugin builds the
+library by shelling out to `bun tauri android android-studio-script`,
+so that script must stay even though desktop CI calls `bunx` directly.
+
+The generated Android project lives in `src-tauri/gen/android` and is
+committed. Regenerate it only when bumping the Tauri CLI version:
+`bunx @tauri-apps/cli@2.13.0 android init`.

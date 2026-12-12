@@ -9,6 +9,7 @@
     "dev": "bun dev.ts",
     "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
     "build:native": "bun scripts/build-native.ts",
+    "tauri": "bunx @tauri-apps/cli@2.13.0",
     "tokens": "bun scripts/gen-tokens.ts",
     "typecheck": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
     "lab:core": "bun scripts/lab-core.ts core",
