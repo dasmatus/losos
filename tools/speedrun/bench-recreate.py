@@ -18,13 +18,34 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
-SRC = "/home/matus/Projects/losos"
-SPEEDRUN = sys.argv[1] if len(sys.argv) > 1 else "speedrun"
+def find_speedrun() -> str:
+    """argv[1], else $SPEEDRUN, else this checkout's release build, else
+    `speedrun` on PATH."""
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+    if os.environ.get("SPEEDRUN"):
+        return os.environ["SPEEDRUN"]
+    built = Path(__file__).resolve().parent / "speedrun" / "target" / "release" / "speedrun"
+    if built.is_file():
+        return str(built)
+    found = shutil.which("speedrun")
+    if found:
+        return found
+    sys.exit(
+        "speedrun not found: run `cargo build --release` in tools/speedrun/speedrun, "
+        "or pass the binary as the first argument or in $SPEEDRUN"
+    )
+
+
+# The repository this script sits in, unless BENCH_SRC names another.
+SRC = os.environ.get("BENCH_SRC", str(Path(__file__).resolve().parents[2]))
+SPEEDRUN = find_speedrun()
 REPS = int(os.environ.get("BENCH_REPS", "13"))
-WORK = Path(os.environ.get("BENCH_WORK", "/home/matus/Projects/losos-recreate-bench"))
+WORK = Path(os.environ.get("BENCH_WORK", str(Path(tempfile.gettempdir()) / "speedrun-recreate-bench")))
 
 
 def run(cmd, cwd=None):
