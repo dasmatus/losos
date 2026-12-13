@@ -3165,6 +3165,69 @@ async fn post_chat_session(
     }
 }
 
+/// `GET /api/chat/sso?redirectUrl=`: single sign-on for another Matrix app
+/// (Element and the rest). nginx sends Synapse's `/login/sso/redirect` here,
+/// with the person LosOS Login knows, or nobody. Nobody goes to LosOS Login
+/// and comes back; a person gets a one-time ticket and goes on to Synapse's
+/// CAS ticket address (`crate::chat::Chat::sso_ticket`).
+async fn get_chat_sso(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let query = url::form_urlencoded::parse(req.query_string().as_bytes())
+        .find(|(k, _)| k == "redirectUrl")
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_default();
+    let person = match chat_person(&api, &req, "/api/chat/sso", false) {
+        Ok(p) => p,
+        Err(refused) if refused.status() == StatusCode::UNAUTHORIZED => {
+            // Back to the same address once signed in. https, because LosOS
+            // Login's cookie is Secure.
+            let host = req.connection_info().host().to_string();
+            let back = format!(
+                "https://{host}/_matrix/client/v3/login/sso/redirect?redirectUrl={}",
+                crate::chat::encode(&query)
+            );
+            return HttpResponse::Found()
+                .insert_header((
+                    "Location",
+                    format!("https://{host}/auth/?rd={}", crate::chat::encode(&back)),
+                ))
+                .insert_header(("Cache-Control", "no-store"))
+                .finish();
+        }
+        Err(refused) => return *refused,
+    };
+    let api = api.clone();
+    match web::block(move || api.chat.sso_ticket(&person, &query)).await {
+        Ok(Ok(next)) => HttpResponse::Found()
+            .insert_header(("Location", next))
+            .insert_header(("Cache-Control", "no-store"))
+            .finish(),
+        Ok(Err(e)) => chat_refused(&e),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
+/// `GET /internal/chat/cas/proxyValidate?ticket=&service=`: Synapse's CAS
+/// question about a ticket from [`get_chat_sso`], on loopback. Never through
+/// nginx, which has no location for it.
+async fn get_chat_cas_validate(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    let mut ticket = String::new();
+    let mut service = String::new();
+    for (k, v) in url::form_urlencoded::parse(req.query_string().as_bytes()) {
+        match k.as_ref() {
+            "ticket" => ticket = v.into_owned(),
+            "service" => service = v.into_owned(),
+            _ => {}
+        }
+    }
+    match api.chat.cas_validate(&ticket, &service) {
+        Ok(xml) => HttpResponse::Ok()
+            .content_type("application/xml; charset=utf-8")
+            .insert_header(("Cache-Control", "no-store"))
+            .body(xml),
+        Err(e) => chat_refused(&e),
+    }
+}
+
 /// `POST /api/chat/openid`: a Matrix OpenID token for the person LosOS Login
 /// signed in, for another box to learn their chat address from
 /// (`crate::chat::Chat::openid`). The chat page's "tell that box who you
@@ -8759,6 +8822,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
                 .route("/api/chat/session", web::post().to(post_chat_session))
+                .route("/api/chat/sso", web::get().to(get_chat_sso))
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
@@ -8776,6 +8840,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
+                .route(
+                    "/internal/chat/cas/proxyValidate",
+                    web::get().to(get_chat_cas_validate),
+                )
                 .route("/api/tag", web::get().to(get_tag))
                 .route("/api/tag/areas", web::post().to(post_tag_area))
                 .route("/api/tag/assistants", web::post().to(post_tag_assistant))

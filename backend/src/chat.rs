@@ -23,6 +23,16 @@
 //!     opens nothing in another's.
 //!   * Removing a person ([`Chat::close`]) also signs every one of their
 //!     devices out of Synapse, so nothing they held keeps working anywhere.
+//!   * Other Matrix apps (Element and the rest) sign in with single sign-on
+//!     through LosOS Login. Synapse is configured with lososd as its CAS
+//!     server: `/login/sso/redirect` reaches [`Chat::sso_ticket`] behind
+//!     LosOS Login, which hands the browser a one-time ticket for Synapse,
+//!     and Synapse checks it with [`Chat::cas_validate`] on loopback. Those
+//!     apps hold a Matrix token and no LosOS Login cookie, so a request
+//!     with a token alone is let through when the token's device is not
+//!     one this page made, its person is still on the box and not held.
+//!     A LosOS Chat page's devices still need the cookie: signing out of
+//!     LosOS Login ends chat in the page as before.
 //!
 //! Chat belongs to the owner's account, `notshared`: Synapse runs as it and
 //! keeps everything in its data folder. It needs no mesh, no edge and no
@@ -202,6 +212,10 @@ pub struct Config {
     pub login: String,
     /// Whether other servers may reach this one.
     pub federation: bool,
+    /// Where the devices LosOS Chat's pages hold are kept, so they keep
+    /// needing a LosOS Login session across restarts. `None` keeps them in
+    /// memory only.
+    pub page_devices: Option<PathBuf>,
 }
 
 impl Config {
@@ -216,12 +230,14 @@ impl Config {
         let as_token_file = PathBuf::from(std::env::var_os("LOSOS_CHAT_AS_TOKEN_FILE")?);
         let login = std::env::var("LOSOS_CHAT_LOGIN").unwrap_or_else(|_| "127.0.0.1:9091".into());
         let federation = std::env::var("LOSOS_CHAT_FEDERATION").is_ok_and(|v| v == "1");
+        let page_devices = std::env::var_os("LOSOS_CHAT_PAGE_DEVICES").map(PathBuf::from);
         Some(Config {
             homeserver,
             server_name: server_name.trim().to_string(),
             as_token_file,
             login,
             federation,
+            page_devices,
         })
     }
 }
@@ -255,8 +271,13 @@ struct Inner {
     config: Config,
     homeserver: Box<dyn Homeserver>,
     gate: Box<dyn LoginGate>,
-    /// Token hash to (user ID, when it was learned).
-    owners: Mutex<HashMap<[u8; 32], (String, Instant)>>,
+    /// Token hash to (user ID, device ID, when it was learned).
+    owners: Mutex<HashMap<[u8; 32], (Owner, Instant)>>,
+    /// `user\ndevice` of every device a LosOS Chat page holds
+    /// ([`Chat::session`]); `None` until read from `config.page_devices`.
+    page_devices: Mutex<Option<BTreeSet<String>>>,
+    /// Single sign-on tickets not yet checked: ticket to who and where.
+    tickets: Mutex<HashMap<String, Ticket>>,
     /// Sign-in names whose account is made, with the display name it has.
     accounts: Mutex<HashMap<String, String>>,
     /// LosOS Login's answers being fetched now.
@@ -265,6 +286,29 @@ struct Inner {
 
 /// LosOS Login's answer about a person, as [`LoginGate::ask`] gives it.
 type Answer = Option<(String, Vec<String>)>;
+
+/// Whose a token is: the user and the device it signs in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Owner {
+    user_id: String,
+    device_id: String,
+}
+
+/// A single sign-on ticket ([`Chat::sso_ticket`]): it opens one sign-in,
+/// for `name`, back to `redirect`, within [`TICKET_TTL`].
+#[derive(Debug, Clone)]
+struct Ticket {
+    name: String,
+    display_name: String,
+    redirect: String,
+    made: Instant,
+}
+
+/// How long a single sign-on ticket lasts: the browser goes straight from
+/// lososd to Synapse with it.
+const TICKET_TTL: Duration = Duration::from_secs(60);
+/// How many tickets wait at once, at most.
+const TICKETS_MAX: usize = 256;
 
 /// The questions to LosOS Login in flight, by cookie and address. A page
 /// sends many requests at once, each of which nginx checks; the ones that
@@ -346,6 +390,8 @@ impl Chat {
                 homeserver,
                 gate,
                 owners: Mutex::new(HashMap::new()),
+                page_devices: Mutex::new(None),
+                tickets: Mutex::new(HashMap::new()),
                 accounts: Mutex::new(HashMap::new()),
                 asking: Flights::default(),
             }),
@@ -542,7 +588,14 @@ impl Chat {
                 errcode: "the login answer names someone else".to_string(),
             });
         }
-        inner.remember(&session.access_token, &session.user_id);
+        inner.remember(
+            &session.access_token,
+            Owner {
+                user_id: session.user_id.clone(),
+                device_id: session.device_id.clone(),
+            },
+        );
+        inner.keep_page_device(&session.user_id, &session.device_id);
         Ok(session)
     }
 
@@ -639,8 +692,7 @@ impl Chat {
         let inner = self.inner()?;
         let url = &asked.original_url;
         if asked.cookie.as_deref().is_none_or(str::is_empty) {
-            tracing::info!(%url, "chat: no LosOS Login cookie");
-            return Ok(Verdict::SignIn);
+            return self.authorize_app(people, asked, token, muted);
         }
         let Some((name, groups)) = inner.asking.ask(inner.gate.as_ref(), asked)? else {
             tracing::info!(%url, "chat: LosOS Login does not know the cookie");
@@ -669,8 +721,9 @@ impl Chat {
             return Ok(Verdict::Allow);
         };
         match inner.owner_of(token)? {
-            Some(owner) if owner == self.user_id(&person.name)? => Ok(Verdict::Allow),
+            Some(owner) if owner.user_id == self.user_id(&person.name)? => Ok(Verdict::Allow),
             Some(owner) => {
+                let owner = owner.user_id;
                 tracing::info!(%url, %owner, name = %person.name, "chat: someone else's token");
                 Ok(Verdict::Refuse)
             }
@@ -678,6 +731,156 @@ impl Chat {
             // so, in its own words, so the page signs the device in again.
             None => Ok(Verdict::Allow),
         }
+    }
+
+    /// A request with no LosOS Login cookie: another Matrix app, which
+    /// signed in with single sign-on and holds only its Matrix token. It
+    /// goes on when the token's device is not a LosOS Chat page's, and its
+    /// person is still on the box, not held, and not muted for what the
+    /// request does. Without a token only the steps of signing in go on.
+    fn authorize_app(
+        &self,
+        people: &crate::people::People,
+        asked: &Asked,
+        token: Option<&str>,
+        muted: &dyn Fn(&str) -> bool,
+    ) -> Result<Verdict, ChatError> {
+        let inner = self.inner()?;
+        let url = &asked.original_url;
+        let Some(token) = token.filter(|t| !t.is_empty()) else {
+            if signs_in(&asked.original_method, url) {
+                return Ok(Verdict::Allow);
+            }
+            tracing::info!(%url, "chat: no LosOS Login cookie and no token");
+            return Ok(Verdict::SignIn);
+        };
+        // A token the homeserver does not know: it says so in its own words.
+        let Some(owner) = inner.owner_of(token)? else {
+            return Ok(Verdict::Allow);
+        };
+        if inner.is_page_device(&owner) {
+            tracing::info!(%url, "chat: a LosOS Chat device without its LosOS Login session");
+            return Ok(Verdict::SignIn);
+        }
+        let Some(name) = owner
+            .user_id
+            .strip_prefix('@')
+            .and_then(|id| id.strip_suffix(&format!(":{}", inner.config.server_name)))
+        else {
+            return Ok(Verdict::Refuse);
+        };
+        let Some(person) = people.get(name).ok().flatten() else {
+            tracing::info!(%url, %name, "chat: a token of someone not on the box");
+            return Ok(Verdict::Refuse);
+        };
+        if person.groups.iter().any(|g| g == crate::people::LOCKED) {
+            return Ok(Verdict::Refuse);
+        }
+        if muted(&person.name) && speaks(&asked.original_method, url) {
+            tracing::info!(%url, name = %person.name, "chat: muted");
+            return Ok(Verdict::Refuse);
+        }
+        Ok(Verdict::Allow)
+    }
+
+    /// `GET /api/chat/sso?redirectUrl=` (which nginx reaches from Synapse's
+    /// `/login/sso/redirect`, behind LosOS Login): make the person's
+    /// account if it is not there yet and a ticket for one sign-in. The
+    /// answer is where the browser goes next: Synapse's CAS ticket address
+    /// on this same host, which checks the ticket with [`Chat::cas_validate`]
+    /// and sends the app its login token.
+    pub fn sso_ticket(
+        &self,
+        person: &crate::people::Person,
+        redirect: &str,
+    ) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        if person.groups.iter().any(|g| g == crate::people::LOCKED) {
+            return Err(ChatError::NotForYou(
+                "finish what LosOS Login asks of your account first".to_string(),
+            ));
+        }
+        if redirect.is_empty() || redirect.len() > 2048 {
+            return Err(ChatError::NotForYou("no app to sign in to".to_string()));
+        }
+        let token = inner.as_token()?;
+        self.account(&token, &person.name, &person.display_name)?;
+        let mut bytes = [0u8; 24];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut bytes);
+        let ticket: String = std::iter::once("ST-".to_string())
+            .chain(bytes.iter().map(|b| format!("{b:02x}")))
+            .collect();
+        {
+            let mut tickets = lock(&inner.tickets);
+            tickets.retain(|_, t| t.made.elapsed() < TICKET_TTL);
+            if tickets.len() >= TICKETS_MAX {
+                return Err(ChatError::NotUp);
+            }
+            tickets.insert(
+                ticket.clone(),
+                Ticket {
+                    name: person.name.clone(),
+                    display_name: shown_name(person),
+                    redirect: redirect.to_string(),
+                    made: Instant::now(),
+                },
+            );
+        }
+        Ok(format!(
+            "/_matrix/client/r0/login/cas/ticket?redirectUrl={}&ticket={ticket}",
+            encode(redirect)
+        ))
+    }
+
+    /// `GET /internal/chat/cas/proxyValidate?ticket=&service=`: Synapse's
+    /// question about a ticket, as CAS 2.0 asks it. A ticket answers once,
+    /// within a minute, and only for the address it was made for. The
+    /// answer is CAS's XML: the person's name, which Synapse maps to their
+    /// existing account, and their display name.
+    pub fn cas_validate(&self, ticket: &str, service: &str) -> Result<String, ChatError> {
+        let inner = self.inner()?;
+        let refuse = |code: &str| {
+            Ok(format!(
+                "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">\
+                 <cas:authenticationFailure code=\"{code}\">refused</cas:authenticationFailure>\
+                 </cas:serviceResponse>"
+            ))
+        };
+        let Some(found) = lock(&inner.tickets).remove(ticket) else {
+            return refuse("INVALID_TICKET");
+        };
+        if found.made.elapsed() >= TICKET_TTL {
+            return refuse("INVALID_TICKET");
+        }
+        // Synapse's own address for the ticket, with the app's redirect.
+        let ours = format!(
+            "https://{}/_matrix/client/r0/login/cas/ticket",
+            inner.config.server_name
+        );
+        let redirect = url::Url::parse(service).ok().and_then(|u| {
+            let base = format!(
+                "{}://{}{}",
+                u.scheme(),
+                u.host_str().unwrap_or(""),
+                u.path()
+            );
+            (base == ours).then(|| {
+                u.query_pairs()
+                    .find(|(k, _)| k == "redirectUrl")
+                    .map(|(_, v)| v.into_owned())
+            })?
+        });
+        if redirect.as_deref() != Some(found.redirect.as_str()) {
+            return refuse("INVALID_SERVICE");
+        }
+        Ok(format!(
+            "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">\
+             <cas:authenticationSuccess><cas:user>{}</cas:user>\
+             <cas:attributes><cas:displayname>{}</cas:displayname></cas:attributes>\
+             </cas:authenticationSuccess></cas:serviceResponse>",
+            xml_text(&found.name),
+            xml_text(&found.display_name)
+        ))
     }
 
     /// `POST /api/chat/openid`: a Matrix OpenID token for the person. Another
@@ -1376,7 +1579,48 @@ impl Inner {
         }
     }
 
-    fn remember(&self, token: &str, user_id: &str) {
+    /// Note a device a LosOS Chat page holds, on disk when the box keeps
+    /// the list there.
+    fn keep_page_device(&self, user_id: &str, device_id: &str) {
+        let key = format!("{user_id}\n{device_id}");
+        let mut devices = lock(&self.page_devices);
+        let set = devices.get_or_insert_with(|| self.read_page_devices());
+        if !set.insert(key) {
+            return;
+        }
+        if let Some(path) = &self.config.page_devices {
+            let list: Vec<&String> = set.iter().collect();
+            let written = serde_json::to_vec(&list)
+                .map_err(std::io::Error::other)
+                .and_then(|bytes| {
+                    let tmp = path.with_extension("tmp");
+                    std::fs::write(&tmp, bytes)?;
+                    std::fs::rename(&tmp, path)
+                });
+            if let Err(e) = written {
+                tracing::warn!(error = %e, path = %path.display(), "chat page devices not kept");
+            }
+        }
+    }
+
+    fn is_page_device(&self, owner: &Owner) -> bool {
+        let key = format!("{}\n{}", owner.user_id, owner.device_id);
+        let mut devices = lock(&self.page_devices);
+        devices
+            .get_or_insert_with(|| self.read_page_devices())
+            .contains(&key)
+    }
+
+    fn read_page_devices(&self) -> BTreeSet<String> {
+        self.config
+            .page_devices
+            .as_ref()
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|bytes| serde_json::from_slice::<BTreeSet<String>>(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    fn remember(&self, token: &str, owner: Owner) {
         let mut owners = lock(&self.owners);
         if owners.len() >= WHOAMI_MAX {
             owners.retain(|_, (_, at)| at.elapsed() < WHOAMI_TTL);
@@ -1386,13 +1630,13 @@ impl Inner {
         }
         owners.insert(
             crate::boxid::sha256(token.as_bytes()),
-            (user_id.to_string(), Instant::now()),
+            (owner, Instant::now()),
         );
     }
 
     /// Whose token this is, asking the homeserver when it is not known yet.
     /// `None`: the homeserver does not know the token.
-    fn owner_of(&self, token: &str) -> Result<Option<String>, ChatError> {
+    fn owner_of(&self, token: &str) -> Result<Option<Owner>, ChatError> {
         let key = crate::boxid::sha256(token.as_bytes());
         if let Some((owner, at)) = lock(&self.owners).get(&key) {
             if at.elapsed() < WHOAMI_TTL {
@@ -1402,14 +1646,21 @@ impl Inner {
         let answer =
             self.homeserver
                 .call("GET", "/_matrix/client/v3/account/whoami", token, None)?;
-        let owner = answer
-            .body
-            .get("user_id")
-            .and_then(Value::as_str)
+        let field = |k: &str| {
+            answer
+                .body
+                .get(k)
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        };
+        let owner = field("user_id")
             .filter(|_| answer.status == 200)
-            .map(str::to_string);
+            .map(|user_id| Owner {
+                user_id,
+                device_id: field("device_id").unwrap_or_default(),
+            });
         if let Some(owner) = &owner {
-            self.remember(token, owner);
+            self.remember(token, owner.clone());
         }
         Ok(owner)
     }
@@ -1451,6 +1702,35 @@ pub fn speaks(method: &str, url: &str) -> bool {
         .any(|p| path.contains(p))
         || path.ends_with("/createRoom")
         || (path.contains("/media/") && path.contains("/upload"))
+}
+
+/// The steps of signing in to the homeserver, which an app makes before it
+/// has a token: the versions, the login flows and the login itself (a
+/// single sign-on login token, the only kind the homeserver takes from an
+/// app), and the single sign-on addresses the browser passes through.
+pub fn signs_in(method: &str, url: &str) -> bool {
+    let path = url::Url::parse(url)
+        .map(|u| u.path().to_string())
+        .unwrap_or_else(|_| url.split('?').next().unwrap_or(url).to_string());
+    let get = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
+    let post = method.eq_ignore_ascii_case("POST");
+    let login = ["/_matrix/client/r0/login", "/_matrix/client/v3/login"];
+    (path == "/_matrix/client/versions" && get)
+        || (login.contains(&path.as_str()) && (get || post))
+        || (get
+            && login.iter().any(|l| {
+                path.strip_prefix(l)
+                    .is_some_and(|rest| rest == "/cas/ticket" || rest.starts_with("/sso/redirect"))
+            }))
+}
+
+/// Text for an XML element: the five characters XML gives meaning escaped.
+fn xml_text(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 /// A chat report's `ref`: `<room ID>/<event ID>`. Room IDs and event IDs
@@ -1851,6 +2131,7 @@ mod tests {
             as_token_file: as_file,
             login: "127.0.0.1:9091".into(),
             federation: false,
+            page_devices: Some(dir.path().join("page-devices.json")),
         };
         let chat = Chat::new(config, Box::new(hs.clone()), Box::new(gate.clone()));
         let people = crate::people::People::new(dir.path().join("users.yml"), None);
@@ -2324,6 +2605,182 @@ mod tests {
                 .unwrap(),
             Verdict::SignIn
         );
+    }
+
+    /// A token Synapse gave another Matrix app (single sign-on), not one of
+    /// lososd's page sessions.
+    fn app_token(r: &Rig, name: &str) -> String {
+        let mut s = r.hs.state.lock().unwrap();
+        s.next += 1;
+        let n = s.next;
+        let t = format!("app{n}");
+        s.tokens
+            .insert(t.clone(), (format!("@{name}:{SERVER}"), format!("APP{n}")));
+        t
+    }
+
+    #[test]
+    fn another_matrix_app_needs_only_its_token_and_a_live_person() {
+        let r = rig();
+        add(&r.people, "eva");
+        add(&r.people, "matus");
+        let page = r
+            .chat
+            .session(&person("eva", "Eva", &[]), None, None)
+            .unwrap();
+        let app = app_token(&r, "eva");
+        let mut none = asked();
+        none.cookie = None;
+        let ask = |a: &Asked, t: Option<&str>, muted: &dyn Fn(&str) -> bool| {
+            r.chat.authorize(&r.people, a, t, muted).unwrap()
+        };
+
+        assert_eq!(ask(&none, Some(&app), &|_| false), Verdict::Allow);
+        // The page's own device still wants LosOS Login.
+        assert_eq!(
+            ask(&none, Some(&page.access_token), &|_| false),
+            Verdict::SignIn
+        );
+        // Unknown tokens reach the homeserver, which says so itself.
+        assert_eq!(ask(&none, Some("stale"), &|_| false), Verdict::Allow);
+        // No token: the steps of signing in, nothing else.
+        assert_eq!(ask(&none, None, &|_| false), Verdict::SignIn);
+        for (method, url) in [
+            ("GET", "https://mattbox.local/_matrix/client/versions"),
+            ("GET", "https://mattbox.local/_matrix/client/v3/login"),
+            ("POST", "https://mattbox.local/_matrix/client/v3/login"),
+            (
+                "GET",
+                "https://mattbox.local/_matrix/client/r0/login/cas/ticket?ticket=x",
+            ),
+            (
+                "GET",
+                "https://mattbox.local/_matrix/client/v3/login/sso/redirect/cas?redirectUrl=x",
+            ),
+        ] {
+            let mut a = none.clone();
+            a.original_method = method.into();
+            a.original_url = url.into();
+            assert_eq!(ask(&a, None, &|_| false), Verdict::Allow, "{method} {url}");
+        }
+        let mut register = none.clone();
+        register.original_method = "POST".into();
+        register.original_url = "https://mattbox.local/_matrix/client/v3/register".into();
+        assert_eq!(ask(&register, None, &|_| false), Verdict::SignIn);
+
+        // Muted: reads, never speaks.
+        let mut say = none.clone();
+        say.original_method = "PUT".into();
+        say.original_url =
+            "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into();
+        assert_eq!(ask(&say, Some(&app), &|n| n == "eva"), Verdict::Refuse);
+        assert_eq!(ask(&none, Some(&app), &|n| n == "eva"), Verdict::Allow);
+
+        // Held, then removed.
+        r.people.ensure_group("eva", crate::people::LOCKED).unwrap();
+        assert_eq!(ask(&none, Some(&app), &|_| false), Verdict::Refuse);
+        r.people.remove("eva", Some("matus")).unwrap();
+        assert_eq!(ask(&none, Some(&app), &|_| false), Verdict::Refuse);
+    }
+
+    #[test]
+    fn page_devices_are_kept_across_a_restart() {
+        let r = rig();
+        add(&r.people, "eva");
+        let page = r
+            .chat
+            .session(&person("eva", "Eva", &[]), None, None)
+            .unwrap();
+        let config = Config {
+            homeserver: "127.0.0.1:8008".into(),
+            server_name: SERVER.into(),
+            as_token_file: r._dir.path().join("as_token"),
+            login: "127.0.0.1:9091".into(),
+            federation: false,
+            page_devices: Some(r._dir.path().join("page-devices.json")),
+        };
+        let again = Chat::new(config, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+        let mut none = asked();
+        none.cookie = None;
+        assert_eq!(
+            again
+                .authorize(&r.people, &none, Some(&page.access_token), &|_| false)
+                .unwrap(),
+            Verdict::SignIn
+        );
+    }
+
+    #[test]
+    fn a_single_sign_on_ticket_opens_one_sign_in_for_its_app() {
+        let r = rig();
+        add(&r.people, "eva");
+        let eva = person("eva", "Eva <&>", &[]);
+        let app = "https://app.example/#/login?x=1&y=2";
+        let next = r.chat.sso_ticket(&eva, app).unwrap();
+        let next = url::Url::parse(&format!("https://{SERVER}{next}")).unwrap();
+        assert_eq!(next.path(), "/_matrix/client/r0/login/cas/ticket");
+        let arg = |k: &str| {
+            next.query_pairs()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.into_owned())
+                .unwrap()
+        };
+        assert_eq!(arg("redirectUrl"), app);
+        let ticket = arg("ticket");
+        // The account is there before Synapse maps the name to it.
+        assert!(r.hs.state.lock().unwrap().accounts.contains_key("eva"));
+
+        // Synapse's service: its ticket address with the app's redirect,
+        // encoded its own way (Python's urlencode).
+        let service = format!(
+            "https://{SERVER}/_matrix/client/r0/login/cas/ticket?redirectUrl=https%3A%2F%2Fapp.example%2F%23%2Flogin%3Fx%3D1%26y%3D2"
+        );
+        let wrong = service.replace("app.example", "evil.example");
+        assert!(r
+            .chat
+            .cas_validate(&ticket, &wrong)
+            .unwrap()
+            .contains("INVALID_SERVICE"));
+        // A refused check spends the ticket too.
+        assert!(r
+            .chat
+            .cas_validate(&ticket, &service)
+            .unwrap()
+            .contains("INVALID_TICKET"));
+
+        let ticket = arg_of(&r.chat.sso_ticket(&eva, app).unwrap(), "ticket");
+        let yes = r.chat.cas_validate(&ticket, &service).unwrap();
+        assert!(yes.contains("<cas:user>eva</cas:user>"), "{yes}");
+        assert!(
+            yes.contains("<cas:displayname>Eva &lt;&amp;&gt;</cas:displayname>"),
+            "{yes}"
+        );
+        assert!(r
+            .chat
+            .cas_validate(&ticket, &service)
+            .unwrap()
+            .contains("INVALID_TICKET"));
+        assert!(r
+            .chat
+            .cas_validate("ST-nothing", &service)
+            .unwrap()
+            .contains("INVALID_TICKET"));
+
+        // Held: no ticket.
+        assert!(r
+            .chat
+            .sso_ticket(&person("eva", "Eva", &[crate::people::LOCKED]), app)
+            .is_err());
+        assert!(r.chat.sso_ticket(&eva, "").is_err());
+    }
+
+    fn arg_of(next: &str, k: &str) -> String {
+        url::Url::parse(&format!("https://{SERVER}{next}"))
+            .unwrap()
+            .query_pairs()
+            .find(|(n, _)| n == k)
+            .map(|(_, v)| v.into_owned())
+            .unwrap()
     }
 
     #[test]
