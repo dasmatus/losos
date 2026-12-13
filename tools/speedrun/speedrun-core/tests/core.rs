@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use speedrun_core::check::{detect, RepoSignals};
 use speedrun_core::chunk::chunk_data;
 use speedrun_core::hash::ObjectId;
-use speedrun_core::merge::merge_trees;
+use speedrun_core::merge::{has_conflict_markers, merge_text_with_markers, merge_trees};
 use speedrun_core::object::{Commit, Object, MODE_FILE};
 use speedrun_core::store::{blob_bytes, blob_from_data, MemoryStore};
 use speedrun_core::sync::{merge_base, plan_transfer, reachable};
@@ -732,4 +732,36 @@ fn streaming_parser_handles_line_aligned_feeds() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn conflict_markers_wrap_only_the_overlapping_lines() {
+    let base = b"l1\nl2\nl3\nl4\nl5\n";
+    let ours = b"L1 ours\nl2\nOURS\nl4\nl5\n";
+    let theirs = b"l1\nl2\nTHEIRS\nl4\nL5 theirs\n";
+    let text = merge_text_with_markers(base, ours, theirs, "main", "feat").unwrap();
+    assert_eq!(
+        text,
+        b"L1 ours\nl2\n<<<<<<< main\nOURS\n=======\nTHEIRS\n>>>>>>> feat\nl4\nL5 theirs\n"
+    );
+    assert!(has_conflict_markers(&text));
+    assert!(!has_conflict_markers(ours));
+
+    // An edit on one side that spans two of the other's joins them
+    // into one block, each side shown over the whole run.
+    let ours = b"l1\nX\nl3\nY\nl5\n";
+    let theirs = b"l1\nZ\n";
+    let text = merge_text_with_markers(base, ours, theirs, "a", "b").unwrap();
+    assert_eq!(
+        text,
+        b"l1\n<<<<<<< a\nX\nl3\nY\nl5\n=======\nZ\n>>>>>>> b\n"
+    );
+
+    // A last line without a newline still leaves the markers on
+    // lines of their own.
+    let text = merge_text_with_markers(b"a", b"b", b"c", "o", "t").unwrap();
+    assert_eq!(text, b"<<<<<<< o\nb\n=======\nc\n>>>>>>> t\n");
+
+    // Binary content is left to the caller.
+    assert!(merge_text_with_markers(b"\0a", b"\0b", b"\0c", "o", "t").is_none());
 }

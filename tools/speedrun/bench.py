@@ -6,6 +6,7 @@ status auto-snapshot), a no-op status, a one-line edit + commit,
 and the sync of that one-line edit (speedrun push bytes vs the
 git bare remote's pack-size delta).
 """
+import os
 import shutil
 import statistics
 import subprocess
@@ -14,8 +15,26 @@ import tempfile
 import time
 from pathlib import Path
 
-SPEEDRUN = sys.argv[1] if len(sys.argv) > 1 else "speedrun"
-import os
+def find_speedrun() -> str:
+    """argv[1], else $SPEEDRUN, else this checkout's release build, else
+    `speedrun` on PATH."""
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+    if os.environ.get("SPEEDRUN"):
+        return os.environ["SPEEDRUN"]
+    built = Path(__file__).resolve().parent / "speedrun" / "target" / "release" / "speedrun"
+    if built.is_file():
+        return str(built)
+    found = shutil.which("speedrun")
+    if found:
+        return found
+    sys.exit(
+        "speedrun not found: run `cargo build --release` in tools/speedrun/speedrun, "
+        "or pass the binary as the first argument or in $SPEEDRUN"
+    )
+
+
+SPEEDRUN = find_speedrun()
 REPS = int(os.environ.get("BENCH_REPS", "25"))
 FILES = 300
 SIZE = 16 * 1024

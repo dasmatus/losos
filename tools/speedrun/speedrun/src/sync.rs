@@ -130,7 +130,7 @@ pub fn push(repo: &Repo, store: &mut FsStore, jobs: usize, remote_path: &Path) -
     let bytes = copy_plan(store, &remote, &plan, jobs, &dst_present)?;
     set_ref_in(&common, &repo.workspace, head)?;
     info!(workspace = %repo.workspace, objects = count, bytes, "push");
-    println!(
+    out!(
         "pushed {} {} object(s), {} byte(s) to {}",
         repo.workspace,
         count,
@@ -162,11 +162,11 @@ pub fn pull(repo: &Repo, store: &mut FsStore, jobs: usize, remote_path: &Path) -
     let dst_present: Arc<HashSet<ObjectId>> = Arc::new(have.iter().copied().collect());
     let bytes = copy_plan(&remote, store, &plan, jobs, &dst_present)?;
     info!(workspace = %repo.workspace, objects = count, bytes, "fetch");
-    println!("fetched {count} object(s), {bytes} byte(s)");
+    out!("fetched {count} object(s), {bytes} byte(s)");
     match merge_into(repo, store, &snap, remote_head, "the remote", jobs)? {
-        MergeKind::AlreadyUpToDate => println!("already up to date"),
-        MergeKind::FastForward => println!("fast-forward to {}", remote_head.short()),
-        MergeKind::Merged(id) => println!("merged as {}", id.short()),
+        MergeKind::AlreadyUpToDate => out!("already up to date"),
+        MergeKind::FastForward => out!("fast-forward to {}", remote_head.short()),
+        MergeKind::Merged(id) => out!("merged as {}", id.short()),
     }
     Ok(())
 }
@@ -270,7 +270,7 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
     }
 
     info!(objects = total_objects, bytes = total_bytes, "clone");
-    println!(
+    out!(
         "cloned {} object(s), {} byte(s), {} workspace(s) into {}",
         total_objects,
         total_bytes,

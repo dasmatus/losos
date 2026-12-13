@@ -26,14 +26,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use speedrun_core::chunk::chunk_data;
 use speedrun_core::glob::matches_ignore;
 use speedrun_core::hash::ObjectId;
-use speedrun_core::merge::merge_trees;
+use speedrun_core::merge::{has_conflict_markers, merge_text_with_markers, merge_trees};
 use speedrun_core::object::{Commit, Object, MODE_EXEC, MODE_FILE, MODE_SYMLINK};
 use speedrun_core::store::{blob_bytes, blob_chunks, Store};
 use speedrun_core::sync::merge_base;
 use speedrun_core::tree::{
     changed_paths, flatten_root, tree_objects, ChangeKind, FileMap, PathChange,
 };
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::error::{Fail, Result};
 
@@ -294,10 +294,10 @@ pub fn init_at(path: &Path) -> Result<Repo> {
     }
     if marker.is_dir() {
         info!(path = %path.display(), "repository already initialised");
-        println!("already a speedrun repository: {}", path.display());
+        out!("already a speedrun repository: {}", path.display());
     } else {
         init_common(&marker)?;
-        println!("initialised speedrun repository in {}", path.display());
+        out!("initialised speedrun repository in {}", path.display());
     }
     Ok(Repo {
         root: path.to_path_buf(),
@@ -1424,7 +1424,31 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
         });
     }
 
-    if head_tree == Some(tree) {
+    // A stopped merge: wait while any marker is left, then record it
+    // with both parents, even when the resolution equals our tree.
+    let pending = match head {
+        Some(_) => pending_merge(repo, &repo.workspace)?,
+        None => None,
+    };
+    if let Some(p) = &pending {
+        let unresolved = unresolved_paths(repo, p);
+        if !unresolved.is_empty() {
+            warn!(
+                files = %unresolved.join(", "),
+                "merge from {} waits: conflict markers left", p.label
+            );
+            return Ok(Snapshot {
+                head,
+                created: false,
+                tree: head_tree.unwrap_or(tree),
+                files,
+                parent_tree,
+                stats,
+            });
+        }
+    }
+
+    if head_tree == Some(tree) && pending.is_none() {
         return Ok(Snapshot {
             head,
             created: false,
@@ -1452,8 +1476,13 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
         store.put_known(*id, obj)?;
     }
 
-    let parents: Vec<ObjectId> = head.into_iter().collect();
-    let message = if parents.is_empty() {
+    let mut parents: Vec<ObjectId> = head.into_iter().collect();
+    if let Some(p) = &pending {
+        parents.push(p.other);
+    }
+    let message = if let Some(p) = &pending {
+        format!("speedrun: merge {}", p.label)
+    } else if parents.is_empty() {
         format!(
             "speedrun: initial snapshot of workspace '{}'",
             repo.workspace
@@ -1474,6 +1503,9 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
+    if pending.is_some() {
+        clear_pending_merge(repo)?;
+    }
     info!(workspace = %repo.workspace, snapshot = %id.short(), "auto-snapshot");
     Ok(Snapshot {
         head: Some(id),
@@ -1798,6 +1830,78 @@ pub fn checkout_tree_ex(
 
 // ── Merge a snapshot head into the current workspace ──────────────
 
+/// A merge that stopped on conflicts: the other side's snapshot,
+/// how to name it, and the files left with conflict markers. Kept in
+/// the workspace's meta dir as `merging` until the next snapshot
+/// records the merge or `merge --abort` drops it.
+pub struct PendingMerge {
+    pub other: ObjectId,
+    pub label: String,
+    pub paths: Vec<String>,
+}
+
+fn pending_path(repo: &Repo, workspace: &str) -> PathBuf {
+    repo.meta_dir(workspace).join("merging")
+}
+
+/// The workspace's stopped merge, if any. Format: the other
+/// snapshot's hex id, the label, then one marked path per line.
+pub fn pending_merge(repo: &Repo, workspace: &str) -> Result<Option<PendingMerge>> {
+    let text = match fs::read_to_string(pending_path(repo, workspace)) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let mut lines = text.lines();
+    let other = ObjectId::from_hex(lines.next().unwrap_or("").trim()).map_err(Fail::from)?;
+    let label = lines.next().unwrap_or("").to_string();
+    let paths = lines
+        .filter(|l| !l.is_empty())
+        .map(str::to_string)
+        .collect();
+    Ok(Some(PendingMerge {
+        other,
+        label,
+        paths,
+    }))
+}
+
+fn save_pending_merge(repo: &Repo, pending: &PendingMerge) -> Result<()> {
+    let mut text = format!("{}\n{}\n", pending.other.to_hex(), pending.label);
+    for path in &pending.paths {
+        text.push_str(path);
+        text.push('\n');
+    }
+    let path = pending_path(repo, &repo.workspace);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, &path)?;
+    Ok(())
+}
+
+pub fn clear_pending_merge(repo: &Repo) -> Result<()> {
+    match fs::remove_file(pending_path(repo, &repo.workspace)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// The pending merge's files that still hold a conflict marker.
+pub fn unresolved_paths(repo: &Repo, pending: &PendingMerge) -> Vec<String> {
+    pending
+        .paths
+        .iter()
+        .filter(|path| {
+            fs::read(repo.root.join(path.as_str())).is_ok_and(|bytes| has_conflict_markers(&bytes))
+        })
+        .cloned()
+        .collect()
+}
+
 pub enum MergeKind {
     AlreadyUpToDate,
     FastForward,
@@ -1812,6 +1916,16 @@ pub fn merge_into(
     label: &str,
     jobs: usize,
 ) -> Result<MergeKind> {
+    if let Some(pending) = pending_merge(repo, &repo.workspace)? {
+        return Err(Fail::new(
+            "speedrun::merge-pending",
+            format!("the merge from {} is not finished", pending.label),
+        )
+        .help(format!(
+            "remove the conflict markers from {}, or run `speedrun merge --abort`",
+            pending.paths.join(", ")
+        )));
+    }
     let Some(current) = snap.head else {
         // No local history yet: adopt the other head wholesale.
         let tree = tree_of_commit(store, other)?;
@@ -1845,18 +1959,74 @@ pub fn merge_into(
     let other_tree = tree_of_commit(store, other)?;
     let outcome = merge_trees(store, base_tree, snap.tree, other_tree)?;
     if !outcome.conflicts.is_empty() {
+        // Leave the worktree as the merge result: everything that
+        // merged, our side of every conflict, and conflict markers in
+        // each text file both sides changed. The next snapshot after
+        // the markers are gone records the merge with both parents.
+        checkout_tree(repo, store, outcome.tree, Some(&snap.files), jobs)?;
+        let base_files = match base_tree {
+            Some(t) => flatten_root(store, &t)?,
+            None => FileMap::new(),
+        };
+        let ours_files = flatten_root(store, &snap.tree)?;
+        let theirs_files = flatten_root(store, &other_tree)?;
+        let regular = |m: u32| m == MODE_FILE || m == MODE_EXEC;
+        let mut marked: Vec<String> = Vec::new();
+        for conflict in &outcome.conflicts {
+            let path = &conflict.path;
+            let (Some(b), Some(o), Some(t)) = (
+                base_files.get(path),
+                ours_files.get(path),
+                theirs_files.get(path),
+            ) else {
+                continue;
+            };
+            if !(regular(b.0) && regular(o.0) && regular(t.0)) {
+                continue;
+            }
+            let (bb, ob, tb) = (
+                blob_bytes(store, &b.1)?,
+                blob_bytes(store, &o.1)?,
+                blob_bytes(store, &t.1)?,
+            );
+            let ours_label = format!("workspace '{}'", repo.workspace);
+            if let Some(text) = merge_text_with_markers(&bb, &ob, &tb, &ours_label, label) {
+                fs::write(repo.root.join(path), text)?;
+                marked.push(path.clone());
+            }
+        }
+        save_pending_merge(
+            repo,
+            &PendingMerge {
+                other,
+                label: label.to_string(),
+                paths: marked.clone(),
+            },
+        )?;
         let detail = outcome
             .conflicts
             .iter()
-            .map(|c| format!("  {} — {}", c.path, c.reason))
+            .map(|c| format!("  {}", c.reason))
             .collect::<Vec<_>>()
             .join("\n");
+        let next = if marked.is_empty() {
+            "our side is kept in each; edit as needed, then run any speedrun command to record the merge"
+                .to_string()
+        } else {
+            format!(
+                "conflict markers are written into {}; edit them away, then run any speedrun command to record the merge (or `speedrun merge --abort`)",
+                marked.join(", ")
+            )
+        };
         return Err(Fail::new(
             "speedrun::merge-conflict",
-            format!("merge from {label} has {} conflict(s)", outcome.conflicts.len()),
+            format!(
+                "merge from {label} has {} conflict(s)",
+                outcome.conflicts.len()
+            ),
         )
         .help(format!(
-            "the same content changed incompatibly on both sides:\n{detail}\nresolve by editing, then run any speedrun command to auto-snapshot"
+            "the same content changed incompatibly on both sides:\n{detail}\n{next}"
         )));
     }
     let commit = Commit {

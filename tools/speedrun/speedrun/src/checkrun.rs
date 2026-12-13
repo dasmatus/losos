@@ -618,13 +618,13 @@ pub fn run_check(
     };
 
     if changed.is_empty() {
-        println!("no relevant checks for 0 changed file(s)");
+        out!("no relevant checks for 0 changed file(s)");
         return Ok(());
     }
     let signals = gather_signals(repo, &snap.files);
     let planned = detect(&signals, &changed);
     if planned.is_empty() {
-        println!("no relevant checks for {} changed file(s)", changed.len());
+        out!("no relevant checks for {} changed file(s)", changed.len());
         return Ok(());
     }
     for j in &planned {
@@ -804,22 +804,22 @@ pub fn run_check(
     for r in &results {
         let job = &planned[r.index];
         match &r.outcome {
-            Outcome::Passed(_) => println!("✓ {} ({} ms)", job.id, r.millis),
+            Outcome::Passed(_) => out!("✓ {} ({} ms)", job.id, r.millis),
             Outcome::Cached => {
-                println!("↷ {} (cached)", job.id);
+                out!("↷ {} (cached)", job.id);
                 if let Ok(text) = fs::read_to_string(outputs_dir.join(format!("{}.log", r.key))) {
                     let text = text.trim_end();
                     if !text.is_empty() {
-                        println!("{text}");
+                        out!("{text}");
                     }
                 }
             }
             Outcome::Skipped(why) => {
-                println!("- {} skipped: {why}", job.id);
+                out!("- {} skipped: {why}", job.id);
                 tracing::warn!(check = %job.id, "{why}");
             }
             Outcome::Failed(detail) => {
-                println!("✗ {} ({} ms)", job.id, r.millis);
+                out!("✗ {} ({} ms)", job.id, r.millis);
                 failed.push(format!("{}:\n{detail}", job.id));
             }
         }
