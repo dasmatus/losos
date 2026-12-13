@@ -354,9 +354,9 @@ pkgs.testers.nixosTest {
         # modules/setup.nix merges into the same attribute path rather than
         # declaring a vhost of its own; this is the assertion that the merge did
         # not displace what was already there.
-        got = code("http://127.0.0.1/git/")
+        got = code("http://127.0.0.1/repos/")
         assert got == "200", f"/repos/ went missing: {got}"
-        assert "stub-git" in appliance.succeed("curl -s http://127.0.0.1/git/")
+        assert "stub-git" in appliance.succeed("curl -s http://127.0.0.1/repos/")
 
     with subtest("republishing changes nothing"):
         # The unit runs on every boot. It must be a function of the certificate

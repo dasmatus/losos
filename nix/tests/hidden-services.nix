@@ -547,7 +547,7 @@ pkgs.testers.runNixOSTest (
           )
           m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+);.*domain=" + re.escape(ONION), head)
           assert m, head
-          code, page = fetch(TOR, f"https://{ONION}/git/", f"-H 'Cookie: {m.group(1)}'")
+          code, page = fetch(TOR, f"https://{ONION}/repos/", f"-H 'Cookie: {m.group(1)}'")
           assert code == 200 and "LosOS Repos" in page, (code, page[:400])
 
       with subtest("the box over I2P"):

@@ -399,7 +399,7 @@ pkgs.testers.nixosTest {
         # Through the tunnel: LosOS Login, on the public name.
         code, where = tunnel("/repos/", public)
         assert code == 302, (code, where)
-        assert where == f"https://{public}/auth/?rd=https://{public}/git/", where
+        assert where == f"https://{public}/auth/?rd=https://{public}/repos/", where
         # The portal answers there over the browser's https, with no loop;
         # plain http through the tunnel goes to https, and a LAN client
         # cannot claim https it does not have.
