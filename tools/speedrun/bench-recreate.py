@@ -85,10 +85,12 @@ def wipe(path: Path):
 
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
+    # Built fresh each run: a fixture left by a failed push (or from
+    # another BENCH_SRC) would be empty or stale.
     single_bare = WORK / "single.git"
-    if not (single_bare / "HEAD").exists():
-        run(["git", "init", "-q", "--bare", str(single_bare)])
-        run(["git", "-C", SRC, "push", "-q", str(single_bare), "main:main"])
+    wipe(single_bare)
+    run(["git", "init", "-q", "--bare", "--initial-branch=main", str(single_bare)])
+    run(["git", "-C", SRC, "push", "-q", str(single_bare), "main:main"])
 
     keys = ["git_full_ms", "sr_full_ms", "git_single_ms", "sr_single_ms"]
     collected = {k: [] for k in keys}
