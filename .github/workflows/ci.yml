@@ -1564,9 +1564,14 @@ jobs:
         include:
           - os: linux
             runner: ubuntu-latest
-          # Intel, so QEMU translates x86 on x86.
+          # Apple silicon, not macos-15-intel: Homebrew ended Intel x86_64
+          # support in September 2026 and ships no bottles for it, so
+          # `brew install qemu` there builds QEMU and 20 dependencies from
+          # source for an hour and dies in python@3.15's link step (the run
+          # of 2026-12-13 14:11). On arm64 every formula is a bottle, and
+          # QEMU translates the x86 box under TCG as it did before.
           - os: macos
-            runner: macos-15-intel
+            runner: macos-15
           - os: windows
             runner: windows-latest
     steps:

@@ -20,7 +20,7 @@ without saying so.
   DNS query for `github.com`. On timeout, the job uploads a screenshot.
 - discovery: a netboot test box (`nix/tests/discovery/box.nix`, LosOS Cloud
   and the Windows share) built once, then booted in QEMU on an Ubuntu, a
-  macOS (Intel) and a Windows Server runner, on a tap, vmnet-host and a TAP
+  macOS (Apple silicon) and a Windows Server runner, on a tap, vmnet-host and a TAP
   adapter. `nix/tests/discovery/check.py` claims it and asks each system
   with its own tools whether it lists the box once (Avahi, Bonjour, File
   Explorer's Network view), mounts the owner's SMB share and LosOS Cloud's
