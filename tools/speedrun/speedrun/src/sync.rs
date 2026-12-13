@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use speedrun_core::hash::ObjectId;
 use speedrun_core::store::Store;
-use speedrun_core::sync::{is_ancestor, plan_transfer};
+use speedrun_core::sync::{is_ancestor, plan_delta, plan_transfer};
 use tracing::info;
 
 use crate::error::{Fail, Result};
@@ -36,7 +36,7 @@ fn copy_plan(
     dst: &FsStore,
     plan: &[ObjectId],
     jobs: usize,
-    dst_present: &Arc<HashSet<ObjectId>>,
+    dst_present: Option<&Arc<HashSet<ObjectId>>>,
 ) -> Result<u64> {
     if plan.is_empty() {
         return Ok(0);
@@ -57,7 +57,12 @@ fn copy_plan(
                 // Destination seeded from the caller's scan, shared:
                 // a per-worker lazy scan would re-read the whole
                 // remote objects dir once per thread.
-                let mut mine_dst = FsStore::with_shared_present(&dst_common, dst_present.clone());
+                // Without a known set the destination checks each object
+                // by its path as it arrives.
+                let mut mine_dst = match dst_present {
+                    Some(p) => FsStore::with_shared_present(&dst_common, p.clone()),
+                    None => FsStore::new(&dst_common),
+                };
                 loop {
                     if failed.load(Ordering::SeqCst) {
                         break;
@@ -106,7 +111,8 @@ pub fn push(repo: &Repo, store: &mut FsStore, jobs: usize, remote_path: &Path) -
             remote_path.to_path_buf()
         }
     };
-    if let Some(remote_head) = ref_in(&common, &repo.workspace) {
+    let remote_head = ref_in(&common, &repo.workspace);
+    if let Some(remote_head) = remote_head {
         if remote_head != head {
             let known = store.has(&remote_head).unwrap_or(false);
             let ff = known && is_ancestor(store, remote_head, head).unwrap_or(false);
@@ -123,11 +129,26 @@ pub fn push(repo: &Repo, store: &mut FsStore, jobs: usize, remote_path: &Path) -
         }
     }
     let remote = FsStore::new(&common);
-    let have = remote.scan_objects()?;
-    let plan = plan_transfer(store, head, &have)?;
+    // The remote holds everything its head reaches (a ref moves only
+    // after its objects landed), so a fast-forward sends the tree delta
+    // and checks each object on arrival, with no scan of the remote and
+    // no walk of the whole history. Anything else plans against a scan.
+    let delta = match remote_head {
+        Some(base) if base == head => Some(Vec::new()),
+        Some(base) => plan_delta(store, head, base, 4096)?,
+        None => None,
+    };
+    let (plan, dst_present) = match delta {
+        Some(plan) => (plan, None),
+        None => {
+            let have = remote.scan_objects()?;
+            let plan = plan_transfer(store, head, &have)?;
+            let present: Arc<HashSet<ObjectId>> = Arc::new(have.iter().copied().collect());
+            (plan, Some(present))
+        }
+    };
     let count = plan.len();
-    let dst_present: Arc<HashSet<ObjectId>> = Arc::new(have.iter().copied().collect());
-    let bytes = copy_plan(store, &remote, &plan, jobs, &dst_present)?;
+    let bytes = copy_plan(store, &remote, &plan, jobs, dst_present.as_ref())?;
     set_ref_in(&common, &repo.workspace, head)?;
     info!(workspace = %repo.workspace, objects = count, bytes, "push");
     out!(
@@ -156,11 +177,24 @@ pub fn pull(repo: &Repo, store: &mut FsStore, jobs: usize, remote_path: &Path) -
         ));
     };
     let mut remote = FsStore::new(&common);
-    let have = store.scan_objects()?;
-    let plan = plan_transfer(&mut remote, remote_head, &have)?;
+    // The mirror of push: when the remote moved on from our head, fetch
+    // the tree delta instead of scanning our store and walking theirs.
+    let delta = match snap.head {
+        Some(base) if base == remote_head => Some(Vec::new()),
+        Some(base) => plan_delta(&mut remote, remote_head, base, 4096)?,
+        None => None,
+    };
+    let (plan, dst_present) = match delta {
+        Some(plan) => (plan, None),
+        None => {
+            let have = store.scan_objects()?;
+            let plan = plan_transfer(&mut remote, remote_head, &have)?;
+            let present: Arc<HashSet<ObjectId>> = Arc::new(have.iter().copied().collect());
+            (plan, Some(present))
+        }
+    };
     let count = plan.len();
-    let dst_present: Arc<HashSet<ObjectId>> = Arc::new(have.iter().copied().collect());
-    let bytes = copy_plan(&remote, store, &plan, jobs, &dst_present)?;
+    let bytes = copy_plan(&remote, store, &plan, jobs, dst_present.as_ref())?;
     info!(workspace = %repo.workspace, objects = count, bytes, "fetch");
     out!("fetched {count} object(s), {bytes} byte(s)");
     match merge_into(repo, store, &snap, remote_head, "the remote", jobs)? {
@@ -220,7 +254,13 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
     let head_ids: Vec<ObjectId> = heads.iter().map(|(_, h)| *h).collect();
     let plan = speedrun_core::sync::plan_transfer_multi(&mut remote, &head_ids, &BTreeSet::new())?;
     let total_objects = plan.len();
-    let total_bytes = copy_plan(&remote, &local, &plan, jobs, &Arc::new(HashSet::new()))?;
+    let total_bytes = copy_plan(
+        &remote,
+        &local,
+        &plan,
+        jobs,
+        Some(&Arc::new(HashSet::new())),
+    )?;
     for (name, head) in &heads {
         set_ref_in(&dst.join(".speedrun"), name, *head)?;
     }

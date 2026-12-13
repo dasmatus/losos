@@ -24,12 +24,12 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use speedrun_core::chunk::chunk_data;
-use speedrun_core::glob::matches_ignore;
+use speedrun_core::glob::IgnoreSet;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::merge::{has_conflict_markers, merge_text_with_markers, merge_trees};
 use speedrun_core::object::{Commit, Object, MODE_EXEC, MODE_FILE, MODE_SYMLINK};
 use speedrun_core::store::{blob_bytes, blob_chunks, Store};
-use speedrun_core::sync::merge_base;
+use speedrun_core::sync::{is_ancestor, merge_base};
 use speedrun_core::tree::{
     changed_paths, flatten_root, tree_objects, ChangeKind, FileMap, PathChange,
 };
@@ -372,10 +372,21 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// A seeded present-set: an immutable snapshot `base` (shared when
 /// several worker stores copy into one destination) plus this
-/// instance's own insertions since seeding.
+/// instance's own insertions since seeding. `buckets` says which of
+/// the 256 fanout dirs are known: a store reads one fanout dir the
+/// first time an id in it is asked about, so a snapshot that writes a
+/// handful of objects reads a handful of dirs instead of listing the
+/// whole store (a 143k-object store took longer to list than git took
+/// for the whole commit).
 struct PresentSet {
     base: Option<Arc<HashSet<ObjectId>>>,
     own: HashSet<ObjectId>,
+    buckets: [bool; 256],
+    /// Lookups answered by a stat in each bucket not read yet: a
+    /// bucket is read once it has had a few, so a snapshot's handful
+    /// of objects costs a stat each and an import still lists each
+    /// fanout dir once.
+    stats: [u8; 256],
 }
 
 impl PresentSet {
@@ -383,6 +394,17 @@ impl PresentSet {
         PresentSet {
             base: None,
             own: set,
+            buckets: [true; 256],
+            stats: [0; 256],
+        }
+    }
+
+    fn lazy() -> PresentSet {
+        PresentSet {
+            base: None,
+            own: HashSet::new(),
+            buckets: [false; 256],
+            stats: [0; 256],
         }
     }
 
@@ -507,20 +529,36 @@ impl FsStore {
         store.present = Some(PresentSet {
             base: Some(present),
             own: HashSet::new(),
+            buckets: [true; 256],
+            stats: [0; 256],
         });
         store
     }
 
-    /// Seed the present-set by scanning the objects dir, once.
-    fn ensure_present(&mut self) {
-        if self.present.is_none() {
-            let scanned = self.scan_set();
-            self.present = Some(PresentSet::seeded(scanned));
+    /// Is `id` stored? From the present-set where its fanout dir was
+    /// read, else by a stat of its path, until that dir has answered
+    /// enough stats to be worth reading whole.
+    fn is_present(&mut self, id: &ObjectId) -> bool {
+        const STATS_BEFORE_SCAN: u8 = 16;
+        let bucket = id.0[0] as usize;
+        let p = self.present.get_or_insert_with(PresentSet::lazy);
+        if p.buckets[bucket] || p.own.contains(id) {
+            return p.contains(id);
         }
-    }
-
-    fn contains_present(&self, id: &ObjectId) -> bool {
-        self.present.as_ref().is_some_and(|p| p.contains(id))
+        if p.stats[bucket] < STATS_BEFORE_SCAN {
+            p.stats[bucket] += 1;
+            let there = self.path_for(id).exists();
+            if there {
+                self.insert_present(*id);
+            }
+            return there;
+        }
+        let mut found = HashSet::new();
+        scan_bucket(&self.objects_dir, bucket as u8, &mut found);
+        let p = self.present.get_or_insert_with(PresentSet::lazy);
+        p.own.extend(found);
+        p.buckets[bucket] = true;
+        p.contains(id)
     }
 
     fn insert_present(&mut self, id: ObjectId) {
@@ -641,8 +679,7 @@ impl FsStore {
     /// workers and tree plans know theirs; re-hashing it here was
     /// pure waste). Chunks never materialize an encoded copy.
     pub fn put_known(&mut self, id: ObjectId, object: &Object) -> speedrun_core::Result<ObjectId> {
-        self.ensure_present();
-        if self.contains_present(&id) {
+        if self.is_present(&id) {
             return Ok(id);
         }
         match object {
@@ -674,7 +711,7 @@ impl FsStore {
 
     /// Copy one object file verbatim to `dst` (sync transfers): no
     /// decode, no encode, one hash to verify while reading. Returns
-    /// the byte count. `dst` gains the object only via tmp+rename.
+    /// the bytes sent, 0 when `dst` already had the object. `dst` gains the object only via tmp+rename.
     pub fn copy_raw_to(&mut self, id: &ObjectId, dst: &mut FsStore) -> speedrun_core::Result<u64> {
         let src_path = self.path_for(id);
         let bytes = fs::read(&src_path).map_err(|e| speedrun_core::Error::Io(e.to_string()))?;
@@ -689,11 +726,12 @@ impl FsStore {
         // force a scan here; copy workers share a seeded base via
         // with_shared_present instead).
         let known_present = match &dst.present {
-            Some(p) => p.contains(id),
-            None => dst.path_for(id).exists(),
+            Some(p) if p.buckets[id.0[0] as usize] => p.contains(id),
+            _ => dst.path_for(id).exists(),
         };
         if known_present {
-            return Ok(len);
+            // Nothing crosses: the destination had it.
+            return Ok(0);
         }
         use std::os::unix::ffi::OsStrExt;
         let hex = hex_buf(id);
@@ -711,35 +749,38 @@ impl FsStore {
     /// The scan behind `scan_objects`, collecting straight into the
     /// set the present-cache seeds from (no BTree round trip).
     fn scan_set(&self) -> HashSet<ObjectId> {
-        use std::os::unix::ffi::OsStrExt;
         let mut out = HashSet::new();
-        let Ok(rd) = fs::read_dir(&self.objects_dir) else {
-            return out;
-        };
-        for sub in rd.flatten() {
-            let dir_b = sub.file_name().as_os_str().as_bytes().to_vec();
-            if dir_b.len() != 2 {
-                continue;
-            }
-            let Ok(rd2) = fs::read_dir(sub.path()) else {
-                continue;
-            };
-            for f in rd2.flatten() {
-                if !f.file_type().is_ok_and(|t| t.is_file()) {
-                    continue;
-                }
-                let name_b = f.file_name().as_os_str().as_bytes().to_vec();
-                if name_b.len() != 62 {
-                    continue;
-                }
-                if let Ok(id) = ObjectId::from_hex_parts(&dir_b, &name_b) {
-                    out.insert(id);
-                }
-            }
+        for bucket in 0..=255u8 {
+            scan_bucket(&self.objects_dir, bucket, &mut out);
         }
         out
     }
 }
+
+/// The ids stored in one fanout dir of `objects_dir`.
+fn scan_bucket(objects_dir: &Path, bucket: u8, out: &mut HashSet<ObjectId>) {
+    use std::os::unix::ffi::OsStrExt;
+    let dir_b = [
+        HEX_DIGITS[(bucket >> 4) as usize],
+        HEX_DIGITS[(bucket & 0xf) as usize],
+    ];
+    let Ok(rd) = fs::read_dir(objects_dir.join(std::ffi::OsStr::from_bytes(&dir_b))) else {
+        return;
+    };
+    for f in rd.flatten() {
+        let name = f.file_name();
+        let name_b = name.as_os_str().as_bytes();
+        // Object names are 62 hex digits; tmp files start with a dot.
+        if name_b.len() != 62 || !f.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        if let Ok(id) = ObjectId::from_hex_parts(&dir_b, name_b) {
+            out.insert(id);
+        }
+    }
+}
+
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 impl Store for FsStore {
     fn get(&mut self, id: &ObjectId) -> speedrun_core::Result<Option<Object>> {
@@ -785,8 +826,7 @@ impl Store for FsStore {
     }
 
     fn has(&mut self, id: &ObjectId) -> speedrun_core::Result<bool> {
-        self.ensure_present();
-        Ok(self.contains_present(id))
+        Ok(self.is_present(id))
     }
 
     fn put_known(&mut self, id: ObjectId, object: &Object) -> speedrun_core::Result<ObjectId> {
@@ -801,8 +841,7 @@ impl Store for FsStore {
     /// an allocation per chunk on the import path).
     fn put_chunk(&mut self, bytes: &[u8]) -> speedrun_core::Result<ObjectId> {
         let id = speedrun_core::chunk::chunk_id(bytes);
-        self.ensure_present();
-        if self.contains_present(&id) {
+        if self.is_present(&id) {
             return Ok(id);
         }
         self.publish_parts(&id, &[b"C", bytes])
@@ -814,16 +853,14 @@ impl Store for FsStore {
         // small: encode once, hash the buffer, same publish path.
         if let Object::Chunk(bytes) = object {
             let id = object.id();
-            self.ensure_present();
-            if self.contains_present(&id) {
+            if self.is_present(&id) {
                 return Ok(id);
             }
             return self.publish_parts(&id, &[b"C", bytes]);
         }
         let bytes = object.encode();
         let id = ObjectId::from_bytes(&bytes);
-        self.ensure_present();
-        if self.contains_present(&id) {
+        if self.is_present(&id) {
             return Ok(id);
         }
         self.publish_parts(&id, &[&bytes])
@@ -844,6 +881,11 @@ pub(crate) struct StatEntry {
 pub(crate) struct WalkEntry {
     rel: String,
     abs: PathBuf,
+    /// size, mtime, mode and is-link from the walk's own lstat, taken
+    /// relative to the open directory: a stat by the full path
+    /// resolved every component again, and that lookup was most of
+    /// the kernel time of a no-op status.
+    stat: Option<(u64, i128, u32, bool)>,
 }
 
 const SKIP_DIRS_ANYWHERE: [&str; 4] = [".git", "node_modules", "__pycache__", ".direnv"];
@@ -862,194 +904,181 @@ fn load_ignore_patterns(root: &Path) -> Vec<String> {
     out
 }
 
-/// One directory level: files found here, and subdirectories to
-/// descend (in encounter order). Shared by the sequential recursion
-/// and the parallel frontier walk so ignore semantics cannot drift.
-type LevelScan = (Vec<WalkEntry>, Vec<(String, PathBuf)>, Vec<String>);
-
-struct WalkCtx<'a> {
-    patterns: &'a [String],
-    track_gitlinks: bool,
-    tracked_files: &'a BTreeSet<String>,
-    tracked_dirs: &'a BTreeSet<String>,
+/// A path the ignore patterns or the always-skipped names dropped. It
+/// is set aside rather than lost, because a path the head tracks stays
+/// in (git semantics), and which paths the head tracks is known only
+/// after the stat cache is read, which happens beside the walk.
+struct Held {
+    rel: String,
+    abs: PathBuf,
+    dir: bool,
+    stat: Option<(u64, i128, u32, bool)>,
 }
 
-fn collect_level(dir: &Path, prefix: &str, ctx: &WalkCtx) -> Result<LevelScan> {
-    let patterns = ctx.patterns;
-    let track_gitlinks = ctx.track_gitlinks;
-    let tracked_files = ctx.tracked_files;
-    let tracked_dirs = ctx.tracked_dirs;
-    let mut files = Vec::new();
+/// What a walk found: files, gitlink dirs, and the held-back paths.
+#[derive(Default)]
+struct Walked {
+    files: Vec<WalkEntry>,
+    gitlinks: Vec<String>,
+    held: Vec<Held>,
+}
+
+struct WalkCtx<'a> {
+    patterns: &'a IgnoreSet,
+    track_gitlinks: bool,
+}
+
+/// One directory: its files and held paths go into `out`, and the
+/// subdirectories to descend come back.
+fn collect_level(
+    dir: &Path,
+    prefix: &str,
+    ctx: &WalkCtx,
+    out: &mut Walked,
+) -> Result<Vec<(String, PathBuf)>> {
     let mut subdirs: Vec<(String, PathBuf)> = Vec::new();
-    let mut gitlink_dirs: Vec<String> = Vec::new();
     for entry in fs::read_dir(dir)?.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let rel = if prefix.is_empty() {
-            name.clone()
-        } else {
-            format!("{prefix}/{name}")
-        };
+        let file_name = entry.file_name();
+        let name = file_name.to_string_lossy();
         if prefix.is_empty() && (name == ".speedrun" || name == ".workspaces") {
             continue;
         }
-        if prefix.is_empty() && name == "result" {
+        let ft = entry.file_type()?;
+        let skipped_dir = ft.is_dir() && SKIP_DIRS_ANYWHERE.iter().any(|n| *n == name);
+        if prefix.is_empty() && name == "result" && ft.is_symlink() {
             // The nix build result symlink at a repo root: a build
             // artefact, never source. A regular file or dir named
             // result is kept. file_type comes from getdents, free.
-            if entry.file_type().is_ok_and(|f| f.is_symlink()) {
-                continue;
-            }
-        }
-        // Ignore patterns apply to untracked paths only (git
-        // semantics): a file the head tree already tracks stays
-        // tracked even when a pattern matches it, and a directory
-        // holding tracked files is never pruned.
-        if patterns.iter().any(|p| matches_ignore(p, &rel))
-            && !tracked_files.contains(&rel)
-            && !tracked_dirs.contains(&rel)
-        {
             continue;
         }
-        let ft = entry.file_type()?;
-        if ft.is_dir() {
-            if SKIP_DIRS_ANYWHERE.contains(&name.as_str()) && !tracked_dirs.contains(&rel) {
-                continue;
+        let rel = if prefix.is_empty() {
+            name.into_owned()
+        } else {
+            let mut rel = String::with_capacity(prefix.len() + 1 + name.len());
+            rel.push_str(prefix);
+            rel.push('/');
+            rel.push_str(&name);
+            rel
+        };
+        let link = ft.is_symlink();
+        let stat_now = || {
+            entry
+                .metadata()
+                .ok()
+                .and_then(|md| stat_of(&md, link).ok())
+                .map(|(size, mtime, mode)| (size, mtime, mode, link))
+        };
+        if skipped_dir || ctx.patterns.matches(&rel) {
+            if ft.is_dir() || ft.is_file() || link {
+                let stat = if ft.is_dir() { None } else { stat_now() };
+                out.held.push(Held {
+                    rel,
+                    abs: entry.path(),
+                    dir: ft.is_dir(),
+                    stat,
+                });
             }
-            if track_gitlinks && entry.path().join(".git").exists() {
+            continue;
+        }
+        if ft.is_dir() {
+            if ctx.track_gitlinks && entry.path().join(".git").exists() {
                 // A nested repository (a submodule checkout): its
                 // files are not ours to flatten into this tree.
                 // Record the path; ensure_snapshot reattaches the
                 // head tree's gitlink entry for it.
-                gitlink_dirs.push(rel);
+                out.gitlinks.push(rel);
                 continue;
             }
             subdirs.push((rel, entry.path()));
-        } else if ft.is_file() || ft.is_symlink() {
-            files.push(WalkEntry {
+        } else if ft.is_file() || link {
+            out.files.push(WalkEntry {
                 rel,
                 abs: entry.path(),
+                stat: stat_now(),
             });
         }
     }
-    Ok((files, subdirs, gitlink_dirs))
+    Ok(subdirs)
 }
 
-fn collect_rec(
-    dir: &Path,
-    prefix: &str,
-    ctx: &WalkCtx,
-    out: &mut Vec<WalkEntry>,
-    gitlink_dirs: &mut Vec<String>,
-) -> Result<()> {
-    let (files, subdirs, links) = collect_level(dir, prefix, ctx)?;
-    out.extend(files);
-    gitlink_dirs.extend(links);
-    for (rel, abs) in subdirs {
-        collect_rec(&abs, &rel, ctx, out, gitlink_dirs)?;
-    }
-    Ok(())
-}
-
-fn collect_walk(
-    root: &Path,
-    patterns: &[String],
-    workers: usize,
-    tracked_files: &BTreeSet<String>,
-    tracked_dirs: &BTreeSet<String>,
-) -> Result<(Vec<WalkEntry>, Vec<String>)> {
-    // Gitlink tracking only where submodules are declared: the
-    // .git-probe per directory and the head-tree reattach in
-    // ensure_snapshot cost nothing on the 99% path.
-    let track = root.join(".gitmodules").exists();
-    let ctx = WalkCtx {
-        patterns,
-        track_gitlinks: track,
-        tracked_files,
-        tracked_dirs,
-    };
-    if workers <= 1 {
-        let mut out = Vec::new();
-        let mut links = Vec::new();
-        collect_rec(root, "", &ctx, &mut out, &mut links)?;
-        out.sort_by(|a, b| a.rel.cmp(&b.rel));
-        return Ok((out, links));
-    }
-    // Frontier expansion in this thread until there are at least
-    // `workers` whole-subtree tasks, then scoped workers walk each
-    // subtree with the same collect_rec. Coarse tasks (subtrees,
-    // not directories) keep synchronisation off the hot path;
-    // measured ~2.6x on the walk phase at 16 workers.
-    let (mut files, subs, mut links) = collect_level(root, "", &ctx)?;
-    let mut queue: std::collections::VecDeque<(String, PathBuf)> = subs.into_iter().collect();
-    let mut tasks: Vec<(String, PathBuf)> = Vec::new();
-    while let Some(task) = queue.pop_front() {
-        if tasks.len() + queue.len() + 1 >= workers {
-            tasks.push(task);
-            tasks.extend(queue);
-            break;
+/// Walk the tree under `start` (`prefix` is its path in the tree)
+/// with `workers` threads sharing one stack of directories, so a big
+/// subtree is split among them instead of landing on one thread.
+/// Results are in no particular order.
+fn walk_tree(start: &Path, prefix: &str, ctx: &WalkCtx, workers: usize) -> Result<Walked> {
+    let mut out = Walked::default();
+    let first = collect_level(start, prefix, ctx, &mut out)?;
+    if workers <= 1 || first.is_empty() {
+        let mut stack = first;
+        while let Some((rel, abs)) = stack.pop() {
+            stack.extend(collect_level(&abs, &rel, ctx, &mut out)?);
         }
-        let (f, ss, ls) = collect_level(&task.1, &task.0, &ctx)?;
-        files.extend(f);
-        links.extend(ls);
-        queue.extend(ss);
+        return Ok(out);
     }
-    if tasks.is_empty() {
-        files.sort_by(|a, b| a.rel.cmp(&b.rel));
-        return Ok((files, links));
-    }
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::Mutex;
-    let next = AtomicUsize::new(0);
-    let failed = AtomicBool::new(false);
-    let err: Mutex<Option<String>> = Mutex::new(None);
-    let merged: Mutex<Vec<WalkEntry>> = Mutex::new(files);
-    let merged_links: Mutex<Vec<String>> = Mutex::new(links);
-    std::thread::scope(|s| {
-        for _ in 0..workers.min(tasks.len()) {
-            s.spawn(|| {
-                let mut local: Vec<WalkEntry> = Vec::new();
-                let mut local_links: Vec<String> = Vec::new();
-                loop {
-                    if failed.load(Ordering::SeqCst) {
-                        break;
-                    }
-                    let i = next.fetch_add(1, Ordering::SeqCst);
-                    if i >= tasks.len() {
-                        break;
-                    }
-                    let (rel, abs) = &tasks[i];
-                    local.clear();
-                    local_links.clear();
-                    match collect_rec(abs, rel, &ctx, &mut local, &mut local_links) {
-                        Ok(()) => {
-                            if let Ok(mut m) = merged.lock() {
-                                m.append(&mut local);
-                            }
-                            if let Ok(mut m) = merged_links.lock() {
-                                m.append(&mut local_links);
-                            }
-                        }
-                        Err(e) => {
-                            if let Ok(mut slot) = err.lock() {
-                                if slot.is_none() {
-                                    *slot = Some(e.to_string());
+    use std::sync::{Condvar, Mutex};
+    // The stack of directories left and how many workers hold one.
+    let queue: Mutex<(Vec<(String, PathBuf)>, usize)> = Mutex::new((first, 0));
+    let ready = Condvar::new();
+    let failure: Mutex<Option<String>> = Mutex::new(None);
+    let parts: Vec<Walked> = std::thread::scope(|s| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut mine = Walked::default();
+                    loop {
+                        let next = {
+                            let Ok(mut q) = queue.lock() else { break };
+                            loop {
+                                if let Some(d) = q.0.pop() {
+                                    q.1 += 1;
+                                    break Some(d);
                                 }
+                                if q.1 == 0 {
+                                    break None;
+                                }
+                                q = match ready.wait(q) {
+                                    Ok(q) => q,
+                                    Err(_) => return mine,
+                                };
                             }
-                            failed.store(true, Ordering::SeqCst);
+                        };
+                        let Some((rel, abs)) = next else {
+                            ready.notify_all();
                             break;
+                        };
+                        let found = collect_level(&abs, &rel, ctx, &mut mine);
+                        let Ok(mut q) = queue.lock() else { break };
+                        q.1 -= 1;
+                        let failed = failure.lock().map(|f| f.is_some()).unwrap_or(true);
+                        match found {
+                            Ok(subdirs) if !failed => q.0.extend(subdirs),
+                            Ok(_) => {}
+                            Err(e) => {
+                                if let Ok(mut f) = failure.lock() {
+                                    f.get_or_insert_with(|| e.to_string());
+                                }
+                                // Drain so every worker stops.
+                                q.0.clear();
+                            }
                         }
+                        drop(q);
+                        ready.notify_all();
                     }
-                }
-            });
-        }
+                    mine
+                })
+            })
+            .collect();
+        handles.into_iter().filter_map(|h| h.join().ok()).collect()
     });
-    if let Some(msg) = err.lock().ok().and_then(|g| g.clone()) {
+    if let Some(msg) = failure.into_inner().ok().flatten() {
         return Err(Fail::new("speedrun::scan", msg));
     }
-    let mut out = merged.into_inner().unwrap_or_else(|e| e.into_inner());
-    out.sort_by(|a, b| a.rel.cmp(&b.rel));
-    let links = merged_links.into_inner().unwrap_or_else(|e| e.into_inner());
-    Ok((out, links))
+    for part in parts {
+        out.files.extend(part.files);
+        out.gitlinks.extend(part.gitlinks);
+        out.held.extend(part.held);
+    }
+    Ok(out)
 }
 
 pub(crate) fn stat_of(md: &fs::Metadata, is_link: bool) -> Result<(u64, i128, u32)> {
@@ -1075,11 +1104,90 @@ pub(crate) fn stat_of(md: &fs::Metadata, is_link: bool) -> Result<(u64, i128, u3
     Ok((md.len(), mtime_ns, mode))
 }
 
-fn load_stat_cache(path: &Path) -> BTreeMap<String, StatEntry> {
-    let mut out = BTreeMap::new();
-    let Ok(text) = fs::read_to_string(path) else {
-        return out;
+/// The stat cache: per path, the stat and blob of the last scan, and
+/// the tree id of exactly that file set when a snapshot recorded it.
+/// The tree lets a scan where every file hit skip rebuilding and
+/// rehashing the whole tree, and its file set stands in for the head's
+/// (no tree reads) when it equals the head's tree.
+#[derive(Default)]
+struct StatCache {
+    tree: Option<ObjectId>,
+    /// When the file was written (ns since the epoch). An entry whose
+    /// mtime is this close to it is "racily clean" (git's term): the
+    /// file could have changed again within the same timestamp tick
+    /// after it was read, so its stat proves nothing and it is read
+    /// again.
+    written_ns: i128,
+    entries: BTreeMap<String, StatEntry>,
+}
+
+/// How close to the cache's writing an mtime makes an entry racy:
+/// file timestamps come from a coarse clock, and some filesystems
+/// keep whole or even two seconds.
+const RACY_NS: i128 = 2_000_000_000;
+
+/// The stat cache file: `SRSTAT1\n`, the time it was written as i128
+/// LE, a byte saying whether a tree id follows, the id, then per entry (sorted by path) the path's length
+/// as u32 LE, the path, size u64, mtime i128, mode u32 and the blob
+/// id. Binary, because parsing a text line per file was a third of a
+/// no-op status on a tree of a few thousand files.
+const STAT_MAGIC: &[u8] = b"SRSTAT1\n";
+
+fn load_stat_cache(path: &Path) -> StatCache {
+    let Ok(bytes) = fs::read(path) else {
+        return StatCache::default();
     };
+    match bytes.strip_prefix(STAT_MAGIC) {
+        Some(body) => parse_stat_cache(body).unwrap_or_default(),
+        // An older speedrun's text file: read once, rewritten binary.
+        None => parse_stat_text(&String::from_utf8_lossy(&bytes)),
+    }
+}
+
+fn parse_stat_cache(body: &[u8]) -> Option<StatCache> {
+    fn take<'a>(b: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
+        let (head, rest) = (b.get(..n)?, b.get(n..)?);
+        *b = rest;
+        Some(head)
+    }
+    fn id(b: &mut &[u8]) -> Option<ObjectId> {
+        Some(ObjectId(take(b, 32)?.try_into().ok()?))
+    }
+    let mut b = body;
+    let written_ns = i128::from_le_bytes(take(&mut b, 16)?.try_into().ok()?);
+    let tree = match take(&mut b, 1)?[0] {
+        0 => None,
+        _ => Some(id(&mut b)?),
+    };
+    let mut entries = Vec::new();
+    while !b.is_empty() {
+        let len = u32::from_le_bytes(take(&mut b, 4)?.try_into().ok()?) as usize;
+        let rel = String::from_utf8(take(&mut b, len)?.to_vec()).ok()?;
+        let size = u64::from_le_bytes(take(&mut b, 8)?.try_into().ok()?);
+        let mtime_ns = i128::from_le_bytes(take(&mut b, 16)?.try_into().ok()?);
+        let mode = u32::from_le_bytes(take(&mut b, 4)?.try_into().ok()?);
+        let blob = id(&mut b)?;
+        entries.push((
+            rel,
+            StatEntry {
+                size,
+                mtime_ns,
+                mode,
+                blob,
+            },
+        ));
+    }
+    // Written sorted, so this is a bulk build; a file that is not
+    // sorted still loads correctly, only slower.
+    Some(StatCache {
+        tree,
+        written_ns,
+        entries: entries.into_iter().collect(),
+    })
+}
+
+fn parse_stat_text(text: &str) -> StatCache {
+    let mut out = StatCache::default();
     for line in text.lines() {
         let f: Vec<&str> = line.split('\t').collect();
         if f.len() != 5 {
@@ -1093,7 +1201,7 @@ fn load_stat_cache(path: &Path) -> BTreeMap<String, StatEntry> {
         ) else {
             continue;
         };
-        out.insert(
+        out.entries.insert(
             f[0].to_string(),
             StatEntry {
                 size,
@@ -1106,25 +1214,39 @@ fn load_stat_cache(path: &Path) -> BTreeMap<String, StatEntry> {
     out
 }
 
-fn save_stat_cache(path: &Path, entries: &BTreeMap<String, StatEntry>) -> Result<()> {
+fn save_stat_cache(
+    path: &Path,
+    entries: &BTreeMap<String, StatEntry>,
+    tree: Option<ObjectId>,
+) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let mut text = String::new();
-    for (p, e) in entries {
-        if p.contains('\t') || p.contains('\n') {
-            continue;
+    let size: usize = entries.keys().map(|k| k.len() + 96).sum();
+    let mut out = Vec::with_capacity(STAT_MAGIC.len() + 33 + size);
+    out.extend_from_slice(STAT_MAGIC);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() as i128)
+        .unwrap_or(0);
+    out.extend_from_slice(&now.to_le_bytes());
+    match tree {
+        Some(t) => {
+            out.push(1);
+            out.extend_from_slice(&t.0);
         }
-        text.push_str(&format!(
-            "{p}\t{}\t{}\t{:o}\t{}\n",
-            e.size,
-            e.mtime_ns,
-            e.mode,
-            e.blob.to_hex()
-        ));
+        None => out.push(0),
+    }
+    for (p, e) in entries {
+        out.extend_from_slice(&(p.len() as u32).to_le_bytes());
+        out.extend_from_slice(p.as_bytes());
+        out.extend_from_slice(&e.size.to_le_bytes());
+        out.extend_from_slice(&e.mtime_ns.to_le_bytes());
+        out.extend_from_slice(&e.mode.to_le_bytes());
+        out.extend_from_slice(&e.blob.0);
     }
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, text)?;
+    fs::write(&tmp, out)?;
     fs::rename(&tmp, path)?;
     Ok(())
 }
@@ -1198,69 +1320,136 @@ fn process_entry(pending: &Pending) -> std::result::Result<Processed, String> {
     })
 }
 
-pub fn scan_worktree(
-    repo: &Repo,
+/// The files the head tracks, for bringing back ignored paths: the
+/// head's flattened tree, or a stat cache recorded for that same tree.
+#[derive(Clone, Copy)]
+enum Tracked<'a> {
+    Nothing,
+    Head(&'a FileMap),
+    Cache(&'a BTreeMap<String, StatEntry>),
+}
+
+impl Tracked<'_> {
+    fn file(self, rel: &str) -> bool {
+        match self {
+            Tracked::Nothing => false,
+            Tracked::Head(m) => m.contains_key(rel),
+            Tracked::Cache(m) => m.contains_key(rel),
+        }
+    }
+
+    /// Does the head track anything under directory `rel`?
+    fn dir(self, rel: &str) -> bool {
+        fn under<V>(m: &BTreeMap<String, V>, prefix: &str) -> bool {
+            use std::ops::Bound;
+            m.range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
+                .next()
+                .is_some_and(|(k, _)| k.starts_with(prefix))
+        }
+        let prefix = format!("{rel}/");
+        match self {
+            Tracked::Nothing => false,
+            Tracked::Head(m) => under(m, &prefix),
+            Tracked::Cache(m) => under(m, &prefix),
+        }
+    }
+}
+
+/// What one lstat of a walked file says against the stat cache.
+enum Probe {
+    Hit(String, StatEntry),
+    Miss(Pending),
+}
+
+fn probe(entry: WalkEntry, cached: Option<&StatEntry>, written_ns: i128) -> Probe {
+    // The walk's lstat gives both the link check and the stat parts;
+    // a file it could not stat is read and hashed.
+    let Some((size, mtime_ns, mode, is_link)) = entry.stat else {
+        return Probe::Miss(Pending { entry, pre: None });
+    };
+    // A stat-cache hit is trusted without a store probe: the snapshot
+    // path verifies blob presence before committing (see
+    // ensure_snapshot), and probing every file on every status was a
+    // stat per file on top of the walk's own.
+    match cached.filter(|c| {
+        c.size == size
+            && c.mtime_ns == mtime_ns
+            && c.mode == mode
+            && c.mtime_ns.saturating_add(RACY_NS) < written_ns
+    }) {
+        Some(c) => Probe::Hit(entry.rel, c.clone()),
+        None => Probe::Miss(Pending {
+            entry,
+            pre: Some((size, mtime_ns, mode, is_link)),
+        }),
+    }
+}
+
+/// A worktree scan: the files, their stats, the gitlink dirs met, and
+/// whether every file hit the cache and the file set is the cache's.
+pub struct Scan {
+    pub files: FileMap,
+    pub stats: BTreeMap<String, StatEntry>,
+    pub gitlink_dirs: Vec<String>,
+    pub unchanged: bool,
+}
+
+fn scan_worktree(
     store: &mut FsStore,
     jobs: usize,
-    tracked: Option<&FileMap>,
-) -> Result<(FileMap, BTreeMap<String, StatEntry>, Vec<String>)> {
-    let patterns = load_ignore_patterns(&repo.root);
-    let tracked_files: BTreeSet<String> = tracked
-        .map(|m| m.keys().cloned().collect())
-        .unwrap_or_default();
-    let mut tracked_dirs: BTreeSet<String> = BTreeSet::new();
-    for path in &tracked_files {
-        let mut anc = Path::new(path).parent().map(|p| p.to_path_buf());
-        while let Some(d) = anc {
-            if d.as_os_str().is_empty() {
-                break;
+    ctx: &WalkCtx,
+    walked: Walked,
+    tracked: Tracked,
+    cache: &StatCache,
+) -> Result<Scan> {
+    // Held-back paths the head tracks come back in (and a tracked
+    // directory is walked, its own ignored paths held again).
+    let Walked {
+        files: mut walk,
+        gitlinks: mut gitlink_dirs,
+        mut held,
+    } = walked;
+    while let Some(h) = held.pop() {
+        if h.dir {
+            if tracked.dir(&h.rel) {
+                let more = walk_tree(&h.abs, &h.rel, ctx, 1)?;
+                walk.extend(more.files);
+                gitlink_dirs.extend(more.gitlinks);
+                held.extend(more.held);
             }
-            anc = d.parent().map(|p| p.to_path_buf());
-            tracked_dirs.insert(d.to_string_lossy().into_owned());
+        } else if tracked.file(&h.rel) {
+            walk.push(WalkEntry {
+                rel: h.rel,
+                abs: h.abs,
+                stat: h.stat,
+            });
         }
     }
-    let (walk, gitlink_dirs) =
-        collect_walk(&repo.root, &patterns, jobs, &tracked_files, &tracked_dirs)?;
-    let cache_path = repo.meta_dir(&repo.workspace).join("stat-cache");
-    let cache = load_stat_cache(&cache_path);
+    walk.sort_unstable_by(|a, b| a.rel.cmp(&b.rel));
 
-    let mut files: FileMap = FileMap::new();
-    let mut stats: BTreeMap<String, StatEntry> = BTreeMap::new();
     let mut pending: Vec<Pending> = Vec::new();
-
-    for entry in walk {
-        // One lstat per file: the metadata gives both the link
-        // check and the stat parts.
-        let Ok(md) = fs::symlink_metadata(&entry.abs) else {
-            pending.push(Pending { entry, pre: None });
-            continue;
-        };
-        let is_link = md.file_type().is_symlink();
-        let Ok((size, mtime_ns, mode)) = stat_of(&md, is_link) else {
-            pending.push(Pending { entry, pre: None });
-            continue;
-        };
-        let hit = cache
-            .get(&entry.rel)
-            .filter(|c| c.size == size && c.mtime_ns == mtime_ns && c.mode == mode);
-        // A stat-cache hit is trusted without a store probe: the
-        // snapshot path verifies blob presence before committing
-        // (see ensure_snapshot), and probing every file on every
-        // status was a stat per file on top of the walk's own.
-        match hit {
-            Some(c) => {
-                files.insert(entry.rel.clone(), (mode, c.blob));
-                stats.insert(entry.rel, c.clone());
-            }
-            _ => {
-                pending.push(Pending {
-                    entry: entry.clone(),
-                    pre: Some((size, mtime_ns, mode, is_link)),
-                });
-            }
+    let mut hits: Vec<(String, StatEntry)> = Vec::with_capacity(walk.len());
+    // Both sides are sorted by path: one pass pairs them up, with no
+    // lookup per file.
+    let mut cached = cache.entries.iter().peekable();
+    for e in walk {
+        while cached
+            .next_if(|(k, _)| k.as_str() < e.rel.as_str())
+            .is_some()
+        {}
+        let entry = cached.next_if(|(k, _)| **k == e.rel).map(|(_, c)| c);
+        match probe(e, entry, cache.written_ns) {
+            Probe::Hit(rel, c) => hits.push((rel, c)),
+            Probe::Miss(m) => pending.push(m),
         }
     }
-
+    // Sorted input: the maps are bulk-built, not inserted one by one.
+    let mut files: FileMap = hits
+        .iter()
+        .map(|(rel, c)| (rel.clone(), (c.mode, c.blob)))
+        .collect();
+    let mut stats: BTreeMap<String, StatEntry> = hits.into_iter().collect();
+    let pending_was_empty = pending.is_empty();
     // Hash pending files in parallel waves (bounded memory: a wave's
     // chunk bytes are dropped once written), one writer thread here.
     // Worker count is the caller's; the hashing is CPU work and
@@ -1299,10 +1488,13 @@ pub fn scan_worktree(
         }
     }
 
-    if stats != cache {
-        save_stat_cache(&cache_path, &stats)?;
-    }
-    Ok((files, stats, gitlink_dirs))
+    let unchanged = pending_was_empty && stats.len() == cache.entries.len();
+    Ok(Scan {
+        files,
+        stats,
+        gitlink_dirs,
+        unchanged,
+    })
 }
 
 // ── Snapshots (auto-commit) ────────────────────────────────────────
@@ -1345,28 +1537,115 @@ pub fn commit_of(store: &mut FsStore, id: ObjectId) -> Result<Commit> {
     }
 }
 
+type FileOp = (String, Option<(u32, ObjectId)>);
+
+/// The file-level changes from the cached file set to `files`, both
+/// sorted by path. None when one changed path lies under another (a
+/// file turned into a directory or back), which `apply_changes` does
+/// not take; the caller then rebuilds the tree whole.
+fn file_ops(cached: &BTreeMap<String, StatEntry>, files: &FileMap) -> Option<Vec<FileOp>> {
+    let mut ops: Vec<FileOp> = Vec::new();
+    let mut old = cached.iter().peekable();
+    let mut new = files.iter().peekable();
+    loop {
+        match (old.peek(), new.peek()) {
+            (None, None) => break,
+            (Some((op, _)), Some((np, _))) if op == np => {
+                let (_, o) = old.next()?;
+                let (p, n) = new.next()?;
+                if (o.mode, o.blob) != *n {
+                    ops.push((p.clone(), Some(*n)));
+                }
+            }
+            (Some((op, _)), Some((np, _))) if op < np => {
+                let (p, _) = old.next()?;
+                ops.push((p.clone(), None));
+            }
+            (Some(_), None) => {
+                let (p, _) = old.next()?;
+                ops.push((p.clone(), None));
+            }
+            _ => {
+                let (p, n) = new.next()?;
+                ops.push((p.clone(), Some(*n)));
+            }
+        }
+    }
+    let paths: BTreeSet<&str> = ops.iter().map(|(p, _)| p.as_str()).collect();
+    for p in &paths {
+        let under = format!("{p}/");
+        // Paths under `p/` sort together right from `p/` on.
+        if paths
+            .range::<&str, _>(under.as_str()..)
+            .next()
+            .is_some_and(|q| q.starts_with(&under))
+        {
+            return None;
+        }
+    }
+    Some(ops)
+}
+
 /// Snapshot the current workspace if its tree moved. This is the
-/// auto-commit: called at the top of every command that reads
-/// history, so an edit is committed by the next speedrun run in
-/// that workspace — never by a daemon, never mid-edit.
+/// auto-commit: called at the top of every command that looks at the
+/// worktree (all but log), so an edit is committed by the next such
+/// speedrun run in that workspace — never by a daemon, never mid-edit.
 pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<Snapshot> {
     let head = repo.head_id()?;
-    // The head tree's file set, loaded once when either ignore
-    // patterns or submodules are in play: tracked files are exempt
-    // from ignore patterns (a force-added file must not vanish
-    // from the next snapshot), and gitlink entries are reattached
-    // from it below. With no patterns and no .gitmodules the scan
-    // needs neither, and status stays a pure stat walk.
-    let has_patterns = !load_ignore_patterns(&repo.root).is_empty();
+    let head_commit = match head {
+        Some(h) => Some(commit_of(store, h)?),
+        None => None,
+    };
+    let head_tree = head_commit.as_ref().map(|c| c.tree);
+    let cache_path = repo.meta_dir(&repo.workspace).join("stat-cache");
+    let patterns = IgnoreSet::new(&load_ignore_patterns(&repo.root));
+    let has_patterns = !patterns.is_empty();
     let has_gitmodules = repo.root.join(".gitmodules").exists();
-    let head_files: Option<FileMap> = match head {
-        Some(h) if has_patterns || has_gitmodules => {
-            let head_commit = commit_of(store, h)?;
-            Some(flatten_root(store, &head_commit.tree)?)
+    let ctx = WalkCtx {
+        patterns: &patterns,
+        track_gitlinks: has_gitmodules,
+    };
+    // The stat cache is read on a thread of its own while the walk
+    // runs: neither needs the other until the walk is done.
+    let (walked, cache) = std::thread::scope(|s| {
+        let loading = s.spawn(|| load_stat_cache(&cache_path));
+        // Twice the workers: a walker mostly waits on the kernel (and
+        // on the disk when cold), which measured faster both ways.
+        let walkers = if jobs <= 1 { 1 } else { (jobs * 2).min(16) };
+        let walked = walk_tree(&repo.root, "", &ctx, walkers);
+        (walked, loading.join().unwrap_or_default())
+    });
+    let walked = walked?;
+    // A cache written for the head's tree lists exactly the head's
+    // files, so it stands in for reading the head tree.
+    let cache_is_head = cache.tree.is_some() && cache.tree == head_tree;
+    // The head tree's file set, when ignore patterns or submodules are
+    // in play: tracked files are exempt from ignore patterns (a
+    // force-added file must not vanish from the next snapshot), and
+    // gitlink entries are reattached from it below. With no patterns
+    // and no .gitmodules the scan needs neither, and status stays a
+    // pure stat walk.
+    let head_files: Option<FileMap> = match head_tree {
+        Some(t)
+            if has_gitmodules || (has_patterns && !cache_is_head && !walked.held.is_empty()) =>
+        {
+            Some(flatten_root(store, &t)?)
         }
         _ => None,
     };
-    let (mut files, stats, gitlink_dirs) = scan_worktree(repo, store, jobs, head_files.as_ref())?;
+    let tracked = match (&head_files, has_patterns) {
+        (_, false) => Tracked::Nothing,
+        (Some(m), true) => Tracked::Head(m),
+        (None, true) if cache_is_head => Tracked::Cache(&cache.entries),
+        (None, true) => Tracked::Nothing,
+    };
+    let scan = scan_worktree(store, jobs, &ctx, walked, tracked, &cache)?;
+    let Scan {
+        mut files,
+        stats,
+        gitlink_dirs,
+        unchanged,
+    } = scan;
     // Preserve gitlink entries from the head tree: a submodule
     // checks out as an empty dir or a nested repo, neither of
     // which the scan represents as files — without this the next
@@ -1397,23 +1676,59 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
             }
         }
     }
-    let (tree, tree_objects) = tree_objects(&files)?;
-    let (head_tree, parent_tree) = match head {
-        Some(h) => {
-            let c = commit_of(store, h)?;
-            let parent = match c.parents.first() {
-                Some(p) => Some(tree_of_commit(store, *p)?),
-                None => None,
-            };
-            (Some(c.tree), parent)
+    let parent_tree = match head_commit.as_ref().and_then(|c| c.parents.first()) {
+        Some(p) => Some(tree_of_commit(store, *p)?),
+        None => None,
+    };
+    // Every file hit the cache and the set is the cache's: the tree is
+    // the one recorded with it, and nothing needs rebuilding or hashing.
+    let cached = cache.tree.filter(|_| unchanged && !has_gitmodules);
+    if let (Some(t), Some(h)) = (cached, head_tree) {
+        if t == h && pending_merge(repo, &repo.workspace)?.is_none() {
+            return Ok(Snapshot {
+                head,
+                created: false,
+                tree: t,
+                files,
+                parent_tree,
+                stats,
+            });
         }
-        None => (None, None),
+    }
+    // With a cache recorded for the head's tree, the new tree is the
+    // head's with only the changed paths rewritten: the trees on those
+    // paths are read and written, instead of every tree of the
+    // worktree being rebuilt, hashed and probed in the store.
+    let delta = match head_tree {
+        Some(h) if cache_is_head && !has_gitmodules => {
+            file_ops(&cache.entries, &files).map(|ops| (h, ops))
+        }
+        _ => None,
+    };
+    let (tree, tree_objects) = match delta {
+        Some((h, ops)) if ops.is_empty() => (h, Vec::new()),
+        Some((h, ops)) => (
+            speedrun_core::tree::apply_changes(store, Some(h), &ops)?,
+            Vec::new(),
+        ),
+        None => tree_objects(&files)?,
+    };
+    // The tree is recorded with the stats only once it is in the store:
+    // the head's, or the snapshot made below.
+    let save_cache = |stats: &BTreeMap<String, StatEntry>, stored: Option<ObjectId>| {
+        let stored = stored.filter(|_| !has_gitmodules);
+        if *stats != cache.entries || stored != cache.tree {
+            save_stat_cache(&cache_path, stats, stored)
+        } else {
+            Ok(())
+        }
     };
 
     if head.is_none() && files.is_empty() {
         // A fresh repository's empty worktree is not a snapshot;
         // committing it would orphan an empty root commit that no
         // command asked for.
+        save_cache(&stats, None)?;
         return Ok(Snapshot {
             head: None,
             created: false,
@@ -1437,6 +1752,7 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
                 files = %unresolved.join(", "),
                 "merge from {} waits: conflict markers left", p.label
             );
+            save_cache(&stats, None)?;
             return Ok(Snapshot {
                 head,
                 created: false,
@@ -1449,6 +1765,7 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
     }
 
     if head_tree == Some(tree) && pending.is_none() {
+        save_cache(&stats, Some(tree))?;
         return Ok(Snapshot {
             head,
             created: false,
@@ -1460,10 +1777,17 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
     }
 
     // Creating a snapshot: the blobs the stat cache vouched for
-    // must actually be in the store (a gc or a hand-deleted object
-    // could have taken one), and the tree objects computed purely
-    // above now go in.
-    for (_, blob) in files.values() {
+    // must actually be in the store (a gc could have taken one), and
+    // the tree objects computed purely above now go in. A cache
+    // recorded for the head's tree vouches only for blobs the head
+    // reaches, which gc keeps, and the files that missed it were
+    // just stored: then there is nothing to check.
+    let vouched = if cache_is_head {
+        &FileMap::new()
+    } else {
+        &files
+    };
+    for (_, blob) in vouched.values() {
         if !store.has(blob)? {
             return Err(Fail::new(
                 "speedrun::missing-blob",
@@ -1503,6 +1827,7 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
+    save_cache(&stats, Some(tree))?;
     if pending.is_some() {
         clear_pending_merge(repo)?;
     }
@@ -1536,6 +1861,68 @@ pub fn checkout_tree(
     jobs: usize,
 ) -> Result<()> {
     checkout_tree_ex(repo, store, tree, previous, true, jobs, None)
+}
+
+/// Move a worktree that is exactly `from` to `to` by the paths that
+/// differ alone: they are removed or written, and the stat cache keeps
+/// every other entry, instead of every file of `to` being listed,
+/// stat'ed and compared. False (nothing done) where submodules are in
+/// play; the caller then checks out in full.
+fn checkout_delta(repo: &Repo, store: &mut FsStore, from: ObjectId, to: ObjectId) -> Result<bool> {
+    use speedrun_core::object::MODE_GITLINK;
+    if repo.root.join(".gitmodules").exists() {
+        return Ok(false);
+    }
+    let changes = changed_paths(store, Some(from), Some(to))?;
+    if changes.iter().any(|c| c.new_mode == Some(MODE_GITLINK)) {
+        return Ok(false);
+    }
+    // Removals first, so a file that becomes a directory is gone
+    // before anything is written under its name.
+    for c in changes.iter().filter(|c| c.kind == ChangeKind::Deleted) {
+        let dest = repo.root.join(&c.path);
+        if fs::symlink_metadata(&dest).is_ok_and(|md| !md.is_dir()) {
+            fs::remove_file(&dest)?;
+        }
+        let mut dir = dest.parent();
+        while let Some(d) = dir.filter(|d| *d != repo.root) {
+            if fs::remove_dir(d).is_err() {
+                break;
+            }
+            dir = d.parent();
+        }
+    }
+    for c in &changes {
+        let (Some(blob), Some(mode)) = (c.new, c.new_mode) else {
+            continue;
+        };
+        if let Some(parent) = repo.root.join(&c.path).parent() {
+            fs::create_dir_all(parent)?;
+        }
+        write_checkout_file(repo, store, &c.path, mode, blob, None)?;
+    }
+    let cache_path = repo.meta_dir(&repo.workspace).join("stat-cache");
+    let mut cache = load_stat_cache(&cache_path);
+    for c in &changes {
+        cache.entries.remove(&c.path);
+        let Some(blob) = c.new else { continue };
+        if let Ok(md) = fs::symlink_metadata(repo.root.join(&c.path)) {
+            let (size, mtime_ns, mode) = stat_of(&md, md.file_type().is_symlink())?;
+            cache.entries.insert(
+                c.path.clone(),
+                StatEntry {
+                    size,
+                    mtime_ns,
+                    mode,
+                    blob,
+                },
+            );
+        }
+    }
+    // The cache matched `from` exactly, so it now matches `to`.
+    let tree = cache.tree.filter(|t| *t == from).map(|_| to);
+    save_stat_cache(&cache_path, &cache.entries, tree)?;
+    Ok(true)
 }
 
 /// Write one file of a checkout (removal of whatever sits there,
@@ -1680,7 +2067,7 @@ pub fn checkout_tree_ex(
 
     let cache_path = repo.meta_dir(&repo.workspace).join("stat-cache");
     let old_cache = if seed {
-        load_stat_cache(&cache_path)
+        load_stat_cache(&cache_path).entries
     } else {
         BTreeMap::new()
     };
@@ -1820,7 +2207,7 @@ pub fn checkout_tree_ex(
 
     if seed {
         if new_cache != old_cache {
-            save_stat_cache(&cache_path, &new_cache)?;
+            save_stat_cache(&cache_path, &new_cache, None)?;
         }
     } else {
         let _ = fs::remove_file(&cache_path);
@@ -1935,6 +2322,17 @@ pub fn merge_into(
     };
     if current == other {
         return Ok(MergeKind::AlreadyUpToDate);
+    }
+    // The usual pull: other descends from us. A walk back from other
+    // finds us in a few steps; merge_base would read our whole history.
+    if is_ancestor(store, current, other)? {
+        let tree = tree_of_commit(store, other)?;
+        repo.set_head(other)?;
+        if !checkout_delta(repo, store, snap.tree, tree)? {
+            checkout_tree(repo, store, tree, Some(&snap.files), jobs)?;
+        }
+        info!(%label, snapshot = %other.short(), "fast-forward");
+        return Ok(MergeKind::FastForward);
     }
     // One merge_base decides all three cases: the first ancestor of
     // `current` met walking back from `other` is `other` itself iff

@@ -10,13 +10,13 @@ use speedrun_core::chunk::{chunk_data, chunk_id, Chunker};
 use speedrun_core::gitstream::{
     parse, quote_path, unquote_path, ExportItem, GitChange, StreamParser,
 };
-use speedrun_core::glob::{glob_match, matches_ignore};
+use speedrun_core::glob::{glob_match, matches_ignore, IgnoreSet};
 use speedrun_core::hash::ObjectId;
 use speedrun_core::merge::{has_conflict_markers, merge_text_with_markers, merge_trees};
 use speedrun_core::object::{Commit, Object, MODE_EXEC, MODE_FILE};
 use speedrun_core::smallvec::{CapacityError, InlineVec};
 use speedrun_core::store::{blob_bytes, blob_from_data, MemoryStore};
-use speedrun_core::sync::{merge_base, plan_transfer, reachable};
+use speedrun_core::sync::{merge_base, plan_delta, plan_transfer, reachable};
 use speedrun_core::tree::{
     apply_changes, build_tree, changed_paths, flatten_root, root_tree_id, tree_objects, ChangeKind,
     FileMap,
@@ -678,6 +678,53 @@ fn a_one_line_edit_plans_a_handful_of_objects() {
     .check();
 }
 
+#[tear_pbt::test(runs = 300)]
+fn a_delta_plan_sends_what_a_remote_at_the_base_lacks() {
+    property(
+        (file_map_gen(), gens::vec(file_map_gen(), 0..=4)),
+        |_cx, (first, later)| {
+            let mut store = MemoryStore::new();
+            let base = snapshot(&mut store, &first, &[]);
+            let mut head = base;
+            for files in &later {
+                head = snapshot(&mut store, files, &[head]);
+            }
+            let plan = plan_delta(&mut store, head, base, 64).unwrap().unwrap();
+            let want = reachable(&mut store, head).unwrap();
+            let mut remote = reachable(&mut store, base).unwrap();
+            // Nothing outside the head's history, and with what the
+            // remote holds it is all of that history.
+            prop_assert!(plan.iter().all(|id| want.contains(id)));
+            remote.extend(plan.iter().copied());
+            prop_assert!(want.is_subset(&remote));
+            // Ids are listed once, and what plan_transfer would send is
+            // all in it.
+            let unique: BTreeSet<_> = plan.iter().copied().collect();
+            prop_assert_eq!(unique.len(), plan.len());
+            let at_base = reachable(&mut store, base).unwrap();
+            let full = plan_transfer(&mut store, head, &at_base).unwrap();
+            prop_assert!(full.iter().all(|id| unique.contains(id)));
+        },
+    )
+    .check();
+}
+
+#[tear_pbt::test]
+fn a_delta_plan_gives_up_on_merges_roots_and_long_ranges() {
+    property(file_map_gen(), |_cx, files| {
+        let mut store = MemoryStore::new();
+        let a = snapshot(&mut store, &files, &[]);
+        let b = snapshot(&mut store, &one_file("b.txt", b"b"), &[a]);
+        let other = snapshot(&mut store, &one_file("o.txt", b"o"), &[]);
+        let merged = snapshot(&mut store, &files, &[b, other]);
+        prop_assert!(plan_delta(&mut store, merged, a, 64).unwrap().is_none());
+        prop_assert!(plan_delta(&mut store, b, other, 64).unwrap().is_none());
+        prop_assert!(plan_delta(&mut store, b, a, 0).unwrap().is_none());
+        prop_assert_eq!(plan_delta(&mut store, a, a, 0).unwrap(), Some(Vec::new()));
+    })
+    .check();
+}
+
 // ── check detection ───────────────────────────────────────────────
 
 const CHANGED: [(&str, &[&str]); 5] = [
@@ -826,6 +873,44 @@ fn ignore_patterns_match_names_anywhere_and_anchors_at_the_root() {
         prop_assert!(!matches_ignore(&format!("# {name}"), &name));
         prop_assert!(!matches_ignore("", &name));
     })
+    .check();
+}
+
+/// Pieces that make every kind of pattern the set compiles: literal
+/// names, `*.x`, `x*`, `**/x`, anchored paths, `?`, comments.
+const PATTERN_BITS: [&str; 12] = [
+    "a", "b", "ab", "*", "?", "/", "**/", ".x", "#", "a/", "/b", "!",
+];
+const PATH_BITS: [&str; 7] = ["a", "b", "ab", "a.x", "ba", "abx", ""];
+
+fn ignore_pattern() -> Gen<String> {
+    gens::vec(gens::usize_range(0..=PATTERN_BITS.len() - 1), 0..=5)
+        .map(|picks| picks.into_iter().map(|i| PATTERN_BITS[i]).collect())
+}
+
+fn walk_path() -> Gen<String> {
+    gens::vec(gens::usize_range(0..=PATH_BITS.len() - 1), 1..=4).map(|picks| {
+        picks
+            .into_iter()
+            .map(|i| PATH_BITS[i])
+            .collect::<Vec<_>>()
+            .join("/")
+    })
+}
+
+#[tear_pbt::test(runs = 2000)]
+fn a_compiled_ignore_set_matches_what_its_patterns_match_one_by_one() {
+    property(
+        (gens::vec(ignore_pattern(), 0..=4), walk_path()),
+        |_cx, (patterns, path)| {
+            let one_by_one = patterns.iter().any(|p| matches_ignore(p, &path));
+            prop_assert_eq!(IgnoreSet::new(&patterns).matches(&path), one_by_one);
+        },
+    )
+    .example((vec!["**/target".to_string()], "target".to_string()))
+    .example((vec!["**/target".to_string()], "a/target/b".to_string()))
+    .example((vec!["/a/b".to_string()], "a/bc".to_string()))
+    .example((vec!["a*/b".to_string()], "ab/b/c".to_string()))
     .check();
 }
 

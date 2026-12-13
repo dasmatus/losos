@@ -30,10 +30,14 @@ same workspace, plus a second parent for merges.
 
 **Workspaces** are linked worktrees over one shared object store —
 `.speedrun/workspaces/<name>/` state, `.workspaces/<name>/` trees — and
-each one **auto-commits**: the next speedrun invocation in a workspace
-snapshots whatever changed since its head. There is no staging area,
-no branch bookkeeping, and no watcher daemon burning cycles for the
-laziness: a stat-cache makes the unchanged check a `stat` walk.
+each one **auto-commits**: the next speedrun command that looks at the
+worktree (status, snapshot, merge, sync) snapshots whatever changed
+since its head; `log` and `diff` only read the history already recorded,
+the way `git log` and `git show` do.
+There is no staging area, no branch bookkeeping, and no watcher daemon
+burning cycles for the laziness: a stat-cache makes the unchanged check
+a parallel `stat` walk, and it keeps the tree it last recorded, so an
+unchanged worktree is never rehashed.
 
 **Merges** are three-way at path, chunk and line granularity. Disjoint
 edits merge by construction, identical edits merge once, and only

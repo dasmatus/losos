@@ -71,11 +71,13 @@ enum Cmd {
     Clone { src: PathBuf, dst: Option<PathBuf> },
     /// Auto-snapshot pending edits and report the change set.
     Status,
-    /// Show the latest snapshot's changes vs its parent.
+    /// Show the latest snapshot's changes vs its parent (as recorded:
+    /// run status first to record pending edits).
     Diff,
-    /// Force the auto-snapshot now (every other command does it too).
+    /// Force the auto-snapshot now (status, merge and sync do it too).
     Snapshot,
-    /// Snapshot history of the current workspace.
+    /// Snapshot history of the current workspace, as recorded: log does
+    /// not scan the worktree.
     Log {
         #[arg(short = 'n', long = "limit", default_value_t = 20)]
         limit: usize,
@@ -260,14 +262,21 @@ fn cmd_status(jobs: usize) -> Result<()> {
     Ok(())
 }
 
-fn cmd_diff(jobs: usize) -> Result<()> {
+/// The latest snapshot's changes, as recorded: like `log` (and `git
+/// show`), diff reads history and does not scan the worktree; status
+/// or snapshot record pending edits first.
+fn cmd_diff() -> Result<()> {
     let (repo, mut store) = open()?;
-    let snap = ensure_snapshot(&repo, &mut store, jobs)?;
-    if snap.head.is_none() {
+    let Some(head) = repo.head_id()? else {
         out!("no snapshots yet");
         return Ok(());
-    }
-    let changes = snapshot_changes(&mut store, &snap)?;
+    };
+    let commit = commit_of(&mut store, head)?;
+    let parent_tree = match commit.parents.first() {
+        Some(p) => Some(repo::tree_of_commit(&mut store, *p)?),
+        None => None,
+    };
+    let changes = speedrun_core::tree::changed_paths(&mut store, parent_tree, Some(commit.tree))?;
     if changes.is_empty() {
         out!("no differences");
         return Ok(());
@@ -299,13 +308,25 @@ fn cmd_diff(jobs: usize) -> Result<()> {
     Ok(())
 }
 
-fn cmd_log(jobs: usize, limit: usize) -> Result<()> {
+/// History as recorded: like `git log`, log reads snapshots and never
+/// scans the worktree, so it costs the commits it prints. Pending edits
+/// are recorded by the next command that writes (status, snapshot,
+/// diff, sync).
+fn cmd_log(limit: usize) -> Result<()> {
     let (repo, mut store) = open()?;
-    let snap = ensure_snapshot(&repo, &mut store, jobs)?;
-    let Some(head) = snap.head else {
+    let Some(head) = repo.head_id()? else {
         out!("no snapshots yet in workspace '{}'", repo.workspace);
         return Ok(());
     };
+    let hint_path = repo.meta_dir(&repo.workspace).join("log-hint");
+    let hint = read_log_hint(&hint_path);
+    let warm = if limit > 0 {
+        limit.min(hint.len())
+    } else {
+        hint.len()
+    };
+    warm_objects(&store, &hint[..warm]);
+    let mut walked = Vec::new();
     let mut seen: BTreeSet<speedrun_core::ObjectId> = BTreeSet::new();
     let mut stack = vec![head];
     let mut shown = 0usize;
@@ -317,6 +338,9 @@ fn cmd_log(jobs: usize, limit: usize) -> Result<()> {
             break;
         }
         let c = commit_of(&mut store, id)?;
+        if walked.len() < LOG_HINT_MAX {
+            walked.push(id);
+        }
         shown += 1;
         let first = c.message.lines().next().unwrap_or("");
         out!("{} {} {}", id.short(), format_time(c.time), c.author);
@@ -329,7 +353,60 @@ fn cmd_log(jobs: usize, limit: usize) -> Result<()> {
             stack.push(*p);
         }
     }
+    if !hint.starts_with(&walked) {
+        write_log_hint(&hint_path, &walked);
+    }
     Ok(())
+}
+
+/// Most commits `log-hint` lists.
+const LOG_HINT_MAX: usize = 256;
+
+/// The commits the last `log` walked, newest first: only a list of
+/// files to read ahead, so a stale or broken one costs a few reads and
+/// never changes what `log` prints.
+fn read_log_hint(path: &std::path::Path) -> Vec<speedrun_core::ObjectId> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .take(LOG_HINT_MAX)
+        .map_while(|line| speedrun_core::ObjectId::from_hex(line).ok())
+        .collect()
+}
+
+fn write_log_hint(path: &std::path::Path, ids: &[speedrun_core::ObjectId]) {
+    let mut text = String::with_capacity(ids.len() * 65);
+    for id in ids {
+        text.push_str(&id.to_hex());
+        text.push('\n');
+    }
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    // A read-only repository still logs: the hint is only a speed-up.
+    if std::fs::write(&tmp, text).is_err() || std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// Read `ids`' object files on a few threads so the walk, which must
+/// go one parent at a time, finds them in the page cache. Every object
+/// sits in its own fanout directory, so on a cold cache each is a disk
+/// round trip of its own.
+fn warm_objects(store: &FsStore, ids: &[speedrun_core::ObjectId]) {
+    if ids.len() < 2 {
+        return;
+    }
+    let paths: Vec<PathBuf> = ids.iter().map(|id| store.path_for(id)).collect();
+    let workers = paths.len().min(8);
+    std::thread::scope(|scope| {
+        for w in 0..workers {
+            let paths = &paths;
+            scope.spawn(move || {
+                for path in paths.iter().skip(w).step_by(workers) {
+                    let _ = std::fs::read(path);
+                }
+            });
+        }
+    });
 }
 
 fn cmd_snapshot(jobs: usize) -> Result<()> {
@@ -694,9 +771,9 @@ fn run(cli: Cli) -> Result<()> {
             sync::clone(&src, &dst, jobs)
         }
         Cmd::Status => cmd_status(jobs),
-        Cmd::Diff => cmd_diff(jobs),
+        Cmd::Diff => cmd_diff(),
         Cmd::Snapshot => cmd_snapshot(jobs),
-        Cmd::Log { limit } => cmd_log(jobs, limit),
+        Cmd::Log { limit } => cmd_log(limit),
         Cmd::Workspace { cmd } => cmd_workspace(jobs, cmd),
         Cmd::Merge {
             workspace: Some(workspace),
