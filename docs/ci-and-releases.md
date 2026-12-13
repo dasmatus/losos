@@ -199,13 +199,16 @@ The version needs no bump first. The boot menus, the boot pictures,
 os-release, the console banners and `losos --version` show
 `nix/version.nix`, and CI keeps that file on the newest tag:
 
-- `version.yml` commits the newest `v*` tag to `nix/version.nix` on
-  main when a tag is pushed, and again on any push to main that finds the
-  file behind. Installed boxes build from their release channel, so they
-  show the new version once the channel takes that commit. The commit goes through the
-  GitHub API with `GITHUB_TOKEN`, so GitHub signs it, and it only
-  fast-forwards. A file already ahead of every tag is left alone.
-  `.github/scripts/sync-version.ts --dry-run` shows what it would commit.
+- `version.yml` opens a pull request that moves `nix/version.nix` to the
+  newest `v*` tag when a tag is pushed, and again on any push to main that
+  finds the file behind. The branch is `bot/version-<tag>`, auto-merge lands
+  it once main's ruleset is satisfied (`result`, CodeQL), and a newer tag's
+  pull request closes an older one. Installed boxes build from their release
+  channel, so they show the new version once the channel takes that merge.
+  A file already ahead of every tag is left alone. A commit straight onto
+  main cannot carry the status check and the CodeQL result the ruleset asks
+  for, which is why the bot does not commit there.
+  `.github/scripts/sync-version.ts --dry-run` shows the change it would open.
 - The `tui` job writes the tag over the file before it builds `losos`, so
   the client published for the tag names it.
 - `desktop-pin.yml` opens a pull request on LosOS Desktop
