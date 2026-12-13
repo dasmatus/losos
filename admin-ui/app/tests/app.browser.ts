@@ -1100,7 +1100,8 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await page.waitForTimeout(400);
+  // Measured once its slide has finished: a fixed wait read it mid-rise on a busy machine.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const up = (await sheet.boundingBox())!;
   assert.ok(Math.abs(up.y + up.height - 800) <= 1 && up.x <= 1 && up.width >= 374, `the sheet did not rise from the bottom: ${JSON.stringify(up)}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
@@ -1129,7 +1130,7 @@ await check('a flick down closes the phone sheet', async () => {
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await page.waitForTimeout(400);
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const up = (await sheet.boundingBox())!;
   // Take hold of the title row and flick it down.
   const x = up.x + 60;
