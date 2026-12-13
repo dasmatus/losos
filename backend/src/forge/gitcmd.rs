@@ -15,6 +15,9 @@ pub struct Git {
     pub bin: PathBuf,
     /// `HOME` for git: the state directory.
     pub home: PathBuf,
+    /// `core.hooksPath` for every git run here: the speedrun mirror's
+    /// hook ([`super::store`]).
+    pub hooks: Option<PathBuf>,
 }
 
 /// One ref and the object it points at.
@@ -36,7 +39,14 @@ impl Git {
         Git {
             bin: bin.into(),
             home: home.into(),
+            hooks: None,
         }
+    }
+
+    /// Run every git with `core.hooksPath` set to `hooks`.
+    pub fn with_hooks(mut self, hooks: Option<PathBuf>) -> Git {
+        self.hooks = hooks;
+        self
     }
 
     /// `git` with the server's environment, not yet pointed at a repository.
@@ -46,24 +56,37 @@ impl Git {
         c
     }
 
-    /// The same environment for a [`tokio::process::Command`].
+    /// The same environment for a [`tokio::process::Command`], without
+    /// the hook: these are git's protocol and reads, and the transport
+    /// hands a push to the speedrun store itself, off the push's path
+    /// (`super::store::import_later`).
     pub fn async_command(&self) -> tokio::process::Command {
         let mut c = tokio::process::Command::new(&self.bin);
         c.env_clear();
-        for (k, v) in self.env_pairs() {
+        for (k, v) in self.env_pairs_with(false) {
             c.env(k, v);
         }
         c
     }
 
     fn env_pairs(&self) -> Vec<(&'static str, String)> {
-        vec![
+        self.env_pairs_with(true)
+    }
+
+    fn env_pairs_with(&self, hooks: bool) -> Vec<(&'static str, String)> {
+        let mut pairs = vec![
             ("HOME", self.home.display().to_string()),
             ("PATH", std::env::var("PATH").unwrap_or_default()),
             ("GIT_CONFIG_NOSYSTEM", "1".to_string()),
             ("GIT_TERMINAL_PROMPT", "0".to_string()),
             ("LC_ALL", "C".to_string()),
-        ]
+        ];
+        if let Some(hooks) = self.hooks.as_ref().filter(|_| hooks) {
+            pairs.push(("GIT_CONFIG_COUNT", "1".to_string()));
+            pairs.push(("GIT_CONFIG_KEY_0", "core.hooksPath".to_string()));
+            pairs.push(("GIT_CONFIG_VALUE_0", hooks.display().to_string()));
+        }
+        pairs
     }
 
     fn environment(&self, c: &mut Command) {

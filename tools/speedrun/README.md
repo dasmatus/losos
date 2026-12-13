@@ -75,6 +75,27 @@ push-git <target>` exports and pushes with git — a push to LosOS Repos
 is what triggers Mesh CI. Remote targets may be URLs in the remotes
 file, e.g. `remote add lososrepos https://<box>.local/repos/<owner>/<repo>`.
 
+LosOS Repos keeps every repository as a speedrun store,
+`<owner>/<name>.speedrun` beside `<owner>/<name>.git`, and the store is
+the copy that counts: the `.git` is served from an export of it.
+
+- `speedrun mirror import --store S G` takes in what is new in the git
+  repository `G`, object by object from `git cat-file --batch`. Commits keep
+  their raw git header (`Commit.git`) and annotated tags are their own
+  object, so `speedrun mirror export --store S G` writes them back as one
+  pack through `git index-pack` with the same SHA-1s, signatures included.
+  Refs live under `refs/git/<full ref>`; `git/s2g` and `git/g2s` map ids
+  both ways, so a pass that finds nothing new costs milliseconds.
+- A push with git runs a `reference-transaction` hook that imports in the
+  background; a push with speedrun lands in the store and is exported before
+  the answer, under one lock, and a push that is not a fast-forward is
+  refused.
+- `speedrun serve refs|upload|receive --store S [--git-dir G]` is the
+  server half of sync over HTTP, stdin to stdout, which LosOS Repos pipes
+  at `/<owner>/<name>/speedrun/{refs,upload,receive}`. `speedrun clone`,
+  `sync push` and `sync pull` take that address, with the token in
+  `SPEEDRUN_TOKEN` or from `git credential`.
+
 ## Artifact caching
 
 Caches are heavy and layered, all under `.speedrun/cache/` (shared by
@@ -134,6 +155,8 @@ speedrun workspace list|new|switch|remove
 speedrun import-git <repo>    speedrun verify
 speedrun export-git <target>  speedrun gc
 speedrun cache key|put|get|list|stats|prune
+speedrun mirror init|import|export --store <store> <git-dir>
+speedrun serve refs|upload|receive --store <store> [--git-dir <git-dir>]
 ```
 
 ## Benchmark

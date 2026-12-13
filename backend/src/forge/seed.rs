@@ -145,6 +145,11 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
             std::fs::create_dir_all(parent)?;
         }
         std::fs::rename(&pending, &dest)?;
+        // Moved in from outside `repositories/`, where the hook does not
+        // reach: its speedrun store is made now.
+        if let Err(e) = super::store::import(&state.config, &dest) {
+            tracing::warn!(error = %e, "the seed's speedrun store waits for the next start");
+        }
     }
     if !cloned(&dest) {
         anyhow::bail!("the seed clone is missing");
@@ -328,6 +333,7 @@ mod tests {
             config: Config {
                 state_dir: dir.to_path_buf(),
                 git: PathBuf::from("git"),
+                speedrun: None,
                 require_sign_in: false,
                 default_private: true,
                 push_create: false,

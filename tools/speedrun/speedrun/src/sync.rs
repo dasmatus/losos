@@ -225,6 +225,28 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
         set_ref_in(&dst.join(".speedrun"), name, *head)?;
     }
 
+    materialize(dst, &mut local, &heads, jobs)?;
+
+    info!(objects = total_objects, bytes = total_bytes, "clone");
+    out!(
+        "cloned {} object(s), {} byte(s), {} workspace(s) into {}",
+        total_objects,
+        total_bytes,
+        names.len(),
+        dst.display()
+    );
+    let _ = commit_of;
+    Ok(())
+}
+
+/// Check out a fresh clone whose objects and workspace refs are in
+/// place: `main` in `dst`, every other workspace linked beside it.
+pub fn materialize(
+    dst: &Path,
+    local: &mut FsStore,
+    heads: &[(String, ObjectId)],
+    jobs: usize,
+) -> Result<()> {
     let repo = Repo {
         root: dst.to_path_buf(),
         main_root: dst.to_path_buf(),
@@ -242,11 +264,11 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
         if !heads.iter().any(|(n, _)| n == "main") {
             repo.set_workspace_head("main", head)?;
         }
-        let tree = tree_of_commit(&mut local, head)?;
-        checkout_tree(&repo, &mut local, tree, None, jobs)?;
-        reflink = crate::repo::reflink_registry(&mut local, &repo.root, tree)?;
+        let tree = tree_of_commit(local, head)?;
+        checkout_tree(&repo, local, tree, None, jobs)?;
+        reflink = crate::repo::reflink_registry(local, &repo.root, tree)?;
     }
-    for (name, head) in &heads {
+    for (name, head) in heads {
         if name == "main" {
             continue;
         }
@@ -265,18 +287,9 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
             workspace: name.clone(),
             is_main: false,
         };
-        let tree = tree_of_commit(&mut local, *head)?;
-        crate::repo::checkout_tree_ex(&view, &mut local, tree, None, true, jobs, Some(&reflink))?;
+        let tree = tree_of_commit(local, *head)?;
+        crate::repo::checkout_tree_ex(&view, local, tree, None, true, jobs, Some(&reflink))?;
     }
 
-    info!(objects = total_objects, bytes = total_bytes, "clone");
-    out!(
-        "cloned {} object(s), {} byte(s), {} workspace(s) into {}",
-        total_objects,
-        total_bytes,
-        names.len(),
-        dst.display()
-    );
-    let _ = commit_of;
     Ok(())
 }

@@ -24,6 +24,8 @@ mod cache;
 mod checkrun;
 mod error;
 mod git;
+mod http;
+mod mirror;
 mod repo;
 mod sync;
 
@@ -107,6 +109,19 @@ enum Cmd {
     /// Import a git repository: branches become workspaces, the
     /// checked-out branch becomes main. Needs git on PATH.
     ImportGit { repo: PathBuf },
+    /// A bare store kept as a lossless mirror of a git repository
+    /// (the LosOS Repos server side): every object exports back to
+    /// the same SHA-1.
+    Mirror {
+        #[command(subcommand)]
+        cmd: MirrorCmd,
+    },
+    /// The server half of sync over HTTP, stdin to stdout, for a web
+    /// server (LosOS Repos) to pipe requests through.
+    Serve {
+        #[command(subcommand)]
+        cmd: ServeCmd,
+    },
     /// Export every workspace to a git repository (created bare if
     /// PATH does not exist): workspaces become branches.
     ExportGit { target: PathBuf },
@@ -193,6 +208,56 @@ enum RemoteCmd {
     List,
     /// Remove a named target.
     Remove { name: String },
+}
+
+#[derive(Subcommand)]
+enum ServeCmd {
+    /// List the store's workspaces and their heads.
+    Refs {
+        #[arg(long)]
+        store: PathBuf,
+        /// The git repository the store mirrors: taken in first, so a
+        /// git push a moment ago is seen.
+        #[arg(long)]
+        git_dir: Option<PathBuf>,
+    },
+    /// Send what the "want" lines reach and the "have" lines do not.
+    Upload {
+        #[arg(long)]
+        store: PathBuf,
+        /// As for `refs`.
+        #[arg(long)]
+        git_dir: Option<PathBuf>,
+    },
+    /// Take a pack and move workspaces, fast-forward only.
+    Receive {
+        #[arg(long)]
+        store: PathBuf,
+        /// The git repository the store mirrors: brought in line before
+        /// the answer is written.
+        #[arg(long)]
+        git_dir: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+enum MirrorCmd {
+    /// Create an empty bare store at STORE.
+    Init { store: PathBuf },
+    /// Bring STORE's refs and objects in line with git repository
+    /// GIT_DIR (only what is new is read).
+    Import {
+        #[arg(long)]
+        store: PathBuf,
+        git_dir: PathBuf,
+    },
+    /// Bring git repository GIT_DIR in line with STORE, creating it
+    /// bare if it does not exist.
+    Export {
+        #[arg(long)]
+        store: PathBuf,
+        git_dir: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -550,6 +615,7 @@ fn cmd_restore(jobs: usize, prefix: String) -> Result<()> {
         message: format!("speedrun: restore snapshot {}", target.short()),
         author: repo.author(),
         time: repo::now_secs(),
+        git: None,
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
@@ -591,6 +657,8 @@ fn cmd_verify() -> Result<()> {
     for (_, _, tree) in cache::artifact_trees(&repo) {
         roots.push(tree);
     }
+    // A store that mirrors git keeps every git ref (tags included).
+    roots.extend(mirror::roots(&repo.common)?);
     // A merge stopped on conflicts still needs the other side.
     for name in repo.workspace_names()? {
         if let Some(pending) = repo::pending_merge(&repo, &name)? {
@@ -633,6 +701,8 @@ fn cmd_gc() -> Result<()> {
     for (_, _, tree) in cache::artifact_trees(&repo) {
         roots.push(tree);
     }
+    // A store that mirrors git keeps every git ref (tags included).
+    roots.extend(mirror::roots(&repo.common)?);
     let keep = speedrun_core::sync::reachable_multi(&mut store, &roots)?;
     // Grace period: an unreachable object younger than a day might
     // belong to a put/checkout on another machine whose ref has not
@@ -688,10 +758,16 @@ fn run(cli: Cli) -> Result<()> {
                         .filter(|s| !s.is_empty() && s != ".")
                         .unwrap_or_else(|| "speedrun-clone".to_string());
                     let base = base.strip_suffix(".speedrun").unwrap_or(&base).to_string();
+                    let base = base.strip_suffix(".git").unwrap_or(&base).to_string();
                     PathBuf::from(base)
                 }
             };
-            sync::clone(&src, &dst, jobs)
+            let text = src.to_string_lossy();
+            if http::is_url(&text) {
+                http::clone(&text, &dst, jobs)
+            } else {
+                sync::clone(&src, &dst, jobs)
+            }
         }
         Cmd::Status => cmd_status(jobs),
         Cmd::Diff => cmd_diff(jobs),
@@ -711,15 +787,77 @@ fn run(cli: Cli) -> Result<()> {
             match cmd {
                 SyncCmd::Push { remote } => {
                     let target = repo.resolve_target(&remote);
-                    sync::push(&repo, &mut store, jobs, &PathBuf::from(target))
+                    if http::is_url(&target) {
+                        http::push(&repo, &mut store, jobs, &target)
+                    } else {
+                        sync::push(&repo, &mut store, jobs, &PathBuf::from(target))
+                    }
                 }
                 SyncCmd::Pull { remote } => {
                     let target = repo.resolve_target(&remote);
-                    sync::pull(&repo, &mut store, jobs, &PathBuf::from(target))
+                    if http::is_url(&target) {
+                        http::pull(&repo, &mut store, jobs, &target)
+                    } else {
+                        sync::pull(&repo, &mut store, jobs, &PathBuf::from(target))
+                    }
                 }
                 SyncCmd::PushGit { remote } => git::push_git(&repo, &mut store, jobs, &remote),
             }
         }
+        Cmd::Serve { cmd } => match cmd {
+            ServeCmd::Refs { store, git_dir } => {
+                if let Some(g) = &git_dir {
+                    mirror::import(&store, g)?;
+                }
+                http::serve_refs(&store)
+            }
+            ServeCmd::Upload { store, git_dir } => {
+                if let Some(g) = &git_dir {
+                    mirror::import(&store, g)?;
+                }
+                http::serve_upload(&store)
+            }
+            ServeCmd::Receive { store, git_dir } => http::serve_receive(&store, git_dir.as_deref()),
+        },
+        Cmd::Mirror { cmd } => match cmd {
+            MirrorCmd::Init { store } => {
+                mirror::init_store(&store)?;
+                out!("initialised store {}", store.display());
+                Ok(())
+            }
+            MirrorCmd::Import { store, git_dir } => {
+                let r = mirror::import(&store, &git_dir)?;
+                info!(
+                    refs = r.refs,
+                    objects = r.objects,
+                    changed = r.refs_changed,
+                    "mirror import"
+                );
+                out!(
+                    "imported {} object(s), {} ref(s), {} changed",
+                    r.objects,
+                    r.refs,
+                    r.refs_changed
+                );
+                Ok(())
+            }
+            MirrorCmd::Export { store, git_dir } => {
+                let r = mirror::export(&store, &git_dir)?;
+                info!(
+                    refs = r.refs,
+                    objects = r.objects,
+                    changed = r.refs_changed,
+                    "mirror export"
+                );
+                out!(
+                    "exported {} object(s), {} ref(s), {} changed",
+                    r.objects,
+                    r.refs,
+                    r.refs_changed
+                );
+                Ok(())
+            }
+        },
         Cmd::ImportGit { repo: path } => {
             let cwd = std::env::current_dir()?;
             let (repo, mut store) = match Repo::discover(&cwd) {

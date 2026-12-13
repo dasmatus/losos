@@ -314,7 +314,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Two listeners: the
+  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
+  `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
+  the `.git` an export of it with the same SHA-1s; git pushes are taken in
+  by a `reference-transaction` hook, speedrun clients talk to
+  `/<owner>/<name>/speedrun/{refs,upload,receive}`. Two listeners: the
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,

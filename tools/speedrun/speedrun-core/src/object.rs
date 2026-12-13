@@ -25,6 +25,37 @@ pub struct Commit {
     /// Seconds since the epoch. Supplied by the caller so the core
     /// stays clock-free — and so tests are reproducible.
     pub time: i64,
+    /// For a commit that came from git: the git commit object's bytes
+    /// after its `tree` and `parent` lines (author, committer, any
+    /// other header such as `encoding` or `gpgsig`, then the message),
+    /// verbatim. With it the commit exports back to the very same git
+    /// object, SHA-1 and signature included; `message`, `author` and
+    /// `time` are then a readable copy of what these bytes say.
+    /// Encoded as an optional trailing field, so a commit without it
+    /// encodes exactly as before and keeps its id.
+    pub git: Option<Vec<u8>>,
+}
+
+/// An annotated git tag. `target` is the speedrun id of what the tag
+/// points at (a commit, a tree, a blob or another tag); `raw` is the
+/// git tag object's bytes after its `object` line (`type`, `tag`,
+/// `tagger`, the message and any signature), verbatim, so it exports
+/// back to the same tag object.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tag {
+    pub target: ObjectId,
+    pub raw: Vec<u8>,
+}
+
+impl Tag {
+    /// The `type` line of the raw bytes: what kind of git object the
+    /// tag points at.
+    pub fn target_kind(&self) -> Option<&str> {
+        let text = core::str::from_utf8(&self.raw).ok()?;
+        text.lines()
+            .take_while(|l| !l.is_empty())
+            .find_map(|l| l.strip_prefix("type "))
+    }
 }
 
 /// The four object kinds. Encoding is deterministic binary: a tag
@@ -41,6 +72,8 @@ pub enum Object {
     Tree(Vec<TreeEntry>),
     /// A snapshot (auto-committed by the CLI) or a merge commit.
     Commit(Commit),
+    /// An annotated tag imported from git.
+    Tag(Tag),
 }
 
 pub const MODE_FILE: u32 = 0o100644;
@@ -60,6 +93,7 @@ impl Object {
             Object::Blob(_) => "blob",
             Object::Tree(_) => "tree",
             Object::Commit(_) => "commit",
+            Object::Tag(_) => "tag",
         }
     }
 
@@ -102,6 +136,15 @@ impl Object {
                 out.extend_from_slice(&c.time.to_be_bytes());
                 put_len_str(out, &c.author);
                 put_len_str(out, &c.message);
+                if let Some(git) = &c.git {
+                    put_u32(out, git.len() as u32);
+                    out.extend_from_slice(git);
+                }
+            }
+            Object::Tag(t) => {
+                out.push(b'A');
+                out.extend_from_slice(&t.target.0);
+                out.extend_from_slice(&t.raw);
             }
         }
     }
@@ -153,13 +196,26 @@ impl Object {
                 );
                 let author = cur.string()?;
                 let message = cur.string()?;
+                let git = if cur.pos < rest.len() {
+                    let n = cur.u32()? as usize;
+                    Some(cur.take(n)?.to_vec())
+                } else {
+                    None
+                };
                 Object::Commit(Commit {
                     tree,
                     parents,
                     message,
                     author,
                     time,
+                    git,
                 })
+            }
+            b'A' => {
+                let target = cur.take_id()?;
+                let raw = rest[cur.pos..].to_vec();
+                cur.pos = rest.len();
+                Object::Tag(Tag { target, raw })
             }
             _ => return Err(Error::Corrupt("unknown object tag")),
         };
@@ -180,8 +236,17 @@ impl Object {
                 5 + entries.iter().map(|e| 8 + e.name.len() + 32).sum::<usize>()
             }
             Object::Commit(c) => {
-                1 + 32 + 4 + 32 * c.parents.len() + 8 + 4 + c.author.len() + 4 + c.message.len()
+                1 + 32
+                    + 4
+                    + 32 * c.parents.len()
+                    + 8
+                    + 4
+                    + c.author.len()
+                    + 4
+                    + c.message.len()
+                    + c.git.as_ref().map_or(0, |g| 4 + g.len())
             }
+            Object::Tag(t) => 1 + 32 + t.raw.len(),
         }
     }
 

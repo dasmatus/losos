@@ -91,6 +91,18 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
         .route(
             "/{owner}/{repo}/git-receive-pack",
             web::post().to(receive_pack),
+        )
+        .route(
+            "/{owner}/{repo}/speedrun/refs",
+            web::get().to(speedrun_refs),
+        )
+        .route(
+            "/{owner}/{repo}/speedrun/upload",
+            web::post().to(speedrun_upload),
+        )
+        .route(
+            "/{owner}/{repo}/speedrun/receive",
+            web::post().to(speedrun_receive),
         );
 }
 
@@ -568,12 +580,16 @@ async fn rpc(
 
     // git's answer out as it is written, then the bookkeeping of a push.
     let state = state.into_inner();
-    let after_push = before.map(|before| {
+    let after_push = (service == Service::ReceivePack).then(|| {
         let state = state.clone();
         let dir = dir.clone();
         move || {
-            let preamble = preamble.lock().unwrap_or_else(|p| p.into_inner());
-            pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble)
+            // Into the speedrun store (wikis too), beside the answer.
+            super::store::import_later(&state.config, &dir);
+            if let Some(before) = before {
+                let preamble = preamble.lock().unwrap_or_else(|p| p.into_inner());
+                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble)
+            }
         }
     });
     let rest = Answer {
@@ -590,6 +606,188 @@ async fn rpc(
         .content_type(format!("application/x-git-{}-result", service.command()))
         .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
         .streaming(body)
+}
+
+// ── speedrun's own protocol ─────────────────────────────────────────────────
+//
+// A repository's speedrun store (`super::store`) answers speedrun clients
+// directly: `speedrun serve refs|upload|receive` stdin to stdout, piped
+// the way git's service calls are. A push lands in the store and is
+// exported to the `.git` before the answer ends, so git clients, the pages
+// and every push's bookkeeping see it at once.
+
+fn git_only() -> HttpResponse {
+    HttpResponse::NotFound().json(server::message("This box serves git only."))
+}
+
+async fn speedrun_refs(
+    req: HttpRequest,
+    path: web::Path<(String, String)>,
+    state: web::Data<State>,
+) -> HttpResponse {
+    let (owner, repo) = path.into_inner();
+    let bin = match state.config.speedrun.clone() {
+        Some(b) => b,
+        None => return git_only(),
+    };
+    let dir = match authorize(&req, &state, &owner, &repo, Service::UploadPack, false) {
+        Ok(v) => v.dir,
+        Err(fail) => return actix_web::ResponseError::error_response(&fail),
+    };
+    let out = tokio::process::Command::new(bin)
+        .args(["serve", "refs", "--store"])
+        .arg(super::store::store_of(&dir))
+        .arg("--git-dir")
+        .arg(&dir)
+        .env("RUST_LOG", "error")
+        .env("PATH", super::store::tool_path(&state.config))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await;
+    match out {
+        Ok(o) if o.status.success() => HttpResponse::Ok()
+            .content_type("text/plain; charset=utf-8")
+            .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
+            .body(o.stdout),
+        Ok(o) => internal(String::from_utf8_lossy(&o.stderr).into_owned()),
+        Err(e) => internal(e),
+    }
+}
+
+async fn speedrun_upload(
+    req: HttpRequest,
+    path: web::Path<(String, String)>,
+    payload: web::Payload,
+    state: web::Data<State>,
+) -> HttpResponse {
+    speedrun_rpc(req, path, payload, state, Service::UploadPack).await
+}
+
+async fn speedrun_receive(
+    req: HttpRequest,
+    path: web::Path<(String, String)>,
+    payload: web::Payload,
+    state: web::Data<State>,
+) -> HttpResponse {
+    speedrun_rpc(req, path, payload, state, Service::ReceivePack).await
+}
+
+async fn speedrun_rpc(
+    req: HttpRequest,
+    path: web::Path<(String, String)>,
+    mut payload: web::Payload,
+    state: web::Data<State>,
+    service: Service,
+) -> HttpResponse {
+    let (owner, repo_name) = path.into_inner();
+    let bin = match state.config.speedrun.clone() {
+        Some(b) => b,
+        None => return git_only(),
+    };
+    let Allowed {
+        repo,
+        dir,
+        user: pusher,
+        own_branches,
+        wiki,
+    } = match authorize(&req, &state, &owner, &repo_name, service, false) {
+        Ok(v) => v,
+        Err(fail) => return actix_web::ResponseError::error_response(&fail),
+    };
+    if own_branches.is_some() {
+        // Kept to their own branches: checked on git's push commands.
+        return HttpResponse::Forbidden()
+            .json(server::message("Push to your branches here with git."));
+    }
+    let content_type = req
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    if content_type != "application/x-speedrun" {
+        return HttpResponse::UnsupportedMediaType()
+            .json(server::message("Expected application/x-speedrun."));
+    }
+    let receive = service == Service::ReceivePack;
+    let before = if receive && !wiki {
+        match state.git.refs(&dir) {
+            Ok(r) => Some(r),
+            Err(e) => return internal(e),
+        }
+    } else {
+        None
+    };
+    let verb = if receive { "receive" } else { "upload" };
+    let mut cmd = tokio::process::Command::new(bin);
+    cmd.args(["serve", verb, "--store"])
+        .arg(super::store::store_of(&dir));
+    // The store answers for the `.git` too: speedrun takes in what git
+    // received meanwhile first, and after a push brings the `.git` in
+    // line before it writes the answer.
+    cmd.arg("--git-dir").arg(&dir);
+    cmd.env("RUST_LOG", "error")
+        .env("PATH", super::store::tool_path(&state.config))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::inherit())
+        .kill_on_drop(true);
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return internal(e),
+    };
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        return internal("speedrun has no pipes");
+    };
+    actix_web::rt::spawn(async move {
+        while let Some(chunk) = payload.next().await {
+            let Ok(chunk) = chunk else { return };
+            if stdin.write_all(&chunk).await.is_err() {
+                return;
+            }
+        }
+        let _ = stdin.shutdown().await;
+    });
+    // As with git: nothing back before speedrun has read the request.
+    let mut stdout = stdout;
+    let mut first = vec![0u8; 64 * 1024];
+    let n = match stdout.read(&mut first).await {
+        Ok(n) => n,
+        Err(e) => return internal(e),
+    };
+    first.truncate(n);
+    if n == 0 {
+        // Nothing to say is only right from a speedrun that succeeded.
+        match child.wait().await {
+            Ok(status) if status.success() => {}
+            Ok(status) => return internal(format!("speedrun serve {verb} exited {status}")),
+            Err(e) => return internal(e),
+        }
+    }
+
+    let state = state.into_inner();
+    let after = receive.then(|| {
+        let state = state.clone();
+        let dir = dir.clone();
+        move || {
+            if let Some(before) = before {
+                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &[]);
+            }
+            tracing::info!(repo = %dir.display(), "speedrun push");
+        }
+    });
+    let rest = Answer {
+        stdout,
+        child: Some(child),
+        after: after.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
+    }
+    .into_stream();
+    let head = futures_util::stream::iter(
+        (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),
+    );
+    HttpResponse::Ok()
+        .content_type("application/x-speedrun")
+        .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
+        .streaming(head.chain(rest))
 }
 
 /// git's stdout as a response body, and what to do once git is done.
