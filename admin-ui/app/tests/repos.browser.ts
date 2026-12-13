@@ -1,4 +1,4 @@
-/* LosOS Repos's pages (/git/, a screen of the main SPA, inside its shell) under the
+/* LosOS Repos's pages (/repos/, a screen of the main SPA, inside its shell) under the
  * admin page's policy, with LosOS Repos's API at /git/api/v1/ stood in by
  * page.route the way backend/src/forge/ answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: the repositories, the code with

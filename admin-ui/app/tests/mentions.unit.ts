@@ -51,7 +51,7 @@ const issue: Mention = {
   href: "/repos/issues/LOS-1",
   key: "LOS-1",
 };
-assert.equal(mentionText(issue), "[LOS-1 Fix the header](/git/issues/LOS-1)");
+assert.equal(mentionText(issue), "[LOS-1 Fix the header](/repos/issues/LOS-1)");
 
 assert.deepEqual(queryAt("hello @ev", 9), { start: 6, q: "ev" });
 assert.equal(queryAt("hello", 5), null);

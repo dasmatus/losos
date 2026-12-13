@@ -1,4 +1,4 @@
-/* LosOS Repos's issues (/git/issues) under the admin page's policy, with the
+/* LosOS Repos's issues (/repos/issues) under the admin page's policy, with the
  * tracker's API at /git/api/v1/tracker/ stood in by page.route the way
  * backend/src/forge/tracker/api.rs answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: My issues, the keyboard (j,

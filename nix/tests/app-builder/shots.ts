@@ -233,7 +233,7 @@ if (MODE === 'pushed') {
     source: await box(source),
   });
   await source.click();
-  await page.waitForURL(`${BOX}/git/notshared/app-chores`, { timeout: 60_000 });
+  await page.waitForURL(`${BOX}/repos/notshared/app-chores`, { timeout: 60_000 });
   await page.getByText('app.jsx').first().waitFor({ timeout: 60_000 });
   await shot(page, 'app-repo', "the app's private repository on LosOS Repos");
   await page.goto(`${BOX}/apps/u1`);

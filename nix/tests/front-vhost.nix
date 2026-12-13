@@ -450,7 +450,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the admin CSP is kept on LosOS Repos"):
         # LosOS Repos's pages are built like the admin pages and keep their rules.
-        hdrs = headers(appliance, "http://127.0.0.1/git/")
+        hdrs = headers(appliance, "http://127.0.0.1/repos/")
         got = hdrs.get("content-security-policy", "")
         assert "script-src 'self'" in got and "'unsafe-inline'" not in got.split("script-src")[1].split(";")[0], got
         assert hdrs.get("x-frame-options") == "DENY", hdrs
@@ -462,7 +462,7 @@ pkgs.testers.nixosTest {
             # From the LAN too, which is only possible if :80 is still open.
             got = code(appliance, f"http://noadmin{path}")
             assert got == "200", f"noadmin LAN {path}: expected 200, got {got}"
-        assert "stub-git" in appliance.succeed("curl -s http://noadmin/git/")
+        assert "stub-git" in appliance.succeed("curl -s http://noadmin/repos/")
 
     with subtest("admin.enable = false removes the admin routes entirely"):
         for path in [p for p in ADMIN if p != "/"]:
