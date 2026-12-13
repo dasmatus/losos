@@ -173,6 +173,12 @@ pub fn apply_changes<S: Store>(
                 Some(e) if e.mode == MODE_DIR => Some(e.id),
                 _ => None,
             };
+            if base_sub.is_none() && sub_ops.iter().all(|(_, op)| op.is_none()) {
+                // Deleting below a file or a missing directory deletes
+                // nothing; without this the file itself was dropped.
+                i = j;
+                continue;
+            }
             let new_sub = rec(store, base_sub, &sub_ops)?;
             match new_sub {
                 Some(id) => {

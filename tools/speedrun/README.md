@@ -12,6 +12,8 @@ tools/speedrun/
                    planning, check detection, git fast-export parser
   speedrun/        the CLI: clap commands, tracing (info), miette
                    diagnostics, filesystem store, threads, subprocesses
+  speedrun-tests/  every test: tear-pbt properties over both crates
+                   (see its README)
   bench.py         median benchmark vs git (see below)
 ```
 
@@ -62,8 +64,9 @@ there). Git is needed only for these commands.
 
 ## LosOS integration
 
-speedrun is two more crates in `crates.json`, so `devenv`'s fmt/lint/test
-lanes cover it like every other crate, and `speedrun check` inside this
+speedrun is three more crates in `crates.json`, so `devenv`'s fmt/lint/test
+lanes cover it like every other crate (the suite is `speedrun-tests`,
+which CI runs in its tear job), and `speedrun check` inside this
 tree detects the package a change belongs to and runs that package's
 suite in its own directory.
 

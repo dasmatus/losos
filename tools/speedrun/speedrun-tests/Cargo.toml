@@ -1,0 +1,20 @@
+# speedrun's tests, apart from the crates they test: properties on
+# tear-pbt (github.com/anomalyco/tear) over speedrun-core's API and the
+# speedrun binary. `cargo test` here builds ../speedrun first unless
+# SPEEDRUN_BIN names a binary.
+[package]
+name = "speedrun-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+# Its own lock and workspace, like every crate in this repository.
+[workspace]
+
+[dev-dependencies]
+speedrun-core = { path = "../speedrun-core" }
+tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "75c3f47dec1b02584140ee106148832420140ce3" }
+
+[lints.rust]
+unsafe_code = "forbid"
