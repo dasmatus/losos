@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, MonoInput } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
@@ -12,12 +13,15 @@ import {
   ApiError,
   claimGateway,
   clearGatewayUplink,
+  draftGatewaySettings,
   forgetGatewayBox,
   getGatewaySettings,
   isAbort,
   leaveGatewayCluster,
   setGatewayCluster,
   setGatewayUplink,
+  type EdgeMarketSettings,
+  type EdgeSettings,
   type GatewayCluster,
   type GatewayMainRow,
   type GatewaySettings,
@@ -85,6 +89,9 @@ export function GatewaySection() {
         </Group>
         <GroupCaption>{t("manage.gateway.noShell")}</GroupCaption>
       </PaneSection>
+      {settings.edge != null && (
+        <EdgeSettingsGroup edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
+      )}
       {settings.uplink !== null && <Uplink uplink={settings.uplink} onChange={reload} />}
       {settings.cluster != null && <Cluster joined={settings.cluster.joined} onChange={reload} />}
       {(settings.main ?? []).length > 0 && <MainCluster rows={settings.main ?? []} />}
@@ -263,6 +270,244 @@ function ClaimForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
         </div>
       </form>
     </StackRow>
+  );
+}
+
+interface EdgeFormState {
+  heartbeat_ttl_secs: string;
+  reconcile_interval_secs: string;
+  fee_bps: string;
+  coin_fee_limit_bps: string;
+  offline_refund_after_secs: string;
+  currency: string;
+  return_url: string;
+  direct_pay: "" | "true" | "false";
+}
+
+type EdgeNumKey =
+  | "heartbeat_ttl_secs"
+  | "reconcile_interval_secs"
+  | "fee_bps"
+  | "coin_fee_limit_bps"
+  | "offline_refund_after_secs";
+
+function numOrUndefined(value: string): number | undefined {
+  if (value.trim() === "") return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function strNum(value: number | undefined): string {
+  return value === undefined ? "" : String(value);
+}
+
+function formFrom(measured: EdgeSettings): EdgeFormState {
+  const m = measured.market ?? {};
+  return {
+    heartbeat_ttl_secs: strNum(measured.heartbeat_ttl_secs),
+    reconcile_interval_secs: strNum(measured.reconcile_interval_secs),
+    fee_bps: strNum(m.fee_bps),
+    coin_fee_limit_bps: strNum(m.coin_fee_limit_bps),
+    offline_refund_after_secs: strNum(m.offline_refund_after_secs),
+    currency: m.currency ?? "",
+    return_url: m.return_url ?? "",
+    direct_pay: m.direct_pay === true ? "true" : m.direct_pay === false ? "false" : "",
+  };
+}
+
+function payloadFrom(form: EdgeFormState): EdgeSettings {
+  const edge: EdgeSettings = {};
+  const heartbeat = numOrUndefined(form.heartbeat_ttl_secs);
+  if (heartbeat !== undefined) edge.heartbeat_ttl_secs = heartbeat;
+  const reconcile = numOrUndefined(form.reconcile_interval_secs);
+  if (reconcile !== undefined) edge.reconcile_interval_secs = reconcile;
+  const market: EdgeMarketSettings = {};
+  const feeBps = numOrUndefined(form.fee_bps);
+  if (feeBps !== undefined) market.fee_bps = feeBps;
+  const coinFeeLimit = numOrUndefined(form.coin_fee_limit_bps);
+  if (coinFeeLimit !== undefined) market.coin_fee_limit_bps = coinFeeLimit;
+  const offlineRefund = numOrUndefined(form.offline_refund_after_secs);
+  if (offlineRefund !== undefined) market.offline_refund_after_secs = offlineRefund;
+  if (form.currency.trim() !== "") market.currency = form.currency.trim();
+  if (form.return_url.trim() !== "") market.return_url = form.return_url.trim();
+  if (form.direct_pay === "true") market.direct_pay = true;
+  if (form.direct_pay === "false") market.direct_pay = false;
+  if (Object.keys(market).length > 0) edge.market = market;
+  return edge;
+}
+
+function EdgeSettingsGroup({
+  edge,
+  claimed,
+}: {
+  edge: NonNullable<GatewaySettings["edge"]>;
+  claimed: boolean;
+}) {
+  const t = useT();
+  const base = React.useId();
+  const [form, setForm] = React.useState<EdgeFormState>(() => formFrom(edge.measured));
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [problem, setProblem] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    setForm(formFrom(edge.measured));
+  }, [edge.measured]);
+
+  const set = (key: keyof EdgeFormState, value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setProblem(null);
+    setDraft(null);
+    try {
+      const result = await draftGatewaySettings(payloadFrom(form));
+      setDraft(result.settings);
+    } catch (error) {
+      setProblem(message(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hint = (imageDefault: number | string | boolean | null): string =>
+    imageDefault === null
+      ? t("manage.edge.imageDefaultUnset")
+      : t("manage.edge.imageDefault", { value: typeof imageDefault === "boolean" ? (imageDefault ? t("manage.edge.on") : t("manage.edge.off")) : imageDefault });
+
+  const numField = (
+    key: EdgeNumKey,
+    label: string,
+    imageDefault: number | null,
+    bounds: { min?: number; max?: number } = {},
+  ) => (
+    <div>
+      <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
+        {label}
+      </label>
+      <Input
+        id={`${base}-${key}`}
+        type="number"
+        step={1}
+        min={bounds.min}
+        max={bounds.max}
+        value={form[key]}
+        autoComplete="off"
+        onChange={(event) => set(key, event.target.value)}
+        className="w-full"
+      />
+      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
+    </div>
+  );
+
+  const textField = (key: "currency" | "return_url", label: string, imageDefault: string | null, placeholder?: string) => (
+    <div>
+      <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
+        {label}
+      </label>
+      <Input
+        id={`${base}-${key}`}
+        value={form[key]}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={placeholder}
+        onChange={(event) => set(key, event.target.value)}
+        className="w-full"
+      />
+      <p className="mt-1 text-[12px] leading-snug text-muted">{hint(imageDefault)}</p>
+    </div>
+  );
+
+  const marketDefaults = edge.defaults.market;
+
+  return (
+    <PaneSection data-testid="edge-settings">
+      <GroupTitle hint={t("manage.edge.caption")}>{t("manage.edge.title")}</GroupTitle>
+      <Group>
+        {!claimed ? (
+          <StackRow last>
+            <p className="text-[13px] text-muted">{t("manage.edge.claimFirst")}</p>
+          </StackRow>
+        ) : (
+          <StackRow last>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
+              <p className="text-[12.5px] leading-snug text-muted">{t("manage.edge.intro")}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {numField("heartbeat_ttl_secs", t("manage.edge.heartbeatTtl"), edge.defaults.heartbeat_ttl_secs, {
+                  min: 10,
+                  max: 86_400,
+                })}
+                {numField(
+                  "reconcile_interval_secs",
+                  t("manage.edge.reconcileInterval"),
+                  edge.defaults.reconcile_interval_secs,
+                  { min: 5, max: 3_600 },
+                )}
+              </div>
+              <fieldset className="rounded-control border border-line p-3">
+                <legend className="px-1 text-[13px] font-medium">{t("manage.edge.marketTitle")}</legend>
+                <p className="mb-3 text-[12px] leading-snug text-muted">{t("manage.edge.marketNote")}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {numField("fee_bps", t("manage.edge.marketFeeBps"), marketDefaults.fee_bps, { min: 0, max: 1_000 })}
+                  {numField("coin_fee_limit_bps", t("manage.edge.coinFeeLimit"), marketDefaults.coin_fee_limit_bps, {
+                    min: 0,
+                    max: 10_000,
+                  })}
+                  {numField("offline_refund_after_secs", t("manage.edge.offlineRefundAfter"), marketDefaults.offline_refund_after_secs, {
+                    min: 3_600,
+                    max: 30 * 86_400,
+                  })}
+                  {textField("currency", t("manage.edge.currency"), marketDefaults.currency, "eur")}
+                  {textField("return_url", t("manage.edge.returnUrl"), marketDefaults.return_url, "https://shop.example/m")}
+                  <div>
+                    <label htmlFor={`${base}-direct_pay`} className="mb-1.5 block text-[13px] font-medium">
+                      {t("manage.edge.directPay")}
+                    </label>
+                    <NativeSelect
+                      id={`${base}-direct_pay`}
+                      value={form.direct_pay}
+                      onChange={(event) => set("direct_pay", event.target.value)}
+                      className="w-full"
+                    >
+                      <NativeSelectOption value="">{hint(marketDefaults.direct_pay)}</NativeSelectOption>
+                      <NativeSelectOption value="true">{t("manage.edge.on")}</NativeSelectOption>
+                      <NativeSelectOption value="false">{t("manage.edge.off")}</NativeSelectOption>
+                    </NativeSelect>
+                  </div>
+                </div>
+              </fieldset>
+              {problem !== null && (
+                <p role="alert" className="text-[12.5px] leading-snug text-crit">
+                  {problem}
+                </p>
+              )}
+              {draft !== null && (
+                <div data-testid="edge-settings-draft">
+                  <p className="mb-1.5 text-[13px] font-medium">{t("manage.edge.draftTitle")}</p>
+                  <Textarea
+                    rows={14}
+                    readOnly
+                    spellCheck={false}
+                    className="w-full font-mono text-[12px]"
+                    value={draft}
+                    aria-label={t("manage.edge.draftTitle")}
+                  />
+                  <p className="mt-1.5 text-[12px] leading-snug text-muted">{t("manage.edge.draftDetail")}</p>
+                </div>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="submit" disabled={busy}>
+                  {busy && <Spinner size={14} label={t("manage.edge.submit")} />}
+                  {t("manage.edge.submit")}
+                </Button>
+              </div>
+            </form>
+          </StackRow>
+        )}
+      </Group>
+      <GroupCaption>{t("manage.edge.caption")}</GroupCaption>
+    </PaneSection>
   );
 }
 

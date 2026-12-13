@@ -248,7 +248,7 @@ async fn home(req: HttpRequest, state: web::Data<State>) -> Answer {
         "unread": unread,
         "assigned": assigned,
         "people": people(&state)?,
-        "ai": state.reviewer.available(),
+        "ai": state.reviewer.available() && !crate::ai::blocked("ISSUES"),
         "today": today(),
     })))
 }
@@ -919,10 +919,16 @@ async fn ai(
 ) -> Answer {
     let c = caller(&req, &state, false)?;
     let (t, _, _) = find_ticket(&state, &c, &path, Permission::Read)?;
+    if crate::ai::blocked("ISSUES") {
+        return Err(Fail::new(
+            actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
+            "Breaking down issues with AI is experimental and off. Turn it on under Settings → AI.",
+        ));
+    }
     let Some(config) = state.reviewer.config.clone() else {
         return Err(Fail::new(
             actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
-            "The box's AI is off. Turn on Build with AI to use it here.",
+            "The box's AI is off. Turn the master AI switch off under Settings → AI, then turn on issue breakdown.",
         ));
     };
     let comments = state.store.ticket_comments(t.id)?;

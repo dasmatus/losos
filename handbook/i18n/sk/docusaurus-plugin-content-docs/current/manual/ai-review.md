@@ -18,10 +18,12 @@ V každom repozitári je vypnutý, kým ho niekto nezapne.
 Otvorte repozitár v LosOS Git, potom **Nastavenia**, a zapnite **Kontrolu
 s AI**. Prepínač vidia len administrátori repozitára.
 
-Prepínač sa nedá zapnúť, kým je na zariadení vypnuté Vytvoriť s AI
-(`losos.builder.enable`), pretože toto nastavenie inštaluje model. Nové
-zariadenie si model stiahne raz, keď je prvýkrát online. Kým sťahovanie
-neskončí, kontroly čakajú vo fronte a pull request to uvádza.
+Prepínač sa nedá zapnúť, kým je **LosOS Reviewer** vypnutý v
+[Nastavenia → AI](./ai.md) (`losos.ai.review.enable`). Ten prepínač je
+experimentálny a zostane vypnutý, kým ho nezapnete, a potrebuje aj vypnutý
+hlavný vypínač. Nové zariadenie si model stiahne raz, keď je prvýkrát
+online. Kým sťahovanie neskončí, kontroly čakajú vo fronte a pull request
+to uvádza.
 
 ![Nastavenia repozitára so zapnutou kontrolou s AI: LosOS Reviewer komentuje každý pull request a nikdy ho neschváli ani nezlúči.](@site/docs/img/git-settings-sk.png)
 

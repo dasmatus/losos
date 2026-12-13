@@ -405,7 +405,7 @@ in
             stateDir
             "photos"
           ]
-          ++ lib.optionals cfg.photos.faces [
+          ++ lib.optionals (cfg.photos.faces && !config.losos.ai.disable) [
             "--models"
             "${faceModels}"
           ]

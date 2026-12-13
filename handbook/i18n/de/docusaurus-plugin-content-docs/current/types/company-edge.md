@@ -78,10 +78,10 @@ Kurz gesagt:
    außerhalb erreichbar** ein, beides unter Netzwerk, und schalte dann
    **Dem Mesh beitreten** ein. Die Box meldet sich mit ihrem Tunnelschlüssel
    bei der Edge an, und jede Box startet mit demselben Namen, den die Edge
-   nur einmal annimmt. Steht die Edge *nicht* im selben Netz, trag zuerst
-   ihre Adresse unter Einstellungen → Erweitert in
-   `losos.proxy.registrarUrl` ein. mDNS-Ankündigungen gehen nicht über
-   Router hinweg.
+   nur einmal annimmt. Boxen im selben Netz finden die Edge per mDNS ohne
+   Konfiguration. Steht die Edge *nicht* im selben Netz, trag ihre Adresse
+   unter Einstellungen → Erweitert in `losos.proxy.registrarUrl` ein.
+   mDNS-Ankündigungen gehen nicht über Router hinweg.
 
 ## Die Boxen von der Edge aus verwalten \{#managing-the-boxes-from-the-edge}
 

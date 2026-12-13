@@ -46,7 +46,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 
 **Settings** holds these panes, in this order: Network, Look, Hardware,
 Statistics, Security, Your account, Users, Moderation, Access tokens,
-Credentials, Problems, LosOS Tag, Advanced, History, Logs, Backup, About and
+Credentials, Problems, LosOS Tag, AI, Advanced, History, Logs, Backup, About and
 Reset. Which of them you see depends on your sections; an administrator sees
 all of them, and Your account, Users and Moderation need a box that signs
 people in itself.
@@ -152,7 +152,9 @@ the toolbar.
   the inspector's button, so one undo takes it back.
 
 With Mail or Chat on the box, the bar over text also sends the words by
-mail or in a chat. **Ask AI** shows only while the box's AI is turned on;
+mail or in a chat. **Ask AI** shows only while the box's AI is turned on
+(the master switch on [Settings → AI](./ai.md) is off, and the matching
+feature is on);
 on text you can edit, **Replace selection** puts the answer in place of the
 words.
 

@@ -110,6 +110,20 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<OptionsCommand>,
     },
+    Bfs {
+        #[arg(long, value_name = "true|false", default_value = "true", value_parser = crate::bfs::parse_edge, action = ArgAction::Set)]
+        edge: bool,
+        #[arg(long, value_name = "REF")]
+        flake: Option<String>,
+        #[arg(long = "out-link", value_name = "PATH", requires = "no_container")]
+        out_link: Option<String>,
+        #[arg(long = "out-dir", value_name = "DIR", conflicts_with = "no_container")]
+        out_dir: Option<String>,
+        #[arg(long = "no-container")]
+        no_container: bool,
+        #[arg(long = "dry-run")]
+        dry_run: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -294,6 +308,7 @@ const ABOUT: &[(&[&str], &str)] = &[
     (&["options", "get"], "tui.options.helpGet"),
     (&["options", "set"], "tui.options.helpSet"),
     (&["options", "unset"], "tui.options.helpUnset"),
+    (&["bfs"], "tui.bfs.help"),
 ];
 
 /// Every argument's id and the catalogue key of its help.
@@ -323,10 +338,16 @@ const ARGS: &[(&str, &str)] = &[
     ("yes", "tui.help.opt.yes"),
     ("filter", "tui.options.argFilter"),
     ("value", "tui.options.argValue"),
+    ("flake", "tui.bfs.argFlake"),
+    ("out_link", "tui.bfs.argOutLink"),
+    ("dry_run", "tui.bfs.argDryRun"),
+    ("out_dir", "tui.bfs.argOutDir"),
+    ("no_container", "tui.bfs.argNoContainer"),
 ];
 
 /// An argument whose help differs in one command from the table above.
 const ARGS_AT: &[(&[&str], &str, &str)] = &[
+    (&["bfs"], "edge", "tui.bfs.argEdge"),
     (
         &["key", "remove"],
         "fingerprint",

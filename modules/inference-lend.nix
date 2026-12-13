@@ -81,7 +81,7 @@ let
   ];
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && !config.losos.ai.disable) {
     networking.firewall = lib.mkIf config.networking.firewall.enable {
       extraCommands = ''
         iptables -w -D ${rule} 2>/dev/null || true

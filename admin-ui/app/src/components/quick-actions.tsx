@@ -83,7 +83,7 @@ export function insideQuickActions(node: EventTarget | null): boolean {
 
 export function QuickActions({ anchor, label, sections, ask, onReturn, onDismiss, ceiling, className }: QuickActionsProps) {
   const t = useT();
-  const ready = useAssistant();
+  const ready = useAssistant(ask?.context ?? "office");
   const bar = React.useRef<HTMLDivElement>(null);
   const [prompt, setPrompt] = React.useState<QuickPrompt | null>(null);
   const [asking, setAsking] = React.useState<QuickAsk | null>(null);

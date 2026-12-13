@@ -240,7 +240,7 @@ in
 
       # Model volume PVCs for SkyPilot serving jobs (idempotent, applied by rke2).
       environment.etc."rancher/rke2/server/manifests/losos-llm-model-volumes.yaml" = lib.mkIf (
-        skypilotOn && cfg.models != [ ]
+        skypilotOn && cfg.models != [ ] && !(config.losos.ai.disable or false)
       ) { text = seedManifests; };
 
       users.users.losos-llm = {

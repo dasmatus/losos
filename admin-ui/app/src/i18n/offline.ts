@@ -27,4 +27,41 @@ export default defineMessages({
     de: "Die LosOS-App ist für alle, die beim Arbeiten auch synchronisieren möchten.",
   },
   "offline.install.action": { en: "Install", sk: "Nainštalovať", de: "Installieren" },
+
+  "offline.sync.synced": { en: "Synced", sk: "Synchronizované", de: "Synchronisiert" },
+  "offline.sync.offline": { en: "Offline", sk: "Offline", de: "Offline" },
+  "offline.sync.offlineWaiting": {
+    en: {
+      one: "Offline · {count} change waiting",
+      other: "Offline · {count} changes waiting",
+    },
+    sk: {
+      one: "Offline · {count} zmena čaká",
+      few: "Offline · {count} zmeny čakajú",
+      many: "Offline · {count} zmeny čakajú",
+      other: "Offline · {count} zmien čaká",
+    },
+    de: { one: "Offline · {count} Änderung wartet", other: "Offline · {count} Änderungen warten" },
+  },
+  "offline.sync.waiting": {
+    en: { one: "{count} change waiting", other: "{count} changes waiting" },
+    sk: {
+      one: "{count} zmena čaká",
+      few: "{count} zmeny čakajú",
+      many: "{count} zmeny čakajú",
+      other: "{count} zmien čaká",
+    },
+    de: { one: "{count} Änderung wartet", other: "{count} Änderungen warten" },
+  },
+  "offline.sync.syncing": { en: "Sending changes…", sk: "Odosielajú sa zmeny…", de: "Änderungen werden gesendet…" },
+  "offline.sync.conflict": {
+    en: { one: "{count} conflict copy kept", other: "{count} conflict copies kept" },
+    sk: {
+      one: "{count} konfliktná kópia zachovaná",
+      few: "{count} konfliktné kópie zachované",
+      many: "{count} konfliktnej kópie zachovanej",
+      other: "{count} konfliktných kópií zachovaných",
+    },
+    de: { one: "{count} Konfliktkopie aufgehoben", other: "{count} Konfliktkopien aufgehoben" },
+  },
 });

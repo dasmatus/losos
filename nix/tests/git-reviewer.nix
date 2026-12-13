@@ -114,6 +114,9 @@ pkgs.testers.nixosTest {
       identity.enable = false;
       # What modules/git.nix reads to find the model. modules/builder.nix
       # (the real Ollama) is not imported: the stand-in takes its port.
+      # A new box has the master switch on and reviewer off.
+      ai.disable = false;
+      ai.review.enable = true;
       builder = {
         enable = true;
         inherit model;

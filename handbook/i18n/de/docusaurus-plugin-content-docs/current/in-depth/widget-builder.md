@@ -107,9 +107,10 @@ wieder frei. Fehlt der Box Speicher, kann ein Bau scheitern, und der Tab sagt
 das.
 
 :::note[Das Bauen mit KI abschalten]
-**Einstellungen, Erweitert** hat `losos.builder.enable`. Schaltest du es ab,
-lädt und startet die Box das Modell nicht, und der Tab sagt, dass das Bauen
-mit KI aus ist.
+**Einstellungen → KI** hat Mit KI bauen (`losos.builder.enable`). Es ist
+experimentell und bleibt aus, bis du es einschaltest, und braucht auch den
+Hauptschalter aus. Schaltest du es ab, lädt und startet die Box das Modell
+nicht, und der Tab sagt, dass das Bauen mit KI aus ist.
 :::
 
 ## Bedingungen von Qwen {#qwens-terms}

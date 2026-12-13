@@ -20,10 +20,10 @@
 
   <rect x="30" y="66" width="252" height="118" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="46" y="92" font-weight="650">Nach Edges suchen</text>
-  <text x="46" y="113" fill="#5c6a77" font-size="13">alle 20 Sekunden, auf zwei Wegen:</text>
-  <text x="46" y="138" font-size="13">im LAN per DNS-SD</text>
-  <text x="46" y="156" font-size="13">unter der eingestellten Adresse,</text>
-  <text x="46" y="174" font-size="13">über das Internet</text>
+  <text x="46" y="113" fill="#5c6a77" font-size="13">alle 20 Sekunden, per mDNS:</text>
+  <text x="46" y="138" font-size="13">_losos-edge._tcp im LAN</text>
+  <text x="46" y="156" font-size="13">eine URL, die du setzt, extra,</text>
+  <text x="46" y="174" font-size="13">nie ein Standard-Host</text>
 
   <rect x="320" y="90" width="202" height="70" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="421" y="119" text-anchor="middle" font-weight="650">Jeden fragen</text>

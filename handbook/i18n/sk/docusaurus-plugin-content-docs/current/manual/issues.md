@@ -162,10 +162,11 @@ Každá vaša úloha s termínom je aj v odbere kalendára na
 aplikácia sa naň prihlási vaším menom a prístupovým tokenom LosOS Git s
 rozsahom pre úlohy ako heslom.
 
-Keď je zapnuté Build with AI, **AI boxu** pri úlohe ju vie **Rozdeliť na
-kroky**, z ktorých zaškrtnutím urobíte podúlohy, alebo **Zhrnúť**, čo sa
-povedalo. Model beží na zariadení a nič sa nezmení, kým nevyberiete, čo si
-nechať.
+Keď je v [Nastavenia → AI](./ai.md) zapnuté **Rozdelenie úloh**, **AI
+boxu** pri úlohe ju vie **Rozdeliť na kroky**, z ktorých zaškrtnutím
+urobíte podúlohy, alebo **Zhrnúť**, čo sa povedalo. Ten prepínač je
+experimentálny a zostane vypnutý, kým ho nezapnete. Model beží na zariadení
+a nič sa nezmení, kým nevyberiete, čo si nechať.
 
 ## Kto smie čo \{#who-may-do-what}
 

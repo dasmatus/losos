@@ -15,6 +15,7 @@ pub mod agents;
 /// The API the LosOS app (admin-ui/app/src-tauri) drives.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod app;
+pub mod bfs;
 pub mod box_session;
 pub mod cli;
 pub mod commands;

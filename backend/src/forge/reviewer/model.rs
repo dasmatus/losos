@@ -28,6 +28,9 @@ pub struct Config {
 impl Config {
     #[must_use]
     pub fn from_env() -> Option<Config> {
+        if crate::ai::blocked("REVIEW") && crate::ai::blocked("ISSUES") {
+            return None;
+        }
         let url = std::env::var("LOSOS_REVIEWER_URL").ok()?;
         let url = url.trim().trim_end_matches('/').to_string();
         if !(url.starts_with("http://127.") || url.starts_with("http://localhost")) {

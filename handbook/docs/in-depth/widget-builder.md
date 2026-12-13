@@ -101,8 +101,10 @@ box uses anyway. It gives the memory back five minutes after the last build.
 If the box is short of memory, a build can fail, and the tab says so.
 
 :::note[Turning the builder off]
-**Settings, Advanced** has `losos.builder.enable`. Turn it off and the box
-neither downloads nor runs the model, and the tab says the builder is off.
+**Settings → AI** has Build with AI (`losos.builder.enable`). It is
+experimental and off until you turn it on, and it needs the master switch
+off too. Turn it off and the box neither downloads nor runs the model, and
+the tab says the builder is off.
 :::
 
 ## Qwen's terms

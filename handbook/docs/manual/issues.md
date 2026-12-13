@@ -163,10 +163,11 @@ feed, at `https://<box>.local/git/api/v1/tracker/calendar.ics`. A calendar
 app subscribes to it with your name and a LosOS Git access token with the
 issue scope as the password.
 
-When Build with AI is on, **The box's AI** on an issue can **Break it
-down** into steps, which you tick to make them sub-issues, or **Sum up**
-what was said. The model runs on the box, and nothing changes until you
-pick what to keep.
+When **Issue breakdown** is on under [Settings → AI](./ai.md), **The
+box's AI** on an issue can **Break it down** into steps, which you tick to
+make them sub-issues, or **Sum up** what was said. That switch is
+experimental and off until you turn it on. The model runs on the box, and
+nothing changes until you pick what to keep.
 
 ## Who may do what
 

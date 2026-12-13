@@ -46,7 +46,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 
 **Nastavenia** obsahujú tieto panely v tomto poradí: Sieť, Vzhľad, Hardvér,
 Štatistiky, Zabezpečenie, Váš účet, Používatelia, Moderovanie, Prístupové
-tokeny, Prihlasovacie údaje, Problémy, LosOS značka, Rozšírené, História,
+tokeny, Prihlasovacie údaje, Problémy, LosOS značka, AI, Rozšírené, História,
 Záznamy, Záloha, O zariadení a Reset. Ktoré z nich vidíte, závisí od vašich
 sekcií: správca vidí všetky a Váš účet, Používatelia a Moderovanie potrebujú
 zariadenie, ktoré samo prihlasuje ľudí.
@@ -157,7 +157,8 @@ nástrojov.
 
 Keď na zariadení beží Pošta alebo Chat, lišta nad textom pošle slová aj
 e-mailom alebo v chate. **Opýtať sa AI** sa ukazuje iba vtedy, keď je AI
-zariadenia zapnutá; pri texte, ktorý môžete upravovať, vloží **Nahradiť
+zariadenia zapnutá (hlavný vypínač v [Nastavenia → AI](./ai.md) je vypnutý
+a zodpovedajúca funkcia zapnutá); pri texte, ktorý môžete upravovať, vloží **Nahradiť
 výber** odpoveď namiesto označených slov.
 
 Z klávesnice sa do lišty dostanete klávesmi Alt+F10, šípky sa ňou

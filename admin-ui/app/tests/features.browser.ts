@@ -71,7 +71,17 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
           ? [[option.name, 'network']]
           : option.name === 'updates.channel'
             ? [[option.name, 'history']]
-            : [],
+            : option.name === 'ai.disable' ||
+                option.name === 'ai.office.enable' ||
+                option.name === 'ai.review.enable' ||
+                option.name === 'ai.issues.enable' ||
+                option.name === 'assistant.enable' ||
+                option.name === 'builder.enable' ||
+                option.name === 'tag.enable' ||
+                option.name === 'calls.agent.enable' ||
+                option.name === 'cloud.photos.faces'
+              ? [[option.name, 'ai']]
+              : [],
   ),
 );
 /* The rule pane-features draws by, re-derived from the document: every

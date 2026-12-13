@@ -13,8 +13,9 @@
 #     Policy, with the admin UI signed in by the spare key the claim gave;
 #   * every box declares losos.inference.lend.enable (modules/options.nix),
 #     so the Market pane offers to lend memory to AI models and the tour
-#     has that step, and Build with AI is on by default
-#     (losos.builder.enable): this box's tour has eight steps, the six, the
+#     has that step, and this test turns Build with AI on
+#     (`losos.ai.disable = false` and `losos.builder.enable = true`; both
+#     are off on a new box): this box's tour has eight steps, the six, the
 #     lending step and Build with AI, in English, Slovak and German, light
 #     and dark, with no Chat anywhere;
 #   * sharing its storage and joining a mesh adds no chat step here: this
@@ -75,6 +76,10 @@ pkgs.testers.nixosTest {
       admin.ui = ui;
       identity.enable = false;
       git.enable = false;
+      # A new box has the master switch on and builder off; this tour still
+      # covers the Build with AI step.
+      ai.disable = false;
+      builder.enable = true;
     };
 
     systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
@@ -87,7 +92,7 @@ pkgs.testers.nixosTest {
       cores = 2;
     };
 
-    specialisation.noBuilder.configuration.losos.builder.enable = false;
+    specialisation.noBuilder.configuration.losos.builder.enable = lib.mkForce false;
   };
 
   testScript = ''

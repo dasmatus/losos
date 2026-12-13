@@ -75,6 +75,18 @@ assert must (
 ) "iso-edgeless's file name is ${iso.image.baseName}";
 assert must (failing iso == [ ]) "iso-edgeless has failing assertions";
 assert must (!stockIso.losos.installer.edgeless) "the stock iso is the edgeless medium";
+# Neither stick names a registrar: the box finds an edge over mDNS.
+# iso-edge is the one medium that wraps LOSOS_REGISTRAR_URL, and only
+# when the build names that edge (LOSOS_EDGE_URL / tangEdge).
+assert must (
+  let
+    wrapped =
+      iso:
+      builtins.filter (p: (p.meta.mainProgram or "") == "losos-install") iso.environment.systemPackages;
+    names = p: p.buildCommand or "";
+  in
+  !lib.any (p: lib.hasInfix "LOSOS_REGISTRAR_URL" (names p)) (wrapped iso ++ wrapped stockIso)
+) "the stock or edgeless installer wraps LOSOS_REGISTRAR_URL, so it prefills an edge host";
 
 pkgs.runCommand "losos-edgeless-eval" { } ''
   echo "edgeless target checks hold" > $out

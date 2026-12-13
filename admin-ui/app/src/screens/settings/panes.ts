@@ -1,7 +1,7 @@
 import { canUse, getMe, heldBy, runsOwnSignIn } from "@/lib/api";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { IconComponent } from "@/lib/icon";
-import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users } from "@keyline-icons/react";
+import { Alert, ChartLine, CircleUser, CloudCog, CloudUpload, Cpu, Flag, GitCommitHorizontal, Globe, Grid2x2, HardDrive, Info, Key, Lock, Palette, RefreshCcw, Share, Shield, ShoppingCart, SlidersHorizontal, Sparkles, SquareTerminal, Star, Users, WandSparkles } from "@keyline-icons/react";
 
 /* The sidebar's list of panes, in order.
  *
@@ -42,6 +42,7 @@ export type SettingsPaneId =
   | "moderation"
   | "access"
   | "tag"
+  | "ai"
   | "features"
   | "advanced"
   | "history"
@@ -370,6 +371,22 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "mention",
     "search",
   ]),
+  /* AI after Assistants: the master switch and each feature's own toggle. */
+  pane("ai", WandSparkles, [
+    "ai",
+    "artificial intelligence",
+    "ask ai",
+    "office",
+    "builder",
+    "tag",
+    "review",
+    "issues",
+    "ollama",
+    "model",
+    "experimental",
+    "kill switch",
+    "disable",
+  ]),
   /* Advanced and History sit between Security and About: every option,
    * then the record of every change. Advanced carries the long tail an
    * owner reaches for rarely and deliberately — like Security, below the
@@ -493,6 +510,7 @@ const PANE_SECTION: Record<SettingsPaneId, string> = {
   moderation: "moderation",
   access: "access",
   tag: "signed-in",
+  ai: "admin",
   features: "admin",
   advanced: "admin",
   history: "admin",
