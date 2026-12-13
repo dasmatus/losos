@@ -64,7 +64,7 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 ```
 
 The answer names the LosOS Cloud account it reset. Sign in on LosOS Login
-with your sign-in name and the new password; LosOS Cloud and LosOS Git follow.
+with your sign-in name and the new password; LosOS Cloud and LosOS Repos follow.
 
 ## You have neither
 

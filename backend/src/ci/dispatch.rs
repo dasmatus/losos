@@ -1,6 +1,6 @@
 //! The dispatcher: from a push or a pull request to runs, jobs and checks.
 //!
-//! An event names a commit. The dispatcher asks LosOS Git for the commit's
+//! An event names a commit. The dispatcher asks LosOS Repos for the commit's
 //! files, reads `.github/workflows/`, makes a run of every workflow the
 //! event starts and plans the jobs whose `needs` are met. A job goes to the
 //! edge's queue (`mesh`), where any box of the mesh that lends its runner
@@ -71,7 +71,7 @@ pub fn in_window(start: &str, end: &str, now: u32) -> bool {
     }
 }
 
-/// The parsed event LosOS Git sends (`crate::forge::events`).
+/// The parsed event LosOS Repos sends (`crate::forge::events`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Incoming {
     pub owner: String,

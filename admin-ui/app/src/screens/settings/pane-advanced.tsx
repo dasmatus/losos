@@ -716,7 +716,7 @@ function groupBy(options: readonly OptionDoc[]): [string, OptionDoc[]][] {
  * opened by the link's hash. */
 function appFold(name: string): string | undefined {
   if (name.startsWith("cloud.")) return "cloud";
-  if (name.startsWith("git.")) return "git";
+  if (name.startsWith("repos.")) return "repos";
   return undefined;
 }
 

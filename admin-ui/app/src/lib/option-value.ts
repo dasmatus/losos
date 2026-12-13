@@ -226,9 +226,9 @@ export function featurePaneOwns(
  * that pane, so there is one place to change it. */
 export const ON_PANE: Readonly<Record<string, SettingsPaneId>> = {
   "cloud.trashDays": "apps",
-  "git.site.requireSignIn": "apps",
-  "git.site.defaultPrivate": "apps",
-  "git.site.pushCreate": "apps",
+  "repos.site.requireSignIn": "apps",
+  "repos.site.defaultPrivate": "apps",
+  "repos.site.pushCreate": "apps",
   "inference.lend.enable": "market",
   "inference.lend.memoryMiB": "market",
   "cloud.windows.enable": "network",

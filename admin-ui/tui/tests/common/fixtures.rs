@@ -471,7 +471,7 @@ pub fn config() -> Value {
       "repository": {
         "owner": "matus",
         "name": "losos-config",
-        "url": "/git/matus/losos-config",
+        "url": "/repos/matus/losos-config",
         "clone": "http://127.0.0.1:3000/matus/losos-config.git",
         "viaServer": true
       },
@@ -498,7 +498,7 @@ pub fn config() -> Value {
       ],
       "sync": {
         "state": "ok",
-        "detail": "Up to date with LosOS Git.",
+        "detail": "Up to date with LosOS Repos.",
         "syncedAt": "2026-10-14T08:00:00Z",
         "remoteHead": "4f2a9c1e0b7d"
       },
@@ -731,9 +731,9 @@ fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
             200,
             json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
         ),
-        ("POST", "/api/devices/git") => (
+        ("POST", "/api/devices/repos") => (
             200,
-            json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/git/" }),
+            json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" }),
         ),
         ("GET" | "POST", _) => (404, json!({ "error": format!("no route {p}") })),
         _ => (405, json!({ "error": "method" })),

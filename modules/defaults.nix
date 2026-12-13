@@ -16,8 +16,8 @@ let
   pkgs' = self.packages.x86_64-linux;
 in
 {
-  # LosOS Git, the box's Git server (modules/git.nix), is on by default.
-  losos.git.enable = lib.mkDefault true;
+  # LosOS Repos, the box's Git server (modules/repos.nix), is on by default.
+  losos.repos.enable = lib.mkDefault true;
   # LosOS Cloud (modules/cloud.nix). Off in the bare option set, so a VM
   # test that imports the identity routes without the service gets neither.
   losos.cloud.enable = lib.mkDefault true;

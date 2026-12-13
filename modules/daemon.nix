@@ -60,7 +60,7 @@ in
     # Only root and nginx may open a connection to the loopback API.
     #
     # lososd binds 127.0.0.1, which keeps the LAN out, but not this box: the
-    # apps' pods are hostNetwork and share its loopback, and LosOS Git runs
+    # apps' pods are hostNetwork and share its loopback, and LosOS Repos runs
     # as uid 1003 and is on the internet whenever the master proxy is. Going
     # around nginx skips the lanOnly guard entirely, and
     # lososd trusts X-Real-IP from any loopback peer because it assumes that

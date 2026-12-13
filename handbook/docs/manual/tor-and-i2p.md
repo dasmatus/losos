@@ -8,7 +8,7 @@ slug: /manual/tor-and-i2p
 
 The box can have an address on Tor, a name ending in `.onion`, and one on
 I2P, a name ending in `.b32.i2p`. Anyone with Tor Browser, or a browser set
-up for I2P, can open LosOS Login, LosOS Cloud and LosOS Git at that address
+up for I2P, can open LosOS Login, LosOS Cloud and LosOS Repos at that address
 from anywhere. The box needs no edge and no domain for it. Nothing opens on
 your router either, because Tor and I2P both connect out from the box.
 
@@ -44,7 +44,7 @@ over it.
 
 At these addresses the box answers the pages its public name answers
 through an edge: LosOS Login at `/auth/`, LosOS Cloud at `/cloud/` and
-LosOS Git at `/git/`. The admin pages, `/api/` and the first-run setup
+LosOS Repos at `/repos/`. The admin pages, `/api/` and the first-run setup
 answer `403`, whatever name the browser sends.
 
 ## Addresses from your edge

@@ -1,6 +1,6 @@
 /* LosOS Wiki: the directory and editor at /wikis (a screen of the admin
  * SPA) and a space's published site at /wiki/<owner>/<space>/ (a page of
- * its own), under the admin page's policy, with LosOS Git's wiki API and
+ * its own), under the admin page's policy, with LosOS Repos's wiki API and
  * LosOS Cloud's list of knowledge bases stood in by page.route the way
  * backend/src/forge/wiki.rs and backend/src/cloud/notes/kb.rs answer.
  * Every page fails on a CSP violation or an uncaught error. Walked: the
@@ -31,7 +31,7 @@ const shot = (page: Page, name: string) => (Bun.env.WIKI_SHOTS ? page.screenshot
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const API = '/git/api/v1';
+const API = '/repos/api/v1';
 const WHEN = { sha: 'c'.repeat(40), date: '2026-10-21T09:00:00Z', author: 'Matus', subject: 'Update Home' };
 // A 1×1 PNG, the picture a page shows from its wiki.
 const PNG = Uint8Array.fromBase64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
@@ -103,7 +103,7 @@ function overview(s: Space) {
   return {
     exists: names.length > 0,
     writable: s.writable,
-    clone_url: `https://mattbox.local/git/${s.owner}/${s.repo}.wiki.git`,
+    clone_url: `https://mattbox.local/repos/${s.owner}/${s.repo}.wiki.git`,
     branch: 'main',
     home: names.find((n) => n.toLowerCase() === 'home') ?? names.find(listed) ?? null,
     updated: names.length > 0 ? WHEN : null,
@@ -145,8 +145,8 @@ function hitsFor(m: WikiModel, q: string, only?: string): Hit[] {
   return out;
 }
 
-/* A page with LosOS Git and LosOS Cloud stood in. `visitor` is someone not
- * signed in: LosOS Git shows them the public space alone. */
+/* A page with LosOS Repos and LosOS Cloud stood in. `visitor` is someone not
+ * signed in: LosOS Repos shows them the public space alone. */
 interface OpenOptions {
   locale?: string;
   viewport?: { width: number; height: number };
@@ -347,7 +347,7 @@ await check('a space one may only read, and an empty one', async () => {
   await page.locator('[data-wiki-page="Home"]').getByText('Bean soup').waitFor();
   assert.equal(await page.locator('[data-wiki-edit]').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'New page', exact: true }).count(), 0);
-  // A repository with no wiki yet, opened from LosOS Git.
+  // A repository with no wiki yet, opened from LosOS Repos.
   await page.goto(`${origin}/wikis/notshared/plans/`);
   await page.getByText('No pages yet').waitFor();
   await page.getByRole('button', { name: 'Write the first page' }).click();

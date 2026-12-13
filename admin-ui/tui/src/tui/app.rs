@@ -770,14 +770,14 @@ impl App {
         self.spawn(move |transport| {
             let done = match service {
                 Service::Cloud => computer.cloud_setup(&host, transport, &password, &device),
-                Service::Git => computer.git_setup(&host, transport, &password, &device),
+                Service::Repos => computer.git_setup(&host, transport, &password, &device),
             };
             let said = done
                 .map(|_| {
                     tr!(
                         match service {
                             Service::Cloud => "tui.computer.cloudDone",
-                            Service::Git => "tui.computer.gitDone",
+                            Service::Repos => "tui.computer.gitDone",
                         },
                         device = &device
                     )

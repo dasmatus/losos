@@ -9,12 +9,12 @@ import { cn } from "@/lib/utils";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
-/* The box-wide settings of LosOS Cloud and LosOS Git, on the Apps pane,
+/* The box-wide settings of LosOS Cloud and LosOS Repos, on the Apps pane,
  * each inside that app's accordion.
  *
  * What an administrator would otherwise change in an app's own admin
  * pages: `losos.cloud.trashDays` for LosOS Cloud and the
- * `losos.git.site.*` options for LosOS Git (modules/options.nix), edited as a line of
+ * `losos.repos.site.*` options for LosOS Repos (modules/options.nix), edited as a line of
  * overrides.nix through form.extra, exactly as the Advanced pane edits it:
  * the same draft, the same Apply, the same gate in lososd, the same commit
  * in the box's history. The Advanced pane shows these rows with a link back
@@ -69,11 +69,11 @@ export function slotFor(form: SiteForm, name: string): Slot | null {
 
 /** Whether the box declares any of `app`'s settings, so the pane can leave
  *  out an accordion that would hold nothing. */
-export function hasSiteSettings(form: SiteForm, app: "cloud" | "git"): boolean {
+export function hasSiteSettings(form: SiteForm, app: "cloud" | "repos"): boolean {
   const own = (name: string) =>
     app === "cloud"
       ? name === "cloud.trashDays"
-      : name.startsWith("git.site.");
+      : name.startsWith("repos.site.");
   return form.options?.options.some((o) => !o.readOnly && own(o.name)) ?? false;
 }
 
@@ -86,17 +86,17 @@ export function SiteSettings({
   title,
 }: {
   form: SiteForm;
-  app: "cloud" | "git";
+  app: "cloud" | "repos";
   title?: string;
 }) {
   const t = useT();
   const cloud = {
     trash: slotFor(form, "cloud.trashDays"),
   };
-  const git = {
-    signIn: slotFor(form, "git.site.requireSignIn"),
-    private: slotFor(form, "git.site.defaultPrivate"),
-    push: slotFor(form, "git.site.pushCreate"),
+  const repos = {
+    signIn: slotFor(form, "repos.site.requireSignIn"),
+    private: slotFor(form, "repos.site.defaultPrivate"),
+    push: slotFor(form, "repos.site.pushCreate"),
   };
   const ids = {
     trash: React.useId(),
@@ -106,7 +106,7 @@ export function SiteSettings({
   };
 
   const cloudRows = cloud.trash !== null;
-  const gitRows = Object.values(git).some((slot) => slot !== null);
+  const reposRows = Object.values(repos).some((slot) => slot !== null);
 
   return (
     <>
@@ -129,31 +129,31 @@ export function SiteSettings({
         </PaneSection>
       )}
 
-      {app === "git" && gitRows && (
-        <PaneSection data-testid="site-git">
+      {app === "repos" && reposRows && (
+        <PaneSection data-testid="site-repos">
           <GroupTitle>{title ?? t("cloudApps.settings.title")}</GroupTitle>
           <Group>
-            {git.signIn !== null && (
+            {repos.signIn !== null && (
               <BoolRow
                 id={ids.signIn}
-                slot={git.signIn}
+                slot={repos.signIn}
                 title={t("panes.apps.site.signIn")}
                 description={t("panes.apps.site.signInDetail")}
               />
             )}
-            {git.private !== null && (
+            {repos.private !== null && (
               <SelectRow
                 id={ids.private}
-                slot={git.private}
+                slot={repos.private}
                 title={t("panes.apps.site.private")}
                 choices={PRIVATE.map(([value, key]) => [value, t(key)] as const)}
               />
             )}
-            {git.push !== null && (
-              <BoolRow id={ids.push} slot={git.push} title={t("panes.apps.site.push")} last />
+            {repos.push !== null && (
+              <BoolRow id={ids.push} slot={repos.push} title={t("panes.apps.site.push")} last />
             )}
           </Group>
-          <GroupCaption>{t("panes.apps.site.gitCaption")}</GroupCaption>
+          <GroupCaption>{t("panes.apps.site.reposCaption")}</GroupCaption>
         </PaneSection>
       )}
     </>

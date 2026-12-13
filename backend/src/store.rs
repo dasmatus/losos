@@ -191,7 +191,8 @@ pub struct StoreRemoval {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ShareMode {
-    Git,
+    #[serde(alias = "git")]
+    Repos,
     Link,
 }
 
@@ -208,9 +209,9 @@ impl ShareRequest {
     pub fn parse(doc: &Value) -> Result<Self, Invalid> {
         let item_id = field_id(doc, "itemId")?;
         let mode = match field_str(doc, "mode").as_deref() {
-            Some("git") => ShareMode::Git,
+            Some("git") | Some("repos") => ShareMode::Repos,
             Some("link") => ShareMode::Link,
-            _ => return Err(Invalid("mode must be git or link".into())),
+            _ => return Err(Invalid("mode must be repos or link".into())),
         };
         // A signed link carries its content in the URL: values assigned to
         // it would travel with the link, so refuse them rather than silently
@@ -221,7 +222,7 @@ impl ShareRequest {
                 .is_some_and(|v| !v.is_null() && v.as_object().is_some_and(|o| !o.is_empty()))
         {
             return Err(Invalid(
-                "a signed link cannot carry values; use mode git for private values".into(),
+                "a signed link cannot carry values; use mode repos for private values".into(),
             ));
         }
         if let Some(v) = doc.get("values").filter(|v| !v.is_null()) {
@@ -231,8 +232,8 @@ impl ShareRequest {
             Some(raw) => Some(validate_repo_url(&raw)?),
             None => None,
         };
-        if mode == ShareMode::Git && repo_url.is_none() {
-            return Err(Invalid("mode git needs repoUrl".into()));
+        if mode == ShareMode::Repos && repo_url.is_none() {
+            return Err(Invalid("mode repos needs repoUrl".into()));
         }
         if mode == ShareMode::Link && repo_url.is_some() {
             return Err(Invalid("mode link takes no repoUrl".into()));
@@ -474,8 +475,8 @@ pub const LOSOS_MCP_TOOL_NAMES: &[&str] = &[
     "me",
     "cloud_search",
     "cloud_files",
-    "git_repos",
-    "git_text",
+    "repos_list",
+    "repos_search",
     "mail_mailboxes",
     "mail_search",
     "tag_view",
@@ -1754,7 +1755,7 @@ pub fn cmd_share<L: Losos + ?Sized>(
             &item,
             request.expires_at.as_deref().unwrap_or(""),
         )),
-        ShareMode::Git => None,
+        ShareMode::Repos => None,
     };
     let share = StoreShare {
         mode: request.mode,
@@ -1764,7 +1765,7 @@ pub fn cmd_share<L: Losos + ?Sized>(
                 "/api/store/share/{token}#{}",
                 signature.as_deref().unwrap_or("")
             )),
-            ShareMode::Git => None,
+            ShareMode::Repos => None,
         },
         repo_url: request.repo_url.clone(),
         signature,

@@ -71,9 +71,9 @@ let
     {
       id = "git";
       units = [
-        "losos-git.service"
-        "losos-git-forgejo-import.service"
-        "losos-git-boards-import.service"
+        "losos-repos.service"
+        "losos-repos-forgejo-import.service"
+        "losos-repos-boards-import.service"
       ];
     }
     {

@@ -279,7 +279,7 @@ export async function serve({ csp = false, dist = DIST }: ServeOptions = {}): Pr
       // The edge's /manage/, LosOS Cloud's /cloud/, a knowledge base's /kb/,
       // LosOS Wiki's /wiki/ and LosOS Chat's /chat/ are pages of their own with
       // their own fallback, as their nginx locations are; /diagrams is the
-      // SPA's, and LosOS Git at /git/ is folded into it (one document).
+      // SPA's, and LosOS Repos at /git/ is folded into it (one document).
       const page = ['manage', 'cloud', 'kb', 'wiki', 'chat'].find((p) => rel.startsWith(`/${p}/`) || rel === `/${p}`);
       const fallback = page === undefined ? 'index.html' : `${page}/index.html`;
       return (await send(file)) ?? (await send(fallback)) ?? new Response('not found', { status: 404 });

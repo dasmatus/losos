@@ -1,13 +1,13 @@
-# nixos-test-vms config for signing in to LosOS Git with LosOS Login
+# nixos-test-vms config for signing in to LosOS Repos with LosOS Login
 # (modules/app-sign-in.nix), on the app's side. LosOS Cloud reads the same
 # headers itself; nix/tests/cloud.nix covers it.
 #
 # nix/tests/identity.nix proves who nginx names to each app and when. This
-# proves LosOS Git (modules/git.nix) does what the names ask, sent the three
+# proves LosOS Repos (modules/repos.nix) does what the names ask, sent the three
 # headers on its socket as nginx sends them.
 #
 # It also runs the call lososd makes to keep each person's name and address
-# from LosOS Login in LosOS Git (backend/src/app_names.rs): GitOp::EnsureUser's
+# from LosOS Login in LosOS Repos (backend/src/app_names.rs): GitOp::EnsureUser's
 # request.
 { pkgs }:
 
@@ -25,10 +25,10 @@ pkgs.testers.nixosTest {
   nodes.apps = _: {
     imports = [
       ../../modules/options.nix
-      ../../modules/git.nix
+      ../../modules/repos.nix
     ];
     losos.backend.package = lososPkgs.losos-ctl;
-    losos.git.enable = true;
+    losos.repos.enable = true;
     # The socket's other user. Nothing else here would make the account.
     services.nginx.enable = true;
 
@@ -45,9 +45,9 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
 
-    # As nginx reaches LosOS Git: on its socket, as a member of its group.
-    GIT = "runuser -u nginx -- curl -s --unix-socket /run/losos-git/http.sock"
-    ADMIN_TOKEN = "/var/lib/losos-git/admin-token"
+    # As nginx reaches LosOS Repos: on its socket, as a member of its group.
+    GIT = "runuser -u nginx -- curl -s --unix-socket /run/losos-repos/http.sock"
+    ADMIN_TOKEN = "/var/lib/losos-repos/admin-token"
 
     def who(account, name, email):
         return (
@@ -56,7 +56,7 @@ pkgs.testers.nixosTest {
 
     start_all()
     apps.wait_for_unit("multi-user.target")
-    apps.wait_for_unit("losos-git.service")
+    apps.wait_for_unit("losos-repos.service")
     apps.wait_for_open_port(3000)
 
     def git_me(headers=""):
@@ -65,12 +65,12 @@ pkgs.testers.nixosTest {
         body = apps.succeed("cat /tmp/me")
         return int(out), (json.loads(body) if out == "200" else body)
 
-    with subtest("LosOS Git: the owner arrives as their own account"):
+    with subtest("LosOS Repos: the owner arrives as their own account"):
         code, me = git_me(who("${owner}", "Matus", "matus@mattbox.local"))
         assert code == 200, (code, me)
         assert (me["login"], me["full_name"], me["email"]) == ("${owner}", "Matus", "matus@mattbox.local"), me
 
-    with subtest("LosOS Git: a new person gets an account, not the box"):
+    with subtest("LosOS Repos: a new person gets an account, not the box"):
         code, me = git_me(who("eva", "Eva", "eva@mattbox.local"))
         assert code == 200 and me["login"] == "eva" and me["is_admin"] is False, (code, me)
         token = apps.succeed(f"cat {ADMIN_TOKEN}").strip()
@@ -79,7 +79,7 @@ pkgs.testers.nixosTest {
         ))
         assert {"eva", "${owner}"} <= {u["login"] for u in users}, users
 
-    with subtest("LosOS Git: no header, no sign-in, and the port never reads one"):
+    with subtest("LosOS Repos: no header, no sign-in, and the port never reads one"):
         assert git_me()[0] == 401
         code = apps.succeed(
             f"curl -s -o /dev/null -w '%{{http_code}}' {who('eva', 'Eva', 'eva@mattbox.local')}"
@@ -89,7 +89,7 @@ pkgs.testers.nixosTest {
         # A name that cannot be an account is refused, not made.
         assert git_me(who("../etc", "x", "x@y"))[0] == 403
 
-    with subtest("LosOS Git: lososd's request gives an account LosOS Login's name"):
+    with subtest("LosOS Repos: lososd's request gives an account LosOS Login's name"):
         token = apps.succeed(f"cat {ADMIN_TOKEN}").strip()
         def ensure(login, body):
             return apps.succeed(

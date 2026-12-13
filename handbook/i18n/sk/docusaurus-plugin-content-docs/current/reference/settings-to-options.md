@@ -28,9 +28,9 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Sieť         | Šifrovať pripojenie         | `losos.tls.enable`                                  | zapnuté                 |
 | Sieť         | Dostupné aj mimo domova     | `losos.edgeGateway.tunnel.enable`                                | vypnuté                 |
 | Sieť         | Adresa edge                 | `losos.edgeGateway.registrarUrl`                    | nenastavené (mDNS)      |
-| Aplikácie    | LosOS Git                   | `losos.git.enable`                                  | zapnuté                 |
+| Aplikácie    | LosOS Repos                 | `losos.repos.enable`                                  | zapnuté                 |
 | Aplikácie    | LosOS Cloud, dni v koši     | `losos.cloud.trashDays`                             | 30                      |
-| Aplikácie    | LosOS Git, nastavenia pre všetkých | `losos.git.site.*` | ako ho dodáva LosOS Git |
+| Aplikácie    | LosOS Repos, nastavenia pre všetkých | `losos.repos.site.*` | ako ho dodáva LosOS Repos |
 | Úložisko     | Použiť rezervu…             | zväčší disk do rezervy, rezerva je `losos.storage.fillPercent` | 90 %  |
 | Mesh         | Pripojiť sa k sieti mesh    | `losos.cluster.enable`                              | vypnuté                 |
 | Mesh         | Požičiavať toto zariadenie, kým spím | `losos.cluster.shareCompute`               | vypnuté                 |

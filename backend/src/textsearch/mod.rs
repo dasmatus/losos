@@ -7,15 +7,15 @@
 //!   minutes and re-reads only the files whose size or modification time
 //!   changed since the last pass. [`extract`] turns one file into text. It
 //!   runs as the `losos-cloud` user with the files mounted read-only.
-//! * LosOS Git: no index at all. `losos-search git` runs `git grep` over the
+//! * LosOS Repos: no index at all. `losos-search git` runs `git grep` over the
 //!   default branch of each repository when a search comes in ([`git`]), as
-//!   the `losos-git` user. A box holds a handful of repositories, and git
+//!   the `losos-repos` user. A box holds a handful of repositories, and git
 //!   reads them faster than a second copy of them could be kept current.
 //!
 //! Each answers one query per connection on a unix socket systemd listens on
 //! (`modules/search.nix`, `Accept=yes`), so no search process stays in memory
 //! between searches. lososd is the only process allowed on either socket; it
-//! relays `GET /api/cloud/text` and `GET /api/git/text` through [`ask`].
+//! relays `GET /api/cloud/text` and `GET /api/repos/text` through [`ask`].
 //!
 //! The wire is one JSON line each way: [`Request`] in, [`Answer`] or
 //! `{"error": "..."}` out.

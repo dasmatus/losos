@@ -7,7 +7,7 @@ import type { WhisperIn, WhisperOut } from "./whisper-worker";
 
 /* Words the model should expect: the name, so it is not heard as "laws
  * across", and what the box's apps are called. */
-const PROMPT = "LosOS, LosOS Cloud, LosOS Git, LosOS Chat, LosOS Mail. Hey LosOS, what time is it?";
+const PROMPT = "LosOS, LosOS Cloud, LosOS Repos, LosOS Chat, LosOS Mail. Hey LosOS, what time is it?";
 /* Clips waiting for the model beyond this are stale. */
 const BACKLOG = 3;
 

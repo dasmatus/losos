@@ -18,7 +18,7 @@ sa stále nájdu a komunikujú spolu.
 
 | | Zariadenie bez edgeu |
 | --- | --- |
-| Vaše súbory, aplikácie, LosOS Cloud, LosOS Git, chat a hovory v lokálnej sieti | funguje |
+| Vaše súbory, aplikácie, LosOS Cloud, LosOS Repos, chat a hovory v lokálnej sieti | funguje |
 | Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach vo vašej sieti | funguje, cez `<názov>.local` |
 | Odomknutie disku pri štarte | funguje: TPM2, TPM2 a vlastný Tang server, alebo súbor s kľúčom |
 | Zverejnenie zariadenia na internete cez edge (tunel) | nedostupné |

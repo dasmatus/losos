@@ -70,7 +70,7 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 
 Die Antwort nennt das Konto in LosOS Cloud, das zurückgesetzt wurde. Melde
 dich bei LosOS Login mit deinem Anmeldenamen und dem neuen Passwort an;
-LosOS Cloud und LosOS Git folgen.
+LosOS Cloud und LosOS Repos folgen.
 
 ## Du hast keins von beiden \{#you-have-neither}
 

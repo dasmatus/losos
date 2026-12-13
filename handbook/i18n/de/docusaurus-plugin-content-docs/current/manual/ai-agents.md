@@ -8,7 +8,7 @@ slug: /manual/ai-agents
 
 Der Terminal-Client findet die KI-Werkzeuge auf deinem Computer und kann
 den **LosOS-Begleiter** in sie einbauen. Mit dem Begleiter kann ein
-Werkzeug deine Dateien in LosOS Cloud und deine Repositories in LosOS Git
+Werkzeug deine Dateien in LosOS Cloud und deine Repositories in LosOS Repos
 durchsehen, sodass du es nach deinen eigenen Notizen und deinem Code fragen
 kannst. Er kann nur schauen. Auf der Box ändert, verschiebt oder löscht er
 nichts.
@@ -98,7 +98,7 @@ Sobald er drin ist, hat das Werkzeug diese Werkzeuge vom Begleiter:
 
 - einen Ordner in LosOS Cloud auflisten, Dateien nach Namen finden und in
   ihrem Text suchen;
-- deine Repositories in LosOS Git auflisten und im Code ihrer
+- deine Repositories in LosOS Repos auflisten und im Code ihrer
   Standard-Branches suchen;
 - deine Ordner in LosOS Mail auflisten, in einem Ordner suchen und eine
   Nachricht lesen, die für dich ungelesen bleibt;

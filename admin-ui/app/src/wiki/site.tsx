@@ -4,7 +4,7 @@
  * UI's /wikis to edit. /wiki/ alone lists every space this reader may open.
  *
  * nginx serves the document to anyone (modules/containers.nix), or behind
- * LosOS Login with `git.site.requireSignIn`; LosOS Git's API decides what
+ * LosOS Login with `repos.site.requireSignIn`; LosOS Repos's API decides what
  * each reader sees, so a private space answers 404 to a stranger as if it
  * were not there, and the page offers to sign in. */
 
@@ -16,7 +16,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DisplayMenu } from "@/components/preferences-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { git, GitError, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/git/api";
+import { git, GitError, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";

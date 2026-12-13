@@ -66,7 +66,7 @@ pub struct UserApp {
     pub created_at: u64,
     #[serde(rename = "updatedAt")]
     pub updated_at: u64,
-    /// Its repository on LosOS Git and how that stands (`crate::app_repo`).
+    /// Its repository on LosOS Repos and how that stands (`crate::app_repo`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<crate::app_repo::RepoState>,
 }
@@ -376,7 +376,7 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
         }
     };
     l.save_user_apps(&apps)?;
-    // The version goes into the app's repository now; LosOS Git gets it on
+    // The version goes into the app's repository now; LosOS Repos gets it on
     // the next sync, which the HTTP layer asks for at once. A commit that
     // fails costs the history one step, not the save: the next sync commits
     // whatever the app is then.
@@ -398,7 +398,7 @@ pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
     if deleted {
         l.save_user_apps(&apps)?;
         l.remove_app_data(id)?;
-        // The copy beside the list; the repository on LosOS Git is the
+        // The copy beside the list; the repository on LosOS Repos is the
         // owner's to delete (`crate::app_repo`).
         l.app_repo_remove(id)?;
     }
@@ -420,8 +420,8 @@ fn commit_save<L: Losos>(l: &mut L, app: &UserApp, problems: &[String]) -> anyho
     Ok(())
 }
 
-/// Keep every app's repository in step with LosOS Git (`crate::app_repo`):
-/// commit what each app is, push what LosOS Git lacks, and take a version a
+/// Keep every app's repository in step with LosOS Repos (`crate::app_repo`):
+/// commit what each app is, push what LosOS Repos lacks, and take a version a
 /// clone pushed once it passes the checks a save goes through. Run by the
 /// reconciler thread every half minute and right after a save.
 pub fn cmd_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
@@ -437,7 +437,7 @@ pub fn cmd_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
                 format!("{}. The box tries again in half a minute.", not_up.0)
             } else {
                 tracing::warn!(app = %app.id, error = ?e, "could not sync the app's repository");
-                format!("The box could not sync it with LosOS Git: {e}")
+                format!("The box could not sync it with LosOS Repos: {e}")
             };
             app.repo = Some(crate::app_repo::RepoState::new(name, "local", detail));
         }
@@ -478,7 +478,7 @@ fn sync_one<L: Losos>(
         app.repo = Some(RepoState::new(
             None,
             "local",
-            "LosOS Git is off on this box, so the app's versions are kept on the box only.",
+            "LosOS Repos is off on this box, so the app's versions are kept on the box only.",
         ));
         return Ok(());
     };
@@ -516,7 +516,7 @@ fn sync_one<L: Losos>(
         Plan::Diverged => RepoState::new(
             Some(name),
             "diverged",
-            "The box and LosOS Git each have a version the other lacks. Pull, merge and push, and the box takes the merge.",
+            "The box and LosOS Repos each have a version the other lacks. Pull, merge and push, and the box takes the merge.",
         ),
         Plan::Take(sha) => take(l, app, &sha, &url, name)?,
     };
@@ -524,7 +524,7 @@ fn sync_one<L: Losos>(
     Ok(())
 }
 
-/// Pick the repository's name and make it on LosOS Git, private.
+/// Pick the repository's name and make it on LosOS Repos, private.
 fn make_repo<L: Losos>(
     l: &mut L,
     app: &UserApp,
@@ -546,10 +546,12 @@ fn make_repo<L: Losos>(
                 .collect(),
             Answer::Ok(_) => Vec::new(),
             Answer::Missing => {
-                return Err(NotUp("The owner's account on LosOS Git is not made yet".into()).into())
+                return Err(
+                    NotUp("The owner's account on LosOS Repos is not made yet".into()).into(),
+                )
             }
             Answer::Exists | Answer::Refused { .. } => {
-                anyhow::bail!("LosOS Git would not list the owner's repositories ({status})")
+                anyhow::bail!("LosOS Repos would not list the owner's repositories ({status})")
             }
         };
         *taken = Some(names);
@@ -563,10 +565,10 @@ fn make_repo<L: Losos>(
     match classify(status, &body) {
         Answer::Ok(_) | Answer::Exists => {}
         Answer::Missing => {
-            return Err(NotUp("The owner's account on LosOS Git is not made yet".into()).into())
+            return Err(NotUp("The owner's account on LosOS Repos is not made yet".into()).into())
         }
         Answer::Refused { status, message } => {
-            anyhow::bail!("LosOS Git would not make the repository ({status}): {message}")
+            anyhow::bail!("LosOS Repos would not make the repository ({status}): {message}")
         }
     }
     names.push(short.clone());
@@ -794,7 +796,7 @@ mod tests {
         e.downcast_ref::<Invalid>().expect("an Invalid").0.clone()
     }
 
-    /// A fake LosOS Git that has the owner, lists `existing` as theirs and
+    /// A fake LosOS Repos that has the owner, lists `existing` as theirs and
     /// makes any app repository asked for.
     fn with_git(existing: &[&str]) -> FakeLosos {
         let mut l = FakeLosos::default().with_config_repo();
@@ -864,7 +866,10 @@ mod tests {
         let out = cmd_sync(&mut l).unwrap();
         assert_eq!(out["apps"][0]["repo"]["state"], "synced", "{out}");
         assert_eq!(out["apps"][0]["repo"]["name"], "notshared/app-notes-2");
-        assert_eq!(out["apps"][0]["repo"]["url"], "/git/notshared/app-notes-2");
+        assert_eq!(
+            out["apps"][0]["repo"]["url"],
+            "/repos/notshared/app-notes-2"
+        );
         assert!(l
             .git_calls
             .contains(&"PUT /api/v1/admin/users/notshared/repos/app-notes-2".to_string()));

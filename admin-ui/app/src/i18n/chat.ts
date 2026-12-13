@@ -17,9 +17,9 @@ export default defineMessages({
     de: "{host} fragt diese Box, wer du bist.",
   },
   "chat.vouch.body": {
-    en: "Say yes and {host} learns your chat address and your name, and you can comment, open issues and propose changes in its LosOS Git. It gets nothing else from this box.",
-    sk: "Ak súhlasíte, {host} sa dozvie vašu chatovú adresu a meno a môžete v jeho LosOS Git komentovať, zakladať úlohy a navrhovať zmeny. Nič iné z tohto boxu nedostane.",
-    de: "Sagst du ja, erfährt {host} deine Chat-Adresse und deinen Namen, und du kannst in seinem LosOS Git kommentieren, Issues anlegen und Änderungen vorschlagen. Sonst bekommt es nichts von dieser Box.",
+    en: "Say yes and {host} learns your chat address and your name, and you can comment, open issues and propose changes in its LosOS Repos. It gets nothing else from this box.",
+    sk: "Ak súhlasíte, {host} sa dozvie vašu chatovú adresu a meno a môžete v jeho LosOS Repos komentovať, zakladať úlohy a navrhovať zmeny. Nič iné z tohto boxu nedostane.",
+    de: "Sagst du ja, erfährt {host} deine Chat-Adresse und deinen Namen, und du kannst in seinem LosOS Repos kommentieren, Issues anlegen und Änderungen vorschlagen. Sonst bekommt es nichts von dieser Box.",
   },
   "chat.vouch.yes": { en: "Tell {host}", sk: "Povedať boxu {host}", de: "{host} Bescheid geben" },
   "chat.vouch.no": { en: "Not now", sk: "Teraz nie", de: "Jetzt nicht" },

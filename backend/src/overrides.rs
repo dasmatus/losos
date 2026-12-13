@@ -386,7 +386,7 @@ pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
 ///
 /// `losos.hostName` becomes `networking.hostName`, the mDNS name the box is
 /// reached by, Nextcloud's `trusted_domains` and `overwrite.cli.url`, and
-/// the address LosOS Git hands out. A space, a slash, a leading hyphen or a 64th
+/// the address LosOS Repos hands out. A space, a slash, a leading hyphen or a 64th
 /// character produces either a config that will not evaluate or an appliance
 /// that boots unreachable — and there is no SSH and no login shell to repair
 /// it from. The admin UI checks this too, but a browser is not a trust

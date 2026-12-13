@@ -50,8 +50,8 @@ das Wire-Format [`backend/schema.json`](https://github.com/dasmatus/losos/blob/m
 
 ## Workloads {#workloads}
 
-LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) und LosOS Git
-(`modules/git.nix`, `backend/src/forge/`) sind eigene Dienste auf dem Host
+LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) und LosOS Repos
+(`modules/repos.nix`, `backend/src/forge/`) sind eigene Dienste auf dem Host
 und lauschen je auf einem Unix-Socket, den nur nginx öffnen darf. Der eigene
 k3s-Cluster der Box betreibt nur die als `shared` installierten Apps,
 solange die Box ihre Festplatte mit einem Mesh teilt; seine Pods nutzen
@@ -66,7 +66,7 @@ Containern.
 admin-ui/app/            the admin SPA
 admin-ui/tui/            losos, the terminal client (Rust)
 admin-ui/lab/            LosOS Diagrams' core and canvas (Rust, WebAssembly)
-admin-ui/themes/         LosOS Cloud and LosOS Git: themes on the SPA's tokens.css, logos, names
+admin-ui/themes/         LosOS Cloud and LosOS Repos: themes on the SPA's tokens.css, logos, names
 admin-ui/design-system/  dev-only tokens and React wrapper; not shipped
 backend/                 lososd + losos-ctl (Rust)
 edge/registrar/          the edge registrar (Rust)
@@ -234,7 +234,7 @@ ist Daten, also prüft ein Test die Reihenfolge der zerstörerischen Schritte,
 ohne irgendetwas zu formatieren. Der Wire-Vertrag ist `backend/schema.json`.
 Setze `losos.backend.package = null`, um ohne den Daemon zu laufen.
 
-**Jede Option in einem Bereich, und die Konfiguration in LosOS Git**
+**Jede Option in einem Bereich, und die Konfiguration in LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
 `backend/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
@@ -258,8 +258,8 @@ Jedes Apply, jeder Moduswechsel und jedes Zurücksetzen ist ein Commit in
 `/etc/nixos`, dem Repository, das der Installer angelegt hat. Ein
 Abgleich-Thread in lososd fragt alle 30 s ab. Er legt das LosOS-Git-Konto
 des Admins an (`notshared`, ein Administrator) sowie ein privates
-Repository `losos-config`, mit dem Admin-Token, das LosOS Git beim ersten
-Start schreibt (`/var/lib/losos-git/admin-token`). Er pusht, wenn LosOS Git
+Repository `losos-config`, mit dem Admin-Token, das LosOS Repos beim ersten
+Start schreibt (`/var/lib/losos-repos/admin-token`). Er pusht, wenn LosOS Repos
 zurückliegt. Hat ein Klon vorausgepusht, macht er einen Fast-Forward, lässt
 das neue `overrides.nix` durch dasselbe Tor und baut neu. Eine divergierte
 Historie meldet er und rührt sie nie an. Dahinter steht absichtlich **kein
@@ -276,13 +276,13 @@ früher schnitt es auch innerhalb, was das Standard-`upgradeFlakeUri`
 verstümmelte. Und eine Liste ist eine Zeile `[ "a" "b" ]`, nur Strings.
 
 **Workloads und die einzige Eingangstür** (`modules/containers.nix`,
-`modules/cluster.nix`, `modules/cloud.nix`, `modules/git.nix`).
-systemd-nspawn ist weg, und mit ihm die App-Modi: LosOS Cloud und LosOS Git
+`modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
+systemd-nspawn ist weg, und mit ihm die App-Modi: LosOS Cloud und LosOS Repos
 laufen auf dem Host, jeder unter einem eigenen Benutzer, und der eigene
 lokale k3s-Cluster der Box betreibt nur die als `shared` installierten Apps.
 nginx belegt die Webports 80 und 443. Er routet nach
 Pfad auf dem mDNS-Namen der Appliance (`<hostName>.local/cloud/` und die
-Adressen, die die Nextcloud-Apps aufrufen, `/git/`) und liefert die
+Adressen, die die Nextcloud-Apps aufrufen, `/repos/`) und liefert die
 Admin-SPA auf demselben vhost aus. Apps, die ein Besitzer als `notshared`
 installiert, und die eigenen Apps der Box laufen dagegen auf Podman ohne
 root mit Podman Compose (`modules/apps.nix`, [App-Format](app-format.md)),
@@ -296,14 +296,14 @@ seine Prometheus-Metriken antworten auf `127.0.0.1:${losos.apps.traefikPort}`
 (8089), wo lososds Statistik-Plugin sie einmal pro Minute für
 `GET /api/statistics` liest.
 
-**LosOS Git** (`modules/git.nix`, `backend/src/forge/`, das Binary
-`losos-git` aus dem Crate von lososd). Der Git-Server der Box, unter einem
+**LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, das Binary
+`losos-repos` aus dem Crate von lososd). Der Git-Server der Box, unter einem
 eigenen Benutzer. Das Smart HTTP von git (`git-upload-pack` und
 `git-receive-pack --stateless-rpc`, Protokoll v2 eingeschlossen) streamt in
 beide Richtungen, Konten, Tokens und Repository-Einträge sind eine
 SQLite-Datei, und die Repositorys liegen bare unter
-`/var/lib/losos-git/repositories/<owner>/<name>.git`. Es lauscht zweimal:
-auf `/run/losos-git/http.sock`, den nur nginx öffnen darf und der einzige
+`/var/lib/losos-repos/repositories/<owner>/<name>.git`. Es lauscht zweimal:
+auf `/run/losos-repos/http.sock`, den nur nginx öffnen darf und der einzige
 Ort ist, an dem es der Person glaubt, die LosOS Login in den
 `X-Losos-Cloud-*`-Headern nennt, und auf `127.0.0.1:3000` nur für Tokens,
 wo lososd das Konfigurations-Repository führt und die Tokens der Rechner
@@ -311,14 +311,14 @@ erstellt. Ein Token wird als sein SHA-256 gespeichert und trägt Scopes.
 Issues, Pull Requests, Kommentare, Labels und Anhänge liegen in derselben
 Datei und werden unter `/api/v1/repos/…` gelesen.
 
-Eine Box, auf der Forgejo lief, nimmt dessen Einträge mit. Bevor LosOS Git
-zum ersten Mal startet, verschiebt `losos-git-forgejo-import` die
+Eine Box, auf der Forgejo lief, nimmt dessen Einträge mit. Bevor LosOS Repos
+zum ersten Mal startet, verschiebt `losos-repos-forgejo-import` die
 Repositorys ohne ihre Hooks, exportiert die Datenbank von Forgejo (aus
 Postgres, auf einer nativen Box aus SQLite), behält einen vollständigen
-Dump davon, und `losos-git import-forgejo` übernimmt Konten,
+Dump davon, und `losos-repos import-forgejo` übernimmt Konten,
 Mitarbeitende, Zugriffstokens (die alten Werte funktionieren weiter),
 Labels, Issues, Pull Requests, Kommentare, Zuständige und Anhänge. Aus
-einer Organisation wird ein Konto mit demselben Namen. Was in LosOS Git
+einer Organisation wird ein Konto mit demselben Namen. Was in LosOS Repos
 keinen Platz hat (Meilensteine, Releases, Zeitleisteneinträge wie „hat das
 geschlossen“), wird im Bericht gezählt und genannt, nie stillschweigend
 verworfen. Nichts von Forgejo wird gelöscht, und ein fehlgeschlagener Lauf
@@ -334,15 +334,15 @@ Nix-Closure, weil die Quell-*Wurzel* von `losos-admin-ui` `admin-ui/app` ist.
 Das ist eine stärkere Garantie als der Namensfilter `design-system`, den sie
 ersetzt hat und den eine Umbenennung ausgehebelt hätte.
 
-**Ein Erscheinungsbild für Admin-Seiten, LosOS Cloud und LosOS Git**
-(`admin-ui/themes/`). LosOS Cloud und LosOS Git sind Seiten aus dem eigenen
+**Ein Erscheinungsbild für Admin-Seiten, LosOS Cloud und LosOS Repos**
+(`admin-ui/themes/`). LosOS Cloud und LosOS Repos sind Seiten aus dem eigenen
 Build der Admin-Oberfläche (`admin-ui/app/cloud/`, `admin-ui/app/git/`) und
 nutzen deshalb dieselben Komponenten und dieselbe `tokens.css`. `tokens.css`
 ist absichtlich reines CSS: Das Theme von LosOS Login liefert es Byte für
 Byte als `losos-tokens.css` aus und bildet seine eigenen Variablen darauf ab,
 sodass eine dort geänderte Farbe alle mitzieht.
 
-Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Git**.
+Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Repos**.
 Beide bekommen Logos, die aus `admin-ui/themes/brand/`
 gezeichnet sind. `marks.py` verpackt `salmon.png`, einen lebenden
 Silberlachs, ausgeschnitten aus einem Foto von NOAA Fisheries, in die SVGs
@@ -473,7 +473,7 @@ nächtlicher Neubau ohne Platz zum Bauen. Das Journal ist auf
 `losos.logs.journalMaxUse` (512 MB) und einen Monat begrenzt. Das Kubelet
 jedes Clusters behält drei Dateien zu 10 MiB pro Container
 (`containerLogMaxSize`, `containerLogMaxFiles`). Das deckt LosOS Cloud,
-LosOS Git und die Apps ab, weil sie auf stdout protokollieren. logrotate
+LosOS Repos und die Apps ab, weil sie auf stdout protokollieren. logrotate
 rotiert `audit.log` und `rebuild.log` von lososd bei 10 MB und ergänzt die
 nginx-Regel, die nixpkgs mitbringt, um eine Grenze von 20 MB. Eine
 tmpfiles-Regel löscht Nix-Build-Protokolle, die älter als 30 Tage sind und
@@ -496,7 +496,7 @@ bauen danach denselben Baum, was eine `github:`-URI hier nicht leisten
 würde: ein Apply baute das ältere `/etc/nixos` und machte das Update der
 Nacht rückgängig. lososd überspringt den Schritt und meldet `kept`, wenn
 seit dem letzten Update eine andere Datei geändert wurde, sodass eine von
-Hand nach LosOS Git gepushte Änderung nie überschrieben wird.
+Hand nach LosOS Repos gepushte Änderung nie überschrieben wird.
 `nix/tests/invariants.nix` pinnt den Schritt.
 
 :::warning[Beide Rebuild-Pfade impure lassen]

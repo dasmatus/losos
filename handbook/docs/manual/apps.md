@@ -15,13 +15,13 @@ client and phone apps sync with it, and calendar apps reach it over CalDAV
 and CardDAV. [LosOS Cloud](losos-cloud) has the details. On the Overview,
 the **Files** and **Photos** tiles open it.
 
-## LosOS Git
+## LosOS Repos
 
 Your repositories, at `http://<address>/git/<account>/<repository>.git`.
-LosOS Git is the box's own Git server. A person LosOS Login knows has an
+LosOS Repos is the box's own Git server. A person LosOS Login knows has an
 account in it from their first visit, under the same name. A computer clones
 and pushes with a token of its own, which git asks for as the password:
-`losos git setup` makes one ([The terminal client](terminal)). The box's own
+`losos repos setup` makes one ([The terminal client](terminal)). The box's own
 configuration is the private repository `notshared/losos-config`
 ([Administration](../in-depth/administration)). Clone addresses follow the
 address you reached the box by. Turn it off in the **Apps** pane if the box is not for code.
@@ -36,7 +36,7 @@ travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 ## The Apps pane
 
 For each app the pane shows whether it is on, and a link. Under them,
-LosOS Cloud and LosOS Git each have a fold of their own, closed until you
+LosOS Cloud and LosOS Repos each have a fold of their own, closed until you
 open it. Below that, **Find more** searches [Artifact Hub](https://artifacthub.io) for Helm charts. The box
 fetches the results, so the search needs the internet. Every row names who
 published the chart. Nobody on the LosOS side has checked any of them.
@@ -45,17 +45,17 @@ published the chart. Nobody on the LosOS side has checked any of them.
 
 ## Settings for everyone
 
-In the LosOS Cloud and LosOS Git folds, the Apps pane has the settings that
+In the LosOS Cloud and LosOS Repos folds, the Apps pane has the settings that
 hold for every account in each app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
 field keeps it for 30 days.
 
-For LosOS Git: whether only signed-in accounts see anything, whether a new
+For LosOS Repos: whether only signed-in accounts see anything, whether a new
 repository starts private or public or like the account's last one, and
 whether pushing to a repository that does not exist yet creates it.
 
-![The Apps pane with the settings for everyone in LosOS Cloud and LosOS Git.](../img/apps-site-settings.png)
+![The Apps pane with the settings for everyone in LosOS Cloud and LosOS Repos.](../img/apps-site-settings.png)
 
 Press **Apply** to use them, like every other setting. The box sets them
 again each time the app starts, so a change made inside an app does not
@@ -153,7 +153,7 @@ runs only in your browser, in a sandboxed frame with no access to the box
 beyond its own data. **Change** opens it in the editor again, and
 **Delete** removes it from the box with everything entered into it.
 
-Each app also has a private repository of its own on LosOS Git, named
+Each app also has a private repository of its own on LosOS Repos, named
 after it (`app-chores` for an app called Chores), and every save is a
 commit there. **Source** on the app's page opens it. Clone it, change
 `app.jsx` and push. Within a minute the box checks the change the way it
@@ -161,8 +161,8 @@ checks a save, and the app runs it. If the change does not compile, the app
 stays as it was, its page says why, and the box adds a commit that puts the
 app back, so your next `git pull` shows that too. Files you add to the
 repository stay there, and the app's data is not in it. The repository
-stays on LosOS Git when you delete the app; delete it there if you want it
-gone. With LosOS Git off, the box keeps the versions itself.
+stays on LosOS Repos when you delete the app; delete it there if you want it
+gone. With LosOS Repos off, the box keeps the versions itself.
 
 ## Apps made for the box
 

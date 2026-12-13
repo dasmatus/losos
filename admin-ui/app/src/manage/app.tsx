@@ -64,7 +64,7 @@ import { Alert as AlertIcon, ArrowLeft, ChartLine, Server } from "@keyline-icons
  * switched on "Let this edge manage the box" on its Mesh page. A box's page
  * is the Apps pane's own parts, with every /api/ call relayed into that box
  * (lib/api.ts routeThrough). The box decides what the edge may call: LosOS
- * cloud, LosOS Git and the apps, nothing of the owner's. Above the boxes, the
+ * cloud, LosOS Repos and the apps, nothing of the owner's. Above the boxes, the
  * Statistics card opens /manage/statistics: what the edge's Traefik counted
  * (edge/registrar/src/stats.rs). */
 
@@ -439,13 +439,13 @@ function BoxParts() {
         </PaneSection>
       ) : form.options.options.length === 0 ? (
         <PaneSection>
-          <GroupTitle>LosOS Cloud · LosOS Git</GroupTitle>
+          <GroupTitle>LosOS Cloud · LosOS Repos</GroupTitle>
           <GroupCaption>{t("manage.site.none")}</GroupCaption>
         </PaneSection>
       ) : (
         <>
           <SiteSettings form={form} app="cloud" title="LosOS Cloud" />
-          <SiteSettings form={form} app="git" title="LosOS Git" />
+          <SiteSettings form={form} app="repos" title="LosOS Repos" />
           <AiPane form={form} />
         </>
       )}

@@ -6,7 +6,7 @@ slug: /manual/chat
 
 # Chat
 
-![Miestnosť repozitára v LosOS Chat s tým, čo tam napísal LosOS Git.](@site/docs/img/chat-room.png)
+![Miestnosť repozitára v LosOS Chat s tým, čo tam napísal LosOS Repos.](@site/docs/img/chat-room.png)
 
 LosOS Chat je komunikátor na zariadení pre každého, kto má účet v LosOS
 Login.
@@ -168,6 +168,6 @@ Aby sa dalo písať aj na servery Matrix na internete, zariadenie potrebuje
 vlastnú doménu, ktorú dosiahnu. `losos.chat.federation.enable` v
 **Nastavenia** > **Rozšírené** spojenie s inými servermi úplne vypne.
 
-Repozitár v [LosOS Git](losos-git#a-chat-room-for-a-repository) tu môže mať
-miestnosť, kam LosOS Git píše, čo sa v ňom deje. Ľudia z iných boxov sa do
-LosOS Git prihlasujú aj svojou chatovou adresou.
+Repozitár v [LosOS Repos](losos-repos#a-chat-room-for-a-repository) tu môže mať
+miestnosť, kam LosOS Repos píše, čo sa v ňom deje. Ľudia z iných boxov sa do
+LosOS Repos prihlasujú aj svojou chatovou adresou.

@@ -999,7 +999,7 @@ mod tests {
 
     #[test]
     fn a_new_repository_takes_a_readme_commit() {
-        let dir = std::env::temp_dir().join(format!("losos-git-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("losos-repos-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let git = Git::new("git", &dir);
         let repo = dir.join("o/r.git");

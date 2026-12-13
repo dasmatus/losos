@@ -51,7 +51,7 @@ Nur die Dateien kommen in Glacier. Der kleine Index, der die Sicherungen
 auflistet, bleibt in Standard, damit die Box einen Wiederherstellungscode
 weiterhin sofort prüfen und alte Sicherungen sofort aufräumen kann. Bei
 Flexible Retrieval und Deep Archive bittet eine Wiederherstellung AWS zuerst,
-die Sicherung bereitzustellen, und wartet; LosOS Cloud und LosOS Git laufen
+die Sicherung bereitzustellen, und wartet; LosOS Cloud und LosOS Repos laufen
 weiter, bis die Dateien zurück sind. AWS berechnet die Bereitstellung, und
 Glacier-Klassen haben außerdem eine Mindestspeicherdauer, sodass eine früh
 aufgeräumte Sicherung trotzdem für diese Dauer berechnet wird.
@@ -75,7 +75,7 @@ außerhalb der Box auf.
 ## Was eine Sicherung enthält \{#what-a-backup-holds}
 
 - die Dateien von LosOS Cloud;
-- die Repositorys von LosOS Git;
+- die Repositorys von LosOS Repos;
 - die Datenbanken von beiden;
 - die Postfächer von LosOS Mail, wo die Box Mail hat (der Mailserver
   pausiert für die paar Sekunden der Kopie);
@@ -94,7 +94,7 @@ die Sicherung gemacht hat, und drücke **Wiederherstellen…**. Die neueste
 Sicherung im Bucket kommt zurück:
 
 - was jetzt auf der Box ist, wird durch den Inhalt der Sicherung ersetzt;
-- LosOS Cloud und LosOS Git halten an, während die Dateien zurückgelegt
+- LosOS Cloud und LosOS Repos halten an, während die Dateien zurückgelegt
   werden, und starten dann wieder. Aus Glacier Flexible Retrieval oder Deep
   Archive wird die Sicherung zuerst bereitgestellt, und das dauert Stunden;
 - die Einstellungen aus der Sicherung werden angewendet, und dabei baut sich

@@ -49,7 +49,7 @@ a čítanie späť viac:
 Do Glacier idú iba súbory. Malý index so zoznamom záloh zostáva v triede
 Štandardné, takže zariadenie stále dokáže okamžite overiť kód obnovy a
 upratať staré zálohy. Pri Flexible Retrieval a Deep Archive obnova najprv
-požiada AWS o sprístupnenie zálohy a čaká; LosOS Cloud a LosOS Git medzitým
+požiada AWS o sprístupnenie zálohy a čaká; LosOS Cloud a LosOS Repos medzitým
 bežia, kým sa súbory nevrátia. AWS si sprístupnenie účtuje a triedy Glacier
 majú aj minimálnu dobu uloženia, takže záloha upratovaná skôr sa za ňu aj
 tak zaplatí.
@@ -71,7 +71,7 @@ zariadenie.
 ## Čo obsahuje záloha \{#what-a-backup-holds}
 
 - súbory LosOS Cloud;
-- repozitáre LosOS Git;
+- repozitáre LosOS Repos;
 - databázy oboch;
 - schránky LosOS Mail, ak zariadenie má Poštu (poštový server sa na pár
   sekúnd kopírovania zastaví);
@@ -89,7 +89,7 @@ V časti **Obnova** napíšte kód obnovy zariadenia, ktoré zálohu vytvorilo, 
 stlačte **Obnoviť…**. Vráti sa najnovšia záloha v buckete:
 
 - to, čo je teraz na zariadení, nahradí obsah zálohy;
-- LosOS Cloud a LosOS Git sa zastavia, kým sa súbory vracajú na miesto, a
+- LosOS Cloud a LosOS Repos sa zastavia, kým sa súbory vracajú na miesto, a
   potom sa znova spustia. Zálohu z Glacier Flexible Retrieval alebo Deep
   Archive treba najprv sprístupniť, čo trvá hodiny;
 - zariadenie použije nastavenia zo zálohy, čím sa znova zostaví;

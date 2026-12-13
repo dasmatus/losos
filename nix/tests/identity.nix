@@ -28,11 +28,11 @@
 #     that run out, hold a person to their own account and out of the apps
 #     until they comply, and let them go the moment they do.
 #
-# The front vhost carries LosOS Git's routes, and LosOS Git is the real one
-# (modules/git.nix), asked who it thinks is calling. That is where signing in
-# to LosOS Git with LosOS Login (modules/app-sign-in.nix) is decided: who
+# The front vhost carries LosOS Repos's routes, and LosOS Repos is the real one
+# (modules/repos.nix), asked who it thinks is calling. That is where signing in
+# to LosOS Repos with LosOS Login (modules/app-sign-in.nix) is decided: who
 # nginx names to it, on which pages, and where it sends a person LosOS Login
-# does not know. nix/tests/app-sign-in.nix checks LosOS Git on those headers,
+# does not know. nix/tests/app-sign-in.nix checks LosOS Repos on those headers,
 # and nix/tests/cloud.nix signs in to LosOS Cloud the same way.
 { pkgs }:
 
@@ -59,7 +59,7 @@ pkgs.testers.nixosTest {
           ../../modules/tls.nix
           ../../modules/daemon.nix
           ../../modules/identity.nix
-          ../../modules/git.nix
+          ../../modules/repos.nix
         ];
         losos = {
           hostName = "mattbox";
@@ -325,11 +325,11 @@ pkgs.testers.nixosTest {
         return 200, json.loads(node.succeed("cat /tmp/app"))
 
     def git(cookie=None, extra="", answer=None):
-        """Who LosOS Git thinks is calling: its own account of the caller,
+        """Who LosOS Repos thinks is calling: its own account of the caller,
         or Nones when it sees nobody (401). `answer` is (code, body) from
         somewhere other than the LAN, e.g. the tunnel."""
         if answer is None:
-            answer = app("/git/api/v1/user", cookie, extra)
+            answer = app("/repos/api/v1/user", cookie, extra)
         code, sent = answer
         if code == 401:
             return (None, None, None)
@@ -338,8 +338,8 @@ pkgs.testers.nixosTest {
             sent = json.loads(sent)
         return (sent["login"], sent["full_name"], sent["email"])
 
-    with subtest("LosOS Git hears who LosOS Login vouches for, and nobody else"):
-        box.wait_for_unit("losos-git.service")
+    with subtest("LosOS Repos hears who LosOS Login vouches for, and nobody else"):
+        box.wait_for_unit("losos-repos.service")
         # A fresh sign-in, after the restarts above.
         cookie = sign_in("matus", PASSWORD)
         got = git(cookie)
@@ -353,14 +353,14 @@ pkgs.testers.nixosTest {
         # git brings credentials of its own: a password where a token
         # belongs names nobody, and is refused rather than taken for the
         # cookie's person.
-        code, _ = app("/git/notshared/x.git/info/refs?service=git-upload-pack",
+        code, _ = app("/repos/notshared/x.git/info/refs?service=git-upload-pack",
                       cookie, extra="-u matus:pw")
         assert code == 401, code
 
     with subtest("each app's sign-in page goes to LosOS Login, or past it"):
         signin = f"https://{BOX}/auth/?rd=https://{BOX}"
-        code, where = app("/git/notshared/x")
-        assert code == 302 and where == signin + "/git/", (code, where)
+        code, where = app("/repos/notshared/x")
+        assert code == 302 and where == signin + "/repos/", (code, where)
 
     def tunnel(path, host, cookie=None, proto="https", extra=""):
         """A request the way the edge's tunnel delivers it: plain http from
@@ -397,7 +397,7 @@ pkgs.testers.nixosTest {
         # The sessions are in LosOS Login's Redis, so the restart ended none.
         assert api("/api/state", cookie)[0] == 200
         # Through the tunnel: LosOS Login, on the public name.
-        code, where = tunnel("/git/", public)
+        code, where = tunnel("/repos/", public)
         assert code == 302, (code, where)
         assert where == f"https://{public}/auth/?rd=https://{public}/git/", where
         # The portal answers there over the browser's https, with no loop;
@@ -415,13 +415,13 @@ pkgs.testers.nixosTest {
         m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+);.*domain={}".format(re.escape(public)), head)
         assert m, head
         outside = m.group(1)
-        code, sent = tunnel("/git/api/v1/user", public, outside)
+        code, sent = tunnel("/repos/api/v1/user", public, outside)
         assert git(answer=(code, sent))[0] == "eva", (code, sent)
         # The admin pages stay on the LAN.
         assert tunnel("/api/state", public, outside)[0] == 403
         # LosOS Login down: a page that waits for it, nobody named.
         box.systemctl("stop losos-identity.path authelia-losos.service")
-        code, _ = app("/git/", cookie)
+        code, _ = app("/repos/", cookie)
         assert code == 503, code
         page = laptop.succeed("cat /tmp/app")
         assert "LosOS Login is starting" in page and 'http-equiv="refresh"' in page, page
@@ -434,10 +434,10 @@ pkgs.testers.nixosTest {
         assert git(cookie)[0] == "notshared"
 
     with subtest("only root, nginx and the app itself reach the apps' ports"):
-        # LosOS Git believes the headers only on its socket, which nginx
+        # LosOS Repos believes the headers only on its socket, which nginx
         # alone may open; its loopback port takes tokens and nothing else.
         me = "http://git/api/v1/user -H 'X-Losos-Cloud-User: notshared'"
-        sock = "--unix-socket /run/losos-git/http.sock"
+        sock = "--unix-socket /run/losos-repos/http.sock"
         box.succeed(f"runuser -u nginx -- curl -sf {sock} {me}")
         box.fail(f"runuser -u nobody -- curl -s --max-time 5 {sock} {me}")
         code = box.succeed(
@@ -515,7 +515,7 @@ pkgs.testers.nixosTest {
         if code == 403:
             assert json.loads(body)["noAccount"] is True, body
         # LosOS Login looks the person up on every request, so the old
-        # cookie no longer names anyone to LosOS Git.
+        # cookie no longer names anyone to LosOS Repos.
         assert git(eva) == (None, None, None)
         body = json.dumps({"username": "eva", "password": "Eva-Reset-Password-55"})
         code = status(
@@ -712,7 +712,7 @@ pkgs.testers.nixosTest {
         # LosOS Login names them to no app, and the apps' sign-in pages say
         # why.
         eventually(lambda: git(oma) == (None, None, None))
-        assert app("/git/", oma)[0] == 403
+        assert app("/repos/", oma)[0] == 403
         assert "Finish your account first" in laptop.succeed("cat /tmp/app")
         assert git(cookie)[0] == "notshared"
         listed = json.loads(api("/api/people", cookie)[1])

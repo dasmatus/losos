@@ -478,7 +478,7 @@ function buildFacts({
   availability: { seen: Availabilities; measured: boolean };
   status: StatusResponse | null;
   storage: HomeStorage | null;
-  /** Open issues given to the person, from LosOS Git's tracker. */
+  /** Open issues given to the person, from LosOS Repos's tracker. */
   assigned?: number | null;
 }): AppFacts {
   const details: Partial<Record<AppId, string>> = {};
@@ -514,8 +514,8 @@ function buildFacts({
   };
 }
 
-/* How many open issues LosOS Git's tracker has given the person, for the
- * line under the Issues tile. Asked of LosOS Git as whoever is signed in
+/* How many open issues LosOS Repos's tracker has given the person, for the
+ * line under the Issues tile. Asked of LosOS Repos as whoever is signed in
  * through LosOS Login; anything else (the spare key, no tracker) is no
  * line at all. */
 function useAssignedIssues(ask: boolean): number | null {

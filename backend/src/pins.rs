@@ -1,14 +1,14 @@
 //! The two lists the sidebar's pin picker offers, each one searchable so
 //! the page can look things up by name. The pins themselves, and what makes
 //! one, are the pins plugin's (`plugins/pins/`); what the picker offers is
-//! still lososd's, because it speaks to LosOS Cloud and LosOS Git in ways
+//! still lososd's, because it speaks to LosOS Cloud and LosOS Repos in ways
 //! only lososd may.
 //!
 //! - a folder of LosOS Cloud, or the files whose name matches, from
 //!   anywhere in it;
-//! - the owner's repositories on LosOS Git.
+//! - the owner's repositories on LosOS Repos.
 //!
-//! - **LosOS Git** is asked as the bot administrator lososd already talks
+//! - **LosOS Repos** is asked as the bot administrator lososd already talks
 //!   to it as (`crate::config_repo`), for the owner's repositories,
 //!   private ones included.
 //! - **LosOS Cloud** is asked over WebDAV on its socket, naming the owner
@@ -55,7 +55,7 @@ pub fn validate_path(path: &str) -> anyhow::Result<()> {
     }
 }
 
-// ── LosOS Git: the owner's repositories ───────────────────────────────────
+// ── LosOS Repos: the owner's repositories ───────────────────────────────────
 
 /// Search text: printable, at most [`MAX_QUERY_CHARS`]. `None` for none.
 pub fn validate_query(query: Option<&str>) -> anyhow::Result<Option<String>> {
@@ -70,7 +70,7 @@ pub fn validate_query(query: Option<&str>) -> anyhow::Result<Option<String>> {
     Ok(Some(query.to_string()))
 }
 
-/// `GET /api/git/repos[?q=...]`: every repository, or those whose name or
+/// `GET /api/repos/repos[?q=...]`: every repository, or those whose name or
 /// description holds the text.
 pub fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow::Result<Value> {
     let query = validate_query(query)?;
@@ -107,11 +107,11 @@ pub fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow::Result
         // No account yet: the reconciler makes it within a minute of LosOS
         // Git coming up, so this is "not yet", not "none".
         Answer::Missing => unavailable("notUp"),
-        other => anyhow::bail!("LosOS Git refused the repository list: {other:?}"),
+        other => anyhow::bail!("LosOS Repos refused the repository list: {other:?}"),
     }
 }
 
-/// The rows of a LosOS Git repository list, sorted by name.
+/// The rows of a LosOS Repos repository list, sorted by name.
 pub fn parse_repos(doc: &Value) -> Vec<Value> {
     let mut rows: Vec<Value> = doc
         .as_array()
@@ -700,7 +700,7 @@ mod tests {
     }
 
     #[test]
-    fn repositories_come_from_the_owners_account_on_losos_git() {
+    fn repositories_come_from_the_owners_account_on_losos_repos() {
         let mut f = FakeLosos::new();
         assert_eq!(cmd_git_repos(&mut f, None).unwrap()["reason"], "noGit");
         let mut f = FakeLosos::new().with_config_repo();

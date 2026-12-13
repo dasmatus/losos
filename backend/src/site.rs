@@ -1,7 +1,7 @@
-//! The settings of LosOS Cloud and LosOS Git, on a route of their own.
+//! The settings of LosOS Cloud and LosOS Repos, on a route of their own.
 //!
 //! `GET /api/site` and `POST /api/site` are the apps section's way to change
-//! what LosOS Cloud keeps (`losos.cloud.trashDays`) and LosOS Git's site
+//! what LosOS Cloud keeps (`losos.cloud.trashDays`) and LosOS Repos's site
 //! settings would otherwise hold, without `POST /api/apply`, which writes any option
 //! and is admin only. A company edge the owner lets manage the box
 //! (`crate::edge::manageable`) reaches these two routes and nothing that
@@ -20,7 +20,7 @@ use crate::overrides::parse_line;
 /// ending in `.`), without the `losos.` prefix.
 pub const OPTIONS: &[&str] = &[
     "cloud.trashDays",
-    "git.site.",
+    "repos.site.",
     "ai.",
     "assistant.enable",
     "builder.enable",
@@ -29,6 +29,16 @@ pub const OPTIONS: &[&str] = &[
     "calls.agent.enable",
     "cloud.photos.faces",
 ];
+
+/// The name this build writes. An older client (or a persisted
+/// overrides.nix) still says `git.site.…`; canonicalise it the way
+/// `options::canonical` does for Apply, so both spellings land on
+/// the one `repos.site.…` option.
+fn canonical_name(name: &str) -> String {
+    name.strip_prefix("git.")
+        .map(|rest| format!("repos.{rest}"))
+        .unwrap_or_else(|| name.to_string())
+}
 
 pub fn is_site(name: &str) -> bool {
     OPTIONS.iter().any(|o| match o.strip_suffix('.') {
@@ -54,9 +64,11 @@ pub fn view(doc: &OptionsDoc, overrides: &str) -> Value {
 /// Check one change against the document: a site option the box declares,
 /// not fixed by someone else, and a literal of its kind on one line.
 pub fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(), Rejected> {
+    let owned = canonical_name(name);
+    let name = &owned;
     if !is_site(name) {
         return Err(Rejected(format!(
-            "losos.{name} is not a setting of LosOS Cloud, LosOS Git or AI"
+            "losos.{name} is not a setting of LosOS Cloud, LosOS Repos or AI"
         )));
     }
     let Some(opt) = doc.find(name) else {
@@ -88,7 +100,9 @@ pub fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(), Reje
 /// than half rewritten.
 pub fn patch(overrides: &str, changes: &[(String, Option<String>)]) -> Result<String, Rejected> {
     let mut lines: Vec<String> = overrides.lines().map(str::to_string).collect();
-    for (name, raw) in changes {
+    for (raw_name, raw) in changes {
+        let owned = canonical_name(raw_name);
+        let name = &owned;
         let alone = |l: &String| {
             parse_line(l).is_some_and(|(k, _)| k == *name)
                 && l.matches('=').count() == 1
@@ -153,13 +167,13 @@ mod tests {
             "options": [
                 { "name": "cloud.trashDays", "group": "cloud",
                   "editor": { "kind": "int", "min": 1, "max": 3650 }, "nixType": "int" },
-                { "name": "git.site.defaultPrivate", "group": "git",
+                { "name": "repos.site.defaultPrivate", "group": "repos",
                   "editor": { "kind": "enum", "values": ["last", "private", "public"] }, "nixType": "enum" },
-                { "name": "git.site.requireSignIn", "group": "git",
+                { "name": "repos.site.requireSignIn", "group": "repos",
                   "editor": { "kind": "bool" }, "nixType": "bool" },
                 { "name": "hostName", "group": "general",
                   "editor": { "kind": "str" }, "nixType": "str" },
-                { "name": "git.site.fixedOne", "group": "git",
+                { "name": "repos.site.fixedOne", "group": "repos",
                   "editor": { "kind": "bool" }, "nixType": "bool", "fixed": "installer" }
             ]
         }))
@@ -169,13 +183,13 @@ mod tests {
     #[test]
     fn only_the_two_apps_settings_are_site_settings() {
         assert!(is_site("cloud.trashDays"));
-        assert!(is_site("git.site.defaultPrivate"));
+        assert!(is_site("repos.site.defaultPrivate"));
         assert!(is_site("ai.disable"));
         assert!(is_site("ai.office.enable"));
         assert!(is_site("assistant.enable"));
         assert!(is_site("builder.enable"));
-        assert!(!is_site("git.site."));
-        assert!(!is_site("git.siteX.a"));
+        assert!(!is_site("repos.site."));
+        assert!(!is_site("repos.siteX.a"));
         assert!(!is_site("cloud.trashDaysX"));
         assert!(!is_site("hostName"));
         assert!(!is_site("sharingMyStorage"));
@@ -203,23 +217,26 @@ mod tests {
         assert!(check(&d, "cloud.trashDays", None).is_ok());
         assert!(check(&d, "cloud.trashDays", Some("0")).is_err());
         assert!(check(&d, "cloud.trashDays", Some("30; losos.hostName = \"x\"")).is_err());
-        assert!(check(&d, "git.site.defaultPrivate", Some("\"public\"")).is_ok());
+        assert!(
+            check(&d, "git.site.defaultPrivate", Some("\"public\"")).is_ok(),
+            "legacy spelling canonicalises"
+        );
         assert!(check(
             &d,
-            "git.site.defaultPrivate",
+            "repos.site.defaultPrivate",
             Some("\"public\"; losos.hostName = \"x\"")
         )
         .is_err());
-        assert!(check(&d, "git.site.defaultPrivate", Some("\"pub\nlic\"")).is_err());
+        assert!(check(&d, "repos.site.defaultPrivate", Some("\"pub\nlic\"")).is_err());
         assert!(check(
             &d,
-            "git.site.defaultPrivate",
+            "repos.site.defaultPrivate",
             Some("\"${builtins.readFile \"/x\"}\"")
         )
         .is_err());
         assert!(check(&d, "hostName", Some("\"x\"")).is_err());
-        assert!(check(&d, "git.site.notDeclared", Some("1")).is_err());
-        assert!(check(&d, "git.site.fixedOne", Some("true")).is_err());
+        assert!(check(&d, "repos.site.notDeclared", Some("1")).is_err());
+        assert!(check(&d, "repos.site.fixedOne", Some("true")).is_err());
     }
 
     #[test]

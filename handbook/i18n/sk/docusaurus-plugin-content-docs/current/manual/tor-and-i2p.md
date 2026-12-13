@@ -9,7 +9,7 @@ slug: /manual/tor-and-i2p
 Zariadenie môže mať adresu v sieti Tor, meno končiace na `.onion`, a adresu
 v sieti I2P, meno končiace na `.b32.i2p`. Ktokoľvek s Tor Browserom alebo s
 prehliadačom nastaveným pre I2P na nej odkiaľkoľvek otvorí LosOS Login,
-LosOS Cloud a LosOS Git. Zariadenie na to nepotrebuje edge ani doménu. Na
+LosOS Cloud a LosOS Repos. Zariadenie na to nepotrebuje edge ani doménu. Na
 routeri sa nič neotvára, pretože Tor aj I2P sa zo zariadenia pripájajú
 smerom von.
 
@@ -45,7 +45,7 @@ nedá.
 
 Na týchto adresách zariadenie odpovedá na to isté, na čo odpovedá jeho
 verejné meno cez edge: LosOS Login na `/auth/`, LosOS Cloud na `/cloud/` a
-LosOS Git na `/git/`. Stránky správy, `/api/` a prvé nastavenie odpovedia
+LosOS Repos na `/repos/`. Stránky správy, `/api/` a prvé nastavenie odpovedia
 `403`, nech prehliadač pošle akékoľvek meno.
 
 ## Adresy od vášho edge

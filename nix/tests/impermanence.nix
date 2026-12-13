@@ -152,7 +152,7 @@ pkgs.testers.nixosTest {
     # Everything the appliance must not lose. The paths are the ones the
     # modules actually use: lososd's state file and the token it mints
     # (modules/daemon.nix), LosOS Cloud's state (modules/cloud.nix) and
-    # LosOS Git's (modules/git.nix), the Kubernetes node identity under
+    # LosOS Repos's (modules/repos.nix), the Kubernetes node identity under
     # /etc/rancher (modules/cluster.nix), and the three data homes.
     machine.succeed(
         "install -d -m 0755 /var/lib/losos",
@@ -162,9 +162,9 @@ pkgs.testers.nixosTest {
         # sealed credential; nothing here needs to open it.
         "head -c 64 /dev/urandom | base64 -w0 > /etc/credstore.encrypted/admin-token",
         "chmod 0600 /etc/credstore.encrypted/admin-token",
-        "install -d /var/lib/losos-cloud /var/lib/losos-git",
+        "install -d /var/lib/losos-cloud /var/lib/losos-repos",
         "echo cloud-state > /var/lib/losos-cloud/marker",
-        "echo git-state > /var/lib/losos-git/marker",
+        "echo git-state > /var/lib/losos-repos/marker",
         "echo notshared-doc > /home/notshared/data/marker",
         "echo shared-doc > /home/shared/data/marker",
         "echo kindashared-doc > /home/kindashared/data/marker",
@@ -208,7 +208,7 @@ pkgs.testers.nixosTest {
     with subtest("the persisted set survives the reboot"):
         assert machine.succeed("cat /var/lib/losos/state.json").strip() == '{"mode":"local"}'
         assert machine.succeed("cat /var/lib/losos-cloud/marker").strip() == "cloud-state"
-        assert machine.succeed("cat /var/lib/losos-git/marker").strip() == "git-state"
+        assert machine.succeed("cat /var/lib/losos-repos/marker").strip() == "git-state"
         assert machine.succeed("cat /home/notshared/data/marker").strip() == "notshared-doc"
         assert machine.succeed("cat /home/shared/data/marker").strip() == "shared-doc"
         assert machine.succeed("cat /home/kindashared/data/marker").strip() == "kindashared-doc"

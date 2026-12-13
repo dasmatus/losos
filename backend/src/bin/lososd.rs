@@ -5,7 +5,7 @@
 //!   1. claims `org.losos1` on the system bus and exports the control
 //!      interface for `losos-ctl`,
 //!   2. re-attaches a watcher to any rebuild still recorded as in flight,
-//!   3. starts the thread that keeps /etc/nixos in step with LosOS Git, and
+//!   3. starts the thread that keeps /etc/nixos in step with LosOS Repos, and
 //!      the one that drives backups, restores and an erase, and
 //!   4. serves the Bearer-authed loopback HTTP API the admin UI talks to.
 //!

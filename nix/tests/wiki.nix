@@ -1,5 +1,5 @@
 # nixos-test-vms config for LosOS Wiki on a real box: spaces kept as LosOS
-# Git wikis (backend/src/forge/wiki.rs, modules/git.nix), the directory and
+# Git wikis (backend/src/forge/wiki.rs, modules/repos.nix), the directory and
 # editor in the admin UI at /wikis (admin-ui/app/src/wikis/), a space's
 # published site at /wiki/<owner>/<space>/ (src/wiki/site.tsx, the `/wiki/`
 # location of modules/containers.nix), and the knowledge bases LosOS Cloud
@@ -9,7 +9,7 @@
 # The box shares and is in a mesh, so LosOS Cloud publishes knowledge bases
 # (nix/cluster.nix is not imported: `cluster.enable` is the gate's half,
 # with no edge to join, as in nix/tests/notes.nix). The laptop is the
-# owner's computer on the LAN, and Eva has an account in LosOS Git:
+# owner's computer on the LAN, and Eva has an account in LosOS Repos:
 #
 #   * the owner clones garden.wiki.git, writes pages in folders with a
 #     sidebar, a footer and a picture, and pushes them; Eva writes the wiki
@@ -24,7 +24,7 @@
 #     served as a picture, and nothing else from the wiki is;
 #   * the owner publishes a folder of notes as a knowledge base;
 #   * Chromium signs in through LosOS Login and pictures /wikis, a page, the
-#     editor, the search, a new space, the published site and LosOS Git's
+#     editor, the search, a new space, the published site and LosOS Repos's
 #     repository menu (nix/tests/screens/), light, dark and on a phone, then
 #     saves an edit and makes a space in the browser, and the test reads
 #     both back from Git.
@@ -102,7 +102,7 @@ let
       - [[Guides/Watering|Watering]]
     '';
     "_Footer.md" = ''
-      Every change is a commit in the space's history in LosOS Git.
+      Every change is a commit in the space's history in LosOS Repos.
     '';
   };
   wiki = pkgs.runCommand "garden-wiki" { } (
@@ -238,12 +238,12 @@ let
             }
             {
               name = "git-repository";
-              path = "/git/notshared/garden";
+              path = "/repos/notshared/garden";
             }
           ];
     };
-    # The handbook's pictures of LosOS Wiki and LosOS Git, in its three
-    # languages: handbook/docs/img/{wiki-*,losos-git-repository}{,-sk,-de}.png.
+    # The handbook's pictures of LosOS Wiki and LosOS Repos, in its three
+    # languages: handbook/docs/img/{wiki-*,losos-repos-repository}{,-sk,-de}.png.
     # The repository page is here rather than above: on a phone its menu,
     # Wiki included, is folded away.
     handbook = plan "handbook" {
@@ -284,8 +284,8 @@ let
           waitFor = garden;
         }
         {
-          name = "losos-git-repository";
-          path = "/git/notshared/garden";
+          name = "losos-repos-repository";
+          path = "/repos/notshared/garden";
           waitFor.selector = "[data-repo-wiki]";
         }
       ];
@@ -369,7 +369,7 @@ pkgs.testers.nixosTest {
         ../../modules/daemon.nix
         ../../modules/identity.nix
         ../../modules/cloud.nix
-        ../../modules/git.nix
+        ../../modules/repos.nix
       ];
       networking.hostName = "mattbox";
       losos = {
@@ -442,14 +442,14 @@ pkgs.testers.nixosTest {
     laptop.succeed("true")
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("lososd.service")
-    box.wait_for_unit("losos-git.service")
+    box.wait_for_unit("losos-repos.service")
     box.wait_for_unit("losos-cloud.service")
     box.wait_for_open_port(3000)
 
     cert = box.succeed("cat /var/lib/losos-tls/cert.pem")
     laptop.succeed(f"cat > {CA} <<'EOF'\n{cert}EOF")
     laptop.succeed(f"git config --system http.sslCAInfo {CA}")
-    git_admin = box.succeed("cat /var/lib/losos-git/admin-token").strip()
+    git_admin = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
 
     def curl(args):
         return laptop.succeed(f"curl -s --cacert {CA} {args}")
@@ -458,7 +458,7 @@ pkgs.testers.nixosTest {
         return int(curl(f"-o /dev/null -w '%{{http_code}}' {args}"))
 
     def forge(method, path, body=None, token=None):
-        """LosOS Git's API on its loopback port: (status, JSON or text)."""
+        """LosOS Repos's API on its loopback port: (status, JSON or text)."""
         args = f"-s -o /tmp/forge -w '%{{http_code}}' -X {method}"
         args += f" -H 'Authorization: token {token or git_admin}'"
         if body is not None:
@@ -519,7 +519,7 @@ pkgs.testers.nixosTest {
         assert w["exists"] and w["writable"] and w["home"] == "Home", w
         names = [p["name"] for p in w["pages"]]
         assert names == ["Guides", "Guides/Compost", "Guides/Watering", "Home", "Planting"], names
-        assert w["clone_url"].endswith("/git/notshared/garden.wiki.git"), w
+        assert w["clone_url"].endswith("/repos/notshared/garden.wiki.git"), w
         page = ok("GET", "/repos/notshared/garden/wiki/pages/Guides/Watering", token=owner)
         assert page["title"] == "Watering" and page["sidebar_page"] == "_Sidebar", page
         assert "Every change is a commit" in page["footer"], page
@@ -583,16 +583,16 @@ pkgs.testers.nixosTest {
 
     with subtest("a wiki Forgejo left on disk is its repository's"):
         box.succeed(
-            "cd /var/lib/losos-git/repositories/notshared"
-            " && runuser -u losos-git -- git init -q --bare -b main family.git"
-            " && runuser -u losos-git -- git init -q --bare -b main family.wiki.git",
+            "cd /var/lib/losos-repos/repositories/notshared"
+            " && runuser -u losos-repos -- git init -q --bare -b main family.git"
+            " && runuser -u losos-repos -- git init -q --bare -b main family.wiki.git",
             "rm -rf /tmp/family && mkdir /tmp/family && cd /tmp/family && git init -q -b master"
             " && printf '# Family\\n\\nBirthdays and phone numbers.\\n' > Home.md && git add -A"
             " && git -c user.name=Matus -c user.email=matus@mattbox.local commit -qm 'Home'"
             " && chmod -R a+rX /tmp/family"
-            " && runuser -u losos-git -- git -c safe.directory='*'"
-            "    -C /var/lib/losos-git/repositories/notshared/family.wiki.git fetch -q /tmp/family master:master",
-            "systemctl restart losos-git.service",
+            " && runuser -u losos-repos -- git -c safe.directory='*'"
+            "    -C /var/lib/losos-repos/repositories/notshared/family.wiki.git fetch -q /tmp/family master:master",
+            "systemctl restart losos-repos.service",
         )
         box.wait_for_open_port(3000)
         names = sorted(r["name"] for r in ok("GET", "/users/notshared/repos", token=owner))

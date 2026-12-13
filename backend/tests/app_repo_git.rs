@@ -1,11 +1,11 @@
 //! The owner's apps in repositories of their own, against a real `git` and a
-//! real `losos-git`: lososd's side ([`IoLosos`] and
+//! real `losos-repos`: lososd's side ([`IoLosos`] and
 //! `user_apps::cmd_sync`) makes the private repository, pushes each save,
 //! takes a version a clone pushes and answers one the checks turn down,
 //! the way `src/user_apps.rs` tests it over the fake.
 //!
-//! One test, because the daemon finds LosOS Git through its environment
-//! (`$LOSOS_CONFIG_REPO`, `$LOSOS_GIT_URL`, `$LOSOS_GIT_TOKEN_FILE`), which is
+//! One test, because the daemon finds LosOS Repos through its environment
+//! (`$LOSOS_CONFIG_REPO`, `$LOSOS_REPOS_URL`, `$LOSOS_REPOS_TOKEN_FILE`), which is
 //! the process's, and this file is a process of its own.
 
 use assert_fs::TempDir;
@@ -27,7 +27,7 @@ impl Drop for Server {
     }
 }
 
-/// `losos-git` on a free port; the port and the server.
+/// `losos-repos` on a free port; the port and the server.
 fn start(state: &Path) -> (u16, Server) {
     for _ in 0..5 {
         let port = std::net::TcpListener::bind("127.0.0.1:0")
@@ -35,7 +35,7 @@ fn start(state: &Path) -> (u16, Server) {
             .local_addr()
             .unwrap()
             .port();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_losos-git"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_losos-repos"))
             .args(["serve", "--state-dir"])
             .arg(state)
             .args(["--listen", &format!("127.0.0.1:{port}")])
@@ -47,7 +47,7 @@ fn start(state: &Path) -> (u16, Server) {
             if child.try_wait().unwrap().is_some() {
                 break;
             }
-            assert!(Instant::now() < deadline, "losos-git did not start");
+            assert!(Instant::now() < deadline, "losos-repos did not start");
             std::thread::sleep(Duration::from_millis(50));
         }
         std::thread::sleep(Duration::from_millis(200));
@@ -55,7 +55,7 @@ fn start(state: &Path) -> (u16, Server) {
             return (port, Server(child));
         }
     }
-    panic!("losos-git did not start on any of five ports");
+    panic!("losos-repos did not start on any of five ports");
 }
 
 fn http(port: u16, method: &str, path: &str, token: &str, body: Option<&str>) -> (u16, String) {
@@ -107,7 +107,7 @@ const SOURCE: &str = "function App() {\n  const chores = useCollection('chores')
 #[test]
 fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     let dir = TempDir::new().unwrap();
-    let git_state = dir.path().join("losos-git");
+    let git_state = dir.path().join("losos-repos");
     let (port, _server) = start(&git_state);
     let admin = std::fs::read_to_string(git_state.join("admin-token"))
         .unwrap()
@@ -123,8 +123,8 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     assert!(status < 300, "{status} {body}");
 
     std::env::set_var("LOSOS_CONFIG_REPO", "notshared/losos-config");
-    std::env::set_var("LOSOS_GIT_URL", format!("http://127.0.0.1:{port}"));
-    std::env::set_var("LOSOS_GIT_TOKEN_FILE", git_state.join("admin-token"));
+    std::env::set_var("LOSOS_REPOS_URL", format!("http://127.0.0.1:{port}"));
+    std::env::set_var("LOSOS_REPOS_TOKEN_FILE", git_state.join("admin-token"));
     std::env::remove_var("LOSOS_CONFIG_REMOTE_URL");
     let state_dir = dir.path().join("state");
     std::fs::create_dir_all(&state_dir).unwrap();

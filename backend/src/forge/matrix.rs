@@ -235,7 +235,7 @@ fn get(
     tcp.set_write_timeout(Some(TIMEOUT))
         .map_err(|_| unreachable())?;
     let request = format!(
-        "GET {path} HTTP/1.0\r\nHost: {authority}\r\nAccept: application/json\r\nUser-Agent: LosOS Git\r\n\r\n"
+        "GET {path} HTTP/1.0\r\nHost: {authority}\r\nAccept: application/json\r\nUser-Agent: LosOS Repos\r\n\r\n"
     );
     let mut raw = Vec::new();
     if tls {

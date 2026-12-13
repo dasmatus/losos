@@ -212,10 +212,10 @@ export default defineMessages({
     sk: "Vytvoriť repozitár odoslaním (push) doň",
     de: "Repository durch einen Push anlegen",
   },
-  "panes.apps.site.gitCaption": {
-    en: "These hold for all of LosOS Git. What each account sets for itself stays in LosOS Git.",
-    sk: "Tieto nastavenia platia pre celý LosOS Git. Čo si každý účet nastaví sám pre seba, zostáva v LosOS Git.",
-    de: "Diese gelten für ganz LosOS Git. Was jedes Konto für sich selbst einstellt, bleibt in LosOS Git.",
+  "panes.apps.site.reposCaption": {
+    en: "These hold for all of LosOS Repos. What each account sets for itself stays in LosOS Repos.",
+    sk: "Tieto nastavenia platia pre celý LosOS Repos. Čo si každý účet nastaví sám pre seba, zostáva v LosOS Repos.",
+    de: "Diese gelten für ganz LosOS Repos. Was jedes Konto für sich selbst einstellt, bleibt in LosOS Repos.",
   },
   "panes.apps.findMore": {
     en: "Find more",
@@ -805,14 +805,14 @@ export default defineMessages({
     de: "{name} diese Box verwalten lassen",
   },
   "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Git and the apps here from the edge gateway's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Git a aplikácie tu zo stránky edge gateway.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Git und die Apps hier von der Seite des Edge-Gateways aus ändern.",
+    en: "Its admins could then change LosOS Cloud, LosOS Repos and the apps here from the edge gateway's page.",
+    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos a aplikácie tu zo stránky edge gateway.",
+    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos und die Apps hier von der Seite des Edge-Gateways aus ändern.",
   },
   "panes.mesh.manage.active": {
-    en: "{name} can change LosOS Cloud, LosOS Git and the apps here. It cannot see your files, add people or change anything else.",
-    sk: "{name} môže meniť LosOS Cloud, LosOS Git a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí a nič iné nemení.",
-    de: "{name} kann LosOS Cloud, LosOS Git und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu und ändert sonst nichts.",
+    en: "{name} can change LosOS Cloud, LosOS Repos and the apps here. It cannot see your files, add people or change anything else.",
+    sk: "{name} môže meniť LosOS Cloud, LosOS Repos a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí a nič iné nemení.",
+    de: "{name} kann LosOS Cloud, LosOS Repos und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu und ändert sonst nichts.",
   },
   "panes.mesh.manage.elsewhere": {
     en: "On for {url}, which this box does not use right now, so nothing manages it.",
@@ -853,6 +853,11 @@ export default defineMessages({
     en: "Needs an edge gateway in reach.",
     sk: "Vyžaduje dostupný edge gateway.",
     de: "Braucht ein erreichbares Edge-Gateway.",
+  },
+  "panes.mesh.edge.edgeless": {
+    en: "This box runs without an edge gateway.",
+    sk: "Toto zariadenie beží bez okrajovej brány.",
+    de: "Diese Box läuft ohne Edge-Gateway.",
   },
   "panes.mesh.edge.caption": {
     en: "The edge gateway is the box in the middle. It holds the mesh together and makes yours reachable from outside. This box looks for one on its own network over mDNS every few seconds; an address you set is extra. Anything that shares your storage over the network stays off until one answers. Your own files and apps work either way.",
@@ -1052,9 +1057,9 @@ export default defineMessages({
     de: "Kopiert",
   },
   "panes.network.hidden.caption": {
-    en: "These addresses open LosOS Cloud, LosOS Git and sign-in, and stay the same after a restart. The admin pages stay on your local network, and nothing opens on your router.",
-    sk: "Tieto adresy otvoria LosOS Cloud, LosOS Git a prihlásenie a po reštarte sa nemenia. Stránky správy zostávajú len vo vašej lokálnej sieti a na routeri sa nič neotvára.",
-    de: "Diese Adressen öffnen LosOS Cloud, LosOS Git und die Anmeldung und bleiben nach einem Neustart gleich. Die Verwaltungsseiten bleiben in deinem lokalen Netz, und an deinem Router öffnet sich nichts.",
+    en: "These addresses open LosOS Cloud, LosOS Repos and sign-in, and stay the same after a restart. The admin pages stay on your local network, and nothing opens on your router.",
+    sk: "Tieto adresy otvoria LosOS Cloud, LosOS Repos a prihlásenie a po reštarte sa nemenia. Stránky správy zostávajú len vo vašej lokálnej sieti a na routeri sa nič neotvára.",
+    de: "Diese Adressen öffnen LosOS Cloud, LosOS Repos und die Anmeldung und bleiben nach einem Neustart gleich. Die Verwaltungsseiten bleiben in deinem lokalen Netz, und an deinem Router öffnet sich nichts.",
   },
   "panes.network.domains.title": {
     en: "Your own domain",
@@ -1626,9 +1631,9 @@ export default defineMessages({
   },
   "panes.backup.runs.button": { en: "Back up", sk: "Zálohovať", de: "Sichern" },
   "panes.backup.runs.caption": {
-    en: "A backup holds LosOS Cloud's files and database, LosOS Git's repositories, the folder you share with the mesh, your settings and the look of the home page. The bucket keeps the last seven.",
-    sk: "Záloha obsahuje súbory a databázu LosOS Cloud, repozitáre LosOS Git, priečinok, ktorý zdieľate s mesh sieťou, vaše nastavenia a vzhľad domovskej stránky. Bucket uchováva posledných sedem.",
-    de: "Eine Sicherung enthält die Dateien und die Datenbank von LosOS Cloud, die Repositorys von LosOS Git, den Ordner, den du mit dem Mesh teilst, deine Einstellungen und das Aussehen der Startseite. Der Bucket behält die letzten sieben.",
+    en: "A backup holds LosOS Cloud's files and database, LosOS Repos's repositories, the folder you share with the mesh, your settings and the look of the home page. The bucket keeps the last seven.",
+    sk: "Záloha obsahuje súbory a databázu LosOS Cloud, repozitáre LosOS Repos, priečinok, ktorý zdieľate s mesh sieťou, vaše nastavenia a vzhľad domovskej stránky. Bucket uchováva posledných sedem.",
+    de: "Eine Sicherung enthält die Dateien und die Datenbank von LosOS Cloud, die Repositorys von LosOS Repos, den Ordner, den du mit dem Mesh teilst, deine Einstellungen und das Aussehen der Startseite. Der Bucket behält die letzten sieben.",
   },
   "panes.backup.restore.title": {
     en: "Restore",
@@ -1641,14 +1646,14 @@ export default defineMessages({
     de: "Stelle wieder her…",
   },
   "panes.backup.restore.runningDetail": {
-    en: "LosOS Cloud and LosOS Git are stopped until it is done.",
-    sk: "LosOS Cloud a LosOS Git sú dovtedy zastavené.",
-    de: "LosOS Cloud und LosOS Git sind bis dahin angehalten.",
+    en: "LosOS Cloud and LosOS Repos are stopped until it is done.",
+    sk: "LosOS Cloud a LosOS Repos sú dovtedy zastavené.",
+    de: "LosOS Cloud und LosOS Repos sind bis dahin angehalten.",
   },
   "panes.backup.restore.runningThaw": {
-    en: "AWS is thawing the backup first, which takes hours. LosOS Cloud and LosOS Git keep running until the files come back.",
-    sk: "AWS najprv zálohu sprístupňuje, čo trvá hodiny. LosOS Cloud a LosOS Git bežia, kým sa súbory nevrátia.",
-    de: "AWS stellt die Sicherung zuerst bereit, das dauert Stunden. LosOS Cloud und LosOS Git laufen weiter, bis die Dateien zurück sind.",
+    en: "AWS is thawing the backup first, which takes hours. LosOS Cloud and LosOS Repos keep running until the files come back.",
+    sk: "AWS najprv zálohu sprístupňuje, čo trvá hodiny. LosOS Cloud a LosOS Repos bežia, kým sa súbory nevrátia.",
+    de: "AWS stellt die Sicherung zuerst bereit, das dauert Stunden. LosOS Cloud und LosOS Repos laufen weiter, bis die Dateien zurück sind.",
   },
   "panes.backup.restore.done": {
     en: "Restored",
@@ -3420,9 +3425,9 @@ export default defineMessages({
     de: "Der Chat unter /chat/: Räume, Direktnachrichten, Dateien und Ende-zu-Ende-Verschlüsselung, für alle mit einem LosOS-Login-Konto.",
   },
   "panes.features.git.title": {
-    en: "LosOS Git",
-    sk: "LosOS Git",
-    de: "LosOS Git",
+    en: "LosOS Repos",
+    sk: "LosOS Repos",
+    de: "LosOS Repos",
   },
   "panes.features.git.detail": {
     en: "The box's Git server: repositories for every account on LosOS Login, cloned and pushed over https.",
@@ -3445,9 +3450,9 @@ export default defineMessages({
     de: "Mesh CI",
   },
   "panes.features.ci.detail": {
-    en: "GitHub Actions workflows in LosOS Git's repositories run on the boxes of the mesh. It exists only while the box shares its storage.",
-    sk: "GitHub Actions pracovné postupy v repozitároch LosOS Git bežia na zariadeniach siete. Existuje, len kým zariadenie zdieľa svoje úložisko.",
-    de: "GitHub-Actions-Workflows in den Repositories von LosOS Git laufen auf den Boxen des Mesh. Es existiert nur, solange die Box ihren Speicher teilt.",
+    en: "GitHub Actions workflows in LosOS Repos's repositories run on the boxes of the mesh. It exists only while the box shares its storage.",
+    sk: "GitHub Actions pracovné postupy v repozitároch LosOS Repos bežia na zariadeniach siete. Existuje, len kým zariadenie zdieľa svoje úložisko.",
+    de: "GitHub-Actions-Workflows in den Repositories von LosOS Repos laufen auf den Boxen des Mesh. Es existiert nur, solange die Box ihren Speicher teilt.",
   },
   "panes.features.calls.title": {
     en: "Calls",

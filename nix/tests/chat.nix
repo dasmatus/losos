@@ -39,7 +39,7 @@
 # film's states are numbered there with a manifest.json; the pull request's
 # pictures are under result/shots/pr/.
 #
-# LosOS Git is off; LosOS Cloud is the real service, for the files chat
+# LosOS Repos is off; LosOS Cloud is the real service, for the files chat
 # sends from it and keeps in it.
 { pkgs }:
 

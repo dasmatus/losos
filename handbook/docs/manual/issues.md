@@ -1,16 +1,16 @@
 ---
-title: Issues in LosOS Git
+title: Issues in LosOS Repos
 sidebar_position: 4.55
 slug: /manual/issues
 ---
 
-# Issues in LosOS Git
+# Issues in LosOS Repos
 
-![The backup-tool project in LosOS Git: its issues grouped by status, each with its key, priority, labels, due date and assignee, and Inbox, My issues and the projects in the sidebar.](../img/git-issues.png)
+![The backup-tool project in LosOS Repos: its issues grouped by status, each with its key, priority, labels, due date and assignee, and Inbox, My issues and the projects in the sidebar.](../img/git-issues.png)
 
-LosOS Git keeps the box's issues: bugs, tasks and ideas, for code and for
-anything else. They live at **Issues** in LosOS Git's sidebar, at
-`https://<box>.local/git/issues`, in one list for every project on the box.
+LosOS Repos keeps the box's issues: bugs, tasks and ideas, for code and for
+anything else. They live at **Issues** in LosOS Repos's sidebar, at
+`https://<box>.local/repos/issues`, in one list for every project on the box.
 
 ## Projects and keys
 
@@ -20,7 +20,7 @@ with the key `BT`. The name stays the same for the issue's whole life, so it
 is safe to write it in a commit, a chat or a mail.
 
 A repository gets its own project the first time someone opens its
-**Issues**. LosOS Git makes the key from the repository's name, and the project's
+**Issues**. LosOS Repos makes the key from the repository's name, and the project's
 issue numbers are the repository's: `BT-12` and `backup-tool#12` are the same
 issue. A project can also stand alone, without a repository, for work that
 is not code. **New project** in the sidebar makes one. A project is either
@@ -155,12 +155,12 @@ and Notes.
 
 ![The Overview with two issues pinned in the sidebar and the Issues tile counting three open issues.](../img/issues-pins.png)
 
-![The admin search with "free space" typed, finding issue BT-6 under Issues in LosOS Git.](../img/issues-search.png)
+![The admin search with "free space" typed, finding issue BT-6 under Issues in LosOS Repos.](../img/issues-search.png)
 
 Chat and Contacts are there on every box that runs them; Mail when the box shares and is in a mesh.
 Every issue with a due date that is given to you is also in a calendar
-feed, at `https://<box>.local/git/api/v1/tracker/calendar.ics`. A calendar
-app subscribes to it with your name and a LosOS Git access token with the
+feed, at `https://<box>.local/repos/api/v1/tracker/calendar.ics`. A calendar
+app subscribes to it with your name and a LosOS Repos access token with the
 issue scope as the password.
 
 When **Issue breakdown** is on under [Settings → AI](./ai.md), **The
@@ -182,10 +182,10 @@ administrators change its workflow, labels, cycles and members.
 Issues carried over from Forgejo become the issues of their repository's
 project, with the same numbers, comments and labels.
 
-LosOS Git takes in the boards of LosOS Cloud once, on the first start with
+LosOS Repos takes in the boards of LosOS Cloud once, on the first start with
 issues. Each board becomes a project with its columns as the workflow, its cards as
 issues with their labels, people, due dates and comments, and its members
 as the project's members. A board that belonged to a repository fills that
 repository's project, and a card that pointed at one of its issues moves
 that issue instead of making a second one. LosOS Cloud's own copy stays as
-it was. `/var/lib/losos-git/boards/import.json` lists what came over.
+it was. `/var/lib/losos-repos/boards/import.json` lists what came over.

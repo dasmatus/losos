@@ -22,7 +22,7 @@ import { BookOpen, FileSpreadsheet, Home, Language, LogOut, MapPin, Message, Mon
 export type Target =
   /** A route of this page. */
   | { kind: "route"; to: string; state?: unknown }
-  /** Another app on this origin (LosOS Cloud, LosOS Git, the Lab, the
+  /** Another app on this origin (LosOS Cloud, LosOS Repos, the Lab, the
    *  handbook): a real navigation. */
   | { kind: "href"; href: string; newTab?: boolean }
   | { kind: "run"; run: () => void };
@@ -145,7 +145,7 @@ export function pageItems(): Item[] {
   return items;
 }
 
-/* The LosOS Cloud pages and LosOS Git, as the Overview's tiles have them:
+/* The LosOS Cloud pages and LosOS Repos, as the Overview's tiles have them:
  * only what this browser last saw answering (lib/apps.ts), so the palette
  * does not offer a link the grid would have hidden. Settings is left out;
  * it is a page here already. */
@@ -163,7 +163,7 @@ export function appItems(): Item[] {
     detail: t(app.provider === "code" ? "palette.inGit" : "palette.inCloud"),
     icon: app.icon,
     words: `${template(app.name, undefined, "en")} ${both(app.note)}`,
-    target: { kind: "href", href: app.provider === "code" ? "/git/" : `/cloud${app.path}` },
+    target: { kind: "href", href: app.provider === "code" ? "/repos/" : `/cloud${app.path}` },
     pin: { kind: "tile", app: app.id },
   }));
 }

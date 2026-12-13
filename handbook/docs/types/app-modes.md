@@ -5,7 +5,7 @@ sidebar_position: 5
 
 # Where the apps run
 
-LosOS Cloud and LosOS Git are services of the box itself, like the admin
+LosOS Cloud and LosOS Repos are services of the box itself, like the admin
 pages. Each runs as its own system service with its own data directory, and
 neither needs a cluster. You see them at the same addresses on every box.
 
@@ -29,11 +29,11 @@ start while its server is unreachable, and the box restarts every night at
 
 ## Where the apps are
 
-![The Apps pane: LosOS Cloud, LosOS Git, an installed app, and Find more below.](../img/apps.png)
+![The Apps pane: LosOS Cloud, LosOS Repos, an installed app, and Find more below.](../img/apps.png)
 
 | App          | Address             | Note                                                                                      |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |
 | LosOS Cloud  | `/cloud/`           | The desktop and phone apps take the box's address without a path.                         |
-| LosOS Git    | `/git/`             | Turn it off in the Apps pane if you do not want it.                                       |
+| LosOS Repos    | `/repos/`             | Turn it off in the Apps pane if you do not want it.                                       |
 | Admin pages  | `/`                 | LAN only.                                                                                 |
 | Handbook     | `/handbook/`        | LAN only.                                                                                 |

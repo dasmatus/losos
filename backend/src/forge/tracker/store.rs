@@ -1,4 +1,4 @@
-//! The tracker's records in LosOS Git's database: projects and their
+//! The tracker's records in LosOS Repos's database: projects and their
 //! workflows, labels, cycles and people; issues with what was said and done
 //! on them; saved views and each person's inbox.
 
@@ -227,7 +227,7 @@ impl Change {
     }
 }
 
-/// Who did it: an account, or a name (a commit's author, "LosOS Git").
+/// Who did it: an account, or a name (a commit's author, "LosOS Repos").
 #[derive(Debug, Clone)]
 pub struct Actor {
     pub id: Option<i64>,

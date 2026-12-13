@@ -8,8 +8,8 @@
  *   leaves the page):
  *   - ask-ai:         Ask AI in the other apps, on material the person shows
  *   - office-ask-ai:  Ask AI in LosOS Office
- *   - issue-breakdown: split one issue into smaller steps (LosOS Git)
- *   - issue-summary:   summarise an issue and its discussion (LosOS Git)
+ *   - issue-breakdown: split one issue into smaller steps (LosOS Repos)
+ *   - issue-summary:   summarise an issue and its discussion (LosOS Repos)
  *
  *   Only ever on the box:
  *   - build-with-ai: Build with AI. The owner's decision; it needs the bigger

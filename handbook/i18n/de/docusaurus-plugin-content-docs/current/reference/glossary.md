@@ -35,7 +35,7 @@ Der Schlüssel liegt auf der Boot-Partition.
 Kontakte und Boards, mit dem sich die Nextcloud-Apps für Computer und
 Telefon synchronisieren.
 
-**LosOS Git.** Der eigene Git-Server der Box: Repositories.
+**LosOS Repos.** Der eigene Git-Server der Box: Repositories.
 
 **Marktplatz.** Für geteilten Speicherplatz und geteilte CPU-Leistung bezahlt
 werden und selbst welche kaufen, in USDC, Bitcoin oder Monero, oder per

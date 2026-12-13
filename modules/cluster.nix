@@ -310,7 +310,7 @@ in
   config = lib.mkMerge [
     # A box that ran Nextcloud or Forgejo as a pod still has their manifest
     # links. They go on every box, so a later local cluster never starts
-    # them; Forgejo's would hold port 3000, where LosOS Git listens.
+    # them; Forgejo's would hold port 3000, where LosOS Repos listens.
     {
       systemd.tmpfiles.rules = [
         "r ${staticPodDir}/nextcloud.yaml"

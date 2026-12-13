@@ -10,7 +10,7 @@ LosOS Tag ist der Assistent, den du im LosOS Chat ansprichst. Schreibe
 `@LosOS` in eine Nachricht — oder nimm den Vorschlag an, den der
 Composer zeigt, wenn Fragen im Raum unbeantwortet blieben — und die Box
 antwortet im Thread mit dem, was ihre eigene Suche fand: deine Dateien
-in LosOS Cloud, der Code in LosOS Git, deine Mail, die Räume des Chats.
+in LosOS Cloud, der Code in LosOS Repos, deine Mail, die Räume des Chats.
 Nichts verlässt die Box; die Antwort läuft auf dem eigenen Modell der
 Box.
 
@@ -20,7 +20,7 @@ Anfrage schreibst.
 
 ## Sichtbarkeit
 
-Ein Bot liest mit einer der drei Einstellungen, die auch LosOS Git einem
+Ein Bot liest mit einer der drei Einstellungen, die auch LosOS Repos einem
 Repository gibt, in derselben Reihenfolge — privat, intern, öffentlich:
 
 - **Privat**: deine eigenen Daten, deine Bots und die Leute, die du

@@ -49,10 +49,10 @@ const WHOAMI_MAX: usize = 1024;
 /// The longest device name a page may give.
 const DEVICE_NAME_MAX: usize = 64;
 
-/// LosOS Git's account in chat, which posts into repository rooms.
-pub const GIT_BOT: &str = "losos-git";
+/// LosOS Repos's account in chat, which posts into repository rooms.
+pub const GIT_BOT: &str = "losos-repos";
 /// Its display name.
-const GIT_BOT_NAME: &str = "LosOS Git";
+const GIT_BOT_NAME: &str = "LosOS Repos";
 /// Notices sent since start, for their transaction IDs.
 static NOTICES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -683,7 +683,7 @@ impl Chat {
     /// `POST /api/chat/openid`: a Matrix OpenID token for the person. Another
     /// box checks it at this one's federation API
     /// (`/_matrix/federation/v1/openid/userinfo`) and learns their chat
-    /// address and nothing else; LosOS Git signs people of other boxes in
+    /// address and nothing else; LosOS Repos signs people of other boxes in
     /// that way (`crate::forge::matrix`). It lasts as long as Synapse says,
     /// an hour.
     pub fn openid(&self, person: &crate::people::Person) -> Result<Value, ChatError> {
@@ -726,13 +726,13 @@ impl Chat {
         }))
     }
 
-    /// The account LosOS Git's notices come from, made the first time.
+    /// The account LosOS Repos's notices come from, made the first time.
     fn git_bot(&self, token: &str) -> Result<String, ChatError> {
         self.account(token, GIT_BOT, GIT_BOT_NAME)
     }
 
     /// Make a room for a repository, as `person` (its administrator; the
-    /// caller checked), with LosOS Git's account in it to post what happens.
+    /// caller checked), with LosOS Repos's account in it to post what happens.
     /// Anyone may join the room of a public repository, from any box; the
     /// room of any other is by invitation.
     pub fn git_room(
@@ -751,7 +751,7 @@ impl Chat {
             &token,
             Some(&json!({
                 "name": repo.name,
-                "topic": format!("LosOS Git: {}", repo.url),
+                "topic": format!("LosOS Repos: {}", repo.url),
                 "preset": if repo.public { "public_chat" } else { "private_chat" },
                 "visibility": "private",
                 "invite": [bot],
@@ -1036,7 +1036,7 @@ impl Chat {
         Ok(())
     }
 
-    /// Post a notice into `room` as LosOS Git's account.
+    /// Post a notice into `room` as LosOS Repos's account.
     pub fn git_notice(&self, room: &str, notice: &Notice) -> Result<(), ChatError> {
         self.agent_message(
             room,
@@ -1049,7 +1049,7 @@ impl Chat {
     }
 
     /// Post a message into `room` as one of the box's own agents: LosOS
-    /// Git's bot (`@losos-git`) or a LosOS Tag assistant
+    /// Git's bot (`@losos-repos`) or a LosOS Tag assistant
     /// (`@tag-<slug>`). The application service mints the account once
     /// ([`Self::account`]) and sends with its own `user_id`, which is the
     /// only way a program posts as someone on this homeserver.
@@ -1922,7 +1922,7 @@ mod tests {
                 &person("matus", "Matúš", &["losos-admins"]),
                 &RepoRoom {
                     name: "site".into(),
-                    url: "https://mattbox.local/git/notshared/site".into(),
+                    url: "https://mattbox.local/repos/notshared/site".into(),
                     public: true,
                 },
             )
@@ -1934,16 +1934,19 @@ mod tests {
             .unwrap()
             .ends_with("user_id=%40matus%3Amattbox.local"));
         assert_eq!(made["body"]["preset"], "public_chat");
-        assert_eq!(made["body"]["invite"], json!(["@losos-git:mattbox.local"]));
         assert_eq!(
-            s.accounts.get("losos-git").map(String::as_str),
-            Some("LosOS Git")
+            made["body"]["invite"],
+            json!(["@losos-repos:mattbox.local"])
+        );
+        assert_eq!(
+            s.accounts.get("losos-repos").map(String::as_str),
+            Some("LosOS Repos")
         );
         assert!(s
             .calls
             .iter()
             .any(|c| c.starts_with("POST /_matrix/client/v3/rooms/")
-                && c.ends_with("/join?user_id=%40losos-git%3Amattbox.local")));
+                && c.ends_with("/join?user_id=%40losos-repos%3Amattbox.local")));
         drop(s);
 
         r.chat
@@ -1966,7 +1969,7 @@ mod tests {
         assert!(sent["path"]
             .as_str()
             .unwrap()
-            .ends_with("user_id=%40losos-git%3Amattbox.local"));
+            .ends_with("user_id=%40losos-repos%3Amattbox.local"));
     }
 
     #[test]

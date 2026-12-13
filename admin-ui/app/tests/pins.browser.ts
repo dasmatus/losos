@@ -1,4 +1,4 @@
-/* Pins on the sidebar: apps, LosOS Cloud files, LosOS Git repositories
+/* Pins on the sidebar: apps, LosOS Cloud files, LosOS Repos repositories
  * and the tracker's issues and projects the owner pins, kept on the box (backend/src/pins.rs).
  *
  * Same arrangement as the other files: the real dist/ bundle, the API
@@ -87,7 +87,7 @@ const REPOS = {
   ],
 };
 
-// LosOS Git's tracker, which the page asks as the person signed in, not
+// LosOS Repos's tracker, which the page asks as the person signed in, not
 // through lososd: names for issue and project pins, and the issue search.
 const ISSUES = [
   { key: 'WEB-12', title: 'Dark mode for the photo grid', state: { name: 'In progress', category: 'started' } },
@@ -172,11 +172,11 @@ async function open({
     }
     return json(route, 200, { available: true, path: at, query: null, entries: FOLDERS[at] ?? [], more: false });
   });
-  await page.route('**/api/git/repos', (route) =>
+  await page.route('**/api/repos/repos', (route) =>
     authed(route) ? json(route, 200, REPOS) : json(route, 401, { error: 'unauthorized' }),
   );
   // The palette's search for repositories carries the query.
-  await page.route('**/api/git/repos?**', (route) =>
+  await page.route('**/api/repos/repos?**', (route) =>
     authed(route) ? json(route, 200, REPOS) : json(route, 401, { error: 'unauthorized' }),
   );
   // The apps the Overview probes, answering as on a box that is set up.
@@ -216,7 +216,7 @@ await check('the pins the box keeps sit under the sections, each opening in its 
   const href = (name: string) => group.getByRole('link', { name, exact: true }).getAttribute('href');
   assert.equal(await href('Photos'), '/cloud/photos');
   assert.equal(await href('plan.pdf'), '/cloud/files?fileid=42');
-  assert.equal(await href('site'), '/git/notshared/site');
+  assert.equal(await href('site'), '/repos/notshared/site');
   // An installed app opens on the port the box gave it, in a tab of its own.
   assert.equal(await href('jellyfin'), 'http://127.0.0.1:30001/');
   assert.equal(await group.getByRole('link', { name: 'jellyfin' }).getAttribute('target'), '_blank');
@@ -272,7 +272,7 @@ await check('an Overview tile pins its app, and says so once it is pinned', asyn
   await page.close();
 });
 
-await check('the dialog pins a file from a folder of LosOS Cloud and a repository from LosOS Git', async () => {
+await check('the dialog pins a file from a folder of LosOS Cloud and a repository from LosOS Repos', async () => {
   const { page, box } = await open({ pins: [{ kind: 'tile', app: 'code' }] });
   await pinned(page).getByRole('button', { name: 'Edit pins' }).click();
   const dialog = page.getByRole('dialog', { name: 'Pins' });
@@ -379,7 +379,7 @@ await check('right-clicking a file or a repository in the palette pins it, and t
 
   await field.fill('site');
   const repo = palette
-    .getByRole('group', { name: 'Repositories in LosOS Git', exact: true })
+    .getByRole('group', { name: 'Repositories in LosOS Repos', exact: true })
     .getByRole('option')
     .filter({ hasText: 'notshared/site' });
   await repo.click({ button: 'right' });
@@ -432,7 +432,7 @@ await check('on the rail each pin is an icon that names itself', async () => {
   await page.close();
 });
 
-await check('an issue and a project pin take their names from LosOS Git and open in the tracker', async () => {
+await check('an issue and a project pin take their names from LosOS Repos and open in the tracker', async () => {
   const { page, errors, box } = await open({
     pins: [
       { kind: 'issue', key: 'WEB-12' },
@@ -444,17 +444,17 @@ await check('an issue and a project pin take their names from LosOS Git and open
   await group.getByRole('link', { name: 'Dark mode for the photo grid' }).waitFor();
   assert.deepEqual(await group.getByRole('link').allInnerTexts(), ['Dark mode for the photo grid', 'Website']);
   const href = (name: string) => group.getByRole('link', { name, exact: true }).getAttribute('href');
-  assert.equal(await href('Dark mode for the photo grid'), '/git/issues/WEB-12');
-  assert.equal(await href('Website'), '/git/issues/p/WEB');
-  assert.ok(box.trackerAsks.includes('/git/api/v1/tracker/issues?key=WEB-12'), box.trackerAsks.join(' '));
+  assert.equal(await href('Dark mode for the photo grid'), '/repos/issues/WEB-12');
+  assert.equal(await href('Website'), '/repos/issues/p/WEB');
+  assert.ok(box.trackerAsks.includes('/repos/api/v1/tracker/issues?key=WEB-12'), box.trackerAsks.join(' '));
   assert.deepEqual(errors, []);
   await page.close();
 });
 
-await check('a pin to an issue LosOS Git does not answer for keeps its key', async () => {
+await check('a pin to an issue LosOS Repos does not answer for keeps its key', async () => {
   const { page } = await open({ pins: [{ kind: 'issue', key: 'OPS-3' }] });
   await pinned(page).getByRole('link', { name: 'OPS-3' }).waitFor();
-  assert.equal(await pinned(page).getByRole('link', { name: 'OPS-3' }).getAttribute('href'), '/git/issues/OPS-3');
+  assert.equal(await pinned(page).getByRole('link', { name: 'OPS-3' }).getAttribute('href'), '/repos/issues/OPS-3');
   await page.close();
 });
 
@@ -480,7 +480,7 @@ await check('the palette offers the issues given to the person, finds one by key
   await page.keyboard.press('Control+Shift+P');
   const field = page.getByRole('combobox', { name: /^Search pages/ });
   const palette = page.locator('dialog[open]');
-  const issues = palette.getByRole('group', { name: 'Issues in LosOS Git', exact: true }).getByRole('option');
+  const issues = palette.getByRole('group', { name: 'Issues in LosOS Repos', exact: true }).getByRole('option');
   await issues.filter({ hasText: 'Dark mode for the photo grid' }).waitFor();
   assert.ok(box.trackerAsks.some((a) => a.includes('assignee=me')), box.trackerAsks.join(' '));
   await field.fill('WEB-7');
@@ -492,11 +492,11 @@ await check('the palette offers the issues given to the person, finds one by key
   await pinned(page).getByRole('link', { name: 'Share links expire' }).waitFor();
   assert.deepEqual(box.puts.at(-1), [{ kind: 'issue', key: 'WEB-7' }]);
   await hit.click();
-  await page.waitForURL(origin + '/git/issues/WEB-7');
+  await page.waitForURL(origin + '/repos/issues/WEB-7');
   await page.close();
 });
 
-await check('without LosOS Git the palette shows no issues group at all', async () => {
+await check('without LosOS Repos the palette shows no issues group at all', async () => {
   const { page } = await open({ pins: [] });
   await page.route('**/git/api/v1/tracker**', (route) => json(route, 404, { error: 'not found' }));
   await page.keyboard.press('Control+Shift+P');
@@ -505,7 +505,7 @@ await check('without LosOS Git the palette shows no issues group at all', async 
   const palette = page.locator('dialog[open]');
   await palette.getByRole('option').first().waitFor();
   await page.waitForTimeout(400);
-  assert.equal(await palette.getByRole('group', { name: 'Issues in LosOS Git', exact: true }).count(), 0);
+  assert.equal(await palette.getByRole('group', { name: 'Issues in LosOS Repos', exact: true }).count(), 0);
   await page.close();
 });
 

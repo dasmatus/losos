@@ -1,7 +1,7 @@
 //! Text inside files, end to end: `losos-search index` builds the cloud index,
 //! `losos-search cloud` and `losos-search git` answer on unix sockets the way
 //! systemd runs them (one process per connection, the socket as stdin and
-//! stdout), and lososd relays `GET /api/cloud/text` and `GET /api/git/text`.
+//! stdout), and lososd relays `GET /api/cloud/text` and `GET /api/repos/text`.
 
 use assert_fs::TempDir;
 use std::io::{Read, Write};
@@ -154,7 +154,7 @@ fn text_in_cloud_files_and_git_repositories_reaches_the_palette() {
         .unwrap();
     assert!(status.success());
 
-    // LosOS Git: one repository with a matching line.
+    // LosOS Repos: one repository with a matching line.
     let work = d.join("work");
     std::fs::create_dir_all(&work).unwrap();
     std::fs::write(work.join("taxes.py"), "RATE = 0.19\ndef tax_due(x):\n").unwrap();
@@ -206,7 +206,7 @@ fn text_in_cloud_files_and_git_repositories_reaches_the_palette() {
     assert_eq!(hits[0]["path"], "Documents/Daňové priznanie.md");
     assert_eq!(hits[0]["snippet"][1], "tax");
 
-    let (status, body) = daemon.ask("/api/git/text?q=TAX_due");
+    let (status, body) = daemon.ask("/api/repos/text?q=TAX_due");
     assert_eq!(status, 200, "{body}");
     let hits = body["hits"].as_array().unwrap();
     assert_eq!(hits.len(), 1, "{body}");
@@ -221,7 +221,7 @@ fn text_in_cloud_files_and_git_repositories_reaches_the_palette() {
     for path in [
         "/api/cloud/text",
         "/api/cloud/text?q=--",
-        "/api/git/text?q=",
+        "/api/repos/text?q=",
     ] {
         assert_eq!(daemon.ask(path).0, 400, "{path}");
     }
@@ -236,7 +236,7 @@ fn a_box_without_the_searches_says_so_without_a_404() {
     let (status, body) = daemon.ask("/api/cloud/text?q=tax");
     assert_eq!((status, body["available"].clone()), (200, false.into()));
     assert_eq!(body["reason"], "notUp");
-    let (status, body) = daemon.ask("/api/git/text?q=tax");
+    let (status, body) = daemon.ask("/api/repos/text?q=tax");
     assert_eq!((status, body["available"].clone()), (200, false.into()));
     assert_eq!(body["reason"], "noGit");
 }

@@ -1,10 +1,10 @@
 //! The internal socket's routes, for services on the box that work with
-//! LosOS Git rather than for people: Mesh CI reads a commit's files and
+//! LosOS Repos rather than for people: Mesh CI reads a commit's files and
 //! writes its checks here (backend/src/ci/).
 //!
-//! The socket is the gate: `/run/losos-git-peers/internal.sock`, in a
-//! directory only `losos-git` and the members of `losos-git-peers` may
-//! enter (modules/git.nix). Nothing here asks who is calling.
+//! The socket is the gate: `/run/losos-repos-peers/internal.sock`, in a
+//! directory only `losos-repos` and the members of `losos-repos-peers` may
+//! enter (modules/repos.nix). Nothing here asks who is calling.
 
 use super::auth::Caller;
 use super::server::{Fail, State};

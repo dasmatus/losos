@@ -534,9 +534,9 @@ function ReposPicker({ open, pins, busy, full, onToggle }: PickerProps) {
   );
 }
 
-/* Issues of LosOS Git's tracker: the open ones given to the person, or the
+/* Issues of LosOS Repos's tracker: the open ones given to the person, or the
  * ones whose words or key match what they type (palette/sources.ts asks
- * LosOS Git as them). */
+ * LosOS Repos as them). */
 function IssuesPicker({ open, pins, busy, full, onToggle }: PickerProps) {
   const t = useT();
   const [query, setQuery] = React.useState("");

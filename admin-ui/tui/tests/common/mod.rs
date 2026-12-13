@@ -253,7 +253,7 @@ fn serve(
                 let mut body = Vec::new();
                 let _ = request.as_reader().read_to_end(&mut body);
                 // What a box's front door answers outside the API: LosOS
-                // Cloud's WebDAV asks for credentials, LosOS Git a page.
+                // Cloud's WebDAV asks for credentials, LosOS Repos a page.
                 if !edge && path.starts_with("/remote.php/") {
                     let challenge = tiny_http::Header::from_bytes(
                         "WWW-Authenticate",

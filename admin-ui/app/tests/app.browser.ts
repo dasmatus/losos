@@ -446,7 +446,7 @@ async function open({
   }
   if (init !== null) await page.addInitScript(...init);
   // The apps the homepage probes, when a check wants them answering the way
-  // a set-up box does: LosOS Cloud's status document and LosOS Git's page.
+  // a set-up box does: LosOS Cloud's status document and LosOS Repos's page.
   if (cloud !== null) {
     await page.route('**/status.php', (route) => json(route, 200, { installed: true, productname: 'LosOS Cloud' }));
     await page.route('**/git/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
@@ -1593,14 +1593,14 @@ const tiles = (page: Page) =>
     links.map((a) => [a.textContent!.trim(), a.getAttribute('href')] as [string, string | null]),
   );
 
-await check('the homepage has a tile for each page of LosOS Cloud, LosOS Git and Settings', async () => {
+await check('the homepage has a tile for each page of LosOS Cloud, LosOS Repos and Settings', async () => {
   const { page, errors } = await open({ stored: true, cloud: {} });
   await page.getByRole('link', { name: 'Photos' }).waitFor();
   assert.deepEqual(await tiles(page), [
     ['Files', '/cloud/files'],
     ['Photos', '/cloud/photos'],
-    ['Code', '/git/'],
-    ['Issues', '/git/issues'],
+    ['Code', '/repos/'],
+    ['Issues', '/repos/issues'],
     ['Settings', '/settings'],
   ]);
   assert.deepEqual(errors, []);

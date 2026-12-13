@@ -232,9 +232,9 @@ that helper as an existing control plane.
 Three keepers write `/etc/nixos`, serialised on one daemon thread and one state
 lock (`handbook/docs/in-depth/autoprovision.md:121-130`):
 
-1. the box's private LosOS Git configuration repository
+1. the box's private LosOS Repos configuration repository
    (`backend/src/config_repo.rs:1-30`); nothing secret is in it, and the
-   repository is private because `/git/` may be published through a tunnel
+   repository is private because `/repos/` may be published through a tunnel
    (`:15-18`). `POST /api/config/sync` runs one pass on demand
    (`backend/src/losos.rs:1828-1840`, HTTP at `backend/src/http.rs:7234-7240`,
    admin-only in `backend/sections.json:252`). Divergence is *reported*, never
@@ -273,7 +273,7 @@ anything root can (`:44-51`).
 Cross-box identity already has one working precedent: a person's own box gives
 them a Matrix OpenID token, the receiving box checks it with the issuing box
 over the LAN and creates an account under that identity —
-`nix/tests/git-federation.nix:11-16`, `backend/src/forge/matrix.rs:5-8` and
+`nix/tests/repos-federation.nix:11-16`, `backend/src/forge/matrix.rs:5-8` and
 `:469-479`. No password hash crosses boxes there.
 
 LosOS Cloud's mesh links are per-pair and signed by an Ed25519 key that never
@@ -392,7 +392,7 @@ counts look low.
 - The secondary cluster's secret authenticates *gateways*, not people
   (`secondary.rs:60-61`). The design does not let a gateway vouch for a user
   it does not itself authenticate.
-- The OpenID precedent creates a *Forge/LosOS Git* account
+- The OpenID precedent creates a *Forge/LosOS Repos* account
   (`backend/src/forge/matrix.rs:1-17`), not an Authelia people-file account.
   This design extends the pattern; the people-file writer and the
   owner/last-admin/reserved-name guards must be applied, not assumed to carry
@@ -438,7 +438,7 @@ counts look low.
    identity vouching is opt-in and gateway-scoped.
 7. Tests: unit tests in `backend/tests/` for assertion validation and for
    owner/last-admin/reserved-name refusals; a VM test beside
-   `nix/tests/git-federation.nix` where one box vouches for a person, a second
+   `nix/tests/repos-federation.nix` where one box vouches for a person, a second
    box creates their account and section access, a forwarded assertion yields a
    session with no second sign-in, a stale assertion is refused, and the issuer
    goes down without blocking local sign-in; a browser test of the History

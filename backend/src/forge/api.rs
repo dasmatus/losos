@@ -1,4 +1,4 @@
-//! The JSON API under `/git/api/v1/`, for the pages, the terminal client and
+//! The JSON API under `/repos/api/v1/`, for the pages, the terminal client and
 //! lososd.
 //!
 //! The shapes follow Forgejo's where LosOS used them (`login`, `full_name`,
@@ -127,7 +127,7 @@ pub(super) fn need_scope(c: &Caller, family: &str, write: bool) -> Result<(), Fa
 
 pub(super) fn seen_by_nobody(state: &State, c: &Caller) -> Result<(), Fail> {
     if state.config.require_sign_in && c.user().is_none() && !c.is_site_admin() {
-        Err(Fail::unauthorized("Sign in to use LosOS Git."))
+        Err(Fail::unauthorized("Sign in to use LosOS Repos."))
     } else {
         Ok(())
     }
@@ -310,7 +310,7 @@ pub(super) fn visible(
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 async fn version() -> HttpResponse {
-    HttpResponse::Ok().json(json!({ "version": VERSION, "server": "LosOS Git" }))
+    HttpResponse::Ok().json(json!({ "version": VERSION, "server": "LosOS Repos" }))
 }
 
 async fn me(req: HttpRequest, state: web::Data<State>) -> Answer {
@@ -764,7 +764,7 @@ async fn create_my_token(
     // LosOS Login (or lososd for them) can.
     if c.scopes.is_some() {
         return Err(Fail::forbidden(
-            "Make tokens on the LosOS Git page, signed in.",
+            "Make tokens on the LosOS Repos page, signed in.",
         ));
     }
     mint(&state, &u, &body)

@@ -5,7 +5,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { ShellBody, ShellDocument } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
-import { GitSession } from "@/git/session";
+import { GitSession } from "@/repos/session";
 import { MeshNotice } from "@/components/mesh-notice";
 import { remembered, subscribeRemembered } from "@/offline/remembered";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
@@ -99,7 +99,7 @@ const Tour = React.lazy(() => import("@/tour/tour"));
  * fetch it. */
 const Mail = React.lazy(() => import("@/mail/app"));
 /* LosOS Wiki (src/wikis/): the box's directory of wikis and the editor of
- * LosOS Git's spaces. */
+ * LosOS Repos's spaces. */
 const Wikis = React.lazy(() => import("@/wikis/app"));
 /* LosOS Contacts (src/contacts/): kept in chat's homeserver, so on the
  * shared side only, like Mail and Chat. */
@@ -112,17 +112,17 @@ const Reminders = React.lazy(() => import("@/calendar/reminders"));
 /* LosOS Chat (src/chat/), the same: on the shared side only, and the only
  * screen that brings matrix-js-sdk and its crypto. */
 const Chat = React.lazy(() => import("@/chat/app"));
-/* Another box asks who the person is, for its LosOS Git (src/chat/vouch.tsx). */
+/* Another box asks who the person is, for its LosOS Repos (src/chat/vouch.tsx). */
 const ChatVouch = React.lazy(() => import("@/chat/vouch"));
 /* Calls outlive the chat screen, so the shell holds them, on a document
  * loaded at /chat/ only: elsewhere matrix-js-sdk stays out of the page. */
 const CallsShell = React.lazy(() => import("@/chat/calls-shell"));
-/* Mesh CI (src/ci/): on the shared side too, beside LosOS Git. */
+/* Mesh CI (src/ci/): on the shared side too, beside LosOS Repos. */
 const Ci = React.lazy(() => import("@/ci/app"));
-/* LosOS Git (src/git/): a screen of this shell at /git, its own chunk.
+/* LosOS Repos (src/repos/): a screen of this shell at /git, its own chunk.
  * Public repositories read without an account; the screen keeps its own
  * auth against /git/api/v1. */
-const Git = React.lazy(() => import("@/git/app").then((m) => ({ default: m.GitApp })));
+const Git = React.lazy(() => import("@/repos/app").then((m) => ({ default: m.GitApp })));
 /* LosOS Diagrams (src/lab/): its own chunk with the Rust core's
  * WebAssembly, fetched when /diagrams is first opened. */
 const Diagrams = React.lazy(() => import("@/lab/app"));
@@ -304,13 +304,13 @@ function ShellInner({
                   own policy (modules/chat.nix); off it, /chat/ goes home. */}
               <Route path="/chat/vouch" element={<ChatVouch />} />
               <Route path="/chat/*" element={<Chat />} />
-              {/* The same for Mesh CI. LosOS Git's checks link a run's job as
+              {/* The same for Mesh CI. LosOS Repos's checks link a run's job as
                   /ci/runs/<id>#job-<job>. */}
               <Route path="/ci" element={<Ci />} />
               <Route path="/ci/runs/:id" element={<Ci />} />
-              {/* LosOS Git folded into this shell at /git. Public URLs are
+              {/* LosOS Repos folded into this shell at /git. Public URLs are
                   unchanged; deep links under /git/* land here. */}
-              <Route path="/git/*" element={<Git />} />
+              <Route path="/repos/*" element={<Git />} />
               <Route path="/diagrams/*" element={<Diagrams />} />
               <Route path="/wikis/*" element={<Wikis />} />
               <Route path="/settings" element={<SettingsRoute />} />
@@ -407,11 +407,11 @@ function Shell() {
 
   const inSetup = setupStarted && !setupDone;
   const signedIn = gate === "open";
-  /* LosOS Git (/git, src/git/) is folded into this shell but keeps its own
+  /* LosOS Repos (/git, src/repos/) is folded into this shell but keeps its own
    * auth against /git/api/v1: a visitor reads public repositories and may
    * sign in with a chat address. The main sign-in gate does not cover it;
-   * `/git/api/*` is nginx's, never this router. */
-  const gitScreen = location.pathname === "/git" || location.pathname.startsWith("/git/");
+   * `/repos/api/*` is nginx's, never this router. */
+  const gitScreen = location.pathname === "/repos" || location.pathname.startsWith("/repos/");
   /* A rule of LosOS Login holds this person to their own account
    * (backend/src/login.rs): every address shows it, and nothing else opens
    * until they comply. lososd refuses the rest anyway; this is so the page
@@ -558,7 +558,7 @@ function Shell() {
     <Toaster />
     </>
   );
-  // LosOS Git's places and sign-in live in the shell sidebar, so its session
+  // LosOS Repos's places and sign-in live in the shell sidebar, so its session
   // has to wrap the sidebar as well as the screen.
   return gitScreen ? <GitSession>{shell}</GitSession> : shell;
 }

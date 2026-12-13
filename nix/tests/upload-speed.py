@@ -201,7 +201,7 @@ def main(out):
     result["push"] = summary(push(push_size), push_size)
     result["peakMiB"] = {
         "losos-cloud": peak_rss("perf-cloud.service"),
-        "losos-git": peak_rss("perf-git.service"),
+        "losos-repos": peak_rss("perf-git.service"),
     }
     text = json.dumps(result, indent=2)
     print(text)

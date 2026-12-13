@@ -197,10 +197,10 @@ export async function stubStoreApi(page: Page): Promise<StoreStub> {
       const signature = body.mode === "link" ? `sig-${token}` : null;
       const share: StoreShare = {
         token,
-        mode: body.mode ?? "git",
+        mode: body.mode ?? "repos",
         item,
         url: body.mode === "link" ? `/api/store/share/${token}#${signature ?? ""}` : null,
-        repoUrl: body.mode === "git" ? (body.repoUrl ?? null) : null,
+        repoUrl: body.mode === "repos" ? (body.repoUrl ?? null) : null,
         signature,
         createdAt: new Date().toISOString(),
         expiresAt: body.expiresAt ?? null,

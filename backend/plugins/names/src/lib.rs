@@ -5,7 +5,7 @@
 /// Longest release name of an installed app: the namespace prefix lososd
 /// puts in front of it still has to fit a DNS label.
 pub const MAX_RELEASE_CHARS: usize = 40;
-/// Longest owner or repository name on LosOS Git.
+/// Longest owner or repository name on LosOS Repos.
 pub const MAX_REPO_PART_CHARS: usize = 100;
 /// Longest LosOS Cloud path, in bytes.
 pub const MAX_PATH_BYTES: usize = 1024;
@@ -23,7 +23,7 @@ pub fn release(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// An owner or a repository name on LosOS Git: letters, digits, `-`, `_`
+/// An owner or a repository name on LosOS Repos: letters, digits, `-`, `_`
 /// and `.`, never `.` or `..` alone.
 #[must_use]
 pub fn repo_part(part: &str) -> bool {

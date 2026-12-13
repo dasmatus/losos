@@ -1,5 +1,5 @@
 # nixos-test-vms config for how fast a box takes files in: LosOS Cloud
-# (backend/src/cloud/dav.rs) and LosOS Git (backend/src/forge/transport.rs)
+# (backend/src/cloud/dav.rs) and LosOS Repos (backend/src/forge/transport.rs)
 # on the smallest box LosOS is made for, two cores and 4 GiB, behind nginx
 # with the same streaming settings as the front vhost (modules/cloud.nix,
 # modules/containers.nix).
@@ -83,7 +83,7 @@ pkgs.testers.nixosTest {
         RuntimeDirectory = "perf-git";
         RuntimeDirectoryMode = "0750";
         UMask = "0007";
-        ExecStart = "${backend}/bin/losos-git serve --state-dir /var/lib/perf-git --socket /run/perf-git/http.sock --git ${git} --push-create";
+        ExecStart = "${backend}/bin/losos-repos serve --state-dir /var/lib/perf-git --socket /run/perf-git/http.sock --git ${git} --push-create";
       };
     };
 

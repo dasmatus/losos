@@ -1,8 +1,8 @@
-# Signing in to LosOS Cloud and LosOS Git with LosOS Login, as plain data.
+# Signing in to LosOS Cloud and LosOS Repos with LosOS Login, as plain data.
 #
 # nginx asks LosOS Login (modules/identity.nix) who is calling and tells the
 # apps in three request headers. LosOS Cloud (backend/src/cloud/auth.rs)
-# and LosOS Git (backend/src/forge/auth.rs) read them themselves. Both take
+# and LosOS Repos (backend/src/forge/auth.rs) read them themselves. Both take
 # a person they have not seen as a new account and sign them in to it after
 # that.
 #
@@ -18,8 +18,8 @@
 #     client put there;
 #   * LosOS Cloud listens on a unix socket only nginx can open
 #     (modules/cloud.nix);
-#   * LosOS Git reads them only on a unix socket that nginx alone may open
-#     (modules/git.nix), and never on its loopback port.
+#   * LosOS Repos reads them only on a unix socket that nginx alone may open
+#     (modules/repos.nix), and never on its loopback port.
 #
 # Nothing here reads `config`, so the VM tests can import it as it is.
 _:
@@ -28,7 +28,7 @@ _:
   # The group lososd puts the claimant in (backend/src/people.rs).
   ownerGroup = "losos-owner";
   # Their account in both apps (LosOS Cloud's files under this name, the
-  # LosOS Git account lososd keeps, backend/src/config_repo.rs).
+  # LosOS Repos account lososd keeps, backend/src/config_repo.rs).
   ownerAccount = "notshared";
 
   header = {

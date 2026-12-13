@@ -1,9 +1,9 @@
-// Pictures of LosOS Git's issue tracker on a real box, from a real browser.
+// Pictures of LosOS Repos's issue tracker on a real box, from a real browser.
 //
 // Chromium (Playwright) signs in through LosOS Login as the owner and works
 // through the issues the way a person would, one full-window PNG per state,
 // with a manifest that says where each picture was taken and where the
-// things on it are. nix/tests/git-issues.nix runs it in its laptop VM
+// things on it are. nix/tests/repos-issues.nix runs it in its laptop VM
 // against the box's own nginx; the same pictures serve the pull request and
 // the launch film.
 //
@@ -281,7 +281,7 @@ async function tracker(s, base: string) {
   await p.keyboard.press("Control+Shift+P");
   const field = p.getByRole("combobox", { name: /^Search pages/ });
   await field.waitFor();
-  const issues = p.locator("dialog[open]").getByRole("group", { name: "Issues in LosOS Git", exact: true });
+  const issues = p.locator("dialog[open]").getByRole("group", { name: "Issues in LosOS Repos", exact: true });
   await issues.getByRole("option").first().waitFor();
   await s.take("search-idle", "the search with nothing typed: the open issues given to me", { kind: "type", target: "field" }, {
     field,
@@ -304,7 +304,7 @@ async function before(s, base: string) {
   await s.take("repository", "the repository");
   await p.goto(`${base}/git/issues`);
   await p.waitForLoadState("networkidle");
-  await s.take("issues", "/git/issues");
+  await s.take("issues", "/repos/issues");
   await p.goto(`${base}/`);
   await p.getByRole("navigation", { name: "Sections", exact: true }).waitFor();
   await s.take("overview", "the admin page");

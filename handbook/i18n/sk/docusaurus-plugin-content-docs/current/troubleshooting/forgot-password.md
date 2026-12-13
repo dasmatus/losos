@@ -63,7 +63,7 @@ curl -H "Authorization: Bearer <spare key>" -H "Content-Type: application/json" 
 ```
 
 Odpoveď uvedie účet LosOS Cloud, ktorého heslo sa zmenilo. V LosOS Login sa
-prihláste svojím prihlasovacím menom a novým heslom; LosOS Cloud a LosOS Git
+prihláste svojím prihlasovacím menom a novým heslom; LosOS Cloud a LosOS Repos
 sa pridajú.
 
 ## Nemáte ani jedno \{#you-have-neither}

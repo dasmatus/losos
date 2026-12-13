@@ -427,7 +427,7 @@ Na zariadení lososd udržiava aktívne domény v
 `/var/lib/losos-public-names/domains.json`. Súbor obnovuje každé dve
 minúty a vždy, keď o to požiada panel Sieť. LosOS Login ho číta, aby
 cookie svojej relácie dal doménu pre každý z týchto názvov
-(`modules/identity.nix`). LosOS Cloud a LosOS Git odpovedajú na ktorýkoľvek
+(`modules/identity.nix`). LosOS Cloud a LosOS Repos odpovedajú na ktorýkoľvek
 názov, cez ktorý požiadavka prišla, takže zoznam nepotrebujú.
 
 Zariadenie za lokálnym edge dostane svoje domény smerované tiež, cez ten lokálny

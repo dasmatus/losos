@@ -18,7 +18,7 @@ you read as, and write the skills an ask can carry.
 
 ## Visibility
 
-A bot reads at one of the same three settings LosOS Git gives a
+A bot reads at one of the same three settings LosOS Repos gives a
 repository, in the same order — private, internal, public:
 
 - **Private**: your own data, your bots and the people you add. This is

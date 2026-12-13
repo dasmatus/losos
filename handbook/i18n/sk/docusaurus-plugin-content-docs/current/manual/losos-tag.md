@@ -10,7 +10,7 @@ LosOS značka je asistent, ktorého v LosOS Chate označíte. Napíšte
 `@LosOS` do správy — alebo prijmite návrh, ktorý skladateľ ukáže, keď
 otázky v miestnosti zostali nezodpovedané — a box odpovie vo vlákne
 tým, čo našlo jeho vlastné vyhľadávanie: vaše súbory v LosOS Cloude,
-kód v LosOS Gite, vaša pošta, miestnosti chatu. Nič neopúšťa box;
+kód v LosOS Repose, vaša pošta, miestnosti chatu. Nič neopúšťa box;
 odpoveď beží na vlastnom modeli boxu.
 
 Značka býva v **Nastavenia › LosOS značka**, kde spravujete svojich
@@ -19,7 +19,7 @@ pre dopyty.
 
 ## Viditeľnosť
 
-Bot číta s jedným z troch nastavení, ktoré LosOS Git dáva repozitáru,
+Bot číta s jedným z troch nastavení, ktoré LosOS Repos dáva repozitáru,
 v rovnakom poradí — súkromné, interné, verejné:
 
 - **Súkromné**: vaše vlastné dáta, vaši boti a ľudia, ktorých pridáte.

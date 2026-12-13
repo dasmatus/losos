@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { AskContext } from "../../components/ask-ai";
-import { TrackerContext } from "../../git/tracker/store";
+import { TrackerContext } from "../../repos/tracker/store";
 import { type AiView, type AssistantStatus, getAi, getAssistant } from "../../lib/api";
 import { AI_CACHE, deviceCapability } from "./engine";
 import { readPlacement } from "./placement";

@@ -76,8 +76,8 @@ let
           label = "LosOS Cloud";
         }
         {
-          unit = "losos-git";
-          label = "LosOS Git";
+          unit = "losos-repos";
+          label = "LosOS Repos";
         }
         {
           unit = "dendrite";

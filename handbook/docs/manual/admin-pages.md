@@ -62,14 +62,14 @@ colon anywhere outside a text field. It finds:
 
 - the sections and settings panes, by name or by a word such as "gpu" or
   "hostname", in the language on screen or in English
-- the apps in LosOS Cloud, and LosOS Git
+- the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
 - LosOS Sheets and your workbooks, by name
-- repositories in LosOS Git
-- issues in LosOS Git, by their words or their key such as `BT-12`; with
+- repositories in LosOS Repos
+- issues in LosOS Repos, by their words or their key such as `BT-12`; with
   nothing typed, the open issues given to you
 - text inside files, once you type three letters: in your LosOS Cloud files,
-  and on the main branch of every repository in LosOS Git
+  and on the main branch of every repository in LosOS Repos
 - your pins
 - apps to install from Artifact Hub; picking one opens the Apps pane with
   its install dialog
@@ -94,7 +94,7 @@ formats (.docx, .xlsx, .pptx), and PDFs. Pictures, audio, video and archives
 are skipped, and only the first megabyte of text in each file is kept.
 Right after the first start the list says the box is still reading your
 files. The index stays on the box, a factory erase deletes it, and
-`losos.search.enable` on the Advanced pane turns it off. LosOS Git needs no index. Each search reads the repositories
+`losos.search.enable` on the Advanced pane turns it off. LosOS Repos needs no index. Each search reads the repositories
 directly.
 
 ## The right-click menu
@@ -167,7 +167,7 @@ the selection hides it too.
 
 Pin the apps, files, repositories and issues you open most, and they sit under
 **Pinned** in the sidebar. A pin opens in its own app: a file or folder in
-LosOS Cloud, a repository on LosOS Git, an issue or a project in LosOS Git's
+LosOS Cloud, a repository on LosOS Repos, an issue or a project in LosOS Repos's
 [issues](./issues.md), an app on the Overview, or an app
 you installed from the search on its own port. The box keeps the list, so
 every browser you sign in from shows the same pins.
@@ -179,12 +179,12 @@ every browser you sign in from shows the same pins.
   or down, unpin it, and pin from four tabs: **Apps**, **Files**, which
   walks the folders of LosOS Cloud, **Repositories**, and **Issues**, which
   finds an issue by its words or its key.
-- On an issue or a project in LosOS Git, the pin at the top pins it. An
+- On an issue or a project in LosOS Repos, the pin at the top pins it. An
   issue shows its title in the sidebar.
 - Point at a pin in the sidebar and click the crossed-out pin to unpin it.
   The [search](#search) finds pins too.
 - Right-click a file, folder, repository or issue in the search, an issue
-  in a list or on a board of LosOS Git, an app tile on
+  in a list or on a board of LosOS Repos, an app tile on
   the Overview, or a pin in the sidebar, and choose **Pin to sidebar** or
   **Unpin from sidebar**. On a touch screen, press and hold instead.
 
@@ -244,7 +244,7 @@ browser keeps your best score for each game.
 Your menu at the top right, under your name, has **Appearance** ("match the
 browser", light or dark) and **Language** (the browser's, English, Slovak or
 German). It is the same menu on every page of the box: the admin pages,
-LosOS Cloud, Office, Mail, Chat and LosOS Git. A page you have not signed in
+LosOS Cloud, Office, Mail, Chat and LosOS Repos. A page you have not signed in
 to keeps both behind one button in its bar. This browser remembers both.
 
 ![The Overview in German and in the dark theme.](../img/overview-de-dark.png)

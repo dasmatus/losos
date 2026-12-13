@@ -1,6 +1,6 @@
 import { defineMessages } from "./define";
 
-/* LosOS Git's issues (src/git/tracker/), at /git/issues: projects with
+/* LosOS Repos's issues (src/repos/tracker/), at /git/issues: projects with
  * keys, workflows, cycles, the list, the board, the open issue and the
  * inbox. */
 

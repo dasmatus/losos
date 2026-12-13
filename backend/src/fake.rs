@@ -111,15 +111,15 @@ pub struct FakeLosos {
     /// Stands in for `user-apps/<id>.json`, by app id.
     pub app_data: std::collections::BTreeMap<String, crate::user_apps::AppData>,
     /// Every app version, local and pushed, by sha: one object store for
-    /// the box and the fake LosOS Git, as fetching would make it.
+    /// the box and the fake LosOS Repos, as fetching would make it.
     pub app_commits: std::collections::BTreeMap<String, FakeAppCommit>,
     /// Each app's branch, by app id.
     pub app_heads: std::collections::BTreeMap<String, String>,
-    /// The fake LosOS Git's branch of each app repository, by URL.
+    /// The fake LosOS Repos's branch of each app repository, by URL.
     pub app_remotes: std::collections::BTreeMap<String, String>,
     /// Every push of an app repository, by URL.
     pub app_pushes: Vec<String>,
-    /// The fake LosOS Git does not answer fetches and pushes.
+    /// The fake LosOS Repos does not answer fetches and pushes.
     pub app_remote_down: bool,
     // ── The pin picker ──────────────────────────────────────────────────
     /// LosOS Cloud's next answers, in order; empty is "not answering".
@@ -154,8 +154,8 @@ pub struct FakeLosos {
     pub pushed: Vec<String>,
     /// Every fast-forward made, by target sha.
     pub fast_forwarded: Vec<String>,
-    /// LosOS Git's answers by `METHOD path`; a route with no entry models a
-    /// LosOS Git that is not up.
+    /// LosOS Repos's answers by `METHOD path`; a route with no entry models a
+    /// LosOS Repos that is not up.
     pub git_routes: std::collections::BTreeMap<String, (u16, String)>,
     /// Every request made, as `METHOD path`.
     pub git_calls: Vec<String>,
@@ -496,14 +496,14 @@ impl FakeLosos {
         Vec::new()
     }
 
-    /// The configuration repository switched on, pointing at a LosOS Git
+    /// The configuration repository switched on, pointing at a LosOS Repos
     /// that answers "exists" for the owner and the repository.
     pub fn with_config_repo(mut self) -> Self {
         self.repo = Some(crate::config_repo::RepoConfig {
             owner: "notshared".to_string(),
             name: "losos-config".to_string(),
             git_url: "http://127.0.0.1:3000".to_string(),
-            token_file: "/var/lib/losos-git/admin-token".to_string(),
+            token_file: "/var/lib/losos-repos/admin-token".to_string(),
             remote_url: None,
         });
         self.git_routes.insert(
@@ -826,7 +826,7 @@ impl Losos for FakeLosos {
     fn app_repo_fetch(&mut self, _id: &str, url: &str) -> anyhow::Result<Option<String>> {
         if self.app_remote_down {
             return Err(
-                crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into(),
+                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
             );
         }
         Ok(self.app_remotes.get(url).cloned())
@@ -862,7 +862,7 @@ impl Losos for FakeLosos {
     fn app_repo_push(&mut self, id: &str, url: &str) -> anyhow::Result<()> {
         if self.app_remote_down {
             return Err(
-                crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into(),
+                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
             );
         }
         let head = self
@@ -1061,7 +1061,7 @@ impl Losos for FakeLosos {
         match self.git_routes.get(&key) {
             Some((status, body)) => Ok((*status, body.clone())),
             None => {
-                Err(crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into())
+                Err(crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into())
             }
         }
     }

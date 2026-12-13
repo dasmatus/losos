@@ -1,4 +1,4 @@
-//! The tracker's JSON API, under `/git/api/v1/tracker/`, for the Issues
+//! The tracker's JSON API, under `/repos/api/v1/tracker/`, for the Issues
 //! pages. Only people signed in (and the administrator) use it; a visitor
 //! gets 401. An issue is named by its key everywhere (`LOS-12`), a project
 //! by its key (`LOS`).
@@ -900,7 +900,7 @@ async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
         .into_iter()
         .filter(|t| filter.matches(t, "", &cx))
         .collect();
-    let body = super::ics::calendar(&list, "LosOS Git issues", &host(&req), &base(&state));
+    let body = super::ics::calendar(&list, "LosOS Repos issues", &host(&req), &base(&state));
     Ok(ics(body, "issues"))
 }
 

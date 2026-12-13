@@ -117,8 +117,8 @@ export interface StoreRemoval {
 
 /** How a shared config travels. */
 export type StoreShareMode =
-  /** Pushed to / readable from a private Git repository. */
-  | "git"
+  /** Pushed to / readable from a private LosOS Repos repository. */
+  | "repos"
   /** A signed link anyone holding it can read. */
   | "link";
 

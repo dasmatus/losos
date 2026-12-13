@@ -33,8 +33,8 @@ const PHOTOS = [
   { id: 12, path: 'p2.jpg', name: 'p2.jpg', mime: 'image/jpeg', mtime: 1_760_000_300, etag: 'p2', taken: '2026-01-02', people: [] },
 ];
 const REPOS = [
-  { id: 1, owner: { login: 'matus' }, name: 'backup-tool', full_name: 'matus/backup-tool', description: 'Restore one folder at a time', private: false, visibility: 'public', default_branch: 'main', empty: false, fork: false, clone_url: '/git/matus/backup-tool.git', created: NOW, updated: NOW, permissions: { admin: true, push: true, pull: true } },
-  { id: 2, owner: { login: 'matus' }, name: 'notes', full_name: 'matus/notes', description: 'A public notebook', private: false, visibility: 'public', default_branch: 'main', empty: false, fork: false, clone_url: '/git/matus/notes.git', created: NOW, updated: NOW, permissions: { admin: true, push: true, pull: true } },
+  { id: 1, owner: { login: 'matus' }, name: 'backup-tool', full_name: 'matus/backup-tool', description: 'Restore one folder at a time', private: false, visibility: 'public', default_branch: 'main', empty: false, fork: false, clone_url: '/repos/matus/backup-tool.git', created: NOW, updated: NOW, permissions: { admin: true, push: true, pull: true } },
+  { id: 2, owner: { login: 'matus' }, name: 'notes', full_name: 'matus/notes', description: 'A public notebook', private: false, visibility: 'public', default_branch: 'main', empty: false, fork: false, clone_url: '/repos/matus/notes.git', created: NOW, updated: NOW, permissions: { admin: true, push: true, pull: true } },
 ];
 const STATES = [
   { id: 1, projectId: 1, name: 'Todo', category: 'unstarted', color: '', position: 0 },
@@ -73,7 +73,7 @@ const issue = (number: number, title: string, state: number, extra: Record<strin
   startedAt: null,
   completedAt: null,
   canceledAt: null,
-  url: `/git/issues/LOS-${String(number)}`,
+  url: `/repos/issues/LOS-${String(number)}`,
   ...extra,
 });
 const ISSUES = [
@@ -312,7 +312,7 @@ await check('the issue board is Jira-like and read only', async () => {
   const writes: string[] = [];
   page.on('request', (request) => {
     const url = request.url();
-    if (url.includes('/git/api/v1/tracker') && request.method() !== 'GET') writes.push(`${request.method()} ${url}`);
+    if (url.includes('/repos/api/v1/tracker') && request.method() !== 'GET') writes.push(`${request.method()} ${url}`);
   });
   await page.locator('[data-tv-item="app-issues"]').focus();
   await page.keyboard.press('Enter');

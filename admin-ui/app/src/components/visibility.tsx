@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Globe, Lock, Users } from "@keyline-icons/react";
 
 /* One vocabulary for who may read: private, then internal, then public.
- * LosOS Git, LosOS Wiki and LosOS Tag all use it. The words come from Git's
+ * LosOS Repos, LosOS Wiki and LosOS Tag all use it. The words come from Git's
  * catalogue so a person sees the same three choices everywhere; a tag only
  * ever reads, it never publishes. Keep the data attributes: the handbook's
  * picture harness and the browser checks find the control by them. */

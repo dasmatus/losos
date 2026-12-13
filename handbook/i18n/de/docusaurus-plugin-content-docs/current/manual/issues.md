@@ -1,17 +1,17 @@
 ---
-title: Issues in LosOS Git
+title: Issues in LosOS Repos
 sidebar_position: 4.55
 slug: /manual/issues
 ---
 
-# Issues in LosOS Git
+# Issues in LosOS Repos
 
-![Das Projekt backup-tool in LosOS Git: seine Issues nach Status gruppiert, jedes mit Kürzel, Priorität, Labels, Fälligkeit und zuständiger Person, und in der Seitenleiste Posteingang, Meine Issues und die Projekte.](@site/docs/img/git-issues-de.png)
+![Das Projekt backup-tool in LosOS Repos: seine Issues nach Status gruppiert, jedes mit Kürzel, Priorität, Labels, Fälligkeit und zuständiger Person, und in der Seitenleiste Posteingang, Meine Issues und die Projekte.](@site/docs/img/git-issues-de.png)
 
-LosOS Git hält die Issues der Box: Fehler, Aufgaben und Ideen, für Code und
+LosOS Repos hält die Issues der Box: Fehler, Aufgaben und Ideen, für Code und
 für alles andere. Du findest sie unter **Issues** in der Seitenleiste von
-LosOS Git, in einer Liste für alle Projekte der Box. Die Adresse ist
-`https://<box>.local/git/issues`.
+LosOS Repos, in einer Liste für alle Projekte der Box. Die Adresse ist
+`https://<box>.local/repos/issues`.
 
 ## Projekte und Kürzel \{#projects-and-keys}
 
@@ -167,13 +167,13 @@ ebenso im Link-Knopf über markierten Wörtern in Office und Notizen.
 
 ![Die Übersicht mit zwei angehefteten Issues in der Seitenleiste und der Kachel Issues, die drei offene Issues zählt.](@site/docs/img/issues-pins.png)
 
-![Die Suche der Admin-Seiten mit "free space", die Issue BT-6 unter den Issues in LosOS Git findet.](@site/docs/img/issues-search.png)
+![Die Suche der Admin-Seiten mit "free space", die Issue BT-6 unter den Issues in LosOS Repos findet.](@site/docs/img/issues-search.png)
 
 Chat und Kontakte gibt es auf jeder Box, auf der sie laufen; Mail, wenn die Box teilt und in einem Mesh ist.
 Jedes dir zugewiesene Issue mit Fälligkeitsdatum steht auch in einem
-Kalender-Abo unter `https://<box>.local/git/api/v1/tracker/calendar.ics`.
+Kalender-Abo unter `https://<box>.local/repos/api/v1/tracker/calendar.ics`.
 Eine Kalender-App abonniert es mit deinem Namen und einem Zugriffstoken von
-LosOS Git mit dem Bereich für Issues als Passwort.
+LosOS Repos mit dem Bereich für Issues als Passwort.
 
 Ist unter [Einstellungen → KI](./ai.md) **Issue-Aufteilung** an, kann
 **Die KI der Box** an einem Issue es **In Schritte zerlegen**, die du
@@ -203,4 +203,4 @@ und seine Mitglieder Mitglieder des Projekts. Ein Board, das zu einem
 Repository gehörte, füllt das Projekt dieses Repositorys, und eine Karte,
 die auf eines seiner Issues zeigte, verschiebt dieses Issue, statt ein
 zweites anzulegen. Die Kopie in LosOS Cloud bleibt, wie sie war. Was
-übernommen wurde, steht in `/var/lib/losos-git/boards/import.json`.
+übernommen wurde, steht in `/var/lib/losos-repos/boards/import.json`.

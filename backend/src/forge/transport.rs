@@ -1,6 +1,6 @@
 //! Git's smart HTTP protocol: clone, fetch and push.
 //!
-//! Three addresses per repository, all below `/git/<owner>/<name>.git/` on
+//! Three addresses per repository, all below `/repos/<owner>/<name>.git/` on
 //! the box (nginx takes `/git` off before they arrive here):
 //!
 //!   * `GET  info/refs?service=git-upload-pack|git-receive-pack`, the refs;
@@ -135,7 +135,7 @@ fn authorize(
         return Err(Fail::not_found("repository"));
     };
     if caller.user().is_none() && !caller.is_site_admin() && state.config.require_sign_in {
-        return Err(Fail::unauthorized("Sign in to use LosOS Git."));
+        return Err(Fail::unauthorized("Sign in to use LosOS Repos."));
     }
     let found = state.store.repo(owner, name)?;
     let repo = match found {
@@ -316,10 +316,10 @@ pub fn refused_push(refs: &[String], caps: &[String], reason: &str) -> Vec<u8> {
 
 fn internal<E: std::fmt::Debug>(e: E) -> HttpResponse {
     use actix_web::ResponseError;
-    tracing::error!(error = ?e, "LosOS Git could not answer");
+    tracing::error!(error = ?e, "LosOS Repos could not answer");
     Fail::new(
         actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
-        "LosOS Git could not answer.",
+        "LosOS Repos could not answer.",
     )
     .error_response()
 }
@@ -341,7 +341,7 @@ async fn info_refs(
     // The dumb protocol (no service) is not offered.
     let Some(service) = query.service.as_deref().and_then(Service::parse) else {
         return HttpResponse::Forbidden().json(server::message(
-            "LosOS Git speaks git's smart protocol only. Update git.",
+            "LosOS Repos speaks git's smart protocol only. Update git.",
         ));
     };
     let dir = match authorize(&req, &state, &owner, &repo, service, true) {

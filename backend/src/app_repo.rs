@@ -1,9 +1,9 @@
-//! Each of the owner's apps as a private repository on LosOS Git.
+//! Each of the owner's apps as a private repository on LosOS Repos.
 //!
 //! An app ([`crate::user_apps`]) is one JSX source. Every save commits it to
 //! a repository of its own, kept by lososd beside the list of apps
 //! (`user-apps/<id>.git`, bare), so the app has a history even on a box
-//! with LosOS Git off. With LosOS Git on, lososd keeps that repository in
+//! with LosOS Repos off. With LosOS Repos on, lososd keeps that repository in
 //! step with a private one under the owner's account, `app-<name>`: it pushes
 //! each save, and a push from a clone that moves the branch ahead is taken
 //! back into the app, after the checks a save goes through. So the owner can
@@ -12,12 +12,12 @@
 //! why on the app's page.
 //!
 //! The repository is made private, as the configuration repository is,
-//! because `/git/` goes through the master-proxy tunnel whenever the owner
+//! because `/repos/` goes through the master-proxy tunnel whenever the owner
 //! turns that on. Making it private only happens when lososd creates it:
-//! if the owner changes the visibility in LosOS Git later, that choice stays.
+//! if the owner changes the visibility in LosOS Repos later, that choice stays.
 //!
 //! Deleting an app deletes the copy beside the list, not the repository on
-//! LosOS Git: that is the owner's history, and they delete it there.
+//! LosOS Repos: that is the owner's history, and they delete it there.
 //!
 //! A commit writes `app.jsx` and `losos-app.json` and leaves every other
 //! file as it is, so a README the owner rewrote or notes they added stay.
@@ -43,17 +43,17 @@ pub const META_FILE: &str = "losos-app.json";
 pub const README_FILE: &str = "README.md";
 /// Longest repository name lososd makes, before a `-2` for a name in use.
 pub const MAX_NAME_CHARS: usize = 40;
-/// What a fresh repository on LosOS Git is described as.
+/// What a fresh repository on LosOS Repos is described as.
 pub const REPO_DESCRIPTION: &str =
     "An app of yours on this LosOS box. Push a change to app.jsx and the box checks it and runs it.";
 
-/// How an app's repository stands with LosOS Git.
+/// How an app's repository stands with LosOS Repos.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepoState {
-    /// `owner/name` on LosOS Git, once lososd has picked the name.
+    /// `owner/name` on LosOS Repos, once lososd has picked the name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// `synced`, `local` (LosOS Git is off or not reached yet), `diverged`
+    /// `synced`, `local` (LosOS Repos is off or not reached yet), `diverged`
     /// (both sides moved; nothing is touched) or `refused` (a push the checks
     /// turned down).
     pub state: String,
@@ -73,7 +73,7 @@ impl RepoState {
 
     /// The repository's page on the box, relative to the front vhost.
     pub fn page_url(&self) -> Option<String> {
-        self.name.as_ref().map(|n| format!("/git/{n}"))
+        self.name.as_ref().map(|n| format!("/repos/{n}"))
     }
 
     /// What the app's JSON carries for the page.
@@ -287,9 +287,9 @@ pub fn read_pushed(
 /// What one sync of an app's repository does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Plan {
-    /// LosOS Git has this version, or a newer one the box already took.
+    /// LosOS Repos has this version, or a newer one the box already took.
     Nothing,
-    /// LosOS Git is behind the box, or has nothing yet: push.
+    /// LosOS Repos is behind the box, or has nothing yet: push.
     Push,
     /// A clone pushed ahead of the box: check the new version and take it.
     Take(String),
@@ -411,7 +411,7 @@ mod tests {
     #[test]
     fn the_state_links_the_page() {
         let s = RepoState::new(Some("notshared/app-chores".into()), "synced", "");
-        assert_eq!(s.view()["url"], "/git/notshared/app-chores");
+        assert_eq!(s.view()["url"], "/repos/notshared/app-chores");
         assert_eq!(
             RepoState::new(None, "local", "x").view()["url"],
             Value::Null

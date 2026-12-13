@@ -5,7 +5,7 @@
  * What is checked: the page asks for the edge's manage key and says what is
  * wrong with a bad one; it lists the boxes and opens only one whose owner
  * switched management on; every call for that box goes through the edge's
- * relay with the key; the box's LosOS Cloud and LosOS Git rows change only
+ * relay with the key; the box's LosOS Cloud and LosOS Repos rows change only
  * the options named, through POST /api/site, and the bar follows the rebuild
  * to its end; the apps it lists have no link to their port and no pin; a
  * box that refuses the edge says so; a deep link reloads; the claim takes a
@@ -264,7 +264,7 @@ await check("a box's settings change through the edge's relay, only the lines na
   assert.deepEqual(posts, [
     {
       path: '/api/site',
-      body: { set: { 'git.site.defaultPrivate': '"public"', 'cloud.trashDays': '14' } },
+      body: { set: { 'repos.site.defaultPrivate': '"public"', 'cloud.trashDays': '14' } },
     },
   ]);
   assert.deepEqual(errors, []);
@@ -611,7 +611,7 @@ await check("the owner's switch lets the company edge in use manage the box, and
   await toggle(page, name);
   // The toast's live region repeats the line, prefixed; the row's own text is exact.
   await page.getByText('Office edge can manage this box now', { exact: true }).first().waitFor();
-  await page.getByText(/can change LosOS Cloud, LosOS Git and the apps here/).waitFor();
+  await page.getByText(/can change LosOS Cloud, LosOS Repos and the apps here/).waitFor();
   assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), true);
   await toggle(page, name);
   await page.getByText('No edge gateway manages this box now', { exact: true }).first().waitFor();

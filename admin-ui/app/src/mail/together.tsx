@@ -1,6 +1,6 @@
 /* The open message's ties to the other apps: a chat or a call with the
  * sender when they are on this box, the box's AI on the message, and an
- * issue in LosOS Git's tracker made of it.
+ * issue in LosOS Repos's tracker made of it.
  *
  * Kept in its own block of the reader's toolbar, so Mail's own buttons and
  * these grow apart. Each one is drawn only while the app it leads to is

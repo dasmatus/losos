@@ -195,7 +195,7 @@ Before / After prose, a screenshots table, How, Tested, notes for the
 reviewer. Keep every section.
 
 Screenshots are required for any change a person can see: the admin UI and
-the wizard, the installer and the tty1 banner, LosOS Cloud, LosOS Git, the LosOS Login
+the wizard, the installer and the tty1 banner, LosOS Cloud, LosOS Repos, the LosOS Login
 theme, the handbook and docs pages. Take a Before and an After per screen at
 the same window size and in the same state, so the only difference is the
 change, and drag them into the table. A change with nothing visible says
@@ -313,7 +313,7 @@ this is the reasoning behind it.
   `backend/sections.json`, read by lososd (`backend/src/sections.rs`) and by
   nginx; a route missing there is admin only. `nix/tests/identity.nix` boots it.
   `backend/src/signin.rs` now only holds the LosOS Cloud login helpers that
-  device setup (`losos cloud setup`, `losos git setup`) and the pin picker
+  device setup (`losos cloud setup`, `losos repos setup`) and the pin picker
   use. Keep the password in a Basic header over loopback, never a `curl -u`
   (it would be in an argv), and let `signin::validate_candidate` check shape
   only.

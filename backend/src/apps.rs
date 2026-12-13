@@ -1061,7 +1061,7 @@ pub fn cmd_app_install<L: Losos>(l: &mut L, req: &InstallRequest) -> anyhow::Res
     config.check_name(&req.release)?;
     if req.run_as.runtime() == Runtime::Kube && !config.kube {
         return conflict(format!(
-            "An app can run as {} only while LosOS Cloud or LosOS Git is kept separate. \
+            "An app can run as {} only while LosOS Cloud or LosOS Repos is kept separate. \
              Choose notshared.",
             req.run_as.as_str()
         ));

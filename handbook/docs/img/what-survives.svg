@@ -38,7 +38,7 @@
   <text x="598" y="92" fill="#e2eff1" font-size="13">each directory is bind-mounted back into place</text>
   <text x="598" y="137" font-size="13" fill="#ffffff">LosOS Cloud: your files, photos, database</text>
   <text x="598" y="167" font-size="13" fill="#ffffff">room lent to the mesh, encrypted apart</text>
-  <text x="598" y="197" font-size="13" fill="#ffffff">LosOS Git, the box's state, both clusters, logs</text>
+  <text x="598" y="197" font-size="13" fill="#ffffff">LosOS Repos, the box's state, both clusters, logs</text>
   <text x="598" y="227" font-size="13" fill="#ffffff">the system itself, every version in the boot menu</text>
   <text x="598" y="257" font-size="13" fill="#ffffff">the box's description and your settings</text>
   <text x="598" y="287" font-size="13" fill="#ffffff">the disk key's recovery copy</text>
