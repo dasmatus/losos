@@ -51,7 +51,7 @@ pub fn calendar(tickets: &[Ticket], name: &str, host: &str, base: &str) -> Strin
     for l in [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//LosOS//LosOS Git issues//EN",
+        "PRODID:-//LosOS//LosOS Repos issues//EN",
         "CALSCALE:GREGORIAN",
     ] {
         fold(l, &mut out);

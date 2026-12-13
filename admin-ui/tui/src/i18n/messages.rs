@@ -607,9 +607,9 @@ messages! {
         de: "Jede Option, die diese Box deklariert, mit ihrem aktuellen Wert, auch die, die die anderen Bereiche nicht zeigen. Geändert werden sie in der Weboberfläche.",
     },
     "tui.history.synced" => {
-        en: "Synced with LosOS Git",
-        sk: "Synchronizované s LosOS Git",
-        de: "Mit LosOS Git abgeglichen",
+        en: "Synced with LosOS Repos",
+        sk: "Synchronizované s LosOS Repos",
+        de: "Mit LosOS Repos abgeglichen",
     },
     "tui.backup.noTarget" => {
         en: "No bucket set",
@@ -1281,7 +1281,7 @@ messages! {
         de: "LOSOS_CI_GPG_KEY hat eine Passphrase. CI braucht einen Schlüssel ohne, wie ihn losos ci setup erzeugt.",
     },
 
-    // ── This computer: LosOS Cloud and LosOS Git ────────────────────────────
+    // ── This computer: LosOS Cloud and LosOS Repos ────────────────────────────
     "tui.help.cmd.cloud" => {
         en: "Set up this computer for LosOS Cloud",
         sk: "Nastaviť tento počítač pre LosOS Cloud",
@@ -1293,14 +1293,14 @@ messages! {
         de: "LosOS Cloud in die Dateiverwaltung legen, angemeldet mit einem eigenen App-Passwort dieses Computers",
     },
     "tui.help.cmd.git" => {
-        en: "Set up this computer for LosOS Git",
-        sk: "Nastaviť tento počítač pre LosOS Git",
-        de: "Diesen Computer für LosOS Git einrichten",
+        en: "Set up this computer for LosOS Repos",
+        sk: "Nastaviť tento počítač pre LosOS Repos",
+        de: "Diesen Computer für LosOS Repos einrichten",
     },
     "tui.help.cmd.gitSetup" => {
-        en: "Let git clone and push to LosOS Git with a token of this computer's own",
-        sk: "Umožniť git klonovať a posielať do LosOS Git vlastným tokenom tohto počítača",
-        de: "git mit einem eigenen Token dieses Computers aus LosOS Git klonen und dorthin pushen lassen",
+        en: "Let git clone and push to LosOS Repos with a token of this computer's own",
+        sk: "Umožniť git klonovať a posielať do LosOS Repos vlastným tokenom tohto počítača",
+        de: "git mit einem eigenen Token dieses Computers aus LosOS Repos klonen und dorthin pushen lassen",
     },
     "tui.help.opt.device" => {
         en: "What this computer is called in the box's lists (default: its hostname)",
@@ -1313,9 +1313,9 @@ messages! {
         de: "Dieser Computer",
     },
     "tui.computer.summary" => {
-        en: "LosOS Cloud and LosOS Git on the computer you are using now",
-        sk: "LosOS Cloud a LosOS Git na počítači, ktorý práve používate",
-        de: "LosOS Cloud und LosOS Git auf dem Computer, den du gerade benutzt",
+        en: "LosOS Cloud and LosOS Repos on the computer you are using now",
+        sk: "LosOS Cloud a LosOS Repos na počítači, ktorý práve používate",
+        de: "LosOS Cloud und LosOS Repos auf dem Computer, den du gerade benutzt",
     },
     "tui.computer.keywords" => {
         en: "computer laptop device files webdav git clone setup",
@@ -1328,9 +1328,9 @@ messages! {
         de: "LosOS Cloud",
     },
     "tui.computer.git" => {
-        en: "LosOS Git",
-        sk: "LosOS Git",
-        de: "LosOS Git",
+        en: "LosOS Repos",
+        sk: "LosOS Repos",
+        de: "LosOS Repos",
     },
     "tui.computer.cloudDetail" => {
         en: "Puts your files in the file manager's sidebar, signed in with a password of this computer's own",
@@ -1393,9 +1393,9 @@ messages! {
         de: "Das ist nicht das Passwort von LosOS Cloud. Nichts wurde eingerichtet.",
     },
     "tui.computer.gitOff" => {
-        en: "LosOS Git is off on this box, so there is nothing to set up.",
-        sk: "LosOS Git je na tomto zariadení vypnutý, takže nie je čo nastaviť.",
-        de: "LosOS Git ist auf dieser Box aus, es gibt also nichts einzurichten.",
+        en: "LosOS Repos is off on this box, so there is nothing to set up.",
+        sk: "LosOS Repos je na tomto zariadení vypnutý, takže nie je čo nastaviť.",
+        de: "LosOS Repos ist auf dieser Box aus, es gibt also nichts einzurichten.",
     },
     "tui.computer.tooOld" => {
         en: "This box does not make passwords for other computers yet. It will after an update.",
@@ -1413,14 +1413,14 @@ messages! {
         de: "Das Zertifikat der Box konnte für git nicht gelesen werden. Nichts wurde eingerichtet.",
     },
     "tui.computer.noGit" => {
-        en: "git is not installed. The token is in your keychain; run losos git setup again once git is there.",
-        sk: "git nie je nainštalovaný. Token je v kľúčenke; po inštalácii gitu spustite losos git setup znova.",
-        de: "git ist nicht installiert. Das Token liegt im Schlüsselbund; führe losos git setup erneut aus, sobald git da ist.",
+        en: "git is not installed. The token is in your keychain; run losos repos setup again once git is there.",
+        sk: "git nie je nainštalovaný. Token je v kľúčenke; po inštalácii gitu spustite losos repos setup znova.",
+        de: "git ist nicht installiert. Das Token liegt im Schlüsselbund; führe losos repos setup erneut aus, sobald git da ist.",
     },
     "tui.computer.gitFailed" => {
-        en: "{command} failed. The token is in your keychain; run losos git setup again once git works.",
-        sk: "{command} zlyhal. Token je v kľúčenke; keď git funguje, spustite losos git setup znova.",
-        de: "{command} ist fehlgeschlagen. Das Token liegt im Schlüsselbund; führe losos git setup erneut aus, sobald git funktioniert.",
+        en: "{command} failed. The token is in your keychain; run losos repos setup again once git works.",
+        sk: "{command} zlyhal. Token je v kľúčenke; keď git funguje, spustite losos repos setup znova.",
+        de: "{command} ist fehlgeschlagen. Das Token liegt im Schlüsselbund; führe losos repos setup erneut aus, sobald git funktioniert.",
     },
     "tui.computer.cloudLabel" => {
         en: "LosOS Cloud on {host}",
@@ -1428,14 +1428,14 @@ messages! {
         de: "LosOS Cloud auf {host}",
     },
     "tui.computer.gitLabel" => {
-        en: "LosOS Git on {host}",
-        sk: "LosOS Git na {host}",
-        de: "LosOS Git auf {host}",
+        en: "LosOS Repos on {host}",
+        sk: "LosOS Repos na {host}",
+        de: "LosOS Repos auf {host}",
     },
     "tui.computer.notBox" => {
-        en: "{url} is an edge. LosOS Cloud and LosOS Git live on a box.",
-        sk: "{url} je edge. LosOS Cloud a LosOS Git bežia na zariadení.",
-        de: "{url} ist eine Edge. LosOS Cloud und LosOS Git laufen auf einer Box.",
+        en: "{url} is an edge. LosOS Cloud and LosOS Repos live on a box.",
+        sk: "{url} je edge. LosOS Cloud a LosOS Repos bežia na zariadení.",
+        de: "{url} ist eine Edge. LosOS Cloud und LosOS Repos laufen auf einer Box.",
     },
     "tui.computer.cloudDone" => {
         en: "LosOS Cloud is set up on this computer as {device}.",
@@ -1458,9 +1458,9 @@ messages! {
         de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Sicherheit in den Einstellungen von LosOS Cloud.",
     },
     "tui.computer.gitDone" => {
-        en: "LosOS Git is set up on this computer as {device}.",
-        sk: "LosOS Git je na tomto počítači nastavený ako {device}.",
-        de: "LosOS Git ist auf diesem Computer als {device} eingerichtet.",
+        en: "LosOS Repos is set up on this computer as {device}.",
+        sk: "LosOS Repos je na tomto počítači nastavený ako {device}.",
+        de: "LosOS Repos ist auf diesem Computer als {device} eingerichtet.",
     },
     "tui.computer.gitWhere" => {
         en: "Clone with: git clone {location}",
@@ -1468,9 +1468,9 @@ messages! {
         de: "Klonen mit: git clone {location}",
     },
     "tui.computer.gitRevoke" => {
-        en: "To take this computer's access away, delete \"LosOS on {device}\" under Applications in LosOS Git's settings.",
-        sk: "Prístup tohto počítača zrušíte vymazaním „LosOS on {device}“ v časti Aplikácie v nastaveniach LosOS Git.",
-        de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Anwendungen in den Einstellungen von LosOS Git.",
+        en: "To take this computer's access away, delete \"LosOS on {device}\" under Applications in LosOS Repos's settings.",
+        sk: "Prístup tohto počítača zrušíte vymazaním „LosOS on {device}“ v časti Aplikácie v nastaveniach LosOS Repos.",
+        de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Anwendungen in den Einstellungen von LosOS Repos.",
     },
     "tui.help.cmd.credentials" => {
         en: "The secrets this box keeps, sealed to it",

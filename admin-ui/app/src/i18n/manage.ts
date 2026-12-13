@@ -382,9 +382,9 @@ export default defineMessages({
     de: "Anfragen, die der Traefik dieses Edge-Gateways beantwortet hat, für jede Box und jeden Namen, die es weiterleitet.",
   },
   "manage.box.summary": {
-    en: "LosOS Cloud, LosOS Git and the apps on this box. Everything else stays with its owner.",
-    sk: "LosOS Cloud, LosOS Git a aplikácie na tomto zariadení. Všetko ostatné ostáva jeho vlastníkovi.",
-    de: "LosOS Cloud, LosOS Git und die Apps auf dieser Box. Alles andere bleibt bei ihrem Besitzer.",
+    en: "LosOS Cloud, LosOS Repos and the apps on this box. Everything else stays with its owner.",
+    sk: "LosOS Cloud, LosOS Repos a aplikácie na tomto zariadení. Všetko ostatné ostáva jeho vlastníkovi.",
+    de: "LosOS Cloud, LosOS Repos und die Apps auf dieser Box. Alles andere bleibt bei ihrem Besitzer.",
   },
   "manage.box.refused": {
     en: "The box refused this edge gateway. Its owner may have switched management off.",
@@ -404,9 +404,9 @@ export default defineMessages({
     de: "Die Einstellungen der Box konnten nicht geladen werden: {message}",
   },
   "manage.site.none": {
-    en: "This box has no settings of LosOS Cloud or LosOS Git to change from here.",
-    sk: "Toto zariadenie nemá nastavenia LosOS Cloud ani LosOS Git, ktoré by sa dali zmeniť odtiaľto.",
-    de: "Diese Box hat keine Einstellungen von LosOS Cloud oder LosOS Git, die sich von hier ändern lassen.",
+    en: "This box has no settings of LosOS Cloud or LosOS Repos to change from here.",
+    sk: "Toto zariadenie nemá nastavenia LosOS Cloud ani LosOS Repos, ktoré by sa dali zmeniť odtiaľto.",
+    de: "Diese Box hat keine Einstellungen von LosOS Cloud oder LosOS Repos, die sich von hier ändern lassen.",
   },
   "manage.site.applying": {
     en: "Applying the box's new settings",

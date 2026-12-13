@@ -65,7 +65,7 @@
 #
 # WHY TRAEFIK HERE AND NGINX IN FRONT. nginx stays the front door: LosOS
 # Login's auth_request, the CSP arms, the sockets only its group may open
-# (LosOS Cloud, LosOS Git) and the Nextcloud addresses all live in its
+# (LosOS Cloud, LosOS Repos) and the Nextcloud addresses all live in its
 # vhost, and none of that is an app's business. What Traefik takes is the
 # forward range, which was one nginx file per app, written by root and
 # applied by a reload that could fail and take every forward with it.
@@ -464,7 +464,7 @@ let
       80
       443
       config.losos.admin.apiPort
-      3000 # LosOS Git, modules/git.nix
+      3000 # LosOS Repos, modules/repos.nix
       config.losos.lab.libvirt.port
       5432
       6379

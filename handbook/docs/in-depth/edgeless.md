@@ -17,7 +17,7 @@ boxes on the same network still find and talk to each other.
 
 | | Edgeless box |
 | --- | --- |
-| Your files, apps, LosOS Cloud, LosOS Git, chat and calls on the LAN | works |
+| Your files, apps, LosOS Cloud, LosOS Repos, chat and calls on the LAN | works |
 | Sharing files and editing together with people on other boxes of your network | works, over `<name>.local` |
 | Unlocking the disk at boot | works: TPM2, TPM2 and a Tang server of your own, or the keyfile |
 | Publishing the box on the internet through an edge (the tunnel) | not available |

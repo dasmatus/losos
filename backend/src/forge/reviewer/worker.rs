@@ -1,4 +1,4 @@
-//! The queue's one worker: a thread of the losos-git process that takes the
+//! The queue's one worker: a thread of the losos-repos process that takes the
 //! oldest waiting review, asks the model, and posts the review as the bot.
 //!
 //! One review at a time, one question at a time. The box runs LosOS Cloud
@@ -200,7 +200,7 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
         state.store.issue_number(job.issue_id),
     ) {
         (Ok(Some(repo)), Ok(Some(number))) => {
-            format!("/git/{}/{}/pulls/{number}/files", repo.owner, repo.name)
+            format!("/repos/{}/{}/pulls/{number}/files", repo.owner, repo.name)
         }
         _ => String::new(),
     };

@@ -34,7 +34,7 @@ virtual machines.
 
 ## 3. How the apps run
 
-LosOS Cloud and LosOS Git run on the box itself as system services. Apps you
+LosOS Cloud and LosOS Repos run on the box itself as system services. Apps you
 install run on rootless Podman, or in the box's own small Kubernetes cluster
 when they run as `shared`. [Where the apps run](./app-modes.md) has the
 details.
@@ -55,5 +55,5 @@ sandbox.
 ## And the three names
 
 Whatever the type, you meet three names. LosOS Cloud holds files, photos
-and calendars. LosOS Git holds repositories. The admin pages run the box
+and calendars. LosOS Repos holds repositories. The admin pages run the box
 itself. The [glossary](../reference/glossary.md) has the rest.

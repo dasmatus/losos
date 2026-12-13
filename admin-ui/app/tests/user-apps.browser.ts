@@ -272,7 +272,7 @@ await check("an app's page links its repository, and says so when a push was not
   const synced = await open('/apps/u1', { name: 'notshared/app-shopping', state: 'synced' });
   const link = synced.page.getByTestId('user-app-repo');
   await link.waitFor();
-  assert.equal(await link.getAttribute('href'), '/git/notshared/app-shopping');
+  assert.equal(await link.getAttribute('href'), '/repos/notshared/app-shopping');
   assert.equal((await link.textContent())!.trim(), 'Source');
   assert.equal(await synced.page.getByTestId('user-app-repo-note').count(), 0);
   await synced.page.close();
@@ -284,8 +284,8 @@ await check("an app's page links its repository, and says so when a push was not
   await note.getByText(detail).waitFor();
   await refused.page.close();
 
-  // With LosOS Git off there is no link and nothing to say.
-  const local = await open('/apps/u1', { state: 'local', detail: 'LosOS Git is off on this box.' });
+  // With LosOS Repos off there is no link and nothing to say.
+  const local = await open('/apps/u1', { state: 'local', detail: 'LosOS Repos is off on this box.' });
   await local.page.getByTestId('user-app').waitFor();
   assert.equal(await local.page.getByTestId('user-app-repo').count(), 0);
   assert.equal(await local.page.getByTestId('user-app-repo-note').count(), 0);

@@ -6,7 +6,7 @@ slug: /manual/chat
 
 # Chat
 
-![Der Raum eines Repositorys in LosOS Chat, mit dem, was LosOS Git dort geschrieben hat.](@site/docs/img/chat-room.png)
+![Der Raum eines Repositorys in LosOS Chat, mit dem, was LosOS Repos dort geschrieben hat.](@site/docs/img/chat-room.png)
 
 LosOS Chat ist ein Messenger auf dem Gerät für alle, die ein Konto bei
 LosOS Login haben. Ihr schreibt euch Direktnachrichten und in Räumen, teilt
@@ -186,6 +186,6 @@ eigene Domain, die sie erreichen. `losos.chat.federation.enable` unter
 **Einstellungen** > **Erweitert** schaltet die Verbindung zu anderen
 Servern ganz aus.
 
-Ein Repository in [LosOS Git](losos-git#a-chat-room-for-a-repository) kann
-hier einen Raum haben, in den LosOS Git schreibt, was darin passiert. Leute
-von anderen Boxen melden sich bei LosOS Git auch mit ihrer Chat-Adresse an.
+Ein Repository in [LosOS Repos](losos-repos#a-chat-room-for-a-repository) kann
+hier einen Raum haben, in den LosOS Repos schreibt, was darin passiert. Leute
+von anderen Boxen melden sich bei LosOS Repos auch mit ihrer Chat-Adresse an.

@@ -1,7 +1,7 @@
-//! `POST /api/devices/cloud` and `POST /api/devices/git` — credentials for
+//! `POST /api/devices/cloud` and `POST /api/devices/repos` — credentials for
 //! one computer of the owner's.
 //!
-//! The terminal client sets up a computer to use LosOS Cloud and LosOS Git
+//! The terminal client sets up a computer to use LosOS Cloud and LosOS Repos
 //! without the owner copying anything: it asks the box for a credential of
 //! that computer's own, keeps it in the computer's keychain and points the
 //! file manager and git at it. The owner's password never leaves the call,
@@ -9,17 +9,17 @@
 //!
 //! Both routes take the owner's password and check it against LosOS Login's
 //! people file first. LosOS Cloud then makes the app password for the owner
-//! on its socket (`crate::pins::CloudRequest::MintKey`). LosOS Git holds no
+//! on its socket (`crate::pins::CloudRequest::MintKey`). LosOS Repos holds no
 //! passwords: lososd asks it, as its administrator, for a token
 //! (`crate::config_repo::GitOp::CreateToken`).
 //!
 //! The readers are pure so the tests can check every byte.
 
 /// Longest computer name, in characters. It ends up in a token name, which
-/// LosOS Git caps at 100, and in the owner's list of app passwords.
+/// LosOS Repos caps at 100, and in the owner's list of app passwords.
 pub const MAX_DEVICE_CHARS: usize = 48;
 
-/// The scopes of a LosOS Git token: clone and push the owner's repositories,
+/// The scopes of a LosOS Repos token: clone and push the owner's repositories,
 /// and read who the token belongs to (git's credential check). Nothing to
 /// administer, nothing about other users.
 pub const GIT_SCOPES: [&str; 2] = ["write:repository", "read:user"];
@@ -30,8 +30,8 @@ pub fn dav_path(user: &str) -> String {
     format!("/remote.php/dav/files/{user}/")
 }
 
-/// Where LosOS Git starts, below the box's address.
-pub const GIT_PATH: &str = "/git/";
+/// Where LosOS Repos starts, below the box's address.
+pub const REPOS_PATH: &str = "/repos/";
 
 /// The name the client gave its computer, checked. Letters, digits, spaces,
 /// dots, dashes and underscores: it is shown in two lists the owner reads
@@ -58,7 +58,7 @@ pub fn validate_device(name: &str) -> Result<String, String> {
 }
 
 /// What both credentials are called, so the owner recognises them in LosOS
-/// Cloud's Devices and in LosOS Git's applications.
+/// Cloud's Devices and in LosOS Repos's applications.
 pub fn credential_name(device: &str) -> String {
     format!("LosOS on {device}")
 }
@@ -108,7 +108,7 @@ pub fn interpret_app_password(status: u16, body: &str) -> Minted {
     }
 }
 
-/// LosOS Git's answer to [`crate::config_repo::GitOp::CreateToken`].
+/// LosOS Repos's answer to [`crate::config_repo::GitOp::CreateToken`].
 pub fn interpret_token(status: u16, body: &str) -> Minted {
     match status {
         201 => {
@@ -119,20 +119,20 @@ pub fn interpret_token(status: u16, body: &str) -> Minted {
                 .filter(|s| !s.is_empty())
             {
                 Some(t) => Minted::Credential(t.to_string()),
-                None => Minted::Unavailable("LosOS Git answered without a token.".to_string()),
+                None => Minted::Unavailable("LosOS Repos answered without a token.".to_string()),
             }
         }
         code => Minted::Unavailable(format!(
-            "LosOS Git answered {code} instead of a token. It may still be starting."
+            "LosOS Repos answered {code} instead of a token. It may still be starting."
         )),
     }
 }
 
-/// LosOS Git is off on this box (`losos.git.enable = false`, or the
+/// LosOS Repos is off on this box (`losos.repos.enable = false`, or the
 /// configuration repository points elsewhere), so there is no account to
 /// make a token for. 409: the request is fine, the box is not set up for it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("LosOS Git is off on this box")]
+#[error("LosOS Repos is off on this box")]
 pub struct GitOff;
 
 #[cfg(test)]

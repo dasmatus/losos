@@ -5,7 +5,7 @@
  * /ci lists the runs of every repository the person may read, newest
  * first, under a card for this box's runner. /ci/runs/<id> is one run: its
  * jobs on the left, the chosen job's log on the right (one at a time on a
- * phone). LosOS Git links a commit's checks to /ci/runs/<id>#job-<job>, so
+ * phone). LosOS Repos links a commit's checks to /ci/runs/<id>#job-<job>, so
  * the hash picks the job.
  *
  * The log is the runner's text with GitHub's markers: each step is a
@@ -149,7 +149,7 @@ function ago(unix: number, locale: string): string {
 }
 
 function repoHref(owner: string, repo: string): string {
-  return `/git/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
 // ── the screen ─────────────────────────────────────────────────────────

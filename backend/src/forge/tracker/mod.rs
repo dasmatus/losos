@@ -1,4 +1,4 @@
-//! LosOS Git's issues: one tracker across the box's repositories, in the
+//! LosOS Repos's issues: one tracker across the box's repositories, in the
 //! shape of Linear and Jira.
 //!
 //! An issue belongs to a project, which has a key, so an issue has a name
@@ -18,7 +18,7 @@
 //!
 //! Where it came from: the issues a repository had before ([`adopt`], on
 //! every start) and the boards of LosOS Cloud ([`boards`], once, by
-//! `losos-git import-boards`).
+//! `losos-repos import-boards`).
 
 pub mod adopt;
 pub mod api;
@@ -279,7 +279,7 @@ pub fn valid_project_key(k: &str) -> bool {
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
-/// Tell LosOS Git's listeners (a repository's chat room) about an issue
+/// Tell LosOS Repos's listeners (a repository's chat room) about an issue
 /// of a repository. An issue with no repository says nothing.
 pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, author: &str) {
     let Some(r) = &t.repo else {

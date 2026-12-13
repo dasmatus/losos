@@ -299,15 +299,15 @@ export default defineMessages({
   },
   "settings.ai.review.title": { en: "LosOS Reviewer", sk: "LosOS Reviewer", de: "LosOS Reviewer" },
   "settings.ai.review.detail": {
-    en: "Experimental. The box's code model comments on pull requests in LosOS Git. A repository still has to enable it in its own settings.",
-    sk: "Experimentálne. Kódový model zariadenia komentuje pull requesty v LosOS Git. Repozitár to ešte musí zapnúť vo vlastných nastaveniach.",
-    de: "Experimentell. Das Code-Modell der Box kommentiert Pull Requests in LosOS Git. Ein Repository muss es in seinen eigenen Einstellungen noch einschalten.",
+    en: "Experimental. The box's code model comments on pull requests in LosOS Repos. A repository still has to enable it in its own settings.",
+    sk: "Experimentálne. Kódový model zariadenia komentuje pull requesty v LosOS Repos. Repozitár to ešte musí zapnúť vo vlastných nastaveniach.",
+    de: "Experimentell. Das Code-Modell der Box kommentiert Pull Requests in LosOS Repos. Ein Repository muss es in seinen eigenen Einstellungen noch einschalten.",
   },
   "settings.ai.issues.title": { en: "Issue breakdown", sk: "Rozdelenie úloh", de: "Issue-Aufteilung" },
   "settings.ai.issues.detail": {
-    en: "Experimental. Break down and summarise issues in LosOS Git with the box's own model.",
-    sk: "Experimentálne. Rozdeliť a zhrnúť úlohy v LosOS Git vlastným modelom zariadenia.",
-    de: "Experimentell. Issues in LosOS Git mit dem eigenen Modell der Box aufteilen und zusammenfassen.",
+    en: "Experimental. Break down and summarise issues in LosOS Repos with the box's own model.",
+    sk: "Experimentálne. Rozdeliť a zhrnúť úlohy v LosOS Repos vlastným modelom zariadenia.",
+    de: "Experimentell. Issues in LosOS Repos mit dem eigenen Modell der Box aufteilen und zusammenfassen.",
   },
   "settings.ai.callsAgent.title": { en: "Voice agent in calls", sk: "Hlasový agent v hovoroch", de: "Sprachagent in Anrufen" },
   "settings.ai.callsAgent.detail": {
@@ -365,9 +365,9 @@ export default defineMessages({
   },
   "settings.panes.history.label": { en: "History", sk: "História", de: "Historie" },
   "settings.panes.history.summary": {
-    en: "Every change to this box's configuration, committed and kept on LosOS Git.",
-    sk: "Každá zmena konfigurácie tohto zariadenia, uložená a uchovaná na LosOS Git.",
-    de: "Jede Änderung an der Konfiguration dieser Box, festgehalten und auf LosOS Git aufbewahrt.",
+    en: "Every change to this box's configuration, committed and kept on LosOS Repos.",
+    sk: "Každá zmena konfigurácie tohto zariadenia, uložená a uchovaná na LosOS Repos.",
+    de: "Jede Änderung an der Konfiguration dieser Box, festgehalten und auf LosOS Repos aufbewahrt.",
   },
   "settings.panes.history.keywords": {
     en: "",

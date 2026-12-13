@@ -66,14 +66,14 @@ Textfelds tippst. Sie findet:
 
 - die Bereiche und Einstellungsbereiche, nach Namen oder nach einem Wort wie
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
-- die Apps in LosOS Cloud und LosOS Git
+- die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
 - LosOS Sheets und deine Arbeitsbücher, nach Namen
-- Repositorys in LosOS Git
-- Issues in LosOS Git, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
+- Repositorys in LosOS Repos
+- Issues in LosOS Repos, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
   tippst du nichts, die offenen Issues, die dir zugewiesen sind
 - Text in Dateien, sobald du drei Buchstaben tippst: in deinen Dateien in
-  LosOS Cloud und im Hauptzweig jedes Repositorys in LosOS Git
+  LosOS Cloud und im Hauptzweig jedes Repositorys in LosOS Repos
 - deine angehefteten Einträge
 - Apps zum Installieren aus Artifact Hub; wählst du eine, öffnet sich der
   Bereich Apps mit ihrem Installationsdialog
@@ -101,7 +101,7 @@ Archive überspringt sie, und von jeder Datei behält sie nur das erste
 Megabyte Text. Direkt nach dem ersten Start sagt die Liste, dass die Box
 deine Dateien noch liest. Der Index bleibt auf der Box, ein Löschen auf
 Werkseinstellungen entfernt ihn, und `losos.search.enable` im Bereich
-Erweitert schaltet ihn ab. LosOS Git braucht keinen Index: Jede Suche liest
+Erweitert schaltet ihn ab. LosOS Repos braucht keinen Index: Jede Suche liest
 die Repositorys direkt.
 
 ## Das Rechtsklick-Menü \{#the-right-click-menu}
@@ -181,8 +181,8 @@ auch.
 Hefte die Apps, Dateien, Repositorys und Issues an, die du am häufigsten öffnest,
 und sie stehen unter **Angeheftet** in der Seitenleiste. Ein angehefteter
 Eintrag öffnet sich in seiner eigenen App: eine Datei oder ein Ordner in
-LosOS Cloud, ein Repository in LosOS Git, ein Issue oder ein Projekt in den
-[Issues](./issues.md) von LosOS Git, eine App auf der Übersicht oder
+LosOS Cloud, ein Repository in LosOS Repos, ein Issue oder ein Projekt in den
+[Issues](./issues.md) von LosOS Repos, eine App auf der Übersicht oder
 eine App, die du über die Suche installiert hast, auf ihrem eigenen Port.
 Die Box speichert die Liste, sodass jeder Browser, mit dem du dich
 anmeldest, dieselben Einträge zeigt.
@@ -195,14 +195,14 @@ anmeldest, dieselben Einträge zeigt.
   **Apps**, **Dateien**, das durch die Ordner von LosOS Cloud führt,
   **Repositorys** und **Issues**, das ein Issue nach Wörtern oder Kürzel
   findet.
-- An einem Issue oder einem Projekt in LosOS Git heftet die Nadel oben es
+- An einem Issue oder einem Projekt in LosOS Repos heftet die Nadel oben es
   an. Ein Issue steht mit seinem Titel in der Seitenleiste.
 - Zeige in der Seitenleiste auf einen Eintrag und klicke auf die
   durchgestrichene Nadel, um ihn zu lösen. Die [Suche](#search) findet
   angeheftete Einträge ebenfalls.
 - Klicke mit der rechten Maustaste auf eine Datei, einen Ordner, ein
   Repository oder ein Issue in der Suche, auf ein Issue in einer Liste oder
-  auf einem Board von LosOS Git, auf eine App-Kachel in der Übersicht oder auf
+  auf einem Board von LosOS Repos, auf eine App-Kachel in der Übersicht oder auf
   einen Eintrag in der Seitenleiste und wähle **An die Seitenleiste
   anheften** oder **Von der Seitenleiste lösen**. Auf einem Touchscreen
   hältst du stattdessen den Finger darauf.
@@ -270,7 +270,7 @@ bewegt. Deinen besten Wert pro Spiel merkt sich dieser Browser.
 Dein Menü oben rechts, unter deinem Namen, hat **Erscheinungsbild** („Wie
 im Browser“, hell oder dunkel) und **Sprache** (die des Browsers, Englisch,
 Slowakisch oder Deutsch). Es ist dasselbe Menü auf jeder Seite der Box: den
-Admin-Seiten, LosOS Cloud, Office, Mail, Chat und LosOS Git. Eine Seite,
+Admin-Seiten, LosOS Cloud, Office, Mail, Chat und LosOS Repos. Eine Seite,
 auf der du nicht angemeldet bist, hat beides hinter einem Knopf in ihrer
 Leiste. Dieser Browser merkt sich beides.
 

@@ -1,4 +1,4 @@
-/* Standalone command and report blocks in the SPA outside LosOS Git and
+/* Standalone command and report blocks in the SPA outside LosOS Repos and
  * Chat (which have their own CodeBlock tests) use the shadcn base component.
  *
  *   bun tests/spa-code-blocks.browser.ts
@@ -249,10 +249,10 @@ await check('the History clone address and Problems report body are wrapped Code
   await page.route('**/api/config', (route) =>
     json(route, 200, {
       enabled: true,
-      repository: { owner: 'notshared', name: 'losos-config', url: '/git/notshared/losos-config', clone, viaServer: true },
+      repository: { owner: 'notshared', name: 'losos-config', url: '/repos/notshared/losos-config', clone, viaServer: true },
       head: { sha: 'b'.repeat(40), branch: 'main' },
       log: [],
-      sync: { state: 'ok', detail: 'In step with LosOS Git.', syncedAt: null, remoteHead: 'b'.repeat(40) },
+      sync: { state: 'ok', detail: 'In step with LosOS Repos.', syncedAt: null, remoteHead: 'b'.repeat(40) },
     }),
   );
   await page.goto(origin + '/settings/history', { waitUntil: 'networkidle' });

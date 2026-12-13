@@ -9,7 +9,7 @@ slug: /manual/mesh-ci
 ![Mesh CI: this box's runner and when it takes other boxes' jobs, then the runs, one running, one cancelled and two passed, with Run workflow at the top.](../img/mesh-ci.png)
 
 Mesh CI runs the GitHub Actions workflows in your
-[LosOS Git](losos-git) repositories. A push or a pull request starts the
+[LosOS Repos](losos-repos) repositories. A push or a pull request starts the
 workflows in the commit's `.github/workflows/` folder, the boxes of your
 mesh share out the jobs, and each job's result shows on the commit and in
 the pull request's checks. **Mesh CI** in the sidebar opens it at `/ci`.

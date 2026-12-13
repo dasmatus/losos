@@ -31,7 +31,7 @@
 # typed, on /run). None of them is ever an argument, so none is in `ps` or the
 # journal.
 #
-# WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Git, both
+# WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, both
 # Kubernetes instances and lososd itself hold files open in exactly the
 # directories that have to go. Deleting them underneath live services leaves
 # half-written state behind for whatever restarts first. Early in the next
@@ -75,15 +75,15 @@ let
   # and a restore puts each one back where it came from.
   appDirs = [
     "/var/lib/losos-cloud"
-    "/var/lib/losos-git"
+    "/var/lib/losos-repos"
     "/var/lib/losos-sheets"
   ];
   # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
   # file is copied with SQLite's own backup into the staging folder, and the
   # three files restic would read mid-write are left out of the copy.
   cloudDb = "/var/lib/losos-cloud/cloud.db";
-  # LosOS Git's records (modules/git.nix), copied whole the same way.
-  gitDb = "/var/lib/losos-git/git.db";
+  # LosOS Repos's records (modules/repos.nix), copied whole the same way.
+  gitDb = "/var/lib/losos-repos/git.db";
   proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
   # beside the shared folder, not inside it, so the folder's copy misses
@@ -264,7 +264,7 @@ let
       fi
 
       if [ -f ${gitDb} ]; then
-        echo "backup: copying LosOS Git's records"
+        echo "backup: copying LosOS Repos's records"
         sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
       fi
 
@@ -389,7 +389,7 @@ let
       staged="$out$dir/stage"
 
       echo "restore: stopping the apps"
-      for unit in losos-cloud.service losos-git.service losos-sheets.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
+      for unit in losos-cloud.service losos-repos.service losos-sheets.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
         if systemctl is-active --quiet "$unit"; then
           systemctl stop "$unit" || true
           stopped+=("$unit")
@@ -403,10 +403,17 @@ let
       ''}
 
       for p in ${lib.escapeShellArgs appDirs}; do
-        if [ -d "$out$p" ]; then
+        src="$out$p"
+        # A backup from before the rename holds LosOS Git's state
+        # under its old name; it goes back under the new one.
+        if [ "$p" = "/var/lib/losos-repos" ] && [ ! -d "$src" ] && [ -d "$out/var/lib/losos-git" ]; then
+          src="$out/var/lib/losos-git"
+          echo "restore: putting back $p (from the pre-rename backup)"
+        fi
+        if [ -d "$src" ]; then
           echo "restore: putting back $p"
           mkdir -p "$p"
-          rsync -aHAX --numeric-ids --delete "$out$p/" "$p/"
+          rsync -aHAX --numeric-ids --delete "$src/" "$p/"
         fi
       done
       if [ -f "$staged/databases/cloud.db" ]; then
@@ -417,9 +424,9 @@ let
       fi
 
       if [ -s "$staged/git/git.db" ]; then
-        echo "restore: putting back LosOS Git's records"
+        echo "restore: putting back LosOS Repos's records"
         rm -f ${gitDb}-wal ${gitDb}-shm
-        # losos-git's uid and gid (modules/git.nix).
+        # losos-repos's uid and gid (modules/repos.nix).
         install -m 0600 -o 1003 -g 1003 "$staged/git/git.db" ${gitDb}
       fi
 
@@ -435,17 +442,17 @@ let
         done
       fi
 
-      # A backup from before LosOS Git holds Forgejo's folder and database
-      # and no git.db. Both go back as Forgejo left them, LosOS Git's own
-      # records go, and LosOS Git's import (modules/git.nix) carries them
+      # A backup from before LosOS Repos holds Forgejo's folder and database
+      # and no git.db. Both go back as Forgejo left them, LosOS Repos's own
+      # records go, and LosOS Repos's import (modules/repos.nix) carries them
       # over again, as it did on the upgrade.
       legacy=0
       if [ ! -s "$staged/git/git.db" ] && [ -d "$out/var/lib/forgejo" ]; then
         legacy=1
-        echo "restore: this backup is from before LosOS Git; putting back Forgejo's data to import"
+        echo "restore: this backup is from before LosOS Repos; putting back Forgejo's data to import"
         mkdir -p /var/lib/forgejo
         rsync -aHAX --numeric-ids --delete "$out/var/lib/forgejo/" /var/lib/forgejo/
-        rm -rf /var/lib/losos-git/repositories /var/lib/losos-git/forgejo
+        rm -rf /var/lib/losos-repos/repositories /var/lib/losos-repos/forgejo
         rm -f ${gitDb} ${gitDb}-wal ${gitDb}-shm
         if [ -s "$staged/databases/forgejo.pgdump" ]; then
           if systemctl is-active --quiet postgresql.service; then
@@ -520,9 +527,9 @@ let
         install -m 0600 "$staged/settings/overrides.nix" "$dir/restored-overrides.nix"
       fi
       if [ "$legacy" = 1 ]; then
-        echo "restore: carrying Forgejo's records into LosOS Git"
-        systemctl start losos-git-forgejo-import.service \
-          || echo "restore: the import did not finish; LosOS Git tries it again when it next starts" >&2
+        echo "restore: carrying Forgejo's records into LosOS Repos"
+        systemctl start losos-repos-forgejo-import.service \
+          || echo "restore: the import did not finish; LosOS Repos tries it again when it next starts" >&2
       fi
       echo "restore: done"
     '';
@@ -536,11 +543,15 @@ let
     "/persist/var/lib/losos-cloud"
     # What a box's Nextcloud left behind once LosOS Cloud took its files in.
     "/persist/var/lib/nextcloud"
+    "/persist/var/lib/losos-repos"
+    # LosOS Git's name for the same state, until every box has moved
+    # (modules/repos.nix's migrate unit); a reset must not leave the
+    # stranded original behind.
     "/persist/var/lib/losos-git"
     # LosOS Sheets' workbooks (modules/sheets.nix).
     "/persist/var/lib/losos-sheets"
-    # What LosOS Git's import leaves of Forgejo on an upgraded box
-    # (modules/git.nix keeps it). Without it the old owner's database and
+    # What LosOS Repos's import leaves of Forgejo on an upgraded box
+    # (modules/repos.nix keeps it). Without it the old owner's database and
     # attachments outlive the reset, and the import runs again next boot.
     "/persist/var/lib/forgejo"
     "/persist/var/lib/postgresql"

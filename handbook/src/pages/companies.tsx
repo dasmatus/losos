@@ -56,7 +56,7 @@ const IN_THE_BOX: Feature[] = [
     to: '/manual/apps',
   },
   {
-    title: <Translate id="losos.companies.box.git.title">LosOS Git</Translate>,
+    title: <Translate id="losos.companies.box.git.title">LosOS Repos</Translate>,
     body: (
       <Translate id="losos.companies.box.git.body">
         Your repositories on your own box. Your source code stops living on
@@ -182,7 +182,7 @@ function WhereDataLives(): ReactNode {
     ],
     [
       <Translate id="losos.companies.where.code.what">
-        Code, issues and pull requests in LosOS Git
+        Code, issues and pull requests in LosOS Repos
       </Translate>,
       <Translate id="losos.companies.where.code.where">On the box</Translate>,
     ],
@@ -602,7 +602,7 @@ export default function Companies(): ReactNode {
           <p className={styles.prose}>
             <Translate id="losos.companies.eu.languages">
               The admin pages and this handbook come in English, Slovak and
-              German. LosOS Cloud and LosOS Git follow each person's browser
+              German. LosOS Cloud and LosOS Repos follow each person's browser
               language and carry many more.
             </Translate>
           </p>

@@ -173,7 +173,7 @@ export function PreferenceItems() {
   );
 }
 
-/* For a bar with nobody signed in to it (a wiki read by a visitor, LosOS Git
+/* For a bar with nobody signed in to it (a wiki read by a visitor, LosOS Repos
  * before sign-in): one button that opens the same rows. */
 export function DisplayMenu({ className }: { className?: string }) {
   const t = useT();

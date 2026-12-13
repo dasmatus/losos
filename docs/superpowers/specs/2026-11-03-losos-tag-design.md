@@ -5,7 +5,7 @@ Date: 2026-11-03. Status: approved direction (user-directed), implementation und
 ## Intent
 
 LosOS Chat gains an agentic assistant, **LosOS Tag**. People tag it in a
-thread the way they tag `@losos-git` today; it answers in the thread with
+thread the way they tag `@losos-repos` today; it answers in the thread with
 what the unified search over the box found, and can act on the box within
 its owner-defined clearance. It behaves like Claude's tag or Grok bot: a
 mention-triggered participant that reads the conversation's context.
@@ -25,7 +25,7 @@ Four capabilities ride with it:
    depth), so assistants talk to each other in the room.
 3. **User-defined confidentiality levels.** The box's owners define named
    levels (`everyday`, `personal`, `secret`, …), ordered, and attach areas
-   to them (LosOS Cloud paths, LosOS Git repositories, chat rooms, Mail
+   to them (LosOS Cloud paths, LosOS Repos repositories, chat rooms, Mail
    folders). An assistant has a clearance: it may touch an area only when
    the area's level is at or **below** its clearance — the more private
    the area, the higher (a lower, stronger level) needed. Levels and areas

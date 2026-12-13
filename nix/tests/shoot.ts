@@ -11,7 +11,7 @@
 //       {"file": "01-apps.png", "path": "/settings/apps",
 //        "waitFor": "text=Apps", "title": "the Apps pane",
 //        "steps": [{"kind": "click", "target": "[data-testid=accordion-git] button"}],
-//        "targets": {"tile": "text=LosOS Git"}}
+//        "targets": {"tile": "text=LosOS Repos"}}
 //     ]
 //   }
 //

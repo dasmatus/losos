@@ -118,8 +118,8 @@ const server = Bun.serve({
     "/manage/*": page("manage"),
     "/cloud/*": page("cloud"),
     "/kb/*": page("kb"),
-    // LosOS Git is a screen of the admin SPA; /git/* falls through to index.
-    "/git/api/*": proxy(api),
+    // LosOS Repos is a screen of the admin SPA; /git/* falls through to index.
+    "/repos/api/*": proxy(api),
     "/wiki/*": page("wiki"),
     "/calls/guest/*": page("guest"),
     // The hosted copy's own page; on a box, the SPA's screen.

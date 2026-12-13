@@ -179,14 +179,14 @@ pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
         tiles.push((
             "code",
             icons::GIT_BRANCH,
-            "/git/",
+            "/repos/",
             m.t("apps.code.name"),
             None,
         ));
         tiles.push((
             "issues",
             icons::TASK_DONE_01,
-            "/git/issues",
+            "/repos/issues",
             m.t("apps.issues.name"),
             None,
         ));

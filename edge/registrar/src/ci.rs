@@ -1,13 +1,13 @@
 //! Mesh CI's queue: the jobs boxes in this edge's mesh hand it, and the
 //! boxes that lend CI time take them (`/ci/*`, `server::ci`).
 //!
-//! A box runs LosOS Git and `losos-ci` (backend/src/ci/). When someone
+//! A box runs LosOS Repos and `losos-ci` (backend/src/ci/). When someone
 //! pushes, its `losos-ci` reads the repository's `.github/workflows/`,
 //! expands them into jobs (a matrix is one job per combination), and sends each one here with a gzipped tar of the commit. Any
 //! box of the mesh that lends CI time asks for work (`claim`, a long poll),
 //! runs the job as its `shared` user in rootless Podman, and streams the log
 //! back (`update`). The box that sent the job reads the log and the result
-//! (`jobs`) and posts them to LosOS Git as checks on the commit. A job is
+//! (`jobs`) and posts them to LosOS Repos as checks on the commit. A job is
 //! one job of a GitHub Actions workflow, planned by the box that sent it.
 //!
 //! The edge is the meeting point because it is the one machine every box of

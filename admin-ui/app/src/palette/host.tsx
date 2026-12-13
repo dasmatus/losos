@@ -23,9 +23,9 @@ const CommandPalette = React.lazy(() => import("./command-palette"));
  * select, but yields — nothing opened, nothing preventDefaulted — in two
  * cases: the key is aimed at a rich-text or code editor that binds it for
  * links (contenteditable, ProseMirror, CodeMirror; Office's Paper and
- * Markdown both insert a link on Ctrl/Cmd+K), or the page is the LosOS Git
+ * Markdown both insert a link on Ctrl/Cmd+K), or the page is the LosOS Repos
  * issues tracker, which binds Ctrl/Cmd+K for its own "Find anything"
- * palette (src/git/tracker/screen.tsx). Ctrl/Cmd+Shift+P is unaffected. */
+ * palette (src/repos/tracker/screen.tsx). Ctrl/Cmd+Shift+P is unaffected. */
 export function PaletteHost({ enabled }: { enabled: boolean }) {
   const open = React.useSyncExternalStore(subscribePalette, () => paletteState().open, () => false);
   // Once fetched, the palette stays mounted so it can close the way it opened.
@@ -92,10 +92,10 @@ function inLinkEditor(target: EventTarget | null): boolean {
   return target.closest(LINK_EDITOR) !== null;
 }
 
-/* The LosOS Git issues tracker (/git/issues/…, src/git/tracker/) binds
+/* The LosOS Repos issues tracker (/git/issues/…, src/repos/tracker/) binds
  * Ctrl/Cmd+K to its own issue palette ("Find anything"), so on its routes
  * the chord is left to it; unified search keeps its other ways in. */
-const ISSUES_ROOT = "/git/issues";
+const ISSUES_ROOT = "/repos/issues";
 function onIssuesTracker(): boolean {
   const path = window.location.pathname.replace(/\/+$/, "");
   if (path === ISSUES_ROOT || path.startsWith(`${ISSUES_ROOT}/`)) return true;

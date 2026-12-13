@@ -291,7 +291,7 @@ fn a_backups_token_fetches_credentials_and_reads_nothing() {
         ("GET", "/api/status"),
         ("GET", "/api/devices/backups"),
         ("POST", "/api/devices/cloud"),
-        ("POST", "/api/devices/git"),
+        ("POST", "/api/devices/repos"),
         ("POST", "/api/set-password"),
     ] {
         let (status, answer) = d.call(method, path, Some(BACKUPS));

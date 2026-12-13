@@ -1,16 +1,16 @@
 ---
-title: Úlohy v LosOS Git
+title: Úlohy v LosOS Repos
 sidebar_position: 4.55
 slug: /manual/issues
 ---
 
-# Úlohy v LosOS Git
+# Úlohy v LosOS Repos
 
-![Projekt backup-tool v LosOS Git: jeho úlohy zoskupené podľa stavu, každá s kľúčom, prioritou, štítkami, termínom a riešiteľom, a v bočnom paneli Doručené, Moje úlohy a projekty.](@site/docs/img/git-issues-sk.png)
+![Projekt backup-tool v LosOS Repos: jeho úlohy zoskupené podľa stavu, každá s kľúčom, prioritou, štítkami, termínom a riešiteľom, a v bočnom paneli Doručené, Moje úlohy a projekty.](@site/docs/img/git-issues-sk.png)
 
-LosOS Git drží úlohy zariadenia: chyby, práce a nápady, pre kód aj pre
-čokoľvek iné. Nájdete ich pod **Úlohy** v bočnom paneli LosOS Git, na adrese
-`https://<box>.local/git/issues`, v jednom zozname pre všetky projekty na
+LosOS Repos drží úlohy zariadenia: chyby, práce a nápady, pre kód aj pre
+čokoľvek iné. Nájdete ich pod **Úlohy** v bočnom paneli LosOS Repos, na adrese
+`https://<box>.local/repos/issues`, v jednom zozname pre všetky projekty na
 zariadení.
 
 ## Projekty a kľúče \{#projects-and-keys}
@@ -154,12 +154,12 @@ vybranými slovami v Office a Poznámkach.
 
 ![Prehľad s dvoma pripnutými úlohami v bočnom paneli a dlaždicou, ktorá počíta tri otvorené úlohy.](@site/docs/img/issues-pins.png)
 
-![Vyhľadávanie správcovských stránok s napísaným "free space", ktoré nachádza úlohu BT-6 v skupine úloh LosOS Git.](@site/docs/img/issues-search.png)
+![Vyhľadávanie správcovských stránok s napísaným "free space", ktoré nachádza úlohu BT-6 v skupine úloh LosOS Repos.](@site/docs/img/issues-search.png)
 
 Chat a Kontakty sú tam na každom zariadení, na ktorom bežia; Mail, keď zariadenie zdieľa a je v sieti mesh.
 Každá vaša úloha s termínom je aj v odbere kalendára na
-`https://<box>.local/git/api/v1/tracker/calendar.ics`. Kalendárová
-aplikácia sa naň prihlási vaším menom a prístupovým tokenom LosOS Git s
+`https://<box>.local/repos/api/v1/tracker/calendar.ics`. Kalendárová
+aplikácia sa naň prihlási vaším menom a prístupovým tokenom LosOS Repos s
 rozsahom pre úlohy ako heslom.
 
 Keď je v [Nastavenia → AI](./ai.md) zapnuté **Rozdelenie úloh**, **AI
@@ -187,4 +187,4 @@ nástenka sa stane projektom so stĺpcami ako pracovným postupom, jej karty
 členmi projektu. Nástenka, ktorá patrila repozitáru, naplní projekt toho
 repozitára, a karta, ktorá ukazovala na jeho úlohu, presunie tú úlohu
 namiesto toho, aby vytvorila druhú. Kópia v LosOS Cloud zostane, ako bola.
-Čo sa prenieslo, je vypísané v `/var/lib/losos-git/boards/import.json`.
+Čo sa prenieslo, je vypísané v `/var/lib/losos-repos/boards/import.json`.

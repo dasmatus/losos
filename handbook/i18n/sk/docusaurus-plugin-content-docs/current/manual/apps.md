@@ -16,16 +16,16 @@ aplikácie sa k nemu dostanú cez CalDAV a CardDAV. Podrobnosti sú v
 [LosOS Cloud](losos-cloud). Na Prehľade ho otvoria dlaždice **Súbory** a
 **Fotky**.
 
-## LosOS Git \{#losos-git}
+## LosOS Repos \{#losos-repos}
 
 Vaše repozitáre, na `http://<address>/git/<účet>/<repozitár>.git`. LosOS
 Git je vlastný Git server zariadenia. Človek, ktorého pozná LosOS Login, v
 ňom má účet od prvej návštevy, pod tým istým menom. Počítač klonuje a
 pushuje s vlastným tokenom, ktorý si git pýta ako heslo: vyrobí ho
-`losos git setup` ([Terminálový klient](terminal)). Vlastná konfigurácia
+`losos repos setup` ([Terminálový klient](terminal)). Vlastná konfigurácia
 zariadenia je súkromný repozitár `notshared/losos-config`
 ([Správa](../in-depth/administration)). Adresy na klonovanie sa riadia
-adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Git na paneli
+adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Repos na paneli
 **Aplikácie**.
 
 ## LosOS Sheets
@@ -38,7 +38,7 @@ ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 ## Panel Aplikácie \{#the-apps-pane}
 
 Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
-LosOS Cloud aj LosOS Git vlastnú rozbaľovaciu sekciu, zavretú, kým ju
+LosOS Cloud aj LosOS Repos vlastnú rozbaľovaciu sekciu, zavretú, kým ju
 neotvoríte. Pod tým **Nájsť ďalšie** hľadá
 Helm charty v [Artifact Hub](https://artifacthub.io). Výsledky sťahuje
 zariadenie, takže vyhľadávanie potrebuje internet. Každý riadok uvádza, kto
@@ -48,17 +48,17 @@ chart zverejnil. Nikto na strane LosOS žiadny z nich neskontroloval.
 
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
-V sekciách LosOS Cloud a LosOS Git má panel Aplikácie nastavenia, ktoré
+V sekciách LosOS Cloud a LosOS Repos má panel Aplikácie nastavenia, ktoré
 platia pre každý účet v danej aplikácii.
 
 Pre LosOS Cloud: koľko dní kôš drží vymazaný súbor. Prázdne pole ho drží
 30 dní.
 
-Pre LosOS Git: či niečo vidia iba prihlásené účty, či nový repozitár
+Pre LosOS Repos: či niečo vidia iba prihlásené účty, či nový repozitár
 začína ako súkromný, verejný alebo ako posledný repozitár účtu a či push
 do repozitára, ktorý ešte neexistuje, ho vytvorí.
 
-![Panel Aplikácie s nastaveniami pre všetkých v LosOS Cloud a LosOS Git.](@site/docs/img/apps-site-settings-sk.png)
+![Panel Aplikácie s nastaveniami pre všetkých v LosOS Cloud a LosOS Repos.](@site/docs/img/apps-site-settings-sk.png)
 
 Ako každé iné nastavenie ich použijete tlačidlom **Použiť**. Zariadenie ich
 nastaví znova pri každom štarte aplikácie, takže zmena urobená vnútri
@@ -95,7 +95,7 @@ nedostane.
 na Podmane bez roota, priamo ako `notshared`, a nepotrebuje žiadny klaster.
 Aplikácia `shared` beží vo vlastnom klastri zariadenia, pretože to je časť
 zariadenia, ktorej sa dotýka sieť. V oboch prípadoch zariadenie chart
-upraví tak, aby bežal rovnako ako LosOS Git.
+upraví tak, aby bežal rovnako ako LosOS Repos.
 
 - Každá časť aplikácie beží ako vybraný používateľ, nikdy ako root, bez
   ďalších oprávnení a bez prístupu ku klastru.
@@ -159,7 +159,7 @@ a preloží. Beží len vo vašom prehliadači, v sandboxovanom rámci bez prís
 k zariadeniu okrem vlastných údajov. **Upraviť** ju znova otvorí v editore a
 **Odstrániť** ju zo zariadenia zmaže so všetkým, čo sa do nej zadalo.
 
-Každá aplikácia má aj vlastný súkromný repozitár v LosOS Git, pomenovaný
+Každá aplikácia má aj vlastný súkromný repozitár v LosOS Repos, pomenovaný
 podľa nej (`app-chores` pre aplikáciu s názvom Chores), a každé uloženie je
 v ňom commit. **Zdroj** na stránke aplikácie ho otvorí. Naklonujte ho,
 upravte `app.jsx` a pošlite zmenu (push): do minúty ju zariadenie
@@ -168,7 +168,7 @@ preložiť, aplikácia zostane taká, aká bola, jej stránka povie prečo a
 zariadenie pridá commit, ktorý aplikáciu vráti, takže to uvidíte aj pri
 ďalšom `git pull`. Súbory, ktoré do repozitára pridáte, v ňom zostanú, a
 údaje aplikácie v ňom nie sú. Keď aplikáciu odstránite, repozitár v LosOS
-Git zostane; ak ho nechcete, zmažte ho tam. Keď je LosOS Git vypnutý,
+Git zostane; ak ho nechcete, zmažte ho tam. Keď je LosOS Repos vypnutý,
 verzie si drží zariadenie samo.
 
 ## Aplikácie vytvorené pre zariadenie \{#apps-made-for-the-box}

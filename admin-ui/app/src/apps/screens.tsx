@@ -141,15 +141,15 @@ export function AppScreen() {
   );
 }
 
-/* The app's repository on LosOS Git (backend/src/app_repo.rs): a link once
- * the box has made it. LosOS Git is a screen of this shell at /git/,
+/* The app's repository on LosOS Repos (backend/src/app_repo.rs): a link once
+ * the box has made it. LosOS Repos is a screen of this shell at /git/,
  * so it routes in-app. */
 function RepoLink({ repo }: { repo: UserAppRepo | undefined }) {
   const t = useT();
   if (repo?.name === undefined) return null;
   return (
     <Link
-      to={`/git/${repo.name}`}
+      to={`/repos/${repo.name}`}
       className={buttonVariants({ variant: "ghost", size: "sm" })}
       title={t("userApps.repo.title", { name: repo.name })}
       data-testid="user-app-repo"

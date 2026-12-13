@@ -36,15 +36,15 @@ import { KeylineIcon } from "@/lib/icon";
 import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
- * in LosOS Cloud, a repository in LosOS Git, one of the owner's pins or an
+ * in LosOS Cloud, a repository in LosOS Repos, one of the owner's pins or an
  * app to install, and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
  * from anywhere on the page (Ctrl+K yields to a rich-text/code editor
- * binding it for links, and on the LosOS Git issues tracker to its own
+ * binding it for links, and on the LosOS Repos issues tracker to its own
  * Ctrl/Cmd+K palette; host.tsx), a colon typed outside a text field does
  * too, and so does the search button at the top of the sidebar.
  *
  * Text inside files is its own group: LosOS Cloud's files through the box's
- * index, LosOS Git's default branches through `git grep`, cloud first.
+ * index, LosOS Repos's default branches through `git grep`, cloud first.
  *
  * Built on the native <dialog> (components/ui/dialog.tsx) and the ARIA
  * combobox pattern by hand: the input keeps focus, the arrow keys move a
@@ -53,7 +53,7 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Searc
  * the <style> element their scroll lock injects.
  *
  * Results open where they live: a page here by the router, LosOS Cloud and
- * LosOS Git by a real navigation (Ctrl/Cmd+Enter or a Ctrl/Cmd-click opens
+ * LosOS Repos by a real navigation (Ctrl/Cmd+Enter or a Ctrl/Cmd-click opens
  * those in a new tab), and an app from the catalogue on the Apps pane with
  * its install dialog already open, so installing still goes through the two
  * steps that pane asks for. */
@@ -542,9 +542,9 @@ function Option({
   );
 }
 
-/* A LosOS Git address on this document (`/git`, `/git/…`). */
+/* A LosOS Repos address on this document (`/git`, `/repos/…`). */
 function isGitAddress(href: string): boolean {
-  return href === "/git" || href.startsWith("/git/");
+  return href === "/repos" || href.startsWith("/repos/");
 }
 
 /* `base` is the router's basename (lib/site.tsx): a route is the admin
@@ -562,7 +562,7 @@ function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavi
         return;
       }
       // `/git` is folded into this document (lib/site.tsx routeIn): a
-      // LosOS Git address navigates in-app; anything else still loads.
+      // LosOS Repos address navigates in-app; anything else still loads.
       const { path, search, hash } = hrefParts(target.href);
       const route = routeIn(base, path);
       if (route === null) window.location.assign(target.href);
@@ -606,7 +606,7 @@ function remoteNote<T>(remote: Remote<T>, keys: NoteKeys, t: ReturnType<typeof u
     case "loading":
       return { text: t(keys.busy), busy: true };
     case "blocked": {
-      // A box without LosOS Git simply has no repositories to list.
+      // A box without LosOS Repos simply has no repositories to list.
       if (remote.reason === "noGit") return null;
       const key = remote.reason === "signIn" ? keys.signIn : keys.notUp;
       return key === undefined ? null : { text: t(key), busy: false };
@@ -620,7 +620,7 @@ function remoteNote<T>(remote: Remote<T>, keys: NoteKeys, t: ReturnType<typeof u
 
 /* The text group's one line for both searches: looking while neither has
  * anything to show yet, then that the cloud index is still being built, then
- * a failure. A search the box does not run (off, no LosOS Git, not up yet)
+ * a failure. A search the box does not run (off, no LosOS Repos, not up yet)
  * says nothing; the other one still lists its hits. */
 function textNote<A, B>(cloud: Remote<A>, git: Remote<B>, t: ReturnType<typeof useT>): Group["note"] {
   const shown = (r: Remote<unknown>): boolean => r.kind === "ready" && r.items.length > 0;

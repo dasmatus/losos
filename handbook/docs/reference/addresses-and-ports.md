@@ -7,7 +7,7 @@ sidebar_position: 1
 
 ## On the box
 
-![Inside a box: nginx holds ports 80 and 443 and routes by path to the admin pages, the control API, LosOS Cloud, LosOS Git and this handbook.](../img/box-architecture.svg)
+![Inside a box: nginx holds ports 80 and 443 and routes by path to the admin pages, the control API, LosOS Cloud, LosOS Repos and this handbook.](../img/box-architecture.svg)
 
 | Path                          | What                                               | Who may open it                     |
 | ----------------------------- | -------------------------------------------------- | ----------------------------------- |
@@ -21,7 +21,7 @@ sidebar_position: 1
 | `/cloud/`                     | LosOS Cloud                                         | anyone, and through an edge         |
 | `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | What the Nextcloud apps, calendar apps and file managers call | anyone, and through an edge |
 | `/nextcloud/`                 | The same, at the address a box's Nextcloud used     | anyone, and through an edge         |
-| `/git/`                       | LosOS Git                                           | anyone, and through an edge         |
+| `/repos/`                       | LosOS Repos                                           | anyone, and through an edge         |
 
 :::note[What the local network means]
 "The local network only" means a source address in a private range
@@ -66,7 +66,7 @@ at home.
 | Name                        | What                                                     |
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | The box, on its own network, over mDNS                   |
-| `<name>.<edge domain>`      | The box through its edge, for LosOS Cloud and LosOS Git  |
+| `<name>.<edge domain>`      | The box through its edge, for LosOS Cloud and LosOS Repos |
 | `register.dasmat.us`        | The live LosOS edge gateway's control plane (opt-in; boxes find an edge gateway over mDNS unless you set `losos.edgeGateway.registrarUrl`) |
 | `losos-edge.dasmat.us`      | The "find my box" page                                   |
 | `proxy.losos.dasmat.us`     | The binary cache the box updates from                    |

@@ -101,7 +101,7 @@ impl Control {
     }
 
     /// Replace the owner's password: the one LosOS Login checks, and their
-    /// LosOS Git account's.
+    /// LosOS Repos account's.
     ///
     /// The password is a method argument rather than a command-line one on
     /// purpose: a D-Bus message body is delivered to this process and nowhere
@@ -147,13 +147,13 @@ impl Control {
         reply(&self.backend, cmd_options)
     }
 
-    /// The configuration repository: where it is on LosOS Git, the branch
+    /// The configuration repository: where it is on LosOS Repos, the branch
     /// head, the last commits, how the last sync went.
     fn config(&self) -> fdo::Result<String> {
         reply(&self.backend, cmd_config)
     }
 
-    /// Sync with LosOS Git now (push, or take a pushed commit and rebuild),
+    /// Sync with LosOS Repos now (push, or take a pushed commit and rebuild),
     /// then the same document as `Config`.
     fn config_sync(&self) -> fdo::Result<String> {
         reply(&self.backend, cmd_config_sync)

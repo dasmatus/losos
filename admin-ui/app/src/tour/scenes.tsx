@@ -262,7 +262,7 @@ function AppsScene({ frame: f }: SceneProps) {
 
   const mine = [
     { icon: Cloud, name: "LosOS Cloud" },
-    { icon: GitBranch, name: "LosOS Git" },
+    { icon: GitBranch, name: "LosOS Repos" },
   ];
 
   return (

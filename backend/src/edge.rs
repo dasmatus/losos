@@ -35,7 +35,7 @@
 //! with [`EdgeRequired`] while nothing is reachable. It refuses *turning on*
 //! only: an owner changing the hostname during an outage must not be told
 //! off about storage. Local use keeps working throughout: nothing here
-//! touches LosOS Cloud, LosOS Git or the box's own disk.
+//! touches LosOS Cloud, LosOS Repos or the box's own disk.
 //!
 //! **Pausing** is [`sharing_step`]: a box that shares through an edge and
 //! then finds none for `losos.edgeGateway.pauseSharingAfter` seconds turns sharing
@@ -1349,7 +1349,7 @@ fn public_name(n: &str) -> bool {
 
 // ── management: a company's own edge looking after this box ───────────────
 //
-// A local edge's web page can change this box's LosOS Cloud, LosOS Git and
+// A local edge's web page can change this box's LosOS Cloud, LosOS Repos and
 // app settings, but only once the owner switched it on for that edge
 // (`State::managed_by`, `POST /api/edge/manage`). The edge calls lososd
 // through the box's own tunnel, which is pinned to the edge's certificate, and

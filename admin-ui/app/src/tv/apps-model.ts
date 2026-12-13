@@ -112,7 +112,7 @@ export function repoRows(repos: readonly TvRepo[], limit = REPO_LIMIT): readonly
 export type TvCategory = "backlog" | "unstarted" | "started" | "done" | "canceled";
 export type TvPriority = 0 | 1 | 2 | 3 | 4;
 
-/** CATEGORY_ORDER in src/git/tracker/api.ts. The fallback has no state list
+/** CATEGORY_ORDER in src/repos/tracker/api.ts. The fallback has no state list
  *  from /tracker, so the five categories are the columns. */
 export const CATEGORY_ORDER: readonly TvCategory[] = ["backlog", "unstarted", "started", "done", "canceled"];
 

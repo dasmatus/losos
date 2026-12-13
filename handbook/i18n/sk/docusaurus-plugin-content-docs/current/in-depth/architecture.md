@@ -50,8 +50,8 @@ a formát komunikácie v [`backend/schema.json`](https://github.com/dasmatus/los
 
 ## Pracovné záťaže {#workloads}
 
-LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) a LosOS Git
-(`modules/git.nix`, `backend/src/forge/`) sú samostatné služby na
+LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) a LosOS Repos
+(`modules/repos.nix`, `backend/src/forge/`) sú samostatné služby na
 hostiteľovi a každá počúva na Unix sockete, ktorý smie otvoriť iba nginx.
 Vlastný k3s klaster zariadenia prevádzkuje iba aplikácie inštalované ako
 `shared`, kým zariadenie zdieľa disk s mesh; jeho pody používajú
@@ -66,7 +66,7 @@ kontajneroch.
 admin-ui/app/            the admin SPA
 admin-ui/tui/            losos, the terminal client (Rust)
 admin-ui/lab/            LosOS Diagrams' core and canvas (Rust, WebAssembly)
-admin-ui/themes/         LosOS Cloud and LosOS Git: themes on the SPA's tokens.css, logos, names
+admin-ui/themes/         LosOS Cloud and LosOS Repos: themes on the SPA's tokens.css, logos, names
 admin-ui/design-system/  dev-only tokens and React wrapper; not shipped
 backend/                 lososd + losos-ctl (Rust)
 edge/registrar/          the edge registrar (Rust)
@@ -225,7 +225,7 @@ dáta, takže test overí poradie deštruktívnych krokov bez toho, aby čokoľv
 formátoval. Komunikačný kontrakt je `backend/schema.json`. Nastavte
 `losos.backend.package = null`, ak chcete bežať bez démona.
 
-**Každá voľba na jednom paneli a konfigurácia v LosOS Git**
+**Každá voľba na jednom paneli a konfigurácia v LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
 `backend/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
@@ -246,10 +246,10 @@ a akékoľvek `${` a pomenuje kľúč, ktorý odmietol.
 
 Každé použitie zmien (apply), zmena režimu a reset je commit v `/etc/nixos`,
 repozitári, ktorý vytvoril inštalátor. Zosúlaďovacie vlákno v lososd sa
-dopytuje každých 30 s. Vytvorí administrátorov účet v LosOS Git
+dopytuje každých 30 s. Vytvorí administrátorov účet v LosOS Repos
 (`notshared`, správca) a súkromný repozitár `losos-config`, s admin
-tokenom, ktorý LosOS Git zapíše pri prvom štarte
-(`/var/lib/losos-git/admin-token`). Keď LosOS Git zaostáva, pushne. Keď
+tokenom, ktorý LosOS Repos zapíše pri prvom štarte
+(`/var/lib/losos-repos/admin-token`). Keď LosOS Repos zaostáva, pushne. Keď
 klon pushol dopredu, urobí fast-forward, nový `overrides.nix` prepustí
 rovnakou bránou a spustí prestavbu. Rozdvojenú históriu nahlási a nikdy sa
 jej nedotkne. Za tým všetkým zámerne **nie je žiadny CI runner**.
@@ -264,13 +264,13 @@ kedysi ju odrezával aj v nich, čo pokazilo predvolené `upgradeFlakeUri`. A
 zoznam je jeden riadok `[ "a" "b" ]`, iba reťazce.
 
 **Pracovné záťaže a jediné predné dvere** (`modules/containers.nix`,
-`modules/cluster.nix`, `modules/cloud.nix`, `modules/git.nix`).
-systemd-nspawn je preč a s ním aj režimy aplikácií: LosOS Cloud a LosOS Git
+`modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
+systemd-nspawn je preč a s ním aj režimy aplikácií: LosOS Cloud a LosOS Repos
 bežia na hostiteľovi, každá pod vlastným používateľom, a vlastný lokálny k3s
 klaster zariadenia prevádzkuje iba aplikácie inštalované ako `shared`. nginx
 drží webové porty 80 a 443. Smeruje podľa cesty na mDNS mene
 zariadenia (`<hostName>.local/cloud/` a adresy, ktoré volajú aplikácie
-Nextcloud, `/git/`) a na tom istom vhoste servíruje administračnú SPA.
+Nextcloud, `/repos/`) a na tom istom vhoste servíruje administračnú SPA.
 Aplikácie, ktoré vlastník nainštaluje ako
 `notshared`, a vlastné aplikácie zariadenia naopak bežia na Podmane bez
 roota cez Podman Compose (`modules/apps.nix`,
@@ -284,13 +284,13 @@ namiesto toho dostane súbor s cestou. API Traefiku a jeho metriky
 Prometheus odpovedajú na `127.0.0.1:${losos.apps.traefikPort}` (8089), kde
 ich plugin štatistík v lososd raz za minútu číta pre `GET /api/statistics`.
 
-**LosOS Git** (`modules/git.nix`, `backend/src/forge/`, binárka
-`losos-git` z crate lososd). Git server zariadenia, pod vlastným
+**LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, binárka
+`losos-repos` z crate lososd). Git server zariadenia, pod vlastným
 používateľom. Smart HTTP gitu (`git-upload-pack` a `git-receive-pack
 --stateless-rpc`, vrátane protokolu v2) prúdi oboma smermi, účty, tokeny a
 záznamy repozitárov sú jeden súbor SQLite a repozitáre sú holé pod
-`/var/lib/losos-git/repositories/<owner>/<name>.git`. Počúva dvakrát: na
-`/run/losos-git/http.sock`, ktorý smie otvoriť iba nginx a ktorý je jediné
+`/var/lib/losos-repos/repositories/<owner>/<name>.git`. Počúva dvakrát: na
+`/run/losos-repos/http.sock`, ktorý smie otvoriť iba nginx a ktorý je jediné
 miesto, kde verí človeku, ktorého LosOS Login pomenuje v hlavičkách
 `X-Losos-Cloud-*`, a na `127.0.0.1:3000` iba pre tokeny, kde lososd drží
 repozitár konfigurácie a vyrába tokeny počítačov. Token je uložený ako
@@ -298,12 +298,12 @@ jeho SHA-256 a nesie rozsahy. Issues, pull requesty, komentáre, štítky a
 prílohy sú v tom istom súbore a číta ich `/api/v1/repos/…`.
 
 Zariadenie, na ktorom bežal Forgejo, si jeho záznamy prinesie. Pred prvým
-štartom LosOS Git presunie `losos-git-forgejo-import` repozitáre bez ich
+štartom LosOS Repos presunie `losos-repos-forgejo-import` repozitáre bez ich
 hookov, vyexportuje databázu Forgejo (z Postgresu, na natívnom zariadení zo
-SQLite), ponechá jej úplný dump a `losos-git import-forgejo` prevezme účty,
+SQLite), ponechá jej úplný dump a `losos-repos import-forgejo` prevezme účty,
 spolupracovníkov, prístupové tokeny (staré hodnoty fungujú ďalej), štítky,
 issues, pull requesty, komentáre, priradených ľudí a prílohy. Z organizácie
-sa stane účet s rovnakým menom. Čo v LosOS Git nemá miesto (míľniky,
+sa stane účet s rovnakým menom. Čo v LosOS Repos nemá miesto (míľniky,
 vydania, záznamy časovej osi ako „zavrel to“), je spočítané a pomenované v
 správe, nikdy potichu zahodené. Nič z Forgejo sa nemaže a neúspešný beh
 nič nezmení a skúsi sa znova pri ďalšom štarte.
@@ -317,15 +317,15 @@ kľúče témy Tailwind v4. Dizajnový systém zostáva mimo Nix closure, preto�
 než filter podľa názvu `design-system`, ktorý nahradil a ktorý by
 premenovanie pokazilo.
 
-**Jeden vzhľad pre administračné stránky, LosOS Cloud a LosOS Git**
-(`admin-ui/themes/`). LosOS Cloud a LosOS Git sú stránky vlastného
+**Jeden vzhľad pre administračné stránky, LosOS Cloud a LosOS Repos**
+(`admin-ui/themes/`). LosOS Cloud a LosOS Repos sú stránky vlastného
 zostavenia administračného rozhrania (`admin-ui/app/cloud/`,
 `admin-ui/app/git/`), takže používajú tie isté komponenty aj `tokens.css`.
 `tokens.css` je zámerne čisté CSS: téma LosOS Login ho dodáva bajt po bajte
 ako `losos-tokens.css` a mapuje naň vlastné premenné, takže farba zmenená
 tam pohne všetkými.
 
-Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Git**.
+Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Repos**.
 Obe dostanú logá nakreslené z `admin-ui/themes/brand/`.
 `marks.py` zabalí `salmon.png`, živého lososa kisuča vystrihnutého z
 fotografie NOAA Fisheries, do SVG a skopíruje ho do SPA a príručky. Zostavenie
@@ -443,7 +443,7 @@ rovnakom zväzku ako `/nix`, takže záznam, ktorý rastie bez konca, skončí
 nočnou prestavbou, ktorá nemá kde zostavovať. Žurnál má strop
 `losos.logs.journalMaxUse` (512 MB) a mesiac. Kubelet každého klastra si
 nechá tri súbory po 10 MiB na kontajner (`containerLogMaxSize`,
-`containerLogMaxFiles`), čo pokrýva LosOS Cloud, LosOS Git aj aplikácie,
+`containerLogMaxFiles`), čo pokrýva LosOS Cloud, LosOS Repos aj aplikácie,
 lebo zapisujú na stdout. logrotate otáča `audit.log` a `rebuild.log` démona
 lososd pri 10 MB a pravidlu pre nginx, ktoré dodáva nixpkgs, pridáva hranicu
 20 MB. Pravidlo tmpfiles maže záznamy zostavení Nixu staršie ako 30 dní,
@@ -464,7 +464,7 @@ svoje `modules/overrides.nix` a `modules/install-target.nix`. Apply a nočná
 prestavba potom zostavujú ten istý strom, čo by URI `github:` tu nedalo:
 Apply by zostavil staršie `/etc/nixos` a vrátil nočnú aktualizáciu späť.
 lososd krok preskočí a hlási `kept`, keď sa od poslednej aktualizácie
-zmenil iný súbor, takže ručná zmena pushnutá do LosOS Git sa nikdy
+zmenil iný súbor, takže ručná zmena pushnutá do LosOS Repos sa nikdy
 neprepíše. `nix/tests/invariants.nix` krok pripína.
 
 :::warning[Obe cesty prestavby nechajte nečisté]

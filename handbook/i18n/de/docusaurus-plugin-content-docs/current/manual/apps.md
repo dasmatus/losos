@@ -16,13 +16,13 @@ und die Handy-Apps synchronisieren mit ihm, und Kalender-Apps erreichen ihn
 [LosOS Cloud](losos-cloud). Auf der Übersicht öffnen ihn die Kacheln
 **Dateien** und **Fotos**.
 
-## LosOS Git \{#losos-git}
+## LosOS Repos \{#losos-repos}
 
 Deine Repositorys, unter `http://<address>/git/<konto>/<repository>.git`.
-LosOS Git ist der eigene Git-Server der Box. Wen LosOS Login kennt, hat
+LosOS Repos ist der eigene Git-Server der Box. Wen LosOS Login kennt, hat
 darin ab dem ersten Besuch ein Konto, unter demselben Namen. Ein Rechner
 klont und pusht mit einem eigenen Token, das git als Passwort abfragt:
-`losos git setup` erstellt eines ([Der Terminal-Client](terminal)). Die
+`losos repos setup` erstellt eines ([Der Terminal-Client](terminal)). Die
 eigene Konfiguration der Box ist das private Repository
 `notshared/losos-config` ([Administration](../in-depth/administration)).
 Clone-Adressen folgen der Adresse, über die du die Box erreicht hast.
@@ -40,7 +40,7 @@ Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 ## Der Bereich Apps \{#the-apps-pane}
 
 Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS
-Cloud und LosOS Git je einen eigenen ausklappbaren Abschnitt, geschlossen,
+Cloud und LosOS Repos je einen eigenen ausklappbaren Abschnitt, geschlossen,
 bis du ihn öffnest. Darunter durchsucht
 **Mehr finden** [Artifact Hub](https://artifacthub.io) nach Helm-Charts. Die
 Box holt die Ergebnisse selbst, also braucht die Suche das Internet. Jede
@@ -51,17 +51,17 @@ LosOS hat eines davon geprüft.
 
 ## Einstellungen für alle \{#settings-for-everyone}
 
-In den Abschnitten LosOS Cloud und LosOS Git hat der Bereich Apps die
+In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Apps die
 Einstellungen, die für jedes Konto in der jeweiligen App gelten.
 
 Für LosOS Cloud: wie viele Tage der Papierkorb eine gelöschte Datei behält.
 Ein leeres Feld behält sie 30 Tage.
 
-Für LosOS Git: ob nur angemeldete Konten überhaupt etwas sehen, ob ein
+Für LosOS Repos: ob nur angemeldete Konten überhaupt etwas sehen, ob ein
 neues Repository privat, öffentlich oder wie das letzte des Kontos beginnt
 und ob ein Push in ein noch nicht vorhandenes Repository es anlegt.
 
-![Der Bereich Apps mit den Einstellungen für alle in LosOS Cloud und LosOS Git.](@site/docs/img/apps-site-settings-de.png)
+![Der Bereich Apps mit den Einstellungen für alle in LosOS Cloud und LosOS Repos.](@site/docs/img/apps-site-settings-de.png)
 
 Drücke **Anwenden**, um sie zu übernehmen, wie bei jeder anderen
 Einstellung. Die Box setzt sie bei jedem Start der App erneut, sodass eine
@@ -100,7 +100,7 @@ Was die App ausführt, hängt vom Benutzer ab. Eine `notshared`-App läuft
 auf Podman ohne root, als `notshared` selbst, und braucht keinen Cluster.
 Eine `shared`-App läuft im eigenen Cluster der Box, weil das der Teil der
 Box ist, den der Verbund berührt. In beiden Fällen ändert die Box das
-Chart so, dass es so läuft wie LosOS Git.
+Chart so, dass es so läuft wie LosOS Repos.
 
 - Jeder Teil der App läuft als der gewählte Benutzer, nie als root, ohne
   zusätzliche Rechte und ohne Zugriff auf einen Cluster.
@@ -167,7 +167,7 @@ Rahmen ohne Zugriff auf die Box außer auf ihre eigenen Daten. **Ändern**
 öffnet sie wieder im Editor, und **Löschen** entfernt sie von der Box mit
 allem, was eingegeben wurde.
 
-Jede App hat außerdem ein eigenes privates Repository in LosOS Git, nach ihr
+Jede App hat außerdem ein eigenes privates Repository in LosOS Repos, nach ihr
 benannt (`app-chores` für eine App namens Chores), und jedes Speichern ist
 dort ein Commit. **Quelle** auf der Seite der App öffnet es. Klone es, ändere
 `app.jsx` und pushe: Innerhalb einer Minute prüft die Box die Änderung wie
@@ -176,8 +176,8 @@ beim Speichern, und die App führt sie aus. Lässt sich die Änderung nicht
 fügt einen Commit hinzu, der die App zurücksetzt, sodass dein nächstes
 `git pull` das ebenfalls zeigt. Dateien, die du ins Repository legst,
 bleiben dort, und die Daten der App sind nicht darin. Das Repository bleibt
-in LosOS Git, wenn du die App löschst; lösche es dort, wenn du es nicht mehr
-willst. Ist LosOS Git aus, behält die Box die Versionen selbst.
+in LosOS Repos, wenn du die App löschst; lösche es dort, wenn du es nicht mehr
+willst. Ist LosOS Repos aus, behält die Box die Versionen selbst.
 
 ## Apps, die für die Box gemacht sind \{#apps-made-for-the-box}
 

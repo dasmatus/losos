@@ -40,7 +40,7 @@
 # https, and the admin UI does the same before it sends anyone to sign in.
 #
 # LosOS Login answers from anywhere, the tunnel included, because LosOS
-# cloud and LosOS Git have no sign-in page of their own any more: their
+# cloud and LosOS Repos have no sign-in page of their own any more: their
 # sign-in pages always send people here. The edge ends TLS and sends the
 # request on as http from 127.0.0.1, with `X-Forwarded-Proto: https`; that
 # header is believed from loopback only (`$losos_proto`). The admin pages
@@ -63,7 +63,7 @@
 # applies. LosOS Desktop's backups sign in the same way as another
 # client, `losos-backups`, with a ten-minute token and no refresh, good
 # for one route that makes that person's own LosOS Cloud app password and
-# LosOS Git token (`POST /api/devices/backups`). The keys and the secrets
+# LosOS Repos token (`POST /api/devices/backups`). The keys and the secrets
 # are made here on first start.
 {
   config,
@@ -177,7 +177,7 @@ let
       pkgs.writeText "held.html" (
         page "held" "Finish your account first" ''
           <h1>Finish your account first</h1>
-          <p>This box asks something of your account before you can use LosOS Cloud and LosOS Git: a second step at sign-in, or a new password. Open <a href="/settings/account">Your account</a> in the box's admin pages, on the box's own network.</p>
+          <p>This box asks something of your account before you can use LosOS Cloud and LosOS Repos: a second step at sign-in, or a new password. Open <a href="/settings/account">Your account</a> in the box's admin pages, on the box's own network.</p>
           <p lang="sk">Toto zariadenie od vášho účtu najprv niečo žiada: druhý krok pri prihlásení alebo nové heslo. Otvorte Váš účet na stránkach správy zariadenia, v jeho sieti.</p>
           <p lang="de">Diese Box verlangt zuerst etwas von deinem Konto: einen zweiten Schritt bei der Anmeldung oder ein neues Passwort. Öffne Dein Konto auf den Verwaltungsseiten der Box, in ihrem eigenen Netz.</p>
         ''
@@ -228,7 +228,7 @@ let
 
   signIn = import ./app-sign-in.nix { inherit lib; };
   appSignIn = config.lososInternal.appSignIn;
-  anyAppSignIn = appSignIn.git || appSignIn.cloud;
+  anyAppSignIn = appSignIn.repos || appSignIn.cloud;
 
   # Ask Authelia about the request nginx is handling, as the /api/
   # question below does.
@@ -409,7 +409,7 @@ in
           password_reset.disable = true;
           password_change.disable = true;
           # Look the person up on every request, not every five minutes: a
-          # person removed on the Users pane loses LosOS Cloud and LosOS Git
+          # person removed on the Users pane loses LosOS Cloud and LosOS Repos
           # at their next click, and a changed group reaches nginx at once.
           # The file backend keeps everyone in memory, so it costs nothing.
           refresh_interval = "always";
@@ -421,7 +421,7 @@ in
         # Everyone with an account may pass; lososd decides what each person
         # may do (backend/sections.json). Two marks lososd keeps in the people
         # file come first (backend/src/login.rs): a person a rule holds to
-        # their own account gets no LosOS Cloud or LosOS Git, and a person
+        # their own account gets no LosOS Cloud or LosOS Repos, and a person
         # with an authenticator app or a passkey is asked for it.
         access_control = {
           default_policy = "deny";
@@ -545,7 +545,7 @@ in
             {
               # LosOS Desktop's backups (losos_access::BACKUPS_CLIENT_ID): the
               # same device code sign-in as the companion, for one call that
-              # makes the person's own LosOS Cloud and LosOS Git credentials.
+              # makes the person's own LosOS Cloud and LosOS Repos credentials.
               client_id = "losos-backups";
               client_name = "LosOS Desktop backups";
               public = true;
@@ -784,7 +784,7 @@ in
 
     services.nginx.virtualHosts."losos-front".locations =
       lib.optionalAttrs anyAppSignIn {
-        # Who is calling, for every request to LosOS Git (modules/containers.nix,
+        # Who is calling, for every request to LosOS Repos (modules/containers.nix,
         # `signInMaybe`). Never a refusal: a person LosOS Login does not know,
         # a client with credentials of its own and a LosOS Login that is down
         # all go on as nobody.

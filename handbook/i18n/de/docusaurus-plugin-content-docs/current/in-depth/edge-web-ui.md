@@ -10,7 +10,7 @@ mdx:
 Eine Firmen-Edge hat unter `/manage/` eine Webseite für die Leute, die sie
 betreuen. Sie listet die Boxen, die die Edge weiterleitet, und ändert auf
 jeder Box, deren Besitzer es erlaubt, die Einstellungen von LosOS Cloud und
-LosOS Git und installiert oder entfernt Apps. Die offiziellen LosOS-Edges
+LosOS Repos und installiert oder entfernt Apps. Die offiziellen LosOS-Edges
 haben diese Seite nicht, und eine Box lehnt es ab, von einer verwaltet zu
 werden.
 
@@ -124,15 +124,15 @@ sagt, und nehmen die Antwortzeit aus der letzten Stunde.
 
 ## Die Seite einer Box
 
-![Die Seite einer Box: Einstellungen von LosOS Cloud und LosOS Git, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
+![Die Seite einer Box: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
 
 Die Seite einer Box hat drei Teile, dieselben wie der Bereich Apps auf der
 Box selbst:
 
-- **Einstellungen von LosOS Cloud und LosOS Git.** Standardsprache,
+- **Einstellungen von LosOS Cloud und LosOS Repos.** Standardsprache,
   Telefonregion, wie lange gelöschte Dateien und alte Versionen bleiben, das
   Standardkontingent, öffentliche Links mit Passwort und Ablauf, und bei
-  LosOS Git Anmeldung, Privatsphäre und Push. Die Föderation von LosOS Cloud
+  LosOS Repos Anmeldung, Privatsphäre und Push. Die Föderation von LosOS Cloud
   mit anderen Boxen ist auch hier. Eine Einstellung, die die Box in ihrer eigenen
   Konfiguration festgelegt hat, erscheint nicht.
 - **Installierte Apps.** Was auf der Box läuft, mit einer Schaltfläche zum
@@ -155,7 +155,7 @@ liest, an nichts sonst.
 
 Die Edge kann deshalb nicht:
 
-- Dateien von jemandem öffnen, weder in LosOS Cloud, LosOS Git noch sonstwo;
+- Dateien von jemandem öffnen, weder in LosOS Cloud, LosOS Repos noch sonstwo;
 - Personen anlegen, ändern oder entfernen oder Passwörter zurücksetzen;
 - Speicher, Sicherungen, Netzwerk, Teilen oder Updates ändern;
 - den Schalter einschalten oder ihn an lassen, wenn der Besitzer ihn

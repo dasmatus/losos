@@ -23,7 +23,7 @@ nichts.
 
 Diesen Bereich haben alle, die angemeldet sind. Der Hintergrund darauf
 gehört nur dir: Alle auf der Box wählen ihren eigenen, und deiner begleitet
-dich in jeden Browser, in dem du dich anmeldest, LosOS Cloud und LosOS Git
+dich in jeden Browser, in dem du dich anmeldest, LosOS Cloud und LosOS Repos
 eingeschlossen. Eine Änderung wirkt, sobald du sie speicherst, ohne
 Neuaufbau.
 

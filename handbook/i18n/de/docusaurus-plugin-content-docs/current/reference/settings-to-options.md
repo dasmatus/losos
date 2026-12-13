@@ -30,9 +30,9 @@ Optionen vollständig.
 | Netzwerk  | Verbindung verschlüsseln    | `losos.tls.enable`                                  | an                      |
 | Netzwerk  | Auch von außerhalb erreichbar | `losos.edgeGateway.tunnel.enable`                              | aus                     |
 | Netzwerk  | Adresse der Edge            | `losos.edgeGateway.registrarUrl`                    | ungesetzt (mDNS)        |
-| Apps      | LosOS Git                   | `losos.git.enable`                                  | an                      |
+| Apps      | LosOS Repos                 | `losos.repos.enable`                                  | an                      |
 | Apps      | LosOS Cloud, Tage im Papierkorb | `losos.cloud.trashDays`                         | 30                      |
-| Apps      | LosOS Git, Einstellungen für alle | `losos.git.site.*` | wie LosOS Git ausgeliefert wird |
+| Apps      | LosOS Repos, Einstellungen für alle | `losos.repos.site.*` | wie LosOS Repos ausgeliefert wird |
 | Speicher  | Reserve nutzen              | vergrößert die Platte in die Reserve, und die Reserve ist `losos.storage.fillPercent` | 90 % |
 | Mesh      | Dem Mesh beitreten          | `losos.cluster.enable`                              | aus                     |
 | Mesh      | Meine freie Zeit teilen     | `losos.cluster.shareCompute`                        | aus                     |

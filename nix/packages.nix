@@ -34,6 +34,11 @@
 #                vendored crate tarball; the first `nix build
 #                .#losos-registrar` after a dependency change prints the real
 #                hash to paste here.
+#   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
+#                tools/speedrun/speedrun-core/ it depends on by path):
+#                clap, tracing and miette over chunked content addressing,
+#                workspace auto-commits and relevant-only checks. A
+#                developer tool, not wired into any system closure.
 #   losos, losos-static — the terminal client (admin-ui/tui/), a Rust crate
 #                with clap, miette, tracing and ratatui. Its build script
 #                reads the web UI's catalogue, palette, pane keywords and the
@@ -341,6 +346,23 @@ let
     };
     cargoRoot = "admin-ui/tui";
     buildAndTestSubdir = "admin-ui/tui";
+  };
+
+  # speedrun's CLI depends on its core crate by path
+  # (`../speedrun-core`), so its source is both crates, rooted at the repo.
+  speedrunSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../tools/speedrun/speedrun/Cargo.toml
+        ./../tools/speedrun/speedrun/Cargo.lock
+        ./../tools/speedrun/speedrun/src
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "tools/speedrun/speedrun";
+    buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
@@ -717,6 +739,20 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
     doCheck = false;
+  };
+
+  # speedrun: a developer's VCS, built for the operator's machine like
+  # losos-static. Its suites run via cargo test in the lint lane (crates.json
+  # lists both speedrun crates), not inside this derivation.
+  speedrun = buildRustPackage {
+    pname = "speedrun";
+    version = "0.1.0";
+    inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
+    # SHA256 of the vendored crate tarball. If deps change, `nix build
+    # .#speedrun` will print the new hash to paste here.
+    cargoHash = "sha256-jHzpH/oMM0zcowhQWgj/SvCl7hr35OYMfWvNefF1d4Y=";
+    doCheck = false;
+    meta.mainProgram = "speedrun";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo

@@ -7,7 +7,7 @@ sidebar_position: 1
 
 ## Auf der Box \{#on-the-box}
 
-![Im Inneren einer Box: nginx hält die Ports 80 und 443 und leitet nach Pfad an die Admin-Seiten, die Steuer-API, LosOS Cloud, LosOS Git und dieses Handbuch weiter.](@site/docs/img/box-architecture-de.svg)
+![Im Inneren einer Box: nginx hält die Ports 80 und 443 und leitet nach Pfad an die Admin-Seiten, die Steuer-API, LosOS Cloud, LosOS Repos und dieses Handbuch weiter.](@site/docs/img/box-architecture-de.svg)
 
 | Pfad                          | Was                                                 | Wer es öffnen darf                  |
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
@@ -21,7 +21,7 @@ sidebar_position: 1
 | `/cloud/`                     | LosOS Cloud                                         | jeder, auch über eine Edge          |
 | `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | Was die Nextcloud-Apps, Kalender-Apps und Dateimanager aufrufen | jeder, auch über eine Edge |
 | `/nextcloud/`                 | Dasselbe, unter der Adresse, die das Nextcloud der Box hatte | jeder, auch über eine Edge |
-| `/git/`                       | LosOS Git                                           | jeder, auch über eine Edge          |
+| `/repos/`                       | LosOS Repos                                           | jeder, auch über eine Edge          |
 
 :::note[Was das lokale Netzwerk heißt]
 „Nur das lokale Netzwerk“ heißt: eine Quelladresse in einem privaten Bereich
@@ -67,7 +67,7 @@ keinen eingehenden Port öffnest.
 | Name                        | Was                                                      |
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | Die Box, in ihrem eigenen Netzwerk, über mDNS            |
-| `<name>.<edge domain>`      | Die Box über ihre Edge, für LosOS Cloud und LosOS Git    |
+| `<name>.<edge domain>`      | Die Box über ihre Edge, für LosOS Cloud und LosOS Repos  |
 | `register.dasmat.us`        | Die Steuerebene des Live-LosOS-Edge-Gateways (optional; Boxen finden ein Edge-Gateway per mDNS, solange du `losos.edgeGateway.registrarUrl` nicht setzt) |
 | `losos-edge.dasmat.us`      | Die Seite „Find my box“ |
 | `proxy.losos.dasmat.us`     | Der Binär-Cache, aus dem sich die Box aktualisiert       |

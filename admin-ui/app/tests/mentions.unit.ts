@@ -48,7 +48,7 @@ const issue: Mention = {
   id: "issue:LOS-1",
   label: "Fix the header",
   detail: "LOS-1",
-  href: "/git/issues/LOS-1",
+  href: "/repos/issues/LOS-1",
   key: "LOS-1",
 };
 assert.equal(mentionText(issue), "[LOS-1 Fix the header](/git/issues/LOS-1)");

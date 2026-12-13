@@ -22,7 +22,7 @@ Services on the same host:
 | ---------------- | ------------------------- |
 | Admin UI         | `<host>.local/`           |
 | LosOS Cloud      | `<host>.local/cloud/`     |
-| LosOS Git        | `<host>.local/git/`       |
+| LosOS Repos        | `<host>.local/repos/`       |
 | Handbook         | `<host>.local/handbook/`  |
 | [Diagrams](diagrams.md) | `<host>.local/diagrams/` |
 
@@ -54,7 +54,7 @@ in to; nobody else's choice changes their page. Pick one of the three shipped
 pictures, or upload one of your own (PNG, JPEG, WebP or GIF, up to 8 MiB).
 The **Veil** slider lays the page colour over the picture, from 20 % to
 90 %, so text stays readable in both the light and the dark theme. *Plain*
-removes the picture again. LosOS Cloud and LosOS Git show it behind their
+removes the picture again. LosOS Cloud and LosOS Repos show it behind their
 pages too.
 
 The spare key is nobody, so it sees and sets the box's own background. On a
@@ -132,7 +132,7 @@ The box hands the token back only once, and the UI cannot fetch it again.
 
 Nothing has to start before the first password, so `GET /api/setup/claim`
 answers `ready: true` on an unclaimed box and the first-run wizard moves on
-at once. A request that needs a service still on its first start (LosOS Git,
+at once. A request that needs a service still on its first start (LosOS Repos,
 say) answers `503` with `{"error": …, "ready": false, "waitingFor": …}` and
 a `Retry-After`, and changes nothing.
 
@@ -155,15 +155,15 @@ a removal or a changed group reaches the apps at the next click too.
 Sessions live in a Redis of LosOS Login's own, on a socket only it can
 open, so a restart of LosOS Login or the nightly reboot signs nobody out.
 
-LosOS Cloud and LosOS Git sign people in the same way. nginx asks LosOS
+LosOS Cloud and LosOS Repos sign people in the same way. nginx asks LosOS
 Login and sends the person on in three headers, `X-Losos-Cloud-User`,
 `-Name` and `-Email`, which it sets on every request to either app so no
 client can send its own. The owner, in the `losos-owner` group, arrives as
 the `notshared` account in both; everyone else under their sign-in name.
-LosOS Cloud (`backend/src/cloud/auth.rs`) and LosOS Git
+LosOS Cloud (`backend/src/cloud/auth.rs`) and LosOS Repos
 (`backend/src/forge/auth.rs`) read the headers themselves, and each makes
 an account the first time; lososd then keeps the name and address in both
-apps in step with the people file. A request to LosOS Git that brings its
+apps in step with the people file. A request to LosOS Repos that brings its
 own token in `Authorization` (git, the API) is not asked about. A person
 LosOS Login does not know is sent to it,
 from the LAN and through the edge alike; neither app shows its own sign-in
@@ -172,8 +172,8 @@ page. Through the edge, the tunnel delivers from loopback with
 lososd adds each public name the box answers on to LosOS Login's cookie
 domains. While LosOS Login starts, the apps answer 503 with a page that
 retries by itself. Both apps read the headers only on their Unix sockets,
-`/run/losos-cloud/http.sock` and `/run/losos-git/http.sock`, which only
-root and nginx may open; LosOS Git's loopback port, `127.0.0.1:3000`, takes
+`/run/losos-cloud/http.sock` and `/run/losos-repos/http.sock`, which only
+root and nginx may open; LosOS Repos's loopback port, `127.0.0.1:3000`, takes
 tokens and never the headers. So nothing on the box can name a person to
 either app. The names `notshared`, `shared` and `losos` are kept for the
 box's own accounts.
@@ -189,7 +189,7 @@ sign-in for everyone, and passwords that run out after a number of days.
 lososd marks the people file with two groups: `losos-two-factor` for
 everyone with a second factor, which LosOS Login asks for on every sign-in,
 and `losos-locked` for anyone a rule catches. LosOS Login denies a locked
-person LosOS Cloud and LosOS Git, and lososd answers them only on their
+person LosOS Cloud and LosOS Repos, and lososd answers them only on their
 account (`locked` in `GET /api/me`). lososd refuses the two-factor rule
 while the administrator setting it has no second factor, and the spare key
 is never locked. `POST /api/people/two-factor/reset` removes a person's
@@ -261,22 +261,22 @@ Everything written here goes through the same Apply and the same rebuild as
 the other panes. `losos.edgeGateway.*` is left out because the appliance never reads
 it.
 
-### History and LosOS Git
+### History and LosOS Repos
 
 Every Apply, storage change and factory reset is one commit in `/etc/nixos`,
 the repository `losos-ctl install` made. The commit is named after the
 settings it changed, `Change hostName, cluster.enable`, with the before and
 after of each in the body. **Settings, History** lists the last forty.
 
-With `losos.configRepo.enable` (the default) and LosOS Git on, lososd also
-keeps the configuration in a private repository on LosOS Git,
+With `losos.configRepo.enable` (the default) and LosOS Repos on, lososd also
+keeps the configuration in a private repository on LosOS Repos,
 `<owner>/losos-config`, owned by the admin's own account (`notshared`).
-lososd creates the account on the first sync, as LosOS Git's administrator. A
+lososd creates the account on the first sync, as LosOS Repos's administrator. A
 reconciler in lososd runs every 30 s:
 
 - it commits anything uncommitted and pushes the box's branch when LosOS
   Git is behind;
-- when LosOS Git is ahead, because you cloned the repository, edited
+- when LosOS Repos is ahead, because you cloned the repository, edited
   `modules/overrides.nix` and pushed, it fast-forwards to it, checks the new
   `overrides.nix` line by line the way Apply is checked, and starts a
   rebuild. A refused push is reported under History and the box stays on
@@ -288,39 +288,39 @@ reconciler in lososd runs every 30 s:
 **Sync now** on the History pane runs one tick immediately, in the web UI
 and in the `losos` terminal client alike.
 Secrets never enter the repository. `overrides.nix` carries option values
-only, and the token lososd authenticates to LosOS Git with is the admin
-token LosOS Git writes on its first start,
-`/var/lib/losos-git/admin-token`, outside `/etc/nixos`. There is no CI
+only, and the token lososd authenticates to LosOS Repos with is the admin
+token LosOS Repos writes on its first start,
+`/var/lib/losos-repos/admin-token`, outside `/etc/nixos`. There is no CI
 runner behind this. The box polls.
 
 The clone address is shown on the pane (`http://<box>/git/<owner>/
 losos-config.git`). The repository is private, so a computer needs a token
-of its own (`losos git setup`, [The terminal client](../manual/terminal)).
-lososd talks to LosOS Git on its loopback port with the admin token, acting
+of its own (`losos repos setup`, [The terminal client](../manual/terminal)).
+lososd talks to LosOS Repos on its loopback port with the admin token, acting
 as the owner with `X-Losos-As` where a call is the owner's.
 
 ### Moving from Forgejo
 
-A box that ran Forgejo carries its records into LosOS Git by itself, on the
-first start after the update and before LosOS Git answers: repositories,
+A box that ran Forgejo carries its records into LosOS Repos by itself, on the
+first start after the update and before LosOS Repos answers: repositories,
 accounts, collaborators, access tokens (the old values keep working for
 git and the API), labels, issues, pull requests, comments, assignees and
 attachments. An organisation becomes an account of the same name.
 
-The report is `/var/lib/losos-git/forgejo/import.json`. It counts what
+The report is `/var/lib/losos-repos/forgejo/import.json`. It counts what
 Forgejo had and what came over, table by table, and names what did not,
 such as milestones, releases and timeline entries. A full dump of
 Forgejo's database is kept beside it (`forgejo.sql`, or `forgejo.db` on a
 native box), and Forgejo's own folder and the Postgres data are left where
 they were. If the move fails, nothing changes and the box tries again on the
-next start; LosOS Git serves the repositories meanwhile.
+next start; LosOS Repos serves the repositories meanwhile.
 
 ### Box-wide app settings
 
 The Apps pane carries the settings that hold for everyone on LosOS Cloud
-and LosOS Git, the ones each app otherwise keeps on its own administration
+and LosOS Repos, the ones each app otherwise keeps on its own administration
 pages. Each field is an option, `losos.cloud.trashDays` or one under
-`losos.git.site.*`, so it goes through Apply, the gate, History and the
+`losos.repos.site.*`, so it goes through Apply, the gate, History and the
 configuration repository like any other setting. The Advanced pane shows
 their values and links to the app's fold on the Apps pane (`/apps#cloud`,
 `/apps#git`) instead of drawing a second editor (`ON_PANE` in
@@ -329,19 +329,19 @@ their values and links to the app's fold on the Apps pane (`/apps#cloud`,
 | Option | What it sets in the app |
 | --- | --- |
 | `losos.cloud.trashDays` | how many days a deleted file stays in the trash (1 to 365, default 30) |
-| `losos.git.site.requireSignIn` | `losos-git serve --require-sign-in` |
-| `losos.git.site.defaultPrivate` | `--public-by-default` when `"public"` |
-| `losos.git.site.pushCreate` | `--push-create` |
+| `losos.repos.site.requireSignIn` | `losos-repos serve --require-sign-in` |
+| `losos.repos.site.defaultPrivate` | `--public-by-default` when `"public"` |
+| `losos.repos.site.pushCreate` | `--push-create` |
 
 `modules/cloud.nix` hands `trashDays` to the service as `--trash-days`, and
 the service's hourly sweep deletes for good whatever has sat in someone's
 trash longer than that.
 
-LosOS Git's three are flags on its command line (`modules/git.nix`), so
+LosOS Repos's three are flags on its command line (`modules/repos.nix`), so
 there is no page inside it to change them from.
 
 :::note[What stays in the apps]
-Everything an account sets for itself stays in the app. In LosOS Git, the
+Everything an account sets for itself stays in the app. In LosOS Repos, the
 owner's account is the administrator. LosOS Cloud has no administrator
 inside it at all. LosOS Login decides who may use it, and everything
 box-wide is a setting on the Apps pane.
@@ -359,8 +359,8 @@ pane shows on request; without it nobody can open a backup.
 
 A backup holds:
 
-- `/var/lib/losos-cloud` and `/var/lib/losos-git`, with the SQLite
-  databases of LosOS Cloud and LosOS Git copied by SQLite's own backup
+- `/var/lib/losos-cloud` and `/var/lib/losos-repos`, with the SQLite
+  databases of LosOS Cloud and LosOS Repos copied by SQLite's own backup
   first, so a write during the copy cannot tear them;
 - the shared folder. When sharing is on it is an fscrypt policy, and Linux
   gives no ciphertext for a locked fscrypt file, so the script unlocks the

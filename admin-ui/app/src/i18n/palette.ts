@@ -2,7 +2,7 @@ import { defineMessages } from "./define";
 
 /* The command palette (src/palette/): Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, a
  * colon, or the search button at the top of the sidebar. LosOS Cloud and
- * LosOS Git are product names and stay the same in every language. */
+ * LosOS Repos are product names and stay the same in every language. */
 export default defineMessages({
   "palette.title": { en: "Search", sk: "Hľadať", de: "Suchen" },
   "palette.label": {
@@ -38,17 +38,17 @@ export default defineMessages({
     de: "Arbeitsbücher in LosOS Sheets",
   },
   "palette.group.repos": {
-    en: "Repositories in LosOS Git",
-    sk: "Repozitáre v LosOS Git",
-    de: "Repositorys in LosOS Git",
+    en: "Repositories in LosOS Repos",
+    sk: "Repozitáre v LosOS Repos",
+    de: "Repositorys in LosOS Repos",
   },
-  "palette.group.issues": { en: "Issues in LosOS Git", sk: "Úlohy v LosOS Git", de: "Issues in LosOS Git" },
+  "palette.group.issues": { en: "Issues in LosOS Repos", sk: "Úlohy v LosOS Repos", de: "Issues in LosOS Repos" },
   "palette.group.text": { en: "Text in files", sk: "Text v súboroch", de: "Text in Dateien" },
   "palette.group.install": { en: "Apps to install", sk: "Aplikácie na inštaláciu", de: "Apps zum Installieren" },
   "palette.group.actions": { en: "Actions", sk: "Akcie", de: "Aktionen" },
 
   "palette.inCloud": { en: "LosOS Cloud", sk: "LosOS Cloud", de: "LosOS Cloud" },
-  "palette.inGit": { en: "LosOS Git", sk: "LosOS Git", de: "LosOS Git" },
+  "palette.inGit": { en: "LosOS Repos", sk: "LosOS Repos", de: "LosOS Repos" },
 
   "palette.files.looking": { en: "Looking in LosOS Cloud", sk: "Hľadám v LosOS Cloud", de: "Suche in LosOS Cloud" },
   "palette.files.signIn": {
@@ -74,16 +74,16 @@ export default defineMessages({
   },
   "palette.issues.looking": { en: "Looking for issues", sk: "Hľadám úlohy", de: "Suche nach Issues" },
   "palette.issues.failed": {
-    en: "LosOS Git could not search its issues.",
-    sk: "LosOS Git nemohol prehľadať úlohy.",
-    de: "LosOS Git konnte seine Issues nicht durchsuchen.",
+    en: "LosOS Repos could not search its issues.",
+    sk: "LosOS Repos nemohol prehľadať úlohy.",
+    de: "LosOS Repos konnte seine Issues nicht durchsuchen.",
   },
-  "palette.repos.looking": { en: "Looking in LosOS Git", sk: "Hľadám v LosOS Git", de: "Suche in LosOS Git" },
-  "palette.repos.notUp": { en: "LosOS Git is not running.", sk: "LosOS Git nebeží.", de: "LosOS Git läuft nicht." },
+  "palette.repos.looking": { en: "Looking in LosOS Repos", sk: "Hľadám v LosOS Repos", de: "Suche in LosOS Repos" },
+  "palette.repos.notUp": { en: "LosOS Repos is not running.", sk: "LosOS Repos nebeží.", de: "LosOS Repos läuft nicht." },
   "palette.repos.failed": {
-    en: "LosOS Git did not answer.",
-    sk: "LosOS Git neodpovedal.",
-    de: "LosOS Git hat nicht geantwortet.",
+    en: "LosOS Repos did not answer.",
+    sk: "LosOS Repos neodpovedal.",
+    de: "LosOS Repos hat nicht geantwortet.",
   },
   "palette.text.looking": { en: "Looking inside files", sk: "Hľadám v obsahu súborov", de: "Suche in den Dateien" },
   "palette.text.partial": {

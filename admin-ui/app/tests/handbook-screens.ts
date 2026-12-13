@@ -603,8 +603,8 @@ const CONFIG = {
   repository: {
     owner: "notshared",
     name: "losos-config",
-    url: "/git/notshared/losos-config",
-    clone: "http://mattbox.local/git/notshared/losos-config.git",
+    url: "/repos/notshared/losos-config",
+    clone: "http://mattbox.local/repos/notshared/losos-config.git",
     viaServer: true,
   },
   head: { sha: "b".repeat(40), branch: "main" },
@@ -627,7 +627,7 @@ const CONFIG = {
   ],
   sync: {
     state: "ok",
-    detail: "In step with LosOS Git.",
+    detail: "In step with LosOS Repos.",
     syncedAt: "2026-10-07T10:12:30+02:00",
     remoteHead: "b".repeat(40),
   },
@@ -1506,7 +1506,7 @@ async function open({
       more: false,
     });
   });
-  await page.route("**/api/git/repos", (route) => json(route, 200, REPOS));
+  await page.route("**/api/repos/repos", (route) => json(route, 200, REPOS));
   await page.route("**/api/apply", (route) => json(route, 200, apply));
   await page.route("**/api/recovery", (route) =>
     json(route, 200, {
@@ -1529,7 +1529,7 @@ async function open({
     };
     return json(route, 200, current);
   });
-  // The app tiles probe LosOS Cloud and LosOS Git; both answer.
+  // The app tiles probe LosOS Cloud and LosOS Repos; both answer.
   await page.route("**/status.php", (route) =>
     json(route, 200, { installed: true, productname: "LosOS Cloud" }),
   );
@@ -1537,7 +1537,7 @@ async function open({
     route.fulfill({
       status: 200,
       contentType: "text/html",
-      body: "<title>LosOS Git</title>",
+      body: "<title>LosOS Repos</title>",
     }),
   );
 
@@ -2308,14 +2308,14 @@ const SHOTS: Shot[] = [
     path: "/apps",
     langs: true,
     act: async (page) => {
-      for (const id of ["accordion-cloud", "accordion-git"])
+      for (const id of ["accordion-cloud", "accordion-repos"])
         await page.getByTestId(id).getByRole("button").first().click();
       await settle(page, 600);
       await page.evaluate(() => window.scrollTo(0, 0));
     },
     overrides: { "cloud.trashDays": "14" },
     crop: {
-      selector: '[data-testid="site-cloud"], [data-testid="site-git"]',
+      selector: '[data-testid="site-cloud"], [data-testid="site-repos"]',
       pad: 8,
     },
   },

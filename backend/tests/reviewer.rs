@@ -1,4 +1,4 @@
-//! LosOS Reviewer against a real `losos-git` and real git, with a stand-in
+//! LosOS Reviewer against a real `losos-repos` and real git, with a stand-in
 //! for Ollama that answers the way Qwen2.5-Coder 1.5B answered the same
 //! kind of question: one true finding, one about a line that is not there,
 //! a sentence per file.
@@ -34,7 +34,7 @@ fn free_port() -> u16 {
 fn start(dir: &Path, model_url: Option<&str>) -> Server {
     let port = free_port();
     let state = dir.join("state");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_losos-git"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_losos-repos"));
     cmd.args(["serve", "--state-dir"])
         .arg(&state)
         .args(["--listen", &format!("127.0.0.1:{port}")])
@@ -48,7 +48,7 @@ fn start(dir: &Path, model_url: Option<&str>) -> Server {
     let child = cmd.spawn().unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     while TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(Instant::now() < deadline, "losos-git did not start");
+        assert!(Instant::now() < deadline, "losos-repos did not start");
         std::thread::sleep(Duration::from_millis(50));
     }
     let admin = std::fs::read_to_string(state.join("admin-token")).unwrap();
@@ -383,7 +383,7 @@ fn a_repository_that_asks_for_it_gets_a_review_from_the_box() {
     assert_eq!(mine["description"], "Left 2 comments");
     assert_eq!(
         mine["targetUrl"],
-        format!("/git/notshared/app/pulls/{n}/files")
+        format!("/repos/notshared/app/pulls/{n}/files")
     );
     let (_, progress) = api("GET", &format!("/pulls/{n}/ai-review"), &jana, None);
     assert_eq!(progress["state"], "done");

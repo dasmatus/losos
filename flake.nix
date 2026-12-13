@@ -1,5 +1,5 @@
 {
-  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Git, mesh storage and compute on rke2/Longhorn, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
+  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Repos, mesh storage and compute on rke2/Longhorn, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -608,8 +608,8 @@
             # off by default): the `losos-registrar lab` helper lososd relays
             # /api/lab to.
             ./modules/lab.nix
-            # LosOS Git, the box's Git server (backend/src/forge/).
-            ./modules/git.nix
+            # LosOS Repos, the box's Git server (backend/src/forge/).
+            ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.
             ./modules/mail.nix
             # Mesh CI: GitHub Actions workflows on the boxes of the mesh,
@@ -677,7 +677,7 @@
       # The edge of the two-VM LAN demo (nix/demo/edge-lan/): the edge module on a
       # QEMU VM that is also the LAN's router. `nix build
       # .#nixosConfigurations.edge-demo.config.system.build.vm` makes the
-      # run script; nix/demo/edge-lan/run.sh drives it beside the installer ISO.
+      # run script; nix/demo/edge-lan/run.ts drives it beside the installer ISO.
       nixosConfigurations.edge-demo = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
@@ -883,7 +883,7 @@
         # 4.5 GiB copy over WebDAV (nix/tests/cloud-shell.nix).
         losos-cloud-shell = import ./nix/tests/cloud-shell.nix { inherit pkgs; };
         losos-live-edge-proof = import ./nix/demo/live-edge/proof.nix { inherit pkgs; };
-        # How fast LosOS Cloud and LosOS Git take files in on a two-core,
+        # How fast LosOS Cloud and LosOS Repos take files in on a two-core,
         # 4 GiB box, as numbers to compare trees by (nix/tests/upload-speed.nix).
         losos-upload-speed = import ./nix/tests/upload-speed.nix { inherit pkgs; };
         # The right-click menu on the admin page and in LosOS Cloud, with
@@ -987,27 +987,27 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko; };
-        # LosOS Git: Forgejo's repositories moved in, the configuration
+        # LosOS Repos: Forgejo's repositories moved in, the configuration
         # repository's round trip through lososd, clone and push through
-        # nginx, and who it believes (nix/tests/git.nix).
-        losos-git = import ./nix/tests/git.nix { inherit pkgs; };
+        # nginx, and who it believes (nix/tests/repos.nix).
+        losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request reviewed and merged, the
-        # worktrees (nix/tests/git-pages.nix).
-        losos-git-pages = import ./nix/tests/git-pages.nix { inherit pkgs; };
-        # LosOS Git's issue tracker: Forgejo's issues and LosOS Cloud's
+        # worktrees (nix/tests/repos-pages.nix).
+        losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
+        # LosOS Repos's issue tracker: Forgejo's issues and LosOS Cloud's
         # boards carried over, closing words in commits and pull requests,
-        # and the pages from Chromium (nix/tests/git-issues.nix).
-        losos-git-issues = import ./nix/tests/git-issues.nix { inherit pkgs; };
-        # LosOS Wiki: spaces kept as LosOS Git wikis, written with git and in
+        # and the pages from Chromium (nix/tests/repos-issues.nix).
+        losos-repos-issues = import ./nix/tests/repos-issues.nix { inherit pkgs; };
+        # LosOS Wiki: spaces kept as LosOS Repos wikis, written with git and in
         # the browser, the directory with the knowledge bases, and each
         # space's published site (nix/tests/wiki.nix).
         losos-wiki = import ./nix/tests/wiki.nix { inherit pkgs; };
-        # People of another box in LosOS Git by their chat address, and a
-        # repository's chat room between two boxes (nix/tests/git-federation.nix).
-        losos-git-federation = import ./nix/tests/git-federation.nix { inherit pkgs; };
-        # A Forgejo box's switch: everything it held, carried into LosOS Git.
-        losos-git-forgejo = import ./nix/tests/git-forgejo.nix { inherit pkgs; };
-        # Mesh CI: a push to LosOS Git runs its GitHub Actions workflows on
+        # People of another box in LosOS Repos by their chat address, and a
+        # repository's chat room between two boxes (nix/tests/repos-federation.nix).
+        losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
+        # A Forgejo box's switch: everything it held, carried into LosOS Repos.
+        losos-repos-forgejo = import ./nix/tests/repos-forgejo.nix { inherit pkgs; };
+        # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.
         losos-mesh-ci = import ./nix/tests/mesh-ci.nix {
@@ -1022,8 +1022,8 @@
           screens = true;
         };
         # LosOS Reviewer: the code model's reviews of pull requests, on
-        # recorded answers (nix/tests/git-reviewer.nix).
-        losos-git-reviewer = import ./nix/tests/git-reviewer.nix { inherit pkgs; };
+        # recorded answers (nix/tests/repos-reviewer.nix).
+        losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
         # The signed installer medium under OVMF's Secure Boot build: the
         # real ISO (plus the test backdoor) signed with a throwaway key the
         # sandbox makes, boots with that key enrolled beside Microsoft's and

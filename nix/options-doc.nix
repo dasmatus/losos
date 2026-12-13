@@ -307,7 +307,7 @@ let
       fixed = fixed.${name} or null;
       readOnly = editor.kind == "opaque" || (fixed.${name} or null) != null;
       # `visible = false`: still in the document, so /api/apply and a push to
-      # LosOS Git accept it, but the pane does not draw a row for it.
+      # LosOS Repos accept it, but the pane does not draw a row for it.
       hidden = (opt.visible or true) == false;
     }
     // lib.optionalAttrs (needs ? ${name}) { needs = needs.${name}; };

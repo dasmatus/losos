@@ -36,11 +36,11 @@ pub struct Listener {
 /// Where the process listens.
 #[derive(Debug, Clone)]
 pub struct Listen {
-    /// `/run/losos-git/http.sock`, for nginx.
+    /// `/run/losos-repos/http.sock`, for nginx.
     pub socket: Option<PathBuf>,
     /// `127.0.0.1:3000`, tokens only.
     pub tcp: Option<String>,
-    /// `/run/losos-git-peers/internal.sock`, for services on the box
+    /// `/run/losos-repos-peers/internal.sock`, for services on the box
     /// (`super::internal`). Its directory is the gate.
     pub internal: Option<PathBuf>,
 }
@@ -95,7 +95,7 @@ impl actix_web::ResponseError for Fail {
     fn error_response(&self) -> HttpResponse {
         let mut r = HttpResponse::build(self.status);
         if self.status == StatusCode::UNAUTHORIZED {
-            r.insert_header(("WWW-Authenticate", "Basic realm=\"LosOS Git\""));
+            r.insert_header(("WWW-Authenticate", "Basic realm=\"LosOS Repos\""));
         }
         r.json(message(&self.message))
     }
@@ -109,10 +109,10 @@ impl From<anyhow::Error> for Fail {
                 format!("There is already {}.", exists.0),
             );
         }
-        tracing::error!(error = ?e, "LosOS Git could not answer");
+        tracing::error!(error = ?e, "LosOS Repos could not answer");
         Fail::new(
             StatusCode::INTERNAL_SERVER_ERROR,
-            "LosOS Git could not answer.",
+            "LosOS Repos could not answer.",
         )
     }
 }
@@ -369,7 +369,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(routes)
             })
             .bind_uds(&path)?;
-            // nginx is in this service's group (modules/git.nix); nobody
+            // nginx is in this service's group (modules/repos.nix); nobody
             // else may open the socket that believes the person header.
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660))?;
@@ -398,8 +398,8 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .configure(super::internal::routes)
             })
             .bind_uds(&path)?;
-            // Anyone who can enter the directory may connect: modules/git.nix
-            // makes it 0750 for losos-git and the losos-git-peers group.
+            // Anyone who can enter the directory may connect: modules/repos.nix
+            // makes it 0750 for losos-repos and the losos-repos-peers group.
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666))?;
             tracing::info!(socket = %path.display(), "listening for services on the box");

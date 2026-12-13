@@ -625,7 +625,7 @@
     },
     "storeShareMode": {
       "type": "string",
-      "enum": ["git", "link"],
+      "enum": ["repos", "link"],
       "description": "How a config travels: a private Git repository, or a signed link."
     },
     "storeItem": {
@@ -932,7 +932,7 @@
       "properties": {
         "available": {
           "type": "boolean",
-          "description": "False on a box with no cluster of its own (LosOS Git native, or losos.apps.enable off). Then `reason` is noCluster and `apps` is empty."
+          "description": "False on a box with no cluster of its own (LosOS Repos native, or losos.apps.enable off). Then `reason` is noCluster and `apps` is empty."
         },
         "reason": {
           "type": "string",
@@ -1166,7 +1166,7 @@
             "managedBy",
             "active"
           ],
-          "description": "Whether a company edge may manage LosOS Cloud, LosOS Git and the apps on this box (POST /api/edge/manage). Only the edge on the LAN the box uses can.",
+          "description": "Whether a company edge may manage LosOS Cloud, LosOS Repos and the apps on this box (POST /api/edge/manage). Only the edge on the LAN the box uses can.",
           "properties": {
             "candidate": {
               "oneOf": [
@@ -1596,7 +1596,7 @@
         },
         "enabled": {
           "type": "boolean",
-          "description": "Whether the box publishes /etc/nixos to a repository ($LOSOS_CONFIG_REPO or $LOSOS_CONFIG_REMOTE_URL set; modules/config-repo.nix sets the first when losos.configRepo.enable and losos.git.enable are both on). Off, the box still commits every change locally."
+          "description": "Whether the box publishes /etc/nixos to a repository ($LOSOS_CONFIG_REPO or $LOSOS_CONFIG_REMOTE_URL set; modules/config-repo.nix sets the first when losos.configRepo.enable and losos.repos.enable are both on). Off, the box still commits every change locally."
         },
         "repository": {
           "type": [
@@ -1613,7 +1613,7 @@
           "properties": {
             "owner": {
               "type": "string",
-              "description": "The LosOS Git account the repository belongs to: the owner's (losos.configRepo.owner, default `notshared`). lososd creates it as a site administrator if missing; the owner signs in to it with LosOS Login."
+              "description": "The LosOS Repos account the repository belongs to: the owner's (losos.configRepo.owner, default `notshared`). lososd creates it as a site administrator if missing; the owner signs in to it with LosOS Login."
             },
             "name": {
               "type": "string",
@@ -1621,7 +1621,7 @@
             },
             "url": {
               "type": "string",
-              "description": "The repository's page on this box, relative to the front vhost: `/git/<owner>/<name>`."
+              "description": "The repository's page on this box, relative to the front vhost: `/repos/<owner>/<name>`."
             },
             "clone": {
               "type": "string",
@@ -1699,7 +1699,7 @@
                 "pending",
                 "off"
               ],
-              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Git is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
+              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
             },
             "detail": {
               "type": "string",
@@ -1855,7 +1855,7 @@
       }
     },
     "set-password": {
-      "description": "`losos-ctl set-password [--user <name>]` — replace the owner's LosOS Login password, read from **stdin**. Stdin and not a flag because /proc/<pid>/cmdline is world-readable and nothing in modules/ sets hidepid, so `--password <value>` would publish the box's admin credentials to every process on it. Exactly one trailing newline is stripped, nothing else: a password may end in a space. The password goes to the people file (backend/src/people.rs, argon2id) and, when LosOS Git keeps the owner's account, to Forgejo's admin API over loopback, never an argv. Rejected server-side, before any effect: a password under 12 characters, without a lower-case letter, an upper-case letter, a digit and a symbol (Unicode-aware: Ž and ß count as letters; a symbol is anything that is neither a letter, a digit nor whitespace), over 256 bytes, or containing a control character, and a user name that is not [A-Za-z0-9._@-] or that starts with '-'. Non-zero exit and stderr on any of those.",
+      "description": "`losos-ctl set-password [--user <name>]` — replace the owner's LosOS Login password, read from **stdin**. Stdin and not a flag because /proc/<pid>/cmdline is world-readable and nothing in modules/ sets hidepid, so `--password <value>` would publish the box's admin credentials to every process on it. Exactly one trailing newline is stripped, nothing else: a password may end in a space. The password goes to the people file (backend/src/people.rs, argon2id) and, when LosOS Repos keeps the owner's account, to Forgejo's admin API over loopback, never an argv. Rejected server-side, before any effect: a password under 12 characters, without a lower-case letter, an upper-case letter, a digit and a symbol (Unicode-aware: Ž and ß count as letters; a symbol is anything that is neither a letter, a digit nor whitespace), over 256 bytes, or containing a control character, and a user name that is not [A-Za-z0-9._@-] or that starts with '-'. Non-zero exit and stderr on any of those.",
       "stdin": {
         "type": "string",
         "description": "The new password. One trailing newline is stripped."
@@ -1887,11 +1887,11 @@
       }
     },
     "config": {
-      "description": "`losos-ctl config [--sync]` — the box's configuration repository: /etc/nixos is a git repository (made by the installer), every apply, change and factory-reset commits there with a message naming the settings, and lososd keeps it in step with the owner's private repository on LosOS Git every half minute (backend/src/config_repo.rs). With --sync, one sync now: push what the box has, or take a commit pushed from a clone — after its modules/overrides.nix passes the two apply gates — and rebuild. The repository holds no secrets: the LUKS keyfile is under /etc/keys and every token under /var/secrets.",
+      "description": "`losos-ctl config [--sync]` — the box's configuration repository: /etc/nixos is a git repository (made by the installer), every apply, change and factory-reset commits there with a message naming the settings, and lososd keeps it in step with the owner's private repository on LosOS Repos every half minute (backend/src/config_repo.rs). With --sync, one sync now: push what the box has, or take a commit pushed from a clone — after its modules/overrides.nix passes the two apply gates — and rebuild. The repository holds no secrets: the LUKS keyfile is under /etc/keys and every token under /var/secrets.",
       "args": {
         "sync": {
           "type": "boolean",
-          "description": "--sync: sync with LosOS Git now instead of waiting for the next run."
+          "description": "--sync: sync with LosOS Repos now instead of waiting for the next run."
         }
       },
       "out": {
@@ -2020,19 +2020,19 @@
         "auth": true,
         "in": "{\"name\":\"...\",\"password\":\"...\"}",
         "out": "{\"name\": \"...\", \"changed\": true}",
-        "note": "Set a new password for someone who forgot theirs. 409 for the owner, who changes their own through POST /api/set-password so their LosOS Git password follows. Administrators only."
+        "note": "Set a new password for someone who forgot theirs. 409 for the owner, who changes their own through POST /api/set-password so their LosOS Repos password follows. Administrators only."
       },
       "POST /api/people/remove": {
         "auth": true,
         "in": "{\"name\":\"...\"}",
         "out": "{\"name\": \"...\", \"removed\": true}",
-        "note": "Take someone out of the people file: their next request is a 403 with noAccount:true and they cannot sign in again. Their LosOS Cloud and LosOS Git accounts and files stay. 404 for nobody by that name; 409 for the caller, the owner, or the last administrator. Administrators only."
+        "note": "Take someone out of the people file: their next request is a 403 with noAccount:true and they cannot sign in again. Their LosOS Cloud and LosOS Repos accounts and files stay. 404 for nobody by that name; 409 for the caller, the owner, or the last administrator. Administrators only."
       },
       "POST /api/people/rules": {
         "auth": true,
         "in": "{\"twoFactor\": bool, \"passwordDays\": 0..1200}",
         "out": "{\"twoFactor\": bool, \"passwordDays\": n}",
-        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and Authelia keeps them out of LosOS Cloud and LosOS Git, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
+        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and Authelia keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
       },
       "POST /api/people/two-factor/reset": {
         "auth": true,
@@ -2102,7 +2102,7 @@
         "auth": true,
         "in": "{\"displayName\": \"...\", \"email\": \"...\"}",
         "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\"}",
-        "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Git get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
+        "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Repos get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
       },
       "POST /api/account/code": {
         "auth": true,
@@ -2120,17 +2120,17 @@
         "out": "{\"user\":\"notshared\",\"appPassword\":\"...\",\"path\":\"/remote.php/dav/files/notshared/\"}",
         "note": "A LosOS Cloud app password of one computer's own, for `losos cloud setup` (backend/src/devices.rs). lososd checks the owner's password against the people file first, throttled per address like the spare key, then asks LosOS Cloud over its socket (/run/losos-cloud/http.sock) to mint one for the owner, never an argv. `device` (1-48 letters, digits, spaces, dots, dashes, underscores) names the app password `LosOS on <device>` in the owner's devices list. 403 with wrongPassword:true on a wrong password (not 401: the caller's token is good); 429 when the address has tried too many; 503 when LosOS Cloud cannot be asked; 400 for a body of the wrong shape. HTTP-only; reached by the terminal client as a sealed call."
       },
-      "POST /api/devices/git": {
+      "POST /api/devices/repos": {
         "auth": true,
         "in": "{\"password\":\"...\",\"device\":\"...\"}",
-        "out": "{\"user\":\"notshared\",\"token\":\"...\",\"path\":\"/git/\"}",
-        "note": "A LosOS Git access token of one computer's own, for `losos git setup` (backend/src/devices.rs). lososd checks the password against the owner's LosOS Login account, then asks LosOS Git with its admin token over loopback for a token named `LosOS on <device>` on the owner's account, replacing one of the same name, with scopes write:repository and read:user. 403 with wrongPassword:true on a wrong password; 409 with gitOff:true when LosOS Git is off on this box; 503 when it cannot be asked. HTTP-only; reached by the terminal client as a sealed call."
+        "out": "{\"user\":\"notshared\",\"token\":\"...\",\"path\":\"/repos/\"}",
+        "note": "A LosOS Repos access token of one computer's own, for `losos repos setup` (backend/src/devices.rs). lososd checks the password against the owner's LosOS Login account, then asks LosOS Repos with its admin token over loopback for a token named `LosOS on <device>` on the owner's account, replacing one of the same name, with scopes write:repository and read:user. 403 with wrongPassword:true on a wrong password; 409 with gitOff:true when LosOS Repos is off on this box; 503 when it cannot be asked. HTTP-only; reached by the terminal client as a sealed call."
       },
       "POST /api/devices/backups": {
         "auth": true,
         "in": "{\"device\":\"...\"}",
         "out": "{\"cloud\": {\"user\",\"appPassword\",\"path\"}|null, \"git\": {\"user\",\"token\",\"path\"}|null, \"gitOff\"?: true, \"problems\"?: [\"...\"]}",
-        "note": "Both credentials a computer's backups need, for LosOS Desktop's `losos-backup sign-in box` (backend/src/losos.rs cmd_device_backups). The caller is a person: LosOS Login's device code sign-in as the client `losos-backups` (losos_access::BACKUPS_CLIENT_ID), whose token reaches this route and nothing else, or a person signed in in the browser. No password: LosOS Login asked for it, the second factor and consent. The person's own accounts (the owner's are notshared and the configuration repository's owner): a LosOS Cloud app password and a LosOS Git token named `LosOS on <device>`, each replacing one of that name, and a person new to LosOS Cloud is made there first. `git` is null with gitOff on a box without LosOS Git; an app that could not make one leaves its key null and says why in `problems`. 503 when neither could; 403 with locked:true for an account LosOS Login holds to its rules; 400 for a body of the wrong shape or a bad device name. Section signed-in. HTTP-only."
+        "note": "Both credentials a computer's backups need, for LosOS Desktop's `losos-backup sign-in box` (backend/src/losos.rs cmd_device_backups). The caller is a person: LosOS Login's device code sign-in as the client `losos-backups` (losos_access::BACKUPS_CLIENT_ID), whose token reaches this route and nothing else, or a person signed in in the browser. No password: LosOS Login asked for it, the second factor and consent. The person's own accounts (the owner's are notshared and the configuration repository's owner): a LosOS Cloud app password and a LosOS Repos token named `LosOS on <device>`, each replacing one of that name, and a person new to LosOS Cloud is made there first. `git` is null with gitOff on a box without LosOS Repos; an app that could not make one leaves its key null and says why in `problems`. 503 when neither could; 403 with locked:true for an account LosOS Login holds to its rules; 400 for a body of the wrong shape or a bad device name. Section signed-in. HTTP-only."
       },
       "POST /api/devices/directory": {
         "auth": true,
@@ -2230,11 +2230,11 @@
         "out": "{\"available\": false, \"reason\": \"off|notUp\"} | {\"available\": true, \"partial\": bool, \"hits\": [{\"path\", \"snippet\": [string]}]}",
         "note": "Text inside the owner's files in LosOS Cloud (backend/src/textsearch/, modules/search.nix). lososd relays to the socket-activated `losos-search cloud` on /run/losos-search/cloud.sock, which searches an SQLite FTS5 index the `losos-search-index` timer keeps current; every word must appear, each as a word prefix, accents ignored. `path` is from the owner's root without a leading slash; `snippet` alternates plain and matched runs, starting with a plain one. `partial` is true until the first pass over the files has finished. `off` is losos.search.enable = false; `notUp` is nothing listening on the socket. A bad `q` is 400, deliberately NOT 404, which the SPA latches. HTTP-only, following /api/apps/search."
       },
-      "GET /api/git/text": {
+      "GET /api/repos/text": {
         "auth": true,
         "in": "query string: q and limit as GET /api/cloud/text",
         "out": "{\"available\": false, \"reason\": \"noGit|notUp\"} | {\"available\": true, \"partial\": false, \"hits\": [{\"owner\", \"repo\", \"branch\", \"path\", \"line\", \"snippet\": [string]}]}",
-        "note": "Lines on the default branch of every LosOS Git repository that contain every word, ignoring case (`git grep -F -i` per repository, as the losos-git user, under `losos-search git` on /run/losos-search/git.sock). Wikis are left out, at most two lines per file, and the search answers with what it found after four seconds. `noGit` is a box without losos.git.enable, or with losos.search.enable off. Same 400 and HTTP-only rules as GET /api/cloud/text."
+        "note": "Lines on the default branch of every LosOS Repos repository that contain every word, ignoring case (`git grep -F -i` per repository, as the losos-repos user, under `losos-search git` on /run/losos-search/git.sock). Wikis are left out, at most two lines per file, and the search answers with what it found after four seconds. `noGit` is a box without losos.repos.enable, or with losos.search.enable off. Same 400 and HTTP-only rules as GET /api/cloud/text."
       },
       "GET /api/apps": {
         "auth": true,
@@ -2603,16 +2603,16 @@
         "out": "{\"available\": true, \"path\": \"/...\", \"query\": \"...\"|null, \"entries\": [{\"name\", \"path\", \"id\", \"folder\", \"size\"|null}], \"more\": bool} or {\"available\": false, \"reason\": \"signIn\"|\"notUp\", \"path\", \"query\", \"entries\": []}",
         "note": "One folder of the owner's LosOS Cloud, folders first then by name, at most 500 entries (`more` when there were more); with q, the files and folders whose name holds the text, at most 50. Asked over LosOS Cloud's socket (/run/losos-cloud/http.sock), which only root and nginx can open, naming the owner. 400 for a path or query that is not one, or a folder that is gone; 503 while LosOS Cloud is not answering."
       },
-      "GET /api/git/repos": {
+      "GET /api/repos/repos": {
         "auth": true,
         "in": "query string: q=<text> (optional) to keep those whose name or description holds it",
         "out": "{\"available\": true, \"repos\": [{\"owner\", \"name\", \"private\", \"description\"}]} or {\"available\": false, \"reason\": \"noGit\"|\"notUp\", \"repos\": []}",
-        "note": "The owner's repositories on LosOS Git, private ones included, at most 50, by name. Asked as the bot administrator the configuration repository uses. `noGit` on a box without LosOS Git."
+        "note": "The owner's repositories on LosOS Repos, private ones included, at most 50, by name. Asked as the bot administrator the configuration repository uses. `noGit` on a box without LosOS Repos."
       },
       "GET /api/site": {
         "auth": true,
         "out": "optionsResponse",
-        "note": "The settings of LosOS Cloud and LosOS Git only (backend/src/site.rs): GET /api/options cut down to losos.cloud.trashDays and losos.git.site.*, with `stray` empty. Section apps, so a company edge the owner lets manage the box reaches it too."
+        "note": "The settings of LosOS Cloud and LosOS Repos only (backend/src/site.rs): GET /api/options cut down to losos.cloud.trashDays and losos.repos.site.*, with `stray` empty. Section apps, so a company edge the owner lets manage the box reaches it too."
       },
       "POST /api/site": {
         "auth": true,
@@ -2624,7 +2624,7 @@
         "auth": true,
         "in": "{\"enabled\": bool}",
         "out": "{\"manage\": <GET /api/edge's manage>}",
-        "note": "The owner's switch that lets a company edge manage LosOS Cloud, LosOS Git and the apps (backend/src/edge.rs, management). On binds it to the edge the box uses now, which must be on the LAN and not official (409 with notManageable:true otherwise); off forgets it. lososd publishes /run/losos/edge-managed for the announce unit's heartbeat. The edge's calls arrive through the box's own tunnel at nginx's losos-manage.invalid server, with X-Losos-Via-Edge and the box's proxy token in X-Losos-Edge, and lososd lets them through only while that edge is the one in use; they reach the sections backend/sections.json lists under `edge` and GETs of signed-in routes, never an admin route. Admin. Audited."
+        "note": "The owner's switch that lets a company edge manage LosOS Cloud, LosOS Repos and the apps (backend/src/edge.rs, management). On binds it to the edge the box uses now, which must be on the LAN and not official (409 with notManageable:true otherwise); off forgets it. lososd publishes /run/losos/edge-managed for the announce unit's heartbeat. The edge's calls arrive through the box's own tunnel at nginx's losos-manage.invalid server, with X-Losos-Via-Edge and the box's proxy token in X-Losos-Edge, and lososd lets them through only while that edge is the one in use; they reach the sections backend/sections.json lists under `edge` and GETs of signed-in routes, never an admin route. Admin. Audited."
       },
       "POST /api/edge/cluster": {
         "auth": true,
@@ -2660,7 +2660,7 @@
       "POST /api/config/sync": {
         "auth": true,
         "out": "configResponse",
-        "note": "One sync with LosOS Git now, then the same document as the read. Audited: it can push, fast-forward /etc/nixos and queue a rebuild."
+        "note": "One sync with LosOS Repos now, then the same document as the read. Audited: it can push, fast-forward /etc/nixos and queue a rebuild."
       },
       "GET /api/tag": {
         "auth": true,
@@ -2702,7 +2702,7 @@
         "auth": true,
         "in": "?q=<query, at most 128 characters>",
         "out": "{\"hits\":[{\"path\",\"snippet\":[\"plain\",\"matched\",…],\"source\":\"cloud|git|mail|chat\"}]}",
-        "note": "The unified search: LosOS Cloud's text index, LosOS Git's default branches, the person's own mail (JMAP) and the rooms the tag's listener heard, each hit graded by the areas at the caller's clearance — a hit above it never comes back. At most 20 hits."
+        "note": "The unified search: LosOS Cloud's text index, LosOS Repos's default branches, the person's own mail (JMAP) and the rooms the tag's listener heard, each hit graded by the areas at the caller's clearance — a hit above it never comes back. At most 20 hits."
       },
       "POST /api/tag/ask": {
         "auth": true,

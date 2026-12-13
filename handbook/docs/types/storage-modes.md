@@ -18,7 +18,7 @@ anywhere else. The disk has two parts:
 
 ![The Storage pane: the box's disk and the room held back for later, with Use reserve.](../img/storage.png)
 
-- the **room in use** by LosOS Cloud, LosOS Git and the system;
+- the **room in use** by LosOS Cloud, LosOS Repos and the system;
 - the **reserve**, the slice the installer held back. The Storage pane can
   claim it at any time; see [disk growth](../manual/disk-growth).
 

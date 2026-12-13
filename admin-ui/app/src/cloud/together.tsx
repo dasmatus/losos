@@ -1,6 +1,6 @@
 /* LosOS Cloud's files, handed to the other apps from the right-click menu:
  * send them by mail or in chat, ask the box's AI about one, or make an
- * issue about it in LosOS Git's tracker.
+ * issue about it in LosOS Repos's tracker.
  *
  * Each item is there only while the app it leads to is live for the
  * person: Mail and Chat exist on the shared side alone (GET /api/me's

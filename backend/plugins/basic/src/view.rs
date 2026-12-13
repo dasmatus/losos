@@ -329,8 +329,8 @@ pub fn pins(v: &Value, m: &Messages) -> Vec<NavEntry> {
                     let (glyph, to) = match app.as_str() {
                         "files" => (icons::FOLDER_01, "/cloud/files".to_string()),
                         "photos" => (icons::IMAGE_02, "/cloud/photos".to_string()),
-                        "code" => (icons::GIT_BRANCH, "/git/".to_string()),
-                        "issues" => (icons::TASK_DONE_01, "/git/issues".to_string()),
+                        "code" => (icons::GIT_BRANCH, "/repos/".to_string()),
+                        "issues" => (icons::TASK_DONE_01, "/repos/issues".to_string()),
                         "settings" => (icons::SETTINGS_01, shell::href("/settings")),
                         _ => return None,
                     };
@@ -378,7 +378,7 @@ pub fn pins(v: &Value, m: &Messages) -> Vec<NavEntry> {
                         format!("repo:{owner}/{name}"),
                         name.clone(),
                         icons::GIT_BRANCH,
-                        format!("/git/{}/{}", enc(&owner), enc(&name)),
+                        format!("/repos/{}/{}", enc(&owner), enc(&name)),
                     )
                 }
                 kind @ ("issue" | "project") => {
@@ -392,7 +392,7 @@ pub fn pins(v: &Value, m: &Messages) -> Vec<NavEntry> {
                         format!("{kind}:{key}"),
                         key.clone(),
                         glyph,
-                        format!("/git/issues/{sub}{}", enc(&key)),
+                        format!("/repos/issues/{sub}{}", enc(&key)),
                     )
                 }
                 _ => return None,

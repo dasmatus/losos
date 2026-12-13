@@ -190,7 +190,7 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
  * serves at /manage/ from this same dist/
  * (edge/registrar/src/server/manage.rs), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
- * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Git
+ * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Repos
  * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. The hosted copy of Diagrams
  * (LOSOS_LAB_HOSTED=1, admin-ui/lab/engine/build.ts) adds
  * diagrams/index.html, the same screen on a page of its own; a box never

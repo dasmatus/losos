@@ -65,7 +65,7 @@ online. Dovtedy karta oznamuje, že sa model ešte sťahuje. Model zostáva na
 
 Model je vybraný pre najmenšie zariadenie, na ktorom LosOS beží: 4 GiB
 pamäte, dve jadrá procesora, žiadna grafická karta a popri tom bežia LosOS
-cloud a LosOS Git. Väčší model by sa tam nezmestil alebo by písal jednu
+cloud a LosOS Repos. Väčší model by sa tam nezmestil alebo by písal jednu
 aplikáciu takmer hodinu.
 
 Malý model robí viac chýb a na to je cyklus. Väčšinu toho, čo pokazí,

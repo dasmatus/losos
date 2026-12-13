@@ -12,9 +12,9 @@
 #   * the configuration repository — /etc/nixos is a git repository (the
 #     installer makes it one), lososd commits every change there, and with
 #     `losos.configRepo.enable` it keeps that repository in step with a private
-#     one on LosOS Git, owned by the owner's account
-#     (backend/src/config_repo.rs). The daemon needs to know where LosOS Git
-#     listens and where it left its admin token (modules/git.nix); that is
+#     one on LosOS Repos, owned by the owner's account
+#     (backend/src/config_repo.rs). The daemon needs to know where LosOS Repos
+#     listens and where it left its admin token (modules/repos.nix); that is
 #     the environment below.
 #
 # Nothing here is the installer's business: the ISO imports neither this
@@ -30,9 +30,9 @@
 let
   cfg = config.losos.configRepo;
   daemonOn = config.losos.backend.package != null;
-  # The repository needs LosOS Git; without it the daemon commits locally
+  # The repository needs LosOS Repos; without it the daemon commits locally
   # and the History pane says so.
-  publish = daemonOn && cfg.enable && config.losos.git.enable;
+  publish = daemonOn && cfg.enable && config.losos.repos.enable;
 
   doc = import ../nix/options-doc.nix { inherit lib options config; };
 in
@@ -58,9 +58,9 @@ in
         }
         // lib.optionalAttrs publish {
           LOSOS_CONFIG_REPO = "${cfg.owner}/${cfg.name}";
-          # modules/git.nix: its loopback listener and the token it writes.
-          LOSOS_GIT_URL = "http://127.0.0.1:3000";
-          LOSOS_GIT_TOKEN_FILE = "/var/lib/losos-git/admin-token";
+          # modules/repos.nix: its loopback listener and the token it writes.
+          LOSOS_REPOS_URL = "http://127.0.0.1:3000";
+          LOSOS_REPOS_TOKEN_FILE = "/var/lib/losos-repos/admin-token";
         };
       }
 

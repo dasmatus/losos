@@ -34,7 +34,7 @@ let
   stableRelease = !(lib.hasInfix "-" release) && lib.versionAtLeast release "1.0.0";
 in
 {
-  # LosOS Git took over from Forgejo; an older overrides.nix still names
+  # LosOS Repos took over from Forgejo; an older overrides.nix still names
   # the settings by the old prefix, and keeps evaluating: each old name is a
   # hidden alias of the new one. No warning, because nix/options-doc.nix
   # reads every option and would print it on every rebuild.
@@ -73,7 +73,22 @@ in
         lib.mkRemovedOptionModule ([ "losos" ] ++ path)
           "The edge tunnel is QUIC now and authenticates the edge by its pinned certificate; drop this setting.";
     in
-    map (path: alias ([ "forgejo" ] ++ path) ([ "git" ] ++ path)) [
+    map (path: alias ([ "forgejo" ] ++ path) ([ "repos" ] ++ path)) [
+      [ "enable" ]
+      [
+        "site"
+        "requireSignIn"
+      ]
+      [
+        "site"
+        "defaultPrivate"
+      ]
+      [
+        "site"
+        "pushCreate"
+      ]
+    ]
+    ++ map (path: alias ([ "git" ] ++ path) ([ "repos" ] ++ path)) [
       [ "enable" ]
       [
         "site"
@@ -1092,7 +1107,7 @@ in
       description = ''
         Give the box an address on Tor, a `.onion` name people open in Tor
         Browser. It reaches what the box's public name reaches through an
-        edge, LosOS Cloud, LosOS Git and LosOS Login, never the admin pages,
+        edge, LosOS Cloud, LosOS Repos and LosOS Login, never the admin pages,
         and needs no edge and no open port: the box connects out to Tor. The
         address appears on the Network page once Tor has made it, and stays
         the same across reboots.
@@ -1891,7 +1906,7 @@ in
         Let the search on the admin pages find text inside the owner's
         files: an index of the files in LosOS Cloud, brought up to date
         every two minutes, and a search of the default branch of every
-        repository in LosOS Git. The index is a copy of the files' text and
+        repository in LosOS Repos. The index is a copy of the files' text and
         never leaves the box; turning this off stops the updates, and a
         factory erase deletes it.
       '';
@@ -2010,7 +2025,7 @@ in
       default = false;
       description = ''
         LosOS Reviewer: the box's code model comments on pull requests in
-        LosOS Git. Experimental. Off until you turn it on, and a
+        LosOS Repos. Experimental. Off until you turn it on, and a
         repository still has to enable it in its own settings. Needs the
         master switch off (`ai.disable`).
       '';
@@ -2020,7 +2035,7 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Break down and summarise issues in LosOS Git with the box's own
+        Break down and summarise issues in LosOS Repos with the box's own
         model. Experimental. Needs the master switch off (`ai.disable`).
       '';
     };
@@ -2258,7 +2273,7 @@ in
         The memory this box lends, in MiB. The edge never gives the box a
         larger share of a model than this, and the lending server is
         stopped if it grows past it. The default leaves a 4 GiB box room
-        for LosOS Cloud and LosOS Git; raise it on a box with more.
+        for LosOS Cloud and LosOS Repos; raise it on a box with more.
       '';
     };
 
@@ -2328,14 +2343,14 @@ in
       '';
     };
 
-    # LosOS Git (modules/git.nix, backend/src/forge/): the box's own Git
+    # LosOS Repos (modules/repos.nix, backend/src/forge/): the box's own Git
     # server, a Rust service of lososd's crate. One mode: it runs on the
     # host, never in a cluster.
-    git.enable = lib.mkOption {
+    repos.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Run LosOS Git, the box's Git server: repositories for every account
+        Run LosOS Repos, the box's Git server: repositories for every account
         on LosOS Login, cloned and pushed over https, and the box's own
         configuration repository. Set to true by modules/defaults.nix.
       '';
@@ -2351,7 +2366,7 @@ in
       ];
       default = "container";
       visible = false;
-      description = "No longer used: LosOS Git has one mode.";
+      description = "No longer used: LosOS Repos has one mode.";
     };
     forgejo.federation.enable = lib.mkOption {
       type = lib.types.bool;
@@ -2374,21 +2389,21 @@ in
       type = lib.types.bool;
       default = false;
       visible = false;
-      description = "No longer used: LosOS Git shows an e-mail address only to its owner.";
+      description = "No longer used: LosOS Repos shows an e-mail address only to its owner.";
     };
 
-    # ── The box's configuration on LosOS Git ──────────────────────────────
+    # ── The box's configuration on LosOS Repos ──────────────────────────────
     # /etc/nixos is a git repository; every Apply commits there
     # (backend/src/config_repo.rs). With this on, lososd keeps it in step
-    # with a private repository on LosOS Git, owned by the owner's account, and takes a commit pushed there (after its
+    # with a private repository on LosOS Repos, owned by the owner's account, and takes a commit pushed there (after its
     # overrides.nix passes the gates every Apply does) and rebuilds from it.
     configRepo.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
       description = ''
         Publish this box's configuration (/etc/nixos) to a private repository
-        on LosOS Git, and pick up commits pushed to it. Needs
-        losos.git.enable. Off, every change is still committed on the
+        on LosOS Repos, and pick up commits pushed to it. Needs
+        losos.repos.enable. Off, every change is still committed on the
         box; it is just not published anywhere.
       '';
     };
@@ -2396,7 +2411,7 @@ in
       type = lib.types.str;
       default = "notshared";
       description = ''
-        The LosOS Git account the configuration repository belongs to. lososd
+        The LosOS Repos account the configuration repository belongs to. lososd
         creates it as a site administrator if it is missing. The owner
         reaches it by signing in with LosOS Login, and their computers with
         a token of their own.
@@ -2405,7 +2420,7 @@ in
     configRepo.name = lib.mkOption {
       type = lib.types.str;
       default = "losos-config";
-      description = "The name of the configuration repository on LosOS Git.";
+      description = "The name of the configuration repository on LosOS Repos.";
     };
     # ── autoprovision (backend/src/autoprovision.rs, backend/src/bin/losos-ctl.rs) ──
     # The mesh keeps its modified box configuration in one git mirror: the
@@ -2500,7 +2515,7 @@ in
         losos.configRepo.upstream.url, keeping its own settings, drive list,
         firmware mode and unlock mode. The box skips the step, and says so on
         the History pane, when files other than those two were changed in its
-        configuration, so a hand edit pushed to LosOS Git is never
+        configuration, so a hand edit pushed to LosOS Repos is never
         overwritten. Off, the box rebuilds only from the configuration it has.
       '';
     };
@@ -2555,25 +2570,25 @@ in
       '';
     };
 
-    # ── LosOS Git's box-wide settings ───────────────────────────────────────
+    # ── LosOS Repos's box-wide settings ───────────────────────────────────────
     # What an administrator would otherwise change in a Git host's site
     # administration, kept here so it goes through Apply, the history and
-    # LosOS Git like every other setting. The admin UI draws them on the Apps
-    # pane. LosOS Git takes them as flags on every start (modules/git.nix) and
+    # LosOS Repos like every other setting. The admin UI draws them on the Apps
+    # pane. LosOS Repos takes them as flags on every start (modules/repos.nix) and
     # has no page for them, so the two places cannot drift.
 
-    git.site.requireSignIn = lib.mkOption {
+    repos.site.requireSignIn = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Show nothing on LosOS Git to anyone who is not signed in, public
-        repositories included. Through an edge, LosOS Git is on the
+        Show nothing on LosOS Repos to anyone who is not signed in, public
+        repositories included. Through an edge, LosOS Repos is on the
         internet, so this is what keeps a public repository private to the
         accounts on the box.
       '';
     };
 
-    git.site.defaultPrivate = lib.mkOption {
+    repos.site.defaultPrivate = lib.mkOption {
       type = lib.types.enum [
         "last"
         "private"
@@ -2588,7 +2603,7 @@ in
       '';
     };
 
-    git.site.pushCreate = lib.mkOption {
+    repos.site.pushCreate = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
@@ -2768,7 +2783,7 @@ in
         those servers reach this one. With a .local server name that means
         the other boxes on this network, and only them: the federation
         addresses answer the LAN alone. With a name other servers can
-        reach, any Matrix server. LosOS Git uses it too: people of other
+        reach, any Matrix server. LosOS Repos uses it too: people of other
         boxes sign in to its repositories with their chat address, and a
         repository's room takes them in.
       '';
@@ -2946,7 +2961,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Mesh CI: the GitHub Actions workflows in LosOS Git's repositories
+        Mesh CI: the GitHub Actions workflows in LosOS Repos's repositories
         (.github/workflows/*.yml) run on pushes and pull requests, their
         jobs spread over the boxes of the mesh, and each job's result is a
         check on the commit. Like mail, it exists only while the box's
@@ -4782,7 +4797,7 @@ in
         Serve the page a company's admins look after their boxes from, at
         `/manage/` on the registrar: every box this edge routes, and for each
         box whose owner let this edge manage it (the switch on the box's Mesh
-        page), its LosOS Cloud, LosOS Git and app settings. The page signs in
+        page), its LosOS Cloud, LosOS Repos and app settings. The page signs in
         with a key the registrar makes on its first start, in
         /var/lib/losos-registrar/manage-key; a gateway's tty1 shows it with
         the page's address. Boxes refuse to be managed by an
@@ -5109,12 +5124,12 @@ in
         config.losos.identity.enable && config.losos.admin.enable && config.losos.admin.ui != null;
     in
     {
-      git = lib.mkOption {
+      repos = lib.mkOption {
         type = lib.types.bool;
         internal = true;
         readOnly = true;
-        default = identity && config.losos.git.enable;
-        description = "LosOS Git signs people in with LosOS Login.";
+        default = identity && config.losos.repos.enable;
+        description = "LosOS Repos signs people in with LosOS Login.";
       };
       cloud = lib.mkOption {
         type = lib.types.bool;
@@ -5349,7 +5364,7 @@ in
   };
 
   # ── Mesh CI, as it actually runs ────────────────────────────────────────
-  # On the shared side, like mail, and only beside LosOS Git, whose pushes
+  # On the shared side, like mail, and only beside LosOS Repos, whose pushes
   # and pull requests start the runs. modules/ci.nix, lososd's environment
   # and modules/containers.nix (the /ci page) read this one value. Read-only.
   options.lososInternal.ci.live = lib.mkOption {
@@ -5359,9 +5374,9 @@ in
     default =
       config.losos.ci.enable
       && config.lososInternal.sideLive
-      && config.losos.git.enable
+      && config.losos.repos.enable
       && config.losos.backend.package != null;
-    description = "Mesh CI runs: losos.ci.enable, the shared side (lososInternal.sideLive) and LosOS Git.";
+    description = "Mesh CI runs: losos.ci.enable, the shared side (lososInternal.sideLive) and LosOS Repos.";
   };
 
   # ── LosOS Mail, as it actually runs ─────────────────────────────────────

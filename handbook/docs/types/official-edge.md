@@ -15,7 +15,7 @@ that edge gateway's market pays out.
 
 | Feature                | How                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Remote access**      | `https://<your-name>.<edge domain>` reaches LosOS Cloud and LosOS Git through an encrypted tunnel the box opens outwards. The box never publishes the admin pages; they stay LAN-only, even through the tunnel. |
+| **Remote access**      | `https://<your-name>.<edge domain>` reaches LosOS Cloud and LosOS Repos through an encrypted tunnel the box opens outwards. The box never publishes the admin pages; they stay LAN-only, even through the tunnel. |
 | **The mesh**           | The box joins a Kubernetes cluster the edge runs. Its spare disk becomes part of a shared, replicated pool; its spare CPU runs other people's work inside the hours you allow, only while the box is idle. |
 | **The market**         | You get paid for the disk and CPU you share, and you can buy some from others. Buyers pay in USDC, Bitcoin or Monero, or by card through Stripe where the edge takes cards, and the edge keeps a 4 % fee. An edge can take coins only, without card payments, so no business account with a card processor is needed to run the market. The Market pane is under Mesh in the sidebar. |
 | **Find my box**        | The edge hosts the page that finds a box on your LAN from a browser.                                        |

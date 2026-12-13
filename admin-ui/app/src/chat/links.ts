@@ -46,7 +46,7 @@ export function withoutCall(path: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** `?join=<room ID>&via=<server>`, from a LosOS Git repository's page: the
+/** `?join=<room ID>&via=<server>`, from a LosOS Repos repository's page: the
  *  room to open, joined first, over the server that has it. */
 export function linkedRoom(search: string): { room: string; via: string[] } | null {
   const q = new URLSearchParams(search);
