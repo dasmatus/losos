@@ -17,13 +17,12 @@ name: Mobile release
 # path. No copy of the key lives in the tree; the owner keeps the only
 # backup.
 #
-# iOS cannot be signed yet: Apple issues its distribution certificate and
-# provisioning profile, which needs the paid Apple Developer account.
-# The iOS job builds the release shell unsigned (`ios build --no-sign`)
-# and attaches the .app zip marked as such — an artifact to diff and a
-# placeholder, not an installable app. When the account exists, this job
-# is the place the certificate secrets (a .p12 and a provisioning
-# profile) slot into.
+# iOS ships unsigned for AltStore and SideStore: the job builds the device
+# app with `ios build --no-sign`, wraps it as an .ipa, and AltStore signs
+# it on the phone with the owner's own Apple ID. App Store signing needs
+# Apple's distribution certificate and a paid Apple Developer account;
+# when that exists, this job is where a .p12 and a provisioning profile
+# slot in.
 #
 # A workflow_dispatch with dry_run builds and uploads the artifacts and
 # stops before any release interaction — the lane's own rehearsal, on
@@ -73,7 +72,7 @@ jobs:
           - platform: ios
             runner: macos-15
             timeout_minutes: 420
-            caption: unsigned release shell (pending an Apple Developer account)
+            caption: unsigned .ipa for AltStore
     steps:
       - uses: actions/checkout@v7
         with:
@@ -224,50 +223,56 @@ jobs:
 
             Install it like any APK — it is not on a store yet.
         run: ./.github/scripts/attach-release-asset.sh android "$APK" "$APK.sha256"
-      - name: stage the unsigned .app zip with its checksum
+      # AltStore and SideStore install an unsigned .ipa and sign it on the
+      # phone with the owner's own Apple ID, so the device build is
+      # wrapped as Payload/<name>.app in a zip named .ipa. handbook.yml
+      # lists every release's .ipa in the AltStore source at
+      # https://losos.dasmat.us/altstore.json (handbook/scripts/altstore-source.ts).
+      - name: stage the unsigned .ipa with its checksum
         if: matrix.platform == 'ios'
         id: stage-ios
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/stage"
-          zip_name="losos-ios-unsigned-${TAG}.zip"
-          app=$(find admin-ui/app/src-tauri/gen/apple/build -name '*.app' -print -quit)
-          [ -n "$app" ] || { echo "::error::no .app in admin-ui/app/src-tauri/gen/apple/build"; exit 1; }
-          app_dir=$(dirname "$app")
-          app_name=$(basename "$app")
-          # The zip is -y (no ../ prefixes) so the unpack lands the .app itself.
-          (cd "$app_dir" && zip -r -y "$GITHUB_WORKSPACE/stage/$zip_name" "$app_name")
-          cd "$GITHUB_WORKSPACE/stage"
-          sha256sum "$zip_name" | tee "$zip_name.sha256"
+          stage="$GITHUB_WORKSPACE/stage"
+          mkdir -p "$stage/ipa/Payload"
+          ipa_name="losos-ios-${TAG}.ipa"
+          # The device build (iphoneos), never the simulator's.
+          app=$(find admin-ui/app/src-tauri/gen/apple/build -path '*iphoneos*' -name '*.app' -prune -print -quit)
+          [ -n "$app" ] || app=$(find admin-ui/app/src-tauri/gen/apple/build -name '*.app' -not -path '*simulator*' -prune -print -quit)
+          [ -n "$app" ] || { echo "::error::no device .app in admin-ui/app/src-tauri/gen/apple/build"; exit 1; }
+          cp -R "$app" "$stage/ipa/Payload/"
+          (cd "$stage/ipa" && zip -qr -y "$stage/$ipa_name" Payload)
+          cd "$stage"
+          unzip -l "$ipa_name" | grep -q 'Payload/.*\.app/Info.plist' || { echo "::error::$ipa_name has no Payload/*.app/Info.plist"; exit 1; }
+          sha256sum "$ipa_name" | tee "$ipa_name.sha256"
           {
-            echo "zip=$zip_name"
-            echo "sha=$(cut -d' ' -f1 < "$zip_name.sha256")"
+            echo "ipa=$ipa_name"
+            echo "sha=$(cut -d' ' -f1 < "$ipa_name.sha256")"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         if: matrix.platform == 'ios'
         with:
           name: losos-ios-release-unsigned
           path: |
-            ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.zip }}
-            ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.zip }}.sha256
+            ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.ipa }}
+            ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.ipa }}.sha256
           if-no-files-found: error
           retention-days: 14
-      - name: attach the unsigned shell to the tag's draft release
+      - name: attach the .ipa to the tag's draft release
         if: matrix.platform == 'ios' && !inputs.dry_run
         env:
-          ZIP: ${{ steps.stage-ios.outputs.zip }}
-          ZIP_SHA: ${{ steps.stage-ios.outputs.sha }}
+          IPA: ${{ steps.stage-ios.outputs.ipa }}
+          IPA_SHA: ${{ steps.stage-ios.outputs.sha }}
           TAG: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_BODY: |
-            ### LosOS for iOS (unsigned)
+            ### LosOS for iPhone and iPad
 
-            **[${ZIP}](../releases/download/${TAG}/${ZIP})** — `sha256 ${ZIP_SHA}`
+            **[${IPA}](../releases/download/${TAG}/${IPA})** — `sha256 ${IPA_SHA}`
 
-            Not installable yet: iOS needs Apple's own signing material,
-            which needs a paid Apple Developer account (the eas.json TODO).
-            This is the release shell, built and attached as the
-            placeholder.
-        run: ./.github/scripts/attach-release-asset.sh ios "$ZIP" "$ZIP.sha256"
+            Install it with AltStore or SideStore: add the source
+            `https://losos.dasmat.us/altstore.json`, or open the .ipa in
+            either app. It signs the app on your phone with your own Apple ID.
+        run: ./.github/scripts/attach-release-asset.sh ios "$IPA" "$IPA.sha256"
