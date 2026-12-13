@@ -44,6 +44,21 @@ const SIDEBAR_WIDTH_ICON = "3.25rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 const STORAGE_KEY = "losos-sidebar";
 const MOBILE_QUERY = "(max-width: 767px)";
+/* Foldables keep the side panel. A foldable held like a book reports two
+ * viewport segments side by side (the Viewport Segments API): the panel
+ * takes the left one and the page the right (index.css). Unfolded flat, its
+ * inner screen is one near-square segment about 700 px wide, which is a
+ * tablet, not a phone. A browser without the API matches neither query
+ * about segments, so a phone stays a phone. */
+const TWO_SEGMENTS_QUERY = "(horizontal-viewport-segments: 2)";
+const OPEN_FOLD_QUERY = "(min-width: 600px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4)";
+const LAYOUT_QUERIES = [MOBILE_QUERY, TWO_SEGMENTS_QUERY, OPEN_FOLD_QUERY] as const;
+
+/** The phone layout (bottom bar, panel as a sheet): a narrow window that is
+ *  neither spread over a fold nor an unfolded foldable's inner screen. */
+export function phoneLayout(matches: (query: string) => boolean): boolean {
+  return matches(MOBILE_QUERY) && !matches(TWO_SEGMENTS_QUERY) && !matches(OPEN_FOLD_QUERY);
+}
 
 type SidebarState = "expanded" | "collapsed";
 
@@ -77,11 +92,13 @@ function readStored(fallback: boolean): boolean {
 function useIsMobile(): boolean {
   return React.useSyncExternalStore(
     (listener) => {
-      const query = window.matchMedia(MOBILE_QUERY);
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
+      const queries = LAYOUT_QUERIES.map((query) => window.matchMedia(query));
+      for (const query of queries) query.addEventListener("change", listener);
+      return () => {
+        for (const query of queries) query.removeEventListener("change", listener);
+      };
     },
-    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => phoneLayout((query) => window.matchMedia(query).matches),
     () => false,
   );
 }
