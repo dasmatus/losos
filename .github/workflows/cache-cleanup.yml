@@ -5,7 +5,12 @@ name: cache-cleanup
 # - nix-cache holds per-store-path Nix binary cache artifacts (one OCI
 #   tag/version per store hash). "Last 5 versions" would delete almost all
 #   cached paths and force rebuilds; keep a large recent window instead.
-# - demo-containerdisk is a release image (one version per release tag).
+# - installer-iso, demo-qcow2 and demo-containerdisk are release images,
+#   one version per release tag. The last three stay, so a box or a demo can
+#   go back two releases; older ones are deleted.
+# - images holds the operator tools per channel (<channel>-x86_64). Each
+#   push moves the tag and leaves the old version untagged; the three
+#   newest untagged versions stay, older untagged ones are deleted.
 
 on:
   workflow_dispatch:
@@ -17,7 +22,7 @@ permissions:
   packages: write
 
 jobs:
-  cleanup:
+  cache:
     runs-on: ubuntu-latest
     steps:
       - name: prune nix build cache container versions
@@ -31,11 +36,26 @@ jobs:
           # understand the per-store-path layout.
           min-versions-to-keep: 2000
 
-      - name: prune demo containerdisk versions
+      - name: keep the last three untagged operator images
         uses: actions/delete-package-versions@v5
         with:
-          package-name: ${{ github.event.repository.name }}-demo-containerdisk
+          package-name: ${{ github.event.repository.name }}/images
           package-type: container
-          min-versions-to-keep: 5
+          min-versions-to-keep: 3
+          delete-only-untagged-versions: true
+
+  releases:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [installer-iso, demo-qcow2, demo-containerdisk]
+    steps:
+      - name: keep the last three ${{ matrix.image }} releases
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ github.event.repository.name }}-${{ matrix.image }}
+          package-type: container
+          min-versions-to-keep: 3
           # Preserve the moving stable tag's version.
           ignore-versions: '^stable$'
