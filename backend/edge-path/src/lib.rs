@@ -27,7 +27,7 @@ pub const DEFAULT_TUNNEL_PORT: u16 = 2333;
 pub enum Source {
     /// Found by DNS-SD on the local network.
     Lan,
-    /// `losos.proxy.registrarUrl`.
+    /// An opt-in `losos.proxy.registrarUrl`. Never a baked-in default host.
     Configured,
 }
 
@@ -83,6 +83,16 @@ pub struct Edge {
         skip_serializing_if = "Option::is_none"
     )]
     pub official_cluster: Option<String>,
+    /// How long `GET /health` took, in milliseconds, on the scan that
+    /// listed this edge. The Mesh pane draws a signal from it. Absent on
+    /// a constructed edge that was never probed.
+    #[serde(default, rename = "latencyMs", skip_serializing_if = "Option::is_none")]
+    pub latency_ms: Option<u32>,
+    /// What `/health` named as its version, when the body was JSON with
+    /// that field. Absent when the edge said only `ok`, which is the
+    /// registrar's usual answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 /// The tier of a connection (handbook/docs/in-depth/edge-federation.md,
@@ -208,8 +218,9 @@ pub struct ClusterView {
 
 /// The edge this box uses, out of everything the scan found: the path
 /// (handbook/docs/in-depth/edge-federation.md, "The box"). A LAN edge first,
-/// the configured official one when the LAN has none, and `None` when neither
-/// answered, which is what switches every edge-dependent feature off.
+/// an opt-in configured URL when the LAN has none, and `None` when neither
+/// answered, which is what switches every edge-dependent feature off. There
+/// is no baked-in host: with no advert and no override, the path is none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EdgePath {
     pub name: String,
@@ -414,22 +425,29 @@ pub fn clusters(edges: &[Edge]) -> Vec<ClusterView> {
 /// cluster, is never chosen ([`Bans`]). A box on one moves by itself under
 /// the rules above, a held box included: a ban outranks the hold. Nor is
 /// an edge this box disabled for tampering ([`Edge::disabled`]).
+///
+/// The answer does not depend on the order of `edges`; edges that share a
+/// url are told apart by their other fields.
 #[must_use]
 pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
     let no_bans = Bans::default();
     let bans = rule.bans.unwrap_or(&no_bans);
-    let open: Vec<&Edge> = edges
+    let mut open: Vec<&Edge> = edges
         .iter()
         .filter(|e| e.tunnel.is_some() && !e.disabled())
         .filter(|e| !bans.banned(&e.url, e.official_cluster.as_deref()))
         .collect();
+    // Canonical order, so no pick below depends on the order edges arrived in.
+    open.sort_by_cached_key(|e| (e.url.clone(), format!("{e:?}")));
     let current_banned = rule.current.filter(|cur| {
-        edges
-            .iter()
-            .find(|e| e.url == *cur)
-            .map_or(bans.banned(cur, None), |e| {
-                bans.banned(&e.url, e.official_cluster.as_deref())
-            })
+        let mut matching = edges.iter().filter(|e| e.url == *cur);
+        match matching.next() {
+            None => bans.banned(cur, None),
+            Some(first) => {
+                bans.banned(&first.url, first.official_cluster.as_deref())
+                    || matching.any(|e| bans.banned(&e.url, e.official_cluster.as_deref()))
+            }
+        }
     });
     let mut left_banned = current_banned.map(str::to_string);
     let current = rule.current.filter(|_| current_banned.is_none());
@@ -698,6 +716,8 @@ pub fn candidates(adverts: &[Advert]) -> Vec<Edge> {
             cluster: None,
             member: None,
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         });
     }
     out
@@ -711,16 +731,24 @@ pub fn plain_endpoint(s: &str) -> bool {
     let Some((host, port)) = s.rsplit_once(':') else {
         return false;
     };
-    let host = host
-        .strip_prefix('[')
-        .and_then(|h| h.strip_suffix(']'))
-        .unwrap_or(host);
-    !host.is_empty()
-        && host.len() <= 253
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b":.-_".contains(&b))
-        && port.parse::<u16>().is_ok_and(|p| p != 0)
+    if port.is_empty()
+        || !port.bytes().all(|b| b.is_ascii_digit())
+        || !port.parse::<u16>().is_ok_and(|p| p != 0)
+    {
+        return false;
+    }
+    if let Some(rest) = host.strip_prefix('[') {
+        let Some(inner) = rest.strip_suffix(']') else {
+            return false;
+        };
+        !inner.is_empty() && inner.len() <= 253 && inner.parse::<Ipv6Addr>().is_ok()
+    } else {
+        !host.is_empty()
+            && host.len() <= 253
+            && host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
+    }
 }
 
 /// The host of a URL with its port removed and an IPv6 literal kept in its
@@ -805,6 +833,8 @@ pub fn assemble_with(
                 cluster: None,
                 member: None,
                 official_cluster: None,
+                latency_ms: None,
+                version: None,
             });
         }
     }
@@ -844,6 +874,8 @@ pub fn assemble_with(
             cluster: None,
             member: None,
             official_cluster: Some(peer.cluster),
+            latency_ms: None,
+            version: None,
         });
     }
     // Every edge that answered is checked as a gateway ([`Vetter::vet`]).

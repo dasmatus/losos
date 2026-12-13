@@ -47,6 +47,12 @@
       "why": "LosOS Sheets' formula grammar, compiled natively into lososd and to wasm for the CSR page; its own workspace so the wasm build stays small."
     },
     {
+      "path": "backend/tear",
+      "fmt": true,
+      "test": true,
+      "why": "tear property suites for losos-edge-path and losos-sheets-core; a test-only crate with its own lock so the production crates and Nix vendoring stay untouched. Known-bug properties are #[ignore]d."
+    },
+    {
       "path": "backend/plugins",
       "fmt": true,
       "fmtAll": true,

@@ -78,6 +78,7 @@ pub enum PaneId {
     Apps,
     Network,
     Security,
+    Ai,
     Advanced,
     History,
     Backup,
@@ -88,13 +89,14 @@ pub enum PaneId {
 }
 
 impl PaneId {
-    pub const BOX: [PaneId; 11] = [
+    pub const BOX: [PaneId; 12] = [
         PaneId::Overview,
         PaneId::Storage,
         PaneId::Mesh,
         PaneId::Apps,
         PaneId::Network,
         PaneId::Security,
+        PaneId::Ai,
         PaneId::Advanced,
         PaneId::History,
         PaneId::Backup,
@@ -111,6 +113,7 @@ impl PaneId {
             PaneId::Apps => "apps",
             PaneId::Network => "network",
             PaneId::Security => "security",
+            PaneId::Ai => "ai",
             PaneId::Advanced => "advanced",
             PaneId::History => "history",
             PaneId::Backup => "backup",
@@ -130,6 +133,7 @@ impl PaneId {
             PaneId::Backup => "backup",
             PaneId::Mesh
             | PaneId::Security
+            | PaneId::Ai
             | PaneId::Advanced
             | PaneId::History
             | PaneId::About
@@ -197,6 +201,7 @@ impl PaneId {
             ],
             PaneId::Storage => &["/api/storage", "/api/storage/disks"],
             PaneId::Mesh => &["/api/edge"],
+            PaneId::Network => &["/api/edge"],
             PaneId::Apps => &["/api/apps"],
             PaneId::History => &["/api/config"],
             PaneId::Backup => &["/api/backup"],
@@ -306,6 +311,7 @@ pub fn build(pane: PaneId, ctx: &Ctx<'_>, cols: usize) -> PaneModel {
         PaneId::Apps => apps(ctx),
         PaneId::Network => network(ctx),
         PaneId::Security => security(ctx),
+        PaneId::Ai => ai(ctx),
         PaneId::Advanced => advanced(ctx),
         PaneId::History => history(ctx),
         PaneId::Backup => backup(ctx),
@@ -769,6 +775,187 @@ fn add_disk_section(ctx: &Ctx<'_>) -> Section {
     Section::new("add-disk").title(title).rows(rows)
 }
 
+fn spinner(now: f64) -> &'static str {
+    const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    FRAMES[((now * 8.0).floor() as i64).rem_euclid(FRAMES.len() as i64) as usize]
+}
+
+fn discovery_of(e: &Value) -> &str {
+    if e["edgeless"] == Value::Bool(true) {
+        return "none";
+    }
+    match e["discovery"]["state"].as_str() {
+        Some(state) => state,
+        None if e["reachable"] == Value::Bool(true) => "found",
+        None if e["checkedAt"].is_null() => "searching",
+        _ => "none",
+    }
+}
+
+fn last_looked_at(e: &Value) -> Option<f64> {
+    e["discovery"]["lastLookedAt"]
+        .as_f64()
+        .or_else(|| e["checkedAt"].as_f64())
+}
+
+fn signal_bars(ms: Option<u64>) -> &'static str {
+    match ms {
+        Some(n) if n < 20 => "▂▄▆█",
+        Some(n) if n < 50 => "▂▄▆ ",
+        Some(n) if n < 150 => "▂▄  ",
+        Some(_) => "▂   ",
+        None => "    ",
+    }
+}
+
+fn gateway_row(found: &Value, in_use: bool, preferred: bool) -> Row {
+    let official = found["official"] == Value::Bool(true);
+    let url = found["url"].as_str().unwrap_or("-").to_string();
+    let name = found["member"]
+        .as_str()
+        .or_else(|| found["name"].as_str())
+        .unwrap_or(&url);
+    let mark = if in_use || official { "✓" } else { "!" };
+    let latency = found["latencyMs"].as_u64();
+    let version = found["version"].as_str().unwrap_or("");
+    let via = t(if found["source"] == "configured" {
+        "panes.mesh.edge.viaInternet"
+    } else {
+        "panes.mesh.edge.viaLan"
+    });
+    let body = [
+        format!("{} {url}", t("panes.mesh.edge.address")),
+        if version.is_empty() {
+            format!(
+                "{} {}",
+                t("panes.mesh.edge.version"),
+                t("panes.mesh.edge.versionUnknown")
+            )
+        } else {
+            format!("{} {version}", t("panes.mesh.edge.version"))
+        },
+        match latency {
+            Some(ms) => tr!("panes.mesh.edge.latencyMs", ms = ms),
+            None => format!(
+                "{} {}",
+                t("panes.mesh.edge.latency"),
+                t("panes.mesh.edge.versionUnknown")
+            ),
+        },
+    ];
+    let action = if preferred {
+        t("panes.mesh.edge.forget")
+    } else {
+        t("panes.mesh.edge.connect")
+    };
+    let url_for_job = url.clone();
+    Row::new(format!("edge-{url}"), format!("{mark} {name}"))
+        .detail(format!("{via} · {url}"))
+        .value(if in_use {
+            t("panes.mesh.edge.connected")
+        } else {
+            format!("{} {via}", signal_bars(latency))
+        })
+        .tone(if in_use { Tone::Ok } else { Tone::Ink })
+        .control(Control::Run {
+            label: t("panes.mesh.edge.info"),
+            disabled: false,
+            confirm: Some(Confirm::Ready(ConfirmSpec {
+                title: name.to_string(),
+                body: body.into_iter().collect(),
+                confirm: action,
+                cancel: t("tui.cancel"),
+            })),
+            job: Some(Job::SetEdgePath {
+                url: if preferred { None } else { Some(url_for_job) },
+            }),
+        })
+}
+
+/// What the box last found when it looked for an edge gateway: the Mesh
+/// pane's first group, as a Wi-Fi-style list.
+fn edge_status_section(edge: &Resource, now: f64) -> Section {
+    let looking = match edge {
+        Resource::Loading => true,
+        Resource::Ok(e) => discovery_of(e) == "searching",
+        _ => false,
+    };
+    let title = if looking {
+        format!("{} {}", spinner(now), t("panes.mesh.edge.listTitle"))
+    } else {
+        t("panes.mesh.edge.listTitle")
+    };
+    let section = Section::new("edge").title(title);
+    match edge {
+        Resource::Error { message, .. } => {
+            section.row(Row::new("edge-none", t("panes.mesh.edge.unknown")).detail(message.clone()))
+        }
+        Resource::Loading => section.row(
+            Row::new("edge-searching", t("panes.mesh.edge.looking"))
+                .detail(t("panes.mesh.edge.searchingDetail"))
+                .value(spinner(now))
+                .tone(Tone::Accent),
+        ),
+        Resource::Ok(e) if e["edgeless"] == Value::Bool(true) => section.row(
+            Row::new("edge-edgeless", t("panes.mesh.edge.edgeless"))
+                .detail(t("panes.mesh.edge.edgelessDetail"))
+                .value(t("panes.mesh.edge.edgelessValue")),
+        ),
+        Resource::Ok(e) if discovery_of(e) == "found" || e["reachable"] == Value::Bool(true) => {
+            let connected = e["path"]["url"].as_str();
+            let preferred = e["preferredUrl"].as_str();
+            let list = e["edges"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            let mut rows: Vec<Row> = Vec::new();
+            if let Some(url) = connected {
+                if let Some(found) = list.iter().find(|g| g["url"].as_str() == Some(url)) {
+                    rows.push(gateway_row(found, true, preferred == Some(url)));
+                }
+            }
+            rows.push(Row::new("edge-available", t("panes.mesh.edge.available")).tone(Tone::Muted));
+            let others: Vec<&Value> = list
+                .iter()
+                .filter(|g| connected.is_none_or(|u| g["url"].as_str() != Some(u)))
+                .collect();
+            if others.is_empty() {
+                rows.push(Row::new("edge-empty", t("panes.mesh.edge.emptyAvailable")));
+            } else {
+                for found in others {
+                    let url = found["url"].as_str();
+                    rows.push(gateway_row(
+                        found,
+                        false,
+                        preferred.is_some() && preferred == url,
+                    ));
+                }
+            }
+            section.rows(rows)
+        }
+        Resource::Ok(e) => {
+            let looked = last_looked_at(e);
+            let last =
+                looked.map(|secs| tr!("panes.mesh.edge.lastLooked", time = format_unix(secs)));
+            let why = if e["lanSearched"] == Value::Bool(true) {
+                match str_of(&e["configuredUrl"]) {
+                    None => t("panes.mesh.edge.noneDetail"),
+                    Some(url) => tr!("panes.mesh.edge.noneTried", url = url),
+                }
+            } else {
+                t("panes.mesh.edge.lanUnsearched")
+            };
+            let detail = match last {
+                Some(at) => format!("{at}. {why}"),
+                None => t("panes.mesh.edge.searchingDetail"),
+            };
+            section.row(
+                Row::new("edge-searching", t("panes.mesh.edge.looking"))
+                    .detail(detail)
+                    .value(spinner(now))
+                    .tone(Tone::Accent),
+            )
+        }
+    }
+}
+
 // ── Mesh ─────────────────────────────────────────────────────────────────
 
 fn mesh(ctx: &Ctx<'_>) -> PaneModel {
@@ -777,82 +964,23 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
     let mut sections = Vec::new();
     let reachable = edge.data().map(|e| e["reachable"] == Value::Bool(true));
 
-    if let (Some(true), Some(e)) = (reachable, edge.data()) {
-        let rows = e["edges"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|found| {
-                let official = found["official"] == Value::Bool(true);
-                let url = found["url"].as_str().unwrap_or("-");
-                Row::new(
-                    format!("edge-{url}"),
-                    format!(
-                        "{} {}",
-                        tr!(
-                            "panes.mesh.edge.found",
-                            name = found["name"].as_str().unwrap_or(url)
-                        ),
-                        if official { "✓" } else { "!" }
-                    ),
-                )
-                .detail(format!(
-                    "{url}\n{}",
-                    t(if official {
-                        "panes.mesh.edge.officialTip"
-                    } else {
-                        "panes.mesh.edge.companyTip"
-                    })
-                ))
-                .value(t(if found["source"] == "configured" {
-                    "panes.mesh.edge.viaInternet"
-                } else {
-                    "panes.mesh.edge.viaLan"
-                }))
-                .tone(Tone::Ok)
-            })
-            .collect();
-        sections.push(
-            Section::new("edge")
-                .title(t("panes.mesh.edge.title"))
-                .rows(rows)
-                .caption(t(if e["official"] == Value::Bool(true) {
-                    "panes.mesh.edge.caption"
-                } else {
-                    "panes.mesh.edge.captionCompany"
-                })),
-        );
-    } else {
-        let mut row = Row::new("edge-none", t("panes.mesh.edge.looking"));
-        match edge {
-            Resource::Error { message, .. } => {
-                row.title = t("panes.mesh.edge.unknown");
-                row = row.detail(message.clone());
-            }
-            Resource::Ok(e) => {
-                row.title = t("panes.mesh.edge.none");
-                let detail = if e["lanSearched"] == Value::Bool(true) {
-                    match str_of(&e["configuredUrl"]) {
-                        None => t("panes.mesh.edge.noneDetail"),
-                        Some(url) => tr!("panes.mesh.edge.noneTried", url = url),
-                    }
-                } else {
-                    t("panes.mesh.edge.lanUnsearched")
-                };
-                row = row
-                    .detail(detail)
-                    .value(t("panes.mesh.edge.sharingOff"))
-                    .tone(Tone::Crit);
-            }
-            Resource::Loading => {}
-        }
-        sections.push(
-            Section::new("edge")
-                .title(t("panes.mesh.edge.title"))
-                .row(row)
-                .caption(t("panes.mesh.edge.caption")),
-        );
-    }
+    let edgeless = edge
+        .data()
+        .is_some_and(|e| e["edgeless"] == Value::Bool(true));
+    sections.push(
+        edge_status_section(edge, ctx.now).caption(t(if edgeless {
+            "panes.mesh.edge.edgelessCaption"
+        } else if edge
+            .data()
+            .is_some_and(|e| e["official"] == Value::Bool(true))
+        {
+            "panes.mesh.edge.caption"
+        } else if reachable == Some(true) {
+            "panes.mesh.edge.captionCompany"
+        } else {
+            "panes.mesh.edge.caption"
+        })),
+    );
 
     if let Some(waiting) = form_loading(ctx.form) {
         sections.extend(waiting);
@@ -869,7 +997,11 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
         key: SettingKey::ClusterEnable,
     });
     if join_refused {
-        join = join.detail(t("panes.mesh.edge.needed"));
+        join = join.detail(t(if edgeless {
+            "panes.mesh.edge.edgelessNeeded"
+        } else {
+            "panes.mesh.edge.needed"
+        }));
     }
     sections.push(
         Section::new("join")
@@ -1228,12 +1360,23 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
             .caption(t("panes.network.nameCaption")),
         Section::new("reach")
             .title(t("panes.network.reaching"))
-            .rows(vec![Row::new("outside", t("panes.network.outside"))
-                .control(Control::Toggle {
-                    on: draft.proxy_enable,
-                    disabled: false,
-                    key: SettingKey::ProxyEnable,
-                })])
+            .rows(vec![{
+                let edgeless = ctx
+                    .res
+                    .get("/api/edge")
+                    .data()
+                    .is_some_and(|e| e["edgeless"] == Value::Bool(true));
+                let mut row =
+                    Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
+                        on: draft.proxy_enable,
+                        disabled: edgeless && !draft.proxy_enable,
+                        key: SettingKey::ProxyEnable,
+                    });
+                if edgeless && !draft.proxy_enable {
+                    row = row.detail(t("panes.network.edgeless"));
+                }
+                row
+            }])
             .caption(t("panes.network.reachCaption")),
     ])
 }
@@ -1268,6 +1411,95 @@ fn security(ctx: &Ctx<'_>) -> PaneModel {
         section = section.notice(Tone::Warn, Some(t("ui.noTpm.title")), t("ui.noTpm.body"));
     }
     base.with(vec![section])
+}
+
+// ── AI: master switch and each feature's own toggle ──────────────────────
+
+fn ai(ctx: &Ctx<'_>) -> PaneModel {
+    let base = settings_base(PaneId::Ai);
+    if let Some(waiting) = form_loading(ctx.form) {
+        return base.with(waiting);
+    }
+    let master = ctx.form.extra_on("ai.disable");
+    let switch = |name: &str, title: &str, detail: &str, gated: bool| {
+        Row::new(name, t(title))
+            .detail(if gated {
+                t("settings.ai.needsMaster")
+            } else {
+                t(detail)
+            })
+            .control(Control::ExtraToggle {
+                name: name.to_string(),
+                on: ctx.form.extra_on(name),
+                disabled: gated,
+            })
+    };
+    base.with(vec![
+        Section::new("master")
+            .title(t("settings.ai.master.group"))
+            .rows(vec![switch(
+                "ai.disable",
+                "settings.ai.master.title",
+                "settings.ai.master.detail",
+                false,
+            )])
+            .caption(t("settings.ai.master.caption")),
+        Section::new("office")
+            .title(t("settings.ai.office.group"))
+            .rows(vec![switch(
+                "ai.office.enable",
+                "settings.ai.office.title",
+                "settings.ai.office.detail",
+                master,
+            )]),
+        Section::new("experimental")
+            .title(t("settings.ai.experimental.group"))
+            .rows(vec![
+                switch(
+                    "assistant.enable",
+                    "settings.ai.assistant.title",
+                    "settings.ai.assistant.detail",
+                    master,
+                ),
+                switch(
+                    "builder.enable",
+                    "settings.ai.builder.title",
+                    "settings.ai.builder.detail",
+                    master,
+                ),
+                switch(
+                    "tag.enable",
+                    "settings.ai.tag.title",
+                    "settings.ai.tag.detail",
+                    master,
+                ),
+                switch(
+                    "ai.review.enable",
+                    "settings.ai.review.title",
+                    "settings.ai.review.detail",
+                    master,
+                ),
+                switch(
+                    "ai.issues.enable",
+                    "settings.ai.issues.title",
+                    "settings.ai.issues.detail",
+                    master,
+                ),
+                switch(
+                    "calls.agent.enable",
+                    "settings.ai.callsAgent.title",
+                    "settings.ai.callsAgent.detail",
+                    master,
+                ),
+                switch(
+                    "cloud.photos.faces",
+                    "settings.ai.faces.title",
+                    "settings.ai.faces.detail",
+                    master,
+                ),
+            ])
+            .caption(t("settings.ai.experimental.caption")),
+    ])
 }
 
 // ── Advanced: every option, read only ────────────────────────────────────

@@ -23,6 +23,8 @@
     "url": "${LOSOS_ASSISTANT_URL:-}",
     "model": "${LOSOS_ASSISTANT_MODEL:-gemma3:4b}",
     "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}",
-    "state": "${LOSOS_STATE_DIR:-/var/lib/losos}/anchor"
+    "state": "${LOSOS_STATE_DIR:-/var/lib/losos}/anchor",
+    "disable": "${LOSOS_AI_DISABLE:-}",
+    "assistant": "${LOSOS_AI_ASSISTANT:-}"
   }
 }

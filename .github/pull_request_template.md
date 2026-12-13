@@ -1,3 +1,5 @@
+Closes #
+
 <!--
 Keep every heading. Write for someone who has not read the diff: the
 description alone should say what changed and how it was checked. Delete

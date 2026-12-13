@@ -10,7 +10,9 @@ mod common;
 
 use std::sync::Arc;
 
-use common::fixtures::{box_route, edge_route, Fixture};
+use common::fixtures::{
+    box_route, box_route_edgeless, box_route_found_lan, box_route_searching, edge_route, Fixture,
+};
 use losos::computer::Computer;
 use losos::i18n::{self, has_key, t, tv, with_locale, Arg, Locale};
 use losos::keychain::MemoryKeychain;
@@ -147,7 +149,8 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::Apps => &["jellyfin", "vaultwarden", "Search for apps"],
         PaneId::Network => &["mattbox.local", "Reachable from outside your home"],
         PaneId::Security => &["Stricter memory handling", "Ignore USB devices"],
-        PaneId::Advanced => &["losos.hostName", "losos.tpm.enable", "Set by the installer"],
+        PaneId::Ai => &["Turn off all AI", "Experimental", "Ask AI in LosOS Office"],
+        PaneId::Advanced => &["losos.hostName", "losos.ai.disable", "Set here"],
         PaneId::History => &["matus/losos-config", "4f2a9c1"],
         PaneId::Backup => &["matus-losos", "Back up now"],
         PaneId::About => &["mattbox", "Handbook", "23:00-07:00"],
@@ -155,6 +158,133 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::EdgeOverview => &["Holds a LosOS certificate", "Relay routes", "Reconcile"],
         PaneId::EdgeSecrets => &["stripe-secret-key", "usdc-releaser-key", "Not set"],
     }
+}
+
+fn open_route(route: fn(&str, &str, &Value) -> (u16, Value), pane: PaneId) -> Open {
+    let fixture = Arc::new(Fixture::new(route));
+    let mut app = App::new(host(HostKind::Box), fixture.clone()).with_computer(computer());
+    app.boot();
+    app.now = Some(1_791_960_021.0);
+    app.open_at(pane);
+    app.settle();
+    frame(&mut app);
+    Open { app, fixture }
+}
+
+#[test]
+fn the_mesh_pane_animates_searching_for_edge_gateways() {
+    i18n::set_locale(Locale::En);
+    let mut o = open_route(box_route_searching, PaneId::Mesh);
+    let text = frame(&mut o.app);
+    assert!(
+        text.contains("Searching for edge gateways"),
+        "searching copy:\n{text}"
+    );
+    assert!(
+        text.contains("mDNS"),
+        "searching says how it looks:\n{text}"
+    );
+    assert!(
+        !text.contains("dasmat") && !text.contains("register."),
+        "searching must not name a host:\n{text}"
+    );
+    assert!(
+        text.contains('⠋')
+            || text.contains('⠙')
+            || text.contains('⠹')
+            || text.contains('⠸')
+            || text.contains('⠼')
+            || text.contains('⠴')
+            || text.contains('⠦')
+            || text.contains('⠧')
+            || text.contains('⠇')
+            || text.contains('⠏'),
+        "searching shows a spinner:\n{text}"
+    );
+    clean(&text, "mesh-searching");
+}
+
+#[test]
+fn the_mesh_pane_names_the_found_edge_gateway() {
+    i18n::set_locale(Locale::En);
+    let mut o = open_route(box_route_found_lan, PaneId::Mesh);
+    let text = frame(&mut o.app);
+    assert!(text.contains("office-edge"), "found copy:\n{text}");
+    assert!(
+        text.contains("Available on this network"),
+        "the list names the section:\n{text}"
+    );
+    assert!(
+        text.contains("garage"),
+        "a second gateway is listed:\n{text}"
+    );
+    assert!(text.contains("✓ office-edge"), "{text}");
+    assert!(text.contains("http://edge.local:8443"), "{text}");
+    assert!(
+        !text.contains("dasmat") && !text.contains("register."),
+        "a LAN find must not fall back to a host:\n{text}"
+    );
+    clean(&text, "mesh-found");
+}
+
+#[test]
+fn searching_and_found_read_in_slovak_and_german() {
+    with_locale(Locale::Sk, || {
+        let mut o = open_route(box_route_searching, PaneId::Mesh);
+        let text = frame(&mut o.app);
+        assert!(
+            text.contains("Hľadajú sa okrajové brány"),
+            "sk searching:\n{text}"
+        );
+        assert!(!text.contains("dasmat"), "{text}");
+        let mut o = open_route(box_route_found_lan, PaneId::Mesh);
+        let text = frame(&mut o.app);
+        assert!(text.contains("office-edge"), "sk found:\n{text}");
+        assert!(
+            text.contains("Dostupné v tejto sieti"),
+            "sk available:\n{text}"
+        );
+    });
+    with_locale(Locale::De, || {
+        let mut o = open_route(box_route_searching, PaneId::Mesh);
+        let text = frame(&mut o.app);
+        assert!(
+            text.contains("Suche nach Edge-Gateways"),
+            "de searching:\n{text}"
+        );
+        assert!(!text.contains("Sie "), "German uses du, not Sie:\n{text}");
+        let mut o = open_route(box_route_found_lan, PaneId::Mesh);
+        let text = frame(&mut o.app);
+        assert!(text.contains("office-edge"), "de found:\n{text}");
+        assert!(
+            text.contains("Verfügbar in diesem Netzwerk"),
+            "de available:\n{text}"
+        );
+    });
+}
+
+fn open_edgeless(pane: PaneId) -> Open {
+    open_route(box_route_edgeless, pane)
+}
+
+#[test]
+fn an_edgeless_box_says_so_on_the_mesh_pane() {
+    i18n::set_locale(Locale::En);
+    let mut o = open_edgeless(PaneId::Mesh);
+    let text = frame(&mut o.app);
+    assert!(
+        text.contains("This box runs without an edge"),
+        "edgeless mesh pane:\n{text}"
+    );
+    assert!(
+        !text.contains("No edge proxy found"),
+        "edgeless mesh pane pretends the search found nothing:\n{text}"
+    );
+    assert!(
+        text.contains("so that stays off"),
+        "join switch lacks the edgeless reason:\n{text}"
+    );
+    clean(&text, "mesh-edgeless");
 }
 
 #[test]

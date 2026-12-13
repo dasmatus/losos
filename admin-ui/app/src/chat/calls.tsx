@@ -9,6 +9,7 @@ import {
 import type { ReceivedToDeviceMessage } from "matrix-js-sdk/lib/sync-accumulator";
 import type { ToDevicePayload } from "matrix-js-sdk/lib/models/ToDeviceMessage";
 import { toast } from "@/components/ui/toast";
+import { getAi } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
 
@@ -592,6 +593,21 @@ function CallScreen({
    * heard asked and answered. */
   const agent = React.useRef<VoiceAgent | null>(null);
   const [agentOpen, setAgentOpen] = React.useState(false);
+  const [agentOk, setAgentOk] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    void getAi().then(
+      (view) => {
+        if (live) setAgentOk(view.callsAgent);
+      },
+      () => {
+        if (live) setAgentOk(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const [agentPhase, setAgentPhase] = React.useState<Phase | null>(null);
   const [agentLoad, setAgentLoad] = React.useState(0);
   const [captions, setCaptions] = React.useState<Caption[]>([]);
@@ -1092,17 +1108,19 @@ function CallScreen({
               setVoiceOpen(!voiceOpen);
             }}
           />
-          <CallControl
-            label={t("calls.agentAdd")}
-            pressed={agentOpen}
-            icon={Mic}
-            onClick={() => {
-              setInvite(null);
-              setPodcastOpen(false);
-              setVoiceOpen(false);
-              startAgent();
-            }}
-          />
+          {agentOk && (
+            <CallControl
+              label={t("calls.agentAdd")}
+              pressed={agentOpen}
+              icon={Mic}
+              onClick={() => {
+                setInvite(null);
+                setPodcastOpen(false);
+                setVoiceOpen(false);
+                startAgent();
+              }}
+            />
+          )}
           <CallControl
             label={t("calls.podcast")}
             pressed={podcastOpen}

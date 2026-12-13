@@ -33,6 +33,7 @@ cannot inject a statement:
 references (`B2`) read that row of the same sheet; a bare name (`Qty`) reads
 the current row; both the human field name and the generated column letter
 are available to the evaluator.
+Formulas nest at most 64 levels and have at most 256 operations; larger formulas are rejected.
 
 A formula is not a statement. There is no way to write SQL, JavaScript, a
 file path or a network call through it. The wasm build has no DOM, no

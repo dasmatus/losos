@@ -305,7 +305,11 @@ function SharingSection({ form }: { form: SettingsForm }) {
         <SwitchRow
           id={shareId}
           title={t("panes.market.share.switch")}
-          description={refused && !form.locked ? t("panes.mesh.edge.needed") : undefined}
+          description={
+            refused && !form.locked
+              ? t(edge.edge?.edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.edge.needed")
+              : undefined
+          }
           checked={sharing}
           disabled={form.locked || !form.ready || refused}
           onCheckedChange={(next) => form.set("sharingMyStorage", next)}

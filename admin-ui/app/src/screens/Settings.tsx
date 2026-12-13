@@ -10,6 +10,7 @@ import { ApplyBar } from "./settings/apply-bar";
 import { AboutPane } from "./settings/pane-about";
 import { AccessPane } from "./settings/pane-access";
 import { TagPane } from "./settings/pane-tag";
+import { AiPane } from "./settings/pane-ai";
 import { CredentialsPane } from "./settings/pane-credentials";
 import { ProblemsPane } from "./settings/pane-problems";
 import { AccountPane } from "./settings/pane-account";
@@ -148,6 +149,8 @@ function Pane({
       // No draft, no Apply bar: the levels, the areas, the assistants and
       // the skills are each their own request.
       return <TagPane locked={form.locked} />;
+    case "ai":
+      return <AiPane form={form} />;
     case "features":
       return <FeaturesPane form={form} />;
     case "advanced":

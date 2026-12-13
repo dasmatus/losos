@@ -133,6 +133,32 @@ deiner Cloud, und die Schaltfläche öffnet sie danach dort. Schickst du in
 LosOS Cloud eine Datei in den Chat, fragt der Chat, in welche Unterhaltung
 sie geht.
 
+## Eine Nachricht formatieren
+
+Das Eingabefeld versteht Markdown, dieselbe Schreibweise wie Notes. Du
+siehst es schon beim Tippen: `**bold**`, `*italic*`, `~~strike~~`,
+`==highlight==`, `` `code` ``, abgegrenzte Codeblöcke, Listen,
+Aufgabenlisten `- [ ]`, Zitate `>`, Überschriften, Links, Tabellen, Mathe
+`$x^2$` und Callouts `> [!tip]`. Die Markierungen bleiben im Text; sie
+sind gedimmt, solange der Cursor darin ist, und blenden aus, wenn du
+weitergehst. Es gibt keine Symbolleiste.
+
+Enter sendet, Shift+Enter beginnt eine neue Zeile (und setzt eine Liste
+fort).
+
+Nachrichten kommen genauso gezeichnet an: fett, Listen, Tabellen,
+Aufgabenlisten (nur zum Lesen), Mathe, Callouts und farbiger Code in den
+Sprachen, die Notes einfärbt.
+
+Was Chat absichtlich aus Notes weglässt und wie getippt zeigt:
+`[[wikilinks]]` und `![[embeds]]` (Chat hat kein Vault; mit @ verlinkst du
+eine Person, eine Datei oder ein Issue), Eigenschaften oben,
+`%%comments%%` (sie würden Wörter vor dem Leser verstecken), `#tags`,
+Fußnoten, MDX-Komponenten und Bilder aus dem Web (als Link gezeigt).
+
+Gesendet wird der Markdown-Text selbst, andere Matrix-Apps zeigen ihn als
+einfachen Text.
+
 Eine kleine Reihe von Gesichtern unter einer Nachricht zeigt, wer bis dorthin
 gelesen hat.
 

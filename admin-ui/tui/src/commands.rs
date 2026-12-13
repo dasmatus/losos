@@ -187,6 +187,25 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
             call(io, host.as_deref(), &method, &path, json.as_deref())
         }
         Some(Command::Edge { command }) => edge(io, host.as_deref(), command),
+        // Builds the installer from source: no box, no keychain.
+        Some(Command::Bfs {
+            edge,
+            flake,
+            out_link,
+            out_dir,
+            no_container,
+            dry_run,
+        }) => crate::bfs::run(
+            io,
+            &crate::bfs::Request {
+                edge,
+                flake,
+                out_link,
+                out_dir,
+                no_container,
+                dry_run,
+            },
+        ),
         // An AI tool starts this; a missing keychain is a tool error, told
         // to the agent, not a reason not to start.
         Some(Command::Mcp) => mcp(io, host.as_deref()),
@@ -235,6 +254,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 Some(
                     Command::Call { .. }
                     | Command::Edge { .. }
+                    | Command::Bfs { .. }
                     | Command::Mcp
                     | Command::Agents {
                         command:

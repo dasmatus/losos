@@ -38,6 +38,12 @@
     ],
     "category": "Utility",
     "shortDescription": "Your LosOS box, from your desktop or phone",
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
+    "android": {
+      "minSdkVersion": 24
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -122,7 +122,7 @@ export function CloudTogether() {
   React.useEffect(() => {
     // `shared` decides the Mail and Chat items; nothing else here needs it.
     void loadMe().catch(() => null);
-    void assistantReady().then((yes) => {
+    void assistantReady("cloud").then((yes) => {
       aiReady = yes;
     });
     askAbout = setEntry;

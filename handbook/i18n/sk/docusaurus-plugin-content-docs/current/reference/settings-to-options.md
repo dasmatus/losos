@@ -27,7 +27,7 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Sieť         | Názov                       | `losos.hostName`                                    | `losos`                 |
 | Sieť         | Šifrovať pripojenie         | `losos.tls.enable`                                  | zapnuté                 |
 | Sieť         | Dostupné aj mimo domova     | `losos.proxy.enable`                                | vypnuté                 |
-| Sieť         | Adresa edge                 | `losos.proxy.registrarUrl`                          | edge LosOS              |
+| Sieť         | Adresa edge                 | `losos.proxy.registrarUrl`                          | nie je (mDNS)           |
 | Aplikácie    | LosOS Git                   | `losos.git.enable`                                  | zapnuté                 |
 | Aplikácie    | LosOS Cloud, dni v koši     | `losos.cloud.trashDays`                             | 30                      |
 | Aplikácie    | LosOS Git, nastavenia pre všetkých | `losos.git.site.*` | ako ho dodáva LosOS Git |
@@ -41,6 +41,15 @@ losos options unset cache.local.maxSize   # späť na predvolenú hodnotu
 | Zabezpečenie | Prísnejšia správa pamäte    | `losos.hardening.malloc`                            | vypnuté                 |
 | Zabezpečenie | Polovičný procesor na uzavretie úniku medzi úlohami (bez SMT) | `losos.hardening.nosmt` | vypnuté         |
 | Zabezpečenie | Ignorovať neskôr pripojené USB zariadenia (USBGuard) | `losos.hardening.usbguard` | vypnuté            |
+| AI           | Vypnúť všetku AI            | `losos.ai.disable`                                  | zapnuté                 |
+| AI           | Spýtať sa AI v LosOS Office | `losos.ai.office.enable`                            | zapnuté                 |
+| AI           | Spýtať sa AI v ostatných aplikáciách | `losos.assistant.enable`                   | vypnuté, experimentálne |
+| AI           | Stavať s AI                 | `losos.builder.enable`                              | vypnuté, experimentálne |
+| AI           | LosOS Tag                   | `losos.tag.enable`                                  | vypnuté, experimentálne |
+| AI           | LosOS Reviewer              | `losos.ai.review.enable`                            | vypnuté, experimentálne |
+| AI           | Rozdelenie úloh             | `losos.ai.issues.enable`                            | vypnuté, experimentálne |
+| AI           | Hlasový agent v hovoroch    | `losos.calls.agent.enable`                          | vypnuté, experimentálne |
+| AI           | Zoskupovanie tvárí na fotkách | `losos.cloud.photos.faces`                        | vypnuté, experimentálne |
 
 ## Mimo panelov \{#not-on-the-panes}
 

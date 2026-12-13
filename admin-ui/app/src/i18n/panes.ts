@@ -307,28 +307,133 @@ export default defineMessages({
   },
 
   // ── Mesh ────────────────────────────────────────────────────────────────
-  // The edge proxy group: what lososd found when it last looked (GET
+  // The edge gateway group: what lososd found when it last looked (GET
   // /api/edge). The box refuses to turn sharing on without one, so the words
   // here are the words of that refusal, ahead of it.
   "panes.mesh.edge.title": {
-    en: "Edge proxy",
-    sk: "Okrajový proxy server",
-    de: "Edge-Proxy",
+    en: "Edge gateway",
+    sk: "Okrajová brána",
+    de: "Edge-Gateway",
+  },
+  "panes.mesh.edge.listTitle": {
+    en: "Edge gateways",
+    sk: "Okrajové brány",
+    de: "Edge-Gateways",
+  },
+  "panes.mesh.edge.available": {
+    en: "Available on this network",
+    sk: "Dostupné v tejto sieti",
+    de: "Verfügbar in diesem Netzwerk",
+  },
+  "panes.mesh.edge.connected": {
+    en: "Connected",
+    sk: "Pripojené",
+    de: "Verbunden",
+  },
+  "panes.mesh.edge.connect": {
+    en: "Connect",
+    sk: "Pripojiť",
+    de: "Verbinden",
+  },
+  "panes.mesh.edge.forget": {
+    en: "Forget",
+    sk: "Zabudnúť",
+    de: "Vergessen",
+  },
+  "panes.mesh.edge.info": {
+    en: "About this edge gateway",
+    sk: "O tejto okrajovej bráne",
+    de: "Über dieses Edge-Gateway",
+  },
+  "panes.mesh.edge.close": {
+    en: "Close",
+    sk: "Zavrieť",
+    de: "Schließen",
+  },
+  "panes.mesh.edge.address": {
+    en: "Address",
+    sk: "Adresa",
+    de: "Adresse",
+  },
+  "panes.mesh.edge.version": {
+    en: "Version",
+    sk: "Verzia",
+    de: "Version",
+  },
+  "panes.mesh.edge.versionUnknown": {
+    en: "Unknown",
+    sk: "Neznáma",
+    de: "Unbekannt",
+  },
+  "panes.mesh.edge.latency": {
+    en: "Latency",
+    sk: "Odozva",
+    de: "Latenz",
+  },
+  "panes.mesh.edge.latencyMs": {
+    en: "{ms} ms",
+    sk: "{ms} ms",
+    de: "{ms} ms",
+  },
+  "panes.mesh.edge.trusted": {
+    en: "Trusted",
+    sk: "Dôveryhodná",
+    de: "Vertrauenswürdig",
+  },
+  "panes.mesh.edge.unverified": {
+    en: "Not verified",
+    sk: "Neoverená",
+    de: "Nicht geprüft",
+  },
+  "panes.mesh.edge.emptyAvailable": {
+    en: "None on this network yet",
+    sk: "V tejto sieti zatiaľ žiadna",
+    de: "Noch keines in diesem Netzwerk",
+  },
+  "panes.mesh.edge.connectedToast": {
+    en: "Connected to {name}",
+    sk: "Pripojené k {name}",
+    de: "Verbunden mit {name}",
+  },
+  "panes.mesh.edge.forgottenToast": {
+    en: "Stopped preferring {name}",
+    sk: "Prestalo sa preferovať {name}",
+    de: "Bevorzugung von {name} beendet",
+  },
+  "panes.mesh.edge.connectFailed": {
+    en: "Could not connect to that edge gateway",
+    sk: "K tej okrajovej bráne sa nepodarilo pripojiť",
+    de: "Konnte zu diesem Edge-Gateway nicht verbinden",
+  },
+  "panes.mesh.edge.forgetFailed": {
+    en: "Could not forget that edge gateway",
+    sk: "Tu okrajovú bránu sa nepodarilo zabudnúť",
+    de: "Konnte dieses Edge-Gateway nicht vergessen",
   },
   "panes.mesh.edge.looking": {
-    en: "Looking for an edge proxy…",
-    sk: "Hľadá sa okrajový proxy server…",
-    de: "Suche nach einem Edge-Proxy…",
+    en: "Searching for edge gateways…",
+    sk: "Hľadajú sa okrajové brány…",
+    de: "Suche nach Edge-Gateways…",
+  },
+  "panes.mesh.edge.searchingDetail": {
+    en: "This box looks for an edge gateway on its network over mDNS.",
+    sk: "Toto zariadenie hľadá okrajovú bránu vo svojej sieti cez mDNS.",
+    de: "Diese Box sucht in ihrem Netzwerk per mDNS nach einem Edge-Gateway.",
+  },
+  "panes.mesh.edge.lastLooked": {
+    en: "Last looked {time}",
+    sk: "Naposledy hľadané {time}",
+    de: "Zuletzt gesucht {time}",
   },
   "panes.mesh.edge.unknown": {
-    en: "This box could not say whether an edge proxy is in reach.",
-    sk: "Zariadenie nevie povedať, či je okrajový proxy server dostupný.",
-    de: "Diese Box konnte nicht sagen, ob ein Edge-Proxy erreichbar ist.",
+    en: "This box could not say whether an edge gateway is in reach.",
+    sk: "Zariadenie nevie povedať, či je okrajová brána dostupná.",
+    de: "Diese Box konnte nicht sagen, ob ein Edge-Gateway erreichbar ist.",
   },
   "panes.mesh.edge.found": {
-    en: "Edge proxy found: {name}",
-    sk: "Okrajový proxy server nájdený: {name}",
-    de: "Edge-Proxy gefunden: {name}",
+    en: "Edge gateway found: {name}",
+    sk: "Okrajová brána nájdená: {name}",
+    de: "Edge-Gateway gefunden: {name}",
   },
   "panes.mesh.edge.viaLan": {
     en: "On this network",
@@ -340,15 +445,35 @@ export default defineMessages({
     sk: "Cez internet",
     de: "Über das Internet",
   },
+  "panes.mesh.edge.edgelessDetail": {
+    en: "It was installed that way: no tunnel, no mesh cluster, and this box does not look for an edge. Boxes on this network still find each other by name and share files.",
+    sk: "Bolo tak nainštalované: bez tunela, bez mesh klastra, a toto zariadenie okrajový server nehľadá. Zariadenia v tejto sieti sa stále nájdu podľa mena a zdieľajú súbory.",
+    de: "So wurde sie installiert: kein Tunnel, kein Mesh-Cluster, und diese Box sucht nicht nach einem Edge. Boxen in diesem Netzwerk finden sich weiterhin per Name und teilen Dateien.",
+  },
+  "panes.mesh.edge.edgelessValue": {
+    en: "Runs without an edge",
+    sk: "Beží bez okrajového servera",
+    de: "Läuft ohne Edge",
+  },
+  "panes.mesh.edge.edgelessCaption": {
+    en: "The pooled storage and compute mesh needs an edge, so joining it and sharing disk that way stay off. Sharing files and editing together with people on other boxes of this network still works.",
+    sk: "Zdieľané úložisko a výpočtová sieť mesh potrebujú okrajový server, preto sa k nim nedá pripojiť ani zdieľať disk týmto spôsobom. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
+    de: "Das gemeinsame Speicher- und Rechen-Mesh braucht ein Edge, darum bleiben Beitritt und das Teilen der Festplatte auf diesem Weg aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
+  },
+  "panes.mesh.edge.edgelessNeeded": {
+    en: "This box runs without an edge, so that stays off.",
+    sk: "Toto zariadenie beží bez okrajového servera, preto to zostane vypnuté.",
+    de: "Diese Box läuft ohne Edge, darum bleibt das aus.",
+  },
   "panes.mesh.edge.none": {
-    en: "No edge proxy found",
-    sk: "Žiadny okrajový proxy server sa nenašiel",
-    de: "Kein Edge-Proxy gefunden",
+    en: "No edge gateway found yet",
+    sk: "Zatiaľ sa nenašla žiadna okrajová brána",
+    de: "Noch kein Edge-Gateway gefunden",
   },
   "panes.mesh.edge.noneDetail": {
-    en: "This box searched its network and nothing answered.",
-    sk: "Zariadenie prehľadalo svoju sieť a nič neodpovedalo.",
-    de: "Diese Box hat ihr Netzwerk durchsucht, und nichts hat geantwortet.",
+    en: "This box searched its network and nothing answered. It keeps looking.",
+    sk: "Zariadenie prehľadalo svoju sieť a nič neodpovedalo. Hľadá ďalej.",
+    de: "Diese Box hat ihr Netzwerk durchsucht, und nichts hat geantwortet. Sie sucht weiter.",
   },
   "panes.mesh.edge.noneTried": {
     en: "This box searched its network and asked {url}; nothing answered.",
@@ -489,9 +614,9 @@ export default defineMessages({
     de: "{url} · betrieben von {owner}",
   },
   "panes.mesh.edge.captionCompany": {
-    en: "The edge proxy is the box in the middle. It holds the mesh together and makes yours reachable from outside. Several can be in reach at once; sharing works through any of them. None of these passed the gateway checks, so the market (buying and selling storage and compute) stays off until a checked gateway answers. Your own files and apps work either way.",
-    sk: "Okrajový proxy server je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Dostupných ich môže byť viac naraz; zdieľanie funguje cez ktorýkoľvek. Žiadny z týchto neprešiel overením brány, takže trh (nákup a predaj úložiska a výpočtov) zostane vypnutý, kým sa neozve overená brána. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
-    de: "Der Edge-Proxy ist die Box in der Mitte: Er hält das Mesh zusammen und macht deine von außen erreichbar. Mehrere können zugleich erreichbar sein; Teilen funktioniert über jeden davon. Keiner davon hat die Gateway-Prüfung bestanden, darum bleibt der Markt (Speicher und Rechenleistung kaufen und verkaufen) aus, bis ein geprüftes Gateway antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
+    en: "The edge gateway is the box in the middle. It holds the mesh together and makes yours reachable from outside. Several can be in reach at once; sharing works through any of them. None of these passed the gateway checks, so the market (buying and selling storage and compute) stays off until a checked gateway answers. Your own files and apps work either way.",
+    sk: "Okrajová brána je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Dostupných ich môže byť viac naraz; zdieľanie funguje cez ktorúkoľvek. Žiadna z týchto neprešla overením brány, takže trh (nákup a predaj úložiska a výpočtov) zostane vypnutý, kým sa neozve overená brána. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
+    de: "Das Edge-Gateway ist die Box in der Mitte: Es hält das Mesh zusammen und macht deine von außen erreichbar. Mehrere können zugleich erreichbar sein; Teilen funktioniert über jedes davon. Keines davon hat die Gateway-Prüfung bestanden, darum bleibt der Markt (Speicher und Rechenleistung kaufen und verkaufen) aus, bis ein geprüftes Gateway antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
   },
   // Which tier a link is (handbook in-depth/edge-federation, "Three tiers").
   "panes.mesh.tier.primary": {
@@ -725,14 +850,19 @@ export default defineMessages({
     de: "Konnte nicht ändern, wer diese Box verwaltet",
   },
   "panes.mesh.edge.needed": {
-    en: "Needs an edge proxy in reach.",
-    sk: "Vyžaduje dostupný okrajový proxy server.",
-    de: "Braucht einen erreichbaren Edge-Proxy.",
+    en: "Needs an edge gateway in reach.",
+    sk: "Vyžaduje dostupnú okrajovú bránu.",
+    de: "Braucht ein erreichbares Edge-Gateway.",
+  },
+  "panes.mesh.edge.edgeless": {
+    en: "This box runs without an edge gateway.",
+    sk: "Toto zariadenie beží bez okrajovej brány.",
+    de: "Diese Box läuft ohne Edge-Gateway.",
   },
   "panes.mesh.edge.caption": {
-    en: "The edge proxy is the box in the middle. It holds the mesh together and makes yours reachable from outside. This box looks for one on its own network and at its usual address every few seconds, and anything that shares your storage over the network stays off until one answers. Your own files and apps work either way.",
-    sk: "Okrajový proxy server je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Toto zariadenie ho každých pár sekúnd hľadá vo vlastnej sieti aj na svojej obvyklej adrese, a čokoľvek, čo zdieľa vaše úložisko cez sieť, zostane vypnuté, kým sa niektorý neozve. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
-    de: "Der Edge-Proxy ist die Box in der Mitte: Er hält das Mesh zusammen und macht deine von außen erreichbar. Diese Box sucht alle paar Sekunden in ihrem eigenen Netzwerk und an ihrer üblichen Adresse nach einem, und alles, was deinen Speicher über das Netzwerk teilt, bleibt aus, bis einer antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
+    en: "The edge gateway is the box in the middle. It holds the mesh together and makes yours reachable from outside. This box looks for one on its own network over mDNS every few seconds, and anything that shares your storage over the network stays off until one answers. Your own files and apps work either way.",
+    sk: "Okrajová brána je zariadenie uprostred: drží sieť mesh pohromade a sprístupňuje to vaše zvonku. Toto zariadenie ju každých pár sekúnd hľadá vo vlastnej sieti cez mDNS, a čokoľvek, čo zdieľa vaše úložisko cez sieť, zostane vypnuté, kým sa niektorá neozve. Vaše vlastné súbory a aplikácie fungujú tak či tak.",
+    de: "Das Edge-Gateway ist die Box in der Mitte: Es hält das Mesh zusammen und macht deine von außen erreichbar. Diese Box sucht alle paar Sekunden in ihrem eigenen Netzwerk per mDNS nach einem, und alles, was deinen Speicher über das Netzwerk teilt, bleibt aus, bis eines antwortet. Deine eigenen Dateien und Apps laufen so oder so.",
   },
   "panes.mesh.otherBoxes": {
     en: "Other boxes",
@@ -835,6 +965,11 @@ export default defineMessages({
     en: "Reachable from outside your home",
     sk: "Dostupné aj mimo domova",
     de: "Auch von außerhalb erreichbar",
+  },
+  "panes.network.edgeless": {
+    en: "This box runs without an edge, so it cannot be reached from the internet through one.",
+    sk: "Toto zariadenie beží bez okrajového servera, preto cez neho z internetu nie je dostupné.",
+    de: "Diese Box läuft ohne Edge, darum kann sie über keines aus dem Internet erreicht werden.",
   },
   "panes.network.reachCaption": {
     en: "With \"reachable from outside\" on, this box opens a way out to a small relay so you can get at it from anywhere. Nothing on your router needs opening.",

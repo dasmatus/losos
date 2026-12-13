@@ -20,10 +20,10 @@
 
   <rect x="30" y="66" width="252" height="118" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="46" y="92" font-weight="650">Hľadať edge</text>
-  <text x="46" y="113" fill="#5c6a77" font-size="13">každých 20 sekúnd, dvoma cestami:</text>
-  <text x="46" y="138" font-size="13">v LAN cez DNS-SD</text>
-  <text x="46" y="156" font-size="13">na nastavenej adrese,</text>
-  <text x="46" y="174" font-size="13">cez internet</text>
+  <text x="46" y="113" fill="#5c6a77" font-size="13">každých 20 sekúnd, cez mDNS:</text>
+  <text x="46" y="138" font-size="13">_losos-edge._tcp v LAN</text>
+  <text x="46" y="156" font-size="13">URL, ktorú nastavíte, navyše,</text>
+  <text x="46" y="174" font-size="13">nikdy predvolený hostiteľ</text>
 
   <rect x="320" y="90" width="202" height="70" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="421" y="119" text-anchor="middle" font-weight="650">Opýtať sa každého</text>

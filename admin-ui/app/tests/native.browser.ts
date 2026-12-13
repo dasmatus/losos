@@ -1,15 +1,15 @@
 /* The LosOS app's frontend (src/native, bundled to dist-native/ by
  * scripts/build-native.ts) in Chromium, with Tauri's `window.__TAURI__`
  * replaced by a fake that answers the app's commands the way
- * src-tauri/src/lib.rs and losos::app do. The page runs under the app's own
+ * src-tauri/src/lib.rs does. The page runs under the app's own
  * CSP (tauri.conf.json), so an inline style or an injected <style> fails
  * here first.
  *
- * Checks: a self-signed box asks for its fingerprint before LosOS Login
- * starts, the device code is shown, the signed-in screens read through the
- * glue only (never fetch), Apple platforms draw Opaline and nothing else,
- * and the Liquid Glass slider is kept on the device and reaches the native
- * half (set_glass) and the glass blur.
+ * Checks: a typed address with a public certificate opens with accepted
+ * null; a self-signed box asks for its fingerprint before the web UI
+ * loads, "They match" opens with that certificate; a changed certificate
+ * shows the error and opens nothing; found and saved boxes go through
+ * probe before open_box; Connect renders in en, sk and de.
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each screen there. */
 
@@ -33,8 +33,17 @@ interface Calls {
   __violations: string[];
 }
 
+/* What `probe` answers about the box's certificate. */
+type ProbeKind = 'public' | 'self-signed' | 'changed';
+
 /* The fake Tauri: commands answered from `signedIn`, every call recorded. */
-async function open(platform: string, signedIn: boolean, locale = 'en-GB', colorScheme: 'light' | 'dark' = 'light'): Promise<Page> {
+async function open(
+  platform: string,
+  signedIn: boolean,
+  locale = 'en-GB',
+  colorScheme: 'light' | 'dark' = 'light',
+  probeKind: ProbeKind = 'self-signed',
+): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 440, height: 800 }, colorScheme, locale });
   const page = await context.newPage();
   await page.route('**/native.html', async (route) => {
@@ -43,22 +52,16 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
   });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
   await page.addInitScript(
-    ({ platform, signedIn, pin, box }) => {
+    ({ platform, signedIn, pin, box, probeKind }) => {
       const w = window as unknown as Record<string, unknown> & Calls;
       w.__LOSOS_FORCE_PLATFORM__ = platform;
       w.__calls = [];
       w.__violations = [];
       document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
-      let signed = signedIn;
-      const docs: Record<string, unknown> = {
-        '/api/health': { ok: true },
-        '/api/status': { state: 'building', message: 'Turning on LosOS Cloud' },
-        '/api/storage': { usedBytes: 412_000_000_000, totalBytes: 1_000_000_000_000 },
-      };
       const answer = (command: string, args: Record<string, unknown>): unknown => {
         switch (command) {
           case 'hosts':
-            return signed
+            return signedIn
               ? [{ url: box, kind: 'box', signedIn: true, pinned: pin }]
               : [{ url: 'https://homebox.local', kind: 'box', signedIn: false, pinned: pin }];
           case 'discover':
@@ -66,25 +69,23 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
               { name: 'mattbox', url: box, version: '26.12', addresses: ['192.168.1.20'] },
               { name: 'officebox', url: 'https://officebox.local', version: null, addresses: [] },
             ];
-          case 'probe':
-            return { url: String(args.url).startsWith('https://') ? String(args.url) : box, certificate: pin, pinned: null, changed: false };
-          case 'begin_sign_in':
-            if (args.accepted !== pin) throw { code: 'losos::certificate_unconfirmed', message: 'confirm it' };
-            return { url: String(args.url), link: `${box}/auth/consent/openid/device-authorization?user_code=WDJBMJHT`, userCode: 'WDJBMJHT', expiresIn: 600 };
-          case 'finish_sign_in':
-            return new Promise((resolve) => {
-              (w as unknown as { __approve: () => void }).__approve = () => {
-                signed = true;
-                resolve({ name: 'matus', role: 'owner' });
-              };
-            });
-          case 'call':
-            return { status: 200, body: docs[String(args.path)] ?? {} };
-          case 'sign_out':
-            signed = false;
-            return true;
-          default:
+          case 'probe': {
+            const requested = String(args.url);
+            const url = requested.startsWith('https://') ? requested : box;
+            if (probeKind === 'changed') {
+              return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
+            }
+            if (probeKind === 'public') return { url, certificate: null, pinned: null, changed: false };
+            return { url, certificate: pin, pinned: null, changed: false };
+          }
+          case 'open_box':
             return null;
+          case 'set_title':
+            return null;
+          case 'set_glass':
+            return null;
+          default:
+            throw new Error(`unknown command ${command}`);
         }
       };
       w.__TAURI__ = {
@@ -96,7 +97,7 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
         },
       };
     },
-    { platform, signedIn, pin: PIN, box: BOX },
+    { platform, signedIn, pin: PIN, box: BOX, probeKind },
   );
   await page.goto(`${origin}/native.html`);
   return page;
@@ -104,14 +105,34 @@ async function open(platform: string, signedIn: boolean, locale = 'en-GB', color
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as Calls).__calls);
 const violations = (page: Page) => page.evaluate(() => (window as unknown as Calls).__violations);
+const waitForCommand = (page: Page, command: string) =>
+  page.waitForFunction((name) => (window as unknown as Calls).__calls.some((c) => c.command === name), command);
 const shoot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
 };
 
-for (const platform of ['macos', 'windows']) {
-  const apple = platform === 'macos';
+const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass'];
 
-  await check(`${platform}: a self-signed box shows its fingerprint before LosOS Login starts`, async () => {
+for (const platform of ['macos', 'windows']) {
+  await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'public');
+    await page.getByText('Found on this network · 26.12').waitFor();
+    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await waitForCommand(page, 'open_box');
+    const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe');
+    const openAt = made.findIndex((c) => c.command === 'open_box');
+    assert.ok(probeAt >= 0, 'probe ran first');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(made[probeAt]?.args.url, 'mattbox.local');
+    assert.deepEqual(made[openAt]?.args, { url: BOX, accepted: null }, 'open_box called with accepted null');
+    assert.equal(await page.getByText('Check the certificate').count(), 0, 'no certificate step');
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a self-signed box shows its fingerprint before the web UI loads`, async () => {
     const page = await open(platform, false);
     await page.getByText('Found on this network · 26.12').waitFor();
     await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
@@ -119,30 +140,63 @@ for (const platform of ['macos', 'windows']) {
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByText('Check the certificate').waitFor();
     await page.getByText('A1B2 C3D4 E5F6').waitFor();
-    assert.ok(!(await calls(page)).some((c) => c.command === 'begin_sign_in'), 'no sign-in before the fingerprint is confirmed');
+    assert.ok(!(await calls(page)).some((c) => c.command === 'open_box'), 'no web UI before the fingerprint is confirmed');
     await shoot(page, `${platform}-certificate`);
     await page.getByRole('button', { name: 'They match' }).click();
-    await page.getByText('WDJBMJHT').first().waitFor();
-    const begun = (await calls(page)).find((c) => c.command === 'begin_sign_in');
-    assert.equal(begun?.args.accepted, PIN);
-    await shoot(page, `${platform}-approve`);
-    await page.evaluate(() => (window as unknown as { __approve: () => void }).__approve());
-    await page.getByText('Answering').waitFor();
+    await waitForCommand(page, 'open_box');
+    const made = await calls(page);
+    const opened = made.find((c) => c.command === 'open_box');
+    assert.equal(opened?.args.url, BOX, 'the box URL loads in this window');
+    assert.equal(opened?.args.accepted, PIN, 'open_box called with that certificate');
+    assert.ok(!made.some((c) => !KNOWN_COMMANDS.includes(c.command)), 'no other commands');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
 
-  await check(`${platform}: a box found on the network still needs its certificate confirmed and LosOS Login`, async () => {
+  await check(`${platform}: a changed certificate shows the error and opens nothing`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'changed');
+    await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByText('The certificate has changed. Check it before connecting.').waitFor();
+    const made = await calls(page);
+    assert.ok(made.some((c) => c.command === 'probe'), 'probe ran');
+    assert.ok(!made.some((c) => c.command === 'open_box'), 'no open_box on a changed certificate');
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a box found on the network still needs its certificate confirmed before the web UI`, async () => {
     const page = await open(platform, false);
     await page.getByRole('button', { name: /officebox\.local/ }).click();
     await page.getByText('Check the certificate').waitFor();
     const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://officebox.local');
     assert.ok(made.some((c) => c.command === 'discover'), 'the Connect screen looks on the network');
+    assert.ok(probeAt >= 0, 'a found box goes through probe');
     assert.equal(made.find((c) => c.command === 'probe')?.args.url, 'https://officebox.local');
-    assert.ok(!made.some((c) => c.command === 'begin_sign_in'), 'being found trusts nothing');
+    assert.ok(!made.some((c) => c.command === 'open_box'), 'being found trusts nothing');
     await page.getByRole('button', { name: 'They match' }).click();
-    await page.getByText('WDJBMJHT').first().waitFor();
-    assert.equal((await calls(page)).find((c) => c.command === 'begin_sign_in')?.args.url, 'https://officebox.local');
+    await waitForCommand(page, 'open_box');
+    const after = await calls(page);
+    const openAt = after.findIndex((c) => c.command === 'open_box');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(after[openAt]?.args.url, 'https://officebox.local');
+    assert.equal(after[openAt]?.args.accepted, PIN);
+    assert.deepEqual(await violations(page), []);
+    await page.context().close();
+  });
+
+  await check(`${platform}: a saved box tap goes through probe`, async () => {
+    const page = await open(platform, false, 'en-GB', 'light', 'public');
+    await page.getByRole('button', { name: /homebox\.local/ }).waitFor();
+    await page.getByRole('button', { name: /homebox\.local/ }).click();
+    await waitForCommand(page, 'open_box');
+    const made = await calls(page);
+    const probeAt = made.findIndex((c) => c.command === 'probe' && c.args.url === 'https://homebox.local');
+    const openAt = made.findIndex((c) => c.command === 'open_box');
+    assert.ok(probeAt >= 0, 'a saved box tap goes through probe');
+    assert.ok(openAt > probeAt, 'probe before open_box');
+    assert.equal(made[openAt]?.args.url, 'https://homebox.local');
     assert.deepEqual(await violations(page), []);
     await page.context().close();
   });
@@ -158,62 +212,28 @@ for (const platform of ['macos', 'windows']) {
       await page.context().close();
     });
   }
-
-  for (const [locale, tab, follow] of [['en-GB', 'Appearance', 'Follow the system'], ['sk', 'Vzhľad', 'Podľa systému'], ['de', 'Darstellung', 'Systemeinstellung folgen']]) {
-    await check(`${platform}: Appearance follows the system until set here, in ${locale}`, async () => {
-      const page = await open(platform, true, locale);
-      await page.getByRole(apple ? 'button' : 'tab', { name: tab }).click();
-      if (apple) await page.getByRole('button', { name: follow }).waitFor();
-      await page.waitForTimeout(800);
-      await shoot(page, `${platform}-appearance-${locale.slice(0, 2)}`);
-      await page.context().close();
-    });
-  }
-
-  await check(`${platform}: dark follows the web UI's dark palette`, async () => {
-    const page = await open(platform, true, 'en-GB', 'dark');
-    await page.getByText('Answering').waitFor();
-    await page.waitForTimeout(800);
-    await shoot(page, `${platform}-overview-dark`);
-    await page.context().close();
-  });
-
-  await check(`${platform}: the signed-in screens read through the glue and draw ${apple ? 'only Opaline' : 'the SPA ui set'}`, async () => {
-    const page = await open(platform, true);
-    await page.getByText('Answering').waitFor();
-    await page.getByText('Applying changes').waitFor();
-    await page.getByText(/used of/).first().waitFor();
-    const paths = (await calls(page)).filter((c) => c.command === 'call').map((c) => c.args.path);
-    for (const path of ['/api/health', '/api/status', '/api/storage']) assert.ok(paths.includes(path), `${path} read through the glue`);
-    const glass = await page.locator('[data-slot^="glass-"]').count();
-    if (apple) assert.ok(glass >= 3, `Opaline surfaces on Apple, saw ${glass}`);
-    else assert.equal(glass, 0, 'no Opaline outside Apple platforms');
-    const titles = (await calls(page)).filter((c) => c.command === 'set_title').map((c) => c.args.title);
-    assert.equal(titles.at(-1), 'Your box', 'the native header follows the screen');
-    await shoot(page, `${platform}-overview`);
-    await page.getByRole(apple ? 'button' : 'tab', { name: 'Storage' }).click();
-    await shoot(page, `${platform}-storage`);
-    assert.deepEqual(await violations(page), []);
-    await page.context().close();
-  });
-
-  await check(`${platform}: the Liquid Glass slider is kept on the device and reaches the glass`, async () => {
-    const page = await open(platform, true);
-    await page.getByRole(apple ? 'button' : 'tab', { name: 'Appearance' }).click();
-    const slider = page.getByRole('slider', { name: /Liquid Glass/ });
-    await slider.fill('80');
-    await page.getByText('80%').waitFor();
-    const stored = await page.evaluate(() => localStorage.getItem('losos-app-settings'));
-    assert.equal(JSON.parse(stored ?? '{}').glass, 80);
-    const glassCalls = (await calls(page)).filter((c) => c.command === 'set_glass').map((c) => c.args.level);
-    assert.equal(glassCalls.at(-1), 80);
-    await shoot(page, `${platform}-appearance`);
-    await slider.fill('0');
-    assert.equal((await calls(page)).filter((c) => c.command === 'set_glass').at(-1)?.args.level, 0);
-    assert.deepEqual(await violations(page), []);
-    await page.context().close();
-  });
 }
+
+await check('macos: primary buttons are tinted, not white on white', async () => {
+  const page = await open('macos', false);
+  await page.getByRole('textbox', { name: 'Box address' }).fill('mattbox.local');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Check the certificate').waitFor();
+  const reading = await page.getByRole('button', { name: 'They match' }).evaluate((button) => {
+    const tint = button.querySelector('[data-slot="liquid-glass-tint"]') ?? button;
+    const tintStyle = getComputedStyle(tint);
+    return {
+      background: tintStyle.backgroundColor,
+      color: getComputedStyle(button).color,
+    };
+  });
+  const transparent = reading.background === 'transparent' || reading.background === 'rgba(0, 0, 0, 0)';
+  const white = reading.background === 'rgb(255, 255, 255)' || reading.background === 'rgba(255, 255, 255, 1)';
+  assert.ok(!transparent, `background is transparent: ${reading.background}`);
+  assert.ok(!white, `background is white: ${reading.background}`);
+  assert.ok(reading.color !== reading.background, `label colour equals background: ${reading.color}`);
+  await page.context().close();
+});
 
 await browser.close();
 await close();

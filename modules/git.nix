@@ -329,10 +329,18 @@ in
         # Absent in tests, so they never fetch the upstream repository.
         LOSOS_GIT_SEED_URL = "https://github.com/dasmatus/losos.git";
       }
-      // lib.optionalAttrs config.losos.builder.enable {
-        LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";
-        LOSOS_REVIEWER_MODEL = config.losos.builder.model;
-        LOSOS_REVIEWER_CONTEXT = toString config.losos.builder.contextTokens;
+      //
+        lib.optionalAttrs
+          (!config.losos.ai.disable && (config.losos.ai.review.enable || config.losos.ai.issues.enable))
+          {
+            LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";
+            LOSOS_REVIEWER_MODEL = config.losos.builder.model;
+            LOSOS_REVIEWER_CONTEXT = toString config.losos.builder.contextTokens;
+          }
+      // {
+        LOSOS_AI_DISABLE = if config.losos.ai.disable then "1" else "0";
+        LOSOS_AI_REVIEW = if (!config.losos.ai.disable && config.losos.ai.review.enable) then "1" else "0";
+        LOSOS_AI_ISSUES = if (!config.losos.ai.disable && config.losos.ai.issues.enable) then "1" else "0";
       };
       # Keep trying: on the first switch from a Forgejo generation the old
       # pod can hold port 3000 for a moment.

@@ -2,19 +2,18 @@
 // wasm32 build compiles the rest of the suite (--all-targets) without it.
 #![cfg(not(target_arch = "wasm32"))]
 
-//! The API the LosOS app drives (losos::app): the same LosOS Login, pin
-//! and keychain as `losos login`, with every refusal a Problem and no
-//! prompt.
+//! The API the LosOS app drives (losos::app): probe, check, discover and
+//! hosts; sign-in is LosOS Login in the web view; every refusal a Problem,
+//! no prompt.
 
 mod common;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use common::{mock, mock_tls, owner, Cert};
+use common::{mock_tls, owner, Cert};
 use losos::app::Client;
 use losos::keychain::MemoryKeychain;
-use losos::vault::Vault;
+use losos::vault::{HostKind, HostRecord, Vault};
 use serde_json::json;
 
 fn handler() -> Box<common::Handler> {
@@ -25,110 +24,78 @@ fn handler() -> Box<common::Handler> {
     })
 }
 
-fn client(keychain: Arc<MemoryKeychain>, data: &tempfile::TempDir) -> Client {
-    let env = HashMap::from([(
-        "XDG_DATA_HOME".to_string(),
-        data.path().display().to_string(),
-    )]);
-    Client::new(keychain, env)
+fn client(keychain: Arc<MemoryKeychain>) -> Client {
+    Client::new(keychain)
 }
 
 #[test]
-fn signs_in_calls_and_signs_out_with_the_terminals_store() {
-    let me = owner();
-    let host = mock(false, me.key.armored_public(), handler());
-    let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let app = client(keychain.clone(), &data);
-
-    let probe = app.probe(&host.url).unwrap();
-    assert_eq!(probe.certificate, None, "plain http shows no certificate");
-    assert!(!probe.changed);
-
-    let sign_in = app.begin_sign_in(&host.url, None).unwrap();
-    assert_eq!(sign_in.user_code, "WDJBMJHT");
-    let me_doc = app.finish_sign_in(&host.url).unwrap();
-    assert_eq!(me_doc["name"], "matus");
-
-    let hosts = app.hosts().unwrap();
-    assert_eq!(hosts.len(), 1);
-    assert!(hosts[0].signed_in);
-    // The terminal client reads the very same record.
-    assert!(Vault::new(keychain.clone())
-        .get_host(&host.url)
-        .unwrap()
-        .unwrap()
-        .login_session());
-
-    let answer = app
-        .call(&host.url, "get", "/api/storage", json!(null))
-        .unwrap();
-    assert_eq!(answer.status, 200);
-    assert_eq!(answer.body["used"], 1);
-
-    assert!(app.sign_out(&host.url).unwrap(), "LosOS Login heard it");
-    assert!(!host.login.lock().unwrap().revoked.is_empty());
-    assert!(app.hosts().unwrap().is_empty());
-    assert!(app
-        .call(&host.url, "GET", "/api/storage", json!(null))
-        .is_err());
-}
-
-#[test]
-fn a_path_that_could_leave_the_box_is_refused_before_any_request() {
-    let me = owner();
-    let host = mock(false, me.key.armored_public(), handler());
-    let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let app = client(keychain, &data);
-    app.begin_sign_in(&host.url, None).unwrap();
-    app.finish_sign_in(&host.url).unwrap();
-    let before = host.calls.lock().unwrap().len();
-    for path in ["@evil.example/api", "//evil.example/api", "api/me", "/a b"] {
-        let e = app.call(&host.url, "GET", path, json!(null)).unwrap_err();
-        assert_eq!(e.code, "losos::path", "{path}");
-    }
-    assert_eq!(
-        app.call(&host.url, "TRACE", "/api/me", json!(null))
-            .unwrap_err()
-            .code,
-        "losos::method"
-    );
-    assert_eq!(host.calls.lock().unwrap().len(), before);
-}
-
-#[test]
-fn a_self_signed_box_needs_its_certificate_confirmed_and_is_pinned() {
+fn a_self_signed_box_needs_its_certificate_confirmed() {
     let me = owner();
     let cert = Cert::new();
     let host = mock_tls(false, me.key.armored_public(), handler(), &cert);
     let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let app = client(keychain.clone(), &data);
+    let app = client(keychain.clone());
 
     let probe = app.probe(&host.url).unwrap();
     assert_eq!(probe.certificate.as_deref(), Some(cert.pin().as_str()));
 
-    let e = app.begin_sign_in(&host.url, None).unwrap_err();
+    let e = app.check(&host.url, None).unwrap_err();
     assert_eq!(e.code, "losos::certificate_unconfirmed");
-    let e = app.begin_sign_in(&host.url, Some("00ff")).unwrap_err();
+    let e = app.check(&host.url, Some("00ff")).unwrap_err();
     assert_eq!(e.code, "losos::certificate_unconfirmed");
 
-    app.begin_sign_in(&host.url, Some(&cert.pin().to_uppercase()))
+    let checked = app
+        .check(&host.url, Some(&cert.pin().to_uppercase()))
         .unwrap();
-    app.finish_sign_in(&host.url).unwrap();
-    let record = Vault::new(keychain).get_host(&host.url).unwrap().unwrap();
-    assert_eq!(record.tls_pin, Some(cert.pin()));
-    assert_eq!(app.hosts().unwrap()[0].pinned, Some(cert.pin()));
+    assert_eq!(checked.certificate.as_deref(), Some(cert.pin().as_str()));
+
+    // A keychain pin that differs from the shown certificate.
+    let url = checked.url.clone();
+    Vault::new(keychain.clone())
+        .put_host(&HostRecord {
+            url: url.clone(),
+            kind: HostKind::Box,
+            fingerprint: String::new(),
+            public_key: String::new(),
+            token: String::new(),
+            key_fingerprint: String::new(),
+            tls_pin: Some("0".repeat(64)),
+            edge_url: None,
+            access_token: None,
+            refresh_token: None,
+            expires_at: None,
+        })
+        .unwrap();
+    let e = app.check(&url, None).unwrap_err();
+    assert_eq!(e.code, "losos::certificate_changed");
+    assert_eq!(e.exit, 2);
+    assert!(e.help.is_some());
 }
 
 #[test]
-fn finishing_without_a_started_sign_in_is_refused() {
+fn hosts_shows_the_terminals_own_sign_ins() {
     let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let app = client(keychain, &data);
-    let e = app.finish_sign_in("https://box.example").unwrap_err();
-    assert_eq!(e.code, "losos::login");
+    let app = client(keychain.clone());
+    Vault::new(keychain)
+        .put_host(&HostRecord {
+            url: "https://box.example".into(),
+            kind: HostKind::Box,
+            fingerprint: String::new(),
+            public_key: String::new(),
+            token: String::new(),
+            key_fingerprint: String::new(),
+            tls_pin: Some("abcd".into()),
+            edge_url: None,
+            access_token: Some("at".into()),
+            refresh_token: Some("rt".into()),
+            expires_at: None,
+        })
+        .unwrap();
+
+    let hosts = app.hosts().unwrap();
+    assert_eq!(hosts.len(), 1);
+    assert!(hosts[0].signed_in, "the terminal client's own sign-ins");
+    assert_eq!(hosts[0].pinned, Some("abcd".into()));
 }
 
 /// One DNS name, uncompressed.
@@ -196,8 +163,7 @@ fn boxes_on_the_network_are_listed_and_nothing_is_trusted_for_it() {
         ("officebox", "_losos._tcp.local"),
     ]));
     let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let app = client(keychain, &data);
+    let app = client(keychain);
 
     let found = app.discover_at(at, 600).unwrap();
     let query = asked.join().unwrap();
@@ -221,7 +187,6 @@ fn an_edge_or_a_workstation_on_the_network_is_not_a_box() {
         ("laptop", "_workstation._tcp.local"),
     ]));
     let keychain = Arc::new(MemoryKeychain::new());
-    let data = tempfile::tempdir().unwrap();
-    let found = client(keychain, &data).discover_at(at, 300).unwrap();
+    let found = client(keychain).discover_at(at, 300).unwrap();
     assert!(found.is_empty(), "{found:?}");
 }

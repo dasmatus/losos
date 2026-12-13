@@ -1,9 +1,10 @@
 {
-  "//": "One tsconfig for both targets: the SPA's strict DOM tree and the mobile shell's react-native one. extends = expo/tsconfig.base (what Metro's typing, allowJs for the plugins, jsx: react-jsx pinned to the SPA's) expects; overrides below keep the options the SPA typechecked under before Expo arrived.",
-  "extends": "expo/tsconfig.base",
+  "//": "One tsconfig for the Bun-built SPA and the LosOS app frontend (src/native); the retired Expo phone screens are deleted, so nothing is excluded.",
   "compilerOptions": {
     "jsx": "react-jsx",
     "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
     "lib": [
       "ES2022",
       "DOM",
@@ -22,6 +23,9 @@
     "isolatedModules": true,
     "useDefineForClassFields": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "allowJs": false,
+    "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {

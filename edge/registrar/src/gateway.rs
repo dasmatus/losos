@@ -92,6 +92,8 @@ pub enum ClaimError {
         check::OWNER_BPS
     )]
     Fees,
+    #[error("the edge settings do not hold: {0}")]
+    Edge(String),
     #[error("the settings are not signed by the gateway's current owner")]
     NotTheOwner,
     #[error("could not write the settings: {0}")]
@@ -279,6 +281,7 @@ impl Gateway {
         {
             return Err(ClaimError::Fees);
         }
+        settings.edge.validate().map_err(ClaimError::Edge)?;
         // The current owner signs a change; on a gateway with no owner yet,
         // the new passport's own key does.
         let signer = match std::fs::read_to_string(&self.opts.settings_file) {
@@ -507,6 +510,7 @@ pub mod cli {
                 owner_bps: check::OWNER_BPS,
                 losos: losos.clone(),
             },
+            edge: Default::default(),
         };
         check::check_fees(&settings.fees, &parsed.owner_payouts, &losos)
             .map_err(|e| miette!("{e}"))?;

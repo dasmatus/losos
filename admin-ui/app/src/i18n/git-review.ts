@@ -21,9 +21,9 @@ export default defineMessages({
     de: "{model} auf dieser Box kommentiert jeden Pull-Request, wenn er geöffnet wird oder neue Commits bekommt. Es genehmigt nie und führt nie zusammen, und der Code bleibt auf dieser Box.",
   },
   "gitReview.unavailable": {
-    en: "Needs the box's code model. Turn on Build with AI in the settings first.",
-    sk: "Potrebuje model zariadenia. Najprv v nastaveniach zapnite Vytvoriť s AI.",
-    de: "Braucht das Code-Modell der Box. Schalte zuerst Mit KI bauen in den Einstellungen ein.",
+    en: "Needs LosOS Reviewer on Settings → AI. It is experimental and stays off until you turn it on.",
+    sk: "Potrebuje LosOS Reviewer v Nastavenia → AI. Je experimentálny a zostane vypnutý, kým ho nezapnete.",
+    de: "Braucht LosOS Reviewer unter Einstellungen → KI. Es ist experimentell und bleibt aus, bis du es einschaltest.",
   },
   "git.markdown.suggestion": {
     en: "Suggested change",

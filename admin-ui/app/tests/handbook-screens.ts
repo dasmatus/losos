@@ -45,11 +45,7 @@ const platformOut = `${outDir}/${platform}`;
 // TV is the 10-foot view (src/tv/), not the desk photographed again. Shots
 // marked onlyPlatform: "tv" force that view and a 1080p window; every other
 // shot is the desk and is skipped when the matrix asks for tv, so a set of
-// arrows is not pointed at a sidebar that is not there. EXPO_TV stays set
-// for the native marker the matrix already exports.
-if (platform === "tv") {
-  process.env.EXPO_TV = process.env.EXPO_TV || "1";
-}
+// arrows is not pointed at a sidebar that is not there.
 
 const TOKEN =
   "7c1e4a9d02f6b38e5d71c0a4e9b2f86d3a5c17e0b94d62f8c3e1a07d5b9f4c26"; // a fixture, not a key
@@ -84,13 +80,34 @@ const EDGE_NONE = {
   official: false,
   edges: [],
   lanSearched: true,
-  configuredUrl: "https://losos-edge.dasmat.us",
+  configuredUrl: null,
   checkedAt: 1760000000,
+  discovery: { state: "none", lastLookedAt: 1760000000 },
+};
+const EDGE_SEARCHING = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: null,
+  discovery: { state: "searching", lastLookedAt: null },
+};
+/** A box built with losos.edgeless: it looks for no edge, so no host is named. */
+const EDGE_EDGELESS = {
+  reachable: false,
+  official: false,
+  edges: [],
+  lanSearched: false,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  edgeless: true,
 };
 const EDGE_OFFICIAL = {
   ...EDGE_NONE,
   reachable: true,
   official: true,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
   edges: [
     {
       name: "losos-edge.dasmat.us",
@@ -103,6 +120,7 @@ const EDGE_OFFICIAL = {
 const EDGE_COMPANY = {
   ...EDGE_NONE,
   reachable: true,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
   edges: [
     {
       name: "office edge",
@@ -131,6 +149,54 @@ const EDGE_MANAGED = {
     managedBy: "http://edge.local:8443",
     active: true,
   },
+};
+/* Two LAN gateways: the connected one with a checkmark, and another
+ * under Available on this network. No baked-in public host. */
+const EDGE_LIST = {
+  reachable: true,
+  official: false,
+  lanSearched: true,
+  configuredUrl: null,
+  checkedAt: 1760000000,
+  discovery: { state: "found", lastLookedAt: 1760000000 },
+  preferredUrl: "http://office.local:8443",
+  path: {
+    name: "office",
+    url: "http://office.local:8443",
+    source: "lan",
+    tunnel: "office.local:2333",
+    tier: "secondary",
+    member: "office",
+    cluster: "office",
+  },
+  cluster: "office",
+  edges: [
+    {
+      name: "office",
+      url: "http://office.local:8443",
+      source: "lan",
+      official: false,
+      tier: "secondary",
+      member: "office",
+      cluster: "office",
+      latencyMs: 12,
+      version: "0.6.0",
+    },
+    {
+      name: "garage",
+      url: "http://garage.local:8443",
+      source: "lan",
+      official: false,
+      tier: "secondary",
+      member: "garage",
+      cluster: "lab",
+      latencyMs: 48,
+    },
+  ],
+};
+const EDGE_LIST_GONE = {
+  ...EDGE_LIST,
+  edges: [EDGE_LIST.edges[0]],
 };
 /* What the company edge's manage page lists (src/manage/). */
 const MANAGED_BOXES = {
@@ -707,8 +773,9 @@ const options = (overrides: Record<string, string | null> = {}) => ({
   stray: [],
   excluded: DOC.excluded,
 });
-/* GET /api/site: the settings of LosOS Cloud and LosOS Git only. */
-const SITE_OPTION = /^(cloud\.trashDays|git\.site\..+)$/;
+/* GET /api/site: Cloud, Git, and the AI switches an edge may set. */
+const SITE_OPTION =
+  /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const site = (overrides: Record<string, string | null> = {}) => {
   const doc = options(overrides);
   return {
@@ -2269,6 +2336,96 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "mesh-none", path: "/mesh", crop: "fit", langs: true },
+  { name: "mesh-none-dark", path: "/mesh", theme: "dark", crop: "fit", langs: true },
+  {
+    name: "mesh-edgeless",
+    path: "/mesh",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-edgeless-dark",
+    path: "/mesh",
+    theme: "dark",
+    edge: EDGE_EDGELESS,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-searching",
+    path: "/mesh",
+    edge: EDGE_SEARCHING,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-searching-dark",
+    path: "/mesh",
+    edge: EDGE_SEARCHING,
+    theme: "dark",
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-list",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-list-dark",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    theme: "dark",
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-detail",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    crop: "dialog",
+    langs: true,
+    act: async (page, t) => {
+      await page
+        .getByRole("button", { name: t("panes.mesh.edge.info") })
+        .nth(1)
+        .click();
+      await settle(page);
+    },
+  },
+  {
+    name: "mesh-detail-dark",
+    path: "/mesh",
+    edge: EDGE_LIST,
+    theme: "dark",
+    crop: "dialog",
+    langs: true,
+    act: async (page, t) => {
+      await page
+        .getByRole("button", { name: t("panes.mesh.edge.info") })
+        .nth(1)
+        .click();
+      await settle(page);
+    },
+  },
+  {
+    name: "mesh-gone",
+    path: "/mesh",
+    edge: EDGE_LIST_GONE,
+    crop: "fit",
+    langs: true,
+  },
+  {
+    name: "mesh-gone-dark",
+    path: "/mesh",
+    edge: EDGE_LIST_GONE,
+    theme: "dark",
+    crop: "fit",
+    langs: true,
+  },
   {
     name: "mesh-official",
     path: "/mesh",
@@ -2484,6 +2641,28 @@ const SHOTS: Shot[] = [
     path: "/settings/reset",
     backup: BACKUP_COUNTDOWN,
     langs: true,
+  },
+  {
+    name: "settings-ai",
+    path: "/settings/ai",
+    langs: true,
+    full: true,
+    act: async (page, t) => {
+      await page.getByTestId("ai-pane").waitFor();
+      const onDevice = page.getByTestId("ai-on-device");
+      await onDevice.waitFor();
+      const pick = onDevice.locator("select").first();
+      const options = await pick.locator("option").allTextContents();
+      const wanted = [
+        t("settings.ai.onDevice.auto"),
+        t("settings.ai.onDevice.device"),
+        t("settings.ai.onDevice.box"),
+      ];
+      if (options.length !== 3 || wanted.some((label, i) => options[i] !== label)) {
+        throw new Error(`On this device options: got ${JSON.stringify(options)}, wanted ${JSON.stringify(wanted)}`);
+      }
+      await settle(page, 800);
+    },
   },
   { name: "settings-advanced", path: "/settings/advanced", langs: true },
   {

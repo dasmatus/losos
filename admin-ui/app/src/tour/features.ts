@@ -66,7 +66,8 @@ export function featuresFrom(
     lend: options?.declared.has("inference.lend.enable") === true && open("market"),
     byName: hasNames && open("network"),
     chat: shared.includes("chat"),
-    builder: options?.on.has("builder.enable") === true && open("look"),
+    builder:
+      options?.on.has("builder.enable") === true && options?.on.has("ai.disable") !== true && open("look"),
     profile: me !== null && "picture" in extras && open("account"),
   };
 }

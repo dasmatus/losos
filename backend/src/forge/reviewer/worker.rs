@@ -49,9 +49,14 @@ impl Handle {
         Handle::new(model::Config::from_env())
     }
 
-    /// The box has a code model to review with (Build with AI is on).
+    /// The box has a code model to review with (the reviewer env is set).
     pub fn available(&self) -> bool {
         self.config.is_some()
+    }
+
+    /// LosOS Reviewer may run: a model is there and the review toggle is on.
+    pub fn review_on(&self) -> bool {
+        self.available() && !crate::ai::blocked("REVIEW")
     }
 
     pub fn wake(&self) {
@@ -97,7 +102,7 @@ fn on_event(state: &State, event: &Event) {
                 }
                 return Ok(());
             }
-            _ if !state.reviewer.available() || !state.store.ai_review(repo_id)? => return Ok(()),
+            _ if !state.reviewer.review_on() || !state.store.ai_review(repo_id)? => return Ok(()),
             _ if !statuses::is_sha(head) => return Ok(()),
             "opened" | "reopened" => {
                 state
@@ -133,7 +138,7 @@ fn on_event(state: &State, event: &Event) {
 pub fn review_requested(state: &State, repo_id: i64, issue_id: i64, head: &str, user_id: i64) {
     let result = (|| -> anyhow::Result<()> {
         let bot = state.store.ensure_bot(BOT_LOGIN, BOT_NAME)?;
-        if user_id != bot.id || !state.reviewer.available() || !state.store.ai_review(repo_id)? {
+        if user_id != bot.id || !state.reviewer.review_on() || !state.store.ai_review(repo_id)? {
             return Ok(());
         }
         state
@@ -151,8 +156,8 @@ pub fn review_requested(state: &State, repo_id: i64, issue_id: i64, head: &str, 
 /// with a code model. What was running when the process stopped is queued
 /// again first.
 pub fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
-    if !state.reviewer.available() {
-        tracing::info!("no code model on this box (Build with AI is off): LosOS Reviewer is off");
+    if !state.reviewer.review_on() {
+        tracing::info!("LosOS Reviewer is off on this box");
         return Ok(());
     }
     let listening = state.clone();

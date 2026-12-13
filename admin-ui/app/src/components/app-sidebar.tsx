@@ -42,6 +42,7 @@ import { contextMenu } from "@/lib/context-menu";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/git/session";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
@@ -289,7 +290,7 @@ const TREE: readonly Entry[] = [
     icon: Settings,
     railTo: "/settings",
     children: (
-      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
+      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "ai", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
     ).map(
       settingsLeaf,
     ),
@@ -577,6 +578,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
+          <OfflineSyncStatus compact={rail} />
           {/* On the rail the bell sits directly above the account button;
               expanded, they stay a row: the person, then the bell. */}
           <GitAccount />

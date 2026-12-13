@@ -7,18 +7,29 @@ const CACHE = "losos-voice-v1";
 
 export type Progress = (loaded: number, total: number) => void;
 
-async function cache(): Promise<Cache | null> {
+async function cache(name: string): Promise<Cache | null> {
   try {
-    return await caches.open(CACHE);
+    return await caches.open(name);
   } catch {
     // Private windows and blocked site data refuse the Cache API.
     return null;
   }
 }
 
-/* The bytes at `url`, from the cache when this page has them. */
-export async function fetchBytes(url: string, progress?: Progress): Promise<Uint8Array<ArrayBuffer>> {
-  const store = await cache();
+/* Drop a cache bucket by name; nothing to drop is not an error. */
+export async function deleteCache(name: string): Promise<void> {
+  try {
+    await caches.delete(name);
+  } catch {
+    // Private windows and blocked site data refuse the Cache API.
+  }
+}
+
+/* The bytes at `url`, from the cache when this page has them.
+ * `cacheName` picks another Cache API bucket; the default is the voice
+ * models' own. */
+export async function fetchBytes(url: string, progress?: Progress, cacheName: string = CACHE): Promise<Uint8Array<ArrayBuffer>> {
+  const store = await cache(cacheName);
   const hit = await store?.match(url);
   const response = hit ?? (await fetch(url, { credentials: "same-origin" }));
   if (!response.ok) throw new Error(`${url}: ${response.status}`);

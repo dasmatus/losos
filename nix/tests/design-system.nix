@@ -16,7 +16,7 @@ let
   nodeModules = import ../bun-deps.nix { inherit pkgs; } {
     pname = "losos-ds";
     src = ../../admin-ui/design-system/react;
-    hash = "sha256-I/oC3JKp/STeHl0n8l7ySddmBQpz64jxKX6TwVEZg4M=";
+    hash = "sha256-BIU4CS53U+8QNlPhX1eBZv+k337P0rqV7mbAct5MgHs=";
   };
   pinnedPlaywright =
     (builtins.fromJSON (builtins.readFile ../../admin-ui/design-system/react/package.json))

@@ -12,7 +12,6 @@ import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
 import { GlassSlider } from "@/components/ui/opaline/glass-slider";
-import { GlassToolbar, GlassToolbarButton } from "@/components/ui/opaline/glass-toolbar";
 import { cn } from "@/lib/utils";
 import { useApple } from "./platform";
 
@@ -49,7 +48,7 @@ export function Action({
     return (
       <GlassButton
         variant={primary ? "prominent" : "default"}
-        tint={primary ? "rgb(var(--accent-rgb) / 0.88)" : undefined}
+        tint={primary ? "color-mix(in srgb, var(--accent) 88%, transparent)" : undefined}
         {...props}
       />
     );
@@ -82,58 +81,6 @@ export function Level({
       className="w-full accent-accent"
       onChange={(e) => onValueChange(Number(e.currentTarget.value))}
     />
-  );
-}
-
-export interface Tab<K extends string> {
-  key: K;
-  label: string;
-}
-
-/** The screen switcher: Opaline's glass toolbar on Apple, plain tabs elsewhere. */
-export function Tabs<K extends string>({
-  tabs,
-  active,
-  onSelect,
-}: {
-  tabs: readonly Tab<K>[];
-  active: K;
-  onSelect: (key: K) => void;
-}) {
-  if (useApple()) {
-    return (
-      <GlassToolbar className="mx-auto">
-        {tabs.map((tab) => (
-          <GlassToolbarButton
-            key={tab.key}
-            active={tab.key === active}
-            className="w-auto px-4 text-[13px]"
-            onClick={() => onSelect(tab.key)}
-          >
-            {tab.label}
-          </GlassToolbarButton>
-        ))}
-      </GlassToolbar>
-    );
-  }
-  return (
-    <div role="tablist" className="flex gap-1 border-b border-line">
-      {tabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          role="tab"
-          aria-selected={tab.key === active}
-          className={cn(
-            "px-3 py-2 text-sm text-muted",
-            tab.key === active && "border-b-2 border-accent text-ink",
-          )}
-          onClick={() => onSelect(tab.key)}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

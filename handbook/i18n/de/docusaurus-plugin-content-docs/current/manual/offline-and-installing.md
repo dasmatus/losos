@@ -39,6 +39,26 @@ Browser nicht angemeldet hat, sieht die Anmeldeseite, die die Box braucht.
 Offline zeigen die Seiten, was der Browser gespeichert hat. Alles, was
 neue Daten von der Box anfordert, wartet, bis sie wieder erreichbar ist.
 
+## Offline-Dokumente \{#offline-documents}
+
+Geöffnete Dokumente werden in diesem Browser gespeichert, getrennt nach Box
+und Person. Wenn die Box nicht erreichbar ist, öffnet sich die gespeicherte
+Kopie.
+
+Änderungen im Offline-Modus werden in einer Warteschlange gespeichert und
+gesendet, sobald die Box wieder antwortet. Browser mit Background Sync
+können sie im Hintergrund senden, andere senden sie bei erneuter Verbindung.
+Ein kleiner Status zeigt, was wartet, was gesendet wird und ob es Konflikte
+gibt.
+
+Wenn jemand anderes ein Dokument geändert hat, während du offline warst,
+wird das Original nicht überschrieben. Deine Offline-Version wird daneben
+unter einem neuen Namen wie `name (offline copy from <date>).ext`
+gespeichert. Nichts, was bereits auf der Box ist, wird gelöscht.
+
+Beim Abmelden werden gespeicherte Dokumente und noch nicht gesendete
+Änderungen in diesem Browser gelöscht.
+
 ## Die installierte Web-App und die LosOS-App \{#the-installed-web-app-and-the-losos-app}
 
 Die installierte Web-App und ein Browser-Tab sind dieselbe Web-App mit
