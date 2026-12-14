@@ -156,7 +156,9 @@ function main(): void {
   // replaced. Not --force-with-lease: the checkout fetched main alone, so
   // with no remote-tracking ref for the branch the lease refuses a branch
   // an earlier run left behind.
-  run(["git", "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`]);
+  // actions/checkout leaves its own header in the config; an empty value
+  // first clears it, or GitHub refuses the push for a duplicate header.
+  run(["git", "-c", "http.https://github.com/.extraheader=", "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`]);
 
   const open = run(["gh", "pr", "list", "--repo", repo, "--base", base, "--head", branch, "--state", "open", "--json", "number,url", "--jq", ".[0].url // empty"]).stdout.trim();
   let url = open;
