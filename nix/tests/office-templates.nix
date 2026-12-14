@@ -91,11 +91,14 @@ pkgs.testers.nixosTest {
         return laptop.succeed(f"curl -sk {args}")
 
     def capture(plan):
-        laptop.succeed(
-            f"losos-capture --base https://{BOX} --plan /etc/losos-test/plan-{plan}.json "
-            f"--out /tmp/screens/{plan} --user matus --password '{PASSWORD}'",
-            timeout=3600,
-        )
+        try:
+            laptop.succeed(
+                f"losos-capture --base https://{BOX} --plan /etc/losos-test/plan-{plan}.json "
+                f"--out /tmp/screens/{plan} --user matus --password '{PASSWORD}'",
+                timeout=3600,
+            )
+        finally:
+            laptop.copy_from_machine(f"/tmp/screens/{plan}", "")
         for seen in json.loads(laptop.succeed(f"cat /tmp/screens/{plan}/report.json")):
             assert seen["pageWidth"] <= seen["width"], f"{plan}: a page scrolls sideways: {seen}"
 
@@ -129,7 +132,5 @@ pkgs.testers.nixosTest {
                 got = curl(f"-f -u 'matus:{PASSWORD}' https://{BOX}/remote.php/webdav/{path}")
                 want = box.succeed(f"cat ${templates}/{slug}.tmplt")
                 assert got == want, (name, got[:200])
-
-    laptop.copy_from_machine("/tmp/screens", "")
   '';
 }

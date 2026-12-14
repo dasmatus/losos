@@ -7,6 +7,8 @@
 let
   inherit (pkgs) lib;
   row = slug: "[data-item-id='template:losos:${slug}']";
+  # The row's button is live once the rest of the shelf has loaded.
+  ready = "${row "din-5008-form-b"} [data-testid=store-template-install]:not([disabled])";
   # Adds a template from its row and waits for the row to say so.
   add = slug: [
     { click.selector = "${row slug} [data-testid=store-template-install]"; }
@@ -54,7 +56,7 @@ let
         {
           name = "store-templates";
           path = if after then "/apps?view=templates" else "/apps";
-          waitFor.selector = if after then row "din-5008-form-b" else "[data-testid=store-shelf]";
+          waitFor.selector = if after then ready else "[data-testid=store-shelf]";
         }
       ];
     };
@@ -69,7 +71,7 @@ let
         {
           name = "template-added";
           path = "/apps?view=templates";
-          waitFor.selector = row "din-5008-form-b";
+          waitFor.selector = ready;
           steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis";
         }
         {

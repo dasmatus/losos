@@ -9,15 +9,8 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toast } from "@/components/ui/toast";
 import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
@@ -37,9 +30,9 @@ import {
   removeStoreInstalled,
 } from "./api";
 import { StoreCompactRow, StoreGrid } from "./compact-row";
+import { StorePills } from "./pills";
 import {
   parseStoreView,
-  STORE_PILL_VISIBLE,
   storeHref,
   storeViewsFor,
   type StoreView,
@@ -158,8 +151,6 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const failed = [mcps, services, skills, installed].some((listed) => listed.state === "failed");
   const loading = [mcps, skills, installed].some((listed) => listed.state === "loading") || (admin && services.state === "loading");
 
-  const visiblePills = views.slice(0, STORE_PILL_VISIBLE);
-  const overflowPills = views.slice(STORE_PILL_VISIBLE);
   const recommended = recommend(mcpItems, serviceItems, installedItems);
 
   return (
@@ -193,37 +184,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
           />
         </InputGroup>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            value={view}
-            onValueChange={setView}
-            aria-label={t("store.pills.label")}
-            data-testid="store-pills"
-            size="sm"
-          >
-            {visiblePills.map((pill) => (
-              <ToggleGroupItem key={pill.id} value={pill.id} disabled={disabled} data-view={pill.id} data-category={pill.id}>
-                {t(pill.labelKey)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {overflowPills.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button size="sm" variant="ghost" data-testid="store-pills-more" aria-haspopup="menu" />}
-              >
-                {t("store.pills.more")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {overflowPills.map((pill) => (
-                  <DropdownMenuItem key={pill.id} onClick={() => setView(pill.id)} data-view={pill.id}>
-                    {t(pill.labelKey)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
+        <StorePills views={views} view={view} disabled={disabled} onView={setView} />
       </div>
 
       {failed && (
