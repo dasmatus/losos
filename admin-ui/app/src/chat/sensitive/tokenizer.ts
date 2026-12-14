@@ -1,14 +1,24 @@
 export type UnigramVocab = [piece: string, score: number][];
 
-export const UNK_ID = 3;
-export const BOS_ID = 0;
-export const EOS_ID = 2;
-export const PAD_ID = 1;
-export const MAX_LENGTH = 256;
+/** XLM-RoBERTa's special token ids. */
+export enum TokenId {
+  Bos = 0,
+  Pad = 1,
+  Eos = 2,
+  Unk = 3,
+}
 
-const METASPACE = "▁";
-const UNK_PENALTY = 10;
-const NEG_INF = -1e30;
+/** Sizes and scores the segmentation works with. */
+export enum Tuning {
+  MaxLength = 256,
+  UnkPenalty = 10,
+  Unreachable = -1e30,
+}
+
+/** The piece SentencePiece puts before each word. */
+enum Piece {
+  Metaspace = "\u2581",
+}
 
 export function normalize(text: string): string {
   return text.normalize("NFKC");
@@ -17,8 +27,8 @@ export function normalize(text: string): string {
 export function metaspace(text: string): string {
   const normalized = normalize(text);
   if (normalized.trim() === "") return "";
-  let s = normalized.replace(/\s+/gu, " ").replace(/ /g, METASPACE);
-  if (!s.startsWith(METASPACE)) s = METASPACE + s;
+  let s = normalized.replace(/\s+/gu, " ").replace(/ /g, Piece.Metaspace);
+  if (!s.startsWith(Piece.Metaspace)) s = Piece.Metaspace + s;
   return s;
 }
 
@@ -45,13 +55,13 @@ export class UnigramTokenizer {
 
   constructor(
     vocab: UnigramVocab,
-    unkId: number = UNK_ID,
+    unkId: number = TokenId.Unk,
     opts: { bosId?: number; eosId?: number; padId?: number } = {},
   ) {
     this.unkId = unkId;
-    this.bosId = opts.bosId ?? BOS_ID;
-    this.eosId = opts.eosId ?? EOS_ID;
-    this.padId = opts.padId ?? PAD_ID;
+    this.bosId = opts.bosId ?? TokenId.Bos;
+    this.eosId = opts.eosId ?? TokenId.Eos;
+    this.padId = opts.padId ?? TokenId.Pad;
     this.size = vocab.length;
     let minScore = 0;
     let sawPiece = false;
@@ -74,11 +84,11 @@ export class UnigramTokenizer {
       node.id = id;
       node.score = score;
     });
-    this.minScore = sawPiece ? minScore : -UNK_PENALTY;
-    this.unkScore = this.minScore - UNK_PENALTY;
+    this.minScore = sawPiece ? minScore : -Tuning.UnkPenalty;
+    this.unkScore = this.minScore - Tuning.UnkPenalty;
   }
 
-  encode(text: string, maxLength: number = MAX_LENGTH): number[] {
+  encode(text: string, maxLength: number = Tuning.MaxLength): number[] {
     const ids = this.pieces(text).map((p) => p.id);
     const room = Math.max(0, maxLength - 2);
     const truncated = ids.slice(0, room);
@@ -90,17 +100,17 @@ export class UnigramTokenizer {
     const chars = Array.from(s);
     const n = chars.length;
     if (n === 0) return [];
-    const bestScore: number[] = new Array<number>(n + 1).fill(NEG_INF);
+    const bestScore: number[] = new Array<number>(n + 1).fill(Tuning.Unreachable);
     const bestPrev: number[] = new Array<number>(n + 1).fill(-1);
     const bestId: number[] = new Array<number>(n + 1).fill(-1);
     const bestPiece: string[] = new Array<string>(n + 1).fill("");
     bestScore[0] = 0;
     for (let i = 0; i < n; i++) {
       const here = bestScore[i];
-      if (here === NEG_INF || here === undefined) continue;
+      if (here === Tuning.Unreachable || here === undefined) continue;
       const base = here;
       const unkCandidate = base + this.unkScore;
-      if (unkCandidate > (bestScore[i + 1] ?? NEG_INF)) {
+      if (unkCandidate > (bestScore[i + 1] ?? Tuning.Unreachable)) {
         bestScore[i + 1] = unkCandidate;
         bestPrev[i + 1] = i;
         bestId[i + 1] = this.unkId;
@@ -118,7 +128,7 @@ export class UnigramTokenizer {
         if (node.terminal) {
           const candidate = base + node.score;
           const at = j + 1;
-          if (candidate > (bestScore[at] ?? NEG_INF)) {
+          if (candidate > (bestScore[at] ?? Tuning.Unreachable)) {
             bestScore[at] = candidate;
             bestPrev[at] = i;
             bestId[at] = node.id;
@@ -145,13 +155,13 @@ export class UnigramTokenizer {
   }
 }
 
-export function tokenizerFromJson(json: unknown, unkIdFallback: number = UNK_ID): UnigramTokenizer {
+export function tokenizerFromJson(json: unknown, unkIdFallback: number = TokenId.Unk): UnigramTokenizer {
   const model = (json as { model?: { type?: string; vocab?: UnigramVocab; unk_id?: number | null } })?.model ?? {};
   const vocab = Array.isArray(model.vocab) ? model.vocab : [];
   const unkId = typeof model.unk_id === "number" ? model.unk_id : unkIdFallback;
   return new UnigramTokenizer(vocab, unkId);
 }
 
-export function tokenize(text: string, tokenizer: UnigramTokenizer, maxLength: number = MAX_LENGTH): number[] {
+export function tokenize(text: string, tokenizer: UnigramTokenizer, maxLength: number = Tuning.MaxLength): number[] {
   return tokenizer.encode(text, maxLength);
 }

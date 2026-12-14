@@ -1,13 +1,6 @@
-# Sensitive-topic suggestions' model, served at /sensitive/ by
-# modules/super-duper-secure-messaging.nix when Super duper secure
-# messaging mode and suggestions are on. Fetched and hashed here; nothing
-# is downloaded on a box.
-#
-# multilingual-e5-small, MIT licence, intfloat / Microsoft:
-#   https://huggingface.co/intfloat/multilingual-e5-small
-# int8 ONNX (model_qint8_avx512_vnni), 118 MB; runs in the person's
-# browser on ONNX Runtime's WebAssembly backend. Few-shot nearest
-# neighbours over embeddings; multilingual. Pinned revision.
+# The sensitive-topic model served at /sensitive/: multilingual-e5-small,
+# MIT (huggingface.co/intfloat/multilingual-e5-small), int8 ONNX, 118 MB,
+# pinned and hashed here so nothing is downloaded on a box.
 { pkgs }:
 
 let

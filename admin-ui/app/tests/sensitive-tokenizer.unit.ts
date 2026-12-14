@@ -1,31 +1,25 @@
-/* XLM-RoBERTa Unigram tokenizer (src/chat/sensitive/tokenizer.ts):
- * Viterbi best segmentation by score, unknown chars -> unk_id, <s> / </s>
- * wrapping, truncation to max length incl. the wrappers.
- *
- *   bun tests/sensitive-tokenizer.unit.ts
- */
+/* The XLM-RoBERTa Unigram tokenizer: best segmentation by score, unknown
+ * characters, <s> and </s>, truncation with the wrappers counted.
+ *   bun tests/sensitive-tokenizer.unit.ts */
 
 import assert from './assert.ts';
 import {
-  BOS_ID,
-  EOS_ID,
-  MAX_LENGTH,
-  PAD_ID,
-  UNK_ID,
+  TokenId,
+  Tuning,
   UnigramTokenizer,
   type UnigramVocab,
 } from '../src/chat/sensitive/tokenizer.ts';
 
-function tok(vocab: UnigramVocab, unkId: number = UNK_ID): UnigramTokenizer {
+function tok(vocab: UnigramVocab, unkId: number = TokenId.Unk): UnigramTokenizer {
   return new UnigramTokenizer(vocab, unkId);
 }
 
 const SPECIALS: UnigramVocab = [["<s>", 0], ["<pad>", 0], ["</s>", 0], ["<unk>", 0]];
-assert.equal(BOS_ID, 0);
-assert.equal(PAD_ID, 1);
-assert.equal(EOS_ID, 2);
-assert.equal(UNK_ID, 3);
-assert.equal(MAX_LENGTH, 256);
+assert.equal(TokenId.Bos, 0);
+assert.equal(TokenId.Pad, 1);
+assert.equal(TokenId.Eos, 2);
+assert.equal(TokenId.Unk, 3);
+assert.equal(Tuning.MaxLength, 256);
 
 /* Viterbi picks the best-scoring segmentation, not the first or shortest. */
 {
@@ -64,25 +58,25 @@ assert.equal(MAX_LENGTH, 256);
 {
   const t = tok([...SPECIALS, ["▁hello", -1]]);
   const pieces = t.pieces("hello ✨");
-  assert.ok(pieces.some((p) => p.id === UNK_ID), 'unknown char emits unk_id');
-  assert.ok(!pieces.some((p) => p.piece.includes("✨") && p.id !== UNK_ID));
-  assert.ok(t.encode("hello ✨").includes(UNK_ID));
-  assert.ok(t.encode("✨").includes(UNK_ID));
+  assert.ok(pieces.some((p) => p.id === TokenId.Unk), 'unknown char emits unk_id');
+  assert.ok(!pieces.some((p) => p.piece.includes("✨") && p.id !== TokenId.Unk));
+  assert.ok(t.encode("hello ✨").includes(TokenId.Unk));
+  assert.ok(t.encode("✨").includes(TokenId.Unk));
 }
 {
   const t = tok([...SPECIALS, ["▁a", -1]], 3);
-  assert.ok(t.encode("✨a").includes(UNK_ID));
+  assert.ok(t.encode("✨a").includes(TokenId.Unk));
 }
 
 /* <s> / </s> wrapping. */
 {
   const t = tok([...SPECIALS, ["▁hello", -1], ["▁world", -1], ["▁", -3]]);
   const ids = t.encode("hello world");
-  assert.equal(ids[0], BOS_ID);
-  assert.equal(ids.at(-1), EOS_ID);
-  assert.equal(ids.filter((x) => x === BOS_ID).length, 1);
-  assert.equal(ids.filter((x) => x === EOS_ID).length, 1);
-  assert.deepEqual(t.encode(""), [BOS_ID, EOS_ID]);
+  assert.equal(ids[0], TokenId.Bos);
+  assert.equal(ids.at(-1), TokenId.Eos);
+  assert.equal(ids.filter((x) => x === TokenId.Bos).length, 1);
+  assert.equal(ids.filter((x) => x === TokenId.Eos).length, 1);
+  assert.deepEqual(t.encode(""), [TokenId.Bos, TokenId.Eos]);
 }
 
 /* Truncation: max length incl. <s> and </s>. */
@@ -90,25 +84,25 @@ assert.equal(MAX_LENGTH, 256);
   const t = tok([...SPECIALS, ["▁a", -1], ["▁", -3]]);
   const short = t.encode("a a a", 4);
   assert.equal(short.length, 4);
-  assert.equal(short[0], BOS_ID);
-  assert.equal(short.at(-1), EOS_ID);
+  assert.equal(short[0], TokenId.Bos);
+  assert.equal(short.at(-1), TokenId.Eos);
 
   const full = t.encode(Array(300).fill("a").join(" "));
-  assert.equal(full.length, MAX_LENGTH);
-  assert.equal(full[0], BOS_ID);
-  assert.equal(full.at(-1), EOS_ID);
+  assert.equal(full.length, Tuning.MaxLength);
+  assert.equal(full[0], TokenId.Bos);
+  assert.equal(full.at(-1), TokenId.Eos);
 
   const truncated = t.encode(Array(300).fill("a").join(" "), 8);
   assert.equal(truncated.length, 8);
-  assert.equal(truncated[0], BOS_ID);
-  assert.equal(truncated.at(-1), EOS_ID);
+  assert.equal(truncated[0], TokenId.Bos);
+  assert.equal(truncated.at(-1), TokenId.Eos);
 }
 {
   // Truncation drops pieces from the end, keeping <s> ... </s>.
   const t = tok([...SPECIALS, ["▁a", -1], ["▁b", -1], ["▁c", -1]]);
   const ids = t.encode("a b c a b c", 5);
   const inner = t.pieces("a b c a b c").map((p) => p.id);
-  assert.deepEqual(ids, [BOS_ID, ...inner.slice(0, 3), EOS_ID]);
+  assert.deepEqual(ids, [TokenId.Bos, ...inner.slice(0, 3), TokenId.Eos]);
 }
 
 console.log('sensitive-tokenizer: ok');

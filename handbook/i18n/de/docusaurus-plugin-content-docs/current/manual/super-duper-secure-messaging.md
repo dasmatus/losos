@@ -26,7 +26,8 @@ in Matrix.
 - **Privates Nachrichtenrouting.** Der Server des Empfängers erfährt nicht,
   mit welchem Server die Box spricht.
 - **Verschlüsselt im Ruhezustand.** Die SimpleX-Datenbank auf der Box ist
-  verschlüsselt (SQLCipher, zufälliger Schlüssel).
+  verschlüsselt (SQLCipher, zufälliger Schlüssel, an das TPM oder ohne
+  TPM an den eigenen Schlüssel der Box gebunden, nie im Klartext abgelegt).
 - **Keine Nachrichteninhalte im Log.** Nachrichteninhalte werden nie
   protokolliert; nichts berührt Synapse oder Matrix; von der Box geht
   nichts anderes aus als für SimpleX-Relays verschlüsselte Daten.

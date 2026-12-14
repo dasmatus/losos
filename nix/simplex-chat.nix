@@ -1,11 +1,6 @@
-# SimpleX Chat CLI 7.1.7 (simplex-chat), the backend of Super duper secure
-# messaging mode (modules/super-duper-secure-messaging.nix).
-#
-# nixpkgs only has simplex-chat-desktop (an AppImage), no CLI. The upstream
-# release binary, pinned per system with its SRI hash; a dynamically linked
-# ELF needing libm, zlib, libcrypto (openssl), gmp, zstd and libc, patched
-# with autoPatchelfHook against nixpkgs. Not in nixpkgs; bump version and
-# hashes together.
+# SimpleX Chat CLI 7.1.7, the mode's backend. nixpkgs has only the desktop
+# AppImage, so this is the upstream release binary pinned by hash and patched
+# with autoPatchelfHook; bump version and hashes together.
 {
   lib,
   stdenv,

@@ -328,7 +328,7 @@ try {
           if (/Content Security Policy/.test(m.text())) refused.push(m.text());
         });
       }
-      await page.goto(base + shot.path, { waitUntil: 'networkidle', timeout: 120000 });
+      await page.goto(base + shot.path, { waitUntil: shot.live ? 'load' : 'networkidle', timeout: 120000 });
       if (shot.waitFor) await locate(page, shot.waitFor).waitFor({ timeout: 120000 });
       for (const s of shot.steps ?? []) await step(page, s);
       // A CSSOM write, which the page's style-src 'self' allows; caret-color
@@ -337,8 +337,8 @@ try {
       // Fonts and pictures, then a moment for the layout to settle.
       await page.evaluate(() => document.fonts.ready);
       // A `live` page keeps a connection busy for as long as it is open (an
-      // editor in a frame), so the network never goes quiet; its `settle`
-      // stands in.
+      // editor in a frame, a chat's sync), so the network never goes quiet;
+      // it loads to `load`, and its `settle` stands in.
       if (!shot.live) await page.waitForLoadState('networkidle');
       await page.waitForTimeout(shot.settle ?? 500);
       if (errors.length > 0) throw new Error(`${name}: the page threw: ${errors.join('; ')}`);

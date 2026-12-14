@@ -799,6 +799,11 @@
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
         # pickers in Mail and Chat (nix/tests/contacts.nix).
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
+        # Super duper secure messaging mode: two people over a local SimpleX relay.
+        losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };
+        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix {
+          inherit pkgs;
+        };
         # LosOS Calendar: WebCal subscriptions through the sandboxed fetcher,
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).

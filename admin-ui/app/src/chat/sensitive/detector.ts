@@ -1,11 +1,7 @@
-/* Sensitive-topic detection for the chat page: decide whether a piece of
- * text looks like it should go to Super duper secure messaging mode.
- *
- * Everything runs in this browser; text is never sent anywhere for
- * classification. `rulesDetector` needs no model. `modelDetector()` runs
- * multilingual-e5-small in a Web Worker against labelled examples, lazily,
- * only on first use. `combinedDetector` prefers the model when it is
- * allowed, loaded, and says something other than none, else the rules. */
+/* Sensitive-topic detection for the chat page, all in this browser:
+ * `rulesDetector` needs no model, `modelDetector()` runs multilingual-e5-small
+ * in a worker on first use, and `combinedDetector` takes the model's answer
+ * when it is allowed, loaded and not none, else the rules'. */
 
 import { ruleMatch } from "./rules";
 

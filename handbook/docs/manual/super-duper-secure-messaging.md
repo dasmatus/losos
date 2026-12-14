@@ -24,7 +24,8 @@ Text only for now: no files; calls stay on Matrix.
 - **Private message routing.** The recipient's server never learns which
   server the box talks to.
 - **Encrypted at rest.** The SimpleX database on the box is encrypted
-  (SQLCipher, with a random key).
+  (SQLCipher, with a random key sealed to the TPM, or to the box's own
+  key without one, and never kept in plain text).
 - **Nothing logged.** Message contents are never logged. Nothing touches
   Synapse or Matrix; nothing leaves the box except encrypted to SimpleX
   relays.

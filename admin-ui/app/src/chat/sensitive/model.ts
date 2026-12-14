@@ -1,71 +1,13 @@
-/* multilingual-e5-small, int8 ONNX, in-browser sensitive-topic matching.
- *
- * Few-shot nearest neighbours over the labelled examples in examples.json:
- * embed `query: ` + text (truncate to 256 tokens; int64 input_ids,
- * attention_mask, token_type_ids; output last_hidden_state), mean-pool over
- * the attention mask, L2-normalise; answer the label with the largest summed
- * cosine over the top-3 neighbours. The core (tokenize -> tensors -> pooling
- * -> kNN) is pure; `run(feeds)` is injected.
- *
- * Model files: `${base}/model.onnx` + `${base}/tokenizer.json`, fetched
- * lazily, kept in the Cache API ("losos-sensitive-v1"); ORT WebAssembly,
- * one thread, runtime files at /ort/. */
+/* multilingual-e5-small (int8 ONNX) in the browser: embed `query: ` + text,
+ * mean-pool, L2-normalise, then the label with the largest cosine sum over
+ * the top 3 labelled examples. The core is pure; `run(feeds)` is injected.
+ * Files come through fetch.ts; ORT WebAssembly, one thread, from /ort/. */
 
 import type { SensitiveLabel } from "./detector";
 import { CATEGORY_NAMES } from "./detector";
-import { tokenizerFromJson, type UnigramTokenizer, MAX_LENGTH } from "./tokenizer";
+import { tokenizerFromJson, type UnigramTokenizer, Tuning } from "./tokenizer";
 import examplesJson from "./examples.json";
-
-/* ------------------------------------------------------- file fetching */
-
-const CACHE = "losos-sensitive-v1";
-
-export type Progress = (loaded: number, total: number) => void;
-
-async function cache(): Promise<Cache | null> {
-  try {
-    return await caches.open(CACHE);
-  } catch {
-    // Private windows and blocked site data refuse the Cache API.
-    return null;
-  }
-}
-
-/* The bytes at `url`, from the cache when this page has them. */
-export async function fetchBytes(url: string, progress?: Progress): Promise<Uint8Array<ArrayBuffer>> {
-  const store = await cache();
-  const hit = await store?.match(url);
-  const response = hit ?? (await fetch(url, { credentials: "same-origin" }));
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  if (hit === undefined && store !== null) {
-    // Cached from a copy, so reading the body below does not consume it.
-    await store.put(url, response.clone()).catch(() => undefined);
-  }
-  const total = Number(response.headers.get("content-length") ?? 0);
-  if (response.body === null || progress === undefined) return new Uint8Array(await response.arrayBuffer());
-  const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
-  let loaded = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    loaded += value.length;
-    progress(loaded, total);
-  }
-  const out = new Uint8Array(new ArrayBuffer(loaded));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
-}
-
-/** Injectable file reading (Bun has no Cache API; tests read from disk). */
-export type ModelFileLoader = (url: string) => Promise<Uint8Array<ArrayBuffer>>;
-
-const fetchModelFile: ModelFileLoader = (url) => fetchBytes(url);
+import { fetchModelFile, type ModelFileLoader } from "./fetch";
 
 /* ------------------------------------------------------------ embedding */
 
@@ -84,7 +26,10 @@ export interface HiddenState {
 
 export type Run = (feeds: Feeds) => Promise<Record<string, HiddenState>>;
 
-export const QUERY_PREFIX = "query: ";
+/** What e5 wants before a text it embeds as a query. */
+export enum Prompt {
+  Query = "query: ",
+}
 
 /** The model's inputs for `tokens`, no padding. */
 export function feedsForIds(tokens: number[]): Feeds {
@@ -104,9 +49,9 @@ export function feedsForIds(tokens: number[]): Feeds {
   };
 }
 
-/** Prefix + text, truncated to MAX_LENGTH tokens, as model feeds. */
-export function textToFeeds(text: string, tokenizer: UnigramTokenizer, prefix: string = QUERY_PREFIX): Feeds {
-  const ids = tokenizer.encode(prefix + text, MAX_LENGTH);
+/** Prefix + text, truncated to Tuning.MaxLength tokens, as model feeds. */
+export function textToFeeds(text: string, tokenizer: UnigramTokenizer, prefix: string = Prompt.Query): Feeds {
+  const ids = tokenizer.encode(prefix + text, Tuning.MaxLength);
   return feedsForIds(ids);
 }
 
@@ -138,7 +83,7 @@ export function poolAndNormalize(output: HiddenState, attentionMask: readonly (b
 }
 
 /** Embed `text` (with the query prefix); pure given `run`. */
-export async function embed(text: string, tokenizer: UnigramTokenizer, run: Run, prefix: string = QUERY_PREFIX): Promise<number[]> {
+export async function embed(text: string, tokenizer: UnigramTokenizer, run: Run, prefix: string = Prompt.Query): Promise<number[]> {
   const feeds = textToFeeds(text, tokenizer, prefix);
   const result = await run(feeds);
   const hidden = result["last_hidden_state"] ?? result[Object.keys(result)[0] ?? ""];

@@ -1,14 +1,10 @@
-/* multilingual-e5-small sensitive-topic classifier, evalset accuracy.
- *
- *   LOSOS_SENSITIVE_MODEL_DIR=/path/to/e5 bun tests/sensitive-model.unit.ts
- *
- * `model.onnx` + `tokenizer.json`. Skipped when LOSOS_SENSITIVE_MODEL_DIR
- * is unset. Classifies tests/fixtures/sensitive/evalset.json ([label, text]
- * pairs); asserts at least 85% right and a median under 100 ms per message
- * after warm-up; prints accuracy and timing. */
+/* The e5 classifier on tests/fixtures/sensitive/evalset.json: at least 85%
+ * right, median under 100 ms after warm-up. Skipped without the model:
+ *   LOSOS_SENSITIVE_MODEL_DIR=/path/to/e5 bun tests/sensitive-model.unit.ts */
 
 import assert from './assert.ts';
-import { openClassifier, type ModelFileLoader } from '../src/chat/sensitive/model.ts';
+import type { ModelFileLoader } from '../src/chat/sensitive/fetch.ts';
+import { openClassifier } from '../src/chat/sensitive/model.ts';
 
 const dir = process.env["LOSOS_SENSITIVE_MODEL_DIR"] ?? "";
 if (dir === "") {

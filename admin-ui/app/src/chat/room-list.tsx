@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { isStartNotice } from "./rtc";
 import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, spaceChildren, unread, useEmitted } from "./model";
-import { SuperDuperSecureList } from "./super-duper-secure";
+import { SuperDuperSecureList } from "./secure/list";
 import { typingLabel, typingMembers } from "./typing";
 import { Plus, UserPlus, Users } from "@keyline-icons/react";
 

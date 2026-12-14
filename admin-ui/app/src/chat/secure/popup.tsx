@@ -7,30 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { combinedDetector, reasonKey, type Category } from "./sensitive/detector";
-import { plainBody, roomName, sendContent, useEmitted } from "./model";
-import { directPartner, directRooms } from "./model";
-import {
-  flagRoom,
-  openSuperDuperConversation,
-  readFlagged,
-  readSwitched,
-  setSwitched,
-  superDuperJoinUrl,
-  superDuperSecureApi,
-  useSuperDuperSecure,
-  type SuperDuperSwitched,
-  type SensitiveCategory,
-} from "./super-duper-secure";
+import { combinedDetector, reasonKey, type Category } from "../sensitive/detector";
+import { plainBody, roomName, sendContent, useEmitted } from "../model";
+import { directPartner, directRooms } from "../model";
+import { superDuperSecureApi, useSuperDuperSecure, type SuperDuperSwitched } from "./api";
+import { openSuperDuperConversation, superDuperJoinUrl } from "./route";
+import { flagRoom, readFlagged, readSwitched, setSwitched } from "./storage";
 import { ShieldLock } from "@keyline-icons/react";
-
-function categoryOf(value: SensitiveCategory): Category {
-  return value as Category;
-}
-
-function categoryFromDetector(value: Category): SensitiveCategory {
-  return value as SensitiveCategory;
-}
 
 async function modelAllowed(): Promise<boolean> {
   try {
@@ -105,7 +88,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
         return;
       }
       if (category === null) return;
-      flagRoom(roomId, categoryFromDetector(category));
+      flagRoom(roomId, category);
       setVersion((n) => n + 1);
     },
     [detector, roomId],
@@ -190,7 +173,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
   }
 
   if (!active) return null;
-  const category = flagged === null ? null : categoryOf(flagged);
+  const category = flagged === null ? null : flagged;
   if (category === null) return null;
   const reasonKeyName = reasonKey(category);
   return (

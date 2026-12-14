@@ -1,14 +1,6 @@
-# Evaluation-time checks of Super duper secure messaging mode
-# (modules/super-duper-secure-messaging.nix, modules/options.nix
-# losos.superDuperSecureMessaging.*, nix/simplex-chat.nix,
-# nix/sensitive-model.nix). No VM, in the style of
-# nix/tests/edgeless-eval.nix: `nix flake check --no-build` turns red the
-# moment the merged configuration drifts, at zero build cost.
-#
-# The service's start script is a generated shell script whose text cannot
-# be read at evaluation time, so the module builds its argument list as a
-# Nix list `simplexArgs` and exposes it on the unit as
-# LOSOS_SIMPLEX_FLAGS; the checks read that string.
+# Evaluation checks of the mode (no VM), so `nix flake check --no-build` goes
+# red when the merged configuration drifts. The start script is opaque at
+# eval time, so the module exposes its flags as LOSOS_SIMPLEX_FLAGS.
 {
   pkgs,
   lib,
@@ -52,6 +44,7 @@ let
     }).config;
 
   ssvc = on.systemd.services.${serviceName} or { };
+  dbKey = on.losos.credentials.entries.simplex-db-key;
   scfg = ssvc.serviceConfig or { };
   senv = ssvc.environment or { };
   safter = ssvc.after or [ ];
@@ -104,27 +97,46 @@ let
   lanOnly = import ../../modules/lan-only.nix;
 in
 # The stock install (enable unset) has no such service.
-assert must (!(stockServices ? ${serviceName})) "the stock install runs Super duper secure messaging mode";
 assert must (
-  !(stockServices ? "${serviceName}-setup")
-) "the stock install runs Super duper secure messaging mode setup";
+  !(stockServices ? ${serviceName})
+) "the stock install runs Super duper secure messaging mode";
+assert must (
+  !(stock.losos.credentials.entries ? simplex-db-key)
+) "the stock install keeps a SimpleX key";
 assert must (stockSuggestionsEnv == "0") "stock LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS is not \"0\"";
-assert must (!stock.losos.superDuperSecureMessaging.enable)
-  "stock install has Super duper secure messaging mode on";
+assert must (
+  !stock.losos.superDuperSecureMessaging.enable
+) "stock install has Super duper secure messaging mode on";
 # enable = true: the service exists, statically, as its own user.
-assert must (on.systemd.services ? ${serviceName}) "Super duper secure messaging mode has no service";
-assert must (on.systemd.services ? "${serviceName}-setup") "no key setup oneshot";
+assert must (
+  on.systemd.services ? ${serviceName}
+) "Super duper secure messaging mode has no service";
+# The database key is a sealed credential, made once, never rotated.
+assert must (dbKey.services == [ serviceName ]) "simplex-db-key goes to ${toString dbKey.services}";
+assert must (
+  dbKey.format == "hex-32" && !dbKey.rotate
+) "simplex-db-key is not a fixed hex-32 credential";
+assert must (lib.elem "simplex-db-key" (
+  scfg.LoadCredentialEncrypted or [ ]
+)) "the key is not loaded encrypted";
+assert must (!(scfg ? LoadCredential)) "the key is still loaded from a plaintext file";
 assert must (!(scfg.DynamicUser or false)) "${serviceName} is DynamicUser";
-assert must ((scfg.User or "") == userName) "${serviceName} runs as ${scfg.User or "(nobody)"}, not ${userName}";
-assert must ((scfg.Group or "") == userName)
-  "${serviceName} runs as group ${scfg.Group or "(nobody)"}, not ${userName}";
+assert must (
+  (scfg.User or "") == userName
+) "${serviceName} runs as ${scfg.User or "(nobody)"}, not ${userName}";
+assert must (
+  (scfg.Group or "") == userName
+) "${serviceName} runs as group ${scfg.Group or "(nobody)"}, not ${userName}";
 assert must (on.users.users ? ${userName}) "no static system user ${userName}";
 assert must (on.users.users.${userName}.isSystemUser or false) "${userName} is not a system user";
-assert must ((on.users.users.${userName}.group or "") == userName) "${userName}'s group is not ${userName}";
+assert must (
+  (on.users.users.${userName}.group or "") == userName
+) "${userName}'s group is not ${userName}";
 assert must (on.users.groups ? ${userName}) "no group ${userName}";
 assert must (!(on.users.users.${userName}.createHome or false)) "${userName} would get a home";
 # What simplex-chat is called with.
-assert must (lib.hasInfix "--smp-proxy always" flags) "no --smp-proxy always in LOSOS_SIMPLEX_FLAGS: ${flags}";
+assert must (lib.hasInfix "--smp-proxy always" flags)
+  "no --smp-proxy always in LOSOS_SIMPLEX_FLAGS: ${flags}";
 assert must (lib.hasInfix "--smp-proxy-fallback no" flags)
   "no --smp-proxy-fallback no in LOSOS_SIMPLEX_FLAGS: ${flags}";
 assert must (lib.hasInfix "--smp-proxy always" flags) "no --smp-proxy always with Tor on: ${flags}";
@@ -133,55 +145,89 @@ assert must (lib.hasInfix "--socks-proxy 127.0.0.1:${toString torSocksPort}" fla
   "no --socks-proxy 127.0.0.1:${toString torSocksPort} in LOSOS_SIMPLEX_FLAGS: ${flags}";
 assert must (lib.hasInfix "--socks-proxy 127.0.0.1:9065" flags)
   "no --socks-proxy 127.0.0.1:9065 in LOSOS_SIMPLEX_FLAGS: ${flags}";
-assert must (lib.hasInfix "--socks-mode always" flags) "no --socks-mode always in LOSOS_SIMPLEX_FLAGS: ${flags}";
-assert must (lib.hasInfix "--host-mode onion" flags) "no --host-mode onion in LOSOS_SIMPLEX_FLAGS: ${flags}";
-assert must (lib.hasInfix "--tcp-timeout 30" flags) "no --tcp-timeout 30 in LOSOS_SIMPLEX_FLAGS: ${flags}";
+assert must (lib.hasInfix "--socks-mode always" flags)
+  "no --socks-mode always in LOSOS_SIMPLEX_FLAGS: ${flags}";
+assert must (lib.hasInfix "--host-mode onion" flags)
+  "no --host-mode onion in LOSOS_SIMPLEX_FLAGS: ${flags}";
+assert must (lib.hasInfix "--tcp-timeout 30" flags)
+  "no --tcp-timeout 30 in LOSOS_SIMPLEX_FLAGS: ${flags}";
 assert must (lib.elem "tor.service" safter) "service is not after tor.service";
 assert must (lib.elem "tor.service" swants) "service does not want tor.service";
 # Tor, on by default.
 assert must on.services.tor.enable "services.tor.enable is off";
 assert must on.services.tor.client.enable "services.tor.client.enable is off";
-assert must ((socks.addr or "") == "127.0.0.1") "Tor SOCKS listens on ${socks.addr or "(nothing)"}, not 127.0.0.1";
+assert must (
+  (socks.addr or "") == "127.0.0.1"
+) "Tor SOCKS listens on ${socks.addr or "(nothing)"}, not 127.0.0.1";
 assert must (
   (socks.port or 0) == torSocksPort
 ) "Tor SOCKS port is ${toString (socks.port or 0)}, not tor.socksPort (${toString torSocksPort})";
 assert must (socks.IsolateDestAddr or false) "Tor SOCKS has no IsolateDestAddr";
 # Firewall owner rules, in the style of loopbackRule in modules/chat.nix.
-assert must (lib.hasInfix "iptables -w -I ${apiRule}" fwOn) "no iptables -w -I for the API rule: ${fwOn}";
+assert must (lib.hasInfix "iptables -w -I ${apiRule}" fwOn)
+  "no iptables -w -I for the API rule: ${fwOn}";
 assert must (lib.hasInfix "iptables -w -D ${apiRule}" fwOn) "no iptables -w -D for the API rule";
 assert must (lib.hasInfix "iptables -w -D ${apiRule}" fwStopOn)
   "no iptables -w -D for the API rule in extraStopCommands";
-assert must (lib.hasInfix "iptables -w -I ${torSocksRule}" fwOn) "no iptables -w -I for the Tor SOCKS rule";
-assert must (lib.hasInfix "iptables -w -D ${torSocksRule}" fwOn) "no iptables -w -D for the Tor SOCKS rule";
+assert must (lib.hasInfix "iptables -w -I ${torSocksRule}" fwOn)
+  "no iptables -w -I for the Tor SOCKS rule";
+assert must (lib.hasInfix "iptables -w -D ${torSocksRule}" fwOn)
+  "no iptables -w -D for the Tor SOCKS rule";
 assert must (lib.hasInfix "iptables -w -D ${torSocksRule}" fwStopOn)
   "no iptables -w -D for the Tor SOCKS rule in extraStopCommands";
 # tor.enable = false: no Tor anywhere.
-assert must (!(lib.hasInfix "--socks-proxy" torFlags)) "tor off still passes --socks-proxy: ${torFlags}";
-assert must (!(lib.hasInfix "--socks-mode" torFlags)) "tor off still passes --socks-mode: ${torFlags}";
-assert must (!(lib.hasInfix "--host-mode" torFlags)) "tor off still passes --host-mode: ${torFlags}";
-assert must (!(lib.hasInfix "--tcp-timeout" torFlags)) "tor off still passes --tcp-timeout: ${torFlags}";
-assert must (lib.hasInfix "--smp-proxy always" torFlags) "tor off loses --smp-proxy always: ${torFlags}";
-assert must (lib.hasInfix "--smp-proxy-fallback no" torFlags) "tor off loses --smp-proxy-fallback no: ${torFlags}";
+assert must (
+  !(lib.hasInfix "--socks-proxy" torFlags)
+) "tor off still passes --socks-proxy: ${torFlags}";
+assert must (
+  !(lib.hasInfix "--socks-mode" torFlags)
+) "tor off still passes --socks-mode: ${torFlags}";
+assert must (
+  !(lib.hasInfix "--host-mode" torFlags)
+) "tor off still passes --host-mode: ${torFlags}";
+assert must (
+  !(lib.hasInfix "--tcp-timeout" torFlags)
+) "tor off still passes --tcp-timeout: ${torFlags}";
+assert must (lib.hasInfix "--smp-proxy always" torFlags)
+  "tor off loses --smp-proxy always: ${torFlags}";
+assert must (lib.hasInfix "--smp-proxy-fallback no" torFlags)
+  "tor off loses --smp-proxy-fallback no: ${torFlags}";
 assert must (!(lib.elem "tor.service" torAfter)) "tor off still orders after tor.service";
 assert must (!(lib.elem "tor.service" torWants)) "tor off still wants tor.service";
 assert must (!torOff.services.tor.enable) "tor off still enables services.tor";
 assert must (!torOff.services.tor.client.enable) "tor off still enables services.tor.client";
-assert must (!(lib.hasInfix "iptables -w -I ${torSocksRule}" fwTorOff)) "tor off still inserts the Tor SOCKS rule";
-assert must (!(lib.hasInfix "iptables -w -D ${torSocksRule}" fwTorOff)) "tor off still deletes the Tor SOCKS rule";
-assert must (!(lib.hasInfix "iptables -w -D ${torSocksRule}" fwStopTorOff))
-  "tor off still removes the Tor SOCKS rule on stop";
-assert must (!(lib.hasInfix "--dport ${toString torSocksPort}" fwTorOff)) "tor off has a rule for the Tor SOCKS port";
+assert must (
+  !(lib.hasInfix "iptables -w -I ${torSocksRule}" fwTorOff)
+) "tor off still inserts the Tor SOCKS rule";
+assert must (
+  !(lib.hasInfix "iptables -w -D ${torSocksRule}" fwTorOff)
+) "tor off still deletes the Tor SOCKS rule";
+assert must (
+  !(lib.hasInfix "iptables -w -D ${torSocksRule}" fwStopTorOff)
+) "tor off still removes the Tor SOCKS rule on stop";
+assert must (
+  !(lib.hasInfix "--dport ${toString torSocksPort}" fwTorOff)
+) "tor off has a rule for the Tor SOCKS port";
 assert must (lib.hasInfix "iptables -w -I ${apiRule}" fwTorOff) "tor off loses the API rule";
 # Sensitive-topic suggestions (nix/sensitive-model.nix, /sensitive/ LAN only).
-assert must (frontLocations ? ${suggestionsPath}) "no nginx ${suggestionsPath} location with suggestions on";
+assert must (
+  frontLocations ? ${suggestionsPath}
+) "no nginx ${suggestionsPath} location with suggestions on";
 assert must (lib.hasSuffix "/" sensitiveAlias) "sensitive location alias does not end in /";
 assert must (lib.hasSuffix "losos-sensitive-model/" sensitiveAlias)
-  "sensitive location alias is ${if sensitiveAlias == "" then "(none)" else sensitiveAlias}, not the losos-sensitive-model linkFarm";
+  "sensitive location alias is ${
+    if sensitiveAlias == "" then "(none)" else sensitiveAlias
+  }, not the losos-sensitive-model linkFarm";
 assert must (sensitiveExtraConfig == lanOnly) "sensitive location is not LAN-only like /voice/";
 assert must (suggestionsEnv == "1") "LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS is not \"1\"";
-assert must (suggestionsOffEnvValue == "0") "suggestions off does not set LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS=0";
-assert must (!(suggestionsOffLocations ? ${suggestionsPath})) "suggestions off still serves ${suggestionsPath}";
-assert must on.losos.superDuperSecureMessaging.suggestions.enable "suggestions.enable default is off";
+assert must (
+  suggestionsOffEnvValue == "0"
+) "suggestions off does not set LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS=0";
+assert must (
+  !(suggestionsOffLocations ? ${suggestionsPath})
+) "suggestions off still serves ${suggestionsPath}";
+assert must on.losos.superDuperSecureMessaging.suggestions.enable
+  "suggestions.enable default is off";
 assert must on.losos.superDuperSecureMessaging.tor.enable "tor.enable default is off";
 assert must on.losos.superDuperSecureMessaging.enable "enable did not take";
 

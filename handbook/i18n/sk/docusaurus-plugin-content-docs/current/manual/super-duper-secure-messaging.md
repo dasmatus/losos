@@ -24,7 +24,8 @@ skupinách. Zatiaľ len text: žiadne súbory; hovory zostávajú v Matrix.
 - **Súkromné smerovanie správ.** Server príjemcu sa nedozvie, ktorý
   server zariadenie kontaktuje.
 - **Šifrovanie v pokoji.** Databáza SimpleX na zariadení je šifrovaná
-  (SQLCipher, náhodný kľúč).
+  (SQLCipher, náhodný kľúč zapečatený do TPM, bez neho vlastným kľúčom
+  zariadenia, nikdy uložený ako čistý text).
 - **Obsah správ sa nezaznamenáva.** Obsah správ sa nikdy neloguje; nič sa
   nedotýka Synapse ani Matrix; zo zariadenia neodchádza nič iné než dáta
   šifrované pre relaye SimpleX.

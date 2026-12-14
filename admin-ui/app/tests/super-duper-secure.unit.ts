@@ -1,23 +1,12 @@
 import assert from './assert.ts';
 
-const superDuper = await import('../src/chat/super-duper-secure.tsx');
+const storageModule = await import('../src/chat/secure/storage.ts');
+const route = await import('../src/chat/secure/route.ts');
 
-const {
-  flagRoom,
-  flaggedKey,
-  markFlagged,
-  parseSuperDuperHash,
-  parseSuperDuperRoute,
-  readFlagged,
-  readSwitched,
-  setSwitched,
-  superDuperConversationHash,
-  superDuperJoinHash,
-  superDuperJoinUrl,
-  switchedKey,
-} = superDuper;
+const { flagRoom, flaggedKey, readFlagged, readSwitched, setSwitched, switchedKey } = storageModule;
+const { parseSuperDuperHash, superDuperConversationHash, superDuperJoinHash, superDuperJoinUrl } = route;
 
-class MemoryStorage implements superDuper.SuperDuperStorage {
+class MemoryStorage implements storageModule.SuperDuperStorage {
   values = new Map<string, string>();
   getItem(key: string): string | null {
     return this.values.get(key) ?? null;
@@ -39,8 +28,8 @@ assert.equal(parseSuperDuperHash('#/super-duper-secure/contact/1/extra'), null);
 
 assert.deepEqual(parseSuperDuperHash('#/super-duper-secure/contact/12'), { type: 'conversation', kind: 'contact', id: 12 });
 assert.deepEqual(parseSuperDuperHash('#/super-duper-secure/group/34'), { type: 'conversation', kind: 'group', id: 34 });
-assert.deepEqual(parseSuperDuperRoute(superDuperConversationHash({ kind: 'contact', id: 7 })), { type: 'conversation', kind: 'contact', id: 7 });
-assert.deepEqual(parseSuperDuperRoute(superDuperConversationHash({ kind: 'group', id: 9 })), { type: 'conversation', kind: 'group', id: 9 });
+assert.deepEqual(parseSuperDuperHash(superDuperConversationHash({ kind: 'contact', id: 7 })), { type: 'conversation', kind: 'contact', id: 7 });
+assert.deepEqual(parseSuperDuperHash(superDuperConversationHash({ kind: 'group', id: 9 })), { type: 'conversation', kind: 'group', id: 9 });
 
 const invitation = 'https://smp.example/i#abc?x=1&y=a b';
 const encoded = encodeURIComponent(invitation);
@@ -61,7 +50,7 @@ flagRoom(room, 'tax', storage);
 assert.equal(readFlagged(room, storage), 'tax');
 assert.equal(storage.getItem(flaggedKey(room)), 'tax');
 assert.equal(readFlagged(room, storage), 'tax');
-markFlagged(room, 'legal', storage);
+flagRoom(room, 'legal', storage);
 assert.equal(readFlagged(room, storage), 'tax');
 
 const switchedRef = { kind: 'contact', id: 42 } as const;
@@ -82,11 +71,9 @@ flagRoom('!other:mattbox.local', 'credentials', persisted);
 assert.equal(readFlagged('!other:mattbox.local', persisted), 'credentials');
 assert.equal(persisted.getItem(flaggedKey('!other:mattbox.local')), 'credentials');
 
-for (const name of Object.keys(superDuper)) {
-  assert.equal(/dismiss/i.test(name), false, `dismissal export: ${name}`);
+// The card cannot be dismissed: nothing exports a way to clear a flag.
+for (const name of Object.keys(storageModule)) {
+  assert.equal(/dismiss|clear/i.test(name), false, `dismissal export: ${name}`);
 }
-assert.equal('dismiss' in superDuper, false);
-assert.equal('dismissFlagged' in superDuper, false);
-assert.equal('clearFlagged' in superDuper, false);
 
 console.log('super-duper-secure: ok');

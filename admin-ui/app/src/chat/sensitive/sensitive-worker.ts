@@ -1,10 +1,7 @@
 /// <reference lib="webworker" />
-/* The sensitive-topic check runs here, in a worker, so typing never
- * stutters. Messages: `init`, `classify {id, text}` in; `answer {id,
- * label}` out. Nothing leaves the page: the model is served by this box,
- * classification is local.
- *
- * Protocol labels: the seven categories, or `none`. */
+/* The sensitive-topic check, in a worker so typing never stutters:
+ * `init` and `classify {id, text}` in, `answer {id, label}` out, the label
+ * one of the seven categories or `none`. Nothing leaves the page. */
 
 import { openClassifier, type Classifier } from "./model";
 import type { SensitiveIn, SensitiveOut } from "./detector";
