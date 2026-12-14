@@ -85,6 +85,9 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
     if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
+  // The AI switch is off unless a check wants Ask AI: with no answer the
+  // page counts AI as on and leads the bar with Ask AI on the device.
+  await page.route('**/api/ai', (route) => json(route, 200, assistant ? {} : { disable: true }));
   await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));
   await page.route('**/api/assistant/asks', (route) => {
     asked.push(JSON.parse(route.request().postData() ?? '{}'));
