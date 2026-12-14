@@ -728,11 +728,9 @@ let
         recipe = logs["recipe"]
         assert "archive /github/workspace/" in recipe and ".cpkg" in recipe, recipe
 
-    with subtest("each job is a check on the commit"):
+    with subtest("a build is no check: the commit carries no Mesh CI status"):
         statuses = forge(boxa, "GET", f"/repos/matus/site/commits/{sha}/statuses")
-        got = {s["context"]: s["state"] for s in statuses["statuses"]}
-        assert got.get("CI / services (push)") == "success", got
-        assert got.get("CI / recipe (push)") == "success", got
+        assert statuses["statuses"] == [], statuses
 
     with subtest("a private repository's job stays on its own box"):
         push("notes")
