@@ -1,0 +1,121 @@
+/* LosOS Login's sign-in page. Colours come from the box's own tokens
+ * (/auth/tokens.css, the admin pages' tokens.css), so the page follows the
+ * palette and light or dark with the rest of the box. No script anywhere:
+ * the only motion is the card settling in, and none under reduced motion. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  color: var(--ink, #e2e8ee);
+  background: var(--ground, #0a0e12);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* The full-bleed backdrop: misty ridges in the accent, drawn with
+ * gradients so the page fetches nothing but its two stylesheets. */
+.stage {
+  min-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  padding: clamp(1rem, 5vw, 4rem) clamp(1rem, 8vw, 10rem);
+  background:
+    linear-gradient(160deg, transparent 55%, rgba(var(--ground-rgb, 10, 14, 18), .85) 56%),
+    linear-gradient(200deg, transparent 62%, rgba(var(--ground-rgb, 10, 14, 18), .7) 63%),
+    radial-gradient(120% 80% at 80% 10%, rgba(var(--accent-rgb, 72, 179, 192), .35), transparent 60%),
+    radial-gradient(90% 70% at 10% 90%, rgba(var(--accent-rgb, 72, 179, 192), .18), transparent 70%),
+    var(--ground, #0a0e12);
+}
+
+.card {
+  padding: 2.5rem 2.25rem 2rem;
+  border: 1px solid var(--line, #212c36);
+  border-radius: 1.25rem;
+  background: rgba(var(--surface-rgb, 20, 27, 34), .94);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .25);
+  animation: settle .45s ease-out both;
+}
+
+h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
+
+.lede { margin: .35rem 0 2rem; color: var(--muted, #94a2b0); overflow-wrap: anywhere; }
+
+.notice {
+  margin: 0 0 1.25rem;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  color: var(--crit, #d1756c);
+  background: var(--sunk, #10171d);
+}
+
+.form { display: grid; gap: 1rem; }
+
+.field { display: grid; gap: .4rem; font-size: .9rem; color: var(--muted, #94a2b0); }
+
+.field input {
+  width: 100%;
+  padding: .85rem 1.25rem;
+  border: 1px solid var(--line, #212c36);
+  border-radius: 999px;
+  color: var(--ink, #e2e8ee);
+  background: var(--sunk, #10171d);
+  font: inherit;
+}
+
+.field input:focus-visible,
+.keep input:focus-visible,
+.go:focus-visible,
+.help a:focus-visible {
+  outline: 2px solid var(--accent, #48b3c0);
+  outline-offset: 2px;
+}
+
+.keep { display: flex; gap: .6rem; align-items: center; font-size: .9rem; color: var(--muted, #94a2b0); }
+
+.keep input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent, #48b3c0); }
+
+.go {
+  margin-top: .5rem;
+  padding: .9rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--surface, #141b22);
+  background: var(--ink, #e2e8ee);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform .15s ease-out, opacity .15s ease-out;
+}
+
+.go:hover { opacity: .92; }
+.go:active { transform: scale(.98); }
+
+.help { margin: 2rem 0 0; text-align: center; color: var(--muted, #94a2b0); }
+
+.help a { color: var(--ink, #e2e8ee); text-underline-offset: .25em; }
+
+.brand { padding: 1rem; }
+
+.brand .name { margin: 0 0 .75rem; font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 500; line-height: 1.1; }
+
+.brand .tag { margin: 0; max-width: 24rem; font-size: 1.2rem; color: var(--muted, #94a2b0); }
+
+@keyframes settle {
+  from { opacity: 0; transform: translateY(.75rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 48rem) {
+  .stage { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .brand { order: -1; padding: 0 .25rem; }
+  .brand .tag { font-size: 1rem; }
+  .card { padding: 2rem 1.5rem 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+  .go { transition: none; }
+}
