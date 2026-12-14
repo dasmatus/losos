@@ -162,6 +162,9 @@ archive, and it carries everything with it: the text (`document.mdx`), a
 picture under `media/`. Move it, share it or back it up and the pictures
 come along.
 
+- **New**: New document, New presentation and New template in LosOS Cloud
+  make a packed file, `Untitled document.paperx` and so on. The box packs
+  the starting text, and every picture added later goes inside the file.
 - **Importing** a PowerPoint, Word or OpenDocument file from LosOS Cloud
   makes a packed file. Nothing else is written next to it, so two imports
   that both have an `image1.png` cannot get in each other's way.

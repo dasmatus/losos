@@ -162,6 +162,9 @@ v archíve `tar`, a nesie so sebou všetko: text (`document.mdx`), súbory
 `manifest.json` a `mimetype`, ktoré hovoria, o čo ide, a každý obrázok
 v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky idú s ním.
 
+- **Nový**: Nový dokument, Nová prezentácia a Nová šablóna v LosOS Cloud
+  vytvoria zbalený súbor, `Dokument bez názvu.paperx` a podobne. Box zbalí
+  úvodný text a každý neskôr pridaný obrázok ide dovnútra súboru.
 - **Import** súboru PowerPoint, Word alebo OpenDocument z LosOS Cloud
   vytvorí zbalený súbor. Vedľa neho sa nezapíše nič ďalšie, takže dva
   importy s rovnakým `image1.png` si neprekážajú.

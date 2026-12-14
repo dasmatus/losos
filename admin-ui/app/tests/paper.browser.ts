@@ -3,9 +3,9 @@
  * `.tmplt`, MDX edited as it looks.
  *
  * What is checked: the files bar's New document, New presentation and New
- * template make "Untitled document.paper" (the next free name when it is
- * taken), "Untitled presentation.slides" and "Untitled template.tmplt" with
- * the text the editor itself would write, and open them at
+ * template make "Untitled document.paperx" (the next free name when it is
+ * taken), "Untitled presentation.slidesx" and "Untitled template.tmpltx",
+ * packed by the box from the text the editor itself would write, and open them at
  * /cloud/office/<id> in the editor, never in an embedded legacy editor; the
  * page draws a document's headings, marks, lists, table, callout and
  * footnote, with the bar above it; the bar's buttons and the Insert menu
@@ -75,16 +75,17 @@ let BASELINE: string[] = [];
 
 console.log('paper checks');
 
-await check('New document makes the next free Untitled document.paper and opens it in Office', async () => {
-  const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paper'] });
+await check('New document makes the next free Untitled document.paperx, packed by the box, and opens it in Office', async () => {
+  const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paperx'] });
   await page.getByRole('button', { name: 'New document' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made.length, 1, JSON.stringify(made));
-  assert.equal(made[0]!.path, 'Untitled document 2.paper');
+  assert.equal(made[0]!.path, 'Untitled document 2.paperx');
   assert.equal(made[0]!.ifNew, '1');
+  assert.equal(made[0]!.pack, '1', 'the box packs the starter text');
   assert.equal(made[0]!.body, '# Untitled document\n');
   await page.locator('[data-paper-office=paper]').waitFor();
-  await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paper' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paperx' }).waitFor();
   await page.getByTestId('office-bar').getByText('Document', { exact: true }).waitFor();
   assert.equal(await page.locator('iframe').count(), 0, 'never an embedded editor');
   assert.deepEqual(errors, []);
@@ -95,7 +96,8 @@ await check('New presentation starts with a title slide and one more', async () 
   const { page, context, made } = await openCloud('/cloud/files');
   await page.getByRole('button', { name: 'New presentation' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
-  assert.equal(made[0]!.path, 'Untitled presentation.slides');
+  assert.equal(made[0]!.path, 'Untitled presentation.slidesx');
+  assert.equal(made[0]!.pack, '1');
   assert.match(made[0]!.body!, /^<Slide layout="title">\n# Untitled presentation\n\n.+\n<\/Slide>\n\n<Slide layout="content">\n## .+\n\n- .+\n<\/Slide>\n$/);
   await page.locator('[data-paper-office=slides]').waitFor();
   await context.close();
@@ -105,7 +107,8 @@ await check('New template starts with a title page in the STN stylesheet', async
   const { page, context, made } = await openCloud('/cloud/files');
   await page.getByRole('button', { name: 'New template' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
-  assert.equal(made[0]!.path, 'Untitled template.tmplt');
+  assert.equal(made[0]!.path, 'Untitled template.tmpltx');
+  assert.equal(made[0]!.pack, '1');
   assert.equal(
     made[0]!.body,
     '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',

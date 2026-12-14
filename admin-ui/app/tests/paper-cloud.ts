@@ -32,8 +32,12 @@ export interface Entry {
   favorite: boolean;
 }
 
-export const mimeOf = (name: string): string =>
-  name.endsWith('.slides') ? 'text/vnd.losos.slides' : name.endsWith('.tmplt') ? 'text/vnd.losos.tmplt' : 'text/vnd.losos.paper';
+/** A packed `.paperx` is a tar.xz; the plain kinds are MDX text. */
+export function mimeOf(name: string): string {
+  const kind = /\.(paper|slides|tmplt)(x?)$/.exec(name);
+  const [base, packed] = kind ? [kind[1], kind[2]] : ['paper', ''];
+  return packed ? `application/vnd.losos.${base}+tar+xz` : `text/vnd.losos.${base}`;
+}
 
 export const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): Entry => ({
   id,
@@ -50,6 +54,7 @@ export const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): 
 export interface Made {
   path: string;
   ifNew: string | null;
+  pack: string | null;
   body: string | null;
   entry: Entry;
 }
@@ -94,7 +99,7 @@ export function paperCloud(browser: Browser, origin: string) {
         const at = url.searchParams.get('path') ?? '';
         if (taken.includes(at)) return json(route, 409, { code: 'exists', error: 'exists' });
         const e = entry(next++, at, mimeOf(at));
-        made.push({ path: at, ifNew: url.searchParams.get('ifNew'), body: req.postData(), entry: e });
+        made.push({ path: at, ifNew: url.searchParams.get('ifNew'), pack: url.searchParams.get('pack'), body: req.postData(), entry: e });
         byId[e.id] = e;
         return json(route, 201, e);
       }

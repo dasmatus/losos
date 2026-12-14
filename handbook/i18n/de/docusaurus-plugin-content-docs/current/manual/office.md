@@ -173,6 +173,9 @@ Dokument wie das einfache `.paper`, `.slides` oder `.tmplt`, mit `xz` in einem
 jedes Bild unter `media/`. Wer die Datei verschiebt, teilt oder sichert,
 nimmt die Bilder mit.
 
+- **Neu**: Neues Dokument, Neue Präsentation und Neue Vorlage in LosOS Cloud
+  legen eine gepackte Datei an, `Unbenanntes Dokument.paperx` und so weiter. Die
+  Box packt den Anfangstext, und jedes später eingefügte Bild kommt in die Datei.
 - **Importieren** einer PowerPoint-, Word- oder OpenDocument-Datei aus LosOS
   Cloud erzeugt eine gepackte Datei. Daneben wird nichts geschrieben, zwei
   Importe mit je einem `image1.png` kommen sich also nicht in die Quere.
