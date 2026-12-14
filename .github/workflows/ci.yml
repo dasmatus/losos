@@ -728,6 +728,10 @@ jobs:
     needs: [changes]
     if: ${{ !inputs.release_tags && needs.changes.outputs.ui == 'true' }}
     runs-on: ubuntu-latest
+    # The Playwright step below may not fail this job (the exports after it
+    # must run), so its outcome goes out here and `result` fails on it.
+    outputs:
+      playwright: ${{ steps.build-admin-ui-check.outcome }}
     # losos-admin-ui builds losos-lab-render, Bevy for wasm32 twice, which
     # alone takes about 20 minutes from an empty cache. With the calls
     # browser checks the job took about 41 minutes on a warm run and hit 60
@@ -1575,9 +1579,14 @@ jobs:
         include:
           - os: linux
             runner: ubuntu-latest
-          # Intel, so QEMU translates x86 on x86.
+          # Apple silicon, not macos-15-intel: Homebrew ended Intel x86_64
+          # support in September 2026 and ships no bottles for it, so
+          # `brew install qemu` there builds QEMU and 20 dependencies from
+          # source for an hour and dies in python@3.15's link step (the run
+          # of 2026-12-13 14:11). On arm64 every formula is a bottle, and
+          # QEMU translates the x86 box under TCG as it did before.
           - os: macos
-            runner: macos-15-intel
+            runner: macos-15
           - os: windows
             runner: windows-latest
     steps:
@@ -1748,6 +1757,7 @@ jobs:
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          PLAYWRIGHT: ${{ needs.registrar-and-ui.outputs.playwright }}
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS" | sort
@@ -1765,6 +1775,13 @@ jobs:
           soft=$(jq -r --argjson b "$blocking" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | select(.key as $k | $b | index($k) | not) | .key' <<<"$NEEDS")
           if [ -n "$soft" ]; then
             echo "::warning::failed or cancelled (advisory): $(tr '\n' ' ' <<<"$soft")"
+          fi
+          # The Playwright suite blocks too. Its step in registrar-and-ui is
+          # continue-on-error so the job still exports the bundle the ISO
+          # needs, which left the job green while the suite was red; the job
+          # hands the step's outcome over instead.
+          if [ "$PLAYWRIGHT" = failure ]; then
+            bad="${bad:+$bad }playwright (registrar-and-ui)"
           fi
           if [ -n "$bad" ]; then
             echo "::error::failed or cancelled (blocking): $(tr '\n' ' ' <<<"$bad")"
