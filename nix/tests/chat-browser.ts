@@ -236,6 +236,7 @@ async function on() {
     // and above the messages; the send below takes it away.
     if (i === 0) {
       await eva.waitForFunction(() => document.body.innerText.includes("Matus is typing…"), null, { timeout: 15_000 });
+      await shot(eva, "typing-eva");
     }
     await film(owner, `typing-${i + 1}`, `${HOST}/chat/`, `typing: ${typed}`, "type", { composer });
   }
@@ -359,7 +360,8 @@ async function on() {
   await shot(owner, "share-from-cloud");
   await sendTo.getByRole("button", { name: /Eva/ }).first().click();
   const draft = owner.getByRole("textbox", { name: "Message Eva" });
-  await owner.waitForFunction(() => document.querySelector('textarea[aria-label="Message Eva"]')?.value === "The plan is in the file.");
+  // The composer is an editor, not a textarea: its text is in data-value.
+  await owner.locator('[aria-label="Message Eva"][data-value="The plan is in the file."]').waitFor();
   if (new URL(owner.url()).searchParams.has("share")) throw new Error(`the share link stayed: ${owner.url()}`);
   await draft.press("Enter");
   await eva.getByRole("log").getByText(PLAN).first().waitFor();
