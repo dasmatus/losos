@@ -32,6 +32,9 @@ in
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
+  # LosOS Forum and the blogs ship inside the backend package too
+  # (modules/forum.nix).
+  losos.forum.enable = lib.mkDefault true;
   losos.ci.pm = lib.mkDefault pkgs'.pm;
   losos.ci.pmPlugin = lib.mkDefault pkgs'.losos-ci-pm-plugin;
   losos.admin.ui = lib.mkDefault pkgs'.losos-admin-ui;

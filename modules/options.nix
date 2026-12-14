@@ -1971,6 +1971,21 @@ in
       '';
     };
 
+    # ── LosOS Forum and the blogs (modules/forum.nix) ──────────────────
+    forum.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run LosOS Forum (boards, topics and live channels at /forum/) and
+        everyone's blog (/blog/<name>, on the fediverse through ActivityPub)
+        on a Unix socket behind the front vhost. Anyone may read; people
+        signed in with LosOS Login write, and only while the box reaches an
+        official edge straight or is part of the main cluster. Behind a
+        local gateway or with no edge the pages stay readable and nothing
+        new goes out.
+      '';
+    };
+
     startupSound.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -5143,6 +5158,40 @@ in
   # Tunnel length of the box's and the edge's I2P services
   # (modules/hidden-lib.nix); null is i2pd's own default. Only a test's
   # private I2P network, with too few routers for three hops, sets it.
+  # LosOS Forum runs: the option and the backend that carries it. Read by
+  # modules/forum.nix, modules/containers.nix (the bundle's reach) and
+  # modules/daemon.nix (the sidebar). Read-only.
+  options.lososInternal.forum.live = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = config.losos.forum.enable && config.losos.backend.package != null;
+    description = "LosOS Forum and the blogs run.";
+  };
+  # Where losos-forum reads the edge path for its gate (losos-gate's
+  # RUN_DIR) and the box's domains, and whether it delivers to private
+  # addresses. Only the VM test (nix/tests/forum.nix) moves them: it sets
+  # the path and the name itself, and its fediverse lives on the test
+  # network.
+  options.lososInternal.forum.gateDir = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/run/losos";
+    description = "The folder holding edge-path.env and edge-none for the Forum's gate.";
+  };
+  options.lososInternal.forum.publicNames = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/var/lib/losos-public-names/domains.json";
+    description = "The JSON list of the box's own domains the blogs take their name from.";
+  };
+  options.lososInternal.forum.privateNetwork = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    default = false;
+    description = "Let the blogs deliver to and fetch from private addresses.";
+  };
+
   options.lososInternal.hidden.i2pHops = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;
     internal = true;

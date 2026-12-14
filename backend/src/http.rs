@@ -831,6 +831,12 @@ fn shared_apps(api: &Api) -> Vec<&'static str> {
     if std::env::var_os("LOSOS_CI_SOCKET").is_some() {
         apps.push("ci");
     }
+    // modules/forum.nix names the socket while LosOS Forum runs: the Forum
+    // and the blogs are one service.
+    if std::env::var_os("LOSOS_FORUM_SOCKET").is_some() {
+        apps.push("forum");
+        apps.push("blog");
+    }
     apps
 }
 

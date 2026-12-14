@@ -72,6 +72,8 @@ import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, De
  *   Contacts                (LosOS Contacts at /contacts, wherever LosOS Cloud runs)
  *   Calendar                (LosOS Calendar at /calendar, the same)
  *   Mesh CI                 (workflows at /ci, only on the shared side)
+ *   Forum                   (LosOS Forum at /forum/, wherever it runs)
+ *   Blogs                   (everyone's blog at /blog/, the same service)
  *   Settings            ▾   (a fold only; /settings opens Network)
  *     Network, Hardware, Security, Features, About, Reset
  *
@@ -284,6 +286,22 @@ const TREE: readonly Entry[] = [
     shared: "ci",
   },
   {
+    kind: "link",
+    key: "forum",
+    to: "/forum/",
+    label: "shell.nav.forum",
+    icon: Users,
+    shared: "forum",
+  },
+  {
+    kind: "link",
+    key: "blog",
+    to: "/blog/",
+    label: "shell.nav.blog",
+    icon: Pen,
+    shared: "blog",
+  },
+  {
     kind: "fold",
     key: "settings",
     label: "shell.nav.settings",
@@ -385,6 +403,7 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   }
   if (entry.key === "documents") return path === "/office";
   if (entry.key === "chat") return path === "/chat" || path.startsWith("/chat/");
+  if (entry.key === "forum" || entry.key === "blog") return path === entry.to.slice(0, -1) || path.startsWith(entry.to);
   if (entry.key === "wiki") return path === "/wikis" || path.startsWith("/wikis/");
   if (entry.key.startsWith("cloud")) {
     return [entry.to, ...(entry.also ?? [])].some((to) => path === to || path.startsWith(`${to}/`));

@@ -266,6 +266,23 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
             out.push(link(key, to, label, glyph));
         }
     }
+    // LosOS Forum and the blogs are drawn by their own service for every
+    // browser, so their entries lead straight there, not under /basic/.
+    for (key, to, label, glyph) in [
+        ("forum", "/forum/", "shell.nav.forum", icons::USER_MULTIPLE),
+        ("blog", "/blog/", "shell.nav.blog", icons::PENCIL_EDIT_02),
+    ] {
+        if me.shares(key) {
+            out.push(NavEntry {
+                key: key.to_string(),
+                href: Some(to.to_string()),
+                label: m.t(label),
+                glyph,
+                current: path == to.trim_end_matches('/') || path.starts_with(to),
+                ..NavEntry::default()
+            });
+        }
+    }
     let settings: Vec<NavEntry> = [
         "network",
         "look",

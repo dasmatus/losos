@@ -21,6 +21,7 @@ import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
 import contacts from "./contacts";
+import forum from "./forum";
 import games from "./games";
 import git from "./repos";
 import tracker from "./tracker";
@@ -126,6 +127,7 @@ export const MESSAGES = {
   ...calendar,
   ...menu,
   ...ci,
+  ...forum,
   ...mention,
   ...games,
   ...together,
