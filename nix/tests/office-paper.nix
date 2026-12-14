@@ -54,6 +54,44 @@ let
     export const x = (window.__ran = 6)
   '';
 
+  # Numbered figures, a table caption, cross-references, a list of
+  # tables and GitHub's Markdown, in a Slovak document.
+  figures = pkgs.writeText "Figures.paper" ''
+    ---
+    lang: sk
+    ---
+
+    # Záhrada
+
+    Na <Ref to="bed" /> je záhon, <Ref to="crops" /> uvádza plodiny a <Ref to="water" /> polievanie.
+
+    <Figure src="bed.png" alt="Paradajka" caption="Záhon s paradajkami" id="bed" />
+
+    <Figure caption="Čo kde rastie" id="crops">
+
+    | Záhon | Plodina | Kedy |
+    | :--- | :--- | ---: |
+    | 1 | Paradajky | máj |
+    | 2 | Fazuľa | jún |
+
+    </Figure>
+
+    <Figure caption="Polievanie" id="water">
+
+    ```sh
+    losos-ctl status
+    ```
+
+    </Figure>
+
+    - [x] ~~kúpiť semená~~
+    - [ ] zasadiť, pozri https://losos.dasmat.us[^1]
+
+    <ListOfFigures kind="table" title="Zoznam tabuliek" />
+
+    [^1]: Príručka LosOS.
+  '';
+
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
     export PLAYWRIGHT_BROWSERS_PATH=${
@@ -174,6 +212,8 @@ pkgs.testers.nixosTest {
         )
         # The picture stays on the laptop: the page uploads it.
         laptop.succeed("cp ${picture} /tmp/tomato.png")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
@@ -216,6 +256,9 @@ pkgs.testers.nixosTest {
         assert deck.count("<Slide") == 3, deck
         assert "## This year" in deck, deck
         assert "<Notes>" in deck, deck
+
+    with subtest("numbered figures are drawn and the file is as it was"):
+        assert dav("Figures.paper") == box.succeed("cat ${figures}")
 
     with subtest("the document full of script and the template are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")

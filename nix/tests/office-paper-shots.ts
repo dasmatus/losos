@@ -23,6 +23,7 @@ const VIEW = { width: 1280, height: 900 };
 const DOC = "Untitled document.paper";
 const DECK = "Untitled presentation.slides";
 const HOSTILE = "Hostile.paper";
+const FIGURES = "Figures.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -329,8 +330,38 @@ async function after(s, p, base: string) {
     page: p.getByTestId("paper-page"),
   });
 
+  await figures(s, p, base);
+
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
+}
+
+/** Opens a file from the files bar's list in whatever opens it. */
+async function openFile(p, base: string, name: string) {
+  await p.goto(`${base}/cloud/files`);
+  const row = p.locator(`[data-entry="${name}"]`);
+  await row.waitFor();
+  const link = row.locator("a[href]").first();
+  const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
+  if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
+}
+
+/** A Slovak document with numbered figures, references to them, a list of
+ * tables and GitHub's Markdown: the captions carry their numbers. */
+async function figures(s, p, base: string) {
+  await openFile(p, base, FIGURES);
+  await waitPaper(p, FIGURES);
+  await pm(p).locator("figure[data-label] .mdx-caption-label").first().waitFor();
+  const labels = await pm(p).locator("figure[data-label] > :is(figcaption, .paper-figure-caption) > .mdx-caption-label").allTextContents();
+  if (labels.join(" ") !== "Obr. 1: Tabuľka 1: Výpis 1:") throw new Error(`the captions read ${labels.join(" ")}`);
+  await s.take(p, "figures", "numbered figures, a list of tables and references to them, in Slovak", { kind: "none" }, {
+    caption: pm(p).locator("figure[data-label]").nth(1),
+    ref: pm(p).locator(".mdx-ref").first(),
+  });
+  await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
+  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
+    list: pm(p).locator(".mdx-lof"),
+  });
 }
 
 /** The files bar with the files in it, and the document's menu. */
@@ -358,6 +389,7 @@ async function before(s, p, base: string) {
     [DOC, "document"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
+    [FIGURES, "figures"],
   ]) {
     await p.goto(`${base}/cloud/files`);
     const row = p.locator(`[data-entry="${name}"]`);

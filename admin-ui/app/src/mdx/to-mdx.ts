@@ -149,7 +149,9 @@ function bareAutolink(run: readonly PMNode[], mark: Mark, before: string, after:
     (text.startsWith("www.") && href === `http://${text}`) ||
     (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(text) && href === `mailto:${text}`);
   const opens = before === "" || /[\s*_~(]$/.test(before);
-  const next = after?.isText ? (after.text ?? "") : after === undefined ? "" : "x";
+  // A footnote right after an address is read back as one (losos-mdx's
+  // autolink_notes.rs), as GitHub does.
+  const next = after?.isText ? (after.text ?? "") : after === undefined || after.type.name === "footnote_ref" ? "" : "x";
   const closes = next === "" || /^[\s.,:;!?]/.test(next);
   return plain && same && opens && closes ? text : null;
 }

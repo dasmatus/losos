@@ -135,5 +135,11 @@ check('task lists keep their boxes', () => {
   assert.equal(toMdx(fresh(doc)), text);
 });
 
+check('an address followed by a footnote keeps both', () => {
+  const text = 'see https://losos.dasmat.us[^1]\n\n[^1]: Handbook\n';
+  const { doc } = read(text);
+  assert.equal(toMdx(fresh(doc)), text);
+});
+
 if (failed > 0) throw new Error(`${failed} failed`);
 console.log('office figures: all passed');
