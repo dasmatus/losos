@@ -67,6 +67,8 @@ export function remembered(): Remembered | null {
 }
 
 export function remember(who: Omit<Remembered, "box">): void {
+  // Outside a page (a check that renders on the server) there is no box to remember.
+  if (typeof window === "undefined") return;
   const next: Remembered = { ...who, box: window.location.host, shared: [...who.shared] };
   const before = remembered();
   if (before !== null && JSON.stringify(before) === JSON.stringify(next)) return;
