@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use super::{encode, lock, shown_name, speaks, Asked, Chat, ChatError, Verdict};
 
 /// A single sign-on ticket ([`Chat::sso_ticket`]): it opens one sign-in,
-/// for `name`, back to `redirect`, within [`TICKET_TTL`].
+/// for `name`, back to `redirect`, within [`TicketLimit::LifetimeSecs`].
 #[derive(Debug, Clone)]
 pub(super) struct Ticket {
     pub(super) name: String,
@@ -16,11 +16,28 @@ pub(super) struct Ticket {
     pub(super) made: Instant,
 }
 
-/// How long a single sign-on ticket lasts: the browser goes straight from
-/// lososd to Synapse with it.
-pub(super) const TICKET_TTL: Duration = Duration::from_secs(60);
-/// How many tickets wait at once, at most.
-const TICKETS_MAX: usize = 256;
+/// The limits on single sign-on tickets.
+#[derive(Debug, Clone, Copy)]
+#[repr(u16)]
+enum TicketLimit {
+    /// Seconds a ticket lasts: the browser goes straight on to Synapse.
+    LifetimeSecs = 60,
+    /// Tickets that may wait at once.
+    Waiting = 256,
+}
+
+impl TicketLimit {
+    fn value(self) -> u16 {
+        self as u16
+    }
+}
+
+impl Ticket {
+    /// Whether the ticket is too old to open anything.
+    pub(super) fn has_expired(&self) -> bool {
+        self.made.elapsed() >= Duration::from_secs(u64::from(TicketLimit::LifetimeSecs.value()))
+    }
+}
 
 impl Chat {
     /// A request with no LosOS Login cookie: another Matrix app, which
@@ -38,7 +55,7 @@ impl Chat {
         let inner = self.inner()?;
         let url = &asked.original_url;
         let Some(token) = token.filter(|t| !t.is_empty()) else {
-            if signs_in(&asked.original_method, url) {
+            if asked.signs_in() {
                 return Ok(Verdict::Allow);
             }
             tracing::info!(%url, "chat: no LosOS Login cookie and no token");
@@ -102,8 +119,8 @@ impl Chat {
             .collect();
         {
             let mut tickets = lock(&inner.tickets);
-            tickets.retain(|_, t| t.made.elapsed() < TICKET_TTL);
-            if tickets.len() >= TICKETS_MAX {
+            tickets.retain(|_, t| !t.has_expired());
+            if tickets.len() >= usize::from(TicketLimit::Waiting.value()) {
                 return Err(ChatError::NotUp);
             }
             tickets.insert(
@@ -123,22 +140,26 @@ impl Chat {
     }
 }
 
-/// The steps of signing in to the homeserver, which an app makes before it
-/// has a token: the versions, the login flows and the login itself (a
-/// single sign-on login token, the only kind the homeserver takes from an
-/// app), and the single sign-on addresses the browser passes through.
-fn signs_in(method: &str, url: &str) -> bool {
-    let path = url::Url::parse(url)
-        .map(|u| u.path().to_string())
-        .unwrap_or_else(|_| url.split('?').next().unwrap_or(url).to_string());
-    let get = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
-    let post = method.eq_ignore_ascii_case("POST");
-    let login = ["/_matrix/client/r0/login", "/_matrix/client/v3/login"];
-    (path == "/_matrix/client/versions" && get)
-        || (login.contains(&path.as_str()) && (get || post))
-        || (get
-            && login.iter().any(|l| {
-                path.strip_prefix(l)
-                    .is_some_and(|rest| rest == "/cas/ticket" || rest.starts_with("/sso/redirect"))
-            }))
+impl Asked {
+    /// Whether this is a step of signing in, which an app takes before it
+    /// has a token: the versions, the login flows, the login itself and the
+    /// single sign-on addresses the browser passes through.
+    fn signs_in(&self) -> bool {
+        let method = self.original_method.as_str();
+        let url = self.original_url.as_str();
+        let path = url::Url::parse(url)
+            .map(|u| u.path().to_string())
+            .unwrap_or_else(|_| url.split('?').next().unwrap_or(url).to_string());
+        let get = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
+        let post = method.eq_ignore_ascii_case("POST");
+        let login = ["/_matrix/client/r0/login", "/_matrix/client/v3/login"];
+        (path == "/_matrix/client/versions" && get)
+            || (login.contains(&path.as_str()) && (get || post))
+            || (get
+                && login.iter().any(|l| {
+                    path.strip_prefix(l).is_some_and(|rest| {
+                        rest == "/cas/ticket" || rest.starts_with("/sso/redirect")
+                    })
+                }))
+    }
 }

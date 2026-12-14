@@ -23,16 +23,11 @@
 //!     opens nothing in another's.
 //!   * Removing a person ([`Chat::close`]) also signs every one of their
 //!     devices out of Synapse, so nothing they held keeps working anywhere.
-//!   * Other Matrix apps (Element and the rest) sign in with single sign-on
-//!     through LosOS Login. Synapse is configured with lososd as its CAS
-//!     server (`chat/sso.rs`, `chat/cas.rs`): `/login/sso/redirect` reaches [`Chat::sso_ticket`] behind
-//!     LosOS Login, which hands the browser a one-time ticket for Synapse,
-//!     and Synapse checks it with [`Chat::cas_validate`] on loopback. Those
-//!     apps hold a Matrix token and no LosOS Login cookie, so a request
-//!     with a token alone is let through when the token's device is not
-//!     one this page made, its person is still on the box and not held.
-//!     A LosOS Chat page's devices still need the cookie: signing out of
-//!     LosOS Login ends chat in the page as before.
+//!   * Other Matrix apps (Element and the rest) sign in through LosOS
+//!     Login: lososd is Synapse's CAS server (`chat/sso.rs`, `chat/cas.rs`).
+//!     Their requests carry a Matrix token and no LosOS Login cookie, which
+//!     passes when the device is not a LosOS Chat page's and its person is
+//!     still on the box and not held.
 //!
 //! Chat belongs to the owner's account, `notshared`: Synapse runs as it and
 //! keeps everything in its data folder. It needs no mesh, no edge and no

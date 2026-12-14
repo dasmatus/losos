@@ -8761,7 +8761,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
                 .route("/api/chat/session", web::post().to(post_chat_session))
-                .route("/api/chat/sso", web::get().to(chat_sso::get_chat_sso))
+                .route(
+                    "/api/chat/sso",
+                    web::get().to(chat_sso::SingleSignOn::start),
+                )
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
@@ -8781,7 +8784,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
                 .route(
                     "/internal/chat/cas/proxyValidate",
-                    web::get().to(chat_sso::get_chat_cas_validate),
+                    web::get().to(chat_sso::SingleSignOn::check_ticket),
                 )
                 .route("/api/tag", web::get().to(get_tag))
                 .route("/api/tag/areas", web::post().to(post_tag_area))

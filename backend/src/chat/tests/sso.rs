@@ -2,16 +2,18 @@
 
 use super::*;
 
-/// A token Synapse gave another Matrix app (single sign-on), not one of
-/// lososd's page sessions.
-fn app_token(r: &Rig, name: &str) -> String {
-    let mut s = r.hs.state.lock().unwrap();
-    s.next += 1;
-    let n = s.next;
-    let t = format!("app{n}");
-    s.tokens
-        .insert(t.clone(), (format!("@{name}:{SERVER}"), format!("APP{n}")));
-    t
+impl Rig {
+    /// A token Synapse gave another Matrix app (single sign-on), not one of
+    /// lososd's page sessions.
+    fn app_token(&self, name: &str) -> String {
+        let mut s = self.hs.state.lock().unwrap();
+        s.next += 1;
+        let n = s.next;
+        let t = format!("app{n}");
+        s.tokens
+            .insert(t.clone(), (format!("@{name}:{SERVER}"), format!("APP{n}")));
+        t
+    }
 }
 
 #[test]
@@ -23,7 +25,7 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         .chat
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
-    let app = app_token(&r, "eva");
+    let app = r.app_token("eva");
     let mut none = asked();
     none.cookie = None;
     let ask = |a: &Asked, t: Option<&str>, muted: &dyn Fn(&str) -> bool| {
@@ -143,7 +145,13 @@ fn a_single_sign_on_ticket_opens_one_sign_in_for_its_app() {
         .unwrap()
         .contains("INVALID_TICKET"));
 
-    let ticket = arg_of(&r.chat.sso_ticket(&eva, app).unwrap(), "ticket");
+    let again = r.chat.sso_ticket(&eva, app).unwrap();
+    let again = url::Url::parse(&format!("https://{SERVER}{again}")).unwrap();
+    let ticket = again
+        .query_pairs()
+        .find(|(n, _)| n == "ticket")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
     let yes = r.chat.cas_validate(&ticket, &service).unwrap();
     assert!(yes.contains("<cas:user>eva</cas:user>"), "{yes}");
     assert!(
@@ -167,13 +175,4 @@ fn a_single_sign_on_ticket_opens_one_sign_in_for_its_app() {
         .sso_ticket(&person("eva", "Eva", &[crate::people::LOCKED]), app)
         .is_err());
     assert!(r.chat.sso_ticket(&eva, "").is_err());
-}
-
-fn arg_of(next: &str, k: &str) -> String {
-    url::Url::parse(&format!("https://{SERVER}{next}"))
-        .unwrap()
-        .query_pairs()
-        .find(|(n, _)| n == k)
-        .map(|(_, v)| v.into_owned())
-        .unwrap()
 }

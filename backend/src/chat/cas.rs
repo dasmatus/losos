@@ -1,7 +1,6 @@
 //! The CAS 2.0 check Synapse makes of a single sign-on ticket
 //! ([`Chat::sso_ticket`]), on loopback.
 
-use super::sso::TICKET_TTL;
 use super::{lock, Chat, ChatError};
 
 impl Chat {
@@ -22,7 +21,7 @@ impl Chat {
         let Some(found) = lock(&inner.tickets).remove(ticket) else {
             return refuse("INVALID_TICKET");
         };
-        if found.made.elapsed() >= TICKET_TTL {
+        if found.has_expired() {
             return refuse("INVALID_TICKET");
         }
         // Synapse's own address for the ticket, with the app's redirect.
@@ -51,17 +50,24 @@ impl Chat {
              <cas:authenticationSuccess><cas:user>{}</cas:user>\
              <cas:attributes><cas:displayname>{}</cas:displayname></cas:attributes>\
              </cas:authenticationSuccess></cas:serviceResponse>",
-            xml_text(&found.name),
-            xml_text(&found.display_name)
+            found.name.xml_escaped(),
+            found.display_name.xml_escaped()
         ))
     }
 }
 
-/// Text for an XML element: the five characters XML gives meaning escaped.
-fn xml_text(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
+/// Text made safe for an XML element.
+trait XmlEscaped {
+    /// The text with the five characters XML gives meaning escaped.
+    fn xml_escaped(&self) -> String;
+}
+
+impl XmlEscaped for str {
+    fn xml_escaped(&self) -> String {
+        self.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&apos;")
+    }
 }
