@@ -121,13 +121,6 @@ jobs:
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         with:
           packages: platform-tools
-      # Gradle's own cache: the plugin and dependency downloads hit Maven
-      # Central once per lockfile, not on every run, which kept failing the
-      # build with 429 Too Many Requests.
-      - uses: gradle/actions/setup-gradle@v6
-        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
-        with:
-          cache-provider: basic
       - name: Android NDK
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         run: |
@@ -166,6 +159,14 @@ jobs:
           || matrix.platform == 'ios'
         working-directory: admin-ui/app
         run: scripts/tauri-mobile.sh ${{ matrix.platform }}
+      # Gradle's own cache, set up once the generated project exists (the
+      # action keys it on the project's Gradle files): plugins and
+      # dependencies come from Maven Central once, not on every run, which
+      # kept failing the build with 429 Too Many Requests.
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        with:
+          cache-provider: basic
       - name: build the signed release APK
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
