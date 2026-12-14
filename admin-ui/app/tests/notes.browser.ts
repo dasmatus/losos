@@ -163,6 +163,9 @@ async function open(path: string, { kb = { available: true, sites: [] }, kbSite 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
+    // The Nix sandbox has no network device, so Chromium reports offline
+    // there, and a note then opens from the offline copy it does not have.
+    Object.defineProperty(Navigator.prototype, 'onLine', { get: () => true, configurable: true });
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
