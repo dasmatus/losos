@@ -800,12 +800,12 @@ fn tracked_but_ignored_files_survive_import_and_edits() {
     let name = gens::alphanumeric().min_len(1).max_len(8);
     property((name.clone(), name), |_cx, (file, folder)| {
         assume!(file != folder);
-        let secret = format!("{file}.txt");
+        let tracked = format!("{file}.txt");
         let dir = TempDir::new("tracked-ignored");
         let src = dir.0.join("src");
         git_repo(&src);
-        write(&src.join(".gitignore"), format!("{secret}\n{folder}/\n"));
-        write(&src.join(&secret), "force-added\n");
+        write(&src.join(".gitignore"), format!("{tracked}\n{folder}/\n"));
+        write(&src.join(&tracked), "force-added\n");
         write(
             &src.join(format!("{folder}/kept.txt")),
             "also force-added\n",
@@ -818,14 +818,14 @@ fn tracked_but_ignored_files_survive_import_and_edits() {
         fs::create_dir_all(&work).unwrap();
         ok(&work, &["init"]);
         ok(&work, &["import-git", s(&src)]);
-        prop_assert_eq!(read(&work.join(&secret)), "force-added\n");
+        prop_assert_eq!(read(&work.join(&tracked)), "force-added\n");
         // Status does not snapshot tracked-but-ignored files away.
         let out = ok(&work, &["status"]);
         prop_assert!(out.contains("clean") && !out.contains("deleted"), "{out}");
         // Editing one is a plain modification.
-        write(&work.join(&secret), "edited\n");
+        write(&work.join(&tracked), "edited\n");
         let out = ok(&work, &["status"]);
-        prop_assert!(out.contains(&format!("modified {secret}")), "{out}");
+        prop_assert!(out.contains(&format!("modified {tracked}")), "{out}");
     })
     .total_generation_timeout_ms(Some(BUDGET_MS))
     .check();
