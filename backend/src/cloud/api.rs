@@ -19,6 +19,64 @@ pub fn error(status: StatusCode, code: &str, message: &str) -> HttpResponse {
     HttpResponse::build(status).json(json!({ "error": message, "code": code }))
 }
 
+/// `PUT /files/content?pack=1`: the body is a new LosOS Office document's
+/// MDX and `path` names its packed file (`.paperx`, `.slidesx`, `.tmpltx`).
+/// The box packs it, so a new document is one file from the start and its
+/// pictures go inside it. The page has no xz of its own to do this.
+async fn pack_upload(
+    cloud: &Cloud,
+    login: &str,
+    path: &str,
+    temp: tempfile::NamedTempFile,
+) -> Result<(tempfile::NamedTempFile, String), HttpResponse> {
+    use crate::office::archive::{pack_plain, Kind, MAX_DOCUMENT};
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let Some((stem, ext)) = name.rsplit_once('.') else {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "badName",
+            "not a packed document",
+        ));
+    };
+    let Some(kind) = Kind::from_ext(ext) else {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "badName",
+            "not a packed document",
+        ));
+    };
+    let bytes = std::fs::read(temp.path()).map_err(|e| store_error(&StoreError::from(e)))?;
+    drop(temp);
+    if bytes.len() > MAX_DOCUMENT {
+        return Err(error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "tooLarge",
+            "the document is too large",
+        ));
+    }
+    let Ok(document) = String::from_utf8(bytes) else {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "badBody",
+            "the document is not UTF-8",
+        ));
+    };
+    let stem = stem.to_owned();
+    let packed = web::block(move || pack_plain(kind, &stem, &document, &mut |_| None))
+        .await
+        .map_err(|_| {
+            error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                "packing failed",
+            )
+        })?
+        .map_err(|e| error(StatusCode::BAD_REQUEST, "badBody", &e.to_string()))?;
+    let mut out = cloud.store.temp_file(login).map_err(|e| store_error(&e))?;
+    std::io::Write::write_all(&mut out, &packed).map_err(|e| store_error(&StoreError::from(e)))?;
+    Ok((out, crate::cloud::util::sha1_hex(&packed)))
+}
+
 /// 423 when a WebDAV client's lock covers one of `paths`: the web app's
 /// changes respect the desktop client's locks as WebDAV's own do.
 fn locked(cloud: &Cloud, login: &str, paths: &[&str]) -> Option<HttpResponse> {
@@ -276,6 +334,14 @@ pub async fn handle(
             let (temp, sha) = match receive(cloud, login, body, expected).await {
                 Ok(v) => v,
                 Err(r) => return r,
+            };
+            let (temp, sha) = if param(req, "pack").is_some() {
+                match pack_upload(cloud, login, &path, temp).await {
+                    Ok(v) => v,
+                    Err(r) => return r,
+                }
+            } else {
+                (temp, sha)
             };
             let mtime = param(req, "mtime").and_then(|m| m.parse::<i64>().ok());
             let if_match = param(req, "ifMatch");
