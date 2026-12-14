@@ -2,13 +2,11 @@
  * imports, not lazy chunks, and the placeholders in sw.js stamped with it. */
 
 import assert from './assert.ts';
-import { mkdtemp, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { references, resolveRef, shellPrecache, stampServiceWorker } from '../precache.ts';
 
-const dir = await mkdtemp(`${tmpdir()}/losos-precache-`);
+const dir = `${Bun.env.TMPDIR ?? '/tmp'}/losos-precache-${crypto.randomUUID()}`;
 const write = async (path: string, text: string) => {
-  await mkdir(`${dir}${path.slice(0, path.lastIndexOf('/'))}`, { recursive: true });
+  // Bun.write makes the folders on the way.
   await Bun.write(`${dir}${path}`, text);
 };
 

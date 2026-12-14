@@ -367,6 +367,9 @@ await check('a board without workflow states falls back to translated categories
   await page.locator('[data-tv-item="app-issues"]').focus();
   await page.keyboard.press('Enter');
   await page.getByTestId('tv-app-issues').waitFor();
+  // The screen shows before the board's tracker answer is drawn: wait for
+  // the last column rather than reading the titles at once.
+  await page.locator('.tv-column-title').nth(4).waitFor();
   const names = await page.locator('.tv-column-title').allTextContents();
   assert.equal(names.length, 5, 'all five category buckets are on the board');
   assert.match(names[0] ?? '', /Backlog|Zásobník/);

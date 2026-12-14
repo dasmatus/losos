@@ -306,11 +306,13 @@ await check('place from the tray, drag, connect, delete with the keyboard', asyn
   const a = (await fresh.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + 40, a.y + a.height / 2 - 30, { steps: 6 });
-  await page.mouse.move(a.x + a.width / 2 + 80, a.y + a.height / 2 - 60, { steps: 6 });
+  // Down and right: the cable banner below covers the canvas's top, and a
+  // box dragged up can end up wholly under it.
+  await page.mouse.move(a.x + a.width / 2 + 40, a.y + a.height / 2 + 30, { steps: 6 });
+  await page.mouse.move(a.x + a.width / 2 + 80, a.y + a.height / 2 + 60, { steps: 6 });
   await page.mouse.up();
   const b = (await fresh.boundingBox())!;
-  assert.ok(Math.abs(b.x - a.x - 80) < 6 && Math.abs(b.y - a.y + 60) < 6, `dragged by (80,-60): (${b.x - a.x}, ${b.y - a.y})`);
+  assert.ok(Math.abs(b.x - a.x - 80) < 6 && Math.abs(b.y - a.y - 60) < 6, `dragged by (80,60): (${b.x - a.x}, ${b.y - a.y})`);
 
   // connect it to the home router with the first cable in the tray
   await page.getByRole('button', { name: 'Connections' }).click();
