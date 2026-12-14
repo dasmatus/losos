@@ -169,10 +169,16 @@ const text = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirr
 const bar = (page: Page) => page.getByTestId('paper-toolbar');
 const action = (page: Page, key: string) => bar(page).locator(`[data-action="${key}"]`);
 
+/* Every room a check opened, closed once at the end: a room's awareness
+ * keeps a timer, and one left open (a check that failed before its own
+ * room.close(), or one that never called it) keeps the process alive. */
+const rooms = new Set<Room>();
+
 /** Opens `name` from a room holding `source`, and waits until the page is
  * live and drawn. */
 async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
   const room = extra.room ?? yroom(source);
+  rooms.add(room);
   const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
   const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
   await opened.page.locator('[data-paper-office]').waitFor();
@@ -781,7 +787,7 @@ await check('find and replace walks the matches and writes only the replacements
 });
 
 await check('the find bar works like Firefox: as you type, enter walks, escape returns to the page', async () => {
-  const { page, context, errors, room } = await openPaper('Words.paper', 'One lake, two lake, three lake.\n');
+  const { page, context, errors } = await openPaper('Words.paper', 'One lake, two lake, three lake.\n');
   await text(page).click();
   await page.keyboard.press('Control+f');
   const find = page.getByTestId('paper-find');
@@ -812,11 +818,10 @@ await check('the find bar works like Firefox: as you type, enter walks, escape r
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('ProseMirror')), true, 'close gives the page focus back');
   assert.deepEqual(errors, []);
   await context.close();
-  room.close();
 });
 
 await check('the status bar counts the words and the View tab zooms the page', async () => {
-  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE);
   const status = page.getByTestId('paper-status');
   await status.waitFor();
   assert.match(await page.getByTestId('paper-words').textContent() ?? '', /\d+ words/);
@@ -835,7 +840,6 @@ await check('the status bar counts the words and the View tab zooms the page', a
   assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '100%');
   assert.deepEqual(errors, []);
   await context.close();
-  room.close();
 });
 
 await check('the slide strip duplicates, moves and deletes a slide from its menu', async () => {
@@ -862,7 +866,7 @@ await check('the slide strip duplicates, moves and deletes a slide from its menu
 });
 
 await check('the presenter shows the next slide and a clock', async () => {
-  const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
+  const { page, context, errors } = await openPaper('Trip.slides', DECK);
   await page.getByTestId('paper-present').click();
   const presenter = page.getByTestId('paper-presenter');
   await presenter.waitFor();
@@ -880,7 +884,6 @@ await check('the presenter shows the next slide and a clock', async () => {
   await presenter.waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   await context.close();
-  room.close();
 });
 
 await check('Google-style keys set styles and lists, open find and replace, and show the shortcut sheet', async () => {
@@ -988,4 +991,5 @@ await check('presentation keys make, duplicate and present a slide', async () =>
 
 await browser.close();
 await closeServer();
+for (const room of rooms) room.close();
 finish();

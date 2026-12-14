@@ -26,7 +26,7 @@
 
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
-import { launch, runner, serve, shellRoutes, stayOnline, SHELL_ME, type ShellMe } from './harness.ts';
+import { launch, runner, serve, shellRoutes, SHELL_ME, type ShellMe } from './harness.ts';
 
 declare global {
   interface Window {
@@ -162,7 +162,6 @@ async function open(path: string, { kb = { available: true, sites: [] }, kbSite 
   if (me !== undefined) await shellRoutes(page, me);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await stayOnline(page);
   await page.addInitScript(() => {
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>

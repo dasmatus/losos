@@ -17,7 +17,7 @@
  * the text is what is typed; the routes are stubbed with page.route(). */
 
 import assert from './assert.ts';
-import { launch, runner, serve, shellRoutes, stayOnline } from './harness.ts';
+import { launch, runner, serve, shellRoutes } from './harness.ts';
 import type { Page, Route } from 'playwright';
 
 declare global {
@@ -85,14 +85,14 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
     if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
+  // The AI switch is off unless a check wants Ask AI: with no answer the
+  // page counts AI as on and leads the bar with Ask AI on the device.
+  await page.route('**/api/ai', (route) => json(route, 200, assistant ? {} : { disable: true }));
   await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));
-  // The AI master switch: off unless this box runs the assistant.
-  await page.route('**/api/ai', (route) => json(route, 200, { disable: !assistant, office: true, assistant: true }));
   await page.route('**/api/assistant/asks', (route) => {
     asked.push(JSON.parse(route.request().postData() ?? '{}'));
     return json(route, 200, { id: 'a1', state: 'done', answer: 'Water the plants daily.', cut: false });
   });
-  await stayOnline(page);
   await page.addInitScript(() => {
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
