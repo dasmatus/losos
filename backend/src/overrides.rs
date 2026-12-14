@@ -50,7 +50,8 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 /// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), which the QUIC tunnel
 /// replaced, and the external harnesses LosOS Tag once named
 /// (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`), which the box never
-/// shipped. `modules/options.nix` still accepts and ignores them so
+/// shipped, and the tag's spillover pair (`tag.spillover*`), which nothing
+/// read. `modules/options.nix` still accepts and ignores them so
 /// such a file evaluates; lososd drops their lines whenever it writes the
 /// file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
@@ -63,6 +64,7 @@ pub const RETIRED: &[&str] = &[
     "tag.t3Bin",
     "tag.lososdBin",
     "tag.opencodeBin",
+    "tag.spillover",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
@@ -607,6 +609,7 @@ mod tests {
         assert!(is_retired("nextcloud.site.trashDays"));
         assert!(!is_retired("cloud.trashDays"));
         assert!(is_retired("tag.opencodeBin"));
+        assert!(is_retired("tag.spilloverStart"));
         assert!(!is_retired("tag.model"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }

@@ -59,29 +59,27 @@
 //!   a finished job waits [`queue::IDLE_MS`] for its page, the sweep ages
 //!   those out on the normal or the compressed threshold, and a holder
 //!   with a running job is never reaped.
-//! * Each turn's CPU↔lender (CPU↔GPU) spillover sits between `SPILL_START`
-//!   and `SPILL_PRESSURED`, on the same memory probe the sweep reads,
-//!   5 s cached ([`queue::MemProbe`]) so a sweep never hammers `/proc`.
+//! * The memory probe is 5 s cached ([`queue::MemProbe`]) so a sweep
+//!   never hammers `/proc`.
 //!
-//! # The harness
+//! # The turn
 //!
-//! The agentic part of a turn runs on a harness ([`harness`]): T3 Code
-//! when the box ships it (`LOSOS_TAG_T3_BIN`, the default), OpenCode else
-//! (`LOSOS_TAG_OPENCODE_BIN`), and when neither is configured the built-in
-//! path: Ollama on loopback with the tag's model
-//! (`LOSOS_TAG_MODEL`, from `losos.ai.model`). T3 Code has no Ollama provider of its own — its
-//! turns take their model from its own provider settings — which is why
-//! the built-in path exists beside the two harnesses, not instead of
-//! them. The search ([`Tag::search`]) front-loads its hits into a turn's
-//! material, so a turn needs no tool-calling round-trip of its own, and a
-//! harness's own tools sit beside it; web search and browser go through the
-//! [`web_browse`]), the box's read and write tools with it.
+//! Every ask runs one loop ([`queue::turn`]) on the box's own model:
+//! Ollama on loopback with the box's one model (`LOSOS_TAG_MODEL`, from
+//! `losos.ai.model`), or an assistant's own. The search
+//! ([`Tag::search`]) front-loads its hits into a turn's material, and the
+//! model calls the box's tools (search, web search, browse, the granted
+//! MCP servers) natively, a few rounds at most, before it answers.
 
 pub mod grant;
 pub mod mcps;
+mod mesh;
 pub mod queue;
 pub mod store_mcps;
+pub mod tools;
+pub mod turn;
 pub mod unsloth;
+mod views;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -1273,50 +1271,6 @@ fn private_call(call: &mut std::process::Command) {
     call.stderr(std::process::Stdio::null());
 }
 
-// ── The harness ────────────────────────────────────────────────────────────
-
-/// Which harness asks run on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Harness {
-    /// T3 Code, the box's default when the module ships it.
-    T3,
-    /// OpenCode, when no T3 Code was configured.
-    OpenCode,
-    /// Ollama on loopback, the built-in path.
-    Builtin,
-}
-
-/// Pick the ask's harness: a configured T3 Code first, then OpenCode,
-/// then the model the box runs itself.
-pub fn harness(t3: Option<&str>, opencode: Option<&str>) -> Harness {
-    let chosen = |v: Option<&str>| v.is_some_and(|v| !v.trim().is_empty());
-    if chosen(t3) {
-        Harness::T3
-    } else if chosen(opencode) {
-        Harness::OpenCode
-    } else {
-        Harness::Builtin
-    }
-}
-
-/// T3 Code's own turn, one prompt on its command line. T3 Code has its
-/// own provider settings, so the model comes from there and not from the
-/// box's Ollama.
-pub fn t3_command(bin: &str, prompt: &str) -> std::process::Command {
-    let mut call = std::process::Command::new(bin);
-    call.arg("run").arg(prompt);
-    private_call(&mut call);
-    call
-}
-
-/// OpenCode's own `run`, one non-interactive turn with the prompt.
-pub fn opencode_command(bin: &str, prompt: &str) -> std::process::Command {
-    let mut call = std::process::Command::new(bin);
-    call.arg("run").arg(prompt);
-    private_call(&mut call);
-    call
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1696,18 +1650,6 @@ mod tests {
     }
 
     #[test]
-    fn spillover_moves_with_the_pressure() {
-        assert_eq!(
-            queue::spillover(queue::SPILL_START, queue::SPILL_PRESSURED, false),
-            queue::SPILL_START
-        );
-        assert_eq!(
-            queue::spillover(queue::SPILL_START, queue::SPILL_PRESSURED, true),
-            queue::SPILL_PRESSURED
-        );
-    }
-
-    #[test]
     fn the_sweep_says_why() {
         let idle = queue::IDLE_MS;
         let (fast, why) = queue::sweep_threshold(idle, true);
@@ -1723,14 +1665,6 @@ mod tests {
         // The compressed sweep is capped at the pressure floor, never 0.
         let (low, _) = queue::sweep_threshold(10_000, true);
         assert_eq!(low, queue::PRESSURED_FLOOR_MS);
-    }
-
-    #[test]
-    fn the_harness_takes_t3_first() {
-        assert_eq!(harness(Some("t3"), Some("opencode")), Harness::T3);
-        assert_eq!(harness(None, Some("opencode")), Harness::OpenCode);
-        assert_eq!(harness(None, None), Harness::Builtin);
-        assert_eq!(harness(Some("  "), None), Harness::Builtin);
     }
 
     #[test]
