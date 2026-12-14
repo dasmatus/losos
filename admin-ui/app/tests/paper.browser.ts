@@ -38,7 +38,7 @@ import { yroom } from './yroom.ts';
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
-const { openCloud, openPaper } = paperCloud(browser, origin);
+const { openCloud, openPaper, closeRooms } = paperCloud(browser, origin);
 
 const violations = (page: Page) => page.evaluate(() => [...new Set(window.__violations)].sort());
 const text = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirror');
@@ -777,4 +777,5 @@ await check('presentation keys make, duplicate and present a slide', async () =>
 
 await browser.close();
 await closeServer();
+closeRooms();
 finish();

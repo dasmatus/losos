@@ -20,7 +20,7 @@ import { caretAfter, roomHas } from './paper-place.ts';
 const { origin, close } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
-const { openPaper } = paperCloud(browser, origin);
+const { openPaper, closeRooms } = paperCloud(browser, origin);
 
 const page$ = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirror');
 const labels = (page: Page) =>
@@ -112,4 +112,5 @@ await check('an address typed and followed by a space becomes a link, written ba
 
 await browser.close();
 await close();
+closeRooms();
 finish();

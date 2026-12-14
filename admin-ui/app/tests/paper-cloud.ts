@@ -61,6 +61,10 @@ export interface Made {
 
 /** The stubbed Cloud for a browser serving the app at `origin`. */
 export function paperCloud(browser: Browser, origin: string) {
+  /* Every room a check opened, closed once at the end: a room's awareness
+   * keeps a timer, and one left open (a check that failed before its own
+   * room.close(), or one that never called it) keeps the process alive. */
+  const rooms = new Set<Room>();
   /* LosOS Cloud for one person, with a folder holding `taken` names already
    * and `files` listed. Every PUT is kept in `made`, with its body. A room
    * named in `room` answers the live-editing socket. */
@@ -135,6 +139,7 @@ export function paperCloud(browser: Browser, origin: string) {
    * live and drawn. */
   async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
     const room = extra.room ?? yroom(source);
+    rooms.add(room);
     const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
     const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
     await opened.page.locator('[data-paper-office]').waitFor();
@@ -143,5 +148,9 @@ export function paperCloud(browser: Browser, origin: string) {
     return { ...opened, room };
   }
 
-  return { openCloud, openPaper };
+  function closeRooms() {
+    for (const room of rooms) room.close();
+  }
+
+  return { openCloud, openPaper, closeRooms };
 }
