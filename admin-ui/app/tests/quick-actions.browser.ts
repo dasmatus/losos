@@ -85,6 +85,9 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
     if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
     return json(route, 200, {});
   });
+  // The AI switch is off unless a check wants Ask AI: with no answer the
+  // page counts AI as on and leads the bar with Ask AI on the device.
+  await page.route('**/api/ai', (route) => json(route, 200, assistant ? {} : { disable: true }));
   await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));
   await page.route('**/api/assistant/asks', (route) => {
     asked.push(JSON.parse(route.request().postData() ?? '{}'));
@@ -220,24 +223,16 @@ await check('Alt+F10 reaches the bar, the arrows walk it, Escape goes back and h
   await type(page, 'keyboard only');
   await pickLast(page, 4);
   await quick(page).waitFor();
+  await page.keyboard.press('Alt+F10');
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-action'));
-  // Ask AI leads the bar wherever this browser can run the model; the
-  // formatting follows it.
-  const intoBar = async (): Promise<void> => {
-    await page.keyboard.press('Alt+F10');
-    if ((await action(page, 'quick-ask-ai').count()) > 0) {
-      assert.equal(await focused(), 'quick-ask-ai');
-      await page.keyboard.press('ArrowRight');
-    }
-    assert.equal(await focused(), 'bold');
-  };
-  await intoBar();
+  assert.equal(await focused(), 'bold');
   await page.keyboard.press('ArrowRight');
   assert.equal(await focused(), 'italic');
   await page.keyboard.press('Enter');
   assert.equal(await text(page), 'keyboard *only*');
   // The press handed the keyboard back to the text; into the bar again.
-  await intoBar();
+  await page.keyboard.press('Alt+F10');
+  assert.equal(await focused(), 'bold');
   await page.keyboard.press('Escape');
   await quick(page).waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'DIV', 'the editor has the focus again');
