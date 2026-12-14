@@ -22,7 +22,7 @@ zariadenia na zariadení nič nemení a nič nespúšťa.
 
 Tento panel má každý prihlásený. Pozadie na ňom je len vaše: každý na
 zariadení si vyberá vlastné a vaše vás sprevádza v každom prehliadači, kde
-sa prihlásite, vrátane LosOS Cloud a LosOS Git. Zmena platí hneď, ako ju
+sa prihlásite, vrátane LosOS Cloud a LosOS Repos. Zmena platí hneď, ako ju
 uložíte, bez nového zostavenia.
 
 ![Nastavenia, Vzhľad: pozadia Bez obrázka, Príliv, Mriežka, Súmrak a váš vlastný obrázok, posuvník závoja a ručne písané widgety uložené na tomto zariadení.](@site/docs/img/settings-look-sk.png)

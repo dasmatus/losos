@@ -29,8 +29,8 @@ on. The market is off by default, at three levels.
 
 |                       | Default | Switch                                        |
 | --------------------- | ------- | --------------------------------------------- |
-| The edge serves it    | off     | `losos.edge.market.enable`                    |
-| A box may trade       | off     | `losos.edge.tenants.<id>.market`              |
+| The edge serves it    | off     | `losos.edgeGateway.market.enable`                    |
+| A box may trade       | off     | `losos.edgeGateway.tenants.<id>.market`              |
 | A seller may list     | closed  | Stripe reports the connected account ready, or on a coins edge the seller has set a USDC payout address or a coin key |
 
 A box that never trades is unaffected. The market is a feature of the edge's
@@ -161,7 +161,7 @@ Machines have their own page, [Virtual machines](virtual-machines.md), and their
 own pane in the admin UI.
 
 Prices are in the minor unit (cents) of one currency per edge
-(`losos.edge.market.currency`). A single order must total at least 50 minor
+(`losos.edgeGateway.market.currency`). A single order must total at least 50 minor
 units, which is Stripe's floor.
 
 ## Fulfilment
@@ -172,7 +172,7 @@ gone, because the claim still holds Longhorn capacity after the month ends.
 
 - **Storage.** The edge creates the namespace `market-<buyer id>` in the
   mesh cluster and a `PersistentVolumeClaim` of the purchased size, named
-  after the order (`ord-...`), from `losos.edge.market.storageClass` (default
+  after the order (`ord-...`), from `losos.edgeGateway.market.storageClass` (default
   `longhorn`). This runs after every reconcile pass and straight after a paid
   webhook. It is idempotent, since an `AlreadyExists` answer counts as done,
   and it retries every reconcile interval if the apiserver refuses. The order
@@ -191,7 +191,7 @@ gone, because the claim still holds Longhorn capacity after the month ends.
   `/market/storage/<order>/`, which serves restic's REST protocol. The
   edge starts one `rest-server` per order beside the claim on first use —
   or sooner when the health check below gets there first — from an image it
-  carries (`losos.edge.market.backups.enable`, on by default) and never
+  carries (`losos.edgeGateway.market.backups.enable`, on by default) and never
   pulls. The server's one account is the edge's, with a
   password made for that order, so the mesh boxes that can reach its
   cluster address cannot open it. The edge opens that path only to a key it
@@ -261,7 +261,7 @@ setting of the box, not of the edge.
   `connect-src 'self'`. `lososd` relays instead: `GET /api/market` and
   `POST /api/market/{onboard,listings,listings/close,orders,release}`. The relay uses
   the registrar's URL, the appliance id and the proxy token that
-  `losos.proxy.enable` already provides. It requires https and sends the
+  `losos.edgeGateway.tunnel.enable` already provides. It requires https and sends the
   token to `curl` on stdin rather than on the command line.
 - Where the market is off (no proxy, the edge has it disabled, or this
   tenant is not opted in), `GET /api/market` answers `{"available": false}`
@@ -323,7 +323,7 @@ that case.
      /var/secrets/losos-stripe-secret-key.cred
    ```
 
-   The blob's path is `losos.edge.market.stripeSecretKeySealed`, and only
+   The blob's path is `losos.edgeGateway.market.stripeSecretKeySealed`, and only
    the gate unit ever decrypts it. The name must be exactly
    `stripe-secret-key`, because a blob decrypts only under the name it was
    sealed with.
@@ -333,12 +333,12 @@ that case.
    one that listens to **events on Connected accounts** (`account.updated`).
    Stripe signs each with its own secret, so seal both `whsec_...` secrets,
    one per line, under the name `stripe-webhook-secret` into
-   `losos.edge.market.webhookSecretSealed` (default
+   `losos.edgeGateway.market.webhookSecretSealed` (default
    `/var/secrets/losos-stripe-webhook-secret.cred`). The edge accepts either.
-4. Set `losos.edge.market.enable = true` and `losos.edge.market.returnUrl`,
+4. Set `losos.edgeGateway.market.enable = true` and `losos.edgeGateway.market.returnUrl`,
    an absolute http(s) URL with no credentials and no `#fragment` (the edge
    appends the order and status as query parameters).
-5. Set `losos.edge.tenants.<id>.market = true` for each box allowed to trade.
+5. Set `losos.edgeGateway.tenants.<id>.market = true` for each box allowed to trade.
 
 :::tip[Start in Stripe test mode]
 Start in Stripe **test mode**. The edge's tests run against a stand-in for
@@ -412,7 +412,7 @@ that time loses nothing.
   `/var` carries ciphertext only. Rotating a secret means sealing a new blob
   and restarting `losos-stripe-gate`. A missing blob skips the gate, which
   turns the market off (503) and nothing else. The gate is its own unit, so
-  the master proxy in the registrar never notices.
+  the edge gateway in the registrar never notices.
 - **The Stripe account carries the box's UUID, not its recovery code.** The
   recovery code is a credential and stays on the box. The box sends a one-way
   value derived from it, the first 16 bytes of

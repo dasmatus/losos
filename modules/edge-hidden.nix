@@ -1,5 +1,5 @@
-# An edge's boxes on Tor and I2P (losos.edge.hidden.tor.enable,
-# losos.edge.hidden.i2p.enable).
+# An edge's boxes on Tor and I2P (losos.edgeGateway.hidden.tor.enable,
+# losos.edgeGateway.hidden.i2p.enable).
 #
 # With either switch on, every box this edge routes gets an address of its
 # own on that network, made here and kept here (/var/lib/tor, /var/lib/i2pd):
@@ -30,8 +30,8 @@
 }:
 
 let
-  cfg = config.losos.edge.hidden;
-  on = config.losos.edge.enable && (cfg.tor.enable || cfg.i2p.enable);
+  cfg = config.losos.edgeGateway.hidden;
+  on = config.losos.edgeGateway.enable && (cfg.tor.enable || cfg.i2p.enable);
   hidden = import ./hidden-lib.nix { inherit lib pkgs; };
 in
 {

@@ -48,7 +48,7 @@ and more to read back:
 Only the files go into Glacier. The small index that lists the backups stays
 in Standard, so the box can still check a recovery code and tidy old backups
 at once. With Flexible Retrieval and Deep Archive a restore first asks AWS to
-thaw the backup and waits; LosOS Cloud and LosOS Git keep running until the
+thaw the backup and waits; LosOS Cloud and LosOS Repos keep running until the
 files come back. AWS charges for the thaw, and Glacier classes also have a
 minimum storage time, so a backup tidied away early is still billed for it.
 
@@ -69,7 +69,7 @@ somewhere other than the box.
 ## What a backup holds
 
 - LosOS Cloud's files;
-- LosOS Git's repositories;
+- LosOS Repos's repositories;
 - LosOS Sheets' workbooks;
 - the databases of both;
 - the mailboxes of LosOS Mail, where the box has Mail (the mail server pauses
@@ -88,7 +88,7 @@ Under **Restore**, type the recovery code of the box that made the backup and
 press **Restore…**. The newest backup in the bucket comes back:
 
 - what is on the box now is replaced by what is in the backup;
-- LosOS Cloud and LosOS Git stop while the files are put back, then start
+- LosOS Cloud and LosOS Repos stop while the files are put back, then start
   again. From Glacier Flexible Retrieval or Deep Archive the backup is
   thawed first, which takes hours;
 - the box applies the settings in the backup and rebuilds;

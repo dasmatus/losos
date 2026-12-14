@@ -24,7 +24,7 @@ let
     review = on cfg.review.enable;
     issues = on cfg.issues.enable;
     lend = on config.losos.inference.lend.enable;
-    skypilot = on config.losos.edge.skypilot.enable;
+    skypilot = on config.losos.edgeGateway.skypilot.enable;
     callsAgent = on config.losos.calls.agent.enable;
     faces = on config.losos.cloud.photos.faces;
   };

@@ -1,5 +1,5 @@
 /* The Advanced pane (every losos.* option, typed editors) and the History
- * pane (the configuration repository on LosOS Git).
+ * pane (the configuration repository on LosOS Repos).
  *
  * The option document under test is the real one: LOSOS_OPTIONS_JSON points
  * at the file nix/options-doc.nix generated from the install configuration
@@ -47,7 +47,7 @@ const OWNED: Record<string, string> = {
   sharingLocally: 'mesh',
   hostName: 'network',
   'gpu.enable': 'hardware',
-  'proxy.enable': 'network',
+  'edgeGateway.tunnel.enable': 'network',
   'cluster.enable': 'mesh',
   'cluster.shareCompute': 'mesh',
   'cluster.computeWindow.start': 'mesh',
@@ -138,7 +138,7 @@ const CONFIG: Config = {
   repository: {
     owner: 'notshared',
     name: 'losos-config',
-    url: '/git/notshared/losos-config',
+    url: '/repos/notshared/losos-config',
     clone: 'http://127.0.0.1:3000/notshared/losos-config.git',
     viaServer: true,
   },
@@ -147,7 +147,7 @@ const CONFIG: Config = {
     { sha: 'b'.repeat(40), when: '2026-10-07T10:12:00+02:00', subject: 'Change hostName, cluster.enable' },
     { sha: 'a'.repeat(40), when: '2026-10-06T03:00:00+02:00', subject: 'losos install' },
   ],
-  sync: { state: 'ok', detail: 'In step with LosOS Git.', syncedAt: '2026-10-07T10:12:30+02:00', remoteHead: 'b'.repeat(40) },
+  sync: { state: 'ok', detail: 'In step with LosOS Repos.', syncedAt: '2026-10-07T10:12:30+02:00', remoteHead: 'b'.repeat(40) },
   upstream: {
     url: 'https://github.com/dasmatus/losos.git',
     branch: 'main',
@@ -240,7 +240,7 @@ console.log('admin-ui advanced + history browser checks');
 await check('every option in the document is drawn, with an editor kind the pane knows', async () => {
   const { page, errors, atLoad } = await open();
   // visible = false options stay off the pane;
-  // /api/apply and LosOS Git still take them.
+  // /api/apply and LosOS Repos still take them.
   const SHOWN = DOC.options.filter((option) => !option.hidden);
   await main(page).getByTestId('advanced-count').waitFor();
   assert.equal(await main(page).getByTestId('advanced-count').innerText(), `${SHOWN.length} options`);
@@ -339,8 +339,8 @@ await check('a number outside its bounds is refused by the field and keeps Apply
 });
 
 await check('a text option set on the box shows Set here, and Use default drops its line', async () => {
-  const { page, applies } = await open({ overrides: { 'proxy.hostname': '"box.example"', 'tls.validityDays': '30' } });
-  const r = row(page, 'proxy.hostname');
+  const { page, applies } = await open({ overrides: { 'edgeGateway.hostname': '"box.example"', 'tls.validityDays': '30' } });
+  const r = row(page, 'edgeGateway.hostname');
   await r.getByText('Set here').waitFor();
   assert.equal(await r.getByRole('textbox').inputValue(), 'box.example');
   await r.getByRole('button', { name: 'Use default' }).click();
@@ -348,7 +348,7 @@ await check('a text option set on the box shows Set here, and Use default drops 
   await applyButton(page).click();
   await page.waitForTimeout(200);
   const lines = nixLines(applies[0]!);
-  assert.ok(!lines.some((line) => line.includes('proxy.hostname')), 'the dropped line was still written');
+  assert.ok(!lines.some((line) => line.includes('edgeGateway.hostname')), 'the dropped line was still written');
   assert.ok(lines.includes('  losos.tls.validityDays = 30;'), 'the other set line was lost');
   await page.close();
 });
@@ -372,10 +372,10 @@ await check('a list is one item per line and a nullable string is written quoted
 
 await check('${ in a value is refused by the field', async () => {
   const { page } = await open();
-  const field = row(page, 'proxy.hostname').getByRole('textbox');
+  const field = row(page, 'edgeGateway.hostname').getByRole('textbox');
   await field.fill('${builtins.readFile "/etc/shadow"}');
   await field.press('Enter');
-  await row(page, 'proxy.hostname').getByText('Must not contain ${.').waitFor();
+  await row(page, 'edgeGateway.hostname').getByText('Must not contain ${.').waitFor();
   assert.ok(await applyButton(page).isDisabled());
   await page.close();
 });
@@ -443,7 +443,7 @@ await check('a box without the options route still applies its thirteen lines', 
 await check('History shows the repository, the sync state and the commits, and Sync now posts', async () => {
   const { page, syncs, errors, atLoad } = await open({ path: '/settings/history' });
   const link = main(page).getByTestId('history-repo-link');
-  assert.equal(await link.getAttribute('href'), '/git/notshared/losos-config');
+  assert.equal(await link.getAttribute('href'), '/repos/notshared/losos-config');
   await main(page).getByText(`${origin}/git/notshared/losos-config.git`).waitFor();
   assert.equal(await main(page).getByTestId('history-sync-state').innerText(), 'In sync');
   await main(page).getByText('Change hostName, cluster.enable').waitFor();
@@ -548,16 +548,16 @@ await check('History picks the release channel, Apply writes its line, and a slo
   await held.page.close();
 });
 
-await check('History on a box with LosOS Git off says so and still lists the commits', async () => {
+await check('History on a box with LosOS Repos off says so and still lists the commits', async () => {
   const off: Config = {
     enabled: false,
     repository: null,
     head: { sha: 'a'.repeat(40), branch: 'main' },
     log: CONFIG.log,
-    sync: { state: 'off', detail: 'LosOS Git is off on this box; changes are still committed here.', syncedAt: null, remoteHead: null },
+    sync: { state: 'off', detail: 'LosOS Repos is off on this box; changes are still committed here.', syncedAt: null, remoteHead: null },
   };
   const { page, errors } = await open({ path: '/settings/history', config: off });
-  await main(page).getByText('LosOS Git is off on this box, so the configuration stays', { exact: false }).waitFor();
+  await main(page).getByText('LosOS Repos is off on this box, so the configuration stays', { exact: false }).waitFor();
   assert.equal(await main(page).getByTestId('history-repo-link').count(), 0);
   assert.equal(await main(page).getByRole('button', { name: 'Sync now' }).count(), 0);
   assert.equal(await page.locator('[data-commit]').count(), 2);
@@ -566,15 +566,15 @@ await check('History on a box with LosOS Git off says so and still lists the com
 });
 
 await check('the Apps pane draws every box-wide setting of both apps, and Apply writes their lines', async () => {
-  assert.equal(ON_APPS.length, 4, `expected 1 LosOS Cloud and 3 LosOS Git settings, the document has ${ON_APPS.length}`);
+  assert.equal(ON_APPS.length, 4, `expected 1 LosOS Cloud and 3 LosOS Repos settings, the document has ${ON_APPS.length}`);
   const { page, applies, errors, atLoad } = await open({ path: '/apps', overrides: { 'cloud.trashDays': '14' } });
   // Each app's settings are folded away until its fold is opened.
   await main(page).getByTestId('accordion-cloud').waitFor();
   assert.equal(await main(page).getByTestId('site-cloud').isVisible(), false, 'the LosOS Cloud fold starts open');
   await main(page).getByTestId('accordion-cloud').getByRole('button').first().click();
-  await main(page).getByTestId('accordion-git').getByRole('button').first().click();
+  await main(page).getByTestId('accordion-repos').getByRole('button').first().click();
   await main(page).getByTestId('site-cloud').waitFor();
-  await main(page).getByTestId('site-git').waitFor();
+  await main(page).getByTestId('site-repos').waitFor();
   for (const name of ON_APPS) {
     assert.equal(await row(page, name).count(), 1, `losos.${name} has no row on the Apps pane`);
     assert.ok((await row(page, name).locator('input, select').count()) >= 1, `losos.${name} has no control on the Apps pane`);
@@ -595,18 +595,18 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
     settled();
   }));
   assert.equal(await trash.inputValue(), '30');
-  await flip(row(page, 'git.site.requireSignIn'));
-  await flip(row(page, 'git.site.pushCreate'));
+  await flip(row(page, 'repos.site.requireSignIn'));
+  await flip(row(page, 'repos.site.pushCreate'));
   // Picking the default adds no line; clearing a field above dropped one.
-  await row(page, 'git.site.defaultPrivate').locator('select').selectOption('private');
-  await row(page, 'git.site.defaultPrivate').locator('select').selectOption('last');
+  await row(page, 'repos.site.defaultPrivate').locator('select').selectOption('private');
+  await row(page, 'repos.site.defaultPrivate').locator('select').selectOption('last');
 
   await main(page).getByText('3 changes not applied yet').waitFor();
   await applyButton(page).click();
   await page.waitForTimeout(200);
   assert.equal(applies.length, 1);
   const lines = nixLines(applies[0]!);
-  for (const line of ['  losos.git.site.requireSignIn = true;', '  losos.git.site.pushCreate = true;']) {
+  for (const line of ['  losos.repos.site.requireSignIn = true;', '  losos.repos.site.pushCreate = true;']) {
     assert.ok(lines.includes(line), `missing ${line.trim()} in:\n${lines.join('\n')}`);
   }
   assert.ok(!lines.some((line) => line.includes('trashDays')), 'clearing a field back to the default kept its line');
@@ -617,7 +617,7 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
   await page.close();
 });
 
-await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge proxy on', async () => {
+await check('the Market pane lends memory to AI models with two lines of overrides.nix, and only with the edge gateway on', async () => {
   let { page, applies, errors, atLoad } = await open({ path: '/settings/market' });
   const lend = main(page).getByTestId('lend-memory');
   await lend.waitFor();
@@ -669,16 +669,16 @@ await check('the Market pane lends memory to AI models with two lines of overrid
 });
 
 await check('the Advanced pane links each box-wide setting to the Apps pane', async () => {
-  const { page } = await open({ overrides: { 'git.site.defaultPrivate': '"public"' } });
-  const r = row(page, 'git.site.defaultPrivate');
+  const { page } = await open({ overrides: { 'repos.site.defaultPrivate': '"public"' } });
+  const r = row(page, 'repos.site.defaultPrivate');
   await r.getByText('public', { exact: true }).waitFor();
   await r.getByText('Set here').waitFor();
   const link = r.getByRole('link', { name: 'Change under Apps' });
   assert.equal(await link.getAttribute('href'), '/apps#git');
   await link.click();
   await page.waitForURL(origin + '/apps#git');
-  // The link opens the LosOS Git fold and leaves LosOS Cloud's shut.
-  await main(page).getByTestId('site-git').waitFor();
+  // The link opens the LosOS Repos fold and leaves LosOS Cloud's shut.
+  await main(page).getByTestId('site-repos').waitFor();
   assert.equal(await main(page).getByTestId('site-cloud').isVisible(), false);
   await page.close();
 });

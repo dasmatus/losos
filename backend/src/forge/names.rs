@@ -13,8 +13,8 @@ pub const MAX_OWNER: usize = 40;
 /// Longest repository name, Forgejo's limit.
 pub const MAX_REPO: usize = 100;
 
-/// Names that are the first segment of a page address under `/git/`, so no
-/// account may have them (`/git/settings` is the settings page, not the
+/// Names that are the first segment of a page address under `/repos/`, so no
+/// account may have them (`/repos/settings` is the settings page, not the
 /// account `settings`).
 pub const RESERVED_OWNERS: [&str; 14] = [
     "api",
@@ -62,7 +62,9 @@ fn shape_ok(name: &str, max: usize) -> Result<(), String> {
 pub fn owner(name: &str) -> Result<&str, String> {
     shape_ok(name, MAX_OWNER)?;
     if RESERVED_OWNERS.contains(&name.to_ascii_lowercase().as_str()) {
-        return Err(format!("\"{name}\" is a page of LosOS Git, not an account"));
+        return Err(format!(
+            "\"{name}\" is a page of LosOS Repos, not an account"
+        ));
     }
     Ok(name)
 }
@@ -81,7 +83,7 @@ pub fn repo(name: &str) -> Result<&str, String> {
     }
     if RESERVED_REPOS.contains(&lower.as_str()) {
         return Err(format!(
-            "\"{name}\" is a page of LosOS Git, not a repository"
+            "\"{name}\" is a page of LosOS Repos, not a repository"
         ));
     }
     Ok(name)

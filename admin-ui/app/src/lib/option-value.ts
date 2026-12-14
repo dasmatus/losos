@@ -178,7 +178,7 @@ export const OWNED: Readonly<Record<string, OwnedOption>> = {
   sharingLocally: { key: "sharingLocally", pane: "mesh" },
   hostName: { key: "hostName", pane: "network" },
   "gpu.enable": { key: "gpuEnable", pane: "hardware" },
-  "proxy.enable": { key: "proxyEnable", pane: "network" },
+  "edgeGateway.tunnel.enable": { key: "proxyEnable", pane: "network" },
   "cluster.enable": { key: "clusterEnable", pane: "mesh" },
   "cluster.shareCompute": { key: "shareCompute", pane: "mesh" },
   "cluster.computeWindow.start": { key: "computeWindowStart", pane: "mesh" },
@@ -226,9 +226,9 @@ export function featurePaneOwns(
  * that pane, so there is one place to change it. */
 export const ON_PANE: Readonly<Record<string, SettingsPaneId>> = {
   "cloud.trashDays": "apps",
-  "git.site.requireSignIn": "apps",
-  "git.site.defaultPrivate": "apps",
-  "git.site.pushCreate": "apps",
+  "repos.site.requireSignIn": "apps",
+  "repos.site.defaultPrivate": "apps",
+  "repos.site.pushCreate": "apps",
   "inference.lend.enable": "market",
   "inference.lend.memoryMiB": "market",
   "cloud.windows.enable": "network",

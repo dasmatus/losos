@@ -1,10 +1,10 @@
-//! LosOS Git: the box's own Git server, the `losos-git` binary.
+//! LosOS Repos: the box's own Git server, the `losos-repos` binary.
 //!
 //! It replaced Forgejo. What LosOS used from Forgejo was small next to what
 //! Forgejo is: Git over HTTPS (the box has no SSH), access tokens per
 //! computer, a private repository for the box's own configuration, and a
-//! web page per repository. The pages are the admin UI's `/git/` page
-//! (`admin-ui/app/src/git/`); this server answers the Git protocol and the
+//! web page per repository. The pages are the admin UI's `/repos/` page
+//! (`admin-ui/app/src/repos/`); this server answers the Git protocol and the
 //! JSON API behind them.
 //!
 //! The layout on disk is Forgejo's, so `losos-search`'s `git grep` and the
@@ -52,10 +52,10 @@ pub mod worktrees;
 
 use std::path::{Path, PathBuf};
 
-/// How one `losos-git` process is set up, from its command line.
+/// How one `losos-repos` process is set up, from its command line.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// `/var/lib/losos-git`: the database, the repositories, the admin token.
+    /// `/var/lib/losos-repos`: the database, the repositories, the admin token.
     pub state_dir: PathBuf,
     /// The `git` binary.
     pub git: PathBuf,
@@ -66,7 +66,7 @@ pub struct Config {
     /// A push to a repository that does not exist yet, in the pusher's own
     /// namespace, makes it.
     pub push_create: bool,
-    /// Where the pages are, below the box's address: `/git/`.
+    /// Where the pages are, below the box's address: `/repos/`.
     pub base_path: String,
     /// How people from other boxes are vouched for.
     pub matrix: matrix::MatrixConfig,

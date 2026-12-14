@@ -1,7 +1,7 @@
 # nixos-test-vms config for finding an edge on the LAN, and the sharing gate.
 #
 # Boots two VMs on one virtual network:
-#   * `edge` — losos.edge.enable with losos.edge.lan.advertise: the registrar
+#   * `edge` — losos.edgeGateway.enable with losos.edgeGateway.lan.advertise: the registrar
 #              API bound off-loopback and announced over mDNS as
 #              `_losos-edge._tcp` with a `url=` record (modules/edge.nix).
 #   * `box`  — the appliance's control plane (modules/daemon.nix, like
@@ -32,7 +32,7 @@
 #      allowed but the market answers `reason: noOfficialEdge` and an order
 #      is 409 with `officialEdgeRequired`;
 #   8. sharing pauses by itself: with the box sharing and every edge stopped,
-#      it turns sharing off after `losos.proxy.pauseSharingAfter` (60 s here)
+#      it turns sharing off after `losos.edgeGateway.pauseSharingAfter` (60 s here)
 #      and `/api/edge` says since when; the edges come back and a minute
 #      later it shares again.
 #
@@ -84,7 +84,7 @@ pkgs.testers.nixosTest {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
         networking.hostName = "edge";
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiPort = 8443;
@@ -127,9 +127,9 @@ pkgs.testers.nixosTest {
         networking.hostName = "mattbox";
         losos.backend.package = lososPkgs.losos-ctl;
         # The plain second edge: see the header.
-        losos.proxy.registrarUrl = "http://edge.local:8444";
+        losos.edgeGateway.registrarUrl = "http://edge.local:8444";
         # Step 8: pause after a minute without an edge rather than ten.
-        losos.proxy.pauseSharingAfter = 60;
+        losos.edgeGateway.pauseSharingAfter = 60;
         # What modules/configuration.nix gives the real box: mDNS through
         # resolved, which lososd's scan browses and which resolves edge.local.
         losos.mdns.enable = true;
@@ -291,7 +291,7 @@ pkgs.testers.nixosTest {
     refused = json.loads(body)
     assert refused["edgeRequired"] is True, refused
     assert refused["setting"] == "losos.sharingMyStorage", refused
-    assert "no edge proxy is reachable" in refused["error"], refused
+    assert "no edge gateway is reachable" in refused["error"], refused
     assert "Local use keeps working" in refused["error"], refused
 
     settings = json.loads(box.succeed("losos-ctl settings --json"))
@@ -328,7 +328,7 @@ pkgs.testers.nixosTest {
 
     # The facade sees the same refusal over the bus.
     out = box.fail("losos-ctl change --mode mesh 2>&1")
-    assert "no edge proxy is reachable" in out, out
+    assert "no edge gateway is reachable" in out, out
 
     # With no edge at all the market is refused too, as a market question
     # and not as a sharing one.

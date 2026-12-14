@@ -2,7 +2,7 @@
 # beside the boxes and needs no provisioning before it is useful
 # (handbook/docs/in-depth/edge-federation.md, "Delivery").
 #
-# `losos.edge.gateway.enable` turns the edge module into the gateway: it
+# `losos.edgeGateway.appliance.enable` turns the edge module into the gateway: it
 # advertises itself on the LAN, enrols any box that finds it trust-on-first-use
 # (so a box installed from the stock ISO is published through it within a
 # minute of booting), and relays those boxes to a hub, an official edge, as
@@ -21,7 +21,7 @@
 # QCOW2 in nix/disk-images.nix (`nix build .#losos-disk-edge-qcow2`, attached
 # to every tagged release), and `nixosModules.edge` for an existing NixOS
 # machine, which imports this file and sets the one option. The option takes
-# that machine's logins away too: run the plain edge (`losos.edge.enable`)
+# that machine's logins away too: run the plain edge (`losos.edgeGateway.enable`)
 # on a machine that should keep them.
 {
   config,
@@ -31,8 +31,8 @@
 }:
 
 let
-  cfg = config.losos.edge.gateway;
-  edge = config.losos.edge;
+  cfg = config.losos.edgeGateway.appliance;
+  edge = config.losos.edgeGateway;
 
   # Runtime state the gateway owns: the uplink the owner entered on the
   # manage page, with the hub's tokens beside it.
@@ -99,24 +99,8 @@ let
 
 in
 {
-  options.losos.edge.gateway.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = false;
-    description = ''
-      Make this machine a LosOS edge gateway
-      (handbook/docs/in-depth/edge-federation.md): the edge module with LAN
-      advertising, open enrolment and the manage page on, the uplink read
-      from ${uplinkJson} (written from the manage page), and no shell: no
-      console login, no SSH, no root password. Its screen shows the manage
-      page's address and key. The shape of the `losos-disk-edge-qcow2`
-      image; import nixosModules.edge and set this on an existing NixOS
-      machine for the same thing without the image, which takes that
-      machine's logins away.
-    '';
-  };
-
   config = lib.mkIf cfg.enable {
-    losos.edge = {
+    losos.edgeGateway = {
       enable = true;
       lan.advertise = lib.mkDefault true;
       lan.openEnrolment = lib.mkDefault true;

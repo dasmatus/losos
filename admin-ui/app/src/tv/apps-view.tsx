@@ -8,7 +8,7 @@
  * cards and no write calls. */
 
 import * as React from "react";
-import { CATEGORY_NAME, PRIORITY_NAME } from "@/git/tracker/parts";
+import { CATEGORY_NAME, PRIORITY_NAME } from "@/repos/tracker/parts";
 import type { AppId } from "@/lib/apps";
 import { formatBytes } from "@/lib/apps";
 import type { MessageKey } from "@/lib/i18n";

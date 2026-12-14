@@ -11,7 +11,7 @@ mdx:
 
 Öffne aus dem LAN `http://<ip>/` (die Adresse im tty1-Banner der Box)
 oder `https://<host>.local/`. Die Admin-Oberfläche ist für alles außerhalb
-des LAN gesperrt, einschließlich Verkehr über den [Master-Proxy](/in-depth/master-proxy.md).
+des LAN gesperrt, einschließlich Verkehr über den [Edge-Gateway](/in-depth/master-proxy.md).
 `<host>.local` ist ein mDNS-Name. Ein Rechner, der ihn nicht auflöst,
 typischerweise der Host einer VM hinter NAT, verwendet die IP-Adresse, und
 jede der folgenden Routen antwortet dort genauso.
@@ -22,7 +22,7 @@ Dienste auf demselben Host:
 | ------------------- | ------------------------- |
 | Admin-Oberfläche    | `<host>.local/`           |
 | LosOS Cloud         | `<host>.local/cloud/`     |
-| LosOS Git           | `<host>.local/git/`       |
+| LosOS Repos           | `<host>.local/repos/`       |
 | Handbuch            | `<host>.local/handbook/`  |
 | [Diagramme](/in-depth/diagrams.md) | `<host>.local/diagrams/` |
 
@@ -147,7 +147,7 @@ Oberfläche nicht erneut abgerufen werden.
 Vor dem ersten Passwort muss nichts starten, deshalb antwortet
 `GET /api/setup/claim` auf einer unbeanspruchten Box mit `ready: true`, und
 der Einrichtungsassistent geht sofort weiter. Eine Anfrage, die einen Dienst
-braucht, der noch bei seinem ersten Start ist (etwa LosOS Git), wird mit
+braucht, der noch bei seinem ersten Start ist (etwa LosOS Repos), wird mit
 `503`, `{"error": …, "ready": false, "waitingFor": …}` und einem
 `Retry-After` beantwortet und ändert nichts.
 
@@ -173,15 +173,15 @@ Die Anmeldungen liegen in einem eigenen Redis von LosOS Login, auf einem
 Socket, den nur es öffnet, daher meldet weder ein Neustart von LosOS Login
 noch der nächtliche Neustart jemanden ab.
 
-LosOS Cloud und LosOS Git melden Menschen genauso an. nginx fragt LosOS
+LosOS Cloud und LosOS Repos melden Menschen genauso an. nginx fragt LosOS
 Login und gibt die Person in drei Headern weiter, `X-Losos-Cloud-User`,
 `-Name` und `-Email`, die es bei jeder Anfrage an eine der Apps setzt, damit
 kein Client eigene schicken kann. Der Eigentümer, in der Gruppe
 `losos-owner`, kommt in beiden als Konto `notshared` an; alle anderen unter
-ihrem Anmeldenamen. LosOS Cloud (`backend/src/cloud/auth.rs`) und LosOS Git
+ihrem Anmeldenamen. LosOS Cloud (`backend/src/cloud/auth.rs`) und LosOS Repos
 (`backend/src/forge/auth.rs`) lesen die Header selbst, und beide legen beim
 ersten Mal ein Konto an; danach hält lososd Namen und Adresse in beiden Apps
-mit der Personendatei gleich. Eine Anfrage an LosOS Git, die ein eigenes
+mit der Personendatei gleich. Eine Anfrage an LosOS Repos, die ein eigenes
 Token in `Authorization` mitbringt (git, die API), fragt nginx nicht nach.
 Wen LosOS
 Login nicht kennt, den schickt nginx dorthin, aus dem LAN wie über den Edge;
@@ -191,8 +191,8 @@ Loopback glaubt, und lososd nimmt jeden öffentlichen Namen, unter dem die
 Box antwortet, in die Cookie-Domains von LosOS Login auf. Solange LosOS
 Login startet, antworten die Apps mit 503 und einer Seite, die es von selbst
 erneut versucht. Beide Apps lesen die Header nur auf ihren Unix-Sockets,
-`/run/losos-cloud/http.sock` und `/run/losos-git/http.sock`, die nur root
-und nginx öffnen dürfen; der Loopback-Port von LosOS Git, `127.0.0.1:3000`,
+`/run/losos-cloud/http.sock` und `/run/losos-repos/http.sock`, die nur root
+und nginx öffnen dürfen; der Loopback-Port von LosOS Repos, `127.0.0.1:3000`,
 nimmt Tokens und nie die Header. So kann nichts auf der Box einer der beiden Apps eine Person
 nennen. Die Namen `notshared`, `shared` und `losos` sind für die
 eigenen Konten der Box reserviert.
@@ -209,7 +209,7 @@ Passwörter, die nach einer Zahl von Tagen ablaufen. lososd markiert die
 Personendatei mit zwei Gruppen: `losos-two-factor` für alle mit einem
 zweiten Faktor, nach dem LosOS Login bei jeder Anmeldung fragt, und
 `losos-locked` für alle, die eine Regel erfasst. LosOS Login verweigert
-einer gesperrten Person LosOS Cloud und LosOS Git, und lososd antwortet ihr
+einer gesperrten Person LosOS Cloud und LosOS Repos, und lososd antwortet ihr
 nur zu ihrem Konto (`locked` in `GET /api/me`). lososd lehnt die
 Zwei-Faktor-Regel ab, solange der Administrator, der sie setzt, keinen
 zweiten Faktor hat, und der Ersatzschlüssel wird nie gesperrt.
@@ -289,10 +289,10 @@ Option einmal nach, wenn nicht `--yes` gegeben ist. lososd prüft das Ergebnis
 noch einmal.
 
 Alles, was hier geschrieben wird, durchläuft dasselbe Apply und denselben
-Rebuild wie die anderen Bereiche. `losos.edge.*` ist ausgelassen, weil die
+Rebuild wie die anderen Bereiche. `losos.edgeGateway.*` ist ausgelassen, weil die
 Appliance es nie liest.
 
-### Historie und LosOS Git {#history-and-losos-git}
+### Historie und LosOS Repos {#history-and-losos-repos}
 
 Jedes Apply, jede Speicheränderung und jedes Zurücksetzen auf
 Werkseinstellungen ist ein Commit in `/etc/nixos`, dem Repository, das
@@ -301,15 +301,15 @@ benannt, die er geändert hat, `Change hostName, cluster.enable`, mit dem
 Vorher und Nachher jeder Einstellung im Body. **Einstellungen, Historie** listet
 die letzten vierzig.
 
-Mit `losos.configRepo.enable` (Standard) und eingeschaltetem LosOS Git führt
+Mit `losos.configRepo.enable` (Standard) und eingeschaltetem LosOS Repos führt
 lososd die Konfiguration außerdem in einem privaten Repository auf LosOS
 Git, `<owner>/losos-config`, das dem eigenen Konto des Admins (`notshared`)
 gehört. Das Konto wird bei der ersten Synchronisierung als Administrator
-von LosOS Git angelegt. Ein Reconciler in lososd läuft alle 30 s:
+von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 
 - er committet alles Uncommittete und pusht den Branch der Box, wenn LosOS
   Git zurückliegt;
-- wenn LosOS Git voraus ist, weil du das Repository geklont,
+- wenn LosOS Repos voraus ist, weil du das Repository geklont,
   `modules/overrides.nix` bearbeitet und gepusht hast, spult er per
   Fast-Forward darauf vor, prüft das neue `overrides.nix` Zeile für Zeile so,
   wie Apply geprüft wird, und startet einen Rebuild. Ein abgelehnter Push
@@ -320,41 +320,41 @@ von LosOS Git angelegt. Ein Reconciler in lososd läuft alle 30 s:
 
 **Jetzt abgleichen** im Bereich Historie führt sofort einen Tick aus, in der
 Weboberfläche wie im Terminal-Client `losos`. Geheimnisse gelangen nie in das Repository. `overrides.nix`
-enthält nur Optionswerte, und das Token, mit dem sich lososd bei LosOS Git
-authentifiziert, ist das Admin-Token, das LosOS Git beim ersten Start
-schreibt, `/var/lib/losos-git/admin-token`, außerhalb von `/etc/nixos`.
+enthält nur Optionswerte, und das Token, mit dem sich lososd bei LosOS Repos
+authentifiziert, ist das Admin-Token, das LosOS Repos beim ersten Start
+schreibt, `/var/lib/losos-repos/admin-token`, außerhalb von `/etc/nixos`.
 Dahinter steht kein CI-Runner. Die Box fragt regelmäßig ab.
 
 Die Klon-Adresse wird im Bereich angezeigt (`http://<box>/git/<owner>/
 losos-config.git`). Das Repository ist privat, ein Rechner braucht daher
-ein eigenes Token (`losos git setup`, [Der Terminal-Client](../manual/terminal)).
-lososd spricht mit LosOS Git über dessen Loopback-Port mit dem Admin-Token
+ein eigenes Token (`losos repos setup`, [Der Terminal-Client](../manual/terminal)).
+lososd spricht mit LosOS Repos über dessen Loopback-Port mit dem Admin-Token
 und handelt mit `X-Losos-As` als Eigentümer, wo ein Aufruf dessen ist.
 
 ### Umzug von Forgejo {#moving-from-forgejo}
 
 Eine Box, auf der Forgejo lief, bringt dessen Einträge selbst nach LosOS
-Git, beim ersten Start nach dem Update und bevor LosOS Git antwortet:
+Git, beim ersten Start nach dem Update und bevor LosOS Repos antwortet:
 Repositorys, Konten, Mitarbeitende, Zugriffstokens (die alten Werte
 funktionieren weiter für git und die API), Labels, Issues, Pull Requests,
 Kommentare, Zuständige und Anhänge. Aus einer Organisation wird ein Konto
 mit demselben Namen.
 
-Der Bericht ist `/var/lib/losos-git/forgejo/import.json`. Er zählt, was
+Der Bericht ist `/var/lib/losos-repos/forgejo/import.json`. Er zählt, was
 Forgejo hatte und was übernommen wurde, Tabelle für Tabelle, und nennt,
 was nicht übernommen wurde, etwa Meilensteine, Releases und
 Zeitleisteneinträge. Daneben bleibt ein vollständiger Dump der Datenbank
 von Forgejo (`forgejo.sql`, auf einer nativen Box `forgejo.db`), und der
 Ordner von Forgejo sowie die Postgres-Daten bleiben, wo sie waren. Schlägt
 der Umzug fehl, ändert sich nichts, und er wird beim nächsten Start erneut
-versucht; LosOS Git bedient die Repositorys solange.
+versucht; LosOS Repos bedient die Repositorys solange.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
 Der Bereich Apps trägt die Einstellungen, die für alle in LosOS Cloud und
-LosOS Git gelten, also die, die jede App sonst auf ihren eigenen
+LosOS Repos gelten, also die, die jede App sonst auf ihren eigenen
 Verwaltungsseiten führt. Jedes Feld ist eine Option, `losos.cloud.trashDays`
-oder eine unter `losos.git.site.*`, und geht damit wie jede
+oder eine unter `losos.repos.site.*`, und geht damit wie jede
 andere Einstellung durch Anwenden, die Prüfung, den Verlauf und das
 Konfigurations-Repository. Der Bereich Erweitert zeigt ihre Werte und
 verweist auf den Abschnitt der App im Bereich Apps (`/apps#cloud`,
@@ -364,16 +364,16 @@ verweist auf den Abschnitt der App im Bereich Apps (`/apps#cloud`,
 | Option | Was sie in der App setzt |
 | --- | --- |
 | `losos.cloud.trashDays` | wie viele Tage eine gelöschte Datei im Papierkorb bleibt (1 bis 365, Standard 30) |
-| `losos.git.site.requireSignIn` | `losos-git serve --require-sign-in` |
-| `losos.git.site.defaultPrivate` | `--public-by-default` bei `"public"` |
-| `losos.git.site.pushCreate` | `--push-create` |
+| `losos.repos.site.requireSignIn` | `losos-repos serve --require-sign-in` |
+| `losos.repos.site.defaultPrivate` | `--public-by-default` bei `"public"` |
+| `losos.repos.site.pushCreate` | `--push-create` |
 
 `modules/cloud.nix` gibt `trashDays` als `--trash-days` an den Dienst, und
 dessen stündliches Aufräumen löscht endgültig, was länger im Papierkorb
 einer Person liegt.
 
-Die drei von LosOS Git sind Schalter auf seiner Befehlszeile
-(`modules/git.nix`), daher gibt es darin keine Seite, auf der man sie ändern
+Die drei von LosOS Repos sind Schalter auf seiner Befehlszeile
+(`modules/repos.nix`), daher gibt es darin keine Seite, auf der man sie ändern
 könnte.
 
 :::note[Was in den Apps bleibt]
@@ -396,8 +396,8 @@ ohne ihn kann niemand ein Backup öffnen.
 
 Ein Backup enthält:
 
-- `/var/lib/losos-cloud` und `/var/lib/losos-git`, wobei die
-  SQLite-Datenbanken von LosOS Cloud und LosOS Git zuerst mit dem eigenen
+- `/var/lib/losos-cloud` und `/var/lib/losos-repos`, wobei die
+  SQLite-Datenbanken von LosOS Cloud und LosOS Repos zuerst mit dem eigenen
   Backup von SQLite kopiert werden, damit ein Schreibvorgang während der
   Kopie sie nicht zerreißen kann;
 - den geteilten Ordner. Bei eingeschaltetem Teilen ist er eine

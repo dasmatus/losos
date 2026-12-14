@@ -8,7 +8,7 @@ slug: /manual/ai-agents
 
 Terminálový klient nájde nástroje AI na vašom počítači a môže do nich
 pridať **pomocníka LosOS**. S pomocníkom si nástroj prezrie vaše súbory v
-LosOS Cloud a vaše repozitáre v LosOS Git, takže sa ho môžete pýtať na
+LosOS Cloud a vaše repozitáre v LosOS Repos, takže sa ho môžete pýtať na
 vlastné poznámky a kód. Môže sa iba pozerať. Na zariadení nič nezmení,
 nepresunie ani nezmaže.
 
@@ -95,7 +95,7 @@ Keď je pridaný, nástroj od neho dostane tieto nástroje:
 
 - vypísať priečinok v LosOS Cloud, nájsť súbory podľa mena a hľadať v ich
   texte;
-- vypísať vaše repozitáre v LosOS Git a hľadať v kóde ich predvolených
+- vypísať vaše repozitáre v LosOS Repos a hľadať v kóde ich predvolených
   vetiev;
 - vypísať vaše priečinky v LosOS Mail, hľadať v priečinku a prečítať
   správu, ktorá pre vás zostane neprečítaná;

@@ -5,7 +5,7 @@
 #                      official cluster `eu`. Each lists both as official
 #                      peers, and carries the gateways' site (`acme`) and the
 #                      box's own row (`mattbox`).
-#   * `gwa`, `gwb`   — two gateways (losos.edge.gateway.enable) that form the
+#   * `gwa`, `gwb`   — two gateways (losos.edgeGateway.appliance.enable) that form the
 #                      secondary cluster `office` through their manage API
 #                      (what the web UI calls) and relay to `hub1`.
 #   * `box`          — lososd with the master proxy on, configured for `hub1`.
@@ -77,7 +77,7 @@ let
         selfShim
       ];
       networking.hostName = name;
-      losos.edge = {
+      losos.edgeGateway = {
         enable = true;
         acmeEmail = "test@losos.cfd";
         registrarApiBind = "::";
@@ -131,8 +131,8 @@ let
       ];
       networking.hostName = name;
       users.users.root.initialPassword = lib.mkForce null;
-      losos.edge = {
-        gateway.enable = true;
+      losos.edgeGateway = {
+        appliance.enable = true;
         # The gateway is set up through its manage API; the page itself
         # (the admin UI's manage/ build) is nix/tests/edge-manage.nix's.
         manage.enable = true;
@@ -173,10 +173,10 @@ pkgs.testers.nixosTest {
         ];
         networking.hostName = "mattbox";
         losos.backend.package = lososPkgs.losos-ctl;
-        losos.proxy = {
-          enable = true;
+        losos.edgeGateway = {
+          tunnel.enable = true;
           registrarUrl = "http://hub1:8443";
-          edgeTunnelEndpoint = "hub1:2333";
+          tunnelEndpoint = "hub1:2333";
           hostname = "mattbox.acme.losos.cfd";
           applianceId = "mattbox";
           tokenFile = proxyToken;

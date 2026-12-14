@@ -1,7 +1,7 @@
 /* LosOS Wiki's names and links, shared by the editing screen in the admin
  * UI (src/wikis/) and a space's published site (src/wiki/site.tsx).
  *
- * A space is a LosOS Git repository's wiki (backend/src/forge/wiki.rs): a
+ * A space is a LosOS Repos repository's wiki (backend/src/forge/wiki.rs): a
  * page is one Markdown file, `Getting-started.md` for "Getting started",
  * and a page below another is a file in a folder, `Guides/Setup.md`. */
 

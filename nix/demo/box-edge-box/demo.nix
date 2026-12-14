@@ -9,7 +9,7 @@
 #                      (modules/proxy.nix) switched on, with nothing
 #                      provisioned: lososd mints the box's tokens, the way a
 #                      box installed from the ISO does.
-#   * `edge`: the edge gateway (losos.edge.gateway.enable, what the
+#   * `edge`: the edge gateway (losos.edgeGateway.appliance.enable, what the
 #                      losos-disk-edge-qcow2 image runs): LAN advert, open
 #                      enrolment, the manage page. It starts switched off.
 #
@@ -96,8 +96,8 @@ let
         # this network cannot reach, and the tokens are minted by lososd.
         # Only the heartbeat is quicker than a real box's 30 s, so the demo
         # does not wait on it.
-        proxy = {
-          enable = true;
+        edgeGateway = {
+          tunnel.enable = true;
           heartbeatInterval = "5s";
           registrar.package = lososPkgs.losos-registrar;
         };
@@ -142,8 +142,8 @@ pkgs.testers.nixosTest {
         networking.hostName = "edge";
         # The test framework gives root a password of its own.
         users.users.root.initialPassword = lib.mkForce null;
-        losos.edge = {
-          gateway.enable = true;
+        losos.edgeGateway = {
+          appliance.enable = true;
           registrarApiPort = 8443;
           tunnelPortRange = "50000-50010";
           reconcileInterval = "2s";

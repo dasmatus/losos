@@ -40,9 +40,9 @@ pub struct RelayReq {
     pub token: String,
     /// The boxes the spoke serves right now, each with the public hostname
     /// it registered under. With several gateways on one site, only the boxes
-    /// this gateway holds (`crate::secondary::Peers::holds`).
+    /// this edge gateway holds (`crate::secondary::Peers::holds`).
     pub tenants: Vec<RelayTenant>,
-    /// This gateway's name in its secondary cluster, when it is in one. A
+    /// This edge gateway's name in its secondary cluster, when it is in one. A
     /// site with several gateways relays under one tenant row; the hub keeps
     /// each gateway's boxes apart by this name, so one gateway's list never
     /// drops a box another one holds. Absent is the site's only gateway.
@@ -230,7 +230,7 @@ struct EnrolledEntry {
     token_file: String,
 }
 
-/// Boxes a LAN edge accepted on first contact (`losos.edge.lan.openEnrolment`).
+/// Boxes a LAN edge accepted on first contact (`losos.edgeGateway.lan.openEnrolment`).
 ///
 /// A directory, `0700`: `tenants.json` in the whitelist shape plus one
 /// `<id>.token` (0600) per box. Trust on first use: the first `/register`
@@ -287,7 +287,7 @@ impl Enrolment {
 
     /// Record a box another gateway of this one's secondary cluster enrolled
     /// (`crate::secondary`), so it is let in here with the token it already
-    /// holds. Same rule as [`Enrolment::enrol`]: an id this gateway knows is
+    /// holds. Same rule as [`Enrolment::enrol`]: an id this edge gateway knows is
     /// never overwritten.
     pub async fn adopt(
         &self,

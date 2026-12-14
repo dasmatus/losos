@@ -8,7 +8,7 @@ slug: /manual/logs
 
 **Einstellungen › Protokolle** zeigt, was die Dienste der Box ins
 Systemjournal geschrieben haben: der Steuerdienst, LosOS Login, der
-Webserver, LosOS Cloud, LosOS Git, die Apps, Backups, Updates und der Rest.
+Webserver, LosOS Cloud, LosOS Repos, die Apps, Backups, Updates und der Rest.
 Wenn etwas fehlschlägt, sagt die Box hier, warum, und du liest es im
 Browser. Niemand muss sich an der Box selbst anmelden.
 

@@ -72,6 +72,18 @@
       "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix \u2014 Vercel builds it \u2014 but linted and tested with the other crates."
     },
     {
+      "path": "tools/speedrun/speedrun-core",
+      "fmt": true,
+      "test": true,
+      "why": "speedrun's no_std core: chunked BLAKE3 object model, three-way merge, sync planning, check detection and the git fast-export parser. Own workspace like every crate here."
+    },
+    {
+      "path": "tools/speedrun/speedrun",
+      "fmt": true,
+      "test": true,
+      "why": "The speedrun CLI (clap, tracing, miette): workspaces with auto-commits, chunk-only sync, git import/export, the artifact cache and relevant-only checks. Own workspace like every crate here."
+    },
+    {
       "path": "edge/contracts/solana",
       "fmt": true,
       "test": false,

@@ -2,7 +2,7 @@
 #
 # One default_server vhost on :80 carries everything the appliance publishes:
 # the admin SPA at /, lososd's JSON API at /api/*, LosOS Cloud
-# (modules/cloud.nix) and LosOS Git at /git/. default_server because
+# (modules/cloud.nix) and LosOS Repos at /git/. default_server because
 # master-proxy (Traefik plus the edge tunnel) traffic arrives with a public hostname, not
 # <hostName>.local. Nothing but Nginx binds a public port. The admin surface
 # (/, /assets/, /setup/, /api/) is LAN-only (see `lanOnly` below); LosOS
@@ -10,7 +10,7 @@
 #
 # This file used to *define* the services as well, as systemd-nspawn
 # containers on private veths (10.231.1.2 and 10.231.2.2) with NAT for egress.
-# All of that is gone: LosOS Cloud and LosOS Git run on the host, and the
+# All of that is gone: LosOS Cloud and LosOS Repos run on the host, and the
 # local cluster (modules/cluster.nix) runs only the `shared` apps.
 #
 # The local cluster runs no CNI (--flannel-backend=none), so its pods share the
@@ -31,16 +31,16 @@
 }:
 
 let
-  # LosOS Git (modules/git.nix) answers on a Unix socket only nginx may open.
-  gitOn = config.losos.git.enable;
-  gitSocket = "/run/losos-git/http.sock";
-  # LosOS Git's pages come from the admin UI's bundle.
+  # LosOS Repos (modules/repos.nix) answers on a Unix socket only nginx may open.
+  gitOn = config.losos.repos.enable;
+  gitSocket = "/run/losos-repos/http.sock";
+  # LosOS Repos's pages come from the admin UI's bundle.
   gitPages = gitOn && adminEnabled;
 
   # Sign-in to the two apps with LosOS Login (modules/app-sign-in.nix,
   # modules/identity.nix for the questions nginx asks it).
   signIn = import ./app-sign-in.nix { inherit lib; };
-  signInGit = config.lososInternal.appSignIn.git;
+  signInRepos = config.lososInternal.appSignIn.repos;
   # Whatever a client sent, the apps never see these headers from it.
   clearSignIn = ''
     proxy_set_header ${signIn.header.user} "";
@@ -72,7 +72,7 @@ let
   '';
   adminEnabled = config.losos.admin.enable && adminUi != null;
   # The terminal's routes answer through the edge too (see their locations).
-  accessThroughEdge = config.losos.proxy.enable && config.losos.access.throughEdge;
+  accessThroughEdge = config.losos.edgeGateway.tunnel.enable && config.losos.access.throughEdge;
   # The pages without JavaScript (backend/plugins/basic/): the routes a
   # visitor reaches before signing in, those of them that speak to LosOS
   # Login for the visitor, and what every /basic/ request carries to lososd.
@@ -174,7 +174,7 @@ let
   # other guarded locations are not secrets.
   #
   # And never "fix" any of this with `allow 127.0.0.1`: that hands the whole
-  # admin surface to the internet the moment losos.proxy.enable is on.
+  # admin surface to the internet the moment losos.edgeGateway.tunnel.enable is on.
   #
   # (A LAN that genuinely numbers itself inside RFC1918 is the normal case and
   # is what the allows are for; there is no longer a carve-out to collide with.)
@@ -190,7 +190,7 @@ let
     # And what the box's own TLS for its public names hands on
     # (modules/public-tls.nix), loopback too.
     ++ (import ./public-tls-lib.nix { inherit lib; }).frontListen (
-      config.losos.proxy.enable && config.losos.proxy.tlsPassthrough.enable
+      config.losos.edgeGateway.tunnel.enable && config.losos.edgeGateway.tlsPassthrough.enable
     );
 
   # ── Security response headers ─────────────────────────────────────────────
@@ -604,14 +604,14 @@ in
           # theme-boot.js is deliberately NOT covered: it is the one unhashed
           # file in the bundle (admin-ui/app/build.ts says why), so it
           # has to keep revalidating against its ETag.
-          # Not LAN-only while LosOS Cloud or LosOS Git signs people in:
+          # Not LAN-only while LosOS Cloud or LosOS Repos signs people in:
           # their pages at /cloud/ (modules/cloud.nix) and /git/ are reached
           # through the tunnel too and load the same bundle. The files are
           # the app's code, the same on every box, and hold nothing of the
           # owner's.
           "/assets/" = {
             extraConfig = ''
-              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInGit)) lanOnly}
+              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInRepos)) lanOnly}
               expires 1y;
             '';
           };
@@ -621,7 +621,7 @@ in
           # app's own file and holds nothing of the owner's.
           "= /manifest.webmanifest" = {
             extraConfig = ''
-              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInGit)) lanOnly}
+              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInRepos)) lanOnly}
               default_type application/manifest+json;
             '';
           };
@@ -869,7 +869,7 @@ in
             # (modules/app-sign-in.nix); a git client's own token in
             # Authorization skips that question (`/internal/losos-app-authz`).
             toGit = ''
-              ${if signInGit then signInMaybe else clearSignIn}
+              ${if signInRepos then signInMaybe else clearSignIn}
               client_max_body_size 0;
               client_body_buffer_size 1m;
               proxy_request_buffering off;
@@ -880,11 +880,11 @@ in
             '';
           in
           {
-            # LosOS Git: its API and git's smart HTTP on the Unix socket of
-            # modules/git.nix with the /git prefix taken off, and LosOS Git
+            # LosOS Repos: its API and git's smart HTTP on the Unix socket of
+            # modules/repos.nix with the /git prefix taken off, and LosOS Repos
             # as a screen of the admin UI's one SPA. Not LAN-guarded,
             # like LosOS Cloud: through an edge it is how the owner clones from
-            # anywhere, and every repository is checked by LosOS Git itself.
+            # anywhere, and every repository is checked by LosOS Repos itself.
             "/git/api/" = {
               proxyPass = "http://unix:${gitSocket}:/api/";
               extraConfig = toGit;
@@ -898,8 +898,8 @@ in
                 ${toGit}
               '';
             };
-            # The pages: LosOS Git is a screen of the admin SPA at /git
-            # (admin-ui/app/src/git/, one document), so every /git/*
+            # The pages: LosOS Repos is a screen of the admin SPA at /git
+            # (admin-ui/app/src/repos/, one document), so every /git/*
             # address falls back to the SPA's own index.html; nginx matches
             # `/git/api/` and git's smart HTTP above first. Holds no data,
             # so a visitor gets it too and reads public repositories through
@@ -912,7 +912,65 @@ in
               if gitPages then
                 {
                   tryFiles = "$uri /index.html";
-                  extraConfig = lib.optionalString (signInGit && config.losos.git.site.requireSignIn) ''
+                  extraConfig =
+                    "rewrite ^/git(/.*)$ /repos$1 permanent;\n"
+                    + lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
+                      auth_request /internal/losos-app-sign-in;
+                      error_page 401 = @losos-app-sign-in;
+                      error_page 403 @losos-app-held;
+                      error_page 500 =503 @losos-app-waiting;
+                    '';
+                }
+              else
+                {
+                  proxyPass = "http://unix:${gitSocket}:/";
+                  extraConfig = toGit;
+                };
+            # `/git` (no slash) to `/repos/`; the SPA serves both, this keeps
+            # reloads and public access consistent. Same sign-in gate.
+            "= /git" =
+              if gitPages then
+                {
+                  return = "301 /repos/";
+                }
+              else
+                {
+                  proxyPass = "http://unix:${gitSocket}:/";
+                  extraConfig = toGit;
+                };
+            # The /repos prefix is the canonical one; /git above is kept
+            # indefinitely because existing clones, paired computers and
+            # bookmarks have it baked into their remotes and addresses.
+            # Both prefixes strip to the same socket paths, so the
+            # backend serves either with no state of its own.
+            "/repos/api/" = {
+              proxyPass = "http://unix:${gitSocket}:/api/";
+              extraConfig = toGit;
+            };
+            # What git asks for: /repos/<owner>/<repo>[.git]/info/refs and the
+            # two service calls. Regex, so it wins over the pages' prefix.
+            "~ ^/repos/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack)$" = {
+              proxyPass = "http://unix:${gitSocket}";
+              extraConfig = ''
+                rewrite ^/repos(/.*)$ $1 break;
+                ${toGit}
+              '';
+            };
+            # The pages: LosOS Repos is a screen of the admin SPA at /repos
+            # (admin-ui/app/src/repos/, one document), so every /git/*
+            # address falls back to the SPA's own index.html; nginx matches
+            # `/repos/api/` and git's smart HTTP above first. Holds no data,
+            # so a visitor gets it too and reads public repositories through
+            # the API; with `git.site.requireSignIn` it is behind LosOS
+            # Login like LosOS Cloud's (modules/cloud.nix). Not LAN-guarded
+            # like `/`: a visitor through an edge reads public repositories.
+            # Without the admin UI there are no pages, and the socket
+            # answers the rest as before.
+            "/repos/" =
+              if gitPages then
+                {
+                  tryFiles = "$uri /index.html";
+                  extraConfig = lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
                     auth_request /internal/losos-app-sign-in;
                     error_page 401 = @losos-app-sign-in;
                     error_page 403 @losos-app-held;
@@ -924,12 +982,12 @@ in
                   proxyPass = "http://unix:${gitSocket}:/";
                   extraConfig = toGit;
                 };
-            # `/git` (no slash) to `/git/`; the SPA serves both, this keeps
+            # `/git` (no slash) to `/repos/`; the SPA serves both, this keeps
             # reloads and public access consistent. Same sign-in gate.
-            "= /git" =
+            "= /repos" =
               if gitPages then
                 {
-                  return = "301 /git/";
+                  return = "301 /repos/";
                 }
               else
                 {
@@ -939,12 +997,12 @@ in
           }
           # LosOS Wiki's published sites: a repository's wiki read as a site
           # of its own at /wiki/<owner>/<name>/ (admin-ui/app/wiki/), open to
-          # whoever LosOS Git lets read that repository, through the same
+          # whoever LosOS Repos lets read that repository, through the same
           # API, and behind LosOS Login wherever the Git pages are.
           // lib.optionalAttrs gitPages {
             "/wiki/" = {
               tryFiles = "$uri /wiki/index.html";
-              extraConfig = lib.optionalString (signInGit && config.losos.git.site.requireSignIn) ''
+              extraConfig = lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
                 auth_request /internal/losos-app-sign-in;
                 error_page 401 = @losos-app-sign-in;
                 error_page 403 @losos-app-held;
@@ -954,7 +1012,7 @@ in
           }
           # The pre-paint theme script the pages load, outside the LAN guard
           # of `/` for the same reason as /assets/ below.
-          // lib.optionalAttrs (gitPages && signInGit) { "= /theme-boot.js" = { }; }
+          // lib.optionalAttrs (gitPages && signInRepos) { "= /theme-boot.js" = { }; }
         ))
       ];
     };
@@ -962,7 +1020,7 @@ in
 
   # ── Firewall ──────────────────────────────────────────────────────────────
   # Nginx owns :80 and nothing else on the box holds a public port: LosOS
-  # Git binds a Unix socket and 127.0.0.1 (modules/git.nix), LosOS Cloud a
+  # Git binds a Unix socket and 127.0.0.1 (modules/repos.nix), LosOS Cloud a
   # socket (modules/cloud.nix), the lososd API is loopback, and neither Kubernetes
   # instance adds to allowedTCPPorts, so 6443/9345/10250/10260 stay closed
   # against NixOS' default-deny firewall. The port is opened whenever the front

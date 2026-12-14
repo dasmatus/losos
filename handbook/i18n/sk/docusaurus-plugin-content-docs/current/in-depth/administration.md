@@ -11,7 +11,7 @@ mdx:
 
 Z LAN otvorte `http://<ip>/` (adresu z bannera na tty1 zariadenia) alebo
 `https://<host>.local/`. Administrátorské rozhranie je zablokované pre všetko
-mimo LAN vrátane prevádzky cez [master proxy](/in-depth/master-proxy.md).
+mimo LAN vrátane prevádzky cez [edge gateway](/in-depth/master-proxy.md).
 `<host>.local` je mDNS meno. Počítač, ktorý ho nevie preložiť, typicky
 hostiteľ VM za NAT, použije IP adresu a každá cesta nižšie na nej odpovedá
 rovnako.
@@ -22,7 +22,7 @@ Služby na tom istom hostiteľovi:
 | -------------------- | ------------------------- |
 | Admin UI             | `<host>.local/`           |
 | LosOS Cloud          | `<host>.local/cloud/`     |
-| LosOS Git            | `<host>.local/git/`       |
+| LosOS Repos            | `<host>.local/repos/`       |
 | Príručka             | `<host>.local/handbook/`  |
 | [Diagramy](/in-depth/diagrams.md) | `<host>.local/diagrams/` |
 
@@ -54,7 +54,7 @@ prihlási; voľba nikoho iného jeho stránku nezmení. Vyberte jeden z troch
 dodaných obrázkov alebo nahrajte vlastný (PNG, JPEG, WebP alebo GIF, do
 8 MiB). Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
 90 %, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka*
-obrázok opäť odstráni. LosOS Cloud a LosOS Git ho ukazujú za svojimi
+obrázok opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi
 stránkami tiež.
 
 Náhradný kľúč nie je nikto, preto vidí a nastavuje vlastné pozadie
@@ -135,7 +135,7 @@ znovu získať nedá.
 Pred prvým heslom sa nemusí nič spustiť, takže `GET /api/setup/claim` na
 neprivlastnenom zariadení odpovie `ready: true` a sprievodca prvým spustením
 pokračuje hneď. Požiadavka, ktorá potrebuje službu ešte na jej prvom štarte
-(napríklad LosOS Git), odpovie `503` s `{"error": …, "ready": false,
+(napríklad LosOS Repos), odpovie `503` s `{"error": …, "ready": false,
 "waitingFor": …}` a `Retry-After` a nič nezmení.
 
 Tým volajúcim je sprievodca prvým spustením. Po ňom sa ľudia prihlasujú v
@@ -158,24 +158,24 @@ kliknutí. Prihlásenia sú vo vlastnom Redise LosOS Login, na sokete, ktorý
 otvorí iba on, takže reštart LosOS Login ani nočný reštart nikoho
 neodhlási.
 
-LosOS Cloud a LosOS Git prihlasujú ľudí rovnako. nginx sa spýta LosOS Login
+LosOS Cloud a LosOS Repos prihlasujú ľudí rovnako. nginx sa spýta LosOS Login
 a pošle človeka ďalej v troch hlavičkách, `X-Losos-Cloud-User`, `-Name` a
 `-Email`, ktoré nastaví pri každej požiadavke na niektorú z aplikácií, takže
 žiadny klient nepošle vlastné. Vlastník, v skupine `losos-owner`, príde do
 oboch ako účet `notshared`; ktokoľvek iný pod svojím prihlasovacím menom.
-LosOS Cloud (`backend/src/cloud/auth.rs`) aj LosOS Git
+LosOS Cloud (`backend/src/cloud/auth.rs`) aj LosOS Repos
 (`backend/src/forge/auth.rs`) čítajú hlavičky samy a každá pri prvej
 návšteve vytvorí účet; lososd potom drží meno a adresu v oboch aplikáciách
-v súlade so súborom ľudí. Na požiadavku do LosOS Git, ktorá prinesie vlastný
+v súlade so súborom ľudí. Na požiadavku do LosOS Repos, ktorá prinesie vlastný
 token v `Authorization` (git, API), sa nginx nepýta. Človeka, ktorého LosOS Login
-nepozná, pošle nginx tam, z LAN aj cez okrajový server; žiadna aplikácia
-neukazuje vlastnú prihlasovaciu stránku. Cez okrajový server tunel doručuje
+nepozná, pošle nginx tam, z LAN aj cez edge gateway; žiadna aplikácia
+neukazuje vlastnú prihlasovaciu stránku. Cez edge gateway tunel doručuje
 z loopbacku s `X-Forwarded-Proto: https`, čomu nginx verí iba z loopbacku, a
 lososd pridá každé verejné meno, na ktorom zariadenie odpovedá, medzi domény
 cookies LosOS Login. Kým sa LosOS Login spúšťa, aplikácie odpovedajú 503 so
 stránkou, ktorá to skúša znova sama. Obe aplikácie čítajú hlavičky iba na
 svojich unixových socketoch, `/run/losos-cloud/http.sock` a
-`/run/losos-git/http.sock`, ktoré smie otvoriť iba root a nginx; port LosOS
+`/run/losos-repos/http.sock`, ktoré smie otvoriť iba root a nginx; port LosOS
 Git na loopbacku, `127.0.0.1:3000`, berie tokeny a hlavičky nikdy. Takže nič
 na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
 `notshared`, `shared` a `losos` sú vyhradené pre vlastné účty zariadenia.
@@ -191,7 +191,7 @@ prihlásenie pre všetkých a heslá, ktoré po určitom počte dní vypršia. l
 označí súbor ľudí dvoma skupinami: `losos-two-factor` pre každého s druhým
 faktorom, ktorý si LosOS Login pýta pri každom prihlásení, a `losos-locked`
 pre každého, koho zachytí pravidlo. LosOS Login takého človeka nepustí do
-LosOS Cloud ani LosOS Git a lososd mu odpovedá iba na jeho účet (`locked` v
+LosOS Cloud ani LosOS Repos a lososd mu odpovedá iba na jeho účet (`locked` v
 `GET /api/me`). lososd odmietne pravidlo dvojstupňového prihlásenia, kým ho
 nastavujúci správca nemá druhý faktor, a náhradný kľúč nie je zadržaný
 nikdy. `POST /api/people/two-factor/reset` odstráni druhé faktory človeka.
@@ -262,10 +262,10 @@ Odmietne to, čo odmietne panel, ešte pred odoslaním, a pri voľbe
 znova.
 
 Všetko, čo sa tu zapíše, ide cez to isté Použiť a tú istú prestavbu ako
-ostatné panely. `losos.edge.*` je vynechané, pretože ho zariadenie nikdy
+ostatné panely. `losos.edgeGateway.*` je vynechané, pretože ho zariadenie nikdy
 nečíta.
 
-### História a LosOS Git {#history-and-losos-git}
+### História a LosOS Repos {#history-and-losos-repos}
 
 Každé Použiť, zmena úložiska a obnovenie továrenských nastavení je jeden
 commit v `/etc/nixos`, repozitári, ktorý vytvoril `losos-ctl install`. Commit
@@ -273,15 +273,15 @@ je pomenovaný podľa nastavení, ktoré zmenil, `Change hostName, cluster.enabl
 s hodnotou pred a po každého z nich v tele. **Nastavenia,
 História** vypisuje posledných štyridsať.
 
-S `losos.configRepo.enable` (predvolené) a zapnutým LosOS Git drží lososd
-konfiguráciu aj v súkromnom repozitári na LosOS Git, `<owner>/losos-config`,
+S `losos.configRepo.enable` (predvolené) a zapnutým LosOS Repos drží lososd
+konfiguráciu aj v súkromnom repozitári na LosOS Repos, `<owner>/losos-config`,
 ktorý vlastní administrátorov vlastný účet (`notshared`). Účet sa vytvorí
-pri prvej synchronizácii ako správca LosOS Git. Reconciler v lososd beží
+pri prvej synchronizácii ako správca LosOS Repos. Reconciler v lososd beží
 každých 30 s:
 
-- commitne všetko necommitnuté a pushne vetvu zariadenia, keď LosOS Git
+- commitne všetko necommitnuté a pushne vetvu zariadenia, keď LosOS Repos
   zaostáva;
-- keď je LosOS Git napred, lebo ste repozitár naklonovali, upravili
+- keď je LosOS Repos napred, lebo ste repozitár naklonovali, upravili
   `modules/overrides.nix` a pushli, posunie sa naň fast-forwardom, skontroluje
   nové `overrides.nix` riadok po riadku tak, ako sa kontroluje Použiť, a
   spustí prestavbu. Odmietnutý push sa ohlási v Histórii a zariadenie zostane
@@ -293,39 +293,39 @@ každých 30 s:
 **Synchronizovať teraz** na paneli História spustí jeden tik okamžite, vo
 webovom rozhraní aj v termináli klientom `losos`.
 Tajomstvá sa do repozitára nikdy nedostanú. `overrides.nix` nesie iba
-hodnoty volieb a token, ktorým sa lososd autentifikuje voči LosOS Git, je
-admin token, ktorý LosOS Git zapíše pri prvom štarte,
-`/var/lib/losos-git/admin-token`, mimo `/etc/nixos`. Nestojí za tým žiadny
+hodnoty volieb a token, ktorým sa lososd autentifikuje voči LosOS Repos, je
+admin token, ktorý LosOS Repos zapíše pri prvom štarte,
+`/var/lib/losos-repos/admin-token`, mimo `/etc/nixos`. Nestojí za tým žiadny
 CI runner. Zariadenie sa periodicky dotazuje.
 
 Adresa na klonovanie je zobrazená na paneli (`http://<box>/git/<owner>/
 losos-config.git`). Repozitár je súkromný, takže počítač potrebuje vlastný
-token (`losos git setup`, [Terminálový klient](../manual/terminal)). lososd
-komunikuje s LosOS Git cez jeho port na loopbacku s admin tokenom a tam,
+token (`losos repos setup`, [Terminálový klient](../manual/terminal)). lososd
+komunikuje s LosOS Repos cez jeho port na loopbacku s admin tokenom a tam,
 kde ide o volanie vlastníka, koná za neho s `X-Losos-As`.
 
 ### Prechod z Forgejo {#moving-from-forgejo}
 
-Zariadenie, na ktorom bežal Forgejo, prenesie jeho záznamy do LosOS Git
-samo, pri prvom štarte po aktualizácii a skôr, ako LosOS Git odpovie:
+Zariadenie, na ktorom bežal Forgejo, prenesie jeho záznamy do LosOS Repos
+samo, pri prvom štarte po aktualizácii a skôr, ako LosOS Repos odpovie:
 repozitáre, účty, spolupracovníkov, prístupové tokeny (staré hodnoty
 fungujú ďalej pre git aj API), štítky, issues, pull requesty, komentáre,
 priradených ľudí a prílohy. Z organizácie sa stane účet s rovnakým menom.
 
-Správa je `/var/lib/losos-git/forgejo/import.json`. Počíta, čo mal Forgejo
+Správa je `/var/lib/losos-repos/forgejo/import.json`. Počíta, čo mal Forgejo
 a čo prešlo, tabuľku po tabuľke, a pomenuje, čo neprešlo, napríklad
 míľniky, vydania a záznamy časovej osi. Vedľa nej zostáva úplný dump
 databázy Forgejo (`forgejo.sql`, na natívnom zariadení `forgejo.db`) a
 priečinok Forgejo aj dáta Postgresu zostávajú, kde boli. Ak sa prechod
-nepodarí, nič sa nezmení a skúsi sa znova pri ďalšom štarte; LosOS Git
+nepodarí, nič sa nezmení a skúsi sa znova pri ďalšom štarte; LosOS Repos
 medzitým repozitáre obsluhuje.
 
 ### Nastavenia aplikácií pre celé zariadenie {#box-wide-app-settings}
 
 Panel Aplikácie nesie nastavenia, ktoré platia pre všetkých v LosOS Cloud a
-LosOS Git, teda tie, ktoré si inak každá aplikácia drží na vlastných
+LosOS Repos, teda tie, ktoré si inak každá aplikácia drží na vlastných
 stránkach správy. Každé pole je voľba, `losos.cloud.trashDays` alebo jedna
-pod `losos.git.site.*`, takže ide cez Použiť, bránu, Históriu a repozitár
+pod `losos.repos.site.*`, takže ide cez Použiť, bránu, Históriu a repozitár
 konfigurácie ako každé iné nastavenie. Panel Rozšírené ukazuje ich hodnoty a
 odkazuje na sekciu aplikácie na paneli Aplikácie (`/apps#cloud`,
 `/apps#git`), namiesto toho aby kreslil druhý editor (`ON_PANE` v
@@ -334,20 +334,20 @@ odkazuje na sekciu aplikácie na paneli Aplikácie (`/apps#cloud`,
 | Voľba | Čo nastaví v aplikácii |
 | --- | --- |
 | `losos.cloud.trashDays` | koľko dní zostane zmazaný súbor v koši (1 až 365, predvolene 30) |
-| `losos.git.site.requireSignIn` | `losos-git serve --require-sign-in` |
-| `losos.git.site.defaultPrivate` | `--public-by-default` pri `"public"` |
-| `losos.git.site.pushCreate` | `--push-create` |
+| `losos.repos.site.requireSignIn` | `losos-repos serve --require-sign-in` |
+| `losos.repos.site.defaultPrivate` | `--public-by-default` pri `"public"` |
+| `losos.repos.site.pushCreate` | `--push-create` |
 
 `modules/cloud.nix` odovzdá `trashDays` službe ako `--trash-days` a
 hodinové upratovanie služby natrvalo zmaže všetko, čo leží v niečom koši
 dlhšie.
 
-Tri nastavenia LosOS Git sú prepínače na jeho príkazovom riadku
-(`modules/git.nix`), takže vnútri neho nie je stránka, kde by sa dali
+Tri nastavenia LosOS Repos sú prepínače na jeho príkazovom riadku
+(`modules/repos.nix`), takže vnútri neho nie je stránka, kde by sa dali
 zmeniť.
 
 :::note[Čo zostáva v aplikáciách]
-Všetko, čo si nastaví účet sám pre seba, zostáva v aplikácii. V LosOS Git
+Všetko, čo si nastaví účet sám pre seba, zostáva v aplikácii. V LosOS Repos
 je účet vlastníka správcom. LosOS Cloud v sebe nemá vôbec žiadneho správcu:
 kto ho smie používať, rozhoduje LosOS Login, a všetko pre celé zariadenie je
 nastavenie na paneli Aplikácie.
@@ -365,8 +365,8 @@ požiadanie ukáže; bez neho nikto zálohu neotvorí.
 
 Záloha obsahuje:
 
-- `/var/lib/losos-cloud` a `/var/lib/losos-git`, pričom databázy SQLite
-  LosOS Cloud a LosOS Git najprv skopíruje vlastná záloha SQLite, aby ich
+- `/var/lib/losos-cloud` a `/var/lib/losos-repos`, pričom databázy SQLite
+  LosOS Cloud a LosOS Repos najprv skopíruje vlastná záloha SQLite, aby ich
   zápis počas kopírovania nemohol roztrhnúť;
 - zdieľaný priečinok. Keď je zdieľanie zapnuté, je to politika fscrypt a
   Linux pre zamknutý súbor fscrypt nedáva šifrovaný text, takže skript

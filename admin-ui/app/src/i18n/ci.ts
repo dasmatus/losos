@@ -1,20 +1,20 @@
 import { defineMessages } from "./define";
 
 /* Mesh CI (src/ci/), the screen at /ci: the GitHub Actions workflows of
- * LosOS Git's repositories, run on the boxes of the mesh. It exists only on
+ * LosOS Repos's repositories, run on the boxes of the mesh. It exists only on
  * the shared side (sharing on, in a mesh). The name is a product name and
  * stays the same in every language. */
 export default defineMessages({
   "ci.title": { en: "Mesh CI", sk: "Mesh CI", de: "Mesh CI" },
   "ci.summary": {
-    en: "The workflows in .github/workflows of your LosOS Git repositories run here on every push and pull request, spread over the boxes of your mesh.",
-    sk: "Workflowy v .github/workflows vašich repozitárov v LosOS Git tu bežia pri každom pushi a pull requeste, rozdelené medzi boxy vašej siete.",
-    de: "Die Workflows in .github/workflows deiner Repositorys in LosOS Git laufen hier bei jedem Push und Pull Request, verteilt auf die Boxen deines Mesh.",
+    en: "The workflows in .github/workflows of your LosOS Repos repositories run here on every push and pull request, spread over the boxes of your mesh.",
+    sk: "Workflowy v .github/workflows vašich repozitárov v LosOS Repos tu bežia pri každom pushi a pull requeste, rozdelené medzi boxy vašej siete.",
+    de: "Die Workflows in .github/workflows deiner Repositorys in LosOS Repos laufen hier bei jedem Push und Pull Request, verteilt auf die Boxen deines Mesh.",
   },
   "ci.missing": {
-    en: "Mesh CI runs only while this box shares its storage with a mesh it has joined, and runs LosOS Git.",
-    sk: "Mesh CI beží, len kým tento box zdieľa svoje úložisko so sieťou, ku ktorej sa pripojil, a má LosOS Git.",
-    de: "Mesh CI läuft nur, solange diese Box ihren Speicher mit einem Mesh teilt, dem sie beigetreten ist, und LosOS Git betreibt.",
+    en: "Mesh CI runs only while this box shares its storage with a mesh it has joined, and runs LosOS Repos.",
+    sk: "Mesh CI beží, len kým tento box zdieľa svoje úložisko so sieťou, ku ktorej sa pripojil, a má LosOS Repos.",
+    de: "Mesh CI läuft nur, solange diese Box ihren Speicher mit einem Mesh teilt, dem sie beigetreten ist, und LosOS Repos betreibt.",
   },
   "ci.failed": { en: "Mesh CI did not load: {detail}", sk: "Mesh CI sa nenačítalo: {detail}", de: "Mesh CI wurde nicht geladen: {detail}" },
   "ci.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
@@ -65,9 +65,9 @@ export default defineMessages({
   // ── runs ──
   "ci.runs.title": { en: "Runs", sk: "Behy", de: "Läufe" },
   "ci.runs.empty": {
-    en: "No runs yet. Push a workflow to .github/workflows in a repository on LosOS Git.",
-    sk: "Zatiaľ žiadne behy. Pushnite workflow do .github/workflows v repozitári v LosOS Git.",
-    de: "Noch keine Läufe. Pushe einen Workflow nach .github/workflows in einem Repository in LosOS Git.",
+    en: "No runs yet. Push a workflow to .github/workflows in a repository on LosOS Repos.",
+    sk: "Zatiaľ žiadne behy. Pushnite workflow do .github/workflows v repozitári v LosOS Repos.",
+    de: "Noch keine Läufe. Pushe einen Workflow nach .github/workflows in einem Repository in LosOS Repos.",
   },
   "ci.runs.more": { en: "Show more", sk: "Zobraziť viac", de: "Mehr anzeigen" },
   "ci.run.number": { en: "{workflow} #{number}", sk: "{workflow} č. {number}", de: "{workflow} #{number}" },

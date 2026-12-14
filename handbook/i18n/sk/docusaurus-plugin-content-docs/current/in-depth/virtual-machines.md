@@ -38,8 +38,8 @@ Stránka môže uviesť ešte dva dôvody:
 
 | Dôvod            | Význam                                                          |
 | ---------------- | --------------------------------------------------------------- |
-| `noOfficialEdge` | Žiadny dosiahnuteľný okrajový server neprevádzkuje LosOS, nič sa nepredá. |
-| `notOffered`     | Okrajový server nespúšťa stroje (`losos.edge.vms.enable`).      |
+| `noOfficialEdge` | Žiadny dosiahnuteľný edge gateway neprevádzkuje LosOS, nič sa nepredá. |
+| `notOffered`     | Okrajový server nespúšťa stroje (`losos.edgeGateway.vms.enable`).      |
 
 ## Čo sa dá spustiť {#what-you-can-start}
 
@@ -79,12 +79,12 @@ nikdy nevracia späť, pretože môže obsahovať heslo.
 
 ### Vlastný QCOW2 {#your-own-qcow2}
 
-Stránka Stroje nahrá súbor QCOW2 priamo na okrajový server a ukazuje priebeh.
+Stránka Stroje nahrá súbor QCOW2 priamo na edge gateway a ukazuje priebeh.
 lososd ho posiela ďalej bez ukladania do medzipamäte a bez držania svojho
-zámku a okrajový server ho kontroluje už počas prenosu:
+zámku a edge gateway ho kontroluje už počas prenosu:
 
 - musí začínať hlavičkou QCOW2, inak odpovie 415;
-- musí sa zmestiť do limitu (`losos.edge.vms.uploadMaxGiB`, predvolene
+- musí sa zmestiť do limitu (`losos.edgeGateway.vms.uploadMaxGiB`, predvolene
   32 GiB), inak 413, a jeho virtuálny disk môže mať najviac 512 GiB;
 - musí sa hýbať, pretože minúta bez jediného bajtu prenos ukončí.
 
@@ -103,7 +103,7 @@ názov, ponuku hostiteľa a počet replík (najviac 10 a nie viac, než má
 hostiteľ voľných) a zaplatí na stránke Stripe v novej karte.
 
 Všetky repliky na jednom okrajovom serveri majú rovnakú veľkosť:
-`losos.edge.vms.cpu` vCPU, `memoryMiB` pamäte a `diskGiB` disku (predvolene 1,
+`losos.edgeGateway.vms.cpu` vCPU, `memoryMiB` pamäte a `diskGiB` disku (predvolene 1,
 2048 a 20), alebo viac, ak to obraz vyžaduje.
 
 **Delenie je pevne 50 %.** Platba za stroj sa drží ako každý iný predaj na
@@ -111,7 +111,7 @@ trhu, kým mesiac kupujúceho neskončí, s poplatkom presne vo výške polovice
 sumy; ak je hostiteľ príliš dlho offline, kupujúci dostane späť podiel,
 ktorý nebol dodaný (pozri
 [Zaplatené obdobia a vrátenie peňazí](market.md#paid-periods-and-refunds)).
-Na stroje sa nevzťahuje `losos.edge.market.feeBps` prevádzkovateľa a brána
+Na stroje sa nevzťahuje `losos.edgeGateway.market.feeBps` prevádzkovateľa a brána
 Stripe odmietne platbu za stroj s akýmkoľvek iným poplatkom. Pri cene
 6,00 EUR za repliku na mesiac stoja tri repliky 18,00 EUR; vlastník
 hosťujúceho zariadenia dostane 9,00 a LosOS si ponechá 9,00.
@@ -128,7 +128,7 @@ Keď Stripe potvrdí platbu, reconciler registrátora:
    triedy úložiska `losos-vm-local`;
 3. vytvorí pred replikami jednu `Service` na porte 80.
 
-Ak je nastavené `losos.edge.vms.domain`, Traefik na okrajovom serveri
+Ak je nastavené `losos.edgeGateway.vms.domain`, Traefik na okrajovom serveri
 sprístupní túto Service na `https://vm-<order>.<domain>`, rozloženú medzi
 repliky, s certifikátom od Let's Encrypt. Bez neho stroje verejnú adresu
 nemajú.
@@ -146,9 +146,9 @@ zväzku objednávky úložiska.
 
 Zariadenie hosťuje stroje, kým je zapojené do siete mesh, zdieľa svoj disk a
 má zapnuté `losos.vms.host` (predvolené). Vtedy sa pripája s
-`--host-vms true` a okrajový server mu dovolí ponúkať stroje. Na takom
+`--host-vms true` a edge gateway mu dovolí ponúkať stroje. Na takom
 zariadení sa načítajú moduly jadra `kvm-intel`, `kvm-amd`, `tun` a `vhost_net`
-a disky replík sú v `losos.edge.vms.hostPath` (predvolene `/home/shared/vms`),
+a disky replík sú v `losos.edgeGateway.vms.hostPath` (predvolene `/home/shared/vms`),
 teda v domovskom priečinku zdieľaného používateľa a vnútri zdieľanej dátovej
 domény.
 
@@ -165,7 +165,7 @@ KubeVirt potrebuje na hosťujúcom zariadení `/dev/kvm`. Na skutočnom mini-PC
 je to VT-x alebo AMD-V procesora. Zariadenie, ktoré je samo virtuálnym
 strojom, potrebuje od svojho hostiteľa **vnorenú virtualizáciu**
 (`kvm_intel nested=1` alebo `kvm_amd nested=1` a `-cpu host` v QEMU). Bez nej
-môže prevádzkovateľ nastaviť `losos.edge.vms.useEmulation`, pri ktorom repliky
+môže prevádzkovateľ nastaviť `losos.edgeGateway.vms.useEmulation`, pri ktorom repliky
 bežia softvérovo. Naštartujú, ale pomaly, a je to určené na vyskúšanie, nie na
 predaj.
 
@@ -193,7 +193,7 @@ manifestov vydania cez adresár manifestov rke2 a provisioner local-path
 žiadny nezmaže. Registrátor dostane právo čítať, vytvárať a meniť
 `VirtualMachine` a vytvárať `Service`.
 
-Pre `domain` nasmerujte na okrajový server záznam DNS so zástupným znakom
+Pre `domain` nasmerujte na edge gateway záznam DNS so zástupným znakom
 (`*.vms.example.net`). Kým sú stroje zapnuté, časový limit čítania na verejnom
 vstupnom bode Traefiku je zvýšený na šesť hodín, aby sa veľké nahrávanie
 neprerušilo.

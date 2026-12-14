@@ -18,8 +18,8 @@ Sie ist aus, bis der Betreiber sie einschaltet, und dann nur für die
 Mieter, die der Betreiber nennt:
 
 ```nix
-losos.edge.exit.enable = true;
-losos.edge.tenants.alice.exit = true;
+losos.edgeGateway.exit.enable = true;
+losos.edgeGateway.tenants.alice.exit = true;
 ```
 
 ## Wie ein Computer beitritt
@@ -30,7 +30,7 @@ seine Id, sein Token und den Schlüssel. Die Edge antwortet mit:
 | Feld | Was es ist |
 | --- | --- |
 | `address` | die eine Adresse des Computers auf der Schnittstelle `losos-exit`, solange die Id bleibt |
-| `server_public_key`, `endpoint` | der WireGuard-Schlüssel der Edge und wohin man wählt (`losos.edge.exit.endpoint`, sonst die öffentliche Domain auf UDP 51820) |
+| `server_public_key`, `endpoint` | der WireGuard-Schlüssel der Edge und wohin man wählt (`losos.edgeGateway.exit.endpoint`, sonst die öffentliche Domain auf UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` und `::/0`: alles geht in den Tunnel |
 | `onion`, `onion_port` | die eigene Onion-Adresse der Edge für die SOCKS-Tür unten, wenn sie eine hat |
 | `socks_username`, `socks_password` | die Zugangsdaten für diese Tür; das Passwort ist bei jeder Anmeldung neu |
@@ -56,7 +56,7 @@ IPv6 wird nicht vergeben und nichts davon weitergeleitet.
 
 ## Erst durch Tor
 
-Mit `losos.edge.exit.onion.enable` öffnet dieselbe Anmeldung auch einen
+Mit `losos.edgeGateway.exit.onion.enable` öffnet dieselbe Anmeldung auch einen
 SOCKS5-Server, `exit-socks`, hinter einem eigenen Onion-Dienst der Edge. Er
 ist für einen Computer, dessen Verkehr schon durch Tor geht (der
 Schizo-Modus von LosOS Desktop): Tor trägt die Verbindung zur Edge, und die
@@ -69,9 +69,9 @@ irgendeine nicht öffentliche Adresse auflöst. Er läuft als eigener
 Benutzer, liest nur die Mieterdatei, und systemd verweigert ihm die
 privaten Bereiche ein zweites Mal.
 
-:::warning[Die Edge sieht, wohin Sie gehen]
+:::warning[Das Edge-Gateway sieht, wohin du gehst]
 Ein Ausgang verbirgt die Adresse zu Hause vor den Seiten, die man besucht,
-nicht vor der Edge. Der Betreiber der Edge sieht, wohin der Verkehr geht,
-wie jeder VPN-Anbieter. Nutzen Sie eine Edge, der Sie vertrauen, oder
+nicht vor dem Edge-Gateway. Der Betreiber sieht, wohin der Verkehr geht,
+wie jeder VPN-Anbieter. Nutze ein Edge-Gateway, dem du vertraust, oder
 erst Tor.
 :::

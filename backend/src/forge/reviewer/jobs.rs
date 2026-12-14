@@ -2,7 +2,7 @@
 //! reviews, one row per review with how far it got.
 //!
 //! The queue is in the database rather than in memory so a restart (every
-//! `nixos-rebuild switch` restarts losos-git) picks up where it was: a
+//! `nixos-rebuild switch` restarts losos-repos) picks up where it was: a
 //! review that was running starts again from the beginning, and one that
 //! was waiting keeps its place.
 

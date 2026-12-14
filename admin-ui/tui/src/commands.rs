@@ -15,7 +15,7 @@ use crate::agents::{self, Desk, Found, Launch};
 use crate::box_session::{refresh_lock, BoxLink};
 use crate::cli::{
     self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, CredentialsCommand, EdgeCommand,
-    EscrowCommand, GitCommand, KeyCommand, OptionsCommand, SecretCommand,
+    EscrowCommand, KeyCommand, OptionsCommand, ReposCommand, SecretCommand,
 };
 use crate::computer::{Computer, Service};
 #[cfg(not(target_arch = "wasm32"))]
@@ -237,12 +237,12 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 Some(Command::Cloud {
                     command: CloudCommand::Setup { device },
                 }) => device_setup(io, host.as_deref(), Service::Cloud, device.as_deref()),
-                Some(Command::Git {
-                    command: GitCommand::Setup { device },
-                }) => device_setup(io, host.as_deref(), Service::Git, device.as_deref()),
-                Some(Command::Git {
-                    command: GitCommand::Credential { action },
-                }) => git_credential(io, &action),
+                Some(Command::Repos {
+                    command: ReposCommand::Setup { device },
+                }) => device_setup(io, host.as_deref(), Service::Repos, device.as_deref()),
+                Some(Command::Repos {
+                    command: ReposCommand::Credential { action },
+                }) => repos_credential(io, &action),
                 Some(Command::Credentials { command }) => credentials(io, host.as_deref(), command),
                 Some(Command::Options { command }) => options(io, host.as_deref(), command),
                 Some(Command::Agents {
@@ -1350,7 +1350,7 @@ fn releaser(io: &mut Io, host: Option<&str>, make: bool, replace: bool) -> Resul
 
 // ── This computer ────────────────────────────────────────────────────────
 
-/// `losos cloud setup` and `losos git setup`.
+/// `losos cloud setup` and `losos repos setup`.
 fn device_setup(
     io: &mut Io,
     host: Option<&str>,
@@ -1384,7 +1384,7 @@ fn device_setup(
             }
             io.line(tr!("tui.computer.cloudRevoke", device = &device));
         }
-        Service::Git => {
+        Service::Repos => {
             let done = computer.git_setup(&record, session.as_ref(), &password, &device)?;
             io.line(tr!("tui.computer.gitDone", device = &device));
             io.line(tr!(
@@ -1522,10 +1522,10 @@ pub fn credential_lines(view: &Value) -> Vec<String> {
     out
 }
 
-/// `losos git credential <get|store|erase>`, as git runs it.
-fn git_credential(io: &mut Io, action: &str) -> Result<u8> {
+/// `losos repos credential <get|store|erase>`, as git runs it.
+fn repos_credential(io: &mut Io, action: &str) -> Result<u8> {
     let input = read_piped(&mut io.stdin)?;
-    let answer = io.computer().git_credential(action, &input)?;
+    let answer = io.computer().repos_credential(action, &input)?;
     let _ = write!(io.out, "{answer}");
     Ok(0)
 }
@@ -1723,7 +1723,7 @@ fn ci_setup(io: &mut Io, edge: &str, repo: &str, print: bool) -> Result<u8> {
     io.line(ci_key.armored_public().trim());
     io.line("");
     io.line(tr!("tui.ci.seed"));
-    io.line("  losos.edge.access.gpgKeys");
+    io.line("  losos.edgeGateway.access.gpgKeys");
     io.line(tr!("tui.ci.token"));
     io.line(format!(
         "  losos-registrar provision token create --edge {url} --name ci --key {fingerprint} --scope full"

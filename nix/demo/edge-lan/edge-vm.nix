@@ -14,7 +14,7 @@
 #         the "edge goes away" half of the demo honest: with the edge off the
 #         box's configured public registrar is unreachable too.
 #
-# The one losos setting that matters here is `losos.edge.lan.advertise`
+# The one losos setting that matters here is `losos.edgeGateway.lan.advertise`
 # (modules/edge.nix): the registrar API is announced over mDNS as
 # `_losos-edge._tcp` with `url=http://edge.local:8443`, and the box's lososd
 # finds it with no configuration (backend/src/edge.rs). Traefik's ACME will fail
@@ -38,7 +38,7 @@ in
   system.stateVersion = "26.11";
 
   # ── The losos edge ───────────────────────────────────────────────────────
-  losos.edge = {
+  losos.edgeGateway = {
     enable = true;
     acmeEmail = "demo@losos.cfd";
     registrarApiPort = 8443;

@@ -1,4 +1,4 @@
-//! The reviewer's routes under `/git/api/v1/`: the repository setting, and
+//! The reviewer's routes under `/repos/api/v1/`: the repository setting, and
 //! how far the review of a pull request is.
 //!
 //!   GET /repos/{owner}/{repo}/ai-review                 the setting

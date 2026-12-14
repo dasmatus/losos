@@ -21,7 +21,7 @@
 #     uid; in the libvirtd group that is root-equivalent, no more than the
 #     admin token already is.
 #   * The helper's port gets the same owner match lososd's has
-#     (modules/daemon.nix): the apps' pods and LosOS Git share this
+#     (modules/daemon.nix): the apps' pods and LosOS Repos share this
 #     loopback, and only root (lososd) and nginx may reach it.
 #
 # Off by default: libvirtd is a daemon the appliance has no other use for.
@@ -36,7 +36,7 @@
 
 let
   cfg = config.losos.lab.libvirt;
-  registrar = config.losos.proxy.registrar.package;
+  registrar = config.losos.edgeGateway.registrar.package;
   enabled = cfg.enable && registrar != null && config.losos.backend.package != null;
   port = toString cfg.port;
 in

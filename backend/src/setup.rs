@@ -112,7 +112,7 @@ pub fn validate_password(password: &str) -> Result<Secret, String> {
         ));
     }
     // A control character would end a header line early on the way to
-    // LosOS Git, and none of them can be typed back reliably on a phone.
+    // LosOS Repos, and none of them can be typed back reliably on a phone.
     if let Some(c) = password.chars().find(|c| c.is_control()) {
         return Err(format!(
             "password must not contain control characters (found U+{:04X})",
@@ -146,7 +146,7 @@ pub fn is_symbol(c: char) -> bool {
     !c.is_alphanumeric() && !c.is_whitespace()
 }
 
-/// Something the request needs is not up yet: LosOS Cloud or LosOS Git still
+/// Something the request needs is not up yet: LosOS Cloud or LosOS Repos still
 /// starting, or sign-in not set up.
 ///
 /// A distinct error type so the HTTP layer can answer 503 with the reason and

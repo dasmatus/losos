@@ -12,7 +12,7 @@ môžete napísať dvoma spôsobmi a nie sú rovnako spoľahlivé.
 
 Banner na obrazovke zariadenia ukazuje `http://192.168.x.y`, adresu, ktorú
 zariadeniu pridelil váš router. Odpovedá na nej každá stránka: admin
-stránky na `/`, LosOS Cloud na `/cloud/`, LosOS Git na `/git/` a táto
+stránky na `/`, LosOS Cloud na `/cloud/`, LosOS Repos na `/repos/` a táto
 príručka na `/handbook/`. Keď sa adresa zmení, zariadenie banner prekreslí.
 
 ![Banner pod lososom na obrazovke zariadenia, s adresou, ktorú zadáte do prehliadača, a názvom zariadenia .local.](@site/docs/img/tty1-banner.png)
@@ -72,6 +72,6 @@ zadať ručne.
 Predvolene nikde. Zariadenie je dostupné iba z lokálnej siete. Nasadenie
 s [oficiálnym edge](../types/official-edge) mu dá verejnú adresu cez tunel.
 Aj vtedy zostávajú admin stránky iba pre LAN a cez tunel idú von iba LosOS
-Cloud a LosOS Git.
+Cloud a LosOS Repos.
 
 ![Nastavenia, Sieť: názov, Dostupné aj mimo domova, Zobraziť v Sieti na počítačoch nablízku a Tor a I2P.](@site/docs/img/settings-network-sk.png)

@@ -1,10 +1,10 @@
 //! LosOS Tag: the assistant people tag in LosOS Chat, and the queue,
 //! visibility, bots and skills it is made of.
 //!
-//! A person tags it in a thread the way they tag `@losos-git` today; it
+//! A person tags it in a thread the way they tag `@losos-repos` today; it
 //! answers in the thread with what the unified search over the box found
 //! ([`Tag::search`]), and reads only the areas its clearance allows. It
-//! runs like `@losos-git` runs: lososd is an application service whose
+//! runs like `@losos-repos` runs: lososd is an application service whose
 //! namespace is every user on this box, so every assistant is a real
 //! Matrix user (`@tag-<slug>:<server>`) lososd mints and posts as
 //! ([`crate::chat::Chat::agent_message`]).

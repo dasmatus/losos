@@ -1,7 +1,7 @@
-//! What happened in LosOS Git, for whoever wants to know: a push, a pull
+//! What happened in LosOS Repos, for whoever wants to know: a push, a pull
 //! request opened or moved on.
 //!
-//! Two kinds of consumer. Code inside `losos-git` (the AI reviewer)
+//! Two kinds of consumer. Code inside `losos-repos` (the AI reviewer)
 //! registers a callback with [`subscribe`]. Services outside it get the
 //! event as JSON on a Unix socket: Mesh CI's `/run/losos-ci/events.sock`
 //! (`--events-socket`, backend/src/ci/). Delivery to a socket is fire and

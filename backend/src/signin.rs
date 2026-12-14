@@ -5,7 +5,7 @@
 //! `crate::people`). What stays here is the shape check for a password
 //! being tried, before lososd checks it against the people file for one of
 //! the owner's computers (`crate::devices`), and the small HTTP helpers the
-//! LosOS Git requests share. Same rule as [`crate::setup`]: **the password
+//! LosOS Repos requests share. Same rule as [`crate::setup`]: **the password
 //! must never appear in an argv**, so requests are built as bytes and
 //! written to a socket, never handed to `curl -u`.
 

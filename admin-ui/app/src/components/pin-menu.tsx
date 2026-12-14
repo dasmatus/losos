@@ -8,7 +8,7 @@ import { Pin as PinIcon, PinOff, SquareArrowOutUpRight } from "@keyline-icons/re
 /* The items a right-click menu (components/context-menu.tsx) offers on
  * anything that can be pinned: a file, folder or repository in the command
  * palette, an app tile on the Overview, a pin in the sidebar, an issue in
- * LosOS Git's tracker. Pin to
+ * LosOS Repos's tracker. Pin to
  * sidebar or Unpin, and Open in new tab, since the custom menu takes the
  * place of the browser's own. Signed out there is no list to change, so
  * there is no pin item. */

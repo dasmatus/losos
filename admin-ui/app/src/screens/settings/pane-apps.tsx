@@ -60,19 +60,19 @@ export function AppsPane({ form }: { form: SettingsForm }) {
   const [params] = useSearchParams();
   const view = parseStoreView(params.get("view"));
   const showCloud = hasSiteSettings(form, "cloud");
-  const showGit = hasSiteSettings(form, "git");
+  const showRepos = hasSiteSettings(form, "repos");
   /* A link from the Advanced pane names the fold to open: /apps#git. */
   const [folds, setFolds] = React.useState<string[]>(() => {
     const hash = location.hash.slice(1);
-    return hash === "cloud" || hash === "git" ? [hash] : [];
+    return hash === "cloud" || hash === "repos" ? [hash] : [];
   });
 
   return (
     <>
-      {/* LosOS Cloud and LosOS Git, each folded in an accordion of its own:
+      {/* LosOS Cloud and LosOS Repos, each folded in an accordion of its own:
           each app's settings for everyone, the ones its own admin pages
           would otherwise hold. */}
-      {(showCloud || showGit) && (
+      {(showCloud || showRepos) && (
         <Accordion
           aria-label={t("panes.apps.onThisBox")}
           value={folds}
@@ -86,11 +86,11 @@ export function AppsPane({ form }: { form: SettingsForm }) {
               </AccordionContent>
             </AccordionItem>
           )}
-          {showGit && (
-            <AccordionItem value="git" data-testid="accordion-git">
-              <AccordionTrigger detail={t("cloudApps.git.detail")}>LosOS Git</AccordionTrigger>
+          {showRepos && (
+            <AccordionItem value="repos" data-testid="accordion-repos">
+              <AccordionTrigger detail={t("cloudApps.git.detail")}>LosOS Repos</AccordionTrigger>
               <AccordionContent>
-                <SiteSettings form={form} app="git" />
+                <SiteSettings form={form} app="repos" />
               </AccordionContent>
             </AccordionItem>
           )}

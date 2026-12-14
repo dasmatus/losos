@@ -3,8 +3,8 @@
 //! A pin is a reference, never a link: an app tile of the Overview by its
 //! id in the page's catalogue, an app installed from the Apps search by its
 //! release name, a file or folder in LosOS Cloud by its file id and path,
-//! a repository on LosOS Git by owner and name, or an issue or a project
-//! of LosOS Git's tracker by its key. The page turns each one
+//! a repository on LosOS Repos by owner and name, or an issue or a project
+//! of LosOS Repos's tracker by its key. The page turns each one
 //! into an address (`admin-ui/app/src/lib/pins.ts`), so nothing stored here
 //! can send a click anywhere but this box. The list is ordered, and the
 //! order is the owner's: `PUT /api/pins` replaces it whole, which is also
@@ -13,7 +13,7 @@
 //! Like the look, the list is appliance state beside `state.json`, so a
 //! phone and a laptop show the same sidebar, and writing it starts no
 //! rebuild. The two lists the picker pins from (LosOS Cloud's files and
-//! LosOS Git's repositories) are still lososd's own, `pins.rs` there.
+//! LosOS Repos's repositories) are still lososd's own, `pins.rs` there.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -35,11 +35,11 @@ pub enum Pin {
     App { release: String },
     /// A file or folder in LosOS Cloud. `id` opens it; `path` names it.
     File { id: u64, path: String, folder: bool },
-    /// A repository on LosOS Git.
+    /// A repository on LosOS Repos.
     Repo { owner: String, name: String },
-    /// An issue of LosOS Git's tracker, by its key (`LOS-12`).
+    /// An issue of LosOS Repos's tracker, by its key (`LOS-12`).
     Issue { key: String },
-    /// A project of LosOS Git's tracker, by its key (`LOS`).
+    /// A project of LosOS Repos's tracker, by its key (`LOS`).
     Project { key: String },
 }
 
@@ -133,7 +133,7 @@ pub fn validate_pin(pin: &Pin) -> anyhow::Result<()> {
         }
         Pin::Repo { owner, name } => {
             if !losos_names::repo_part(owner) || !losos_names::repo_part(name) {
-                return invalid("That is not a repository on LosOS Git.");
+                return invalid("That is not a repository on LosOS Repos.");
             }
         }
         Pin::Issue { key } => {
@@ -141,12 +141,12 @@ pub fn validate_pin(pin: &Pin) -> anyhow::Result<()> {
                 .split_once('-')
                 .is_some_and(|(project, n)| project_key(project) && issue_number(n));
             if !ok {
-                return invalid("That is not an issue on LosOS Git.");
+                return invalid("That is not an issue on LosOS Repos.");
             }
         }
         Pin::Project { key } => {
             if !project_key(key) {
-                return invalid("That is not a project on LosOS Git.");
+                return invalid("That is not a project on LosOS Repos.");
             }
         }
     }
@@ -154,7 +154,7 @@ pub fn validate_pin(pin: &Pin) -> anyhow::Result<()> {
 }
 
 /// A tracker project's key: two to six capitals or digits, a capital
-/// first, as LosOS Git makes them (`forge::tracker::valid_project_key`).
+/// first, as LosOS Repos makes them (`forge::tracker::valid_project_key`).
 fn project_key(k: &str) -> bool {
     (2..=6).contains(&k.len())
         && k.starts_with(|c: char| c.is_ascii_uppercase())

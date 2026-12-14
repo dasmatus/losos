@@ -6,9 +6,9 @@
 #   * `net` runs a private Tor network (three directory authorities and two
 #     relays, each its own tor process on its own ports, as chutney does) and
 #     an I2P floodfill router on network id 77, nothing like the real ones;
-#   * `edge` is an edge with losos.edge.hidden.{tor,i2p}.enable;
+#   * `edge` is an edge with losos.edgeGateway.hidden.{tor,i2p}.enable;
 #   * `box` is a box behind it with losos.hidden.{tor,i2p}.enable, the real
-#     lososd, nginx, LosOS Login, LosOS Git and the admin UI;
+#     lososd, nginx, LosOS Login, LosOS Repos and the admin UI;
 #   * `client` is a visitor with a Tor client, an I2P router and a browser.
 #
 # Every tor and i2pd here reads one more file that points it at the private
@@ -18,7 +18,7 @@
 #
 #   * the box's .onion and .b32.i2p answer with LosOS Login over https, on a
 #     certificate the box's own certificate signed, and someone can sign in
-#     there and open LosOS Git;
+#     there and open LosOS Repos;
 #   * the admin pages and the API refuse both addresses, whatever Host header
 #     the visitor sends;
 #   * the edge makes an address on each network for the box, routes it down
@@ -286,7 +286,7 @@ pkgs.testers.runNixOSTest (
           _module.args.self = {
             packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
           };
-          losos.edge = {
+          losos.edgeGateway = {
             enable = true;
             acmeEmail = "test@losos.cfd";
             registrarApiBind = "::";
@@ -323,7 +323,7 @@ pkgs.testers.runNixOSTest (
             ../../modules/daemon.nix
             ../../modules/identity.nix
             ../../modules/config-repo.nix
-            ../../modules/git.nix
+            ../../modules/repos.nix
             ../../modules/proxy.nix
             ../../modules/hidden-services.nix
             secretFiles
@@ -338,9 +338,9 @@ pkgs.testers.runNixOSTest (
             git.enable = true;
             hidden.tor.enable = true;
             hidden.i2p.enable = true;
-            proxy = {
-              enable = true;
-              edgeTunnelEndpoint = "edge:2333";
+            edgeGateway = {
+              tunnel.enable = true;
+              tunnelEndpoint = "edge:2333";
               registrarUrl = "http://edge:8443";
               hostname = "mattbox.losos.cfd";
               applianceId = "mattbox";
@@ -539,7 +539,7 @@ pkgs.testers.runNixOSTest (
           code, _ = fetch(TOR, f"https://{ONION}/api/state")
           assert code in (401, 403), code
 
-      with subtest("signing in over Tor and opening LosOS Git"):
+      with subtest("signing in over Tor and opening LosOS Repos"):
           body = json.dumps({"username": "matus", "password": PASSWORD})
           head = client.succeed(
               f"curl -s --max-time 120 {TOR} --cacert /tmp/box-ca.pem -D - -o /dev/null "
@@ -547,8 +547,8 @@ pkgs.testers.runNixOSTest (
           )
           m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+);.*domain=" + re.escape(ONION), head)
           assert m, head
-          code, page = fetch(TOR, f"https://{ONION}/git/", f"-H 'Cookie: {m.group(1)}'")
-          assert code == 200 and "LosOS Git" in page, (code, page[:400])
+          code, page = fetch(TOR, f"https://{ONION}/repos/", f"-H 'Cookie: {m.group(1)}'")
+          assert code == 200 and "LosOS Repos" in page, (code, page[:400])
 
       with subtest("the box over I2P"):
           code, page = fetch(I2P, f"https://{B32}/auth/")

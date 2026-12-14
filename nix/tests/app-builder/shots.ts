@@ -220,7 +220,7 @@ if (MODE === 'pushed') {
   await app.getByLabel('Child').selectOption({ index: 2 });
   await app.getByRole('button', { name: 'Add' }).click();
   await app.getByText('Water the plants').first().waitFor();
-  // The box pushes the saved app to its repository on LosOS Git within
+  // The box pushes the saved app to its repository on LosOS Repos within
   // seconds; the page links it once the app's record says so.
   const source = page.getByTestId('user-app-repo');
   for (let i = 0; i < 60 && !(await source.isVisible()); i++) {
@@ -233,9 +233,9 @@ if (MODE === 'pushed') {
     source: await box(source),
   });
   await source.click();
-  await page.waitForURL(`${BOX}/git/notshared/app-chores`, { timeout: 60_000 });
+  await page.waitForURL(`${BOX}/repos/notshared/app-chores`, { timeout: 60_000 });
   await page.getByText('app.jsx').first().waitFor({ timeout: 60_000 });
-  await shot(page, 'app-repo', "the app's private repository on LosOS Git");
+  await shot(page, 'app-repo', "the app's private repository on LosOS Repos");
   await page.goto(`${BOX}/apps/u1`);
   await app.getByText('Water the plants').first().waitFor({ timeout: 60_000 });
   // The same page in the light theme, then a pane the admin UI already had,

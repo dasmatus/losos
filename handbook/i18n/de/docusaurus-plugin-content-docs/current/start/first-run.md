@@ -71,7 +71,7 @@ Großbuchstaben, einer Ziffer und einem Sonderzeichen wie `-` oder `!`. Der
 Assistent hakt jede Regel ab, während du tippst. Du wirst der erste
 Administrator der Box und meldest dich an den Admin-Seiten mit diesem Namen
 und Passwort bei LosOS Login an, der Anmeldeseite der Box unter
-`https://<box>/auth/`. Dasselbe Passwort öffnet LosOS Cloud und LosOS Git.
+`https://<box>/auth/`. Dasselbe Passwort öffnet LosOS Cloud und LosOS Repos.
 
 <img src={require("@site/docs/img/wizard-step2-password-de.png").default} alt="Schritt 2 mit eingetipptem Anmeldenamen und Passwort: Jede der vier Passwortregeln wird abgehakt, sobald sie erfüllt ist." width="520" />
 

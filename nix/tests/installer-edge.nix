@@ -68,7 +68,7 @@ let
     losos.installer.tangEdge = true;
     # The medium's edge, which the prefilled `--tang-edge` with no
     # address asks.
-    losos.proxy.registrarUrl = edgeUrl;
+    losos.edgeGateway.registrarUrl = edgeUrl;
 
     disko.enableConfig = false;
     boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
@@ -120,7 +120,7 @@ pkgs.testers.runNixOSTest {
     {
       environment.etc."losos-test/tenants.json".text = "{}";
       systemd.tmpfiles.rules = [ "d /var/lib/reg 0700 root root -" ];
-      # The registrar as modules/edge.nix starts it with losos.edge.tang,
+      # The registrar as modules/edge.nix starts it with losos.edgeGateway.tang,
       # stripped of what this test does not need (edge-unlock.nix).
       systemd.services.registrar = {
         wantedBy = [ "multi-user.target" ];

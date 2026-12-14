@@ -74,7 +74,7 @@ export default defineMessages({
   "logs.source.login": { en: "LosOS Login", sk: "LosOS Login", de: "LosOS Login" },
   "logs.source.web": { en: "Web server", sk: "Webový server", de: "Webserver" },
   "logs.source.cloud": { en: "LosOS Cloud", sk: "LosOS Cloud", de: "LosOS Cloud" },
-  "logs.source.git": { en: "LosOS Git", sk: "LosOS Git", de: "LosOS Git" },
+  "logs.source.git": { en: "LosOS Repos", sk: "LosOS Repos", de: "LosOS Repos" },
   "logs.source.office": { en: "LosOS Office", sk: "LosOS Office", de: "LosOS Office" },
   "logs.source.mail": { en: "LosOS Mail", sk: "LosOS Mail", de: "LosOS Mail" },
   "logs.source.chat": { en: "LosOS Chat", sk: "LosOS Chat", de: "LosOS Chat" },

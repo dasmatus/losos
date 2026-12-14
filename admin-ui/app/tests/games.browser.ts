@@ -437,7 +437,7 @@ await check("the wizard's wait offers the game, and it gives way when the box is
   let installed = false;
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) =>
-    json(route, 200, { claimed: false, ready: installed, waitingFor: installed ? null : 'LosOS Git is still starting.' }),
+    json(route, 200, { claimed: false, ready: installed, waitingFor: installed ? null : 'LosOS Repos is still starting.' }),
   );
   await page.route('**/setup/state.json', (route) =>
     json(route, 200, { hostName: 'mattbox', fqdn: 'mattbox.local', address: '192.168.122.56', tls: false, certificate: null }),

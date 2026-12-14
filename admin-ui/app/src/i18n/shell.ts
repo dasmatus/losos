@@ -125,9 +125,9 @@ export default defineMessages({
     de: "Das ganze System ist in Nix beschrieben. Jede übernommene Einstellung ist ein Commit im eigenen Git-Repository der Box.",
   },
   "shell.facts.7": {
-    en: "These pages, LosOS Cloud, LosOS Git and LosOS Login all take their colours from one file.",
-    sk: "Tieto stránky, LosOS Cloud, LosOS Git aj LosOS Login berú farby z jedného súboru.",
-    de: "Diese Seiten, LosOS Cloud, LosOS Git und LosOS Login nehmen ihre Farben aus einer einzigen Datei.",
+    en: "These pages, LosOS Cloud, LosOS Repos and LosOS Login all take their colours from one file.",
+    sk: "Tieto stránky, LosOS Cloud, LosOS Repos aj LosOS Login berú farby z jedného súboru.",
+    de: "Diese Seiten, LosOS Cloud, LosOS Repos und LosOS Login nehmen ihre Farben aus einer einzigen Datei.",
   },
   "shell.facts.8": {
     en: "LosOS Diagrams draws your network with Bevy, a game engine, compiled to WebAssembly.",
@@ -175,9 +175,9 @@ export default defineMessages({
     de: "Bevor der Installer startet, prüft er sein eigenes Systemabbild gegen eine SHA-256-Summe auf seiner Kernel-Kommandozeile.",
   },
   "shell.facts.17": {
-    en: "LosOS Cloud runs on this box itself and LosOS Git in a Kubernetes cluster of its own here, so both stay up when the mesh is away.",
-    sk: "LosOS Cloud beží priamo na tomto zariadení a LosOS Git vo vlastnom klastri Kubernetes tu, takže oba fungujú, aj keď sieť nie je dostupná.",
-    de: "LosOS Cloud läuft direkt auf dieser Box und LosOS Git in einem eigenen Kubernetes-Cluster hier, deshalb bleiben beide erreichbar, wenn das Mesh weg ist.",
+    en: "LosOS Cloud runs on this box itself and LosOS Repos in a Kubernetes cluster of its own here, so both stay up when the mesh is away.",
+    sk: "LosOS Cloud beží priamo na tomto zariadení a LosOS Repos vo vlastnom klastri Kubernetes tu, takže oba fungujú, aj keď sieť nie je dostupná.",
+    de: "LosOS Cloud läuft direkt auf dieser Box und LosOS Repos in einem eigenen Kubernetes-Cluster hier, deshalb bleiben beide erreichbar, wenn das Mesh weg ist.",
   },
   "shell.signIn.useSignIn": {
     en: "Sign in with your name instead",

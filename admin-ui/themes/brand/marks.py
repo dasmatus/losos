@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the LosOS Cloud and LosOS Git marks from salmon.png.
+"""Generate the LosOS Cloud and LosOS Repos marks from salmon.png.
 
 salmon.png is the source: a live coho salmon, cut out of a NOAA Fisheries
 photo on a transparent ground, 512 px square (CREDITS.md has the source).
@@ -73,7 +73,7 @@ def cloud_mark(uri):
 """
 
 
-# LosOS Git: the same salmon, centred on the master branch the way the cloud
+# LosOS Repos: the same salmon, centred on the master branch the way the cloud
 # mark centres it in the cloud. The badge is the LosOS teal, a step lighter
 # than the light palette's --accent so it still holds on the dark palette's
 # ground (an image cannot follow the page's mode). Master runs down the
@@ -82,7 +82,7 @@ def cloud_mark(uri):
 def git_mark(uri):
     return f"""\
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>LosOS Git</title>
+  <title>LosOS Repos</title>
   <rect x="4" y="4" width="56" height="56" rx="12" fill="#167f8e"/>
   <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round">
     <path d="M32 12v40"/>
@@ -102,7 +102,7 @@ def main():
     uri = salmon_uri()
     for path, svg in (
         (os.path.join(HERE, "losos-cloud.svg"), cloud_mark(uri)),
-        (os.path.join(HERE, "losos-git.svg"), git_mark(uri)),
+        (os.path.join(HERE, "losos-repos.svg"), git_mark(uri)),
     ):
         with open(path, "w") as out:
             out.write(svg)

@@ -1,12 +1,12 @@
-//! The box's own NixOS configuration as a repository on LosOS Git.
+//! The box's own NixOS configuration as a repository on LosOS Repos.
 //!
 //! `/etc/nixos` (`$LOSOS_CONFIG_DIR`) is the flake the box rebuilds from: the
 //! published tree plus this box's `modules/install-target.nix` and
 //! `modules/overrides.nix`. The installer makes it a git repository with one
 //! commit; from then on every Apply, storage switch and factory reset commits
 //! the change ([`crate::overrides::commit_message`] names the setting), and
-//! lososd keeps the repository in step with one on the box's own LosOS Git
-//! (`losos-git`, [`crate::forge`]), owned by the owner's account. The owner
+//! lososd keeps the repository in step with one on the box's own LosOS Repos
+//! (`losos-repos`, [`crate::forge`]), owned by the owner's account. The owner
 //! can read the history there, clone it, and push: a push that moves the
 //! branch ahead of the box is fetched, its `overrides.nix` put through the
 //! same gates an Apply goes through, and fast-forwarded into `/etc/nixos`,
@@ -14,19 +14,19 @@
 //!
 //! Nothing secret is in `/etc/nixos` — the LUKS keyfile is under `/etc/keys`,
 //! the tokens under `/var/secrets` — and the repository is created private
-//! anyway, because `/git/` is published through the master-proxy tunnel
+//! anyway, because `/repos/` is published through the master-proxy tunnel
 //! whenever the owner turns that on.
 //!
 //! This module is the pure half: the sync decision ([`plan_sync`]), the
-//! LosOS Git API request shapes ([`GitOp`]) and how their answers read
+//! LosOS Repos API request shapes ([`GitOp`]) and how their answers read
 //! ([`classify`]), and the status document the History pane draws. The
 //! effects are [`crate::losos::Losos`] methods, so [`crate::losos::
 //! cmd_config_sync`] is tested against the fake with no git and no server.
 //!
-//! lososd talks to LosOS Git as its administrator, with the token `losos-git`
-//! writes on its first start (`/var/lib/losos-git/admin-token`), over its
+//! lososd talks to LosOS Repos as its administrator, with the token `losos-repos`
+//! writes on its first start (`/var/lib/losos-repos/admin-token`), over its
 //! loopback listener: the API calls below, and git's own fetch and push.
-//! LosOS Git holds no passwords; people sign in to it through LosOS Login,
+//! LosOS Repos holds no passwords; people sign in to it through LosOS Login,
 //! and computers with the tokens [`GitOp::CreateToken`] mints.
 
 use serde::{Deserialize, Serialize};
@@ -34,17 +34,17 @@ use serde_json::{json, Value};
 
 /// Where the flake the box rebuilds from lives.
 pub const DEFAULT_CONFIG_DIR: &str = "/etc/nixos";
-/// LosOS Git's loopback listener for callers with a token (`modules/git.nix`).
+/// LosOS Repos's loopback listener for callers with a token (`modules/repos.nix`).
 pub const DEFAULT_GIT_URL: &str = "http://127.0.0.1:3000";
-/// The admin token, written by `losos-git` on its first start.
-pub const DEFAULT_TOKEN_FILE: &str = "/var/lib/losos-git/admin-token";
+/// The admin token, written by `losos-repos` on its first start.
+pub const DEFAULT_TOKEN_FILE: &str = "/var/lib/losos-repos/admin-token";
 /// The user name lososd's pushes carry beside the admin token. Any name
 /// would do; this one reads well in a log.
 pub const BOT_USER: &str = "losos";
 /// The commit identity lososd signs its commits with.
 pub const COMMITTER_NAME: &str = "losos";
 pub const COMMITTER_EMAIL: &str = "lososd@localhost";
-/// What a fresh repository on LosOS Git is described as.
+/// What a fresh repository on LosOS Repos is described as.
 pub const REPO_DESCRIPTION: &str =
     "This box's NixOS configuration. LosOS commits every change here; push to this branch and the box picks it up.";
 
@@ -54,9 +54,9 @@ pub struct RepoConfig {
     /// `$LOSOS_CONFIG_REPO`, as `owner/name`.
     pub owner: String,
     pub name: String,
-    /// `$LOSOS_GIT_URL`.
+    /// `$LOSOS_REPOS_URL`.
     pub git_url: String,
-    /// `$LOSOS_GIT_TOKEN_FILE`.
+    /// `$LOSOS_REPOS_TOKEN_FILE`.
     pub token_file: String,
     /// `$LOSOS_CONFIG_REMOTE_URL`: a remote to use as it is, with no LosOS
     /// Git in front of it. The VM test points this at a bare repository on disk;
@@ -67,7 +67,7 @@ pub struct RepoConfig {
 impl RepoConfig {
     /// `None` when neither `$LOSOS_CONFIG_REPO` nor `$LOSOS_CONFIG_REMOTE_URL`
     /// is set: the feature is off (`losos.configRepo.enable = false`, or
-    /// LosOS Git is off), and the daemon still commits locally.
+    /// LosOS Repos is off), and the daemon still commits locally.
     pub fn from_env() -> Option<RepoConfig> {
         let remote_url = std::env::var("LOSOS_CONFIG_REMOTE_URL")
             .ok()
@@ -81,14 +81,17 @@ impl RepoConfig {
         Some(RepoConfig {
             owner,
             name,
-            git_url: std::env::var("LOSOS_GIT_URL").unwrap_or_else(|_| DEFAULT_GIT_URL.to_string()),
-            token_file: std::env::var("LOSOS_GIT_TOKEN_FILE")
+            git_url: std::env::var("LOSOS_REPOS_URL")
+                .or_else(|_| std::env::var("LOSOS_GIT_URL"))
+                .unwrap_or_else(|_| DEFAULT_GIT_URL.to_string()),
+            token_file: std::env::var("LOSOS_REPOS_TOKEN_FILE")
+                .or_else(|_| std::env::var("LOSOS_GIT_TOKEN_FILE"))
                 .unwrap_or_else(|_| DEFAULT_TOKEN_FILE.to_string()),
             remote_url,
         })
     }
 
-    /// Whether LosOS Git is in the picture at all, or the remote is used as
+    /// Whether LosOS Repos is in the picture at all, or the remote is used as
     /// is.
     pub fn via_server(&self) -> bool {
         self.remote_url.is_none()
@@ -104,13 +107,13 @@ impl RepoConfig {
 
     /// The repository's page on the box, relative to the front vhost.
     pub fn page_url(&self) -> String {
-        format!("/git/{}/{}", self.owner, self.name)
+        format!("/repos/{}/{}", self.owner, self.name)
     }
 }
 
-// ── LosOS Git's API ─────────────────────────────────────────────────────────
+// ── LosOS Repos's API ─────────────────────────────────────────────────────────
 
-/// One request to LosOS Git's API, made with the admin token
+/// One request to LosOS Repos's API, made with the admin token
 /// (`backend/src/forge/api.rs`, the `/api/v1/admin/` routes).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GitOp {
@@ -138,7 +141,7 @@ pub enum GitOp {
     ListRepos { login: String },
     /// The repositories `login` may read whose owner, name or description
     /// holds `query`, newest first, at most `limit`. Asked as that person
-    /// (`X-Losos-As`), so LosOS Git applies their permissions, not the
+    /// (`X-Losos-As`), so LosOS Repos applies their permissions, not the
     /// administrator's.
     SearchRepos {
         login: String,
@@ -154,7 +157,7 @@ pub enum GitOp {
         owner: String,
         name: String,
     },
-    /// Link a repository to a chat room (`crate::git_rooms`), as `login`,
+    /// Link a repository to a chat room (`crate::repos_rooms`), as `login`,
     /// who must be its administrator. An empty `room` unlinks it.
     SetChatRoom {
         login: String,
@@ -165,7 +168,7 @@ pub enum GitOp {
 }
 
 impl GitOp {
-    /// Method and path under LosOS Git's origin.
+    /// Method and path under LosOS Repos's origin.
     pub fn route(&self) -> (&'static str, String) {
         match self {
             GitOp::EnsureUser { login, .. } => ("PUT", format!("/api/v1/admin/users/{login}")),
@@ -190,7 +193,7 @@ impl GitOp {
         }
     }
 
-    /// The person LosOS Git should answer as, when not the administrator.
+    /// The person LosOS Repos should answer as, when not the administrator.
     /// `None` also for a login that could not travel in a header.
     pub fn acting_as(&self) -> Option<&str> {
         match self {
@@ -247,7 +250,7 @@ impl GitOp {
     }
 }
 
-/// How LosOS Git answered.
+/// How LosOS Repos answered.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
     /// 2xx, with the body as JSON (or `Null` when it is not).
@@ -257,11 +260,11 @@ pub enum Answer {
     /// 409: the thing is there, which for "ensure" is as good as having
     /// made it.
     Exists,
-    /// Anything else, with LosOS Git's own sentence when it gave one.
+    /// Anything else, with LosOS Repos's own sentence when it gave one.
     Refused { status: u16, message: String },
 }
 
-/// Read one LosOS Git reply.
+/// Read one LosOS Repos reply.
 pub fn classify(status: u16, body: &str) -> Answer {
     let doc: Value = serde_json::from_str(body).unwrap_or(Value::Null);
     let message = doc
@@ -276,7 +279,7 @@ pub fn classify(status: u16, body: &str) -> Answer {
         _ => Answer::Refused {
             status,
             message: if message.is_empty() {
-                format!("LosOS Git answered {status}")
+                format!("LosOS Repos answered {status}")
             } else {
                 message
             },
@@ -284,7 +287,7 @@ pub fn classify(status: u16, body: &str) -> Answer {
     }
 }
 
-/// LosOS Git could not be asked: not started yet, no token yet, or the
+/// LosOS Repos could not be asked: not started yet, no token yet, or the
 /// request never connected. Typed so [`crate::losos::cmd_config_sync`] can
 /// report it as "unavailable" — the normal state of a box in its first
 /// minutes — rather than as a fault.
@@ -384,7 +387,7 @@ impl SyncReport {
 // It is a new commit on the box's own branch, not a merge: the installer's
 // history and the published one share no commit, and the fetch is shallow, so
 // a box never carries the project's history. The commit's parent is the
-// box's head, so LosOS Git sees an ordinary push and the History pane an
+// box's head, so LosOS Repos sees an ordinary push and the History pane an
 // ordinary line.
 
 /// The files the box writes itself. A follow keeps the box's copy of each;
@@ -445,7 +448,7 @@ pub enum FollowPlan {
     /// The box already has the published commit it would take.
     UpToDate,
     /// Somebody changed files outside [`BOX_FILES`] since the last follow
-    /// (a push to LosOS Git from a clone). Following would overwrite them,
+    /// (a push to LosOS Repos from a clone). Following would overwrite them,
     /// so the box keeps its tree and says so.
     Kept,
     /// The published commit was cut from an older main than the one the box
@@ -510,7 +513,7 @@ pub fn now() -> String {
 
 // ── The reconciler ──────────────────────────────────────────────────────────
 
-/// How long after start the first sync runs. LosOS Git may still be
+/// How long after start the first sync runs. LosOS Repos may still be
 /// starting, and a daemon restarted by a rebuild has no reason to hurry.
 pub const FIRST_SYNC_AFTER: std::time::Duration = std::time::Duration::from_secs(20);
 /// The gap between syncs. A push from a clone is picked up within this.
@@ -520,7 +523,7 @@ static NUDGED: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
 static WAKE: std::sync::Condvar = std::sync::Condvar::new();
 
 /// Run the next sync now rather than at the end of the wait: a saved app
-/// reaches LosOS Git in a second, not half a minute.
+/// reaches LosOS Repos in a second, not half a minute.
 pub fn nudge() {
     let mut nudged = NUDGED
         .lock()
@@ -539,12 +542,12 @@ fn wait_for_nudge(at_most: std::time::Duration) {
     *nudged = false;
 }
 
-/// Keep `/etc/nixos` in step with LosOS Git for the life of the daemon.
+/// Keep `/etc/nixos` in step with LosOS Repos for the life of the daemon.
 ///
 /// One detached thread, running [`crate::losos::cmd_config_sync`] and then
 /// [`crate::user_apps::cmd_sync`] under the state lock every [`SYNC_EVERY`],
 /// or sooner after a [`nudge`]. Nothing is started when no repository is
-/// configured: a box with LosOS Git off commits locally and that is all.
+/// configured: a box with LosOS Repos off commits locally and that is all.
 /// Every outcome is a report the History pane reads, so the thread itself
 /// never has anything to say beyond a debug line.
 pub fn start_reconciler(backend: &crate::io_backend::IoLosos) {
@@ -558,7 +561,7 @@ pub fn start_reconciler(backend: &crate::io_backend::IoLosos) {
         .spawn(move || {
             std::thread::sleep(FIRST_SYNC_AFTER);
             loop {
-                // The box's own repository, when the LosOS Git half is on.
+                // The box's own repository, when the LosOS Repos half is on.
                 if RepoConfig::from_env().is_some() {
                     match backend.serialized(crate::losos::cmd_config_sync) {
                         Ok(doc) => tracing::debug!(
@@ -805,7 +808,7 @@ mod tests {
             classify(500, ""),
             Answer::Refused {
                 status: 500,
-                message: "LosOS Git answered 500".into()
+                message: "LosOS Repos answered 500".into()
             }
         );
     }
@@ -816,14 +819,14 @@ mod tests {
             owner: "notshared".into(),
             name: "losos-config".into(),
             git_url: "http://127.0.0.1:3000".into(),
-            token_file: "/var/lib/losos-git/admin-token".into(),
+            token_file: "/var/lib/losos-repos/admin-token".into(),
             remote_url: None,
         };
         assert_eq!(
             c.remote(),
             "http://127.0.0.1:3000/notshared/losos-config.git"
         );
-        assert_eq!(c.page_url(), "/git/notshared/losos-config");
+        assert_eq!(c.page_url(), "/repos/notshared/losos-config");
         assert!(c.via_server());
         let seam = RepoConfig {
             remote_url: Some("/tmp/bare.git".into()),

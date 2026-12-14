@@ -1,7 +1,7 @@
 //! Who is calling, and what they may do.
 //!
 //! A caller is one of three things. The site administrator holds the admin
-//! token (lososd, through `$LOSOS_GIT_TOKEN_FILE`). A person is named by
+//! token (lososd, through `$LOSOS_REPOS_TOKEN_FILE`). A person is named by
 //! nginx in `X-Losos-Cloud-User` after LosOS Login vouched for them (on the
 //! socket only nginx can open), or holds one of their own access tokens.
 //! Nobody is everyone else, who sees public repositories unless the box

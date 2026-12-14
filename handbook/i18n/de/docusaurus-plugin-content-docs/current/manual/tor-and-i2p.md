@@ -9,7 +9,7 @@ slug: /manual/tor-and-i2p
 Die Box kann eine Adresse im Tor-Netz haben, einen Namen auf `.onion`, und
 eine im I2P-Netz, einen Namen auf `.b32.i2p`. Wer den Tor Browser oder einen
 für I2P eingerichteten Browser hat, öffnet dort von überall LosOS Login,
-LosOS Cloud und LosOS Git. Die Box braucht dafür keinen Edge und keine
+LosOS Cloud und LosOS Repos. Die Box braucht dafür keinen Edge und keine
 Domain. An deinem Router öffnet sich auch nichts, denn Tor und I2P verbinden
 sich von der Box aus nach draußen.
 
@@ -47,7 +47,7 @@ anmelden kannst du dich darüber nicht.
 
 Unter diesen Adressen antwortet die Box mit dem, was ihr öffentlicher Name
 über einen Edge zeigt: LosOS Login unter `/auth/`, LosOS Cloud unter
-`/cloud/` und LosOS Git unter `/git/`. Die Verwaltungsseiten, `/api/` und
+`/cloud/` und LosOS Repos unter `/repos/`. Die Verwaltungsseiten, `/api/` und
 die Ersteinrichtung antworten mit `403`, egal welchen Namen der Browser
 schickt.
 

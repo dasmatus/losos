@@ -13,8 +13,8 @@ zuverlässig.
 
 Das Banner auf dem Bildschirm der Box zeigt `http://192.168.x.y`, die
 Adresse, die dein Router der Box gegeben hat. Jede Seite antwortet darunter:
-die Admin-Seiten unter `/`, LosOS Cloud unter `/cloud/`, LosOS Git unter
-`/git/`, dieses Handbuch unter `/handbook/`. Die Box zeichnet das Banner
+die Admin-Seiten unter `/`, LosOS Cloud unter `/cloud/`, LosOS Repos unter
+`/repos/`, dieses Handbuch unter `/handbook/`. Die Box zeichnet das Banner
 neu, wenn sich die Adresse ändert.
 
 ![Das Banner unter dem Lachs auf dem Bildschirm der Box, mit der Adresse zum Eintippen in einen Browser und dem .local-Namen der Box.](@site/docs/img/tty1-banner.png)
@@ -77,7 +77,7 @@ Seite stattdessen, wie du die Adresse eintippst.
 Standardmäßig gar nicht. Eine Box ist nur aus dem lokalen Netzwerk
 erreichbar. Die Einrichtung mit [offizieller Edge](../types/official-edge)
 gibt ihr über einen Tunnel eine öffentliche Adresse. Selbst dann bleiben die
-Admin-Seiten nur im LAN erreichbar, und nur LosOS Cloud und LosOS Git gehen
+Admin-Seiten nur im LAN erreichbar, und nur LosOS Cloud und LosOS Repos gehen
 durch den Tunnel nach außen.
 
 ![Einstellungen, Netzwerk: der Name, Auch von außerhalb erreichbar, Unter Netzwerk auf Computern in der Nähe zeigen, sowie Tor und I2P.](@site/docs/img/settings-network-de.png)

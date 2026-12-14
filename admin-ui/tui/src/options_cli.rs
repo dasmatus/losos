@@ -401,7 +401,7 @@ fn owned(name: &str) -> Option<(SettingKey, OwnedKind)> {
         "sharingMyStorage" => (SettingKey::SharingMyStorage, OwnedKind::Bool),
         "hostName" => (SettingKey::HostName, OwnedKind::HostName),
         "gpu.enable" => (SettingKey::GpuEnable, OwnedKind::Bool),
-        "proxy.enable" => (SettingKey::ProxyEnable, OwnedKind::Bool),
+        "edgeGateway.tunnel.enable" => (SettingKey::ProxyEnable, OwnedKind::Bool),
         "cluster.enable" => (SettingKey::ClusterEnable, OwnedKind::Bool),
         "cluster.shareCompute" => (SettingKey::ShareCompute, OwnedKind::Bool),
         "cluster.computeWindow.start" => (SettingKey::ComputeWindowStart, OwnedKind::Time),
@@ -853,7 +853,7 @@ mod tests {
                 {"name":"cluster.computeWindow.start","group":"cluster","editor":{"kind":"str"},
                  "nixType":"string","default":"23:00","current":"23:00","danger":true,
                  "fixed":null,"readOnly":false,"set":null},
-                {"name":"git.site.defaultPrivate","group":"git",
+                {"name":"repos.site.defaultPrivate","group":"repos",
                  "editor":{"kind":"enum","values":["last","private","public"]},"nixType":"one of",
                  "default":"last","current":"last","danger":false,"fixed":null,"readOnly":false,"set":null},
                 {"name":"cache.substituters","group":"cache","editor":{"kind":"list"},"nixType":"list",
@@ -1420,7 +1420,7 @@ mod tests {
         assert!(text.contains("int (min 1, max 365)"), "{text}");
         assert!(text.contains("losos options set cloud.trashDays"), "{text}");
         // enum choices.
-        let lines = get_lines(&opts, "git.site.defaultPrivate").unwrap();
+        let lines = get_lines(&opts, "repos.site.defaultPrivate").unwrap();
         assert!(lines.join("\n").contains("last, private, public"));
         // `losos.` prefix optional.
         assert!(get_lines(&opts, "losos.cloud.trashDays").is_ok());

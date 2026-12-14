@@ -9,13 +9,13 @@
  * through all of them. Narrower, the card shows one column at a time with a
  * way back.
  *
- * A space is a LosOS Git repository's wiki (backend/src/forge/wiki.rs):
+ * A space is a LosOS Repos repository's wiki (backend/src/forge/wiki.rs):
  * pages of Markdown in `<repo>.wiki.git`, every save a commit, readable and
  * writable by whoever may read and push to the repository, and cloned with
  * git like any repository. Each space is also a site of its own at
  * /wiki/<owner>/<space>/ (src/wiki/site.tsx), open to whoever the
  * repository is: anyone with the address, the people on this box, or its
- * members. Who sees what is decided by LosOS Git and LosOS Cloud, never
+ * members. Who sees what is decided by LosOS Repos and LosOS Cloud, never
  * here: each list is what that app answers for this person. */
 
 import * as React from "react";
@@ -33,8 +33,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { PaneHeader } from "@/screens/settings/rows";
-import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/git/api";
-import { VisibilityField } from "@/git/parts";
+import { git, GitError, type Visibility, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
+import { VisibilityField } from "@/repos/parts";
 import { handbookHome, handbookHref, handbookSearchHref, type HandbookEntry } from "@/lib/handbook";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";

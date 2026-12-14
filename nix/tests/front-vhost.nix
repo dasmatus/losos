@@ -37,7 +37,7 @@
 #                             from 127.0.0.1 (the tunnel client's local address), so
 #                             allowing loopback would publish the entire admin
 #                             surface to the internet whenever
-#                             losos.proxy.enable is on. A version of this test
+#                             losos.edgeGateway.tunnel.enable is on. A version of this test
 #                             that expects 200 here is testing the bug.
 #   LAN (192.168.1.x)      -> admin routes 200, including paths that exist
 #                             only as client-side routes and are answered by
@@ -55,7 +55,7 @@
 #
 # Nothing heavy is built: no k3s, no kubelet, no workload pod. The routes under
 # test are nginx's, and a hostNetwork pod is nothing but a process listening on
-# the host's loopback, and LosOS Git is a process on a Unix socket, so an
+# the host's loopback, and LosOS Repos is a process on a Unix socket, so an
 # extra nginx server block on the socket the front vhost proxies to is a
 # faithful stand-in rather than a simplification.
 # Booting the real stacks would cost hours and would not exercise a single line
@@ -65,15 +65,15 @@
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
-  # Stand-ins for LosOS Git and for lososd's loopback API, on exactly the
-  # addresses modules/containers.nix proxies to. LosOS Git's socket is a
-  # literal on both sides (modules/git.nix).
+  # Stand-ins for LosOS Repos and for lososd's loopback API, on exactly the
+  # addresses modules/containers.nix proxies to. LosOS Repos's socket is a
+  # literal on both sides (modules/repos.nix).
   stubBackends =
     { config, ... }:
     {
       services.nginx.virtualHosts = {
         "stub-git" = {
-          listen = [ { addr = "unix:/run/losos-git/http.sock"; } ];
+          listen = [ { addr = "unix:/run/losos-repos/http.sock"; } ];
           # Echoes the path it received, so the test below can prove the
           # vhost strips the /git prefix.
           locations."/".extraConfig = ''return 200 "stub-git $request_uri\n";'';
@@ -88,8 +88,8 @@ let
           locations."/".extraConfig = ''return 200 "stub-lososd\n";'';
         };
       };
-      # Where modules/git.nix's RuntimeDirectory would put the socket.
-      systemd.tmpfiles.rules = [ "d /run/losos-git 0750 nginx nginx -" ];
+      # Where modules/repos.nix's RuntimeDirectory would put the socket.
+      systemd.tmpfiles.rules = [ "d /run/losos-repos 0750 nginx nginx -" ];
     };
 
   applianceBase = {
@@ -101,8 +101,8 @@ let
 
     losos = {
       hostName = "mattbox";
-      # git.enable is what puts /git/ in the vhost; LosOS Git itself is
-      # stubbed above, so modules/git.nix is not imported.
+      # git.enable is what puts /git/ in the vhost; LosOS Repos itself is
+      # stubbed above, so modules/repos.nix is not imported.
       git.enable = true;
       # LosOS Login is not imported (its maps live in modules/identity.nix):
       # the routes here are the ones without it. nix/tests/identity.nix and
@@ -133,7 +133,7 @@ pkgs.testers.nixosTest {
       # Behind an edge, so the terminal's two routes take the tunnel's
       # loopback connections (losos.access.throughEdge). modules/proxy.nix
       # is not imported: nothing else here reads the flag.
-      losos.proxy.enable = true;
+      losos.edgeGateway.tunnel.enable = true;
     };
 
     # Same box with the dashboard switched off. losos.admin.ui stays null,
@@ -167,7 +167,7 @@ pkgs.testers.nixosTest {
     ADMIN = ["/", "/settings", "/settings/network", "/theme-boot.js", "/api/health"]
     # Not guarded, by design: this is the only traffic the master-proxy tunnel
     # is allowed to carry, and it arrives from loopback.
-    SERVICE = ["/git/"]
+    SERVICE = ["/repos/"]
 
     # The appliance's own LAN address (node 1 on vlan 1), spelled out rather
     # than reached through its name. On the appliance itself the name is
@@ -273,17 +273,17 @@ pkgs.testers.nixosTest {
             assert got == "200", f"loopback {path}: expected 200, got {got}"
             got = code(noadmin, f"http://appliance{path}")
             assert got == "200", f"LAN {path}: expected 200, got {got}"
-        # LosOS Git gets git's calls and its API without the /git prefix,
+        # LosOS Repos gets git's calls and its API without the /git prefix,
         # and the pages come from the admin UI's bundle, deep links too.
         got = appliance.succeed("curl -s 'http://127.0.0.1/git/notshared/x.git/info/refs?service=git-upload-pack'")
-        assert got.startswith("stub-git /notshared/x.git/info/refs?service=git-upload-pack"), f"/git/ prefix not stripped: {got!r}"
+        assert got.startswith("stub-git /notshared/x.git/info/refs?service=git-upload-pack"), f"/repos/ prefix not stripped: {got!r}"
         got = appliance.succeed("curl -s http://127.0.0.1/git/notshared/x/git-receive-pack -d x")
-        assert got.startswith("stub-git /notshared/x/git-receive-pack"), f"a push does not reach LosOS Git: {got!r}"
+        assert got.startswith("stub-git /notshared/x/git-receive-pack"), f"a push does not reach LosOS Repos: {got!r}"
         got = appliance.succeed("curl -s http://127.0.0.1/git/api/v1/user")
-        assert got.startswith("stub-git /api/v1/user"), f"/git/api/ prefix not stripped: {got!r}"
-        for page in ("/git/", "/git/notshared/x/pulls/1/files"):
+        assert got.startswith("stub-git /api/v1/user"), f"/repos/api/ prefix not stripped: {got!r}"
+        for page in ("/repos/", "/repos/notshared/x/pulls/1/files"):
             got = appliance.succeed(f"curl -s http://127.0.0.1{page}")
-            assert '<div id="git">' in got, f"{page}: not LosOS Git's page: {got[:200]!r}"
+            assert '<div id="git">' in got, f"{page}: not LosOS Repos's page: {got[:200]!r}"
     with subtest("nothing under /.well-known/ leaves the admin SPA"):
         # The LAN-only `/` location answers every one of them.
         got = code(appliance, "http://127.0.0.1/.well-known/nodeinfo")
@@ -448,9 +448,9 @@ pkgs.testers.nixosTest {
         got = code(appliance, "http://127.0.0.1/app-frame/")
         assert got == "403", f"loopback /app-frame/: expected 403, got {got}"
 
-    with subtest("the admin CSP is kept on LosOS Git"):
-        # LosOS Git's pages are built like the admin pages and keep their rules.
-        hdrs = headers(appliance, "http://127.0.0.1/git/")
+    with subtest("the admin CSP is kept on LosOS Repos"):
+        # LosOS Repos's pages are built like the admin pages and keep their rules.
+        hdrs = headers(appliance, "http://127.0.0.1/repos/")
         got = hdrs.get("content-security-policy", "")
         assert "script-src 'self'" in got and "'unsafe-inline'" not in got.split("script-src")[1].split(";")[0], got
         assert hdrs.get("x-frame-options") == "DENY", hdrs
@@ -462,7 +462,7 @@ pkgs.testers.nixosTest {
             # From the LAN too, which is only possible if :80 is still open.
             got = code(appliance, f"http://noadmin{path}")
             assert got == "200", f"noadmin LAN {path}: expected 200, got {got}"
-        assert "stub-git" in appliance.succeed("curl -s http://noadmin/git/")
+        assert "stub-git" in appliance.succeed("curl -s http://noadmin/repos/")
 
     with subtest("admin.enable = false removes the admin routes entirely"):
         for path in [p for p in ADMIN if p != "/"]:

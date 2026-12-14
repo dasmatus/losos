@@ -41,7 +41,7 @@ refs/heads/provision
 
 Stroj netbootovaný na provision sa volá `box-<first 8 hex of the machine
 id>`, pokiaľ operátor nežiada meno (`losos-autoprovision --name lease-3`).
-V LosOS Gite meshe boxu je to ďalší súkromný klon repozitára: vytvorte ho
+V LosOS Repose meshe boxu je to ďalší súkromný klon repozitára: vytvorte ho
 tam pre zrkadlo, alebo ukazačte na ľubovoľný git vzdialený repozitár, ktorý
 mesh dosiahne.
 
@@ -102,7 +102,7 @@ So nastaveným `mirror` je synchronizácia predvolene zapnutá, takže
 `autoprovision.enable` netreba meniť (`modules/autoprovision.nix`).
 
 Rekonziliátor konfigurácie lososd — to isté vlákno, ktoré vedie repozitár
-konfigurácie na vlastnom LosOS Gite boxu — pozrie tiež každú pol minútu do
+konfigurácie na vlastnom LosOS Repose boxu — pozrie tiež každú pol minútu do
 zrkadla a rozhodne z dvoch skutočností: text boxu a text hlavičky zrkadla
 proti tomu, čo si napravec z oboch naposledy zapísal. Keď sa obe pohnú →
 víťazí najnovší pisateľ (commit čas hlavičky zrkadla proti chvíli, keď
@@ -119,14 +119,14 @@ keď provisionovaný box nainštaluje konfiguráciu, ktorá sa potom posunie,
 bod celého systému.
 
 Panel História nesie odpoveď zrkadla vedľa odpovede
-LosOS Git sync a zavedenej vetvy (`mesh.sync.state`).
+LosOS Repos sync a zavedenej vetvy (`mesh.sync.state`).
 
 ## Spolužitie
 
 Všetci traja stráže `/etc/nixos` bežia na jednom vlákne daemona a berú
 jeden state lock, takže neumožnia si písať v rovnakom čase:
 
-* LosOS Git — vlastná konfigurácia *boxu*, súkromná
+* LosOS Repos — vlastná konfigurácia *boxu*, súkromná
   (`losos.configRepo.enable`), pokrýva každý súbor, ktorý drží.
 * zavedená vetva — nové verzie LosOS ([Install in depth](install.md)).
 * zrkadlo — `modules/overrides.nix` *meshe* len; fakty stroja sa nikdy

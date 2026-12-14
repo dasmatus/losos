@@ -229,8 +229,8 @@ pkgs.testers.nixosTest {
             "install -d /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
             f"sqlite3 /var/lib/losos-cloud/cloud.db \"create table events (body text); insert into events values ('{EVENT}');\"",
-            "install -d /var/lib/losos-git",
-            f"sqlite3 /var/lib/losos-git/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
+            "install -d /var/lib/losos-repos",
+            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
         )
         machine.wait_for_unit("losos-fscrypt-shared.service")
         p = policy()
@@ -319,7 +319,7 @@ pkgs.testers.nixosTest {
         assert token() != old_token, "the admin token survived the erase"
         claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
         assert '"claimed":false' in claim.replace(" ", ""), claim
-        machine.fail("test -e /var/lib/losos-git/git.db")
+        machine.fail("test -e /var/lib/losos-repos/git.db")
         machine.fail("test -e /var/lib/losos-cloud/cloud.db")
         machine.wait_for_unit("losos-fscrypt-shared.service")
         machine.fail(f"test -e {policy()}/lent.txt")
@@ -355,7 +355,7 @@ pkgs.testers.nixosTest {
         machine.succeed(
             f"grep -qF '{NOTE}' /var/lib/losos-cloud/notshared/files/note.txt"
         )
-        row = machine.succeed("sqlite3 /var/lib/losos-git/git.db 'select body from notes'")
+        row = machine.succeed("sqlite3 /var/lib/losos-repos/git.db 'select body from notes'")
         assert row.strip() == ROW, row
         event = machine.succeed("sqlite3 /var/lib/losos-cloud/cloud.db 'select body from events'")
         assert event.strip() == EVENT, event

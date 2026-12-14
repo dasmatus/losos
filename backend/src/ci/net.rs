@@ -1,5 +1,5 @@
 //! The two things `losos-ci` talks to: the edge's job queue (`/ci/*` on
-//! the registrar, `edge/registrar/src/ci.rs`) and LosOS Git's internal
+//! the registrar, `edge/registrar/src/ci.rs`) and LosOS Repos's internal
 //! socket (`crate::forge::internal`). Each is a trait, so the dispatcher
 //! runs against fakes in tests.
 
@@ -81,7 +81,7 @@ pub trait Mesh: Send + Sync {
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
 }
 
-/// A repository as LosOS Git describes it to Mesh CI.
+/// A repository as LosOS Repos describes it to Mesh CI.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
@@ -104,7 +104,7 @@ impl RepoInfo {
     }
 }
 
-/// LosOS Git.
+/// LosOS Repos.
 pub trait Forge: Send + Sync {
     /// `user` may be empty (nobody); `git_ref` empty is the default branch.
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo>;
@@ -330,7 +330,7 @@ impl Mesh for Edge {
     }
 }
 
-// ── LosOS Git, over its internal socket ────────────────────────────────────
+// ── LosOS Repos, over its internal socket ────────────────────────────────────
 
 /// One HTTP/1.0 exchange over a Unix socket: the answer's status and body.
 /// HTTP/1.0, so the server closes the connection at the end of the body
@@ -434,7 +434,7 @@ impl Forge for Git {
             anyhow::bail!("there is no repository {owner}/{repo}");
         }
         if code != 200 {
-            anyhow::bail!("LosOS Git answered {code} about {owner}/{repo}");
+            anyhow::bail!("LosOS Repos answered {code} about {owner}/{repo}");
         }
         Ok(serde_json::from_slice(&body)?)
     }
@@ -456,7 +456,7 @@ impl Forge for Git {
             Duration::from_secs(120),
         )?;
         if code != 200 {
-            anyhow::bail!("LosOS Git answered {code} for the commit's files");
+            anyhow::bail!("LosOS Repos answered {code} for the commit's files");
         }
         Ok(body)
     }
@@ -479,7 +479,7 @@ impl Forge for Git {
         )?;
         if !(200..300).contains(&code) {
             anyhow::bail!(
-                "LosOS Git answered {code} to a status: {}",
+                "LosOS Repos answered {code} to a status: {}",
                 String::from_utf8_lossy(&body)
             );
         }

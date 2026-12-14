@@ -1,9 +1,9 @@
 /* The command palette (src/palette/): Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, a colon, or the
  * sidebar's search box, opens one list of pages, apps, files in LosOS Cloud, repositories in
- * LosOS Git, apps to install and actions.
+ * LosOS Repos, apps to install and actions.
  *
  * The real dist/ bundle under the admin page's CSP, with lososd's routes
- * stubbed: GET /api/cloud/files?q= and GET /api/git/repos[?q=] the way
+ * stubbed: GET /api/cloud/files?q= and GET /api/repos/repos[?q=] the way
  * backend/src/pins.rs answers them, and the catalogue search the Apps pane
  * uses. A palette that styles itself with an injected <style> would add a
  * violation to the baseline and fail here. */
@@ -132,7 +132,7 @@ async function open({
     const hits = FILES.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     return json(route, 200, { available: true, path: '/', query: q, entries: hits, more: false });
   });
-  await page.route('**/api/git/repos**', (route) => {
+  await page.route('**/api/repos/repos**', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') ?? '';
     asked.push(['repos', q]);
     if (typeof repos === 'number') return json(route, repos, { error: 'not found' });
@@ -141,7 +141,7 @@ async function open({
   });
   for (const [kind, route, answer, hits] of [
     ['cloudText', '**/api/cloud/text**', cloudText, CLOUD_TEXT],
-    ['gitText', '**/api/git/text**', gitText, GIT_TEXT],
+    ['gitText', '**/api/repos/text**', gitText, GIT_TEXT],
   ] as Array<[string, string, LookupView, TextHit[]]>) {
     await page.route(route, (r) => {
       const q = (new URL(r.request().url()).searchParams.get('q') ?? '').toLowerCase();
@@ -376,7 +376,7 @@ await check('a page matches in the language on screen and in English, with or wi
   await page.close();
 });
 
-await check('files in LosOS Cloud and repositories in LosOS Git open in their app', async () => {
+await check('files in LosOS Cloud and repositories in LosOS Repos open in their app', async () => {
   const { page, asked } = await open();
   await page.keyboard.press('Control+Shift+P');
   await box(page).fill('tax');
@@ -392,7 +392,7 @@ await check('files in LosOS Cloud and repositories in LosOS Git open in their ap
   await box(page).fill('tax-scr');
   await option(page, /^notshared\/tax-scripts/).waitFor();
   await page.keyboard.press('Enter');
-  await page.waitForURL(origin + '/git/notshared/tax-scripts');
+  await page.waitForURL(origin + '/repos/notshared/tax-scripts');
   await page.close();
 });
 
@@ -419,7 +419,7 @@ await check('text inside files: cloud first, then Git, with the match marked, ea
   await box(page).fill('tax_year');
   await option(page, /^sort\.py/).waitFor();
   await page.keyboard.press('Enter');
-  await page.waitForURL(origin + '/git/notshared/tax-scripts/src/branch/main/src/sort.py#L12');
+  await page.waitForURL(origin + '/repos/notshared/tax-scripts/src/branch/main/src/sort.py#L12');
   await page.close();
 });
 
@@ -468,7 +468,7 @@ await check('a box without the lookups shows no file or repository group, and as
   await box(page).fill('taxes');
   await page.waitForTimeout(500);
   assert.equal(await group(page, 'Files in LosOS Cloud').count(), 0);
-  assert.equal(await group(page, 'Repositories in LosOS Git').count(), 0);
+  assert.equal(await group(page, 'Repositories in LosOS Repos').count(), 0);
   assert.equal(asked.filter(([kind]) => kind === 'files').length, 1, 'a 404 was asked again');
   assert.deepEqual(errors, []);
   await page.close();

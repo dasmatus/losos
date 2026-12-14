@@ -1,5 +1,5 @@
 //! The AI master switch and each feature's own toggle, as lososd and
-//! losos-git read them from the environment `modules/ai.nix` writes.
+//! losos-repos read them from the environment `modules/ai.nix` writes.
 //!
 //! Production always sets `LOSOS_AI_*`. Tests that only set the older
 //! `LOSOS_BUILDER_URL` / `LOSOS_TAG` names leave the new ones unset: then

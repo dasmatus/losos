@@ -1,4 +1,4 @@
-//! `losos cloud setup`, `losos git setup` and git's credential helper,
+//! `losos cloud setup`, `losos repos setup` and git's credential helper,
 //! against a box on loopback with its own certificate: what lands in the
 //! keychain, in the file manager's bookmarks and in git's configuration.
 
@@ -25,11 +25,11 @@ fn device_handler(seen: Arc<Mutex<Vec<Value>>>) -> Box<common::Handler> {
                 200,
                 json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
             ),
-            ("POST", "/api/devices/git") if right => (
+            ("POST", "/api/devices/repos") if right => (
                 200,
-                json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/git/" }),
+                json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" }),
             ),
-            ("POST", "/api/devices/cloud" | "/api/devices/git") => (
+            ("POST", "/api/devices/cloud" | "/api/devices/repos") => (
                 403,
                 json!({ "error": "that password was not accepted", "wrongPassword": true }),
             ),
@@ -184,7 +184,7 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
         .client
         .run(&["git", "setup", "--device", "laptop"], PASSWORD);
     assert_eq!(r.code, 0, "{}", r.err);
-    let git_url = format!("{}/git", s.host.url);
+    let git_url = format!("{}/repos", s.host.url);
     assert!(
         r.out
             .contains(&format!("git clone {git_url}/notshared/<repository>.git")),
@@ -199,7 +199,7 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
         git_config(home, &format!("credential.{git_url}.helper")),
         vec![
             String::new(),
-            "!/opt/losos/bin/losos git credential".to_string()
+            "!/opt/losos/bin/losos repos credential".to_string()
         ]
     );
     assert_eq!(

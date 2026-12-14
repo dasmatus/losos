@@ -2,7 +2,7 @@ import * as React from "react";
 import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/api";
 
 /* @ tags: a person on this box, a file in the signed-in person's LosOS
- * Cloud, an issue of LosOS Git's tracker, or anything else the unified
+ * Cloud, an issue of LosOS Repos's tracker, or anything else the unified
  * search can find, picked by typing @ and written into the text as
  * Markdown (or a Matrix ID in LosOS Chat) that any other reader still
  * makes sense of:
@@ -10,10 +10,10 @@ import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/a
  *   a person   @eva                                  (their sign-in name)
  *   a Matrix ID @tag-chief-of-staff:mattbox.local    (LosOS Chat)
  *   a file     [@plan.canvas](/diagrams?file=...)    (a link on this box)
- *   an issue   [LOS-12 Fix the header](/git/issues/LOS-12)
+ *   an issue   [LOS-12 Fix the header](/repos/issues/LOS-12)
  *
  * People come from GET /api/profiles, files from the Cloud service's own
- * search (GET /cloud/api/files/search), issues from LosOS Git's
+ * search (GET /cloud/api/files/search), issues from LosOS Repos's
  * (GET /git/api/v1/tracker/issues), and the rest from GET /api/search.
  * Any source failing leaves the others. A composer that has room members
  * (LosOS Chat) feeds them in as extras so people and bots sit first. */
@@ -81,7 +81,7 @@ export function isMentionHref(href: string): boolean {
 
 async function searchIssues(q: string, signal: AbortSignal): Promise<Mention[]> {
   if (q.trim() === "") return [];
-  const res = await fetch(`/git/api/v1/tracker/issues?${new URLSearchParams({ q, limit: "5", sort: "updated" }).toString()}`, {
+  const res = await fetch(`/repos/api/v1/tracker/issues?${new URLSearchParams({ q, limit: "5", sort: "updated" }).toString()}`, {
     credentials: "same-origin",
     signal,
   });
@@ -90,7 +90,7 @@ async function searchIssues(q: string, signal: AbortSignal): Promise<Mention[]> 
   return (Array.isArray(body.issues) ? (body.issues as { key: unknown; title: unknown }[]) : [])
     .filter((i): i is { key: string; title: string } => typeof i.key === "string" && /^[A-Z][A-Z0-9]{1,5}-\d+$/.test(i.key) && typeof i.title === "string")
     .slice(0, 5)
-    .map((i) => ({ kind: "issue", id: `issue:${i.key}`, label: i.title, detail: i.key, key: i.key, href: `/git/issues/${i.key}` }));
+    .map((i) => ({ kind: "issue", id: `issue:${i.key}`, label: i.title, detail: i.key, key: i.key, href: `/repos/issues/${i.key}` }));
 }
 
 async function searchFiles(q: string, signal: AbortSignal): Promise<Mention[]> {
@@ -138,8 +138,8 @@ function gitHitHref(path: string): string {
   const cut = path.indexOf(":");
   const repo = cut < 0 ? path : path.slice(0, cut);
   const [owner, name] = repo.split("/");
-  if (owner === undefined || owner === "" || name === undefined || name === "") return "/git";
-  return `/git/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+  if (owner === undefined || owner === "" || name === undefined || name === "") return "/repos";
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 }
 
 function hitHref(hit: TagSearchHit): string {
@@ -409,7 +409,7 @@ export function mentionSegments(text: string, caret?: number): MentionSegment[] 
       flush();
       const href = md[2]!;
       const label = md[1]!.replace(/^@/, "").trim();
-      const kind: Mention["kind"] = href.startsWith("/git/issues/") ? "issue" : href.startsWith("/mail") ? "mail" : href.startsWith("/chat") ? "chat" : href.startsWith("/git/") ? "git" : "file";
+      const kind: Mention["kind"] = href.startsWith("/repos/issues/") ? "issue" : href.startsWith("/mail") ? "mail" : href.startsWith("/chat") ? "chat" : href.startsWith("/repos/") ? "git" : "file";
       const mention: Mention =
         kind === "issue"
           ? { kind: "issue", id: `md:${href}`, label, detail: "", href, key: label.split(/\s/)[0] ?? label }

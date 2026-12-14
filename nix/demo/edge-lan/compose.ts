@@ -19,8 +19,8 @@ const wrap = (s: string) => spawnSync("fold", ["-s", "-w", "110"], { input: s, e
 const ff = (args: string[]) => { const p = spawnSync("ffmpeg", args, { stdio: "inherit" }); if (p.status !== 0) process.exit(p.status ?? 1); };
 
 let list = "";
-writeFileSync(join(work, "title.txt"), "LosOS: two boxes and an edge proxy on one network");
-writeFileSync(join(work, "sub.txt"), "Scenario A: no edge proxy anywhere. Scenario B: the edge appears. Recorded from the boxes' own admin UI.");
+writeFileSync(join(work, "title.txt"), "LosOS: two boxes and an edge gateway on one network");
+writeFileSync(join(work, "sub.txt"), "Scenario A: no edge gateway anywhere. Scenario B: the edge appears. Recorded from the boxes' own admin UI.");
 ff(["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x13203a:s=${W * 2}x${H + BAND}:d=4`,
   "-vf", `drawtext=fontfile=${font}:fontsize=46:fontcolor=white:x=(w-text_w)/2:y=(h/2)-70:expansion=none:textfile=${work}/title.txt,drawtext=fontfile=${font}:fontsize=26:fontcolor=0xdfe7f5:x=(w-text_w)/2:y=(h/2)+10:expansion=none:textfile=${work}/sub.txt`,
   "-r", "25", "-pix_fmt", "yuv420p", `${work}/00.mp4`]);

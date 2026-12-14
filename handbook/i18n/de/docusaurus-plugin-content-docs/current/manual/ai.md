@@ -33,8 +33,8 @@ eigenen Schalter:
 | KI fragen in den anderen Apps | `losos.assistant.enable` | Cloud, Mail, Notizen, Diagramme, Chat und Git |
 | Mit KI bauen | `losos.builder.enable` | Der Widget-Editor und deine Apps |
 | LosOS Tag | `losos.tag.enable` | Der Assistent `@LosOS` im Chat |
-| LosOS Reviewer | `losos.ai.review.enable` | Kommentare zu Pull Requests in LosOS Git |
-| Issue-Aufteilung | `losos.ai.issues.enable` | Issues in LosOS Git aufteilen und zusammenfassen |
+| LosOS Reviewer | `losos.ai.review.enable` | Kommentare zu Pull Requests in LosOS Repos |
+| Issue-Aufteilung | `losos.ai.issues.enable` | Issues in LosOS Repos aufteilen und zusammenfassen |
 | Sprachagent in Anrufen | `losos.calls.agent.enable` | LosOS in einem Anruf im Browser hinzufügen |
 | Gesichter in Fotos gruppieren | `losos.cloud.photos.faces` | Gesichter in den Fotos von LosOS Cloud gruppieren |
 

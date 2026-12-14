@@ -46,7 +46,7 @@ export const HANDBOOK_ENTRIES = {
   mail: "manual/mail/",
   calendar: "manual/calendar/",
   pictures: "manual/pictures/",
-  git: "manual/losos-git/",
+  git: "manual/losos-repos/",
   ai: "manual/ai/",
   "mesh-ci": "manual/mesh-ci/",
   machines: "manual/machines/",

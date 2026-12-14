@@ -68,7 +68,7 @@ pkgs.testers.nixosTest {
           };
         };
         networking.hostName = "edge";
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           # The laptop opens the manage page straight from the LAN, as an
@@ -106,9 +106,9 @@ pkgs.testers.nixosTest {
         ];
         losos = {
           hostName = "mattbox";
-          proxy = {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = "http://edge:8443";
             hostname = "mattbox.losos.cfd";
             applianceId = "mattbox";

@@ -1,8 +1,8 @@
-# A stand-in for Ollama on 127.0.0.1:11434, for nix/tests/git-reviewer.nix.
+# A stand-in for Ollama on 127.0.0.1:11434, for nix/tests/repos-reviewer.nix.
 #
 # The VM has no network to pull the model from, and Qwen2.5-Coder under TCG
 # would take hours, so this replays what the real model answered: Qwen2.5-
-# Coder 1.5B, asked by `losos-git review-diff` the same questions about the
+# Coder 1.5B, asked by `losos-repos review-diff` the same questions about the
 # same pull request. Answers are picked by the kind of question (the first
 # words of the system prompt) and the file it names. A question nothing
 # was recorded for gets "LGTM", the answer that adds no comment.

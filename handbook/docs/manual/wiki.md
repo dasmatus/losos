@@ -13,7 +13,7 @@ of its own. **Wiki** in the sidebar opens it at `/wikis`.
 It is also the box's directory of wikis. One list shows every wiki on the
 box that you may read:
 
-- **Spaces**: the wikis of LosOS Git repositories, written here.
+- **Spaces**: the wikis of LosOS Repos repositories, written here.
 - **Knowledge bases**: folders of notes published from
   [Notes in LosOS Cloud](notes-and-knowledge-bases). They are written in
   Notes; the directory links their sites.
@@ -27,7 +27,7 @@ search.
 
 ## Spaces
 
-A space is the wiki of a repository in [LosOS Git](losos-git). Its pages
+A space is the wiki of a repository in [LosOS Repos](losos-repos). Its pages
 are Markdown files in a Git repository of their own beside the code,
 `<repository>.wiki.git`, the same layout Forgejo and GitHub use. A box that
 moved from Forgejo already has its wikis there, and they show up as spaces
@@ -43,7 +43,7 @@ Who may do what follows the repository:
 
 **New space** makes a repository with that name, at the visibility you
 pick, and writes its first page. To give an existing repository a wiki,
-open it in LosOS Git and choose **Wiki** in its menu.
+open it in LosOS Repos and choose **Wiki** in its menu.
 
 ## Pages
 
@@ -80,7 +80,7 @@ git clone https://<box>/git/<owner>/<repository>.wiki.git
 ```
 
 Pushing needs the same rights and the same token as pushing to the
-repository itself (see [LosOS Git](losos-git)). The first push to a
+repository itself (see [LosOS Repos](losos-repos)). The first push to a
 repository's wiki address makes the space. Pages written in the browser and
 pages pushed with Git are the same files.
 
@@ -95,5 +95,5 @@ read the space, so a public space reads without signing in, also through
 an edge. People who may write see **Edit**, which opens the page in
 LosOS Wiki. `https://<box>/wiki/` lists every space you may read.
 
-When LosOS Git keeps its pages behind LosOS Login
-(`losos.git.site.requireSignIn`), the published sites are behind it too.
+When LosOS Repos keeps its pages behind LosOS Login
+(`losos.repos.site.requireSignIn`), the published sites are behind it too.

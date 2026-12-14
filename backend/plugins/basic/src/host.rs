@@ -1,7 +1,7 @@
 //! Everything the pages ask of the box, behind one trait so the pages can
 //! be drawn in a test from fixtures: lososd's own routes as the caller
 //! ([`losos_plugin::dispatch`]), LosOS Login's API, the built admin page's
-//! files and whether LosOS Cloud and LosOS Git are running.
+//! files and whether LosOS Cloud and LosOS Repos are running.
 
 use losos_plugin::{config, dispatch, fs, http, Caller, Request};
 use serde_json::Value;
@@ -61,7 +61,7 @@ pub trait Host {
     /// A file of the built admin page, by its path under the page's root.
     fn ui_file(&mut self, path: &str) -> Option<Vec<u8>>;
 
-    /// Whether LosOS Cloud and LosOS Git answer on this box.
+    /// Whether LosOS Cloud and LosOS Repos answer on this box.
     fn apps_running(&mut self) -> (bool, bool);
 
     /// Whether this box edits a folder of documents (`losos.office.folder`),

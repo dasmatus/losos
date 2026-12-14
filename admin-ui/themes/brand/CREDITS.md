@@ -14,7 +14,7 @@ use here does not mean that NOAA endorses LosOS.
 The cut-out is the photo with the river bed removed, turned 35 degrees so
 the fish rises from left to right, and scaled into a 512 px square. Its
 colours are left as photographed. `salmon-128.png` is the same picture at
-128 px. `losos-cloud.svg` and `losos-git.svg` embed `salmon.png`.
+128 px. `losos-cloud.svg` and `losos-repos.svg` embed `salmon.png`.
 
 ## plate.png: the Halloween logo
 

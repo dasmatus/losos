@@ -101,7 +101,7 @@ const ATTRIBUTES: Record<string, string> = {
 /* The other documents on this origin (the admin SPA is one of several,
  * build.ts): a link into one of them loads that page, a link
  * elsewhere on / is the router's. */
-const OTHER_DOCUMENTS = ["/api/", "/auth/", "/basic/", "/chat/", "/cloud/", "/git/", "/handbook/", "/kb/", "/manage/", "/wiki/"];
+const OTHER_DOCUMENTS = ["/api/", "/auth/", "/basic/", "/chat/", "/cloud/", "/repos/", "/handbook/", "/kb/", "/manage/", "/wiki/"];
 
 function inApp(href: string): boolean {
   return href.startsWith("/") && !href.startsWith("//") && !OTHER_DOCUMENTS.some((p) => href === p.slice(0, -1) || href.startsWith(p));

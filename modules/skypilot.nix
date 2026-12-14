@@ -1,4 +1,4 @@
-# SkyPilot on the edge (losos.edge.skypilot).
+# SkyPilot on the edge (losos.edgeGateway.skypilot).
 #
 # The edge runs the SkyPilot API server against its own rke2 cluster, so AI
 # jobs (model serving, fine-tuning, batch) can be scheduled over the boxes
@@ -21,7 +21,7 @@
   ...
 }:
 let
-  cfg = config.losos.edge.skypilot;
+  cfg = config.losos.edgeGateway.skypilot;
 
   # The AI master switch (PR #1215, `losos.ai.disable`, on by default):
   # while AI is disabled nothing AI may start. `or false` keeps evaluating
@@ -51,11 +51,11 @@ let
   );
 in
 {
-  config = lib.mkIf (config.losos.edge.enable && cfg.enable && !aiDisabled) {
+  config = lib.mkIf (config.losos.edgeGateway.enable && cfg.enable && !aiDisabled) {
     assertions = [
       {
-        assertion = config.losos.edge.cluster.enable;
-        message = "losos.edge.skypilot needs losos.edge.cluster.enable: the API server schedules on this edge's rke2 cluster.";
+        assertion = config.losos.edgeGateway.cluster.enable;
+        message = "losos.edgeGateway.skypilot needs losos.edgeGateway.cluster.enable: the API server schedules on this edge's rke2 cluster.";
       }
     ];
 

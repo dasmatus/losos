@@ -44,7 +44,7 @@ ds-bundle/
 # nix/hooks. Derived state; devenv.lock IS committed.
 /.pre-commit-config.yaml
 
-# The two-VM LAN demo keeps its disks and sockets here (nix/demo/edge-lan/run.sh).
+# The two-VM LAN demo keeps its disks and sockets here (nix/demo/edge-lan/run.ts).
 nix/demo/edge-lan/state/
 # Pictures, logs and the driver link of nix/demo/record-driver.ts.
 nix/demo/recording/

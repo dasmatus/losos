@@ -1,7 +1,7 @@
 /* The television's app screens read the same same-origin APIs the desk does,
  * but never through the desk's clients: cloud.call reloads the page on 401
  * (src/cloud/api.ts) and git.call runs the shell's signed-out hook
- * (src/git/api.ts). Neither belongs on a screen whose whole point is to stay
+ * (src/repos/api.ts). Neither belongs on a screen whose whole point is to stay
  * put when a remote is in someone's hand.
  *
  * Every request here is a plain GET with the session cookie, an explicit JSON
@@ -12,8 +12,8 @@
 
 import * as React from "react";
 import type { Entry, Photo } from "@/cloud/api";
-import type { Repo } from "@/git/api";
-import type { Home as TrackerHome, Issue, WorkflowState } from "@/git/tracker/api";
+import type { Repo } from "@/repos/api";
+import type { Home as TrackerHome, Issue, WorkflowState } from "@/repos/tracker/api";
 import type { SettingsResponse } from "@/lib/api";
 
 export type TvLoad<T> =
@@ -72,12 +72,12 @@ export interface TvReposData {
  *  the public index, so the screen still shows something true when it can;
  *  a refused index is a plain signed-out state. */
 export async function tvRepos(signal?: AbortSignal): Promise<TvLoad<TvReposData>> {
-  const mine = await tvGet<readonly Repo[]>("/git/api/v1/user/repos", signal);
+  const mine = await tvGet<readonly Repo[]>("/repos/api/v1/user/repos", signal);
   if (mine.state === "ready") return { state: "ready", data: { repos: mine.data, guest: false } };
   if (mine.state === "loading") return { state: "loading" };
   if (mine.state === "error") return { state: "error", status: mine.status };
 
-  const guest = await tvGet<{ data: readonly Repo[] }>("/git/api/v1/repos/search?limit=200", signal);
+  const guest = await tvGet<{ data: readonly Repo[] }>("/repos/api/v1/repos/search?limit=200", signal);
   if (guest.state === "ready") return { state: "ready", data: { repos: guest.data.data, guest: true } };
   if (guest.state === "loading") return { state: "loading" };
   if (guest.state === "error") return { state: "error", status: guest.status };
@@ -94,9 +94,9 @@ export interface TvIssuesData {
  *  Both have to answer before a column can be named, so a missing half is a
  *  single error rather than a half-drawn board. */
 export async function tvIssues(signal?: AbortSignal): Promise<TvLoad<TvIssuesData>> {
-  const home = await tvGet<TrackerHome>("/git/api/v1/tracker", signal);
+  const home = await tvGet<TrackerHome>("/repos/api/v1/tracker", signal);
   if (home.state !== "ready") return home;
-  const list = await tvGet<{ issues: readonly Issue[] }>("/git/api/v1/tracker/issues?sort=manual", signal);
+  const list = await tvGet<{ issues: readonly Issue[] }>("/repos/api/v1/tracker/issues?sort=manual", signal);
   if (list.state !== "ready") return list;
 
   const seen = new Set<number>();

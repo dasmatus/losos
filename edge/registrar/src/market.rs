@@ -13,11 +13,11 @@
 //! Everything here is **opt-in at three levels**, and each is closed by
 //! default:
 //!   * the edge only serves the routes when it is started with
-//!     `--market-gate-socket` (`losos.edge.market.enable`); otherwise every
+//!     `--market-gate-socket` (`losos.edgeGateway.market.enable`); otherwise every
 //!     market route answers 503, exactly like `/cluster/join` on a proxy-only
 //!     edge;
 //!   * a tenant may only buy or sell when the operator set
-//!     `losos.edge.tenants.<id>.market`, the same second-whitelist shape as
+//!     `losos.edgeGateway.tenants.<id>.market`, the same second-whitelist shape as
 //!     `cluster`;
 //!   * a seller can list only after Stripe reports its connected account able
 //!     to receive transfers — a listing that cannot be paid out is never shown.

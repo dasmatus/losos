@@ -344,9 +344,9 @@ pkgs.testers.nixosTest {
           # A box that is alone: no mesh, no shared storage. Chat, and so
           # calls, run all the same.
           calls.udpPort = mediaPort;
-          proxy = lib.mkIf throughEdge {
-            enable = true;
-            edgeTunnelEndpoint = "edge:2333";
+          edgeGateway = lib.mkIf throughEdge {
+            tunnel.enable = true;
+            tunnelEndpoint = "edge:2333";
             registrarUrl = "http://edge:8443";
             hostname = "mattbox.losos.cfd";
             applianceId = "mattbox";
@@ -463,7 +463,7 @@ pkgs.testers.nixosTest {
         _module.args.self = {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd";
           registrarApiBind = "::";

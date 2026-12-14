@@ -95,10 +95,10 @@ pub const MCP_TOOLS: &[McpTool] = &[
     },
     McpTool {
         name: "git_list_repositories",
-        title: "List LosOS Git repositories",
-        description: "The owner's repositories on LosOS Git, or those whose name holds the \
+        title: "List LosOS Repos repositories",
+        description: "The owner's repositories on LosOS Repos, or those whose name holds the \
                       words.",
-        route: "/api/git/repos",
+        route: "/api/repos/repos",
         params: &[Param {
             required: false,
             ..QUERY
@@ -106,10 +106,10 @@ pub const MCP_TOOLS: &[McpTool] = &[
     },
     McpTool {
         name: "git_search_code",
-        title: "Search code in LosOS Git",
-        description: "Lines on the default branch of every LosOS Git repository that hold the \
+        title: "Search code in LosOS Repos",
+        description: "Lines on the default branch of every LosOS Repos repository that hold the \
                       words, with the repository and file of each.",
-        route: "/api/git/text",
+        route: "/api/repos/text",
         params: &[QUERY],
     },
     McpTool {
@@ -157,7 +157,7 @@ pub const MCP_TOOLS: &[McpTool] = &[
 
 /// What `initialize` tells the agent about the server as a whole.
 const INSTRUCTIONS: &str = "Reads the owner's LosOS box: files and notes in LosOS Cloud, \
-     repositories in LosOS Git, and mail in LosOS Mail. Every tool only looks; none changes \
+     repositories in LosOS Repos, and mail in LosOS Mail. Every tool only looks; none changes \
      anything, and a message read here stays unread. When the owner asks about their own \
      files, notes, code or mail, look here, and say which file, repository or message an \
      answer came from.";
@@ -502,7 +502,7 @@ mod tests {
             "/api/cloud/files?path=%2FDocuments%2F%C3%81+b"
         );
         let repos = tool("git_list_repositories").unwrap();
-        assert_eq!(repos.path(&json!({})).unwrap(), "/api/git/repos");
+        assert_eq!(repos.path(&json!({})).unwrap(), "/api/repos/repos");
     }
 
     /// A box that answers from a table and remembers what it was asked.
@@ -515,7 +515,7 @@ mod tests {
             self.asked.lock().unwrap().push(format!("{method} {path}"));
             let (status, body) = match path {
                 "/api/me" => (200, json!({ "name": "matus", "admin": true })),
-                p if p.starts_with("/api/git/text") => {
+                p if p.starts_with("/api/repos/text") => {
                     (200, json!({ "available": false, "reason": "noGit" }))
                 }
                 p if p.starts_with("/api/cloud/files") => (
@@ -621,7 +621,7 @@ mod tests {
             vec![
                 "GET /api/me",
                 "GET /api/cloud/files?path=%2F",
-                "GET /api/git/text?q=main"
+                "GET /api/repos/text?q=main"
             ]
         );
     }

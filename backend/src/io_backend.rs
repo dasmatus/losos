@@ -114,13 +114,13 @@ impl Paths {
         self.state_dir.join("mesh-sync.json")
     }
 
-    /// The git credential store for LosOS Git, written from the bot token
+    /// The git credential store for LosOS Repos, written from the bot token
     /// before each fetch or push. 0600, in the daemon's 0700 state directory.
     pub fn git_credentials_file(&self) -> PathBuf {
         self.state_dir.join("git-credentials")
     }
 
-    /// The `Authorization` header curl reads for LosOS Git's API, written
+    /// The `Authorization` header curl reads for LosOS Repos's API, written
     /// from the bot token before each request so it is in no argv.
     pub fn git_header_file(&self) -> PathBuf {
         self.state_dir.join("git-auth")
@@ -709,7 +709,7 @@ fn edge_probe(url: &str) -> Option<EdgeProbe> {
     }
 }
 
-/// The gateway checks' two requests over curl, with the probe's discipline:
+/// The edge gateway checks' two requests over curl, with the probe's discipline:
 /// no redirects, a deadline, and a size bound so a hostile edge cannot feed
 /// the parser a gigabyte. The attestation runs the TPM, so it gets longer.
 struct CurlWire;
@@ -866,7 +866,7 @@ fn fresh_nonce() -> String {
 }
 
 /// One complete scan: the LAN browse, the configured URL from
-/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the gateway checks
+/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the edge gateway checks
 /// for the ones that answered.
 fn scan_edge_now() -> crate::edge::EdgeStatus {
     let configured = std::env::var("LOSOS_EDGE_URL")
@@ -931,7 +931,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
 }
 
 /// Whether an official edge is held to its domain (`$LOSOS_EDGE_DOMAIN_CHECK`,
-/// set by modules/daemon.nix from `losos.proxy.gateways.domain.enable`).
+/// set by modules/daemon.nix from `losos.edgeGateway.trust.domain.enable`).
 /// On unless it says `0`.
 fn domain_check_on() -> bool {
     std::env::var("LOSOS_EDGE_DOMAIN_CHECK").map_or(true, |v| v.trim() != "0")
@@ -1010,13 +1010,13 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
 /// `$LOSOS_EDGE_PATH_FILE`), and start, restart or stop them on a change.
 ///
 /// Only when `LOSOS_EDGE_PATH_FILE` is set, which modules/daemon.nix does
-/// with the master proxy on: without it there are no units to drive. The
+/// with the edge gateway on: without it there are no units to drive. The
 /// decision is [`crate::edge::drive`], from what the previous scan left on
 /// disk; both files are on /run, so a boot starts clean and the units dial
 /// the configured edge until the first scan. `systemctl` is asked not to
 /// block: this runs on the scanner thread, and a unit that takes a while
 /// to stop must not delay the next scan.
-/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the master proxy
+/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the edge gateway
 /// on: the env file the tunnel units read the path from.
 /// The ban list (`crate::edge::Bans`) at `$LOSOS_EDGE_BANS_FILE`. Absent or
 /// unreadable is no bans: the file is the only thing that moves a box off an
@@ -1058,7 +1058,7 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
 
     let next = status.path.as_ref().map(|p| {
         // The pin lives with the edge it belongs to: the configured one at
-        // losos.proxy.tunnelPinFile, any other (a LAN gateway, or an
+        // losos.edgeGateway.tunnelPinFile, any other (a LAN gateway, or an
         // official peer the configured edge listed) under the pin dir by its
         // host, so a second edge never inherits the first's certificate.
         let pin = configured_pin.as_ref().map(|configured| {
@@ -1190,7 +1190,7 @@ fn ensure_proxy_token() {
 }
 
 /// Seconds without an edge before the box pauses sharing
-/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.proxy.pauseSharingAfter`; 0 is
+/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.edgeGateway.pauseSharingAfter`; 0 is
 /// never).
 fn sharing_pause_after() -> u64 {
     std::env::var("LOSOS_SHARING_PAUSE_AFTER_SECS")
@@ -1216,7 +1216,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             ensure_proxy_token();
             let pause_after = sharing_pause_after();
             let mut clock = crate::edge::OutageClock::default();
-            // Sharing as kindashared counts only the local gateways.
+            // Sharing as kindashared counts only the local edge gateways.
             let mut local_clock = crate::edge::OutageClock::default();
             loop {
                 let status = backend.scan_edge();
@@ -1243,10 +1243,10 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                 }) {
                     Ok(crate::edge::SharingStep::Pause) => tracing::warn!(
                         pause_after,
-                        "no local gateway answered for {pause_after} s: sharing with this network is paused until one does"
+                        "no local edge gateway answered for {pause_after} s: sharing with this network is paused until one does"
                     ),
                     Ok(crate::edge::SharingStep::Resume) => {
-                        tracing::info!("a local gateway answers again: sharing with this network is back on");
+                        tracing::info!("a local edge gateway answers again: sharing with this network is back on");
                     }
                     Ok(_) => {}
                     Err(e) => {
@@ -1439,15 +1439,15 @@ fn first_line(stderr: &[u8]) -> String {
         .to_string()
 }
 
-/// One request to LosOS Git's API as its administrator, by `curl`.
+/// One request to LosOS Repos's API as its administrator, by `curl`.
 ///
 /// The token goes into a 0600 file as a ready-made `Authorization` header
 /// and curl reads it with `--header @file`, never in an argument vector; the
 /// body goes to curl on stdin. Loopback and plain HTTP: the request never
-/// leaves the box (`modules/git.nix` binds LosOS Git to 127.0.0.1).
+/// leaves the box (`modules/repos.nix` binds LosOS Repos to 127.0.0.1).
 ///
 /// A curl that could not connect is [`crate::config_repo::NotUp`], the
-/// normal state of a box whose LosOS Git is still starting. A reply, any
+/// normal state of a box whose LosOS Repos is still starting. A reply, any
 /// reply, is handed back with its status for [`crate::config_repo::classify`].
 fn curl_git(
     paths: &Paths,
@@ -1463,7 +1463,7 @@ fn curl_git(
         header.push_str(&format!("X-Losos-As: {person}\n"));
     }
     atomic_write_secret(&paths.git_header_file(), header.as_bytes())
-        .context("writing the LosOS Git header file")?;
+        .context("writing the LosOS Repos header file")?;
     let (method, path) = op.route();
     let body = op.body();
 
@@ -1494,17 +1494,17 @@ fn curl_git(
     if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
         stdin
             .write_all(body.as_bytes())
-            .context("sending the LosOS Git request to curl")?;
+            .context("sending the LosOS Repos request to curl")?;
     }
     let out = child.wait_with_output().context("waiting for curl")?;
     if !out.status.success() {
         return Err(NotUp(format!(
-            "LosOS Git is not answering yet ({})",
+            "LosOS Repos is not answering yet ({})",
             first_line(&out.stderr)
         ))
         .into());
     }
-    let text = String::from_utf8(out.stdout).context("LosOS Git returned non-UTF-8")?;
+    let text = String::from_utf8(out.stdout).context("LosOS Repos returned non-UTF-8")?;
     let (body, code) = text
         .rsplit_once('\n')
         .context("curl returned no status line")?;
@@ -1515,18 +1515,18 @@ fn curl_git(
     Ok((status, body.to_string()))
 }
 
-/// LosOS Git's admin token, or [`crate::config_repo::NotUp`] when
-/// `losos-git` has not written it yet.
+/// LosOS Repos's admin token, or [`crate::config_repo::NotUp`] when
+/// `losos-repos` has not written it yet.
 fn read_bot_token(repo: &crate::config_repo::RepoConfig) -> anyhow::Result<String> {
     match std::fs::read_to_string(&repo.token_file) {
         Ok(t) if !t.trim().is_empty() => Ok(t.trim().to_string()),
         Ok(_) => Err(crate::config_repo::NotUp(
-            "LosOS Git has not finished its first start yet (the access token is empty)"
+            "LosOS Repos has not finished its first start yet (the access token is empty)"
                 .to_string(),
         )
         .into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(crate::config_repo::NotUp(
-            "LosOS Git has not finished its first start yet (no access token at its path)"
+            "LosOS Repos has not finished its first start yet (no access token at its path)"
                 .to_string(),
         )
         .into()),
@@ -1542,7 +1542,7 @@ fn read_bot_token(repo: &crate::config_repo::RepoConfig) -> anyhow::Result<Strin
 /// call about a `.gitconfig` it cannot read. `GIT_TERMINAL_PROMPT=0` is what
 /// keeps a push with no credentials from hanging on a prompt nobody will
 /// answer. `with_auth` adds a credential store written from the bot token,
-/// for the two commands that talk to LosOS Git.
+/// for the two commands that talk to LosOS Repos.
 fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::process::Output> {
     let mut cmd = std::process::Command::new("git");
     cmd.arg("-C")
@@ -1569,8 +1569,8 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
 }
 
 /// The `-c credential.helper=…` pair that lets git fetch from and push to
-/// LosOS Git with the bot token, writing the store it names. Nothing when
-/// the configuration repository is not on LosOS Git.
+/// LosOS Repos with the bot token, writing the store it names. Nothing when
+/// the configuration repository is not on LosOS Repos.
 fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
     let Some(repo) = crate::config_repo::RepoConfig::from_env().filter(|r| r.via_server()) else {
         return Ok(Vec::new());
@@ -1591,7 +1591,7 @@ fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
     );
     let store = paths.git_credentials_file();
     atomic_write_secret(&store, line.as_bytes())
-        .context("writing the LosOS Git credential store")?;
+        .context("writing the LosOS Repos credential store")?;
     Ok(vec![
         "-c".to_string(),
         format!("credential.helper=store --file={}", store.display()),
@@ -2129,7 +2129,7 @@ impl IoLosos {
         self.edge_watch.subscribe()
     }
 
-    /// Look for an edge proxy now and remember the answer. What the scanner
+    /// Look for an edge gateway now and remember the answer. What the scanner
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
     pub fn scan_edge(&self) -> crate::edge::EdgeStatus {
@@ -2716,7 +2716,7 @@ impl Losos for IoLosos {
         )?;
         if !out.status.success() {
             return Err(crate::config_repo::NotUp(format!(
-                "LosOS Git could not be reached ({})",
+                "LosOS Repos could not be reached ({})",
                 first_line(&out.stderr)
             ))
             .into());
@@ -3186,7 +3186,7 @@ impl Losos for IoLosos {
         let out = git(&self.paths, true, &["ls-remote", "--heads", url, &refspec])?;
         if !out.status.success() {
             return Err(crate::config_repo::NotUp(format!(
-                "LosOS Git could not be reached ({})",
+                "LosOS Repos could not be reached ({})",
                 first_line(&out.stderr)
             ))
             .into());
@@ -3295,7 +3295,7 @@ impl Losos for IoLosos {
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
         // Shallow and into a ref of its own: the box needs the newest tree,
         // never the project's history, and FETCH_HEAD is shared with the
-        // LosOS Git sync.
+        // LosOS Repos sync.
         let refspec = format!("+refs/heads/{}:{FETCHED_REF}", up.branch);
         let out = git(
             &self.paths,
@@ -3461,7 +3461,7 @@ impl Losos for IoLosos {
     fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>> {
         // Shallow and into a ref of its own, like the published tree: the
         // box carries what plan_mesh compares, never the mirror's history,
-        // and fetching here leaves the LosOS Git sync's refs alone.
+        // and fetching here leaves the LosOS Repos sync's refs alone.
         let refspec = format!("+refs/heads/{branch}:{MIRROR_FETCHED_REF}");
         let out = git(
             &self.paths,

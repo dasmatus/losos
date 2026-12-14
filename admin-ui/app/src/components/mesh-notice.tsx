@@ -13,7 +13,7 @@ import { Share, X } from "@keyline-icons/react";
 /* The banner over every page while this box is not on a mesh.
  *
  * Some of what LosOS does runs only on a box that shares its storage AND has
- * joined a mesh, or that shares with its local gateways (the same rule the
+ * joined a mesh, or that shares with its local edge gateways (the same rule the
  * About pane and the Overview's storage strip read, and
  * `lososInternal.sideLive` on the Nix side). Those features
  * do not appear at all on any other box, so the banner names none of them:
@@ -31,7 +31,7 @@ const DISMISSED_KEY = "losos-mesh-notice";
 export type MeshReading = "unknown" | "joined" | "local" | "notJoined" | "notSharing";
 
 /** Where the box stands, from its saved settings. A box that shares with
- *  its local gateways runs the same features as `kindashared`
+ *  its local edge gateways runs the same features as `kindashared`
  *  (`lososInternal.sideUser`), so it is not missing any and sees no banner. */
 export function meshReading(
   settings: Pick<SettingsResponse, "sharingMyStorage" | "sharingLocally" | "clusterEnable"> | null,

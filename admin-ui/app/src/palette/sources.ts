@@ -7,13 +7,13 @@ import { authedGet, isRecord, nonEmptyString, notPresent } from "@/screens/setti
 export { issueHref, searchIssues, type TrackerIssue } from "@/lib/issues";
 
 /* What the palette asks the box for while the owner types: files in LosOS
- * cloud, workbooks in LosOS Sheets, repositories and issues in LosOS Git,
+ * cloud, workbooks in LosOS Sheets, repositories and issues in LosOS Repos,
  * text inside the files of both, and apps to install.
  *
  * All but one go through lososd. The page is served under
  * `connect-src 'self'`, and the two apps' own APIs want credentials this
  * page does not hold, so the box looks things up and the palette lists
- * what it found. Issues are the exception (lib/issues.ts): LosOS Git's
+ * what it found. Issues are the exception (lib/issues.ts): LosOS Repos's
  * tracker is asked directly, as the person signed in through LosOS Login,
  * since it alone knows which projects they may read. A route the box does not serve (404) hides its group for
  * the rest of the visit rather than painting an error under every key. */
@@ -56,7 +56,7 @@ export interface GitText {
  *   signIn  file search needs the app password lososd keeps from the
  *           owner's last password sign-in, and there has not been one yet
  *   notUp   the app is not running (yet)
- *   noGit   this box runs no LosOS Git
+ *   noGit   this box runs no LosOS Repos
  *   off     the owner turned the search inside files off */
 export type Blocked = "signIn" | "notUp" | "noGit" | "off";
 
@@ -94,9 +94,9 @@ export async function searchFiles(query: string, signal: AbortSignal): Promise<A
   return { items };
 }
 
-/** GET /api/git/repos?q= : `{available, reason, repos: [...]}`. */
+/** GET /api/repos/repos?q= : `{available, reason, repos: [...]}`. */
 export async function searchRepos(query: string, signal: AbortSignal): Promise<Answer<GitRepo>> {
-  const url = query.length > 0 ? `/api/git/repos?q=${encodeURIComponent(query)}` : "/api/git/repos";
+  const url = query.length > 0 ? `/api/repos/repos?q=${encodeURIComponent(query)}` : "/api/repos/repos";
   const body = await authedGet(url, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
@@ -105,7 +105,7 @@ export async function searchRepos(query: string, signal: AbortSignal): Promise<A
     if (!isRecord(entry)) continue;
     const owner = nonEmptyString(entry["owner"]);
     const name = nonEmptyString(entry["name"]);
-    // Both go into a path: keep the characters LosOS Git allows in names.
+    // Both go into a path: keep the characters LosOS Repos allows in names.
     if (owner === null || name === null || !/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(name)) continue;
     items.push({ owner, name, private: entry["private"] === true, description: nonEmptyString(entry["description"]) });
   }
@@ -132,9 +132,9 @@ export async function searchCloudText(query: string, signal: AbortSignal): Promi
   return { items, partial: body["partial"] === true };
 }
 
-/** GET /api/git/text?q= : `{available, reason, hits: [...]}`. */
+/** GET /api/repos/text?q= : `{available, reason, hits: [...]}`. */
 export async function searchGitText(query: string, signal: AbortSignal): Promise<Answer<GitText>> {
-  const body = await authedGet(`/api/git/text?q=${encodeURIComponent(query)}`, { signal });
+  const body = await authedGet(`/api/repos/text?q=${encodeURIComponent(query)}`, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
   const items: GitText[] = [];
@@ -170,7 +170,7 @@ export function fileHref(file: CloudFile): string {
 }
 
 export function repoHref(repo: GitRepo): string {
-  return `/git/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
+  return `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
 }
 
 /** Each segment of a path, escaped on its own. */
@@ -185,7 +185,7 @@ export function cloudTextHref(hit: CloudText): string {
   return cut < 0 ? "/cloud/files" : `/cloud/files/${segments(hit.path.slice(0, cut))}`;
 }
 
-/** The line in LosOS Git's file view. */
+/** The line in LosOS Repos's file view. */
 export function gitTextHref(hit: GitText): string {
   return `${repoHref({ owner: hit.owner, name: hit.repo, private: false, description: null })}/src/branch/${segments(hit.branch)}/${segments(hit.path)}#L${hit.line}`;
 }
