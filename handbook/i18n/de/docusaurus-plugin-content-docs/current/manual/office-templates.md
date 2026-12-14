@@ -19,8 +19,8 @@ erreichen nichts außerhalb.
 
 | Vorlage | Land | Gestaltung |
 |---|---|---|
-| Business letter, DIN 5008 Form B | Deutschland | A4; Briefkopf 45 mm; Anschriftfeld 85 × 45 mm, 20 mm von links und 45 mm von oben, mit 17,7 mm Zusatz- und Vermerkzone; Informationsblock ab 125 mm; Ränder 25 mm links und 20 mm rechts; Falzmarken bei 105 und 210 mm, Lochmarke bei 148,5 mm; Betreff fett ohne das Wort „Betreff“; Datum 2026-12-14. |
-| Business letter, DIN 5008 Form A | Deutschland | Wie Form B mit 27 mm Briefkopf: alles darunter 18 mm höher, Falzmarken bei 87 und 192 mm. |
+| Letter, DIN 5008 Form B | Deutschland | A4; Briefkopf 45 mm; Anschriftfeld 85 × 45 mm, 20 mm von links und 45 mm von oben, mit 17,7 mm Zusatz- und Vermerkzone; Informationsblock ab 125 mm; Ränder 25 mm links und 20 mm rechts; Falzmarken bei 105 und 210 mm, Lochmarke bei 148,5 mm; Betreff fett ohne das Wort „Betreff“; Datum 2026-12-14. |
+| Letter, DIN 5008 Form A | Deutschland | Wie Form B mit 27 mm Briefkopf: alles darunter 18 mm höher, Falzmarken bei 87 und 192 mm. |
 | Letter, ÖNORM A 1080 | Österreich | Briefkopf 25 mm; linker Rand 24 mm; Ort und Datum rechtsbündig mit ausgeschriebenem Monat; Betreff ohne Bezeichnung zwei Zeilen darunter; Absatzabstand etwa die halbe Schriftgröße; Seitenzahlen als „- 2 -“. |
 | Úradný list, STN 01 6910 | Slowakei | Ränder 25 mm links, mindestens 15 mm rechts, mindestens 25 mm oben; aufrechte Schrift 12 pt, einfacher Zeilenabstand, Blocksatz; Bezugszeichenzeile mit Tabstopps bei 5, 9 und 13,5 cm; Datum 14. 12. 2026; Betreff fett; Unterschrift in der rechten Hälfte; Anlagen und Verteiler darunter. |
 | Žiadosť občana, STN 01 6910 | Slowakei | Brief einer Person an ein Amt: Absender oben, Anschrift des Amts, Ort und Datum, Betreff, Unterschrift. |

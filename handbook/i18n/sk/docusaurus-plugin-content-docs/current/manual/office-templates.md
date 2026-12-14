@@ -18,8 +18,8 @@ zoznam ani inštalácia nesiahajú nikam mimo neho.
 
 | Šablóna | Krajina | Úprava |
 |---|---|---|
-| Business letter, DIN 5008 Form B | Nemecko | A4; hlavička 45 mm; adresové pole 85 × 45 mm, 20 mm zľava a 45 mm zhora, s poznámkovou zónou 17,7 mm; informačný blok od 125 mm; okraje 25 mm vľavo a 20 mm vpravo; značky na skladanie na 105 a 210 mm, značka na dierovanie na 148,5 mm; vec tučne bez slova „Betreff“; dátum 2026-12-14. |
-| Business letter, DIN 5008 Form A | Nemecko | Ako forma B s hlavičkou 27 mm: všetko pod ňou o 18 mm vyššie, značky na skladanie na 87 a 192 mm. |
+| Letter, DIN 5008 Form B | Nemecko | A4; hlavička 45 mm; adresové pole 85 × 45 mm, 20 mm zľava a 45 mm zhora, s poznámkovou zónou 17,7 mm; informačný blok od 125 mm; okraje 25 mm vľavo a 20 mm vpravo; značky na skladanie na 105 a 210 mm, značka na dierovanie na 148,5 mm; vec tučne bez slova „Betreff“; dátum 2026-12-14. |
+| Letter, DIN 5008 Form A | Nemecko | Ako forma B s hlavičkou 27 mm: všetko pod ňou o 18 mm vyššie, značky na skladanie na 87 a 192 mm. |
 | Letter, ÖNORM A 1080 | Rakúsko | Hlavička 25 mm; ľavý okraj 24 mm; miesto a dátum vpravo, mesiac slovom; vec bez označenia o dva riadky nižšie; medzera medzi odsekmi asi polovica veľkosti písma; čísla strán v tvare „- 2 -“. |
 | Úradný list, STN 01 6910 | Slovensko | Okraje 25 mm vľavo, aspoň 15 mm vpravo, aspoň 25 mm hore; stojaté písmo 12 bodov, jednoduché riadkovanie, do bloku; odvolávacie údaje s tabulátormi na 5, 9 a 13,5 cm; dátum 14. 12. 2026; vec tučne; podpis v pravej polovici; prílohy a rozdeľovník pod ním. |
 | Žiadosť občana, STN 01 6910 | Slovensko | List osoby úradu: odosielateľ hore, adresa úradu, miesto a dátum, vec, podpis. |

@@ -175,7 +175,7 @@ mod tests {
             [
                 "mkcol notshared /Templates",
                 "mkcol notshared /Templates/Germany",
-                "put notshared /Templates/Germany/Business letter, DIN 5008 Form B.tmplt",
+                "put notshared /Templates/Germany/Letter, DIN 5008 Form B.tmplt",
             ]
         );
         assert_eq!(answer["kind"], "template");

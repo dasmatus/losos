@@ -18,8 +18,8 @@ impl Template {
     pub(super) fn row(self) -> Row {
         use Family::{Academic, Letters};
         match self {
-            Template::Din5008FormB => ("din-5008-form-b", "Business letter, DIN 5008 Form B", "German business letter with the address window 45 mm down, fold and hole marks.", "Germany", Letters, include_str!("din-5008-form-b.tmplt")),
-            Template::Din5008FormA => ("din-5008-form-a", "Business letter, DIN 5008 Form A", "German business letter with the short 27 mm letterhead and the raised address window.", "Germany", Letters, include_str!("din-5008-form-a.tmplt")),
+            Template::Din5008FormB => ("din-5008-form-b", "Letter, DIN 5008 Form B", "German business letter with the address window 45 mm down, fold and hole marks.", "Germany", Letters, include_str!("din-5008-form-b.tmplt")),
+            Template::Din5008FormA => ("din-5008-form-a", "Letter, DIN 5008 Form A", "German business letter with the short 27 mm letterhead and the raised address window.", "Germany", Letters, include_str!("din-5008-form-a.tmplt")),
             Template::OenormA1080 => ("oenorm-a-1080", "Letter, ÖNORM A 1080", "Austrian business letter: place and date on the right, subject without a label.", "Austria", Letters, include_str!("oenorm-a-1080.tmplt")),
             Template::Stn016910Letter => ("stn-01-6910-letter", "Úradný list, STN 01 6910", "Slovak official or business letter with the reference line at 5, 9 and 13.5 cm.", "Slovakia", Letters, include_str!("stn-01-6910-letter.tmplt")),
             Template::Stn016910Application => ("stn-01-6910-application", "Žiadosť občana, STN 01 6910", "Slovak letter from a person to an office: sender at the top, subject, signature.", "Slovakia", Letters, include_str!("stn-01-6910-application.tmplt")),

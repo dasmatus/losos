@@ -18,8 +18,8 @@ come with the box; listing and installing them reaches nothing outside it.
 
 | Template | Country | Layout |
 |---|---|---|
-| Business letter, DIN 5008 Form B | Germany | A4; letterhead 45 mm; address field 85 × 45 mm, 20 mm from the left and 45 mm from the top, with a 17.7 mm notation zone; information block from 125 mm; margins 25 mm left and 20 mm right; fold marks at 105 and 210 mm, hole mark at 148.5 mm; subject in bold without the word "Betreff"; date as 2026-12-14. |
-| Business letter, DIN 5008 Form A | Germany | As Form B with the 27 mm letterhead: everything below it 18 mm higher, fold marks at 87 and 192 mm. |
+| Letter, DIN 5008 Form B | Germany | A4; letterhead 45 mm; address field 85 × 45 mm, 20 mm from the left and 45 mm from the top, with a 17.7 mm notation zone; information block from 125 mm; margins 25 mm left and 20 mm right; fold marks at 105 and 210 mm, hole mark at 148.5 mm; subject in bold without the word "Betreff"; date as 2026-12-14. |
+| Letter, DIN 5008 Form A | Germany | As Form B with the 27 mm letterhead: everything below it 18 mm higher, fold marks at 87 and 192 mm. |
 | Letter, ÖNORM A 1080 | Austria | Letterhead 25 mm; left margin 24 mm; place and date right-aligned with the month written out; subject without a label two lines below; paragraph spacing about half the font size; page numbers as "- 2 -". |
 | Úradný list, STN 01 6910 | Slovakia | Margins 25 mm left, at least 15 mm right, at least 25 mm top; 12 pt upright type, single spacing, justified; reference line with tab stops at 5, 9 and 13.5 cm; date as 14. 12. 2026; subject in bold; signature in the right half; attachments and copies below. |
 | Žiadosť občana, STN 01 6910 | Slovakia | A letter from a person to an office: the sender at the top, the office's address, place and date, subject, signature. |

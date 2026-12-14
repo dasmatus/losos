@@ -21,7 +21,7 @@ let
     { waitFor.selector = "[data-testid=paper-page]"; }
     { sleep = 1500; }
   ];
-  din = "Business letter, DIN 5008 Form B.tmplt";
+  din = "Letter, DIN 5008 Form B.tmplt";
   thesis = "Záverečná práca, STN ISO 7144.tmplt";
 
   plan =

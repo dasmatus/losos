@@ -36,7 +36,7 @@ function json(route: Route, body: unknown) {
 /** Opens the template as file 77 of a one-person LosOS Cloud, from `room`. */
 async function open(room: ReturnType<typeof yroom>): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', colorScheme: 'light' });
-  const name = 'Business letter, DIN 5008 Form B.tmplt';
+  const name = 'Letter, DIN 5008 Form B.tmplt';
   const file = { id: 77, path: name, name, dir: false, size: 1, mtime: 1, etag: 'x', mime: 'text/vnd.losos.tmplt', favorite: false };
   await context.route('**/cloud/api/**', async (route) => {
     const p = new URL(route.request().url()).pathname.slice('/cloud/api'.length);
