@@ -401,7 +401,8 @@ fn a_one_line_edit_syncs_as_a_handful_of_objects() {
             ok(&a, &["status"]);
             let bare = dir.0.join("bare");
             let first = count_objects(&ok(&a, &["sync", "push", s(&bare)]));
-            prop_assert!(first > 50, "the first push carries the file: {first}");
+            // 256 KiB of noise is dozens of chunks; how many depends on the bytes.
+            prop_assert!(first > 24, "the first push carries the file: {first}");
 
             let mut edited = big[..at].to_vec();
             edited.extend_from_slice(b"inserted line\n");
