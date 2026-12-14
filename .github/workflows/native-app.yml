@@ -180,6 +180,13 @@ jobs:
         if: matrix.platform == 'android'
         with:
           packages: platform-tools
+      # Gradle's own cache: the plugin and dependency downloads hit Maven
+      # Central once per lockfile, not on every run, which kept failing the
+      # build with 429 Too Many Requests.
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.platform == 'android'
+        with:
+          cache-provider: basic
       - name: Android NDK
         if: matrix.platform == 'android'
         run: |
@@ -197,7 +204,14 @@ jobs:
       - name: build the debug APK
         if: matrix.platform == 'android'
         working-directory: admin-ui/app
-        run: bunx @tauri-apps/cli@2.13.0 android build --debug --apk --target aarch64
+        # Three tries: Maven Central answers 429 now and then.
+        run: |
+          for attempt in 1 2 3; do
+            bunx @tauri-apps/cli@2.13.0 android build --debug --apk --target aarch64 && exit 0
+            echo "::warning::the APK build failed (attempt $attempt/3)"
+            sleep $((attempt * 30))
+          done
+          exit 1
       - uses: actions/upload-artifact@v7
         if: matrix.platform == 'android'
         with:
