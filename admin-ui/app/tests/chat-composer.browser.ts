@@ -1,8 +1,5 @@
 /* Browser checks: chat composer Markdown input and rendered messages. */
 
-import { mkdtempSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { extname, join, sep } from "node:path";
 import type { Page } from "playwright";
 import tailwind from "bun-plugin-tailwind";
 import { losos } from "../bundler";
@@ -18,8 +15,8 @@ declare global {
 }
 
 const here = import.meta.dir;
-const appRoot = join(here, "..");
-const harnessHtml = join(here, "fixtures/chat-composer/index.html");
+const appRoot = `${here}/..`;
+const harnessHtml = `${here}/fixtures/chat-composer/index.html`;
 const shots = Bun.env.CHAT_SHOTS;
 const MESSAGE = "Message";
 
@@ -55,7 +52,8 @@ const J_MESSAGES = [
 
 const PICTURES = { blur: "everyone", trusted: [], nudityCheck: false, detailsCheck: true, age: null, child: false, mayShowAll: false };
 
-const outdir = mkdtempSync(join(tmpdir(), "chat-composer-"));
+// Bun.build makes the folder; Playwright makes the screenshots' one.
+const outdir = `${Bun.env.TMPDIR ?? "/tmp"}/chat-composer-${crypto.randomUUID()}`;
 const built = await Bun.build({
   entrypoints: [harnessHtml],
   outdir,
@@ -81,8 +79,15 @@ function inside(root: string, rel: string): string | null {
   } catch {
     return null;
   }
-  const path = join(root, decoded.replace(/^\/+/, ""));
-  return path === root || path.startsWith(root + sep) ? path : null;
+  const path = `${root}/${decoded.replace(/^\/+/, "")}`;
+  return decoded.split("/").includes("..") ? null : path;
+}
+
+/** The file name's extension with its dot, or "" when it has none. */
+function extension(path: string): string {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot) : "";
 }
 
 const server = Bun.serve({
@@ -98,7 +103,7 @@ const server = Bun.serve({
     if (path === null) return csp("not found", 404);
     const file = Bun.file(path);
     if (!(await file.exists())) return csp("not found", 404);
-    return csp(file, 200, TYPES[extname(path)] ?? "application/octet-stream");
+    return csp(file, 200, TYPES[extension(path)] ?? "application/octet-stream");
   },
 });
 const origin = `http://127.0.0.1:${server.port}`;
@@ -176,8 +181,7 @@ async function caretAfterChip(page: Page): Promise<void> {
 
 async function shoot(page: Page, name: string): Promise<void> {
   if (shots === undefined || shots === "") return;
-  mkdirSync(shots, { recursive: true });
-  await page.screenshot({ path: join(shots, name) });
+  await page.screenshot({ path: `${shots}/${name}` });
 }
 
 try {
@@ -438,7 +442,6 @@ try {
   }
 
   if (shots !== undefined && shots !== "") {
-    mkdirSync(shots, { recursive: true });
     await takeScreenshots("light", "");
     await takeScreenshots("dark", "-dark");
   }
