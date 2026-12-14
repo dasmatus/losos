@@ -1,0 +1,42 @@
+use super::*;
+
+// ── Deliveries ────────────────────────────────────────────────────────────
+
+/// One pass over the deliveries whose time has come: each is signed with
+/// its author's key and posted, or tried again later.
+pub fn deliver(f: &Forum) -> store::Result<usize> {
+    let Some(origin) = f.federating() else {
+        return Ok(0);
+    };
+    let due = f.store.due(20)?;
+    let n = due.len();
+    for d in due {
+        let (_, private) = match f.store.keys(&d.author, ap::make_keys) {
+            Ok(k) => k,
+            Err(_) => {
+                f.store.delivered(d.id)?;
+                continue;
+            }
+        };
+        let actor = Actor {
+            origin: &origin,
+            name: &d.author,
+        };
+        let sent = ap::sign_post(
+            &private,
+            &actor.key_id(),
+            &d.inbox,
+            d.body.as_bytes(),
+            store::now(),
+        )
+        .and_then(|headers| f.net.post(&d.inbox, &headers, d.body.as_bytes()));
+        match sent {
+            Ok(()) => f.store.delivered(d.id)?,
+            Err(e) => {
+                tracing::info!(inbox = %d.inbox, error = %e, "delivery failed, trying again later");
+                f.store.retry(d.id, d.attempts)?;
+            }
+        }
+    }
+    Ok(n)
+}

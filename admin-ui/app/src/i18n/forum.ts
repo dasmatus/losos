@@ -1,7 +1,7 @@
 import { defineMessages } from "./define";
 
 /* LosOS Forum (/forum/) and the blogs (/blog/), drawn on the box by the
- * losos-forum service (backend/src/forum/, backend/plugins/page/src/forum.rs)
+ * losos-forum service (backend/src/forum/, backend/plugins/page/src/forum/)
  * in the admin UI's markup. The pages read this catalogue through the copy
  * the build writes for the pages without JavaScript. "Forum" and "Blog"
  * are product names and stay the same in every language. */
