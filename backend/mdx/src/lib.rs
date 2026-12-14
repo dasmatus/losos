@@ -21,6 +21,7 @@
 
 mod components;
 mod date;
+mod figures;
 mod math;
 pub mod notes;
 pub mod page;

@@ -119,6 +119,8 @@ function leaf(node: PMNode, lineStart: boolean, ctx: InlineContext): string {
       ])} />`;
     case "page_number":
       return "<PageNumber />";
+    case "ref":
+      return `<Ref${props([["to", a["to"]]])} />`;
     case "footnote_ref":
       return `[^${a["label"] ?? "1"}]`;
     case "embed":
@@ -131,6 +133,25 @@ function leaf(node: PMNode, lineStart: boolean, ctx: InlineContext): string {
     default:
       return node.textContent;
   }
+}
+
+/** A link whose text is its own address, written bare the way GFM finds
+ * it again (`https://…`, `www.…`, `name@host`), or null when the text
+ * around it would join it or it is not one. */
+function bareAutolink(run: readonly PMNode[], mark: Mark, before: string, after: PMNode | undefined): string | null {
+  if (mark.type.name !== "link" || mark.attrs["title"]) return null;
+  if (run.some((n) => !n.isText || n.marks.length !== 1)) return null;
+  const text = run.map((n) => n.text ?? "").join("");
+  const href = String(mark.attrs["href"]);
+  const plain = /^[^\s<>{}[\]`*_~\\|"']+$/.test(text) && !/[.,:;!?)]$/.test(text);
+  const same =
+    (/^https?:\/\//.test(text) && href === text) ||
+    (text.startsWith("www.") && href === `http://${text}`) ||
+    (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(text) && href === `mailto:${text}`);
+  const opens = before === "" || /[\s*_~(]$/.test(before);
+  const next = after?.isText ? (after.text ?? "") : after === undefined ? "" : "x";
+  const closes = next === "" || /^[\s.,:;!?]/.test(next);
+  return plain && same && opens && closes ? text : null;
 }
 
 /** Inline content, its marks nested outermost first: consecutive nodes
@@ -149,6 +170,12 @@ function inline(nodes: readonly PMNode[], open: readonly Mark[], lineStart: bool
     }
     let j = i;
     while (j < nodes.length && mark.isInSet(nodes[j]!.marks)) j++;
+    const bare = bareAutolink(nodes.slice(i, j), mark, out, nodes[j]);
+    if (bare !== null) {
+      out += bare;
+      i = j;
+      continue;
+    }
     out += wrap(mark, inline(nodes.slice(i, j), [...open, mark], start && mark.type.name !== "link", ctx), ctx);
     i = j;
   }
@@ -187,7 +214,7 @@ function fence(text: string, info: string): string {
 /** Whether a table can be a pipe table: one header row on top, no merged
  * cells, no caption. */
 function plainTable(table: PMNode): boolean {
-  if (table.attrs["caption"]) return false;
+  if (table.attrs["caption"] || table.attrs["id"]) return false;
   let ok = true;
   table.forEach((row, _, r) => {
     row.forEach((cell) => {
@@ -232,7 +259,7 @@ function componentTable(table: PMNode): string {
     });
     rows.push(`<Row${props([["header", header && row.childCount > 0]])}>${cells}</Row>`);
   });
-  return element("Table", props([["caption", table.attrs["caption"] as string]]), rows.join("\n"));
+  return element("Table", props([["caption", table.attrs["caption"] as string], ["id", table.attrs["id"] as string]]), rows.join("\n"));
 }
 
 /** One block as MDX, with no blank line after it. */
@@ -303,13 +330,17 @@ export function block(node: PMNode): string {
     case "page_footer":
       return `<Footer>${inlineOf(node).replace(/\n/g, " ")}</Footer>`;
     case "figure":
-      return `<Figure${props([["src", s("src")], ["alt", s("alt")], ["caption", s("caption")]])} />`;
+      return `<Figure${props([["src", s("src")], ["alt", s("alt")], ["caption", s("caption")], ["id", s("id")]])} />`;
+    case "figure_box":
+      return element("Figure", props([["caption", s("caption")], ["id", s("id")], ["kind", s("kind")]]), children(node));
     case "chart":
-      return `<Chart${props([["src", s("src")], ["range", s("range")], ["type", s("type")], ["title", s("title")]])} />`;
+      return `<Chart${props([["src", s("src")], ["range", s("range")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
     case "page_break":
       return "<PageBreak />";
     case "toc":
       return `<TableOfContents${props([["title", s("title")]])} />`;
+    case "lof":
+      return `<ListOfFigures${props([["kind", s("kind") === "figure" ? null : s("kind")], ["title", s("title")]])} />`;
     case "raw":
       return (s("source") ?? "").replace(/\s+$/, "");
     default:

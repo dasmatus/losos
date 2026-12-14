@@ -37,7 +37,8 @@ tieto, rovnaké ako dokumenty v LosOS Office:
 | `<Details summary="…">` | Časť, ktorá sa otvorí kliknutím |
 | `<Tabs>` s `<Tab label="…">` | Časti čítané jedna za druhou, každá pod svojím názvom |
 | `<Columns>` s `<Column>` | Časti vedľa seba, na telefóne pod sebou |
-| `<Figure src="…" caption="…">` | Obrázok s popisom |
+| `<Figure src="…" caption="…">` | Obrázok s číslovaným popisom; bez `src` popis okolo tabuľky alebo kódu |
+| `<Ref to="…" />`, `<ListOfFigures />` | Číslo obrázka ako odkaz a ich zoznam |
 | `<TableOfContents />` | Nadpisy poznámky ako odkazy |
 | `<Table>`, `<Row>`, `<Cell>` | Tabuľka so zlúčenými bunkami a popisom |
 | `<Mention login="…" />`, `<Date value="2026-08-14" />` | Človek a dátum |
