@@ -57,7 +57,7 @@ pub fn index(m: &Messages, c: &Context<'_>, categories: &[CategoryView]) -> Html
         );
     }
     let mut out = ui::pane_header(&t(m, "forum.title"), &t(m, "forum.summary"));
-    out.push(tabs(m, &format!("{FORUM}/")));
+    out.push(tabs(m, c, &format!("{FORUM}/")));
     out.push(notices(m, c));
     out.push(rows);
     if c.viewer.admin && c.closed.is_none() {

@@ -136,7 +136,12 @@ pub(super) fn can_write(c: &Context<'_>) -> bool {
     c.viewer.signed_in() && c.closed.is_none()
 }
 
-pub(super) fn tabs(m: &Messages, here: &str) -> Html {
+/// The Forum's own places for a visitor; a person of the box has them in
+/// the sidebar's Forum fold instead.
+pub(super) fn tabs(m: &Messages, c: &Context<'_>, here: &str) -> Html {
+    if c.viewer.signed_in() {
+        return Html::new();
+    }
     let tab = |href: &str, key: &str| {
         el("a")
             .attr("href", href)

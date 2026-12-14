@@ -72,8 +72,8 @@ import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, De
  *   Contacts                (LosOS Contacts at /contacts, wherever LosOS Cloud runs)
  *   Calendar                (LosOS Calendar at /calendar, the same)
  *   Mesh CI                 (workflows at /ci, only on the shared side)
- *   Forum                   (LosOS Forum at /forum/, wherever it runs)
- *   Blogs                   (everyone's blog at /blog/, the same service)
+ *   Forum               ▾   (LosOS Forum and the blogs, wherever it runs)
+ *     Categories, Latest, Blogs
  *   Settings            ▾   (a fold only; /settings opens Network)
  *     Network, Hardware, Security, Features, About, Reset
  *
@@ -292,14 +292,11 @@ const TREE: readonly Entry[] = [
     label: "shell.nav.forum",
     icon: Users,
     shared: "forum",
-  },
-  {
-    kind: "link",
-    key: "blog",
-    to: "/blog/",
-    label: "shell.nav.blog",
-    icon: Pen,
-    shared: "blog",
+    children: [
+      { kind: "link", key: "forum-categories", to: "/forum/", label: "forum.tab.categories", icon: Grid2x2, shared: "forum" },
+      { kind: "link", key: "forum-latest", to: "/forum/latest", label: "forum.tab.latest", icon: Clock, shared: "forum" },
+      { kind: "link", key: "forum-blogs", to: "/blog/", label: "forum.tab.blogs", icon: Pen, shared: "blog" },
+    ],
   },
   {
     kind: "fold",
@@ -403,7 +400,12 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   }
   if (entry.key === "documents") return path === "/office";
   if (entry.key === "chat") return path === "/chat" || path.startsWith("/chat/");
-  if (entry.key === "forum" || entry.key === "blog") return path === entry.to.slice(0, -1) || path.startsWith(entry.to);
+  // The Forum fold, like Git's, is not a page of its own: its three
+  // children split the Forum's and the blogs' addresses between them.
+  if (entry.key === "forum") return false;
+  if (entry.key === "forum-latest") return path === "/forum/latest";
+  if (entry.key === "forum-categories") return (path === "/forum" || path.startsWith("/forum/")) && path !== "/forum/latest";
+  if (entry.key === "forum-blogs") return path === "/blog" || path.startsWith("/blog/");
   if (entry.key === "wiki") return path === "/wikis" || path.startsWith("/wikis/");
   if (entry.key.startsWith("cloud")) {
     return [entry.to, ...(entry.also ?? [])].some((to) => path === to || path.startsWith(`${to}/`));

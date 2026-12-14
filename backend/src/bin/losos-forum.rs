@@ -6,6 +6,7 @@
 //! Writing, and the blogs' federation, follow the box's connection: the
 //! gate in `losos-gate` reads what lososd writes under `/run/losos` on each
 //! request. A thread sends the blogs' queued deliveries.
+#![forbid(unsafe_code)]
 
 use actix_web::{web, App, HttpServer};
 use anyhow::Result;

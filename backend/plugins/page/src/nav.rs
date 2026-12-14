@@ -179,6 +179,7 @@ impl Me {
             page_accent: self.accent.clone().filter(|_| self.accent_chosen),
             picture: self.picture.clone(),
             account: self.name.is_some(),
+            subtitle: self.name.clone(),
         }
     }
 }
@@ -268,20 +269,53 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
     }
     // LosOS Forum and the blogs are drawn by their own service for every
     // browser, so their entries lead straight there, not under /basic/.
-    for (key, to, label, glyph) in [
-        ("forum", "/forum/", "shell.nav.forum", icons::USER_MULTIPLE),
-        ("blog", "/blog/", "shell.nav.blog", icons::PENCIL_EDIT_02),
-    ] {
-        if me.shares(key) {
-            out.push(NavEntry {
-                key: key.to_string(),
-                href: Some(to.to_string()),
-                label: m.t(label),
-                glyph,
-                current: path == to.trim_end_matches('/') || path.starts_with(to),
-                ..NavEntry::default()
-            });
+    // One fold, as Git's: the Forum's categories, its latest topics and
+    // everyone's blogs.
+    if me.shares("forum") {
+        let at = |to: &str| path == to.trim_end_matches('/') || path.starts_with(to);
+        let child = |key: &str, to: &str, label: &str, glyph, current| NavEntry {
+            key: key.to_string(),
+            href: Some(to.to_string()),
+            label: m.t(label),
+            glyph,
+            current,
+            ..NavEntry::default()
+        };
+        let latest = path == "/forum/latest";
+        let mut children = vec![
+            child(
+                "forum-categories",
+                "/forum/",
+                "forum.tab.categories",
+                icons::LAYOUT_GRID,
+                at("/forum/") && !latest,
+            ),
+            child(
+                "forum-latest",
+                "/forum/latest",
+                "forum.tab.latest",
+                icons::CLOCK_01,
+                latest,
+            ),
+        ];
+        if me.shares("blog") {
+            children.push(child(
+                "forum-blogs",
+                "/blog/",
+                "forum.tab.blogs",
+                icons::PENCIL_EDIT_02,
+                at("/blog/"),
+            ));
         }
+        out.push(NavEntry {
+            key: "forum".to_string(),
+            href: Some("/forum/".to_string()),
+            rail_href: Some("/forum/".to_string()),
+            label: m.t("shell.nav.forum"),
+            glyph: icons::USER_MULTIPLE,
+            children,
+            ..NavEntry::default()
+        });
     }
     let settings: Vec<NavEntry> = [
         "network",

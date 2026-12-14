@@ -95,7 +95,7 @@ pub fn latest(
 ) -> Html {
     let base = format!("{FORUM}/latest");
     let mut out = ui::pane_header(&t(m, "forum.latest"), &t(m, "forum.latestSummary"));
-    out.push(tabs(m, &base));
+    out.push(tabs(m, c, &base));
     out.push(notices(m, c));
     out.push(topic_rows(m, topics, true));
     out.push(pager(m, &base, page, more));

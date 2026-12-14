@@ -6,6 +6,7 @@
 //! ([`nav`]), Settings › Logs ([`logs`]), which lososd's log reader
 //! draws too, and LosOS Forum and the blogs ([`forum`]), which the
 //! losos-forum service draws for every browser.
+#![forbid(unsafe_code)]
 
 pub mod forum;
 pub mod html;
@@ -14,4 +15,5 @@ pub mod icons;
 pub mod logs;
 pub mod nav;
 pub mod shell;
+pub mod sidebar;
 pub mod ui;

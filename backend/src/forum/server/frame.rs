@@ -142,6 +142,13 @@ pub(super) async fn render(
     let person: Option<ShellPerson> = me.as_ref().map(|me| me.person(&c.m));
     let pins = pins.map(spa_links);
     let full_title = format!("{title} · LosOS");
+    // The box's name as the admin UI prints it: the `.local` name the
+    // browser came by, never an address.
+    let box_name = header(req, "host")
+        .split(':')
+        .next()
+        .and_then(|h| h.strip_suffix(".local"))
+        .filter(|h| !h.is_empty());
     let frame = Frame {
         m: &c.m,
         assets: &c.assets,
@@ -155,6 +162,7 @@ pub(super) async fn render(
         refresh: None,
         pins: pins.as_deref(),
         page: Some(page_name),
+        box_name,
     };
     no_store(HttpResponse::build(status))
         .content_type("text/html; charset=utf-8")

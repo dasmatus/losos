@@ -18,6 +18,7 @@
 //! Data: one SQLite file ([`store`]). The service listens on a Unix socket
 //! only nginx's group may open, which is what makes the person nginx names
 //! in `X-Losos-Forum-User` believable.
+#![forbid(unsafe_code)]
 
 pub mod activitypub;
 pub mod server;

@@ -179,6 +179,7 @@ impl Me {
             page_accent: self.accent.clone().filter(|_| self.accent_chosen),
             picture: self.picture.clone(),
             account: self.name.is_some(),
+            subtitle: self.name.clone(),
         }
     }
 }
@@ -543,6 +544,7 @@ impl Ctx {
             refresh: self.refresh,
             pins: self.pins.as_deref(),
             page: self.page,
+            box_name: None,
         }
     }
 }

@@ -4,7 +4,7 @@ use super::*;
 #[must_use]
 pub fn blogs(m: &Messages, c: &Context<'_>, people: &[(String, String, i64, String)]) -> Html {
     let mut out = ui::pane_header(&t(m, "blog.title"), &t(m, "blog.summary"));
-    out.push(tabs(m, &format!("{BLOG}/")));
+    out.push(tabs(m, c, &format!("{BLOG}/")));
     out.push(notices(m, c));
     if let Some(name) = &c.viewer.name {
         if c.closed.is_none() {
