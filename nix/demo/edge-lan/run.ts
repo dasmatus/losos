@@ -741,7 +741,7 @@ async function cmdJoin(args: string[]): Promise<void> {
 // ── publishing the boxes through the edge ──────────────────────────────────
 // The installed boxes are identical, name included, and the edge keys a box
 // by its name; so each gets its own (boxa, boxb, …) together with the edge
-// path (losos.proxy.enable), in one Apply. The edge enrols each box the first
+// path (losos.edgeGateway.tunnel.enable), in one Apply. The edge enrols each box the first
 // time it calls (lan.openEnrolment in edge-vm.nix) and Traefik routes
 // <name>.losos.cfd down its tunnel. This host stands in for any computer that
 // asks for a box by that name: the name is pointed at the edge, as a site's
@@ -780,7 +780,7 @@ async function cmdPublish(): Promise<void> {
   for (let n = 1; n <= boxes; n++) {
     const name = nameOf(n);
     log(`box ${n}: naming it ${name} and turning its edge path on (Apply, a rebuild on the box)`);
-    const body = `{ ... }:\n{\n  losos.hostName = "${name}";\n  losos.proxy.enable = true;\n}\n`;
+    const body = `{ ... }:\n{\n  losos.hostName = "${name}";\n  losos.edgeGateway.tunnel.enable = true;\n}\n`;
     const r = await boxApi(n, "POST", "/api/apply", body, "text/plain");
     if (r.status !== 200) die(`box ${n}: Apply answered ${r.status}: ${r.text}`);
   }
