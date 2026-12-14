@@ -191,6 +191,12 @@ pkgs.testers.nixosTest {
     def dav(name):
         return curl(f"-f -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(name)}'")
 
+    # A packed document is a tar.xz; its text is the member document.mdx.
+    def packed(name):
+        return laptop.succeed(
+            f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(name)}' | tar -xJO document.mdx"
+        )
+
     with subtest("the owner claims the box"):
         laptop.wait_until_succeeds(f"getent hosts {HOST}", timeout=120)
         laptop.wait_until_succeeds(
@@ -233,7 +239,7 @@ pkgs.testers.nixosTest {
             laptop.copy_from_machine("/tmp/shots/after", "shots")
 
     with subtest("the box saved the MDX the page wrote"):
-        doc = dav("Untitled document.paper")
+        doc = packed("Untitled document.paperx")
         for want in [
             "size: Letter",
             "# Garden day",
@@ -251,7 +257,7 @@ pkgs.testers.nixosTest {
         # the footnote's text comes after all of them.
         order = [doc.index(w) for w in ["\n| Bed | Crop |", "<Figure", '<Callout type="tip">', "\n[^1]:"]]
         assert order == sorted(order), doc
-        deck = dav("Untitled presentation.slides")
+        deck = packed("Untitled presentation.slidesx")
         assert deck.startswith('<Slide layout="title">\n# Untitled presentation\n'), deck
         assert deck.count("<Slide") == 3, deck
         assert "## This year" in deck, deck
