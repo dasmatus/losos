@@ -178,11 +178,14 @@ jobs:
           version_config=$(
             bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
           )
-          # Three tries: Maven Central answers 429 now and then.
+          # Three tries: Maven Central and the plugin portal answer 429 or
+          # "not found" now and then. Gradle remembers a failed lookup, so
+          # a retry first asks again with --refresh-dependencies.
           for attempt in 1 2 3; do
             bunx @tauri-apps/cli@2.13.0 android build --apk -c "$version_config" && exit 0
             echo "::warning::the APK build failed (attempt $attempt/3)"
             sleep $((attempt * 30))
+            (cd src-tauri/gen/android && ./gradlew --refresh-dependencies --no-configuration-cache help) || true
           done
           exit 1
       - name: build the unsigned iOS release

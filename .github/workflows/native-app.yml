@@ -205,12 +205,15 @@ jobs:
       - name: build the debug APK
         if: matrix.platform == 'android'
         working-directory: admin-ui/app
-        # Three tries: Maven Central answers 429 now and then.
+        # Three tries: Maven Central and the plugin portal answer 429 or
+        # "not found" now and then. Gradle remembers a failed lookup, so
+        # a retry first asks again with --refresh-dependencies.
         run: |
           for attempt in 1 2 3; do
             bunx @tauri-apps/cli@2.13.0 android build --debug --apk --target aarch64 && exit 0
             echo "::warning::the APK build failed (attempt $attempt/3)"
             sleep $((attempt * 30))
+            (cd src-tauri/gen/android && ./gradlew --refresh-dependencies --no-configuration-cache help) || true
           done
           exit 1
       - uses: actions/upload-artifact@v7
