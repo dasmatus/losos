@@ -1,8 +1,8 @@
-//! Which edge proxy to use: the path rule a LosOS box goes by, as a crate
+//! Which edge gateway to use: the path rule a LosOS box goes by, as a crate
 //! of its own so that anything else that picks an edge picks it the same
 //! way. lososd (`backend/src/edge.rs`) does the I/O around it: the LAN
 //! browse over resolved, the `/health` and `/cluster/secondary` probes, the
-//! gateway checks, and the units it drives. LosOS Desktop's network machine
+//! edge gateway checks, and the units it drives. LosOS Desktop's network machine
 //! runs the same rule to choose the edge its traffic leaves through.
 //!
 //! Everything here is pure: what an edge advertises ([`Advert`]), what a
@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 /// The tunnel port an edge binds unless its advert says otherwise
-/// (`losos.edge.tunnelBindPort`'s default). Used for a LAN edge whose
+/// (`losos.edgeGateway.tunnelBindPort`'s default). Used for a LAN edge whose
 /// advert carries no `tunnel=` record.
 pub const DEFAULT_TUNNEL_PORT: u16 = 2333;
 
@@ -27,11 +27,11 @@ pub const DEFAULT_TUNNEL_PORT: u16 = 2333;
 pub enum Source {
     /// Found by DNS-SD on the local network.
     Lan,
-    /// An opt-in `losos.proxy.registrarUrl`. Never a baked-in default host.
+    /// An opt-in `losos.edgeGateway.registrarUrl`. Never a baked-in default host.
     Configured,
 }
 
-/// One edge proxy that answered.
+/// One edge gateway that answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Edge {
     /// The advertised instance name (LAN) or the URL's host (configured).
@@ -40,19 +40,19 @@ pub struct Edge {
     pub url: String,
     pub source: Source,
     /// The edge passed every gateway check (see the `gateways` section
-    /// below): its TPM shows a published LosOS gateway image with its
+    /// below): its TPM shows a published LosOS edge gateway image with its
     /// owner's signed passport and LosOS's fee addresses. Only such an edge
     /// may process trading; any other edge still shares storage.
     #[serde(default)]
     pub official: bool,
-    /// What the gateway checks concluded, when the edge has a passport to
+    /// What the edge gateway checks concluded, when the edge has a passport to
     /// check. `None` for an edge that shows none and on a box that ships no
     /// anchors to check one against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gateway: Option<Gateway>,
     /// Where this edge's tunnel server listens, `host:port`: the advert's
     /// `tunnel=` record (or its host on the default port) for a LAN edge,
-    /// `losos.proxy.edgeTunnelEndpoint` for the configured one. `None` when
+    /// `losos.edgeGateway.tunnelEndpoint` for the configured one. `None` when
     /// the box was given no endpoint for it, in which case it can be found
     /// but not tunnelled to.
     #[serde(default)]
@@ -64,7 +64,7 @@ pub struct Edge {
     #[serde(default, rename = "onNetwork")]
     pub on_network: bool,
     /// The tier a link from this box to this edge would be ([`Tier`]):
-    /// secondary to a local gateway, tertiary to an official edge (any edge
+    /// secondary to a local edge gateway, tertiary to an official edge (any edge
     /// that does not say it is a gateway).
     #[serde(default = "Tier::secondary")]
     pub tier: Tier,
@@ -103,7 +103,7 @@ pub struct Edge {
 pub enum Tier {
     /// Edge to edge: the main cluster.
     Primary,
-    /// Box to a local gateway: a secondary cluster.
+    /// Box to a local edge gateway: a secondary cluster.
     Secondary,
     /// Box straight to an official edge.
     Tertiary,
@@ -128,7 +128,7 @@ impl Tier {
 /// (`edge/registrar/src/secondary.rs`, `Info`), the part the box reads.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Described {
-    /// It says it is a local gateway.
+    /// It says it is a local edge gateway.
     pub gateway: bool,
     pub cluster: Option<String>,
     pub member: Option<String>,
@@ -603,7 +603,7 @@ impl EdgeStatus {
         self.left_banned = chosen.left_banned;
     }
 
-    /// True when a local gateway (secondary-tier edge) is among the
+    /// True when a local edge gateway (secondary-tier edge) is among the
     /// ones that answered. Sharing locally goes only through one of those,
     /// never through an official edge.
     #[must_use]
@@ -790,7 +790,7 @@ pub fn assemble(
 }
 
 /// [`assemble`] with the configured edge's tunnel endpoint
-/// (`losos.proxy.edgeTunnelEndpoint`), which is what lets that edge be the
+/// (`losos.edgeGateway.tunnelEndpoint`), which is what lets that edge be the
 /// path when the LAN has none, and `describe`, each answering edge's word on
 /// what it is (`GET /cluster/secondary`, [`parse_described`]). An edge that
 /// says nothing is a gateway when it was found on the LAN and an official

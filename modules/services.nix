@@ -1,6 +1,6 @@
 # Application services. LosOS Cloud, the owner's files, calendars and
-# contacts, is modules/cloud.nix; LosOS Git, the box's Git server, is
-# modules/git.nix. This module keeps the nginx front door they share.
+# contacts, is modules/cloud.nix; LosOS Repos, the box's Git server, is
+# modules/repos.nix. This module keeps the nginx front door they share.
 #
 # State is persisted via impermanence's /var bind-mount (see impermanence.nix),
 # so nothing is lost across the tmpfs-root reboot.

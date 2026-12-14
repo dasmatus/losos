@@ -17,7 +17,7 @@ Na každom zariadení bežia dva časovače. Panel O zariadení ukazuje oba.
 
 ## Čo prežije \{#what-survives}
 
-Iba to, čo je na krátkom zozname: vaše súbory a dáta LosOS Git, vlastné
+Iba to, čo je na krátkom zozname: vaše súbory a dáta LosOS Repos, vlastné
 úložisko systému, nastavenia, ktoré ste zvolili, kľúče a identita
 zariadenia, členstvo v mesh. Všetko ostatné o 00:07 zmizne. Zoznam je na
 [referenčnej stránke](../reference/what-survives-a-reboot).
@@ -33,7 +33,7 @@ zariadenie to skúsi znova nasledujúcu noc.
 
 ## Odkiaľ prichádzajú nové verzie \{#where-new-versions-come-from}
 
-Zariadenie drží svoj opis vo vlastnom repozitári, v tom, ktorý LosOS Git
+Zariadenie drží svoj opis vo vlastnom repozitári, v tom, ktorý LosOS Repos
 ukazuje na paneli História. Pred zostavením o 03:00 stiahne najnovší commit
 vetvy `main` z `https://github.com/dasmatus/losos.git` a urobí z neho ďalšiu
 verziu zariadenia ako jeden commit s názvom `Update to dasmatus/losos main`
@@ -45,7 +45,7 @@ Použiť po ňom.
 
 :::note[Vlastné zmeny zastavia aktualizácie]
 Ak ste zmenili akýkoľvek iný súbor v repozitári zariadenia, napríklad
-pushnutím commitu do LosOS Git z klonu, zariadenie si vašu zmenu ponechá a
+pushnutím commitu do LosOS Repos z klonu, zariadenie si vašu zmenu ponechá a
 neaktualizuje sa. Panel História to povie. Ak chcete projekt znova
 nasledovať, vráťte tie súbory do pôvodného stavu.
 :::

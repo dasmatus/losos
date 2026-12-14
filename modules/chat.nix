@@ -39,8 +39,8 @@
 # .local one, so boxes on one network talk to each other and nothing else
 # reaches them; from anywhere for a name other servers can reach.
 #
-# LosOS Git rooms (backend/src/git_rooms.rs): lososd takes LosOS Git's
-# events on a socket in /run/losos-git-chat, a directory only LosOS Git's
+# LosOS Repos rooms (backend/src/repos_rooms.rs): lososd takes LosOS Repos's
+# events on a socket in /run/losos-repos-chat, a directory only LosOS Repos's
 # group may enter, and posts those of a repository with a room into it.
 {
   config,
@@ -76,8 +76,8 @@ let
   federation = cfg.federation.enable;
   # A .local name is this network's: federate with the boxes on it alone.
   lanName = lib.hasSuffix ".local" serverName;
-  gitEvents = config.losos.git.enable;
-  gitEventsDir = "/run/losos-git-chat";
+  gitEvents = config.losos.repos.enable;
+  gitEventsDir = "/run/losos-repos-chat";
   identityPort = config.losos.identity.port;
   lanOnly = import ./lan-only.nix;
   privateRanges = [
@@ -417,16 +417,16 @@ in
               LOSOS_CHAT_FEDERATION = if federation then "1" else "0";
             }
             // lib.optionalAttrs gitEvents {
-              LOSOS_GIT_CHAT_EVENTS_SOCKET = "${gitEventsDir}/events.sock";
+              LOSOS_REPOS_CHAT_EVENTS_SOCKET = "${gitEventsDir}/events.sock";
             };
             after = [ "losos-chat-setup.service" ];
             wants = [ "losos-chat-setup.service" ];
           };
 
-          # LosOS Git's events reach lososd's socket in here, and nobody
-          # else's do (backend/src/git_rooms.rs).
+          # LosOS Repos's events reach lososd's socket in here, and nobody
+          # else's do (backend/src/repos_rooms.rs).
           systemd.tmpfiles.rules = lib.mkIf gitEvents [
-            "d ${gitEventsDir} 0750 root losos-git -"
+            "d ${gitEventsDir} 0750 root losos-repos -"
           ];
 
           networking.firewall = lib.mkIf config.networking.firewall.enable {

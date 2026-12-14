@@ -7,7 +7,7 @@ sidebar_position: 1
 
 ## Na zariadení \{#on-the-box}
 
-![Vnútri zariadenia: nginx drží porty 80 a 443 a podľa cesty smeruje na admin stránky, riadiace API, LosOS Cloud, LosOS Git a túto príručku.](@site/docs/img/box-architecture-sk.svg)
+![Vnútri zariadenia: nginx drží porty 80 a 443 a podľa cesty smeruje na admin stránky, riadiace API, LosOS Cloud, LosOS Repos a túto príručku.](@site/docs/img/box-architecture-sk.svg)
 
 | Cesta                         | Čo                                                  | Kto ju môže otvoriť                 |
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
@@ -21,7 +21,7 @@ sidebar_position: 1
 | `/cloud/`                     | LosOS Cloud                                         | ktokoľvek, aj cez edge              |
 | `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | To, čo volajú aplikácie Nextcloud, kalendárové aplikácie a správcovia súborov | ktokoľvek, aj cez edge |
 | `/nextcloud/`                 | To isté, na adrese, ktorú používal Nextcloud zariadenia | ktokoľvek, aj cez edge          |
-| `/git/`                       | LosOS Git                                           | ktokoľvek, aj cez edge              |
+| `/repos/`                       | LosOS Repos                                           | ktokoľvek, aj cez edge              |
 
 :::note[Čo znamená lokálna sieť]
 „Iba lokálna sieť“ znamená zdrojovú adresu zo súkromného rozsahu
@@ -58,17 +58,17 @@ prichádzajúci port.
 | Port         | Protokol | Čo                                                      |
 | ------------ | -------- | ------------------------------------------------------- |
 | 80, 443      | HTTP(S)  | Traefik: verejné meno každého zariadenia                 |
-| 2333 (UDP)   | QUIC     | Tunel, ktorý zariadenia vytáčajú (`losos.edge.tunnelBindPort`) |
+| 2333 (UDP)   | QUIC     | Tunel, ktorý zariadenia vytáčajú (`losos.edgeGateway.tunnelBindPort`) |
 | 2333 (TCP)   | TLS      | Ten istý tunel pre zariadenia v sieti, ktorá zahadzuje UDP |
-| 7883 (UDP)   | QUIC     | Relay hovorov (`losos.edge.calls.relay.port`)            |
+| 7883 (UDP)   | QUIC     | Relay hovorov (`losos.edgeGateway.calls.relay.port`)            |
 
 ## Názvy \{#names}
 
 | Názov                       | Čo                                                       |
 | --------------------------- | -------------------------------------------------------- |
 | `<name>.local`              | Zariadenie vo vlastnej sieti, cez mDNS                   |
-| `<name>.<edge domain>`      | Zariadenie cez svoj edge, pre LosOS Cloud a LosOS Git    |
-| `register.dasmat.us`        | Riadiaca časť živého edge LosOS (voliteľné; zariadenia hľadajú edge cez mDNS, kým nenastavíte `losos.proxy.registrarUrl`) |
+| `<name>.<edge domain>`      | Zariadenie cez svoj edge, pre LosOS Cloud a LosOS Repos  |
+| `register.dasmat.us`        | Riadiaca časť živého edge gateway LosOS (voliteľné; zariadenia si edge gateway nájdu cez mDNS, kým nenastavíte `losos.edgeGateway.registrarUrl`) |
 | `losos-edge.dasmat.us`      | Stránka „find my box“         |
 | `proxy.losos.dasmat.us`     | Binárna cache, z ktorej sa zariadenie aktualizuje        |
 | `127.0.0.1:8787`            | Lokálna Nix cache z GHCR na zariadení a inštalačnom médiu |

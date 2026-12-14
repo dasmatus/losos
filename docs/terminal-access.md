@@ -159,7 +159,7 @@ KeePassXC all work. Every item carries `service=losos` and a `kind`:
 | `gpg-key` | `fingerprint` | the armoured secret key, as exported (still under its passphrase if it had one) |
 | `host` | `url` | JSON: `{"url", "kind": "box"\|"edge", "fingerprint", "publicKey", "token", "keyFingerprint", "tlsPin"?, "edgeUrl"?, "accessToken"?, "refreshToken"?, "expiresAt"?}`. A box signed in with LosOS Login fills the last three and leaves `token` empty. A record whose `token` is still `losos_pat_…` is the old sign-in: the client refuses it and says to run `losos login` again. |
 | `cloud` | `url` | JSON: `{"url", "user", "secret", "location"}`, the LosOS Cloud app password of `losos cloud setup` |
-| `git` | `url`, `protocol`, `server` | the same, with the LosOS Git token of `losos git setup`; `server` is the host as git's credential protocol names it |
+| `git` | `url`, `protocol`, `server` | the same, with the LosOS Repos token of `losos repos setup`; `server` is the host as git's credential protocol names it |
 | `companion` | `url` | JSON: `{"url", "tlsPin"?, "accessToken", "expiresAt", "refreshToken"}`, the AI agent companion's LosOS Login sign-in (below) |
 
 `losos cloud setup` also stores the app password under GVfs's own schema,
@@ -287,20 +287,20 @@ The AI tools' own MCP sign-in (OAuth for remote MCP servers) does not fit:
 the companion is a local stdio server, and the tools' OAuth is for HTTP
 servers that trust a public certificate.
 
-## This computer: LosOS Cloud and LosOS Git
+## This computer: LosOS Cloud and LosOS Repos
 
-`losos cloud setup` and `losos git setup` ask the box for a credential of
+`losos cloud setup` and `losos repos setup` ask the box for a credential of
 the computer's own over a sealed call:
 
 ```text
 POST /api/devices/cloud  {"password", "device"}  -> {"user", "appPassword", "path"}
-POST /api/devices/git    {"password", "device"}  -> {"user", "token", "path"}
+POST /api/devices/repos    {"password", "device"}  -> {"user", "token", "path"}
 ```
 
 The owner's password goes along because nothing less makes either one.
 LosOS Cloud mints an app password only once lososd has checked the owner's
-password against the people file (`backend/src/devices.rs`). LosOS Git
-keeps no passwords either: after the same check lososd asks LosOS Git as
+password against the people file (`backend/src/devices.rs`). LosOS Repos
+keeps no passwords either: after the same check lososd asks LosOS Repos as
 its administrator for a token (`POST /api/v1/admin/users/<owner>/tokens`).
 A token named `LosOS on <device>` from an earlier setup is replaced, so
 setting up the same computer twice leaves one token. Its scopes are
@@ -309,7 +309,7 @@ setting up the same computer twice leaves one token. Its scopes are
 
 A wrong password is 403 with `wrongPassword: true`, not 401, so a client
 does not mistake it for a bad token. 409 with `gitOff: true` means the box
-runs no LosOS Git, 429 that LosOS Cloud is throttling, 503 that one of the
+runs no LosOS Repos, 429 that LosOS Cloud is throttling, 503 that one of the
 two cannot be asked yet.
 
 LosOS Desktop's backups ask for both at once without a password, through
@@ -327,7 +327,7 @@ makes the credentials of the person it names, in their own accounts.
 On the computer, `git setup` writes git's global configuration for
 `<box>/git`: an empty `credential.<url>.helper` and then `!<losos> git
 credential`, so only `losos` answers for the box, and
-`credential.<url>.username`. `losos git credential get` reads git's
+`credential.<url>.username`. `losos repos credential get` reads git's
 `protocol` and `host` and answers from the `kind=git` item; `store` and
 `erase` are accepted and ignored. A box with a pinned certificate also gets
 `http.<url>.sslVerify false` and `http.<url>.pinnedPubkey

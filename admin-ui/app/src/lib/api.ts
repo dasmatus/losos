@@ -25,7 +25,7 @@ import { forgetOfflineData } from "@/offline/wipe";
 export type Mode = "local" | "mesh";
 
 /** Who may read, in Git's order: private, then internal, then public.
- *  Shared by LosOS Git, LosOS Wiki and LosOS Tag. For a tag it is a reader's
+ *  Shared by LosOS Repos, LosOS Wiki and LosOS Tag. For a tag it is a reader's
  *  clearance, not a publisher's setting: private is the person's own data
  *  and their bots, internal anything on the box, public anything the box
  *  may show over the edge. */
@@ -42,7 +42,7 @@ export interface StateResponse {
 
 export interface SettingsResponse {
   sharingMyStorage: boolean;
-  /** losos.sharingLocally: share as `kindashared` with the local gateways of
+  /** losos.sharingLocally: share as `kindashared` with the local edge gateways of
    *  this box's own network only. Missing from an older lososd, which reads
    *  as off. */
   sharingLocally: boolean;
@@ -110,7 +110,7 @@ export interface HealthResponse {
 /** A non-2xx from lososd, carrying its `{"error": "..."}` message. */
 export class ApiError extends Error {
   readonly status: number;
-  /** The box refused a sharing setting because no edge proxy is in reach:
+  /** The box refused a sharing setting because no edge gateway is in reach:
    *  a 409 whose body carries `edgeRequired: true` (backend/src/edge.rs). */
   readonly edgeRequired: boolean;
   /** The box refused a market action because no edge in reach is one LosOS
@@ -789,7 +789,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 }
 
 /* ── Edge proxies ─────────────────────────────────────────────────────────
- * What lososd found when it last looked for an edge proxy: on the LAN by
+ * What lososd found when it last looked for an edge gateway: on the LAN by
  * DNS-SD (`_losos-edge._tcp`, browsed through the systemd-resolved the box
  * already runs for mDNS) and at the configured registrar URL. Both are
  * probed; a candidate is listed only once its /health answered. The daemon
@@ -800,7 +800,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 
 export type EdgeSource = "lan" | "configured";
 
-/** What the box's gateway checks concluded about one edge
+/** What the box's edge gateway checks concluded about one edge
  *  (backend/src/edge.rs, "gateways"). */
 export type EdgeGateway =
   | { state: "trusted"; owner: string; fingerprint: string; image: string }
@@ -828,7 +828,7 @@ export interface EdgeProxy {
   /** Found on the LAN with its registrar and tunnel on this box's own
    *  networks: the only kind of edge that may manage the box. */
   onNetwork?: boolean;
-  /** Secondary for a local gateway, tertiary for an official edge. Missing
+  /** Secondary for a local edge gateway, tertiary for an official edge. Missing
    *  on a box whose lososd predates the tiers. */
   tier?: EdgeTier;
   /** The secondary cluster a gateway belongs to. */
@@ -874,7 +874,7 @@ export interface EdgeDiscovery {
 export interface EdgeResponse {
   /** At least one edge answered. The one bit the gate reads. */
   reachable: boolean;
-  /** At least one edge is a local gateway (its link is secondary): the bit
+  /** At least one edge is a local edge gateway (its link is secondary): the bit
    *  the kindashared gate reads. Missing from an older lososd. */
   localGateway?: boolean;
   /** At least one edge is official: the bit the market gate reads. */
@@ -914,7 +914,7 @@ export interface EdgeResponse {
    *  paused, missing from an older lososd. */
   sharingPausedAt?: number | null;
   /** The same for sharing with this network (`sharingLocally`): when the box
-   *  turned it off because no local gateway answered. */
+   *  turned it off because no local edge gateway answered. */
   localSharingPausedAt?: number | null;
   /** Whether this box ends TLS for its public names itself, so the edge only
    *  passes encrypted bytes through (modules/public-tls.nix). Missing from an
@@ -939,7 +939,7 @@ export interface PublicTls {
 }
 
 /** The switch that lets a company edge on this LAN manage LosOS Cloud,
- *  LosOS Git and the apps (backend/src/edge.rs, "management"). */
+ *  LosOS Repos and the apps (backend/src/edge.rs, "management"). */
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: { name: string; url: string } | null;
@@ -1888,7 +1888,7 @@ export interface UserAppSummary {
   updatedAt: number;
 }
 
-/** An app's repository on LosOS Git (backend/src/app_repo.rs). */
+/** An app's repository on LosOS Repos (backend/src/app_repo.rs). */
 export interface UserAppRepo {
   /** `owner/name`, once the box has made it. */
   name?: string;
@@ -3417,7 +3417,7 @@ export function buildOverridesNix(
     `  losos.sharingLocally = ${nixBool(settings.sharingLocally)};`,
     `  losos.hostName = ${nixString(settings.hostName)};`,
     `  losos.gpu.enable = ${nixBool(settings.gpuEnable)};`,
-    `  losos.proxy.enable = ${nixBool(settings.proxyEnable)};`,
+    `  losos.edgeGateway.tunnel.enable = ${nixBool(settings.proxyEnable)};`,
     `  losos.cluster.enable = ${nixBool(settings.clusterEnable)};`,
     `  losos.cluster.shareCompute = ${nixBool(settings.shareCompute)};`,
     `  losos.cluster.computeWindow.start = ${nixString(settings.computeWindowStart)};`,
@@ -3438,7 +3438,7 @@ export const OWNED_NAMES: ReadonlySet<string> = new Set([
   "sharingLocally",
   "hostName",
   "gpu.enable",
-  "proxy.enable",
+  "edgeGateway.tunnel.enable",
   "cluster.enable",
   "cluster.shareCompute",
   "cluster.computeWindow.start",
@@ -3460,7 +3460,7 @@ export function isValidTime(value: string): boolean {
 }
 
 /* An RFC 1123 label. The value becomes the system hostname, the mDNS name,
- * the address LosOS Cloud hands its apps and the addresses LosOS Git hands out. A space or a slash
+ * the address LosOS Cloud hands its apps and the addresses LosOS Repos hands out. A space or a slash
  * fails evaluation; a leading hyphen or a 64th character gives a box that
  * boots unreachable — and there is no SSH and no shell login to fix it. */
 export const HOSTNAME_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
@@ -3762,7 +3762,7 @@ export function getOptions(options: RequestOptions = {}): Promise<OptionsRespons
   return call<OptionsResponse>("/api/options", options);
 }
 
-/** GET /api/site: the settings of LosOS Cloud and LosOS Git only, in the
+/** GET /api/site: the settings of LosOS Cloud and LosOS Repos only, in the
  *  shape of GET /api/options. Open to the apps section and to a company edge
  *  the owner lets manage the box. */
 export function getSite(options: RequestOptions = {}): Promise<OptionsResponse> {
@@ -3872,14 +3872,14 @@ export interface EdgeDefaults {
   };
 }
 
-/** The secondary cluster this gateway is in (edge/registrar/src/secondary.rs). */
+/** The secondary cluster this edge gateway is in (edge/registrar/src/secondary.rs). */
 export interface GatewayCluster {
   name: string;
-  /** This gateway's name in it. */
+  /** This edge gateway's name in it. */
   member: string;
   /** What another gateway of this network joins with. */
   secret: string;
-  /** This gateway's address, which another gateway joins through. */
+  /** This edge gateway's address, which another gateway joins through. */
   url: string;
   /** The gateways that answer, this one first. */
   gateways: { member: string; url: string }[];
@@ -3919,7 +3919,7 @@ export function getGatewaySettings(options: RequestOptions = {}): Promise<Gatewa
   return call<GatewaySettings>("/manage/api/gateway", options);
 }
 
-/** PUT /manage/api/gateway/uplink: relay this gateway's boxes through a hub. */
+/** PUT /manage/api/gateway/uplink: relay this edge gateway's boxes through a hub. */
 export function setGatewayUplink(form: UplinkForm): Promise<{ set: true }> {
   return call<{ set: true }>("/manage/api/gateway/uplink", {
     method: "PUT",
@@ -3963,7 +3963,7 @@ export function claimGateway(settings: string, signature: string): Promise<{ acc
   });
 }
 
-/** How the last sync with LosOS Git went. `off`: LosOS Git is off on this
+/** How the last sync with LosOS Repos went. `off`: LosOS Repos is off on this
  *  box; `pending`: not synced yet; the rest are what sync_once reports. */
 export type ConfigSyncState =
   | "off"
@@ -4036,7 +4036,7 @@ export function getConfig(options: RequestOptions = {}): Promise<ConfigResponse>
   return call<ConfigResponse>("/api/config", options);
 }
 
-/** POST /api/config/sync — one sync with LosOS Git now, then the document. */
+/** POST /api/config/sync — one sync with LosOS Repos now, then the document. */
 export function postConfigSync(options: RequestOptions = {}): Promise<ConfigResponse> {
   return call<ConfigResponse>("/api/config/sync", { ...options, method: "POST" });
 }
@@ -4065,11 +4065,11 @@ export type Pin =
   | { kind: "app"; release: string }
   /** A file or folder in LosOS Cloud. */
   | { kind: "file"; id: number; path: string; folder: boolean }
-  /** A repository on LosOS Git. */
+  /** A repository on LosOS Repos. */
   | { kind: "repo"; owner: string; name: string }
-  /** An issue of LosOS Git's tracker, by its key (`LOS-12`). */
+  /** An issue of LosOS Repos's tracker, by its key (`LOS-12`). */
   | { kind: "issue"; key: string }
-  /** A project of LosOS Git's tracker, by its key (`LOS`). */
+  /** A project of LosOS Repos's tracker, by its key (`LOS`). */
   | { kind: "project"; key: string };
 
 export interface PinsResponse {
@@ -4127,14 +4127,14 @@ export interface GitRepo {
 
 export type GitReposResponse =
   | { available: true; repos: GitRepo[] }
-  /** noGit: this box runs no LosOS Git. notUp: it did not answer. */
+  /** noGit: this box runs no LosOS Repos. notUp: it did not answer. */
   | { available: false; reason: "noGit" | "notUp"; repos: [] };
 
-/** GET /api/git/repos — the owner's repositories on LosOS Git; with a
+/** GET /api/repos/repos — the owner's repositories on LosOS Repos; with a
  *  query, those whose name or description holds it. */
 export function getGitRepos(query: string | null = null, options: RequestOptions = {}): Promise<GitReposResponse> {
   const search = query === null ? "" : `?${new URLSearchParams({ q: query }).toString()}`;
-  return call<GitReposResponse>(`/api/git/repos${search}`, options);
+  return call<GitReposResponse>(`/api/repos/repos${search}`, options);
 }
 
 /* ── LosOS Mail ────────────────────────────────────────────────────────────

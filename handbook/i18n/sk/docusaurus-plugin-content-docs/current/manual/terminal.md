@@ -13,7 +13,7 @@ Ukazuje tie isté panely ako správcovské stránky, tými istými slovami a v
 tých istých farbách, a nepotrebuje SSH, pretože zariadenie ho nemá.
 
 Prihlasuje sa cez LosOS Login, vlastné prihlásenie zariadenia, tak ako
-správcovské stránky, LosOS Cloud a LosOS Git. Schválite ho v prehliadači.
+správcovské stránky, LosOS Cloud a LosOS Repos. Schválite ho v prehliadači.
 Odvtedy terminál koná ako vy: vaša rola a časti zariadenia, ktoré vám boli
 dané. Nemá vlastné heslo a žiadny prístupový token na odpísanie z panela
 Prístupové tokeny.
@@ -109,15 +109,15 @@ Login. `losos logout` staré prihlásenie odstráni. Dnu vedie jedna cesta.
 ## Vo vlastnej sieti zariadenia
 
 Volania terminálu zostávajú vo vlastnej sieti zariadenia, tak ako
-správcovské stránky. LosOS Login, LosOS Cloud a LosOS Git odpovedajú cez
+správcovské stránky. LosOS Login, LosOS Cloud a LosOS Repos odpovedajú cez
 internet. Terminál svoje volania touto cestou neposiela, pretože nesú
 prihlásenie.
 
-## LosOS Cloud a LosOS Git z tohto počítača \{#use-losos-cloud-and-losos-git-from-this-computer}
+## LosOS Cloud a LosOS Repos z tohto počítača \{#use-losos-cloud-and-losos-repos-from-this-computer}
 
 ```sh
 losos cloud setup
-losos git setup
+losos repos setup
 ```
 
 Každý sa opýta na heslo do LosOS, to, ktorým sa prihlasujete do LosOS Login,
@@ -131,12 +131,12 @@ záložky GTK) a otvorenie ukáže vaše súbory bez pýtania hesla. Správca
 súborov sa raz opýta, či prijme vlastný certifikát zariadenia, keď sa prvý
 raz pripojí.
 
-`git setup` požiada zariadenie o token LosOS Git len pre tento počítač a
+`git setup` požiada zariadenie o token LosOS Repos len pre tento počítač a
 drží ho v kľúčenke. git ho potom berie z `losos`, kedykoľvek hovorí so
 zariadením, takže klonovanie a odosielanie heslo nepotrebujú:
 
 ```sh
-git clone https://mattbox.local/git/notshared/notes.git
+git clone https://mattbox.local/repos/notshared/notes.git
 ```
 
 Keď má zariadenie vlastný certifikát, klient povie gitu, aby prijal presne
@@ -145,7 +145,7 @@ kľúč toho certifikátu, tú istú kontrolu, ktorú robí `losos`.
 Oba sa volajú podľa počítača, napríklad „LosOS on laptop“. `--device` vyberie
 iné meno. Prístup počítača zoberiete vymazaním jeho položky v časti
 **Zabezpečenie** v nastaveniach LosOS Cloud alebo v časti **Aplikácie** v
-LosOS Git. Nové nastavenie nahradí heslo alebo token toho počítača.
+LosOS Repos. Nové nastavenie nahradí heslo alebo token toho počítača.
 
 ## V skripte
 

@@ -62,14 +62,14 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
 - sekcie a panely nastavení, podľa mena alebo podľa slova ako „gpu“ či
   „hostname“, v jazyku na obrazovke alebo v angličtine
-- aplikácie v LosOS Cloud a LosOS Git
+- aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
 - LosOS Sheets a vaše zošity, podľa mena
-- repozitáre v LosOS Git
-- úlohy v LosOS Git, podľa slov alebo kľúča ako `BT-12`; keď nič
+- repozitáre v LosOS Repos
+- úlohy v LosOS Repos, podľa slov alebo kľúča ako `BT-12`; keď nič
   nenapíšete, otvorené úlohy pridelené vám
 - text vnútri súborov, keď napíšete tri písmená: vo vašich súboroch v LosOS
-  Cloud a na hlavnej vetve každého repozitára v LosOS Git
+  Cloud a na hlavnej vetve každého repozitára v LosOS Repos
 - vaše pripnuté položky
 - aplikácie na inštaláciu z Artifact Hub; keď jednu vyberiete, otvorí sa
   panel Aplikácie s jej inštalačným dialógom
@@ -95,7 +95,7 @@ OpenDocument, súbory Wordu, Excelu a PowerPointu v súčasných formátoch
 z každého súboru si ponechá iba prvý megabajt textu. Hneď po prvom štarte
 zoznam píše, že zariadenie ešte číta vaše súbory. Index zostáva na
 zariadení, výmaz do továrenského stavu ho zmaže a `losos.search.enable` na
-paneli Rozšírené ho vypne. LosOS Git index nepotrebuje: každé vyhľadávanie
+paneli Rozšírené ho vypne. LosOS Repos index nepotrebuje: každé vyhľadávanie
 číta repozitáre priamo.
 
 ## Ponuka pravého tlačidla \{#the-right-click-menu}
@@ -171,7 +171,7 @@ zmizne aj vtedy, keď začnete písať cez výber.
 Pripnite si aplikácie, súbory, repozitáre a úlohy, ktoré otvárate najčastejšie, a
 budú v bočnom paneli pod **Pripnuté**. Pripnutá položka sa otvára vo
 vlastnej aplikácii: súbor alebo priečinok v LosOS Cloud, repozitár v LosOS
-Git, úloha alebo projekt v [úlohách](./issues.md) LosOS Git, aplikácia na Prehľade alebo aplikácia nainštalovaná z vyhľadávania na
+Git, úloha alebo projekt v [úlohách](./issues.md) LosOS Repos, aplikácia na Prehľade alebo aplikácia nainštalovaná z vyhľadávania na
 vlastnom porte. Zoznam drží zariadenie, takže každý prehliadač, z ktorého sa
 prihlásite, ukazuje tie isté pripnuté položky.
 
@@ -182,13 +182,13 @@ prihlásite, ukazuje tie isté pripnuté položky.
   vyššie alebo nižšie, odopnete ju a pripínate zo štyroch kariet: **Aplikácie**,
   **Súbory**, ktorá prechádza priečinkami LosOS Cloud, **Repozitáre** a
   **Úlohy**, ktorá nájde úlohu podľa slov alebo kľúča.
-- Na úlohe alebo projekte v LosOS Git ju pripne špendlík navrchu. Úloha je
+- Na úlohe alebo projekte v LosOS Repos ju pripne špendlík navrchu. Úloha je
   v bočnom paneli pod svojím názvom.
 - Ukážte na pripnutú položku v bočnom paneli a kliknutím na prečiarknutý
   špendlík ju odopnete. Pripnuté položky nájde aj
   [vyhľadávanie](#search).
 - Kliknite pravým tlačidlom na súbor, priečinok, repozitár alebo úlohu vo
-  vyhľadávaní, na úlohu v zozname alebo na nástenke LosOS Git, na dlaždicu aplikácie na Prehľade alebo na pripnutú položku
+  vyhľadávaní, na úlohu v zozname alebo na nástenke LosOS Repos, na dlaždicu aplikácie na Prehľade alebo na pripnutú položku
   v bočnom paneli a vyberte **Pripnúť na bočný panel** alebo **Odopnúť
   z bočného panela**. Na dotykovej obrazovke na položke podržte prst.
 
@@ -251,7 +251,7 @@ Vaša ponuka vpravo hore, pod vaším menom, má **Vzhľad** („Podľa
 prehliadača“, svetlý alebo tmavý) a **Jazyk** (jazyk prehliadača,
 angličtina, slovenčina alebo nemčina). Je to tá istá ponuka na každej
 stránke zariadenia: na správcovských stránkach, v LosOS Cloud, Office,
-Mail, Chat a LosOS Git. Stránka, na ktorú nie ste prihlásení, má obe voľby
+Mail, Chat a LosOS Repos. Stránka, na ktorú nie ste prihlásení, má obe voľby
 za jedným tlačidlom vo svojej lište. Tento prehliadač si obe voľby
 zapamätá.
 

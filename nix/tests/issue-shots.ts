@@ -1,9 +1,9 @@
-// Pictures of LosOS Git's issue tracker on a real box, from a real browser.
+// Pictures of LosOS Repos's issue tracker on a real box, from a real browser.
 //
 // Chromium (Playwright) signs in through LosOS Login as the owner and works
 // through the issues the way a person would, one full-window PNG per state,
 // with a manifest that says where each picture was taken and where the
-// things on it are. nix/tests/git-issues.nix runs it in its laptop VM
+// things on it are. nix/tests/repos-issues.nix runs it in its laptop VM
 // against the box's own nginx; the same pictures serve the pull request and
 // the launch film.
 //
@@ -129,7 +129,7 @@ async function signIn(page, base: string, name: string, password: string) {
       });
       return r.status;
     },
-    [name, password, `${base}/git/`],
+    [name, password, `${base}/repos/`],
   );
   if (status !== 200) throw new Error(`sign-in refused: ${status}`);
 }
@@ -147,7 +147,7 @@ async function typeWords(s, text: string, slug: string, title: string, targets) 
 
 async function tracker(s, base: string) {
   const p = s.page;
-  await p.goto(`${base}/git/issues`);
+  await p.goto(`${base}/repos/issues`);
   await p.locator("[data-tracker-scope=mine]").waitFor();
   await row(p, "BT-5").waitFor();
   const project = p.locator("[data-slot=sidebar-menu-button]", { hasText: "backup-tool" }).first();
@@ -236,25 +236,25 @@ async function tracker(s, base: string) {
   await p.locator("[data-timeline]").waitFor();
   await s.take("inbox-open", "a mention, read beside the list");
 
-  await p.goto(`${base}/git/issues/p/BT/cycles`);
+  await p.goto(`${base}/repos/issues/p/BT/cycles`);
   await p.locator("[data-cycle]").first().waitFor();
   await s.take("cycles", "the cycles and how far each is", { kind: "none" }, { cycle: p.locator("[data-cycle]").first() });
 
-  await p.goto(`${base}/git/issues/p/GAR?layout=board`);
+  await p.goto(`${base}/repos/issues/p/GAR?layout=board`);
   await p.locator("[data-board]").waitFor();
   await p.locator("[data-card]", { hasText: "Plant tomatoes" }).waitFor();
   await s.take("garden", "the Garden board from LosOS Cloud, now a project", { kind: "none" }, {
     card: p.locator("[data-card]", { hasText: "Plant tomatoes" }),
   });
 
-  await p.goto(`${base}/git/notshared/backup-tool`);
+  await p.goto(`${base}/repos/notshared/backup-tool`);
   await p.locator("[data-readme]").waitFor();
   await s.take("repository", "the repository, with its issues in the sidebar", { kind: "none" }, {
     issues: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Issues" }).last(),
   });
 
   // The rest of the box: pins on the admin page's sidebar and its search.
-  await p.goto(`${base}/git/issues/p/BT?open=BT-5`);
+  await p.goto(`${base}/repos/issues/p/BT?open=BT-5`);
   const pin = p.locator('[data-pin="issue:BT-5"]');
   await pin.waitFor();
   await s.take("pin-button", "the pin at the top of an issue", { kind: "click", target: "pin" }, { pin });
@@ -281,7 +281,7 @@ async function tracker(s, base: string) {
   await p.keyboard.press("Control+Shift+P");
   const field = p.getByRole("combobox", { name: /^Search pages/ });
   await field.waitFor();
-  const issues = p.locator("dialog[open]").getByRole("group", { name: "Issues in LosOS Git", exact: true });
+  const issues = p.locator("dialog[open]").getByRole("group", { name: "Issues in LosOS Repos", exact: true });
   await issues.getByRole("option").first().waitFor();
   await s.take("search-idle", "the search with nothing typed: the open issues given to me", { kind: "type", target: "field" }, {
     field,
@@ -299,12 +299,12 @@ async function tracker(s, base: string) {
 
 async function before(s, base: string) {
   const p = s.page;
-  await p.goto(`${base}/git/notshared/backup-tool`);
+  await p.goto(`${base}/repos/notshared/backup-tool`);
   await p.locator("[data-readme]").waitFor();
   await s.take("repository", "the repository");
-  await p.goto(`${base}/git/issues`);
+  await p.goto(`${base}/repos/issues`);
   await p.waitForLoadState("networkidle");
-  await s.take("issues", "/git/issues");
+  await s.take("issues", "/repos/issues");
   await p.goto(`${base}/`);
   await p.getByRole("navigation", { name: "Sections", exact: true }).waitFor();
   await s.take("overview", "the admin page");

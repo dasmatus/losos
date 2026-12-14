@@ -107,7 +107,7 @@ pub enum RunAs {
     /// while the box does not share its disk (`modules/fscrypt.nix`), so an
     /// app can run as it only then.
     Shared,
-    /// uid 1004, the side lent to the local gateways of this box's own
+    /// uid 1004, the side lent to the local edge gateways of this box's own
     /// network and nothing further. Its domain is locked while the box does
     /// not share with them (`losos.sharingLocally`); like `shared`, its apps
     /// run in the box's own cluster.
@@ -1061,7 +1061,7 @@ pub fn cmd_app_install<L: Losos>(l: &mut L, req: &InstallRequest) -> anyhow::Res
     config.check_name(&req.release)?;
     if req.run_as.runtime() == Runtime::Kube && !config.kube {
         return conflict(format!(
-            "An app can run as {} only while LosOS Cloud or LosOS Git is kept separate. \
+            "An app can run as {} only while LosOS Cloud or LosOS Repos is kept separate. \
              Choose notshared.",
             req.run_as.as_str()
         ));

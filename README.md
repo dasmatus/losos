@@ -6,7 +6,7 @@ login shell: you administer it from a web page, and it upgrades itself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="handbook/docs/img/overview-dark.png">
-  <img src="handbook/docs/img/overview.png" alt="The admin pages of a box: the app tiles for LosOS Cloud and LosOS Git, the storage card and a board of widgets." width="800">
+  <img src="handbook/docs/img/overview.png" alt="The admin pages of a box: the app tiles for LosOS Cloud and LosOS Repos, the storage card and a board of widgets." width="800">
 </picture>
 
 The root filesystem is a tmpfs rebuilt on every boot. Only listed directories
@@ -24,9 +24,9 @@ the handbook's last chapter.
 | **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the Nextcloud desktop and phone apps sync with it |
 | **Mesh storage** | Optional. Spare disk for the mesh as the `shared` user, replicated by Longhorn |
 | **Mesh compute** | Optional. Spare CPU for the mesh inside a time window, only when idle    |
-| **LosOS Git**    | The box's own Git server at `<host>.local/git/`                          |
+| **LosOS Repos**    | The box's own Git server at `<host>.local/repos/`                          |
 | **Admin UI**     | Settings page at `<host>.local` (or the IP on the box's screen), LAN only |
-| **Master proxy** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
+| **Edge gateway** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
 
 ## Install
 

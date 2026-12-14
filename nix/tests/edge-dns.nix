@@ -1,4 +1,4 @@
-# nixos-test for the edge's own DNS zone (losos.edge.dns.*).
+# nixos-test for the edge's own DNS zone (losos.edgeGateway.dns.*).
 #
 # Two VMs:
 #   * `edge`   — losos.edge with dns.enable: Knot serving the zone the
@@ -21,7 +21,7 @@
 #   3. `/domains/list` now answers 200 and says why this box may not add a
 #      domain: the edge runs no market, so there is no Stripe account to
 #      vouch for it. It carries the box's relay pass, because the edge keeps
-#      a route table (losos.edge.dns.relayRoutes).
+#      a route table (losos.edgeGateway.dns.relayRoutes).
 #   4. DNSSEC and the box's wallet: Knot signs the zone, the box binds a
 #      wallet with that wallet's signature (made here the way the admin page
 #      makes it, with viem, for a fixed test key), and the zone then carries
@@ -127,7 +127,7 @@ pkgs.testers.nixosTest {
           "f ${spokeToken} 0600 root root - ${spokeTokenValue}"
         ];
 
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@example.test";
           publicDomain = "example.test";
@@ -160,7 +160,7 @@ pkgs.testers.nixosTest {
         # Only a claimed open gateway's zone hands out names
         # (modules/edge-passport.nix). No TPM here: the test stands in for
         # the measured claim itself, below.
-        losos.edge.passport.enable = true;
+        losos.edgeGateway.passport.enable = true;
         environment.systemPackages = [ pkgs.jq ];
         virtualisation.memorySize = 1024;
       };
@@ -364,7 +364,7 @@ pkgs.testers.nixosTest {
 
       with subtest("a box holds an official edge to a signed name with an ECH key"):
           # The check lososd runs on a gateway that passed everything else
-          # (losos.proxy.gateways.domain), pointed at this zone and its DS
+          # (losos.edgeGateway.trust.domain), pointed at this zone and its DS
           # the way modules/daemon.nix hands it the options.
           def domain(url, anchors="/tmp/anchor.conf"):
               env = (

@@ -1,7 +1,7 @@
 # The LosOS look and the LosOS name for LosOS Login, as one store path plus
 # the facts its module needs about it: the colours, the logo, the name and
 # the words on the page are all the appliance's, and nothing links out to
-# the upstream project's marketing. (LosOS Cloud's and LosOS Git's pages are
+# the upstream project's marketing. (LosOS Cloud's and LosOS Repos's pages are
 # the admin UI's own and need nothing here.)
 #
 # Plain data rather than a module, so modules/identity.nix (LosOS Login) and
@@ -10,11 +10,11 @@
 # The palette is not copied into this directory. The sign-in page ships the
 # admin SPA's own admin-ui/app/src/styles/tokens.css, byte for byte, under
 # the name losos-tokens.css, and maps its variables onto it. A colour changed
-# there changes the homepage, LosOS Cloud, LosOS Git and LosOS Login in one
+# there changes the homepage, LosOS Cloud, LosOS Repos and LosOS Login in one
 # commit; that file's header says what is allowed to live in it so this
 # stays true.
 #
-# The logos are brand/losos-cloud.svg and brand/losos-git.svg, drawn by
+# The logos are brand/losos-cloud.svg and brand/losos-repos.svg, drawn by
 # brand/marks.py around brand/salmon.png (a live coho salmon cut out of a
 # NOAA Fisheries photo, see brand/CREDITS.md; the SVGs embed it as a data:
 # URI so each stands alone).

@@ -7,7 +7,7 @@ slug: /manual/chat
 # Chat
 
 
-![A repository's room in LosOS Chat, with what LosOS Git posted there.](../img/chat-room.png)
+![A repository's room in LosOS Chat, with what LosOS Repos posted there.](../img/chat-room.png)
 
 LosOS Chat is a messenger on the box for everyone with a LosOS Login account.
 People write to each other in direct messages and in rooms, share pictures
@@ -163,6 +163,6 @@ To talk to Matrix servers on the internet as well, the box needs a domain of
 your own that they can reach. `losos.chat.federation.enable` in **Settings**
 > **Advanced** turns talking to other servers off altogether.
 
-A repository in [LosOS Git](losos-git#a-chat-room-for-a-repository) can have
-a room here, where LosOS Git posts what happens in it. People of other boxes
-also sign in to LosOS Git with their chat address.
+A repository in [LosOS Repos](losos-repos#a-chat-room-for-a-repository) can have
+a room here, where LosOS Repos posts what happens in it. People of other boxes
+also sign in to LosOS Repos with their chat address.

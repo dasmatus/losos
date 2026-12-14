@@ -2073,7 +2073,7 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
     let row = |key: &str, service: Service, done: &Option<crate::computer::Credential>| {
         let (title, detail) = match service {
             Service::Cloud => ("tui.computer.cloud", "tui.computer.cloudDetail"),
-            Service::Git => ("tui.computer.git", "tui.computer.gitDetail"),
+            Service::Repos => ("tui.computer.git", "tui.computer.gitDetail"),
         };
         let (detail, label) = match done {
             Some(c) => (
@@ -2098,7 +2098,7 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
         Section::new("computer")
             .rows(vec![
                 row("cloud", Service::Cloud, &local.cloud),
-                row("git", Service::Git, &local.git),
+                row("git", Service::Repos, &local.git),
             ])
             .caption(tr!("tui.computer.caption", device = &local.device)),
     );

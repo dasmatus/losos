@@ -282,10 +282,10 @@ export function followAuth(): void {
 /* LosOS Cloud is a page of its own, outside the shell that runs
  * `followAuth`, with no token: the person is signed in by their LosOS
  * Login cookie alone. It paints that person's background too, from one
- * read, with no store and nothing that changes it. LosOS Git used to be
+ * read, with no store and nothing that changes it. LosOS Repos used to be
  * such a page; folded into the admin shell it runs under `followAuth`,
  * and still calls these once when its own `me` arrives for a person of
- * this box (src/git/app.tsx), since its `me` is not the shell's. A page
+ * this box (src/repos/app.tsx), since its `me` is not the shell's. A page
  * the box answers from outside its network (the admin routes are
  * LAN-only) stays plain. */
 export async function paintOwnLook(): Promise<void> {

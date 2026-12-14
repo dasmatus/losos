@@ -11,6 +11,7 @@ import http.server
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -27,10 +28,20 @@ PORT = int(os.environ.get("LOSOS_GHCR_CACHE_PORT", "8787"))
 # a narinfo request and the NAR request after it; the copy keeps the lasting
 # one. Unset, artifacts are kept (the installer medium and CI).
 KEEP_SECONDS = int(os.environ.get("LOSOS_GHCR_CACHE_KEEP_SECONDS", "0"))
+# Hard ceiling on one artifact pull. Killing the process group (below) makes
+# this a deadline that always fires; Nix gets a 404 and moves on.
+PULL_TIMEOUT = int(os.environ.get("LOSOS_GHCR_CACHE_PULL_TIMEOUT", "600"))
 STORE_HASH = re.compile(r"^[0-9a-df-np-sv-z]{32}$")
 NAR_NAME = re.compile(r"^[0-9a-df-np-sv-z]{1,64}\.nar(?:\.(?:zst|xz|bz2))?$")
 locks = {}
 locks_guard = threading.Lock()
+# A pull that timed out or failed N times in a row makes the next request for
+# the same path answer 404 for a cooldown instead of trying again, so one bad
+# artifact cannot hold a whole install hostage while Nix retries in a loop.
+FAILURE_LIMIT = int(os.environ.get("LOSOS_GHCR_CACHE_FAILURE_LIMIT", "3"))
+COOLDOWN_SECONDS = int(os.environ.get("LOSOS_GHCR_CACHE_COOLDOWN", "600"))
+failures = {}
+failures_guard = threading.Lock()
 
 
 def cached_nar(hash_value):
@@ -62,6 +73,51 @@ def sweep():
                 pass
 
 
+def pull_with_deadline(temporary, hash_value):
+    """oras in its own process group, killed by group on timeout.
+
+    subprocess.run(timeout=...) only SIGKILLs the child and relies on its
+    pipes draining to observe the death; an oras wedged in a kernel loop was
+    observed to outlive that path and spin for hours, taking the install's
+    last substitute with it. Killing the process group and reaping the child
+    here is the deadline that always fires.
+    """
+    proc = subprocess.Popen(
+        ["oras", "pull", "--output", temporary, f"{REPOSITORY}:{hash_value}"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        return proc.wait(timeout=PULL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+        raise
+    except BaseException:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+        raise
+
+
+def record_failure(hash_value):
+    with failures_guard:
+        strikes, _ = failures.get(hash_value, (0, 0))
+        failures[hash_value] = (strikes + 1, time.time())
+
+
+def clear_failures(hash_value):
+    with failures_guard:
+        failures.pop(hash_value, None)
+
+
 def fetch_artifact(hash_value):
     sweep()
     info = CACHE / (hash_value + ".narinfo")
@@ -72,17 +128,31 @@ def fetch_artifact(hash_value):
     with path_lock:
         if info.is_file() and cached_nar(hash_value):
             return True
+        with failures_guard:
+            strikes, since = failures.get(hash_value, (0, 0))
+            if strikes >= FAILURE_LIMIT and time.time() - since < COOLDOWN_SECONDS:
+                # Within the cooldown window: refuse without touching the
+                # network, so Nix fails fast and the installer can say why
+                # rather than waiting on a pull that wedges.
+                return False
+            if strikes >= FAILURE_LIMIT:
+                # The cooldown expired: one fresh attempt, and only this
+                # thread tries; concurrent requests wait on the path lock.
+                failures[hash_value] = (strikes, time.time())
         CACHE.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="losos-oras-", dir=CACHE) as temporary:
-            result = subprocess.run(
-                ["oras", "pull", "--output", temporary, f"{REPOSITORY}:{hash_value}"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                text=True,
-                timeout=180,
-                check=False,
-            )
-            if result.returncode:
+            try:
+                code = pull_with_deadline(temporary, hash_value)
+            except subprocess.TimeoutExpired:
+                print(f"losos-ghcr-cache: pull {hash_value} timed out after {PULL_TIMEOUT}s", flush=True)
+                record_failure(hash_value)
+                return False
+            except OSError as err:
+                print(f"losos-ghcr-cache: pull {hash_value} failed: {err}", flush=True)
+                record_failure(hash_value)
+                return False
+            if code:
+                record_failure(hash_value)
                 return False
             root = Path(temporary)
             narinfos = list(root.glob("*.narinfo"))
@@ -118,6 +188,7 @@ def fetch_artifact(hash_value):
             temporary_info = CACHE / (hash_value + ".narinfo.tmp")
             temporary_info.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
             os.replace(temporary_info, info)
+            clear_failures(hash_value)
             return True
 
 

@@ -71,7 +71,7 @@ ein Neustart lädt es also nicht noch einmal.
 
 Das Modell ist für die kleinste Box ausgelegt, auf der LosOS läuft: 4 GiB
 Speicher, zwei Prozessorkerne, keine Grafikkarte, und daneben laufen LosOS
-cloud und LosOS Git. Ein größeres Modell passte dort nicht hinein oder
+cloud und LosOS Repos. Ein größeres Modell passte dort nicht hinein oder
 bräuchte fast eine Stunde pro App.
 
 Ein kleines Modell macht mehr Fehler, und dafür ist die Schleife da. Das

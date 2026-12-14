@@ -41,7 +41,7 @@ opraví.
 | Čo                                  | Prečo to nepotrebuje internet                                                                                    |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Prihlásenie na správcovské stránky  | LosOS Login overí heslo priamo na zariadení, cez jeho vlastný loopback. Funguje aj vytlačený náhradný kľúč. |
-| LosOS Cloud a LosOS Git             | Oba bežia na zariadení, takže súbory, kalendáre, kontakty, repozitáre aj mobilné aplikácie na tej istej Wi-Fi zostávajú lokálne. |
+| LosOS Cloud a LosOS Repos             | Oba bežia na zariadení, takže súbory, kalendáre, kontakty, repozitáre aj mobilné aplikácie na tej istej Wi-Fi zostávajú lokálne. |
 | Vaše vlastné súbory                 | Sú na šifrovanom disku zariadenia, v každom režime úložiska.                                                     |
 | Lokálne zdieľanie medzi ľuďmi doma  | O zdieľaniach, odkazoch a oprávneniach rozhoduje zariadenie vnútri LosOS Cloud.                                  |
 | Celé admin UI                       | Použiť, Nastavenia, panel Vzhľad, panel Úložisko aj reštarty komunikujú so zariadením cez LAN.                  |

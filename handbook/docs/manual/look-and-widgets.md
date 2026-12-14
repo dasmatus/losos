@@ -22,7 +22,7 @@ running.
 
 Everyone signed in has this pane. The background on it is yours alone:
 everyone on the box picks their own, and yours follows you to every browser
-you sign in to, LosOS Cloud and LosOS Git included. A change takes effect as
+you sign in to, LosOS Cloud and LosOS Repos included. A change takes effect as
 soon as you save it, with no rebuild.
 
 ![Settings, Look: the backgrounds Plain, Tide, Grid, Dusk and your own picture, the veil slider, and the hand-written widgets kept on this box.](../img/settings-look.png)

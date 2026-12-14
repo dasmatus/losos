@@ -12,7 +12,7 @@ host's imports.
 | `wit/plugin.wit` | The contract: the request a plugin gets, the response it gives, every import. |
 | `sdk/` | `losos-plugin`, the Rust side of the contract as plain functions. |
 | `widget/` | `losos-widget`, hand-written widget files, shared by the look plugin and lososd's builder. |
-| `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Git owner or repository, a LosOS Cloud path. |
+| `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Repos owner or repository, a LosOS Cloud path. |
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |

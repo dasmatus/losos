@@ -8,12 +8,12 @@
  *   tile   an app tile of the Overview      its tile's address (lib/apps.ts)
  *   app    an app from the Apps search      the port the box opened for it
  *   file   a file or folder in LosOS Cloud  /cloud/files?fileid=<id>
- *   repo   a repository on LosOS Git        /git/<owner>/<name>
- *   issue  an issue of LosOS Git's tracker  /git/issues/<key>
+ *   repo   a repository on LosOS Repos        /git/<owner>/<name>
+ *   issue  an issue of LosOS Repos's tracker  /git/issues/<key>
  *   project a project of the tracker        /git/issues/p/<key>
  *
  * An issue's title and a project's name are not stored with the pin: the
- * store asks LosOS Git for them as the person who opened the page, so a
+ * store asks LosOS Repos for them as the person who opened the page, so a
  * renamed issue shows its new title and an issue they may not read shows
  * only its key.
  *
@@ -241,9 +241,9 @@ async function installedFor(pins: readonly Pin[]): Promise<readonly InstalledApp
   }
 }
 
-/* An issue's title and a project's name, from LosOS Git's tracker as the
+/* An issue's title and a project's name, from LosOS Repos's tracker as the
  * person on the page. Asked only when there is such a pin; a box without
- * LosOS Git, or an issue they cannot read, leaves the key alone. */
+ * LosOS Repos, or an issue they cannot read, leaves the key alone. */
 async function namesFor(pins: readonly Pin[]): Promise<ReadonlyMap<string, string>> {
   const issues = pins.flatMap((pin) => (pin.kind === "issue" ? [pin.key] : []));
   const projects = pins.some((pin) => pin.kind === "project");

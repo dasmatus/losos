@@ -17,8 +17,8 @@ It is off until the operator turns it on, and then only for the tenants
 the operator names:
 
 ```nix
-losos.edge.exit.enable = true;
-losos.edge.tenants.alice.exit = true;
+losos.edgeGateway.exit.enable = true;
+losos.edgeGateway.tenants.alice.exit = true;
 ```
 
 ## How a computer joins
@@ -29,7 +29,7 @@ token and the key. The edge answers with:
 | Field | What it is |
 | --- | --- |
 | `address` | the computer's one address on the edge's `losos-exit` interface, kept for as long as the id stays |
-| `server_public_key`, `endpoint` | the edge's WireGuard key and where to dial it (`losos.edge.exit.endpoint`, by default the public domain on UDP 51820) |
+| `server_public_key`, `endpoint` | the edge's WireGuard key and where to dial it (`losos.edgeGateway.exit.endpoint`, by default the public domain on UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` and `::/0`: everything goes into the tunnel |
 | `onion`, `onion_port` | the edge's own onion address for the SOCKS door below, when it has one |
 | `socks_username`, `socks_password` | the credentials for that door; the password is new on every enrolment |
@@ -53,7 +53,7 @@ out and nothing of it is forwarded.
 
 ## Through Tor first
 
-With `losos.edge.exit.onion.enable`, the same enrolment also opens a SOCKS5
+With `losos.edgeGateway.exit.onion.enable`, the same enrolment also opens a SOCKS5
 server, `exit-socks`, behind an onion service of the edge's own. It is for
 a computer whose traffic already goes through Tor (LosOS Desktop's schizo
 mode): Tor carries the connection to the edge, and the edge makes it. The

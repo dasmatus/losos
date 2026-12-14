@@ -117,7 +117,7 @@ impl LabCore {
                 if p.starts_with("/nextcloud") {
                     return self.cloud_page(d, via_tunnel);
                 }
-                if p.starts_with("/git/") {
+                if p.starts_with("/repos/") {
                     return self.git_page(d);
                 }
                 let st = self.net.losos.boxes.get(&d.id);
@@ -281,7 +281,7 @@ impl LabCore {
         };
         let edges = match st {
             Some(s) if !s.edges.is_empty() => s.edges.iter().map(edge_row).collect::<String>(),
-            _ => "<div class=\"card\"><b>No edge proxy found.</b><br><span class=\"muted\">Tried mDNS <code>_losos-edge._tcp</code> on this network and the configured address. Sharing stays off.</span></div>".into(),
+            _ => "<div class=\"card\"><b>No edge gateway found.</b><br><span class=\"muted\">Tried mDNS <code>_losos-edge._tcp</code> on this network and the configured address. Sharing stays off.</span></div>".into(),
         };
         let path = match st.and_then(|s| s.path.as_ref()) {
             Some(p) => format!(
@@ -302,7 +302,7 @@ impl LabCore {
         let mesh = st.map(|s| s.mesh).unwrap_or("off");
         let market = st.map(|s| s.market).unwrap_or("unavailable");
         let html = format!(
-            "<div class=\"page\"><div class=\"pbar\"><img src=\"{plate}\" alt=\"LosOS\"><b>{}</b><span class=\"muted\">Home</span><span style=\"margin-left:auto\" class=\"muted\">Signed in on the LAN</span></div><div class=\"pbody\">\n    <h1>Apps</h1>\n    <div style=\"display:flex;gap:8px;flex-wrap:wrap\"><div class=\"card\" style=\"flex:1;min-width:120px\"><b>LosOS Cloud</b><br><span class=\"muted\">/nextcloud</span></div><div class=\"card\" style=\"flex:1;min-width:120px\"><b>LosOS Git</b><br><span class=\"muted\">/git/</span></div></div>\n    <h1 style=\"margin-top:12px\">Mesh</h1>\n    {edges}\n    <div class=\"card\"><b>Path</b>: {path}<br><b>Public address</b>: {public}<br><b>Mesh</b>: {} · <b>Market</b>: {}</div>\n  </div></div>",
+            "<div class=\"page\"><div class=\"pbar\"><img src=\"{plate}\" alt=\"LosOS\"><b>{}</b><span class=\"muted\">Home</span><span style=\"margin-left:auto\" class=\"muted\">Signed in on the LAN</span></div><div class=\"pbody\">\n    <h1>Apps</h1>\n    <div style=\"display:flex;gap:8px;flex-wrap:wrap\"><div class=\"card\" style=\"flex:1;min-width:120px\"><b>LosOS Cloud</b><br><span class=\"muted\">/nextcloud</span></div><div class=\"card\" style=\"flex:1;min-width:120px\"><b>LosOS Repos</b><br><span class=\"muted\">/git/</span></div></div>\n    <h1 style=\"margin-top:12px\">Mesh</h1>\n    {edges}\n    <div class=\"card\"><b>Path</b>: {path}<br><b>Public address</b>: {public}<br><b>Mesh</b>: {} · <b>Market</b>: {}</div>\n  </div></div>",
             esc(&d.name),
             esc(mesh),
             esc(market),
@@ -333,10 +333,10 @@ impl LabCore {
         let plate = &self.plate;
         page(
             200,
-            "LosOS Git",
-            Some("<title>LosOS Git</title>".into()),
+            "LosOS Repos",
+            Some("<title>LosOS Repos</title>".into()),
             format!(
-                "<div class=\"page\"><div class=\"pbar\"><img src=\"{plate}\" alt=\"\"><b>LosOS Git</b><span class=\"muted\">{}</span></div><div class=\"pbody\"><h1>Explore</h1><div class=\"card\"><b>notshared/losos-config</b> <span class=\"muted\">private</span><br><span class=\"muted\">Every apply, mode change and reset of this box is a commit here.</span></div></div></div>",
+                "<div class=\"page\"><div class=\"pbar\"><img src=\"{plate}\" alt=\"\"><b>LosOS Repos</b><span class=\"muted\">{}</span></div><div class=\"pbody\"><h1>Explore</h1><div class=\"card\"><b>notshared/losos-config</b> <span class=\"muted\">private</span><br><span class=\"muted\">Every apply, mode change and reset of this box is a commit here.</span></div></div></div>",
                 esc(&d.name)
             ),
         )

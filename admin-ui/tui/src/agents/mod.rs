@@ -697,7 +697,7 @@ fn version() -> String {
 }
 
 const DESCRIPTION: &str =
-    "Files in LosOS Cloud and repositories in LosOS Git, read from your LosOS box.";
+    "Files in LosOS Cloud and repositories in LosOS Repos, read from your LosOS box.";
 
 /// What the agent is told about the tools, as a skill or a context file.
 pub fn guide() -> String {
@@ -708,7 +708,7 @@ pub fn guide() -> String {
          - `cloud_list_folder`, `cloud_find_files` and `cloud_search_text` \
          look through the files in LosOS Cloud.\n\
          - `git_list_repositories` and `git_search_code` look through the \
-         repositories in LosOS Git.\n\
+         repositories in LosOS Repos.\n\
          - `box_status` says how the box is doing, and `whoami` which person \
          the tools act as.\n\n\
          When the owner asks about their own files, notes or code and does not \
@@ -719,7 +719,7 @@ pub fn guide() -> String {
 
 fn skill() -> String {
     format!(
-        "---\nname: {NAME}\ndescription: Use when the owner asks about their own files, notes or repositories, which live on their LosOS box. Reads LosOS Cloud and LosOS Git through the {NAME} MCP tools.\n---\n\n{}",
+        "---\nname: {NAME}\ndescription: Use when the owner asks about their own files, notes or repositories, which live on their LosOS box. Reads LosOS Cloud and LosOS Repos through the {NAME} MCP tools.\n---\n\n{}",
         guide()
     )
 }

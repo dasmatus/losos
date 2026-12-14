@@ -33,8 +33,8 @@ prepínač:
 | Spýtať sa AI v ostatných aplikáciách | `losos.assistant.enable` | Cloud, Mail, Poznámky, Diagramy, Chat a Git |
 | Stavať s AI | `losos.builder.enable` | Editor widgetov a Vaše aplikácie |
 | LosOS Tag | `losos.tag.enable` | Asistent `@LosOS` v chate |
-| LosOS Reviewer | `losos.ai.review.enable` | Komentáre k pull requestom v LosOS Git |
-| Rozdelenie úloh | `losos.ai.issues.enable` | Rozdeliť a zhrnúť úlohy v LosOS Git |
+| LosOS Reviewer | `losos.ai.review.enable` | Komentáre k pull requestom v LosOS Repos |
+| Rozdelenie úloh | `losos.ai.issues.enable` | Rozdeliť a zhrnúť úlohy v LosOS Repos |
 | Hlasový agent v hovoroch | `losos.calls.agent.enable` | Pridať LosOS do hovoru v prehliadači |
 | Zoskupovanie tvárí na fotkách | `losos.cloud.photos.faces` | Zoskupiť tváre na fotkách v LosOS Cloud |
 

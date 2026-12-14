@@ -3,7 +3,7 @@
 # Three VMs on one network:
 #   * `edge`   — an official edge (an open gateway the box vets,
 #                nix/tests/open-gateway.nix) with a coins-only market
-#                settling USDC on Base, and Binance's onramp (losos.edge.market.usdc.binance)
+#                settling USDC on Base, and Binance's onramp (losos.edgeGateway.market.usdc.binance)
 #                pointed at a stand-in for Binance Connect on loopback. The
 #                partner key and token are sealed with systemd-creds the way
 #                an operator seals them, and the registrar reads them through
@@ -273,7 +273,7 @@ pkgs.testers.nixosTest {
           "f ${proxyToken} 0600 root root - ${proxyTokenValue}"
           "f ${agentToken} 0600 root root - test-agent-token"
         ];
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.dasmat.us";
           publicDomain = "losos.dasmat.us";
@@ -380,8 +380,8 @@ pkgs.testers.nixosTest {
           hostName = "mattbox";
           backend.package = lososPkgs.losos-ctl;
           admin.ui = lososPkgs.losos-admin-ui;
-          proxy = {
-            enable = true;
+          edgeGateway = {
+            tunnel.enable = true;
             inherit registrarUrl;
           };
         };

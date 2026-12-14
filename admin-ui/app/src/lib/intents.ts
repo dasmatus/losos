@@ -109,7 +109,7 @@ export function openFileHref(id: number): string {
   return `/cloud/open/${id}`;
 }
 
-/** `/git/issues?new=1&…`: LosOS Git's tracker with a new issue started,
+/** `/repos/issues?new=1&…`: LosOS Repos's tracker with a new issue started,
  *  its title and description filled in, in project `into` when that is
  *  one the person may write to. */
 export function newIssueHref(draft: { title?: string; body?: string; into?: string }): string {
@@ -117,7 +117,7 @@ export function newIssueHref(draft: { title?: string; body?: string; into?: stri
   if (draft.title !== undefined && draft.title.trim() !== "") q.set("title", draft.title.trim().slice(0, 200));
   if (draft.body !== undefined && draft.body !== "") q.set("body", draft.body.slice(0, 4000));
   if (draft.into !== undefined && draft.into !== "") q.set("into", draft.into);
-  return `/git/issues?${q.toString()}`;
+  return `/repos/issues?${q.toString()}`;
 }
 
 /** A title for an issue made of picked text: its first line, cut short. */
@@ -139,7 +139,7 @@ export function quotedFrom(text: string, from: string): string {
 let git: "unknown" | "absent" | "present" = "unknown";
 let asked = false;
 
-/** Whether this box runs LosOS Git, for "Make an issue": asked once a page,
+/** Whether this box runs LosOS Repos, for "Make an issue": asked once a page,
  *  and offered until the box has said no. */
 export function canMakeIssue(): boolean {
   if (!asked) {

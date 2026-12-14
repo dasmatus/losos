@@ -14,7 +14,7 @@ ako samostatná stránka. **Wiki** v bočnom paneli ju otvorí na adrese
 Je to aj zoznam všetkých wiki na boxe. Jeden zoznam ukazuje každú wiki na
 boxe, ktorú smiete čítať:
 
-- **Priestory**: wiki repozitárov v LosOS Git, ktoré sa píšu tu.
+- **Priestory**: wiki repozitárov v LosOS Repos, ktoré sa píšu tu.
 - **Znalostné bázy**: priečinky poznámok zverejnené z
   [Poznámok v LosOS Cloud](notes-and-knowledge-bases). Píšu sa v
   Poznámkach; zoznam odkazuje na ich stránky.
@@ -27,7 +27,7 @@ naraz a tie isté slová ponúkne aj vyhľadávaniu v príručke.
 
 ## Priestory \{#spaces}
 
-Priestor je wiki repozitára v [LosOS Git](losos-git). Jeho stránky sú
+Priestor je wiki repozitára v [LosOS Repos](losos-repos). Jeho stránky sú
 súbory v Markdowne vo vlastnom repozitári Git vedľa kódu,
 `<repozitár>.wiki.git`, v rovnakom usporiadaní ako vo Forgejo a na GitHube.
 Box, ktorý prešiel z Forgejo, tam svoje wiki už má a zobrazia sa ako
@@ -43,7 +43,7 @@ Kto smie čo, sa riadi repozitárom:
 
 **Nový priestor** vytvorí repozitár s daným názvom a zvolenou viditeľnosťou
 a napíše jeho prvú stránku. Ak chcete dať wiki existujúcemu repozitáru,
-otvorte ho v LosOS Git a v jeho ponuke zvoľte **Wiki**.
+otvorte ho v LosOS Repos a v jeho ponuke zvoľte **Wiki**.
 
 ## Stránky \{#pages}
 
@@ -80,7 +80,7 @@ git clone https://<box>/git/<vlastník>/<repozitár>.wiki.git
 ```
 
 Na push treba tie isté práva a ten istý token ako na push do samotného
-repozitára (pozri [LosOS Git](losos-git)). Prvý push na adresu wiki
+repozitára (pozri [LosOS Repos](losos-repos)). Prvý push na adresu wiki
 repozitára priestor vytvorí. Stránky napísané v prehliadači a stránky
 poslané Gitom sú tie isté súbory.
 
@@ -96,5 +96,5 @@ verejný priestor sa dá čítať bez prihlásenia, aj cez edge. Kto smie písa�
 vidí **Upraviť**, ktoré stránku otvorí v LosOS Wiki.
 `https://<box>/wiki/` vypíše všetky priestory, ktoré smiete čítať.
 
-Keď LosOS Git drží svoje stránky za LosOS Login
-(`losos.git.site.requireSignIn`), sú za ním aj zverejnené stránky.
+Keď LosOS Repos drží svoje stránky za LosOS Login
+(`losos.repos.site.requireSignIn`), sú za ním aj zverejnené stránky.

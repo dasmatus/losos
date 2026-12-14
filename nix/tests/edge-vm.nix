@@ -1,12 +1,12 @@
 # nixos-test-vms config for the master-proxy edge + appliance.
 #
 # Boots two VMs:
-#   * `edge`      — losos.edge.enable: Traefik (master) + tunnel server +
+#   * `edge`      — losos.edgeGateway.enable: Traefik (master) + tunnel server +
 #                   losos-registrar (serve). The registrar API is bound to
-#                   `::` (losos.edge.registrarApiBind, dual-stack) only because
+#                   `::` (losos.edgeGateway.registrarApiBind, dual-stack) only because
 #                   there is no Traefik/TLS path in the VM (no LE, no DNS) —
 #                   the appliance dials it directly over HTTP.
-#   * `appliance` — losos.proxy.enable: tunnel client (dials edge:2333) +
+#   * `appliance` — losos.edgeGateway.tunnel.enable: tunnel client (dials edge:2333) +
 #                   losos-registrar announce (register/heartbeat) + a minimal
 #                   Nginx on :80 (the slave proxy) serving a known page.
 #
@@ -90,14 +90,14 @@ pkgs.testers.nixosTest {
           secretFiles
         ];
 
-        # edge.nix wires losos.edge.registrar.package = self.packages...;
+        # edge.nix wires losos.edgeGateway.registrar.package = self.packages...;
         # testers.nixosTest has no flake `self`, so supply a shim pointing at
         # the same package the flake would build.
         _module.args.self = {
           packages.x86_64-linux.losos-registrar = lososPkgs.losos-registrar;
         };
 
-        losos.edge = {
+        losos.edgeGateway = {
           enable = true;
           acmeEmail = "test@losos.cfd"; # satisfies the assertion; LE won't run usefully in-VM
           # test-only: appliance dials the API directly over the inter-VM
@@ -140,13 +140,13 @@ pkgs.testers.nixosTest {
 
         losos = {
           hostName = "mattbox";
-          proxy = {
-            enable = true;
+          edgeGateway = {
+            tunnel.enable = true;
             # Dial the edge by its node name. The nixosTest framework's
             # /etc/hosts maps `edge` to an IPv6 2001:db8::/64 address, and
             # the tunnel binds `::` (dual-stack) by default, so the appliance's
             # native resolution reaches the tunnel + registrar API directly.
-            edgeTunnelEndpoint = "edge:2333";
+            tunnelEndpoint = "edge:2333";
             registrarUrl = "http://edge:8443"; # direct, no Traefik/TLS in-VM
             hostname = "mattbox.losos.cfd";
             applianceId = "mattbox";
@@ -332,7 +332,7 @@ pkgs.testers.nixosTest {
     edge.wait_until_fails("curl -fsS http://127.0.0.1:50000/")
     edge.wait_until_succeeds(f"test \"$({https} -o /dev/null -w '%{{http_code}}')\" = 404")
 
-    # 6. Enrollment is closed. options.nix calls losos.edge.tenants the
+    # 6. Enrollment is closed. options.nix calls losos.edgeGateway.tenants the
     #    security boundary — "the registrar only ever writes Traefik routers
     #    for ids listed here" — but every assertion above registers `mattbox`,
     #    which IS whitelisted. These are the negative cases.

@@ -11,7 +11,7 @@ network can reach it, and nothing else can.
 
 ## What you get
 
-- LosOS Cloud and LosOS Git at the box's address, for everyone on the
+- LosOS Cloud and LosOS Repos at the box's address, for everyone on the
   network who has an account.
 - The admin pages, unlocked with the owner's password.
 - Nightly self-repair and self-update, an encrypted disk, the hardening
@@ -43,7 +43,7 @@ itself, and the update path needs no edge.
 | Network      | Name                        | `losos` until you set one in the wizard           |
 | Network      | Encrypt the connection      | on; the certificate is the box's own              |
 | Network      | Reachable from outside      | off, which is what makes it a box on its own      |
-| Apps         | LosOS Git                   | on                                                |
+| Apps         | LosOS Repos                   | on                                                |
 | Hardware     | Graphics                    | off unless the box has a GPU you want pods to use |
 | Security     | the four extra protections  | off; each one costs something                     |
 

@@ -1,5 +1,5 @@
 //! LosOS Cloud's boards, taken into the tracker once
-//! (`losos-git import-boards`, run by `losos-git-boards-import.service`
+//! (`losos-repos import-boards`, run by `losos-repos-boards-import.service`
 //! from a copy of the cloud's database).
 //!
 //! A board becomes a project, its columns the project's workflow, its cards

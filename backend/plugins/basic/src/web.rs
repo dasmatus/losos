@@ -151,7 +151,7 @@ pub fn forwarded(req: &Request) -> Forwarded {
 
 /// A form sent from another site is refused. The cookies are SameSite
 /// already; this holds for a browser that ignores that, the way
-/// `server::cross_site` holds for LosOS Git.
+/// `server::cross_site` holds for LosOS Repos.
 #[must_use]
 pub fn same_site(req: &Request) -> bool {
     if let Some(site) = req.header("sec-fetch-site") {

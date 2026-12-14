@@ -20,7 +20,7 @@
 # socket only nginx can open, so a Remote-User it reads is nginx's.
 #
 # Where the media goes depends on the edge. A box that tunnels through one
-# (losos.proxy.enable) opens no port for calls either: losos-calls keeps one
+# (losos.edgeGateway.tunnel.enable) opens no port for calls either: losos-calls keeps one
 # QUIC connection to the edge the tunnel uses, the edge gives it a UDP port
 # there, and the browsers are told the edge's addresses
 # (edge/registrar/src/calls_relay.rs). The edge's certificate is pinned by
@@ -49,8 +49,8 @@ let
   tap = config.lososInternal.callsTap;
   # The account chat runs as.
   user = config.lososInternal.chatUser;
-  proxy = config.losos.proxy;
-  throughEdge = proxy.enable;
+  proxy = config.losos.edgeGateway;
+  throughEdge = proxy.tunnel.enable;
   voice = import ../nix/voice.nix { inherit pkgs; };
   edgePathEnv = "/run/losos/edge-path.env";
   edgeNone = "/run/losos/edge-none";

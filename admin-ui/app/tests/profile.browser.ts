@@ -117,12 +117,18 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
     locked: [],
   });
 
-  await page.route('**/api/**', (route) => json(route, 200, {}));
+  await page.route('**/api/**', (route) => {
+    if (new URL(route.request().url()).pathname.startsWith('/cloud/')) return route.fallback();
+    return json(route, 200, {});
+  });
   // /cloud/api/ sits under the same **/api/** glob; LosOS Cloud is off in
   // these checks unless a later route says otherwise.
   await page.route('**/cloud/api/**', (route) => route.fulfill({ status: 404, body: 'no cloud' }));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
-  await page.route('**/api/me', (route) => json(route, 200, me()));
+  await page.route('**/api/me', (route) => {
+    if (new URL(route.request().url()).pathname !== '/api/me') return route.fallback();
+    return json(route, 200, me());
+  });
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
@@ -409,7 +415,7 @@ await check('a Cloud photo that is too large or forbidden is refused in words, w
   await picker.locator('[data-action=pick]').click();
   await page.getByTestId('profile-error').waitFor();
   assert.match(await page.getByTestId('profile-error').innerText(), /32 MB|32 MB|32 MiB|zu groß|príliš veľká/i);
-  assert.equal(await page.getByTestId('profile-crop-canvas').count(), 0);
+  assert.equal(await page.getByTestId('profile-crop-canvas').isVisible(), false);
 
   await page.getByTestId('profile-banner-cloud').click();
   await picker.locator('[data-entry="secret.png"]').click();

@@ -1,10 +1,10 @@
 /* LosOS design tokens — the one palette, shared by three front ends.
  *
- * The admin SPA imports this file from index.css (LosOS Git's pages are the
+ * The admin SPA imports this file from index.css (LosOS Repos's pages are the
  * SPA's own), and the Nextcloud theme and LosOS Login in admin-ui/themes/
  * ship it verbatim beside their own stylesheets (admin-ui/themes/default.nix
  * copies this exact file). So a colour changed here changes on the homepage,
- * in LosOS Git, in Nextcloud and on the sign-in page together, which is the
+ * in LosOS Repos, in Nextcloud and on the sign-in page together, which is the
  * whole point: an owner who goes from the box's homepage to their files to
  * their repositories should not be able to tell where one app ends and the
  * next begins.

@@ -190,13 +190,13 @@ quinn = { version = "0.11", default-features = false, features = ["runtime-tokio
 # src/plugin/host.rs, each checked against its manifest.
 wasmtime = { version = "51", default-features = false, features = ["anyhow", "runtime", "cranelift", "component-model", "std", "parallel-compilation"] }
 
-# LosOS Git (src/forge/, the losos-git binary): git's smart HTTP requests
+# LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in
 # the lock file through zip.
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
 # Mesh CI (src/ci/, the losos-ci binary) reads GitHub Actions workflows,
-# which are YAML, out of a commit's tree, which LosOS Git hands over as a
+# which are YAML, out of a commit's tree, which LosOS Repos hands over as a
 # gzipped tar. serde_yaml is the crate edge/registrar already reads with.
 serde_yaml = "0.9"
 tar = { version = "0.4", default-features = false }
@@ -267,8 +267,8 @@ name = "losos-office"
 path = "src/bin/losos-office.rs"
 
 [[bin]]
-name = "losos-git"
-path = "src/bin/losos-git.rs"
+name = "losos-repos"
+path = "src/bin/losos-repos.rs"
 
 [[bin]]
 name = "losos-ci"

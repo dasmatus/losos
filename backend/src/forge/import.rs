@@ -1,12 +1,12 @@
-//! Forgejo's records, carried into LosOS Git once, on the first start after
-//! a box stops running Forgejo (`losos-git import-forgejo`, run by
-//! `losos-git-forgejo-import.service` in modules/git.nix).
+//! Forgejo's records, carried into LosOS Repos once, on the first start after
+//! a box stops running Forgejo (`losos-repos import-forgejo`, run by
+//! `losos-repos-forgejo-import.service` in modules/repos.nix).
 //!
 //! The unit exports the tables below from Forgejo's database as JSON, one
 //! array of rows per table (`<from>/tables/<table>.json`, the shape both
 //! `psql`'s `json_agg` and `sqlite3 -json` give), next to a full dump of the
 //! database and a copy of the attachments. This reads the JSON and writes
-//! what LosOS Git has a place for: accounts, repositories, collaborators,
+//! what LosOS Repos has a place for: accounts, repositories, collaborators,
 //! tokens (hashed as Forgejo hashed them, so they keep working), labels,
 //! issues, pull requests, comments, assignees and attachments.
 //!
@@ -48,7 +48,7 @@ pub const TABLES: &[&str] = &[
 pub struct Report {
     /// Rows Forgejo had, per table.
     pub forgejo: BTreeMap<String, usize>,
-    /// Rows now in LosOS Git (this run or an earlier one), per table.
+    /// Rows now in LosOS Repos (this run or an earlier one), per table.
     pub imported: BTreeMap<String, usize>,
     /// Every row left out, and why, in plain words.
     pub not_imported: Vec<String>,
@@ -130,7 +130,7 @@ fn read_table(from: &Path, table: &str) -> anyhow::Result<Vec<Row>> {
     }
 }
 
-/// Forgejo's scopes as LosOS Git knows them. Families LosOS Git has no use
+/// Forgejo's scopes as LosOS Repos knows them. Families LosOS Repos has no use
 /// for (packages, notifications, organisations, ActivityPub) are dropped.
 fn scopes(forgejo: &str) -> Vec<String> {
     let mut out: Vec<String> = forgejo
@@ -168,7 +168,7 @@ fn remember(tx: &Transaction<'_>, kind: &str, forgejo_id: i64, local: i64) -> ru
 }
 
 /// Read the export in `from` into `store`. Attachments are copied into
-/// `<state_dir>/attachments/`. One transaction: a failure leaves LosOS Git
+/// `<state_dir>/attachments/`. One transaction: a failure leaves LosOS Repos
 /// as it was, and the next start tries again.
 pub fn import(store: &Store, state_dir: &Path, from: &Path) -> anyhow::Result<Report> {
     let mut tables = BTreeMap::new();
@@ -425,15 +425,15 @@ pub fn import(store: &Store, state_dir: &Path, from: &Path) -> anyhow::Result<Re
         );
         if hash.is_empty() || salt.is_empty() || last_eight.len() != 8 {
             report.note(format!(
-                "The token \"{name}\" was stored in a form LosOS Git cannot check; make a \
-                 new one with `losos git setup`."
+                "The token \"{name}\" was stored in a form LosOS Repos cannot check; make a \
+                 new one with `losos repos setup`."
             ));
             continue;
         }
         let granted = scopes(&text(row, "scope"));
         if granted.is_empty() {
             report.note(format!(
-                "The token \"{name}\" only allowed things LosOS Git does not have ({}).",
+                "The token \"{name}\" only allowed things LosOS Repos does not have ({}).",
                 text(row, "scope")
             ));
             continue;
@@ -682,7 +682,7 @@ pub fn import(store: &Store, state_dir: &Path, from: &Path) -> anyhow::Result<Re
         let Some(issue) = mapped(&tx, "issue", int(row, "issue_id"))? else {
             if int(row, "release_id") > 0 {
                 report.note(format!(
-                    "The release file \"{name}\" was left out (LosOS Git has no releases); \
+                    "The release file \"{name}\" was left out (LosOS Repos has no releases); \
                      it is in the copy of Forgejo's attachments."
                 ));
             } else {
@@ -731,7 +731,7 @@ pub fn import(store: &Store, state_dir: &Path, from: &Path) -> anyhow::Result<Re
         let n = tables[table].len();
         if n > 0 {
             report.note(format!(
-                "{n} {what} were not carried over (LosOS Git has none); they are in the \
+                "{n} {what} were not carried over (LosOS Repos has none); they are in the \
                  database dump."
             ));
         }
@@ -921,7 +921,7 @@ mod tests {
             super::super::db::Permission::Write
         );
 
-        // The old token opens LosOS Git; the package-only one does not exist.
+        // The old token opens LosOS Repos; the package-only one does not exist.
         let (who, t) = store
             .token_owner("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1234abcd")
             .unwrap()
@@ -1002,7 +1002,7 @@ mod tests {
     }
 
     #[test]
-    fn forgejo_scopes_keep_what_losos_git_has() {
+    fn forgejo_scopes_keep_what_losos_repos_has() {
         assert_eq!(scopes("all"), vec!["all"]);
         assert_eq!(
             scopes("read:package,write:issue,read:repository"),

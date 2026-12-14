@@ -19,7 +19,7 @@
   "files": [
     { "path": "${LOSOS_ADMIN_UI_DIR:-}", "access": "ro" },
     { "path": "/run/losos-cloud/http.sock", "access": "ro" },
-    { "path": "/run/losos-git/http.sock", "access": "ro" },
+    { "path": "/run/losos-repos/http.sock", "access": "ro" },
     { "path": "/run/losos-office/http.sock", "access": "ro" }
   ],
   "http": ["${LOSOS_LOGIN_URL:-}", "http://127.0.0.1:${LOSOS_ADMIN_PORT:-8082}"],
@@ -30,7 +30,7 @@
     "login": "${LOSOS_LOGIN_URL:-}",
     "api": "http://127.0.0.1:${LOSOS_ADMIN_PORT:-8082}",
     "cloudSocket": "/run/losos-cloud/http.sock",
-    "gitSocket": "/run/losos-git/http.sock",
+    "gitSocket": "/run/losos-repos/http.sock",
     "officeSocket": "/run/losos-office/http.sock"
   }
 }

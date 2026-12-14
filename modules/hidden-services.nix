@@ -2,7 +2,7 @@
 #
 # With either switch on, the box has an address on that network: a `.onion`
 # name, a `.b32.i2p` name. Each reaches what the box's public name reaches
-# through an edge, LosOS Cloud, LosOS Git and LosOS Login, and never the
+# through an edge, LosOS Cloud, LosOS Repos and LosOS Login, and never the
 # admin pages, with no edge and no open port. The daemons and the list they
 # serve are modules/hidden-lib.nix; this file is what the box adds.
 #

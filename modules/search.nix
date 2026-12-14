@@ -6,12 +6,12 @@
 #                        one into an SQLite full-text index, as `losos-cloud`
 #   losos-search-cloud   one search of that index per connection
 #   losos-search-git     one `git grep` over the repositories' default
-#                        branches per connection, as `losos-git`
+#                        branches per connection, as `losos-repos`
 #
 # The two searches are socket-activated with Accept=yes: systemd holds the
 # socket, starts a process for each search and nothing stays in memory in
 # between. The sockets are 0600 root, so lososd is the only client; it relays
-# GET /api/cloud/text and /api/git/text to them.
+# GET /api/cloud/text and /api/repos/text to them.
 #
 # Each unit sees one directory of the apps' state and nothing else under
 # /var/lib: the indexer the owner's files (read-only) and its index, the Git
@@ -33,11 +33,11 @@ let
   # The owner's files as LosOS Cloud keeps them (modules/cloud.nix).
   files = "/var/lib/losos-cloud/notshared/files";
   withCloud = config.losos.cloud.enable;
-  repos = "/var/lib/losos-git/repositories";
+  repos = "/var/lib/losos-repos/repositories";
   runDir = "/run/losos-search";
   cloudSocket = "${runDir}/cloud.sock";
   gitSocket = "${runDir}/git.sock";
-  withGit = config.losos.git.enable;
+  withGit = config.losos.repos.enable;
 
   sandbox = {
     NoNewPrivileges = true;
@@ -153,7 +153,7 @@ in
 
       (lib.mkIf withGit {
         systemd.sockets.losos-search-git = {
-          description = "Searches of the text in LosOS Git repositories";
+          description = "Searches of the text in LosOS Repos repositories";
           wantedBy = [ "sockets.target" ];
           socketConfig = {
             ListenStream = gitSocket;
@@ -163,13 +163,13 @@ in
           };
         };
         systemd.services."losos-search-git@" = {
-          description = "One search of the text in LosOS Git repositories";
+          description = "One search of the text in LosOS Repos repositories";
           serviceConfig =
             sandbox
             // perConnection
             // {
-              User = "losos-git";
-              Group = "losos-git";
+              User = "losos-repos";
+              Group = "losos-repos";
               ExecStart = lib.escapeShellArgs [
                 search
                 "git"

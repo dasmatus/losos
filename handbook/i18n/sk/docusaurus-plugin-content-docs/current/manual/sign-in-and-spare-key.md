@@ -55,9 +55,9 @@ Po niekoľkých nesprávnych heslách za sebou LosOS Login to meno na pár minú
 odmietne. Počkajte a skúste to znova.
 :::
 
-## LosOS Cloud a LosOS Git \{#losos-cloud-and-losos-git}
+## LosOS Cloud a LosOS Repos \{#losos-cloud-and-losos-repos}
 
-LosOS Cloud aj LosOS Git vás prihlásia cez LosOS Login, na vlastnej sieti
+LosOS Cloud aj LosOS Repos vás prihlásia cez LosOS Login, na vlastnej sieti
 zariadenia aj cez internet. Keď otvoríte niektorú z nich neprihlásení,
 ocitnete sa v LosOS Login; prihláste sa tam raz a pustia vás obe aplikácie,
 bez druhého hesla. Ani jedna aplikácia neukazuje vlastnú prihlasovaciu
@@ -81,7 +81,7 @@ tokeny. Sieťový priečinok LosOS Cloud berie v sieti zariadenia vaše meno a
 heslo z LosOS Login a cez internet heslo aplikácie; pozrite
 [Súbory vo vašom počítači](files-on-your-computer).
 
-**Odhlásiť sa** v LosOS Cloud vás odhlási aj z LosOS Login. LosOS Git si
+**Odhlásiť sa** v LosOS Cloud vás odhlási aj z LosOS Login. LosOS Repos si
 nevedie vlastné prihlásenie: na každej stránke sa pýta LosOS Login, takže
 odhlásenie z LosOS Login (v správcovských stránkach alebo v LosOS Cloud)
 vás odhlási aj z neho. Karta LosOS Cloud, ktorá je už otvorená, zostane
@@ -127,7 +127,7 @@ Tabuľku toho, čo môže každá rola, nájdete v časti
 ![Panel Používatelia: všetci so svojou rolou a tabuľka toho, čo môže každá rola.](@site/docs/img/settings-users-sk.png)
 
 Nový človek má **Vlastný účet** zapnutý. Meno a heslo mu odovzdajte sami. Prihlási sa cez LosOS Login. LosOS Cloud aj
-LosOS Git mu pri prvom otvorení vytvoria vlastný účet.
+LosOS Repos mu pri prvom otvorení vytvoria vlastný účet.
 
 Každý človek má štítok so svojou rolou. Kto má overovaciu aplikáciu alebo
 prístupový kľúč, má štítok **Dvojstupňové**. Koho zadržiava pravidlo
@@ -146,7 +146,7 @@ Každý človek v zozname má tieto tlačidlá:
   ostatní nemali vidieť. Zobrazia sa iba pri tom, kto nejaký má.
 - **Odstrániť** mu hneď zastaví prihlasovanie do správcovských stránok aj do
   oboch aplikácií a zmaže jeho profil. Jeho účty a súbory v LosOS Cloud a
-  LosOS Git na zariadení zostanú.
+  LosOS Repos na zariadení zostanú.
 
 Váš vlastný riadok tlačidlá nemá. Riadok vlastníka má iba **Obnoviť
 dvojstupňové**, pre iného správcu. Vlastníka tu nikto nemôže odstrániť,
@@ -171,13 +171,13 @@ nemá.
   profilu je vždy aj vaše prihlasovacie meno, takže sa za vás fotkou nikto
   nevydá. Farba, ktorú vyberiete, je zároveň farbou zvýraznenia vašich
   vlastných stránok. Zafarbí tlačidlá, odkazy a vybrané miesto v bočnom
-  paneli, na stránkach správy, v LosOS Cloud aj v LosOS Git, s JavaScriptom
+  paneli, na stránkach správy, v LosOS Cloud aj v LosOS Repos, s JavaScriptom
   aj bez neho. Kým žiadnu nevyberiete, vaše stránky ostanú modrozelené.
-- **Vaše údaje**: celé meno a e-mailová adresa. LosOS Cloud aj LosOS Git
+- **Vaše údaje**: celé meno a e-mailová adresa. LosOS Cloud aj LosOS Repos
   ukazujú tie isté. Prihlasovacie meno môže zmeniť iba správca.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie
   také pravidlo. Nové heslo sa riadi rovnakými pravidlami ako prvé a otvára
-  aj LosOS Cloud a LosOS Git.
+  aj LosOS Cloud a LosOS Repos.
 - **Dvojstupňové prihlásenie**: či máte overovaciu aplikáciu a koľko
   prístupových kľúčov. **Otvoriť LosOS Login** otvorí vlastnú stránku LosOS
   Login na novej karte, kde ich pridáte alebo odstránite. S ktorýmkoľvek z
@@ -199,10 +199,10 @@ Pravidlá prihlásenia**:
 
 Koho pravidlo zachytí, je zadržaný. Stále sa prihlási, ale správcovské
 stránky mu ukážu iba **Váš účet** s poznámkou, čo treba urobiť, a LosOS
-Login ho nepustí do LosOS Cloud ani LosOS Git. Keď si zvolí nové heslo alebo
+Login ho nepustí do LosOS Cloud ani LosOS Repos. Keď si zvolí nové heslo alebo
 pridá druhý faktor, zvyšok sa znova otvorí. Po novom druhom faktore si ho
 LosOS Login raz vypýta pred ďalšou stránkou. Zadržaný človek, ktorý otvorí
-LosOS Cloud alebo LosOS Git, uvidí stránku, ktorá ho pošle do jeho účtu; ten sa otvára na vlastnej sieti zariadenia.
+LosOS Cloud alebo LosOS Repos, uvidí stránku, ktorá ho pošle do jeho účtu; ten sa otvára na vlastnej sieti zariadenia.
 
 Kým začnete vyžadovať dvojstupňové prihlásenie, pridajte si overovaciu
 aplikáciu alebo prístupový kľúč do vlastného účtu. Zariadenie pravidlo
@@ -249,7 +249,7 @@ LosOS Login prijíma prístupové kľúče (passkeys). Pridáte si ho na stránk
 LosOS Login z [Vášho účtu](#your-account), cez HTTPS, keď je certifikát
 zariadenia nainštalovaný. Na prihlasovacej stránke vás potom telefón alebo
 notebook prihlási vlastným odomknutím namiesto mena a hesla, do
-správcovských stránok, LosOS Cloud aj LosOS Git. Prístupový kľúč nie je
+správcovských stránok, LosOS Cloud aj LosOS Repos. Prístupový kľúč nie je
 druhý náhradný kľúč: otvára iba váš vlastný účet.
 
 ## Okno na prevzatie \{#the-claim-window}

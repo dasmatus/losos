@@ -1,7 +1,7 @@
-//! The edge as a way out to the internet (`losos.edge.exit.*`,
+//! The edge as a way out to the internet (`losos.edgeGateway.exit.*`,
 //! `modules/edge-exit.nix`, `handbook/docs/in-depth/edge-exit.md`).
 //!
-//! A tenant the operator lets out (`losos.edge.tenants.<id>.exit`) enrols a
+//! A tenant the operator lets out (`losos.edgeGateway.tenants.<id>.exit`) enrols a
 //! WireGuard key with `POST /exit` and gets an address on the edge's
 //! `losos-exit` interface back. Its traffic then leaves from the edge's
 //! public address, the way a VPN's does. LosOS Desktop's network machine is

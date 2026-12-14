@@ -388,7 +388,7 @@ pkgs.testers.nixosTest {
         print(got["calls"][0])
 
     with subtest("the box holds the companion's token to its read-only routes"):
-        for path in ["/api/me", "/api/status", "/api/git/repos"]:
+        for path in ["/api/me", "/api/status", "/api/repos/repos"]:
             code, said = me(f"losos agents call GET {path} 2>&1", check=False)
             assert "403" not in said.splitlines()[0], (path, said)
         for path in ["/api/state", "/api/settings", "/api/access", "/api/people"]:

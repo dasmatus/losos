@@ -1,6 +1,6 @@
 # Screenshots of a booted box, for PR descriptions and films.
 #
-# The box is the real front door: nginx, LosOS Login, lososd, LosOS Git, the
+# The box is the real front door: nginx, LosOS Login, lososd, LosOS Repos, the
 # admin pages and the handbook, all built from this tree. LosOS Cloud is a
 # stub (lososd in native mode with an `occ` that says "installed"), as in
 # nix/tests/identity.nix. A client VM claims the box as Matus, signs in
@@ -17,13 +17,13 @@
 # The PNGs and manifest.json land in out/shots/. Without a plan it takes the
 # overview. The plan's format is at the top of shoot.ts.
 #
-# It evaluates on a tree without LosOS Git too (the module is imported when
+# It evaluates on a tree without LosOS Repos too (the module is imported when
 # it exists), so the same file takes the Before shots on an older commit.
 { pkgs }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
-  hasGit = builtins.pathExists ../../modules/git.nix;
+  hasGit = builtins.pathExists ../../modules/repos.nix;
 
   browsers = pkgs.playwright-driver.browsers.override {
     withFirefox = false;
@@ -62,7 +62,7 @@ pkgs.testers.nixosTest {
           ../../modules/identity.nix
           ../../modules/config-repo.nix
         ]
-        ++ lib.optional hasGit ../../modules/git.nix;
+        ++ lib.optional hasGit ../../modules/repos.nix;
         losos = {
           hostName = "mattbox";
           backend.package = lososPkgs.losos-ctl;

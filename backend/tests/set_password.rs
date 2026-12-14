@@ -3,7 +3,7 @@
 //!
 //! The password itself lives in the people file (`crate::people`), written by
 //! the HTTP and D-Bus layers. The command validates both arguments before any
-//! effect and keeps LosOS Git's account in step for the owner.
+//! effect and keeps LosOS Repos's account in step for the owner.
 
 use losos_ctl::fake::FakeLosos;
 use losos_ctl::losos::cmd_set_password;
@@ -91,7 +91,7 @@ fn validation_errors_never_quote_the_password() {
 
 #[test]
 fn a_user_that_would_be_read_as_a_flag_is_refused() {
-    // A user name reaches LosOS Git's admin calls; one that reads as a flag
+    // A user name reaches LosOS Repos's admin calls; one that reads as a flag
     // could change nobody's password and still look like success.
     let err = validate_user("--version").unwrap_err();
     assert!(err.contains("flag"), "unhelpful: {err}");

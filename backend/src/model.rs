@@ -137,7 +137,7 @@ pub struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// The registrar URL of the company edge the owner let manage this box's
-    /// LosOS Cloud, LosOS Git and app settings (`crate::edge::manager_active`).
+    /// LosOS Cloud, LosOS Repos and app settings (`crate::edge::manager_active`).
     /// `None`, the default, is nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub managed_by: Option<String>,
@@ -151,10 +151,10 @@ pub struct State {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sharing_edge_seen: bool,
     /// The same as `sharing_paused_at`, for `losos.sharingLocally`: when the
-    /// box turned sharing with its local gateways off because none answered.
+    /// box turned sharing with its local edge gateways off because none answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_sharing_paused_at: Option<u64>,
-    /// A local gateway has answered since `losos.sharingLocally` was last
+    /// A local edge gateway has answered since `losos.sharingLocally` was last
     /// turned on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_sharing_edge_seen: bool,

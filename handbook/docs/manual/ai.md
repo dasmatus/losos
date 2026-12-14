@@ -29,8 +29,8 @@ on, and they may not work. Each one has its own switch on the same pane:
 | Ask AI in the other apps | `losos.assistant.enable` | Cloud, Mail, Notes, Diagrams, Chat and Git |
 | Build with AI | `losos.builder.enable` | The widget editor and Your apps |
 | LosOS Tag | `losos.tag.enable` | The `@LosOS` assistant in chat |
-| LosOS Reviewer | `losos.ai.review.enable` | Comments on pull requests in LosOS Git |
-| Issue breakdown | `losos.ai.issues.enable` | Break down and summarise issues in LosOS Git |
+| LosOS Reviewer | `losos.ai.review.enable` | Comments on pull requests in LosOS Repos |
+| Issue breakdown | `losos.ai.issues.enable` | Break down and summarise issues in LosOS Repos |
 | Voice agent in calls | `losos.calls.agent.enable` | Add LosOS to a call in the browser |
 | Face grouping in photos | `losos.cloud.photos.faces` | Group faces in LosOS Cloud's photos |
 
@@ -56,7 +56,7 @@ losos options set builder.enable true   # experimental
 
 Ask AI and the issue helpers can run on this device. That covers **Ask AI in
 LosOS Office**, **Ask AI in the other apps**, **Issue breakdown** and **Issue
-summary** in LosOS Git. They run a small model, **Gemma 3 270M
+summary** in LosOS Repos. They run a small model, **Gemma 3 270M
 instruction-tuned**, in your browser, exported to **4-bit ONNX**. About
 **330 MB** is downloaded once from your box, kept in the browser on this
 device, and can be removed again. The model's use is subject to the **Gemma
@@ -84,7 +84,7 @@ box's settings; it does not need Apply.
 Which AI features run on this device is a choice. **Build with AI** and
 **Assistants** always run on the box by choice, because they need the box's
 bigger models and tools; that includes **LosOS Tag**, and the **call agent**
-is an Assistant. **LosOS Git's AI review** runs on the box in the background on
+is an Assistant. **LosOS Repos's AI review** runs on the box in the background on
 every push; there is no device in the loop. Other features run on this device when they are on and
 the routing above picks this device, otherwise on the box when it can answer,
 with a transparent fallback after a failure on this device.

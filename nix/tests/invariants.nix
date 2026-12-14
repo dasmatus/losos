@@ -128,10 +128,10 @@ assert must
     lib.all (u: !(lib.hasInfix "losos.dasmat.us" u)) lists
   )
   "a substituter or local-cache upstream names losos.dasmat.us: the GitHub Pages copy is no longer a substituter, and asking it costs a round trip before every miss";
-assert must (config.losos.proxy.registrarUrl == null)
-  "losos.proxy.registrarUrl defaults to ${toString config.losos.proxy.registrarUrl}: the box discovers its edge over mDNS, never a hardcoded host";
-assert must (config.losos.proxy.edgeTunnelEndpoint == null)
-  "losos.proxy.edgeTunnelEndpoint defaults to ${toString config.losos.proxy.edgeTunnelEndpoint}: the tunnel comes from the mDNS advert, never a baked-in host";
+assert must (config.losos.edgeGateway.registrarUrl == null)
+  "losos.edgeGateway.registrarUrl defaults to ${toString config.losos.edgeGateway.registrarUrl}: the box discovers its edge over mDNS, never a hardcoded host";
+assert must (config.losos.edgeGateway.tunnelEndpoint == null)
+  "losos.edgeGateway.tunnelEndpoint defaults to ${toString config.losos.edgeGateway.tunnelEndpoint}: the tunnel comes from the mDNS advert, never a baked-in host";
 assert must (!(config.systemd.services.lososd.environment ? LOSOS_EDGE_URL))
   "lososd probes LOSOS_EDGE_URL=${
     config.systemd.services.lososd.environment.LOSOS_EDGE_URL or ""
@@ -142,10 +142,16 @@ assert must (!(config.systemd.services.lososd.serviceConfig.MemoryDenyWriteExecu
   "lososd runs with MemoryDenyWriteExecute: Wasmtime cannot make its compiled plugins executable, lososd exits at start and restarts forever, and every /api/ request on the installed box answers 502";
 assert must ((config.systemd.services.lososd.serviceConfig.ProcSubset or "all") != "pid")
   "lososd runs with ProcSubset=pid: that hides /proc/devices and /proc/mounts, lvm2's vgs exits 4 without them, and every `losos-ctl grow` (the Storage pane's Use reserve) fails at its first step";
-assert must (lib.elem "/git/" (frontRoutes config) && config.systemd.services ? losos-git)
-  "LosOS Git is not on the box: no /git/ route on the front vhost or no losos-git.service, so the configuration repository has nowhere to go and the nightly update stops following main";
+assert must
+  (
+    lib.elem "/repos/" (frontRoutes config)
+    && lib.elem "/git/" (frontRoutes config)
+    && config.systemd.services ? losos-repos
+    && lib.elem "losos-git.service" config.systemd.services.losos-repos.aliases
+  )
+  "LosOS Repos is not on the box: no /repos/ route (or its legacy /git/ twin) on the front vhost or no losos-repos.service, so the configuration repository has nowhere to go and the nightly update stops following main";
 assert must (lib.elem "r /var/lib/losos/k3s-static-pods/forgejo.yaml" config.systemd.tmpfiles.rules)
-  "the Forgejo static pod of an older generation is not removed: it keeps port 3000, where LosOS Git listens for lososd";
+  "the Forgejo static pod of an older generation is not removed: it keeps port 3000, where LosOS Repos listens for lososd";
 assert must (mesh.boot.kernel.sysctl."vm.overcommit_memory" == 1)
   "vm.overcommit_memory is not settled on a box that joins the mesh: rke2 and redis both define it, and a clash means a box with Join the mesh on does not build";
 assert must (lib.elem "node.longhorn.io/create-default-disk=true" mesh.services.rke2.nodeLabel)

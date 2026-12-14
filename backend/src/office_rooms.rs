@@ -227,7 +227,7 @@ pub fn members(
     }
     for share in shares {
         if covers(file_id, share, &parent) {
-            let who = crate::git_rooms::address(
+            let who = crate::repos_rooms::address(
                 &share.recipient,
                 server,
                 crate::app_names::OWNER_ACCOUNT,

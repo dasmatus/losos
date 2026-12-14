@@ -16,10 +16,10 @@ let
   must = cond: msg: if cond then true else throw "nix/tests/no-hardcoded-edge.nix: ${msg}";
   env = config.systemd.services.lososd.environment or { };
 in
-assert must (config.losos.proxy.registrarUrl == null)
-  "losos.proxy.registrarUrl defaults to ${toString config.losos.proxy.registrarUrl}: the box must discover its edge over mDNS, never a hardcoded host";
-assert must (config.losos.proxy.edgeTunnelEndpoint == null)
-  "losos.proxy.edgeTunnelEndpoint defaults to ${toString config.losos.proxy.edgeTunnelEndpoint}: the tunnel endpoint comes from the mDNS advert, never a baked-in host";
+assert must (config.losos.edgeGateway.registrarUrl == null)
+  "losos.edgeGateway.registrarUrl defaults to ${toString config.losos.edgeGateway.registrarUrl}: the box must discover its edge over mDNS, never a hardcoded host";
+assert must (config.losos.edgeGateway.tunnelEndpoint == null)
+  "losos.edgeGateway.tunnelEndpoint defaults to ${toString config.losos.edgeGateway.tunnelEndpoint}: the tunnel endpoint comes from the mDNS advert, never a baked-in host";
 assert must (!(env ? LOSOS_EDGE_URL))
   "lososd has LOSOS_EDGE_URL=${env.LOSOS_EDGE_URL or ""}: that is the configured probe, and with no override it must be unset so the scan does not dial a host";
 assert must (!(env ? LOSOS_EDGE_TUNNEL))
@@ -40,22 +40,22 @@ pkgs.runCommand "losos-no-hardcoded-edge"
     fixture="$src/admin-ui/app/tests/fixtures/options.json"
 
     if awk '
-      /proxy\.registrarUrl = lib.mkOption/ { inopt=1 }
-      inopt && /proxy\.[a-zA-Z]+ = lib.mkOption/ && !/proxy\.registrarUrl/ { inopt=0 }
+      /edgeGateway\.registrarUrl = lib.mkOption/ { inopt=1 }
+      inopt && /edgeGateway\.[a-zA-Z]+ = lib.mkOption/ && !/edgeGateway\.registrarUrl/ { inopt=0 }
       inopt && /default = "[^"]+"/ { print; found=1 }
       END { exit found ? 0 : 1 }
     ' "$options"; then
-      echo "proxy.registrarUrl still has a string default" >&2
+      echo "edgeGateway.registrarUrl still has a string default" >&2
       fail=1
     fi
 
     if awk '
-      /proxy\.edgeTunnelEndpoint = lib.mkOption/ { inopt=1 }
-      inopt && /proxy\.[a-zA-Z]+ = lib.mkOption/ && !/proxy\.edgeTunnelEndpoint/ { inopt=0 }
+      /edgeGateway\.tunnelEndpoint = lib.mkOption/ { inopt=1 }
+      inopt && /edgeGateway\.[a-zA-Z]+ = lib.mkOption/ && !/edgeGateway\.tunnelEndpoint/ { inopt=0 }
       inopt && /default = "[^"]+"/ { print; found=1 }
       END { exit found ? 0 : 1 }
     ' "$options"; then
-      echo "proxy.edgeTunnelEndpoint still has a string default" >&2
+      echo "edgeGateway.tunnelEndpoint still has a string default" >&2
       fail=1
     fi
 
@@ -74,14 +74,14 @@ pkgs.runCommand "losos-no-hardcoded-edge"
       fail=1
     fi
 
-    registrar_default="$(jq -r '.options[] | select(.name=="proxy.registrarUrl") | .default | if . == null then "null" else tostring end' "$fixture")"
+    registrar_default="$(jq -r '.options[] | select(.name=="edgeGateway.registrarUrl") | .default | if . == null then "null" else tostring end' "$fixture")"
     if [ "$registrar_default" != "null" ]; then
-      echo "admin-ui/app/tests/fixtures/options.json proxy.registrarUrl default is $registrar_default, not null" >&2
+      echo "admin-ui/app/tests/fixtures/options.json edgeGateway.registrarUrl default is $registrar_default, not null" >&2
       fail=1
     fi
-    tunnel_default="$(jq -r '.options[] | select(.name=="proxy.edgeTunnelEndpoint") | .default | if . == null then "null" else tostring end' "$fixture")"
+    tunnel_default="$(jq -r '.options[] | select(.name=="edgeGateway.tunnelEndpoint") | .default | if . == null then "null" else tostring end' "$fixture")"
     if [ "$tunnel_default" != "null" ]; then
-      echo "admin-ui/app/tests/fixtures/options.json proxy.edgeTunnelEndpoint default is $tunnel_default, not null" >&2
+      echo "admin-ui/app/tests/fixtures/options.json edgeGateway.tunnelEndpoint default is $tunnel_default, not null" >&2
       fail=1
     fi
 

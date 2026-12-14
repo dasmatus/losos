@@ -8,7 +8,7 @@ slug: /manual/logs
 
 **Settings › Logs** shows what the box's services wrote to the system
 journal: the control service, LosOS Login, the web server, LosOS Cloud,
-LosOS Git, the apps, backups, updates and the rest. When something fails,
+LosOS Repos, the apps, backups, updates and the rest. When something fails,
 this is where the box says why, and you read it in the browser. Nobody has
 to sign in to the box itself.
 

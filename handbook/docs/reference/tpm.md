@@ -61,7 +61,7 @@ That has two consequences.
    the reader mounts the ESP, copies the key out of the initrd and opens the
    volume. That needs
    ordinary Linux tools and a few minutes. It exposes the owner's files in
-   LosOS Cloud, the repositories in LosOS Git, the admin key and the rest of
+   LosOS Cloud, the repositories in LosOS Repos, the admin key and the rest of
    `/persist`.
 2. The mesh storage key loses its chip and falls back to a plain file at
    `/var/secrets/losos-shared-key`, on the same volume as the data it

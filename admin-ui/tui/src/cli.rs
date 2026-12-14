@@ -93,9 +93,10 @@ pub enum Command {
         #[command(subcommand)]
         command: CloudCommand,
     },
-    Git {
+    #[command(alias = "git")]
+    Repos {
         #[command(subcommand)]
-        command: GitCommand,
+        command: ReposCommand,
     },
     Agents {
         #[command(subcommand)]
@@ -199,7 +200,7 @@ pub enum CloudCommand {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum GitCommand {
+pub enum ReposCommand {
     Setup {
         #[arg(long, value_name = "NAME")]
         device: Option<String>,
@@ -293,8 +294,8 @@ const ABOUT: &[(&[&str], &str)] = &[
     (&["ci", "setup"], "tui.help.cmd.ciSetup"),
     (&["cloud"], "tui.help.cmd.cloud"),
     (&["cloud", "setup"], "tui.help.cmd.cloudSetup"),
-    (&["git"], "tui.help.cmd.git"),
-    (&["git", "setup"], "tui.help.cmd.gitSetup"),
+    (&["repos"], "tui.help.cmd.git"),
+    (&["repos", "setup"], "tui.help.cmd.gitSetup"),
     (&["agents"], "tui.help.cmd.agents"),
     (&["agents", "list"], "tui.help.cmd.agentsList"),
     (&["agents", "install"], "tui.help.cmd.agentsInstall"),
@@ -538,8 +539,8 @@ mod tests {
         let cli = parse(&args(&["git", "credential", "get"])).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Git {
-                command: GitCommand::Credential { .. }
+            Some(Command::Repos {
+                command: ReposCommand::Credential { .. }
             })
         ));
         let cli = parse(&args(&["agents", "install", "codex", "zed", "--yes"])).unwrap();

@@ -407,9 +407,9 @@ await check('a Markdown file offers Office in its menu, and adds no policy viola
   await row.click({ button: 'right' });
   const item = page.getByRole('menuitem', { name: 'Open in LosOS Office' });
   await item.waitFor();
-  // Openers open the file in a tab of its own.
-  const [tab] = await Promise.all([context.waitForEvent('page'), item.click()]);
-  await tab.waitForURL(/\/cloud\/office\/78$/);
+  // A /cloud/ opener stays in this document (entry-menu navigate).
+  await item.click();
+  await page.waitForURL(/\/cloud\/office\/78$/);
   assert.deepEqual(await violations(page), BASELINE);
   await context.close();
 });

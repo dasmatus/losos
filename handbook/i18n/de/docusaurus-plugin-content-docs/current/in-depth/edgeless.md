@@ -18,7 +18,7 @@ selben Netz finden und erreichen einander weiterhin.
 
 | | Edgelose Box |
 | --- | --- |
-| Eigene Dateien, Apps, LosOS Cloud, LosOS Git, Chat und Anrufe im LAN | funktioniert |
+| Eigene Dateien, Apps, LosOS Cloud, LosOS Repos, Chat und Anrufe im LAN | funktioniert |
 | Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen im eigenen Netz | funktioniert, über `<name>.local` |
 | Entsperren der Festplatte beim Start | funktioniert: TPM2, TPM2 und ein eigener Tang-Server, oder die Schlüsseldatei |
 | Die Box über eine Edge im Internet veröffentlichen (der Tunnel) | nicht verfügbar |
@@ -42,7 +42,7 @@ einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
 
 Eine Option schaltet die Edge ab: `losos.edgeless`. Sie ist standardmäßig
 aus. Eingeschaltet hält sie alles ab, was nur eine Edge leisten kann, egal
-was die anderen Einstellungen sagen: `losos.proxy.enable`,
+was die anderen Einstellungen sagen: `losos.edgeGateway.tunnel.enable`,
 `losos.cluster.enable`, `losos.cluster.shareCompute`,
 `losos.sharingMyStorage`, `losos.sharingLocally` und
 `losos.inference.lend.enable`. Eine Konfiguration, die die Festplatte an

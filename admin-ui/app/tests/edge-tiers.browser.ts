@@ -190,7 +190,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 await check('a link through a gateway is secondary and names its cluster', async () => {
   const { page, context } = await open('secondary');
   await page.getByText('Secondary connection through gw-a').waitFor();
-  await page.getByText(/A local gateway of the cluster office/).waitFor();
+  await page.getByText(/A local edge gateway of the cluster office/).waitFor();
   assert.equal(await page.locator('[data-link-held="yes"]').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Move here' }).isDisabled(), false);
   await shoot(page, 'secondary');
@@ -217,7 +217,7 @@ await check('a box that left a banned official edge names it and its official cl
 
 await check('the box ends TLS itself: the edge cannot read its traffic', async () => {
   const { page, context } = await open('tls-sealed');
-  await page.getByText("The edge cannot read this box's traffic").waitFor();
+  await page.getByText("The edge gateway cannot read this box's traffic").waitFor();
   await page.getByText(/holds its own certificate for mattbox\.losos\.dasmat\.us/).waitFor();
   await page.getByText('Encrypted to this box').waitFor();
   assert.equal(await page.locator('[data-public-tls="box"]').count(), 1);
@@ -227,7 +227,7 @@ await check('the box ends TLS itself: the edge cannot read its traffic', async (
 
 await check('no certificate of its own yet: the edge reads the traffic, and the row says so', async () => {
   const { page, context } = await open('tls-edgeReads');
-  await page.getByText("The edge can read this box's traffic").waitFor();
+  await page.getByText("The edge gateway can read this box's traffic").waitFor();
   await page.getByText('Readable').waitFor();
   assert.equal(await page.locator('[data-public-tls="edge"]').count(), 1);
   await shoot(page, 'tls-edge-reads');
@@ -237,7 +237,7 @@ await check('no certificate of its own yet: the edge reads the traffic, and the 
 await check('a lapsed certificate stays with the box', async () => {
   const { page, context } = await open('tls-lapsed');
   await page.getByText("This box's certificate has lapsed").waitFor();
-  await page.getByText(/The edge does not take TLS back/).waitFor();
+  await page.getByText(/The edge gateway does not take TLS back/).waitFor();
   await context.close();
 });
 

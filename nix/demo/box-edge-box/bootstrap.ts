@@ -262,6 +262,10 @@ function nixf(...args: string[]): string {
   if (p.status !== 0) die(p.stderr?.trim() || `nix ${args.join(" ")} failed`);
   return p.stdout ?? "";
 }
+// A local path (--ref .) is pinned to where bootstrap ran: stage two is
+// re-run from any folder later, and "." there would fetch whatever tree
+// happens to be there instead of this one.
+if (flake.startsWith(".")) flake = resolve(flake);
 say(`Looking up ${flake} ...`);
 let meta: { locked?: { rev?: string } };
 try {
@@ -565,6 +569,11 @@ if (mode === "light") {
 } else {
   if (cmd === "build") { fullSrc(); fullRun(["build"]); }
   else if (cmd === "demo" || cmd === "run") {
+    // Refresh the fetched tree first, as build does: fullRun alone only
+    // fetches when src is missing, so a re-run bootstrap (new --ref, or a
+    // tree that moved on since) would otherwise keep driving the stale
+    // copy from whenever src was first linked.
+    fullSrc();
     fullRun(["build"]);
     hostMdnsUp();
     fullRun(["up"]);

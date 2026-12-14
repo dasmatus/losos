@@ -1,7 +1,7 @@
 # Box names that wallets find
 
 A box's name on an official edge pays the box's wallet once its owner binds
-it (handbook, [Master proxy → Paid by name](https://losos.dasmat.us/in-depth/master-proxy)).
+it (handbook, [Edge gateway → Paid by name](https://losos.dasmat.us/in-depth/master-proxy)).
 The edge serves the record from its own zone, signed by Knot. A buyer's
 wallet finds it only when public DNS can validate that zone from the root:
 the parent has to delegate the zone to the edge and publish the zone's DS

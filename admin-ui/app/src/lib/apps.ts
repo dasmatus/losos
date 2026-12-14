@@ -1,7 +1,7 @@
 /* The app catalogue, and which of it actually exists on this box.
  *
  * Files and Photos are pages of LosOS Cloud's web app (`/cloud/`, served by
- * `losos-cloud`, modules/cloud.nix), Code is LosOS Git, and Settings is
+ * `losos-cloud`, modules/cloud.nix), Code is LosOS Repos, and Settings is
  * this admin page. A tile for an app that is not there is a lie the owner
  * discovers by clicking it and landing on an error page, so the catalogue
  * below is inert data and `deriveApps` is the only thing that decides what
@@ -13,7 +13,7 @@
  * already serves and reads the result:
  *
  *   Files -> GET /status.php         JSON, `installed: true` once LosOS Cloud runs
- *   Code  -> GET /git/api/v1/version 200 when LosOS Git is answering
+ *   Code  -> GET /git/api/v1/version 200 when LosOS Repos is answering
  *
  * Both are same-origin, so `connect-src 'self'` allows them and no token is
  * needed, which is the point: the homepage paints before anyone signs in.
@@ -71,7 +71,7 @@ export interface AppDefinition {
 /** Where LosOS Cloud's web app answers on this box's front door. */
 export const FILES_BASE = "/cloud";
 /** Where the code host answers on this box's front door, when it does. */
-export const CODE_BASE = "/git";
+export const CODE_BASE = "/repos";
 
 /** Where the first-run wizard lives in this SPA. */
 export const SETUP_ROUTE = "/setup";
@@ -395,7 +395,7 @@ export async function probeFiles(options: ProbeOptions = {}): Promise<Availabili
   return "present";
 }
 
-/** Is the code host there? LosOS Git's version answering, signed out, is
+/** Is the code host there? LosOS Repos's version answering, signed out, is
  *  the whole test. */
 export async function probeCode(options: ProbeOptions = {}): Promise<Availability> {
   const base = options.codeBase ?? CODE_BASE;

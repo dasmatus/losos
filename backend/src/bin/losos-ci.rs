@@ -23,12 +23,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Take LosOS Git's events, plan runs, follow jobs on the mesh.
+    /// Take LosOS Repos's events, plan runs, follow jobs on the mesh.
     Serve {
         /// The database, the logs and the commits in flight.
         #[arg(long, default_value = "/var/lib/losos-ci")]
         state_dir: PathBuf,
-        /// Where LosOS Git sends pushes and pull requests.
+        /// Where LosOS Repos sends pushes and pull requests.
         #[arg(long, default_value = "/run/losos-ci-events/events.sock")]
         events_socket: PathBuf,
         /// Where this box's runner asks for work.
@@ -37,10 +37,10 @@ enum Cmd {
         /// Where lososd's ci plugin relays the admin pages' requests.
         #[arg(long, default_value = "/run/losos-ci/api.sock")]
         page_socket: PathBuf,
-        /// LosOS Git's internal socket.
-        #[arg(long, default_value = "/run/losos-git-peers/internal.sock")]
+        /// LosOS Repos's internal socket.
+        #[arg(long, default_value = "/run/losos-repos-peers/internal.sock")]
         git_socket: PathBuf,
-        /// `github.server_url` for the workflows: this box's LosOS Git.
+        /// `github.server_url` for the workflows: this box's LosOS Repos.
         #[arg(long)]
         server_url: String,
         /// Jobs of private repositories may go to other boxes.

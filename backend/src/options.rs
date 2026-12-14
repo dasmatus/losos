@@ -137,19 +137,65 @@ pub fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
 /// Keys an older `overrides.nix` may still spell the old way, and the option
 /// each one is today. [`crate::overrides::parse_settings`] honours the
 /// first, so a file that reads back fine there must pass the gate here too.
-/// The `forgejo.` ones are LosOS Git's settings from before it replaced
+/// The `forgejo.` ones are LosOS Repos's settings from before it replaced
 /// Forgejo (modules/options.nix keeps them evaluating); joined under the new
 /// name, the next Apply writes them that way. `proxy.edgeRatholeEndpoint`
 /// is the edge tunnel's address from before it moved to QUIC, and
 /// `tag.unslothUrl` the assistants' endpoint from before they asked the
 /// box's own Ollama.
 const ALIASES: &[(&str, &str)] = &[
-    ("cfd.enable", "proxy.enable"),
-    ("forgejo.enable", "git.enable"),
-    ("forgejo.site.requireSignIn", "git.site.requireSignIn"),
-    ("forgejo.site.defaultPrivate", "git.site.defaultPrivate"),
-    ("forgejo.site.pushCreate", "git.site.pushCreate"),
-    ("proxy.edgeRatholeEndpoint", "proxy.edgeTunnelEndpoint"),
+    ("cfd.enable", "edgeGateway.tunnel.enable"),
+    ("proxy.enable", "edgeGateway.tunnel.enable"),
+    ("proxy.edgeTunnelEndpoint", "edgeGateway.tunnelEndpoint"),
+    ("proxy.edgeRatholeEndpoint", "edgeGateway.tunnelEndpoint"),
+    ("proxy.bansFile", "edgeGateway.bansFile"),
+    ("proxy.registrarUrl", "edgeGateway.registrarUrl"),
+    ("proxy.hostname", "edgeGateway.hostname"),
+    ("proxy.applianceId", "edgeGateway.applianceId"),
+    ("proxy.tokenFile", "edgeGateway.tokenFile"),
+    ("proxy.tunnelPinFile", "edgeGateway.tunnelPinFile"),
+    (
+        "proxy.tlsPassthrough.enable",
+        "edgeGateway.tlsPassthrough.enable",
+    ),
+    (
+        "proxy.tlsPassthrough.acmeServer",
+        "edgeGateway.tlsPassthrough.acmeServer",
+    ),
+    (
+        "proxy.tlsPassthrough.acmeEmail",
+        "edgeGateway.tlsPassthrough.acmeEmail",
+    ),
+    ("proxy.pauseSharingAfter", "edgeGateway.pauseSharingAfter"),
+    ("proxy.gateways.tpmRoots", "edgeGateway.trust.tpmRoots"),
+    ("proxy.gateways.images", "edgeGateway.trust.images"),
+    ("proxy.gateways.payouts", "edgeGateway.trust.payouts"),
+    (
+        "proxy.gateways.domain.enable",
+        "edgeGateway.trust.domain.enable",
+    ),
+    (
+        "proxy.gateways.domain.server",
+        "edgeGateway.trust.domain.server",
+    ),
+    (
+        "proxy.gateways.domain.trustAnchors",
+        "edgeGateway.trust.domain.trustAnchors",
+    ),
+    (
+        "proxy.gateways.domain.trustAnchorRoot",
+        "edgeGateway.trust.domain.trustAnchorRoot",
+    ),
+    ("proxy.heartbeatInterval", "edgeGateway.heartbeatInterval"),
+    ("proxy.registrar.package", "edgeGateway.registrar.package"),
+    ("forgejo.enable", "repos.enable"),
+    ("forgejo.site.requireSignIn", "repos.site.requireSignIn"),
+    ("forgejo.site.defaultPrivate", "repos.site.defaultPrivate"),
+    ("forgejo.site.pushCreate", "repos.site.pushCreate"),
+    ("git.enable", "repos.enable"),
+    ("git.site.requireSignIn", "repos.site.requireSignIn"),
+    ("git.site.defaultPrivate", "repos.site.defaultPrivate"),
+    ("git.site.pushCreate", "repos.site.pushCreate"),
     ("tag.unslothUrl", "tag.url"),
     ("ai.assistant.enable", "assistant.enable"),
     ("ai.builder.enable", "builder.enable"),
@@ -157,7 +203,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("ai.lend.enable", "inference.lend.enable"),
     ("ai.callsAgent.enable", "calls.agent.enable"),
     ("ai.faces.enable", "cloud.photos.faces"),
-    ("ai.skypilot.enable", "edge.skypilot.enable"),
+    ("ai.skypilot.enable", "edgeGateway.skypilot.enable"),
 ];
 
 fn canonical(key: &str) -> &str {
@@ -443,9 +489,9 @@ pub(crate) mod tests {
                  "default":true,"current":true,"danger":false,"fixed":null,"readOnly":false},
                 {"name":"hostName","group":"general","editor":{"kind":"str"},"nixType":"string",
                  "description":"The box's name.","default":"mattbox","current":"mattbox","danger":true,"fixed":null,"readOnly":false},
-                {"name":"git.enable","group":"git","editor":{"kind":"bool"},"nixType":"boolean",
+                {"name":"repos.enable","group":"repos","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":true,"current":true,"danger":false,"fixed":null,"readOnly":false},
-                {"name":"git.site.defaultPrivate","group":"git","editor":{"kind":"enum","values":["last","private","public"]},"nixType":"one of",
+                {"name":"repos.site.defaultPrivate","group":"repos","editor":{"kind":"enum","values":["last","private","public"]},"nixType":"one of",
                  "default":"last","current":"last","danger":false,"fixed":null,"readOnly":false},
                 {"name":"vms.host","group":"vms","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":false,"current":false,"danger":false,"fixed":null,"readOnly":false,"needs":"sharingMyStorage"},
@@ -457,14 +503,14 @@ pub(crate) mod tests {
                  "default":["https://proxy.losos.dasmat.us"],"current":["https://proxy.losos.dasmat.us"],"danger":true,"fixed":null,"readOnly":false},
                 {"name":"tls.certFile","group":"tls","editor":{"kind":"nullable","inner":{"kind":"str","form":"path"}},"nixType":"null or string",
                  "default":null,"current":"/var/secrets/x","danger":false,"fixed":null,"readOnly":false},
-                {"name":"proxy.enable","group":"proxy","editor":{"kind":"bool"},"nixType":"boolean",
+                {"name":"edgeGateway.tunnel.enable","group":"edgeGateway","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":false,"current":false,"danger":true,"fixed":null,"readOnly":false},
                 {"name":"tpm.enable","group":"tpm","editor":{"kind":"bool"},"nixType":"boolean",
                  "default":true,"current":true,"danger":false,"fixed":"installer","readOnly":true},
                 {"name":"backend.package","group":"backend","editor":{"kind":"opaque","reason":"null or package"},"nixType":"null or package",
                  "default":{"package":"losos-ctl"},"current":{"package":"losos-ctl"},"danger":true,"fixed":null,"readOnly":true}
               ],
-              "excluded": {"edge": "the VPS side"}
+              "excluded": {"edgeGateway.server": "the VPS side"}
             }"#,
         )
         .unwrap()
@@ -497,7 +543,7 @@ pub(crate) mod tests {
             }
         );
         let back =
-            serde_json::to_value(&doc.find("git.site.defaultPrivate").unwrap().editor).unwrap();
+            serde_json::to_value(&doc.find("repos.site.defaultPrivate").unwrap().editor).unwrap();
         assert_eq!(
             back,
             json!({"kind":"enum","values":["last","private","public"]})
@@ -519,16 +565,16 @@ pub(crate) mod tests {
         let opts = out["options"].as_array().unwrap();
         let by = |n: &str| opts.iter().find(|o| o["name"] == n).unwrap().clone();
         assert_eq!(by("hostName")["set"], "\"box2\"");
-        assert_eq!(by("git.enable")["set"], Value::Null);
+        assert_eq!(by("repos.enable")["set"], Value::Null);
         // The legacy spelling lands on the option it became, and a retired
         // one is no stray: lososd drops it on the next write.
-        assert_eq!(by("proxy.enable")["set"], "true");
+        assert_eq!(by("edgeGateway.tunnel.enable")["set"], "true");
         assert_eq!(out["stray"], json!([{"key": "ghost", "value": "1"}]));
         assert_eq!(out["available"], true);
         let out = join(&doc, "{ ... }:\n{\n  losos.forgejo.enable = false;\n}\n");
         let opts = out["options"].as_array().unwrap();
-        let git = opts.iter().find(|o| o["name"] == "git.enable").unwrap();
-        assert_eq!(git["set"], "false", "Forgejo's switch is LosOS Git's now");
+        let git = opts.iter().find(|o| o["name"] == "repos.enable").unwrap();
+        assert_eq!(git["set"], "false", "Forgejo's switch is LosOS Repos's now");
         assert_eq!(out["stray"], json!([]));
     }
 
@@ -539,18 +585,18 @@ pub(crate) mod tests {
         let opts = out["options"].as_array().unwrap();
         let by = |n: &str| opts.iter().find(|o| o["name"] == n).unwrap().clone();
         assert_eq!(by("vms.host")["needs"], "sharingMyStorage");
-        assert!(by("git.enable").get("needs").is_none());
+        assert!(by("repos.enable").get("needs").is_none());
     }
 
     #[test]
     fn a_body_of_fitting_literals_passes() {
         let doc = sample();
-        let body = "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.git.enable = false;\n  \
-                    losos.git.site.defaultPrivate = \"private\";\n  losos.storage.fillPercent = 75;\n  \
+        let body = "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.repos.enable = false;\n  \
+                    losos.repos.site.defaultPrivate = \"private\";\n  losos.storage.fillPercent = 75;\n  \
                     losos.cluster.idleLoadThreshold = 0.5;\n  \
                     losos.cache.substituters = [ \"https://a\" \"https://b\" ];\n  \
                     losos.tls.certFile = null;\n  losos.cfd.enable = true;\n}\n";
-        // `cfd.enable` is checked as proxy.enable, the option it became.
+        // `cfd.enable` is checked as edgeGateway.tunnel.enable, the option it became.
         assert_eq!(check_body(&doc, body), Ok(()));
         let body = body.replace("losos.cfd.enable = true", "losos.cfd.enable = 1");
         let err = check_body(&doc, &body).unwrap_err();
@@ -580,7 +626,7 @@ pub(crate) mod tests {
     fn literals_of_the_wrong_kind_are_refused_with_the_rule() {
         let doc = sample();
         let cases = [
-            ("losos.git.enable = \"yes\";", "must be true or false"),
+            ("losos.repos.enable = \"yes\";", "must be true or false"),
             (
                 "losos.storage.fillPercent = 10;",
                 "must be between 50 and 100",
@@ -591,7 +637,7 @@ pub(crate) mod tests {
             ),
             ("losos.cluster.idleLoadThreshold = 1;", "must be a decimal"),
             (
-                "losos.git.site.defaultPrivate = \"open\";",
+                "losos.repos.site.defaultPrivate = \"open\";",
                 "must be one of last, private, public",
             ),
             ("losos.hostName = box;", "must be a double-quoted string"),
@@ -648,8 +694,8 @@ pub(crate) mod tests {
         let doc = sample();
         let cases: Vec<(&str, Value)> = vec![
             ("hostName", json!("box-2")),
-            ("git.enable", json!(false)),
-            ("git.site.defaultPrivate", json!("private")),
+            ("repos.enable", json!(false)),
+            ("repos.site.defaultPrivate", json!("private")),
             ("storage.fillPercent", json!(80)),
             ("cluster.idleLoadThreshold", json!(1.0)),
             ("cluster.idleLoadThreshold", json!(0.25)),

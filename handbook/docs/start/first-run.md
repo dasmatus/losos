@@ -63,7 +63,7 @@ letter, an upper-case letter, a digit and a symbol such as `-` or `!`. The
 wizard ticks each rule as you type. You become the box's first
 administrator, and you sign in to the admin pages on LosOS Login, the box's
 sign-in page at `https://<box>/auth/`, with this name and password. The same
-password opens LosOS Cloud and LosOS Git.
+password opens LosOS Cloud and LosOS Repos.
 
 <img src={require("../img/wizard-step2-password.png").default} alt="Step 2 with a sign-in name and a password typed in: each of the four password rules is ticked as it is met." width="520" />
 

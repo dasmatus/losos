@@ -1,12 +1,12 @@
 ---
-title: Kontrola s AI v LosOS Git
+title: Kontrola s AI v LosOS Repos
 sidebar_position: 4.6
 slug: /manual/ai-review
 ---
 
-# Kontrola s AI v LosOS Git
+# Kontrola s AI v LosOS Repos
 
-LosOS Reviewer číta pull requesty repozitára v LosOS Git a nechá k nim
+LosOS Reviewer číta pull requesty repozitára v LosOS Repos a nechá k nim
 kontrolu, podobne ako to robí kontrolný bot na hostovanej forge. Beží na
 zariadení s tým istým jazykovým modelom ako Vytvoriť s AI, takže kód
 zariadenie neopustí a kontrola nič nestojí.
@@ -15,7 +15,7 @@ V každom repozitári je vypnutý, kým ho niekto nezapne.
 
 ## Zapnutie \{#turning-it-on}
 
-Otvorte repozitár v LosOS Git, potom **Nastavenia**, a zapnite **Kontrolu
+Otvorte repozitár v LosOS Repos, potom **Nastavenia**, a zapnite **Kontrolu
 s AI**. Prepínač vidia len administrátori repozitára.
 
 Prepínač sa nedá zapnúť, kým je **LosOS Reviewer** vypnutý v
@@ -98,6 +98,6 @@ niekoľkými súbormi je skontrolovaný za pár minút. Vytváranie vo Vytvoriť
 AI a kontrola zdieľajú model a každé počká na aktuálnu otázku toho
 druhého.
 
-LosOS Git sa dostane len na adresy na samotnom zariadení. Kontrolór
+LosOS Repos sa dostane len na adresy na samotnom zariadení. Kontrolór
 nepoužíva zdieľané počítače siete, pretože by tak poslal váš kód na
 zariadenia iných ľudí.

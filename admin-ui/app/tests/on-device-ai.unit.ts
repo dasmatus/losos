@@ -583,7 +583,7 @@ test("steps() parser, copied from the Rust tests; list shapes; max eight; full s
   const long = `- ${"x".repeat(130)}`;
   assert.equal(prompt.steps(long)[0]?.length, 120);
   // Empty after trimming is skipped; inner spacing kept.
-  assert.deepEqual(prompt.steps("- .\n- x\n-   x  ."), ["x", "x"]); // `-   x  .` trim then trailing . 
+  assert.deepEqual(prompt.steps("- .\n- x\n-   x  ."), ["x", "x"]); // `-   x  .` trim then trailing .
 });
 
 test("steps() trims and matches Rust trim_start_matches(['.', ')'])", () => {

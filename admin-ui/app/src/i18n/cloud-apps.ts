@@ -1,6 +1,6 @@
 import { defineMessages } from "./define";
 
-/* The Apps pane's two accordions, LosOS Cloud and LosOS Git, each with its
+/* The Apps pane's two accordions, LosOS Cloud and LosOS Repos, each with its
  * settings for everyone. The settings rows themselves keep their text in
  * panes.ts. */
 
