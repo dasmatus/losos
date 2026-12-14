@@ -388,7 +388,7 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-jneuQASmOBrFjpOUZX4yTMaPl728l6YpxBKpmMocQys=";
+  pluginsCargoHash = "sha256-63rJpvvGY4KYV09wh66q+d+MO2Vdqz9WZ00PtUkyObI=";
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -685,7 +685,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-eIixMFjEAZXePORkMh1kTn4OMHzbfvQq+tx3YdNXv8E=";
+    cargoHash = "sha256-u15yY6bmTGxoIVeaQSESu72LMqtExxXABkB5p2K+zJ8=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
