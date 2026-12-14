@@ -39,6 +39,7 @@ declare global {
 import assert from './assert.ts';
 import { launch, routeWebSocket, runner, serve } from './harness.ts';
 import { yroom } from './yroom.ts';
+import { DECK, SAMPLE, entry, mimeOf, type Entry, type Made } from './paper-fixtures.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -48,51 +49,6 @@ type Room = ReturnType<typeof yroom>;
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-interface Entry {
-  id: number;
-  path: string;
-  name: string;
-  dir: boolean;
-  size: number;
-  mtime: number;
-  etag: string;
-  mime: string;
-  favorite: boolean;
-}
-
-const mimeOf = (name: string): string =>
-  name.endsWith('.slidesx')
-    ? 'application/vnd.losos.slides+tar+xz'
-    : name.endsWith('.tmpltx')
-      ? 'application/vnd.losos.tmplt+tar+xz'
-      : name.endsWith('.paperx')
-        ? 'application/vnd.losos.paper+tar+xz'
-        : name.endsWith('.slides')
-          ? 'text/vnd.losos.slides'
-          : name.endsWith('.tmplt')
-            ? 'text/vnd.losos.tmplt'
-            : 'text/vnd.losos.paper';
-
-const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): Entry => ({
-  id,
-  path,
-  name: path.split('/').pop()!,
-  dir: false,
-  size: 1,
-  mtime: 1,
-  etag: 'x',
-  mime,
-  favorite: false,
-});
-
-interface Made {
-  path: string;
-  ifNew: string | null;
-  pack: string | null;
-  body: string | null;
-  entry: Entry;
-}
 
 /* LosOS Cloud for one person, with a folder holding `taken` names already
  * and `files` listed. Every PUT is kept in `made`, with its body. A room
@@ -258,26 +214,6 @@ async function roomHas(room: Room, test: (t: string) => boolean, what: string) {
   }
   assert.fail(`${what}; the room holds:\n${room.text()}`);
 }
-
-const SAMPLE = `# Trip plan
-
-Leave **early** and take *water*.
-
-- Tent
-- Stove
-
-| Day | Where |
-| --- | --- |
-| 1 | Lake |
-
-<Callout type="warning" title="Weather">
-Check the forecast.
-</Callout>
-
-Kept as it was.[^1]
-
-[^1]: The note.
-`;
 
 let BASELINE: string[] = [];
 {
@@ -555,28 +491,6 @@ await check('two people on one document see each other type', async () => {
   }
   room.close();
 });
-
-const DECK = `<Slide layout="title">
-# Trip plan
-
-Matus
-</Slide>
-
-<Slide layout="content">
-## Gear
-
-- Tent
-- Stove
-
-<Notes>
-Mention the stove.
-</Notes>
-</Slide>
-
-<Slide layout="content">
-## Route
-</Slide>
-`;
 
 await check('a presentation has its slides in a strip and plays full screen', async () => {
   const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
