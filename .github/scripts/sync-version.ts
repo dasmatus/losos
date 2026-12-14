@@ -158,7 +158,20 @@ function main(): void {
   // an earlier run left behind. The empty extraheader first clears the one
   // actions/checkout persisted: with both, git sends two Authorization
   // headers and GitHub answers 400 "Duplicate header".
-  run(["git", "-c", "http.https://github.com/.extraheader=", "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`]);
+  let personal = Bun.env.HAS_PUSH_TOKEN === "true";
+  const pushed = run(["git", "-c", "http.https://github.com/.extraheader=", "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}`, "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`], { allowFail: true });
+  if (pushed.status !== 0) {
+    // An expired or revoked LOCKFILE_UPDATE_TOKEN answers 401, which git
+    // reports as "could not read Username". Push with the workflow's own
+    // token instead (the one actions/checkout persisted) and use it for gh
+    // as well, so the tag still gets its pull request.
+    const fallback = Bun.env.WORKFLOW_TOKEN ?? "";
+    if (!personal || !fallback) throw new Error(`push to ${branch} failed: ${(pushed.stderr || pushed.stdout).trim()}`);
+    console.log("::warning::LOCKFILE_UPDATE_TOKEN was refused (expired or revoked?); pushing with the workflow token");
+    run(["git", "push", "-q", "--force", "origin", `HEAD:refs/heads/${branch}`]);
+    process.env.GH_TOKEN = fallback;
+    personal = false;
+  }
 
   const open = run(["gh", "pr", "list", "--repo", repo, "--base", base, "--head", branch, "--state", "open", "--json", "number,url", "--jq", ".[0].url // empty"]).stdout.trim();
   let url = open;
@@ -170,7 +183,7 @@ function main(): void {
   }
   // A push made with GITHUB_TOKEN starts no workflow, so start the checks
   // the pull request needs. With a personal token the push already did.
-  if (Bun.env.HAS_PUSH_TOKEN !== "true") {
+  if (!personal) {
     run(["gh", "workflow", "run", "ci.yml", "--repo", repo, "--ref", branch], { allowFail: true });
   }
   // Land it once the ruleset is satisfied. Refused when auto-merge is off
