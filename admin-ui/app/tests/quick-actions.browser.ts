@@ -17,7 +17,7 @@
  * the text is what is typed; the routes are stubbed with page.route(). */
 
 import assert from './assert.ts';
-import { launch, runner, serve, shellRoutes } from './harness.ts';
+import { launch, runner, serve, shellRoutes, stayOnline } from './harness.ts';
 import type { Page, Route } from 'playwright';
 
 declare global {
@@ -92,6 +92,7 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
     asked.push(JSON.parse(route.request().postData() ?? '{}'));
     return json(route, 200, { id: 'a1', state: 'done', answer: 'Water the plants daily.', cut: false });
   });
+  await stayOnline(page);
   await page.addInitScript(() => {
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));

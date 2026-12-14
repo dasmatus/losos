@@ -334,6 +334,13 @@ export async function pickFiles(input: Locator | ElementHandle<Element>, files: 
   }, sent);
 }
 
+/* The Nix sandbox has no network device, so Chromium there reports
+ * navigator.onLine false and a page takes its offline path (a note opens
+ * from an offline copy it does not have). A check of the online page says so. */
+export function stayOnline(page: Page): Promise<void> {
+  return page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => true, configurable: true }));
+}
+
 /* LOSOS_CHROMIUM points at a chromium binary when the browsers Playwright
  * expects are not installed (a dev machine or CI image with a different
  * revision). Unset, Playwright uses PLAYWRIGHT_BROWSERS_PATH as before, which
