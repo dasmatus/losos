@@ -526,6 +526,8 @@ pub struct Ctx {
     pub pins: Option<Vec<NavEntry>>,
     /// The page's name for an administrator's stylesheet (`data-page`).
     pub page: Option<&'static str>,
+    /// The box's name for the sidebar's head (`/api/settings` hostName).
+    pub box_name: Option<String>,
 }
 
 impl Ctx {
@@ -544,7 +546,7 @@ impl Ctx {
             refresh: self.refresh,
             pins: self.pins.as_deref(),
             page: self.page,
-            box_name: None,
+            box_name: self.box_name.as_deref(),
         }
     }
 }

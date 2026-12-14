@@ -310,8 +310,18 @@ fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Resp
     if let Some(backdrop) = look.as_ref().and_then(view::Backdrop::of) {
         assets.styles.push(backdrop.sheet());
     }
+    // The box's own name at the sidebar's head, as the script page's
+    // useBoxName reads it; "this box" when it has none or it is not ours.
+    let box_name = if me.locked {
+        None
+    } else {
+        host.get("/api/settings")
+            .and_then(|s| s["hostName"].as_str().map(str::to_string))
+            .filter(|n| !n.is_empty())
+    };
     let mut ctx = Ctx {
         m,
+        box_name,
         prefs: cookies.prefs.clone(),
         assets,
         me,
