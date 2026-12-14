@@ -83,25 +83,22 @@ export function StoreTemplatesSection({ active, disabled }: StoreSectionProps) {
                 .map((item) => {
                   const record = installed.find((r) => r.itemId === item.id);
                   return (
-                    <React.Fragment key={item.id}>
-                      <StoreCompactRow
-                        item={item}
-                        installed={record}
-                        busy={busyId === item.id}
-                        disabled={disabled}
-                        testId="store-template"
-                        installTestId="store-template-install"
-                        removeTestId="store-template-remove"
-                        onInstall={() => void install(item)}
-                      />
-                      {record !== undefined && (
-                        <li className="-mt-1 px-2 pb-1 pl-14">
-                          <a href={folderHref(item)} className={buttonVariants({ size: "sm", variant: "ghost" })} data-testid="store-template-open">
-                            {t("storeTemplates.open")}
-                          </a>
-                        </li>
-                      )}
-                    </React.Fragment>
+                    <StoreCompactRow
+                      key={item.id}
+                      item={item}
+                      installed={record}
+                      busy={busyId === item.id}
+                      disabled={disabled}
+                      testId="store-template"
+                      installTestId="store-template-install"
+                      removeTestId="store-template-remove"
+                      onInstall={() => void install(item)}
+                      installedAction={
+                        <a href={folderHref(item)} className={buttonVariants({ size: "sm", variant: "ghost" })} data-testid="store-template-open">
+                          {t("storeTemplates.open")}
+                        </a>
+                      }
+                    />
                   );
                 })}
             </StoreGrid>
