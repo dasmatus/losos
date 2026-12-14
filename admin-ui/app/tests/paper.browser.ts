@@ -158,10 +158,16 @@ const text = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirr
 const bar = (page: Page) => page.getByTestId('paper-toolbar');
 const action = (page: Page, key: string) => bar(page).locator(`[data-action="${key}"]`);
 
+/* Every room a check opened, closed once at the end: a room's awareness
+ * keeps a timer, and one left open (a check that failed before its own
+ * room.close(), or one that never called it) keeps the process alive. */
+const rooms = new Set<Room>();
+
 /** Opens `name` from a room holding `source`, and waits until the page is
  * live and drawn. */
 async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
   const room = extra.room ?? yroom(source);
+  rooms.add(room);
   const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
   const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
   await opened.page.locator('[data-paper-office]').waitFor();
@@ -971,4 +977,5 @@ await check('presentation keys make, duplicate and present a slide', async () =>
 
 await browser.close();
 await closeServer();
+for (const room of rooms) room.close();
 finish();
