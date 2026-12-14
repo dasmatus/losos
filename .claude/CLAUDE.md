@@ -514,8 +514,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   and the release tag from `nix/version.nix` on the boot menus, the boot
   pictures (`brand-art.nix`, drawn from the salmon), os-release, the console
   palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
-  file: `version.yml` commits the newest tag to it on main, and the
-  release and `tui` jobs stamp the tag over it before they build.
+  file: `version.yml` opens a `bot/version-<tag>` pull request that moves it
+  to the newest tag, and the release and `tui` jobs stamp the tag over it
+  before they build.
 - `splash.nix` (both systems, `losos.splash.enable`): Plymouth with the
   LosOS theme in `modules/splash/losos.script`. `console.nix` sends it the
   tty1 rows (`plymouth update --status=losos:…`) and keeps drawing the text

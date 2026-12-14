@@ -217,16 +217,19 @@ export function hasPreview(entry: Entry): boolean {
  * Upload one file with progress. XMLHttpRequest because fetch reports no
  * upload progress, and a phone's video is gigabytes. `ifNew` refuses to
  * replace a file that is already there (409/412 comes back as "exists").
+ * `pack` sends a new LosOS Office document's MDX for a `.paperx`,
+ * `.slidesx` or `.tmpltx` path, and the box packs it into that one file.
  */
 export function upload(
   path: string,
   file: Blob,
-  options: { mtime?: number; ifNew?: boolean; onProgress?: (sent: number, total: number) => void } = {},
+  options: { mtime?: number; ifNew?: boolean; pack?: boolean; onProgress?: (sent: number, total: number) => void } = {},
 ): { done: Promise<Entry>; abort: () => void } {
   const xhr = new XMLHttpRequest();
   let url = `${BASE}/files/content?path=${q(path)}`;
   if (options.mtime !== undefined) url += `&mtime=${Math.floor(options.mtime)}`;
   if (options.ifNew === true) url += "&ifNew=1";
+  if (options.pack === true) url += "&pack=1";
   const done = new Promise<Entry>((resolve, reject) => {
     xhr.open("PUT", url);
     xhr.upload.onprogress = (event) => {
