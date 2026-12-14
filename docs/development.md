@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -71,6 +71,29 @@ most of it `check-flake`. Behind a proxy that refuses GitHub's tarball
 endpoint, `nix/hooks/flake-inputs.py` fetches disko, impermanence and
 home-manager over git and adds them to the store under the hashes
 `flake.lock` pins, so the evaluation finds them.
+
+## The 200 line limit
+
+No file is over 200 lines and no Rust function over 100, so that a person
+can read and maintain any part of the tree without help.
+`nix/check-lines.ts` checks the files: pre-commit runs it on the staged
+ones, devenv's `check-lines` and CI's `pins` job on the whole tree. Prose
+(`*.md`), data (`*.json`), lock files, translations, licences, vendored code
+and binaries are left out by the `exclude` patterns in
+`nix/line-limit.json`.
+
+The files that were already longer are listed there with the length they
+had when the rule came in. They may shrink and may not grow: a change that
+needs more room in one of them splits it first. Split by purpose, so each
+new file does one job and its name says which, not at line 200. Then run
+`bun nix/check-lines.ts --update`, which lowers the recorded lengths and
+drops the files that now fit; it never raises one or adds one.
+
+Every crate denies clippy's `too_many_lines` in its `[lints.clippy]` table
+(100 lines, clippy's default, counting neither blank lines nor comments).
+The functions that were already longer carry
+`#[expect(clippy::too_many_lines)]`; once one is split the expectation goes
+unfulfilled, clippy warns, `-D warnings` fails, and the attribute comes off.
 
 ## Rust
 

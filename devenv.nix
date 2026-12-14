@@ -354,6 +354,13 @@ in
   scripts.check-crates.exec = ''bun "$DEVENV_ROOT/nix/check-crates.ts"'';
   scripts.check-crates.description = "Assert crates.json covers every Cargo.toml in the tree.";
 
+  # Every source file stays within 200 lines, so a person can read and
+  # maintain it without help; the files already longer (the baseline in
+  # nix/line-limit.json) may not grow. The pre-commit hook and CI's `pins`
+  # job run the same script.
+  scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
+  scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+
   # flake check only forces each nixosConfiguration's toplevel *derivation*;
   # these two force the full module merge, which is what actually catches
   # option conflicts, type errors and failed assertions.
@@ -478,6 +485,7 @@ in
     set -e
     check-pins
     check-crates
+    check-lines
     test-bots
     lint
     lint-nix

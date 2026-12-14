@@ -780,6 +780,14 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
+    (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
+    and on any file in `nix/line-limit.json` that grows; clippy's
+    `too_many_lines` is denied in every crate's `[lints]`, and the functions
+    that were already long carry `#[expect(clippy::too_many_lines)]`. Split
+    by purpose, one job per file with a name that says it, then run
+    `bun nix/check-lines.ts --update` and drop the `expect`s that went
+    unfulfilled. Never add to either list.
 
 ## Rationalizations to reject
 
@@ -793,6 +801,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 | "`nix build` passed" | It compiled. The suites run in `devenv test` and CI only. |
 | "A `192.168.*` wildcard is simpler than a header" | It trusts `192.168.attacker.example` too. |
 | "A pod-CIDR deny adds depth" | There is no pod CIDR to match; the pods share the host's netns. |
+| "It is only a few lines over 200" | The baseline only shrinks. Split the file by purpose instead of growing it. |
 | "Attribution trailers are standard practice" | Not here. The hook refuses them and the bot rewrites history to remove them. |
 
 ## Before you finish
@@ -1344,6 +1353,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
 - **The `result` symlink is a `nix build` artifact** (pointing into
   `/nix/store`), gitignored, never committed.
 - [ ] `devenv test` passed, not only `nix build`?
+- [ ] No new file over 200 lines, no baselined file grew, no new `too_many_lines` expect?
 - [ ] New persistent path listed in `impermanence.nix`?
 - [ ] New option declared under `options.losos`, default in `defaults.nix`?
 - [ ] New binary lososd calls added to the unit `path`?
