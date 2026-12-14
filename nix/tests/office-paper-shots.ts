@@ -452,6 +452,9 @@ page.on("console", (m) => {
   if (/status of 404/.test(m.text()) && /\/cloud\/api\/office\//.test(m.location().url)) return;
   // Hostile.paper names a picture "x" that is not there.
   if (/status of 404/.test(m.text()) && /\/x$/.test(m.location().url)) return;
+  // This box loads no lososd plugins, so the shell's look, pins and
+  // assistant routes answer 404 whenever the shell asks, early or late.
+  if (/status of 404/.test(m.text()) && /\/api\/(look|pins|assistant)$/.test(m.location().url)) return;
   if (collecting) {
     if (!baseline.has(m.text())) problems.push(`${m.text()} ${m.location().url}`);
   } else baseline.add(m.text());
