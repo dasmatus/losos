@@ -151,6 +151,22 @@ pub const COMPONENTS: &[Component] = &[
         required: &[],
     },
     Component {
+        name: "LetterPart",
+        props: &[(
+            "part",
+            Prop::Choice(&[
+                "return",
+                "address",
+                "info",
+                "reference",
+                "date",
+                "head",
+                "signature",
+            ]),
+        )],
+        required: &["part"],
+    },
+    Component {
         name: "Footer",
         props: &[],
         required: &[],

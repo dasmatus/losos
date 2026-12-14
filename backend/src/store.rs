@@ -26,6 +26,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::losos::Losos;
 
+pub mod templates;
+
 // ── Wire contract ──────────────────────────────────────────────────────────
 
 /// What kind of thing a store entry is. Mirrors the UI's `StoreKind`.
@@ -36,6 +38,7 @@ pub enum StoreKind {
     Service,
     Skill,
     Config,
+    Template,
 }
 
 impl StoreKind {
@@ -45,6 +48,7 @@ impl StoreKind {
             Self::Service => "service",
             Self::Skill => "skill",
             Self::Config => "config",
+            Self::Template => "template",
         }
     }
 }
@@ -1611,6 +1615,10 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
         services(&mut LososWire(l))
     } else if id.starts_with("skill:") {
         skills(&mut LososWire(l), "")
+    } else if id.starts_with("template:") {
+        return templates::Template::from_id(id)
+            .map(templates::Template::item)
+            .ok_or_else(|| Invalid("the catalog no longer offers that item".into()));
     } else if id.starts_with("config:") || id.starts_with("tag-") || id.contains(":") {
         return Ok(config_item(id));
     } else {

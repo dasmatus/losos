@@ -764,6 +764,7 @@ impl Losos for FakeLosos {
             crate::pins::CloudRequest::ContactMatches { user, query, want } => {
                 format!("contacts {user} {want} {query}")
             }
+            crate::pins::CloudRequest::Write(write) => write.describe(),
         });
         self.cloud_answers
             .pop_front()

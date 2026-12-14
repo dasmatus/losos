@@ -302,6 +302,8 @@ export function block(node: PMNode): string {
       return `<Header>${inlineOf(node).replace(/\n/g, " ")}</Header>`;
     case "page_footer":
       return `<Footer>${inlineOf(node).replace(/\n/g, " ")}</Footer>`;
+    case "letter_part":
+      return element("LetterPart", props([["part", s("part")]]), children(node));
     case "figure":
       return `<Figure${props([["src", s("src")], ["alt", s("alt")], ["caption", s("caption")]])} />`;
     case "chart":

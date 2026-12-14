@@ -153,6 +153,7 @@ const CLASSES: &[&str] = &[
     "mdx-",
     "menclose-",
     "page-break",
+    "letter-",
     "task-box",
     "task-list-item",
     // Notes' own syntax (its pass in this crate).

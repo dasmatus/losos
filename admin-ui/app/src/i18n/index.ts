@@ -57,6 +57,7 @@ import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";
 import storeSkills from "./store-skills";
+import storeTemplates from "./store-templates";
 import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
@@ -136,6 +137,7 @@ export const MESSAGES = {
   ...storeMcps,
   ...storeServices,
   ...storeSkills,
+  ...storeTemplates,
   ...storeSharing,
   ...tag,
   ...native,

@@ -81,6 +81,9 @@ ui.overrideAttrs (old: {
       # The sandbox has only loopback; Chromium takes a loopback candidate.
       LOSOS_CALLS_ADDRESS = "127.0.0.1";
       LOSOS_VOICE_DIR = voice;
+      # tests/office-templates.unit.ts reads the store's templates, which
+      # live beside lososd, outside this package's source.
+      LOSOS_STORE_TEMPLATES = "${../../backend/src/store/templates}";
     }
     // lib.optionalAttrs (optionsJson != null) {
       LOSOS_OPTIONS_JSON = optionsJson;

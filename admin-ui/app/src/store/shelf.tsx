@@ -27,6 +27,7 @@ import { StoreMcpInstallDialog } from "./mcps-section";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
+import { StoreTemplatesSection } from "./templates-section";
 import { excludeImplementedMcpTools } from "./fixtures";
 import {
   listStoreInstalled,
@@ -392,6 +393,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
       )}
 
       {view === "skills" && <StoreSkillsSection active={active} disabled={disabled} />}
+      {view === "templates" && <StoreTemplatesSection active={active} disabled={disabled} />}
       {view === "sharing" && <StoreSharingSection active={active} disabled={disabled} />}
 
       <StoreMcpInstallDialog
