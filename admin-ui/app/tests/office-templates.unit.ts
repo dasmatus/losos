@@ -79,7 +79,7 @@ check('DIN 5008 Form B puts the window 45 mm down and draws three marks', () => 
   assert.deepEqual(letter.address, { top: 45, left: 20, width: 85, height: 45, zone: 17.7 });
   assert.equal(markCount(letter), 3);
   const css = letterCss(letter);
-  assert.ok(css.includes('.paper-page.paper-letter .letter-address { position: absolute; width: 85mm;'), css);
+  assert.ok(css.includes('.paper-page.paper-letter .letter-address { position: absolute; margin: 0; width: 85mm;'), css);
   assert.ok(css.includes('.paper-print-letter .letter-address {') && css.includes('top: 0mm; left: -5mm;'), css);
   assert.ok(css.includes('.paper-letter-mark-2 {') && css.includes('top: 148.5mm;'), css);
 });
