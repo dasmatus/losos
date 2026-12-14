@@ -87,6 +87,32 @@ fn save_map(repo: &Repo, map: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
+/// The branch the `main` workspace exports as: the branch it was
+/// imported from, else `main`.
+fn main_branch(repo: &Repo) -> String {
+    load_map(repo)
+        .into_iter()
+        .find(|(_, ws)| ws == "main")
+        .map(|(branch, _)| branch)
+        .unwrap_or_else(|| "main".to_string())
+}
+
+/// Point an unborn HEAD at `branch` once it exists. `git init --bare`
+/// leaves HEAD on `refs/heads/master` (or init.defaultBranch), which
+/// no export writes, so a clone of a fresh export checked nothing out.
+/// A HEAD that already names a commit is the far side's choice and
+/// stays.
+fn adopt_head(git_dir: &Path, branch: &str) -> Result<()> {
+    if git_output(git_dir, &["rev-parse", "-q", "--verify", "HEAD"]).is_ok() {
+        return Ok(());
+    }
+    let reference = format!("refs/heads/{branch}");
+    if git_output(git_dir, &["rev-parse", "-q", "--verify", &reference]).is_err() {
+        return Ok(());
+    }
+    git_output(git_dir, &["symbolic-ref", "HEAD", &reference]).map(|_| ())
+}
+
 fn sanitize_workspace(branch: &str, used: &mut BTreeSet<String>) -> String {
     let mut base: String = branch
         .chars()
@@ -488,7 +514,7 @@ pub fn import_git(repo: &Repo, store: &mut FsStore, jobs: usize, git_path: &Path
         commits = commit_count,
         "import-git"
     );
-    println!(
+    out!(
         "imported {} branch(es), {} commit(s) from {}",
         branch_head.len(),
         commit_count,
@@ -770,8 +796,9 @@ fn export_git_inner(
             .help(String::from_utf8_lossy(&out.stderr).trim().to_string()));
     }
     let (workspaces, commits, heads) = streamed?;
+    adopt_head(target, &main_branch(repo))?;
     if !quiet {
-        println!(
+        out!(
             "exported {workspaces} workspace(s), {commits} commit(s) to git repository {}",
             target.display()
         );
@@ -828,6 +855,9 @@ pub fn push_git(repo: &Repo, store: &mut FsStore, jobs: usize, target_arg: &str)
         }
         let out = cmd.output().map_err(git_missing)?;
         if out.status.success() {
+            if local_target {
+                adopt_head(Path::new(&target), &main_branch(repo))?;
+            }
             Ok(())
         } else {
             Err(
@@ -838,6 +868,6 @@ pub fn push_git(repo: &Repo, store: &mut FsStore, jobs: usize, target_arg: &str)
     });
     let _ = fs::remove_dir_all(&tmp);
     result?;
-    println!("pushed to {target}");
+    out!("pushed to {target}");
     Ok(())
 }
