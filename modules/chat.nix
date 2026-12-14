@@ -160,8 +160,11 @@ let
       idp_brand = "losos";
     };
     # The person's account is there before Synapse asks (lososd makes it
-    # with the ticket), so a CAS name always lands on it.
-    sso.update_profile_information = true;
+    # with the ticket), so a CAS name always lands on it through CAS's
+    # grandfathering. sso.update_profile_information stays off: with it,
+    # Synapse runs CAS's attribute mapper for a known account, finds the
+    # name taken and gives up ("CAS is not expected to de-duplicate").
+    # lososd keeps the display name itself.
     allow_guest_access = false;
     # No identity servers: there is no mail or phone number to look up.
     enable_3pid_lookup = false;
