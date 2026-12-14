@@ -52,6 +52,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN || github.token }}
           HAS_PUSH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN != '' }}
+          # The fallback when the personal token is refused.
+          WORKFLOW_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: bun .github/scripts/sync-version.ts
