@@ -6,7 +6,7 @@ slug: /manual/super-duper-secure-messaging
 
 # Super duper bezpečný režim správ
 
-Super duper bezpečný režim správ pridáva do [Chatu](chat) samostatné
+Super duper bezpečný režim správ (SDSMM) pridáva do [Chatu](chat) samostatné
 konverzácie SimpleX vedľa vašich miestností a priamych správ Matrix. Je
 nepovinný; obyčajný chat sa nemení. Konverzácie sú jedna na jedného aj v
 skupinách. Zatiaľ len text: žiadne súbory; hovory zostávajú v Matrix.
@@ -74,7 +74,7 @@ nedokážu čítať správy; skupiny sú len textové.
 Keď sa konverzácia Matrix (priama správa alebo miestnosť) zdá citlivá,
 nad poľom na písanie sa objaví karta; pole na písanie naďalej funguje.
 Uvádza dôvod, napríklad „Zdá sa, že obsahuje daňové údaje“. Jediné
-tlačidlo, **Prepnúť na Super duper bezpečný režim správ**, je všetko, čo
+tlačidlo, **Prepnúť na SDSMM**, je všetko, čo
 ponúka. Karta sa nedá odmietnuť ani zavrieť, len prepnúť. Jediný spôsob,
 ako ju vypnúť, je `losos.superDuperSecureMessaging.suggestions.enable`, v
 **Nastavenia** > **Funkcie** alebo **Nastavenia** > **Rozšírené**.

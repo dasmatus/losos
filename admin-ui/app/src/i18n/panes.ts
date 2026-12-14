@@ -3450,9 +3450,9 @@ export default defineMessages({
     de: "Vorschläge bei sensiblen Themen",
   },
   "panes.features.superDuperSecureMessaging.suggestions.detail": {
-    en: "Suggest Super duper secure messaging mode when a conversation looks sensitive. The check runs in your browser; text never leaves your device for it.",
-    sk: "Navrhnúť Super duper bezpečný režim správ, keď konverzácia pôsobí citlivo. Kontrola beží vo vašom prehliadači; text na ňu z vášho zariadenia neodchádza.",
-    de: "Super-duper-sicherer Nachrichtenmodus vorschlagen, wenn eine Unterhaltung sensibel aussieht. Die Prüfung läuft in deinem Browser; Text verlässt für sie dein Gerät nicht.",
+    en: "Suggest SDSMM when a conversation looks sensitive. The check runs in your browser; text never leaves your device for it.",
+    sk: "Navrhnúť SDSMM, keď konverzácia pôsobí citlivo. Kontrola beží vo vašom prehliadači; text na ňu z vášho zariadenia neodchádza.",
+    de: "SDSMM vorschlagen, wenn eine Unterhaltung sensibel aussieht. Die Prüfung läuft in deinem Browser; Text verlässt für sie dein Gerät nicht.",
   },
   "panes.features.git.title": {
     en: "LosOS Repos",

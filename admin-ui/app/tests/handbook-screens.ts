@@ -3110,13 +3110,12 @@ const SHOTS: Shot[] = [
       if (!invitationResponse.ok()) throw new Error("invite request failed");
       const matrixRequest = await matrixSend;
       const matrixBody = matrixRequest.postData() ?? "";
-      if (!matrixBody.includes("Super duper secure messaging mode")) throw new Error("Matrix send missing invitation text");
-      if (!matrixBody.includes("invites you to Super duper secure messaging mode")) throw new Error("Matrix send missing invitation");
+      if (!matrixBody.includes("SDSMM")) throw new Error("Matrix send missing invitation text");
+      if (!matrixBody.includes("invites you to SDSMM")) throw new Error("Matrix send missing invitation");
       if (!matrixBody.includes(SUPER_DUPER_INVITATION_LINK)) throw new Error("Matrix send missing link");
 
       const switchedLine = page.getByText(t("superDuperSecureMessaging.switched"), { exact: true }).first();
-      const simpleXConversation = page.getByText(`${t("superDuperSecureMessaging.title")} · ${t("superDuperSecureMessaging.badge")}`, { exact: true }).first();
-      await Promise.any([switchedLine.waitFor(), simpleXConversation.waitFor()]);
+      await switchedLine.waitFor();
       await settle(page, 800);
     },
   },

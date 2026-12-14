@@ -6,25 +6,24 @@ import { defineMessages } from "./define";
 
 export default defineMessages({
   "superDuperSecureMessaging.title": {
-    en: "Super duper secure messaging mode",
-    sk: "Super duper bezpečný režim správ",
-    de: "Super-duper-sicherer Nachrichtenmodus",
+    en: "Super duper secure messaging mode (SDSMM)",
+    sk: "Super duper bezpečný režim správ (SDSMM)",
+    de: "Super-duper-sicherer Nachrichtenmodus (SDSMM)",
   },
   "superDuperSecureMessaging.section": {
-    en: "Super duper secure",
-    sk: "Super duper bezpečné",
-    de: "Super-duper-sicher",
+    en: "SDSMM",
+    sk: "SDSMM",
+    de: "SDSMM",
   },
   "superDuperSecureMessaging.unreachable": {
     en: "SimpleX is not answering yet. Trying again…",
     sk: "SimpleX zatiaľ neodpovedá. Skúšame znova…",
     de: "SimpleX antwortet noch nicht. Wir versuchen es weiter…",
   },
-  "superDuperSecureMessaging.badge": { en: "SimpleX", sk: "SimpleX", de: "SimpleX" },
   "superDuperSecureMessaging.newChat": {
-    en: "New super duper secure chat",
-    sk: "Nový super duper bezpečný chat",
-    de: "Neuer super-duper-sicherer Chat",
+    en: "New SDSMM chat",
+    sk: "Nový SDSMM chat",
+    de: "Neuer SDSMM-Chat",
   },
   "superDuperSecureMessaging.newChatLead": {
     en: "Add someone by a one-time invitation, or use an invitation someone sent you.",
@@ -80,18 +79,18 @@ export default defineMessages({
     sk: "Žiadne používateľské identifikátory; kontakty sa pripájajú iba jednorazovou pozvánkou. End-to-end šifrovanie s double ratchet a post-kvantovým KEM; prenosové servery nemôžu čítať. Predvolene Tor, s uprednostnením .onion relays, takže žiadny relay nevidí IP boxu; súkromné smerovanie je vždy zapnuté. Databáza je šifrovaná v kľude. Správy sa nikdy nedotýkajú Matrix/Synapse; von ide len šifrované na SimpleX relays; obsah správ sa nezaznamenáva.",
     de: "Keine Nutzerkennungen; Kontakte kommen nur per Einmal-Einladung dazu. Ende-zu-Ende-Verschlüsselung mit Double Ratchet und Post-Quantum-KEM; Relays können nicht mitlesen. Tor ist standardmäßig an, .onion-Relays werden bevorzugt, damit kein Relay die IP der Box sieht; private Routing ist immer an. Datenbank im Ruhezustand verschlüsselt. Nachrichten berühren nie Matrix/Synapse; nichts verlässt die Box außer verschlüsselt zu SimpleX-Relays; keine Nachrichteninhalte werden protokolliert.",
   },
-  "superDuperSecureMessaging.switch": { en: "Switch to Super duper secure messaging mode", sk: "Prepnúť na Super duper bezpečný režim správ", de: "Wechseln zu Super-duper-sicherer Nachrichtenmodus" },
+  "superDuperSecureMessaging.switch": { en: "Switch to SDSMM", sk: "Prepnúť na SDSMM", de: "Zu SDSMM wechseln" },
   "superDuperSecureMessaging.switchFailed": { en: "The switch did not work. Try again.", sk: "Prepnutie sa nepodarilo. Skúste to znova.", de: "Der Wechsel hat nicht funktioniert. Versuch es noch einmal." },
   "superDuperSecureMessaging.switched": {
-    en: "This conversation continues in Super duper secure messaging mode",
-    sk: "Táto konverzácia pokračuje: Super duper bezpečný režim správ",
-    de: "Diese Unterhaltung wird fortgesetzt: Super-duper-sicherer Nachrichtenmodus",
+    en: "This conversation continues in SDSMM",
+    sk: "Táto konverzácia pokračuje v SDSMM",
+    de: "Diese Unterhaltung geht in SDSMM weiter",
   },
   "superDuperSecureMessaging.openSwitched": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
   "superDuperSecureMessaging.matrixInvitation": {
-    en: "{name} invites you to Super duper secure messaging mode. Open Chat > Super duper secure messaging mode > Use an invitation and paste: {link}\n{join}",
-    sk: "{name} vás pozýva na Super duper bezpečný režim správ. Otvorte Chat > Super duper bezpečný režim správ > Použiť pozvánku a vložte: {link}\n{join}",
-    de: "{name} lädt dich ein: Super-duper-sicherer Nachrichtenmodus. Öffne Chat > Super-duper-sicherer Nachrichtenmodus > Einladung verwenden und füge ein: {link}\n{join}",
+    en: "{name} invites you to SDSMM (super duper secure messaging mode). Open Chat > SDSMM > Use an invitation and paste: {link}\n{join}",
+    sk: "{name} vás pozýva do SDSMM (super duper bezpečný režim správ). Otvorte Chat > SDSMM > Použiť pozvánku a vložte: {link}\n{join}",
+    de: "{name} lädt dich zu SDSMM ein (super-duper-sicherer Nachrichtenmodus). Öffne Chat > SDSMM > Einladung verwenden und füge ein: {link}\n{join}",
   },
   "superDuperSecureMessaging.reason.tax": {
     en: "This looks like it contains tax details",

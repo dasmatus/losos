@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { ArrowLeft, ShieldLock, Send } from "@keyline-icons/react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -110,7 +109,6 @@ export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDupe
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14.5px] font-semibold">{name || t("superDuperSecureMessaging.title")}</p>
         </div>
-        <Badge variant="local">{t("superDuperSecureMessaging.badge")}</Badge>
       </header>
       <p className="shrink-0 border-b border-hair px-4 py-2 text-[12px] leading-snug text-muted">{t("superDuperSecureMessaging.guarantees")}</p>
       <ScrollArea className="min-h-0 flex-1 py-3">

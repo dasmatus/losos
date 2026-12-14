@@ -22,7 +22,7 @@ def capture(name, shots):
 
 
 ROOMS = {"role": "region", "name": "Conversations"}
-NEW = {"role": "button", "name": "New super duper secure chat"}
+NEW = {"role": "button", "name": "New SDSMM chat"}
 
 with subtest("before: LosOS Chat without the mode"):
     box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")

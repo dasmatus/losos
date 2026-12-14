@@ -6,7 +6,7 @@ slug: /manual/super-duper-secure-messaging
 
 # Super-duper-sicherer Nachrichtenmodus
 
-Super-duper-sicherer Nachrichtenmodus fügt [Chat](chat) eigene
+Super-duper-sicherer Nachrichtenmodus (SDSMM) fügt [Chat](chat) eigene
 SimpleX-Unterhaltungen hinzu, direkte wie Gruppenunterhaltungen, neben
 deinen Matrix-Räumen und Direktnachrichten. Er ist optional; normaler
 Chat ändert sich nicht. Zunächst nur Text: keine Dateien; Anrufe bleiben
@@ -79,8 +79,7 @@ Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 Wenn eine Matrix-Unterhaltung, eine Direktnachricht oder ein Raum
 sensibel aussieht, erscheint eine Karte über dem Eingabefeld; das
 Eingabefeld bleibt benutzbar. Sie nennt den Grund, zum Beispiel „Das sieht
-nach Steuerangaben aus“. Eine Schaltfläche, **Zu „Super-duper-sicherer
-Nachrichtenmodus“ wechseln**, ist alles. Sie kann nicht weggeklickt
+nach Steuerangaben aus“. Eine Schaltfläche, **Zu SDSMM wechseln**, ist alles. Sie kann nicht weggeklickt
 werden, nur umgeschaltet. Das einzige Mittel, sie auszuschalten, ist
 `losos.superDuperSecureMessaging.suggestions.enable`, unter **Einstellungen** >
 **Funktionen** oder **Einstellungen** > **Erweitert**.

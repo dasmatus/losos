@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { MessageSquare, Plus, ShieldLock, Users } from "@keyline-icons/react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { KeylineIcon } from "@/lib/icon";
@@ -78,7 +77,6 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
             <span className="truncate">{t("superDuperSecureMessaging.section")}</span>
           </h2>
           <span className="flex items-center gap-1">
-            <Badge variant="local" className="normal-case">{t("superDuperSecureMessaging.badge")}</Badge>
             <Button variant="ghost" size="icon-sm" aria-label={t("superDuperSecureMessaging.newChat")} title={t("superDuperSecureMessaging.newChat")} onClick={() => openDialog("make")}>
               <KeylineIcon icon={Plus} className="size-4" />
             </Button>

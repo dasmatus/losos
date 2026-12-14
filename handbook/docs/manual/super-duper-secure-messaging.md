@@ -6,7 +6,7 @@ slug: /manual/super-duper-secure-messaging
 
 # Super duper secure messaging mode
 
-Super duper secure messaging mode adds separate SimpleX conversations to
+Super duper secure messaging mode (SDSMM) adds separate SimpleX conversations to
 [Chat](chat), beside your Matrix rooms and direct messages. It is opt-in;
 ordinary chat is unchanged. Conversations are one-to-one and in groups.
 Text only for now: no files; calls stay on Matrix.
@@ -74,7 +74,7 @@ groups are text only.
 When a Matrix conversation (a direct message or a room) looks sensitive,
 a card appears above the message box; the message box still works. It names
 the reason, such as "This looks like it contains tax details". One button,
-**Switch to Super duper secure messaging mode**, is all it offers. It
+**Switch to SDSMM**, is all it offers. It
 cannot be dismissed, only switched. The only way to turn it off is
 `losos.superDuperSecureMessaging.suggestions.enable`, under **Settings** >
 **Features** or **Settings** > **Advanced**.
