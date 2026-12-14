@@ -812,10 +812,16 @@ pkgs.testers.nixosTest {
     };
   };
 
+  # The pictures alone name re and subprocess; the test's own lint refuses
+  # an import nothing uses.
   testScript = ''
     import json
+  ''
+  + lib.optionalString (screens && after) ''
     import re
     import subprocess
+  ''
+  + ''
 
   ''
   + shootDefs
