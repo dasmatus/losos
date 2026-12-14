@@ -3,6 +3,7 @@
 //! crate reads no file: callers pass the text of [`RunFile::EdgePath`] and
 //! whether [`RunFile::NoEdge`] exists to [`Gate::decide`].
 #![no_std]
+#![forbid(unsafe_code)]
 
 use serde::Serialize;
 
