@@ -14,6 +14,7 @@ mod refusal;
 mod writes;
 
 use refusal::Refusal;
+use writes::Shape;
 
 /// An answer other than the one asked for, boxed: it is large.
 type No = Box<HttpResponse>;
@@ -39,21 +40,24 @@ impl SecureChat {
             "/api/chat/super-duper-secure/messages",
             web::get().to(SecureChat::messages),
         )
-        .route(
-            "/api/chat/super-duper-secure/group",
-            web::post().to(SecureChat::group),
+        .service(
+            web::resource("/api/chat/super-duper-secure/group")
+                .app_data(Shape::Group.config())
+                .route(web::post().to(SecureChat::group)),
         )
         .route(
             "/api/chat/super-duper-secure/invite",
             web::post().to(SecureChat::invite),
         )
-        .route(
-            "/api/chat/super-duper-secure/connect",
-            web::post().to(SecureChat::connect),
+        .service(
+            web::resource("/api/chat/super-duper-secure/connect")
+                .app_data(Shape::Connect.config())
+                .route(web::post().to(SecureChat::connect)),
         )
-        .route(
-            "/api/chat/super-duper-secure/send",
-            web::post().to(SecureChat::send),
+        .service(
+            web::resource("/api/chat/super-duper-secure/send")
+                .app_data(Shape::Send.config())
+                .route(web::post().to(SecureChat::send)),
         );
     }
 

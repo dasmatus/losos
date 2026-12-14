@@ -1,16 +1,25 @@
 //! The routes that change something: groups, invitations, links, sending.
 
+use actix_web::error::InternalError;
+use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use serde_json::{json, Value};
+use serde::Deserialize;
+use serde_json::json;
 
-use super::{Api, Caller, Refusal, SecureChat};
+use super::{err, Api, Caller, Refusal, SecureChat};
 
 /// The body a write route takes, as its refusals name it.
 #[derive(Clone, Copy)]
-enum Shape {
+pub(super) enum Shape {
     Group,
     Connect,
     Send,
+}
+
+/// The most bytes a write body may carry: a full message, escaped.
+#[repr(u32)]
+enum Body {
+    MostBytes = 65536,
 }
 
 impl Shape {
@@ -22,12 +31,41 @@ impl Shape {
         }
     }
 
-    /// The string field `key` of the body.
-    fn field(self, bytes: &[u8], key: &str) -> Result<String, super::No> {
-        let doc = Refusal::object(bytes, self.text())?;
-        let value = doc.get(key).and_then(Value::as_str).map(str::to_string);
-        value.ok_or_else(|| Refusal::bad(&format!("body must be JSON: {}", self.text())))
+    /// Typed bodies only, capped, and refused with the shape named.
+    pub(super) fn config(self) -> web::JsonConfig {
+        web::JsonConfig::default()
+            .limit(Body::MostBytes as usize)
+            .error_handler(move |e, _| {
+                let answer = err(
+                    StatusCode::BAD_REQUEST,
+                    &format!("body must be JSON: {}", self.text()),
+                );
+                InternalError::from_response(e, answer).into()
+            })
     }
+}
+
+/// `{"name"}` for a new group.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GroupBody {
+    name: String,
+}
+
+/// `{"link"}` to connect through.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ConnectBody {
+    link: String,
+}
+
+/// `{"kind", "id", "text"}` for one message.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SendBody {
+    kind: String,
+    id: i64,
+    text: String,
 }
 
 impl SecureChat {
@@ -35,12 +73,11 @@ impl SecureChat {
     pub(super) async fn group(
         api: web::Data<Api>,
         req: HttpRequest,
-        bytes: web::Bytes,
+        body: web::Json<GroupBody>,
     ) -> HttpResponse {
-        let made =
-            Caller::of(&api, &req).and_then(|c| Ok((c, Shape::Group.field(&bytes, "name")?)));
-        match made {
-            Ok((c, group)) => {
+        let group = body.into_inner().name;
+        match Caller::of(&api, &req) {
+            Ok(c) => {
                 c.run("", move |b, name, shown| {
                     let (id, link) = b.create_group(name, shown, &group)?;
                     Ok(json!({ "id": id, "link": link }))
@@ -63,12 +100,11 @@ impl SecureChat {
     pub(super) async fn connect(
         api: web::Data<Api>,
         req: HttpRequest,
-        bytes: web::Bytes,
+        body: web::Json<ConnectBody>,
     ) -> HttpResponse {
-        let made =
-            Caller::of(&api, &req).and_then(|c| Ok((c, Shape::Connect.field(&bytes, "link")?)));
-        match made {
-            Ok((c, link)) => {
+        let link = body.into_inner().link;
+        match Caller::of(&api, &req) {
+            Ok(c) => {
                 c.run("ok", move |b, name, shown| {
                     b.connect(name, shown, &link).map(|()| true)
                 })
@@ -82,13 +118,11 @@ impl SecureChat {
     pub(super) async fn send(
         api: web::Data<Api>,
         req: HttpRequest,
-        bytes: web::Bytes,
+        body: web::Json<SendBody>,
     ) -> HttpResponse {
+        let SendBody { kind, id, text } = body.into_inner();
         let made = Caller::of(&api, &req).and_then(|c| {
-            let doc = Refusal::object(&bytes, Shape::Send.text())?;
-            let kind = doc.get("kind").and_then(Value::as_str);
-            let chat = Refusal::chat(kind, doc.get("id").and_then(Value::as_i64))?;
-            let text = Shape::Send.field(&bytes, "text")?;
+            let chat = Refusal::chat(Some(&kind), Some(id))?;
             Ok((c, chat, text))
         });
         match made {
