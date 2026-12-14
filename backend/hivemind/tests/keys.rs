@@ -71,6 +71,19 @@ fn signatures_need_both_halves() {
 }
 
 #[test]
+fn a_seed_gives_the_same_keys_every_time() {
+    let a = Signer::from_seed(&[4u8; 32]).expect("seed");
+    let b = Signer::from_seed(&[4u8; 32]).expect("seed");
+    assert_eq!(a.public(), b.public());
+    assert_ne!(
+        Signer::from_seed(&[5u8; 32]).expect("seed").public(),
+        a.public()
+    );
+    let sig = a.sign(b"head").expect("sign");
+    assert_eq!(b.public().verify(b"head", &sig), Ok(()));
+}
+
+#[test]
 fn a_signer_survives_being_kept() {
     let signer = Signer::generate().expect("key");
     let (ecdsa, mldsa) = signer.to_pkcs8().expect("export");

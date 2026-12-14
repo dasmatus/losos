@@ -44,6 +44,39 @@ impl Signer {
         })
     }
 
+    /// Both keys from one 32-byte seed, the box's `hivemind-seed`
+    /// credential, so the only secret kept is that seed.
+    ///
+    /// # Errors
+    /// [`Error::Malformed`] when a derived key is refused.
+    pub fn from_seed(seed: &[u8; 32]) -> Result<Self, Error> {
+        let mldsa_seed = blake3::derive_key(Label::SeedMldsa.text(), seed);
+        let mut scalar = [0u8; 66];
+        blake3::Hasher::new_derive_key(Label::SeedEcdsa.text())
+            .update(seed)
+            .finalize_xof()
+            .fill(&mut scalar);
+        // P-521 scalars are 521 bits: keep the top byte's lowest bit only.
+        scalar[0] &= 1;
+        Ok(Self {
+            ecdsa: EcdsaKeyPair::from_private_key_der(
+                &ECDSA_P521_SHA512_ASN1_SIGNING,
+                &Self::sec1(&scalar),
+            )
+            .map_err(|_| Error::Malformed)?,
+            mldsa: PqdsaKeyPair::from_seed(&ML_DSA_87_SIGNING, &mldsa_seed)
+                .map_err(|_| Error::Malformed)?,
+        })
+    }
+
+    /// An RFC 5915 `ECPrivateKey` for a P-521 scalar.
+    fn sec1(scalar: &[u8; 66]) -> Vec<u8> {
+        let mut der = alloc::vec![0x30, 0x50, 0x02, 0x01, 0x01, 0x04, 0x42];
+        der.extend_from_slice(scalar);
+        der.extend_from_slice(&[0xa0, 0x07, 0x06, 0x05, 0x2b, 0x81, 0x04, 0x00, 0x23]);
+        der
+    }
+
     /// The two keys as PKCS#8, to keep.
     ///
     /// # Errors

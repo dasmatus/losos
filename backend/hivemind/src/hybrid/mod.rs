@@ -18,6 +18,8 @@ pub(crate) enum Label {
     Kem,
     Signature,
     KeyWrap,
+    SeedEcdsa,
+    SeedMldsa,
 }
 
 impl Label {
@@ -26,6 +28,8 @@ impl Label {
             Self::Kem => "losos hivemind 2026-12 hybrid kem p521 mlkem1024",
             Self::Signature => "losos hivemind 2026-12 hybrid signature p521 mldsa87",
             Self::KeyWrap => "losos hivemind 2026-12 person key wrap",
+            Self::SeedEcdsa => "losos hivemind 2026-12 box seed to ecdsa p521",
+            Self::SeedMldsa => "losos hivemind 2026-12 box seed to mldsa87",
         }
     }
 }
