@@ -62,3 +62,23 @@ Nainštalovaná webová aplikácia a karta prehliadača sú tá istá webová
 aplikácia s tými istými offline stránkami. Aplikácia LosOS je pre tých,
 ktorí chcú pri práci aj synchronizáciu: udržiava súbory zosúladené so
 zariadením cez `losos`.
+
+## Aplikácia LosOS v telefóne \{#the-losos-app-on-a-phone}
+
+Každé vydanie obsahuje aplikáciu LosOS pre Android aj pre iPhone a iPad,
+na stránke vydania v časti **Assets**.
+
+- **Android.** Stiahnite si `losos-android-<verzia>.apk` a otvorte ho.
+  Android sa raz opýta, či povolíte inštaláciu z prehliadača alebo
+  správcu súborov.
+- **iPhone a iPad.** Aplikácia nie je v App Store. Nainštalujte si
+  [AltStore](https://altstore.io) alebo SideStore, pridajte zdroj
+  `https://losos.dasmat.us/altstore.json` a nainštalujte z neho
+  **LosOS**. AltStore aplikáciu podpíše vo vašom telefóne vaším vlastným
+  Apple ID a z toho istého zdroja ju aj aktualizuje. S bezplatným Apple ID
+  musí AltStore aplikáciu obnoviť každých sedem dní; urobí to sám, kým je
+  váš počítač s AltServerom v tej istej sieti.
+
+Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
+certifikátu. Skôr než zvolíte **Zhodujú sa**, porovnajte ho s tým v časti
+**Prístup** vo webovom rozhraní zariadenia.

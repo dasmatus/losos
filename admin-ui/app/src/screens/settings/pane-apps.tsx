@@ -61,7 +61,7 @@ export function AppsPane({ form }: { form: SettingsForm }) {
   const view = parseStoreView(params.get("view"));
   const showCloud = hasSiteSettings(form, "cloud");
   const showRepos = hasSiteSettings(form, "repos");
-  /* A link from the Advanced pane names the fold to open: /apps#git. */
+  /* A link from the Advanced pane names the fold to open: /apps#repos. */
   const [folds, setFolds] = React.useState<string[]>(() => {
     const hash = location.hash.slice(1);
     return hash === "cloud" || hash === "repos" ? [hash] : [];

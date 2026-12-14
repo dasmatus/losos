@@ -6,6 +6,20 @@
 //! whatever changed. Sync transfers only the chunks the far side
 //! lacks. `check` runs only the suites the changed files need.
 
+/// `println!` for command output. A reader that closes the pipe early
+/// (`speedrun log | head`) ends the output; `println!` would panic.
+macro_rules! out {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        if let Err(e) = writeln!(std::io::stdout().lock(), $($arg)*) {
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                std::process::exit(0);
+            }
+            panic!("failed printing to stdout: {e}");
+        }
+    }};
+}
+
 mod cache;
 mod checkrun;
 mod error;
@@ -71,8 +85,17 @@ enum Cmd {
         #[command(subcommand)]
         cmd: WorkspaceCmd,
     },
-    /// Merge another workspace's snapshot into this one.
-    Merge { workspace: String },
+    /// Merge another workspace's snapshot into this one. On a
+    /// conflict the files are left with markers; the next snapshot
+    /// after they are gone records the merge.
+    Merge {
+        #[arg(required_unless_present = "abort")]
+        workspace: Option<String>,
+        /// Drop a merge stopped on conflicts and put the worktree back
+        /// at this workspace's snapshot.
+        #[arg(long, conflicts_with = "workspace")]
+        abort: bool,
+    },
     /// Restore an earlier snapshot as a new snapshot (history is
     /// append-only; nothing is rewritten).
     Restore { snapshot: String },
@@ -209,18 +232,29 @@ fn cmd_status(jobs: usize) -> Result<()> {
     let snap = ensure_snapshot(&repo, &mut store, jobs)?;
     let head = snap.head.map(|h| h.short()).unwrap_or_else(|| "-".into());
     if snap.created {
-        println!("workspace '{}': auto-snapshot {}", repo.workspace, head);
+        out!("workspace '{}': auto-snapshot {}", repo.workspace, head);
+    } else if let Some(pending) = repo::pending_merge(&repo, &repo.workspace)? {
+        out!(
+            "workspace '{}': merging {} onto {}; conflict markers left in:",
+            repo.workspace,
+            pending.label,
+            head
+        );
+        for path in repo::unresolved_paths(&repo, &pending) {
+            out!("  {path}");
+        }
+        out!("the latest snapshot's changes:");
     } else {
-        println!("workspace '{}': clean at {}", repo.workspace, head);
+        out!("workspace '{}': clean at {}", repo.workspace, head);
     }
     let changes = snapshot_changes(&mut store, &snap)?;
     if changes.is_empty() {
         if !snap.created {
-            println!("no changes in the latest snapshot");
+            out!("no changes in the latest snapshot");
         }
     } else {
         for c in &changes {
-            println!("  {} {}", change_word(&c.kind), c.path);
+            out!("  {} {}", change_word(&c.kind), c.path);
         }
     }
     Ok(())
@@ -230,16 +264,16 @@ fn cmd_diff(jobs: usize) -> Result<()> {
     let (repo, mut store) = open()?;
     let snap = ensure_snapshot(&repo, &mut store, jobs)?;
     if snap.head.is_none() {
-        println!("no snapshots yet");
+        out!("no snapshots yet");
         return Ok(());
     }
     let changes = snapshot_changes(&mut store, &snap)?;
     if changes.is_empty() {
-        println!("no differences");
+        out!("no differences");
         return Ok(());
     }
     for change in &changes {
-        println!("diff {} ({})", change.path, change_word(&change.kind));
+        out!("diff {} ({})", change.path, change_word(&change.kind));
         let old = match change.old {
             Some(id) => blob_bytes(&mut store, &id).unwrap_or_default(),
             None => Vec::new(),
@@ -249,15 +283,15 @@ fn cmd_diff(jobs: usize) -> Result<()> {
             None => Vec::new(),
         };
         if is_binary(&old) || is_binary(&new) {
-            println!("  binary files differ");
+            out!("  binary files differ");
             continue;
         }
         let old_text = String::from_utf8_lossy(&old);
         let new_text = String::from_utf8_lossy(&new);
         for line in diff_text(&old_text, &new_text) {
             match line {
-                LineDiff::Del(l) => println!("-{l}"),
-                LineDiff::Add(l) => println!("+{l}"),
+                LineDiff::Del(l) => out!("-{l}"),
+                LineDiff::Add(l) => out!("+{l}"),
                 LineDiff::Same(_) => {}
             }
         }
@@ -269,7 +303,7 @@ fn cmd_log(jobs: usize, limit: usize) -> Result<()> {
     let (repo, mut store) = open()?;
     let snap = ensure_snapshot(&repo, &mut store, jobs)?;
     let Some(head) = snap.head else {
-        println!("no snapshots yet in workspace '{}'", repo.workspace);
+        out!("no snapshots yet in workspace '{}'", repo.workspace);
         return Ok(());
     };
     let mut seen: BTreeSet<speedrun_core::ObjectId> = BTreeSet::new();
@@ -285,12 +319,12 @@ fn cmd_log(jobs: usize, limit: usize) -> Result<()> {
         let c = commit_of(&mut store, id)?;
         shown += 1;
         let first = c.message.lines().next().unwrap_or("");
-        println!("{} {} {}", id.short(), format_time(c.time), c.author);
+        out!("{} {} {}", id.short(), format_time(c.time), c.author);
         if c.parents.len() > 1 {
             let ps: Vec<String> = c.parents.iter().map(|p| p.short()).collect();
-            println!("  parents: {}", ps.join(", "));
+            out!("  parents: {}", ps.join(", "));
         }
-        println!("  {first}");
+        out!("  {first}");
         for p in c.parents.iter().rev() {
             stack.push(*p);
         }
@@ -302,9 +336,9 @@ fn cmd_snapshot(jobs: usize) -> Result<()> {
     let (repo, mut store) = open()?;
     let snap = ensure_snapshot(&repo, &mut store, jobs)?;
     match snap.head {
-        Some(h) if snap.created => println!("auto-snapshot {}", h.short()),
-        Some(h) => println!("already up to date at {}", h.short()),
-        None => println!("nothing to snapshot (empty worktree)"),
+        Some(h) if snap.created => out!("auto-snapshot {}", h.short()),
+        Some(h) => out!("already up to date at {}", h.short()),
+        None => out!("nothing to snapshot (empty worktree)"),
     }
     Ok(())
 }
@@ -317,7 +351,7 @@ fn cmd_workspace(jobs: usize, cmd: WorkspaceCmd) -> Result<()> {
                 let head = repo.workspace_head(&name)?;
                 let mark = if name == repo.workspace { "*" } else { " " };
                 let short = head.map(|h| h.short()).unwrap_or_else(|| "-".into());
-                println!(
+                out!(
                     "{mark} {name:<16} {short:<14} {}",
                     repo.worktree_root(&name).display()
                 );
@@ -362,7 +396,7 @@ fn cmd_workspace(jobs: usize, cmd: WorkspaceCmd) -> Result<()> {
                 checkout_tree(&view, &mut store, snap.tree, None, jobs)?;
             }
             info!(workspace = %name, "workspace created");
-            println!("{}", root.display());
+            out!("{}", root.display());
             Ok(())
         }
         WorkspaceCmd::Switch { name } => {
@@ -373,7 +407,7 @@ fn cmd_workspace(jobs: usize, cmd: WorkspaceCmd) -> Result<()> {
             if name_ok {
                 let root = repo.worktree_root(&name);
                 if root.is_dir() {
-                    println!("{}", root.display());
+                    out!("{}", root.display());
                     return Ok(());
                 }
             }
@@ -401,7 +435,7 @@ fn cmd_workspace(jobs: usize, cmd: WorkspaceCmd) -> Result<()> {
                 let snap = ensure_snapshot(&view, &mut store, jobs)?;
                 if snap.created {
                     if let Some(h) = snap.head {
-                        println!(
+                        out!(
                             "preserved final snapshot {} of workspace '{name}' (its objects stay in the store until gc)",
                             h.short()
                         );
@@ -413,7 +447,7 @@ fn cmd_workspace(jobs: usize, cmd: WorkspaceCmd) -> Result<()> {
             }
             let _ = std::fs::remove_file(repo.ref_path(&name));
             let _ = std::fs::remove_dir_all(repo.meta_dir(&name));
-            println!("removed workspace '{name}'");
+            out!("removed workspace '{name}'");
             Ok(())
         }
     }
@@ -436,10 +470,48 @@ fn cmd_merge(jobs: usize, name: String) -> Result<()> {
         &format!("workspace '{name}'"),
         jobs,
     )? {
-        MergeKind::AlreadyUpToDate => println!("already up to date"),
-        MergeKind::FastForward => println!("fast-forward to {}", other.short()),
-        MergeKind::Merged(id) => println!("merged workspace '{name}' as {}", id.short()),
+        MergeKind::AlreadyUpToDate => out!("already up to date"),
+        MergeKind::FastForward => out!("fast-forward to {}", other.short()),
+        MergeKind::Merged(id) => out!("merged workspace '{name}' as {}", id.short()),
     }
+    Ok(())
+}
+
+fn cmd_merge_abort(jobs: usize) -> Result<()> {
+    let (repo, mut store) = open()?;
+    let Some(pending) = repo::pending_merge(&repo, &repo.workspace)? else {
+        return Err(Fail::new(
+            "speedrun::no-merge",
+            "no merge is waiting in this workspace",
+        ));
+    };
+    // With markers left this does not snapshot; it lists the worktree
+    // so the checkout below removes what the merge added.
+    let snap = ensure_snapshot(&repo, &mut store, jobs)?;
+    if repo::pending_merge(&repo, &repo.workspace)?.is_none() {
+        // Every marker was already gone: that snapshot recorded it.
+        return Err(Fail::new(
+            "speedrun::no-merge",
+            format!(
+                "the merge from {} was already recorded as {}",
+                pending.label,
+                snap.head.map(|h| h.short()).unwrap_or_default()
+            ),
+        )
+        .help("`speedrun restore <snapshot>` goes back to the snapshot before it"));
+    }
+    let Some(head) = snap.head else {
+        repo::clear_pending_merge(&repo)?;
+        return Ok(());
+    };
+    let tree = tree_of_commit(&mut store, head)?;
+    checkout_tree(&repo, &mut store, tree, Some(&snap.files), jobs)?;
+    repo::clear_pending_merge(&repo)?;
+    out!(
+        "dropped the merge from {}; back at {}",
+        pending.label,
+        head.short()
+    );
     Ok(())
 }
 
@@ -482,7 +554,7 @@ fn cmd_restore(jobs: usize, prefix: String) -> Result<()> {
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
     checkout_tree(&repo, &mut store, tree, Some(&snap.files), jobs)?;
-    println!("restored {} as {}", target.short(), id.short());
+    out!("restored {} as {}", target.short(), id.short());
     Ok(())
 }
 
@@ -519,10 +591,16 @@ fn cmd_verify() -> Result<()> {
     for (_, _, tree) in cache::artifact_trees(&repo) {
         roots.push(tree);
     }
+    // A merge stopped on conflicts still needs the other side.
+    for name in repo.workspace_names()? {
+        if let Some(pending) = repo::pending_merge(&repo, &name)? {
+            roots.push(pending.other);
+        }
+    }
     let (_, missing_set) =
         speedrun_core::sync::reachable_present(&mut store, &roots, Some(&objects))?;
     let missing: Vec<String> = missing_set.iter().map(|id| id.to_hex()).collect();
-    println!(
+    out!(
         "verified {} object(s), {} workspace(s): {} corrupt, {} missing",
         objects.len(),
         ws_names.len(),
@@ -586,7 +664,7 @@ fn cmd_gc() -> Result<()> {
             removed += 1;
         }
     }
-    println!(
+    out!(
         "gc: removed {removed} object(s), freed {bytes} byte(s), kept {skipped_recent} recent unreachable object(s)"
     );
     info!(removed, bytes, "gc");
@@ -620,7 +698,13 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Snapshot => cmd_snapshot(jobs),
         Cmd::Log { limit } => cmd_log(jobs, limit),
         Cmd::Workspace { cmd } => cmd_workspace(jobs, cmd),
-        Cmd::Merge { workspace } => cmd_merge(jobs, workspace),
+        Cmd::Merge {
+            workspace: Some(workspace),
+            ..
+        } => cmd_merge(jobs, workspace),
+        Cmd::Merge {
+            workspace: None, ..
+        } => cmd_merge_abort(jobs),
         Cmd::Restore { snapshot } => cmd_restore(jobs, snapshot),
         Cmd::Sync { cmd } => {
             let (repo, mut store) = open()?;
@@ -663,11 +747,11 @@ fn run(cli: Cli) -> Result<()> {
                 RemoteCmd::Add { name, target } => {
                     remotes.insert(name.clone(), target.clone());
                     repo.save_remotes(&remotes)?;
-                    println!("remote {name} -> {target}");
+                    out!("remote {name} -> {target}");
                 }
                 RemoteCmd::List => {
                     for (name, target) in &remotes {
-                        println!("{name}\t{target}");
+                        out!("{name}\t{target}");
                     }
                 }
                 RemoteCmd::Remove { name } => {
@@ -678,7 +762,7 @@ fn run(cli: Cli) -> Result<()> {
                         ));
                     }
                     repo.save_remotes(&remotes)?;
-                    println!("removed remote {name}");
+                    out!("removed remote {name}");
                 }
             }
             Ok(())
@@ -691,7 +775,7 @@ fn run(cli: Cli) -> Result<()> {
             let (repo, mut store) = open()?;
             match cmd {
                 CacheCmd::Key { files } => {
-                    println!("{}", cache::key_from_files(&files)?);
+                    out!("{}", cache::key_from_files(&files)?);
                     Ok(())
                 }
                 CacheCmd::Put { name, key, paths } => {

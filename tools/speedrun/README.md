@@ -12,7 +12,7 @@ tools/speedrun/
                    planning, check detection, git fast-export parser
   speedrun/        the CLI: clap commands, tracing (info), miette
                    diagnostics, filesystem store, threads, subprocesses
-  bench.py         median-of-5 benchmark vs git (see below)
+  bench.py         median benchmark vs git (see below)
 ```
 
 ## How it works
@@ -39,6 +39,12 @@ overlapping edits to the same chunk-and-line, delete-versus-modify and
 type changes are conflicts — reported by path with both sides' work
 preserved. No system can merge two different rewrites of the same line;
 speedrun's claim is that everything else never becomes a conflict.
+When one happens, the worktree is left as the merge result: what
+merged, our side of each conflict, and `<<<<<<<` / `=======` /
+`>>>>>>>` markers around the overlapping lines of each text file.
+Nothing is snapshotted while a marker is left; once they are edited
+away, the next command's auto-snapshot records the merge with both
+parents. `speedrun merge --abort` drops it instead.
 
 **Sync** plans against the far side's reachable set: objects it already
 stores — from any workspace, any earlier push — are never resent, so a
@@ -118,7 +124,7 @@ A missing tool is a skip, reported as such, not a failure.
 ## Commands
 
 ```
-speedrun init [PATH]          speedrun merge <workspace>
+speedrun init [PATH]          speedrun merge <workspace>|--abort
 speedrun clone <SRC> [DST]    speedrun restore <snapshot-prefix>
 speedrun status               speedrun sync push|pull <remote>
 speedrun diff                 speedrun sync push-git <target>
@@ -132,8 +138,11 @@ speedrun cache key|put|get|list|stats|prune
 
 ## Benchmark
 
-`bench.py` (300 files × ~16 KiB of varied text, median of 5 fresh
-copies, release build):
+`bench.py` (300 files × ~16 KiB of varied text, median over fresh
+copies, release build). Both scripts take the binary as their first
+argument or in `$SPEEDRUN`, else use `speedrun/target/release/speedrun`;
+`BENCH_REPS` sets the rep count, and `bench-recreate.py` recreates the
+repository it sits in unless `BENCH_SRC` names another:
 
 ```
 git_initial_ms: 78.2 ms         sr_initial_ms: 43.4 ms

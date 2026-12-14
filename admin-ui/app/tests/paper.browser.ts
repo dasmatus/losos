@@ -211,9 +211,22 @@ async function place(page: Page, words: string, caret?: boolean) {
           await changed;
           await frame();
           await new Promise<void>((done) => setTimeout(done, 150));
-          // Still ours once the editor has had its turn.
+          // Still ours once the editor has had its turn. Compared by the text
+          // before each end, not by node: the editor may draw the same place
+          // as the end of the text node before it.
           const now = getSelection()!;
-          return now.rangeCount === 1 && now.getRangeAt(0).startContainer === n && now.toString() === (caret ? '' : w);
+          if (now.rangeCount !== 1) return false;
+          const before = (node: Node, offset: number): number => {
+            const upTo = document.createRange();
+            upTo.setStart(root, 0);
+            upTo.setEnd(node, offset);
+            return upTo.toString().length;
+          };
+          const got = now.getRangeAt(0);
+          return (
+            before(got.startContainer, got.startOffset) === before(r.startContainer, r.startOffset) &&
+            before(got.endContainer, got.endOffset) === before(r.endContainer, r.endOffset)
+          );
         }
         throw new Error(`no "${w}" on the page`);
       },
