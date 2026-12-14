@@ -115,7 +115,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!edge/contracts/solana/*",
     "backend/src/cloud/boards.rs",
   ],
-  ctl: ["backend/*", "!backend/plugins/*", "backend/plugins/report/*", "modules/overrides.nix", ...pkgs],
+  ctl: ["backend/*", "!backend/plugins/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
   ui: [
     "admin-ui/*",
     "!admin-ui/design-system/*",

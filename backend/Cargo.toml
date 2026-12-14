@@ -84,6 +84,10 @@ losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
+# Whether the box has a primary or tertiary connection (an official edge
+# straight, or the main cluster): the store's agent add-ons, the Forum and
+# the blogs all close on the same rule, read from lososd's edge path files.
+losos-gate = { path = "plugins/gate" }
 # Settings › Logs without JavaScript, drawn by the log reader
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
 # plugin, so the page and its sidebar look alike while lososd is down.
