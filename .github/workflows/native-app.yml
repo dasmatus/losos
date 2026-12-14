@@ -194,10 +194,28 @@ jobs:
       - name: patch the generated project
         working-directory: admin-ui/app
         run: scripts/tauri-mobile.sh ${{ matrix.platform }}
+      # Gradle's own cache, set up once the generated project exists (the
+      # action keys it on the project's Gradle files): plugins and
+      # dependencies come from Maven Central once, not on every run, which
+      # kept failing the build with 429 Too Many Requests.
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.platform == 'android'
+        with:
+          cache-provider: basic
       - name: build the debug APK
         if: matrix.platform == 'android'
         working-directory: admin-ui/app
-        run: bunx @tauri-apps/cli@2.13.0 android build --debug --apk --target aarch64
+        # Three tries: Maven Central and the plugin portal answer 429 or
+        # "not found" now and then. Gradle remembers a failed lookup, so
+        # a retry first asks again with --refresh-dependencies.
+        run: |
+          for attempt in 1 2 3; do
+            bunx @tauri-apps/cli@2.13.0 android build --debug --apk --target aarch64 && exit 0
+            echo "::warning::the APK build failed (attempt $attempt/3)"
+            sleep $((attempt * 30))
+            (cd src-tauri/gen/android && ./gradlew --refresh-dependencies --no-configuration-cache help) || true
+          done
+          exit 1
       - uses: actions/upload-artifact@v7
         if: matrix.platform == 'android'
         with:

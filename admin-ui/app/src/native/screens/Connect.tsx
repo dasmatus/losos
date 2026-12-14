@@ -136,7 +136,7 @@ export function Connect() {
       {step.kind === "certificate" && (
         <Panel title={t("native.cert.title")}>
           <Note>{t("native.cert.detail", { url: step.probe.url })}</Note>
-          <code className="numeric rounded-md bg-sunk p-3 text-[13px] break-all">
+          <code className="numeric rounded-md bg-sunk p-3 text-[13px] break-words">
             {groupPin(step.probe.certificate ?? "")}
           </code>
           <div className="flex gap-2">
