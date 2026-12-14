@@ -82,11 +82,11 @@ neodchádza k hostovanej službe.
 
 ## Väčšie modely, cez mesh
 
-Asistenti predvolene používajú Qwen 3.5 0.8B (`tag.model` —
-`unsloth/Qwen3.5-0.8B-GGUF`: malý model s videním, nástrojmi a
-premýšľaním, licencia Apache 2.0). Asistent, ktorý má vlastný model, si
-ho nechá, a box s väčšou pamäťou môže nastaviť `tag.model` na väčší.
-Opýtať sa AI a Vytvoriť s AI majú vlastné predvolené modely. Box, ktorý
+Asistenti používajú jeden model zariadenia, ten istý ako každá iná
+funkcia AI: predvolene Qwen 3.5 0.8B (`ai.model`, malý model s videním,
+nástrojmi a premýšľaním, licencia Apache 2.0). Asistent, ktorý má vlastný
+model, si ho nechá, a box s väčšou pamäťou môže nastaviť `ai.model` na
+väčší. Box, ktorý
 neudrží ani tento, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
 pre každú skupinu modelov a boxy jej požičiavajú pamäť
 ([mesh](../in-depth/mesh), [AI modely](../in-depth/ai-models)), takže

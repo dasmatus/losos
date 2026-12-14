@@ -375,8 +375,8 @@ in
           (!config.losos.ai.disable && (config.losos.ai.review.enable || config.losos.ai.issues.enable))
           {
             LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";
-            LOSOS_REVIEWER_MODEL = config.losos.builder.model;
-            LOSOS_REVIEWER_CONTEXT = toString config.losos.builder.contextTokens;
+            LOSOS_REVIEWER_MODEL = config.lososInternal.ai.model;
+            LOSOS_REVIEWER_CONTEXT = toString config.lososInternal.ai.contextTokens;
           }
       // {
         LOSOS_AI_DISABLE = if config.losos.ai.disable then "1" else "0";

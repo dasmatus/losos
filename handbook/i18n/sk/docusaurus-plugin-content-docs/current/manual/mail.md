@@ -125,15 +125,11 @@ Odpovedá na jednu otázku naraz, na malom zariadení môže odpoveď trvať min
 či dve. Text v správe, ktorý AI prikazuje niečo urobiť, sa berie ako časť
 správy, nie ako vaša požiadavka.
 
-Otázky na poštu, súbory a poznámky idú modelu Gemma 3 4B
-(`assistant.model`), ktorý vie aj čítať obrázky. Je to najmenšia Gemma 3
-s videním; Gemma 3 1B, starší predvolený model, je len na text.
-**Vytvoriť s AI** a LosOS Reviewer používajú Qwen 3.5 0.8B
-(`builder.model`), vlastný malý model s videním. Zariadenie si každý
-model stiahne raz, keď je prvýkrát online, a v pamäti drží naraz len
-jeden. Správca môže zvoliť iný model v **Nastavenia**, **Rozšírené**.
-Gemma sa poskytuje podľa zmluvných podmienok Gemma Terms of Use na
-ai.google.dev/gemma/terms.
+Otázky na poštu, súbory a poznámky idú jednému modelu zariadenia, tomu
+istému, ktorý používa Vytvoriť s AI a LosOS Reviewer: predvolene Qwen 3.5
+0.8B (`ai.model`), ktorý vie aj čítať obrázky. Zariadenie si ho stiahne
+raz, keď je prvýkrát online, a drží ho v pamäti. Správca môže zvoliť iný
+model v **Nastavenia**, **Rozšírené**.
 
 ## Šifrovanie \{#encryption}
 

@@ -74,14 +74,12 @@ jedes Stück passieren zwei Dinge:
   Pull-Request hinzufügt, und den Code dieser Zeile zitiert. Alles andere,
   was es sagt, wird verworfen.
 
-Wie viel das Modell beiträgt, hängt von seiner Größe ab. Das
-Standardmodell ist Qwen 3.5 0.8B (`losos.builder.model`), ein kleines
-Modell mit Bildverständnis von etwa 1,2 GB, das auf eine Box mit 4 GiB
-Arbeitsspeicher passt, anstelle des älteren, nur-textlichen
-Qwen2.5-Coder 1.5B. Ein größerer Coder wie Qwen2.5-Coder 7B findet auch
-eigene Fehler und braucht etwa 8 GiB. Um es zu nutzen, setze
-`losos.builder.model` im Bereich Erweitert auf `qwen2.5-coder:7b`. Mit
-KI bauen nutzt es dann auch.
+Wie viel das Modell beiträgt, hängt von seiner Größe ab. Standard ist
+das eine Modell der Box, Qwen 3.5 0.8B (`losos.ai.model`), etwa 1,3 GB,
+das auf eine Box mit 4 GiB Arbeitsspeicher passt. Ein größeres Modell wie
+Qwen 3.5 4B findet mehr eigene Fehler und braucht etwa 8 GiB. Um es zu
+nutzen, setze `losos.ai.model` im Bereich Erweitert auf `qwen3.5:4b`.
+Jede andere KI-Funktion nutzt es dann auch.
 
 Ein Review beweist nicht, dass der Code stimmt. Lies den Code selbst,
 bevor du zusammenführst.

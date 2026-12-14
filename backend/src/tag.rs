@@ -69,7 +69,7 @@
 //! when the box ships it (`LOSOS_TAG_T3_BIN`, the default), OpenCode else
 //! (`LOSOS_TAG_OPENCODE_BIN`), and when neither is configured the built-in
 //! path: Ollama on loopback with the tag's model
-//! (`LOSOS_TAG_MODEL`, from `losos.tag.model`). T3 Code has no Ollama provider of its own — its
+//! (`LOSOS_TAG_MODEL`, from `losos.ai.model`). T3 Code has no Ollama provider of its own — its
 //! turns take their model from its own provider settings — which is why
 //! the built-in path exists beside the two harnesses, not instead of
 //! them. The search ([`Tag::search`]) front-loads its hits into a turn's
@@ -220,7 +220,7 @@ pub struct Assistant {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mcps: Vec<String>,
     /// This bot's own model on the self-hosted Unsloth endpoint.
-    /// Empty falls back to the box-wide `losos.tag.model`, then the
+    /// Empty falls back to the box-wide `losos.ai.model`, then the
     /// best-TPS default (`unsloth::DEFAULT_MODEL`). Per-bot model choice
     /// from whichllm's fastest self-hostable Unsloth ranking; nothing is
     /// hosted. Kept in a chat-specific type, not shared across domains.

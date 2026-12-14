@@ -55,3 +55,19 @@ losos options set builder.enable true   # experimentell
 ```
 
 `losos options set ai.builder.enable` ist dasselbe wie `builder.enable`.
+
+## Ein Modell für jede Funktion \{#one-model-for-every-feature}
+
+Jede KI-Funktion der Box fragt dasselbe Modell: standardmäßig Qwen 3.5
+0.8B (`qwen3.5:0.8b`, Apache License 2.0), eingestellt in
+`losos.ai.model`. Es passt auf eine Box mit 4 GiB Speicher neben LosOS
+Cloud und LosOS Repos, liest Bilder und ruft Werkzeuge auf. Die Box lädt
+es einmal herunter, etwa 1,3 GB, und einmal geladen bleibt es im
+Speicher, sodass keine Funktion darauf wartet, dass das Modell einer
+anderen lädt. Hast du eine Box mit 8 GiB oder mehr, kannst du
+`qwen3.5:2b` oder `qwen3.5:4b` nehmen. Auch das Kontextfenster,
+`losos.ai.contextTokens`, ist gemeinsam.
+
+```sh
+losos options set ai.model qwen3.5:2b
+```

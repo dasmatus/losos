@@ -81,11 +81,11 @@ service.
 
 ## Bigger models, over the mesh
 
-The model Assistants use is Qwen 3.5 0.8B by default (`tag.model` —
-`unsloth/Qwen3.5-0.8B-GGUF`: a small model with vision, tools and
-thinking, Apache License 2.0). An assistant that names a model of its
-own keeps it, and a box with more memory can set `tag.model` to a larger
-one. Ask AI and Build with AI have defaults of their own. A box too
+Assistants use the box's one model, the same as every other AI
+feature: Qwen 3.5 0.8B by default (`ai.model`, a small model with vision,
+tools and thinking, Apache License 2.0). An assistant that names a model
+of its own keeps it, and a box with more memory can set `ai.model` to a
+larger one. A box too
 small to hold even that asks over the network instead: in a mesh, the
 edge runs a head per model group and the boxes lend their memory to it
 ([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a

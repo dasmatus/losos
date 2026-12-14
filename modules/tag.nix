@@ -7,9 +7,9 @@
 # (`lososInternal.tag`). Every ask runs on the box's own model:
 # the OpenAI-compatible endpoint at `tag.url`, by default the Ollama that
 # `modules/builder.nix` starts on loopback whenever the tag is on, and
-# which pulls `tag.model` (Qwen 3.5 0.8B, `qwen3.5:0.8b`, the same model
-# Build with AI uses) the first time the box is online. A model an
-# assistant names of its own is pulled on its first ask. When the box
+# which pulls the box's one model (`ai.model`, Qwen 3.5 0.8B by default,
+# the same model every AI feature asks) the first time the box is online.
+# A model an assistant names of its own is pulled on its first ask. When the box
 # cannot answer and the network has a model group, the mesh's llama.cpp
 # head (`tag.meshUrl`) answers instead.
 #
@@ -25,7 +25,7 @@
 
 let
   cfg = config.losos.tag;
-  inherit (cfg) model;
+  inherit (config.lososInternal.ai) model;
 in
 {
   config = lib.mkIf config.lososInternal.tag {

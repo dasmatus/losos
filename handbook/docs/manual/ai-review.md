@@ -69,12 +69,11 @@ piece, two things happen:
   a comment from the model only if it names a line the pull request adds
   and quotes the code on that line, and drops everything else.
 
-How much the model adds depends on its size. The default is Qwen 3.5
-0.8B (`losos.builder.model`), a small vision model of about 1.2 GB that
-fits a box with 4 GiB of memory, in place of the older text-only
-Qwen2.5-Coder 1.5B. A larger coder such as Qwen2.5-Coder 7B finds bugs
-of its own and needs about 8 GiB. To use it, set `losos.builder.model`
-to `qwen2.5-coder:7b` on the Advanced pane. Build with AI then uses it
+How much the model adds depends on its size. The default is the box's
+one model, Qwen 3.5 0.8B (`losos.ai.model`), about 1.3 GB, which fits a
+box with 4 GiB of memory. A larger model such as Qwen 3.5 4B finds more
+bugs of its own and needs about 8 GiB. To use it, set `losos.ai.model` to
+`qwen3.5:4b` on the Advanced pane. Every other AI feature then uses it
 too.
 
 A review is no proof that the code is right. Read the code yourself before

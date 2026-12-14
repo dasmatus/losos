@@ -50,14 +50,14 @@ a kroky uvedú, že aplikácia nebola vyskúšaná.
 
 ## Beží na zariadení {#it-runs-on-the-box}
 
-Model je Qwen 3.5 0.8B (`builder.model`) od tímu Qwen v Alibaba Cloud a
-poskytuje ho [Ollama](https://ollama.com) priamo na zariadení. Vie aj čítať
-obrázky. Je to najmenší model Qwen s videním, ktorý zariadenie vie spustiť,
-namiesto staršieho Qwen2.5-Coder 1.5B, ktorý je len na text. To, čo
+Model je jeden model zariadenia, predvolene Qwen 3.5 0.8B (`ai.model`)
+od tímu Qwen v Alibaba Cloud, a poskytuje ho [Ollama](https://ollama.com)
+priamo na zariadení. Píše hneď, bez premýšľania vopred: druhým pohľadom sú
+kontroly zariadenia. To, čo
 napíšete, a widget či aplikácia, ktoré chcete upraviť, zariadenie nikdy
 neopustia a tvorba nič nestojí.
 
-Zariadenie si model, asi 1,2 GB, stiahne raz, keď je po inštalácii prvýkrát
+Zariadenie si model, asi 1,3 GB, stiahne raz, keď je po inštalácii prvýkrát
 online. Dovtedy karta oznamuje, že sa model ešte sťahuje. Model zostáva na
 šifrovanom disku, takže reštart ho znova nesťahuje.
 
@@ -71,11 +71,10 @@ aplikáciu takmer hodinu.
 Malý model robí viac chýb a na to je cyklus. Väčšinu toho, čo pokazí,
 zachytí kontrola alebo vyskúšanie a opraví sa v ďalšom kole.
 
-Na zariadení, ktorému zostáva 8 GiB pamäte alebo viac, píše väčší kódovací
-model, napríklad Qwen2.5-Coder, lepšie aplikácie hneď na prvý raz. V
-**Nastavenia, Pokročilé** nastavte `losos.builder.model` na
-`qwen2.5-coder:7b`. Kým píše, potrebuje asi 5 GiB a trvá niekoľkonásobne
-dlhšie.
+Na zariadení, ktorému zostáva 8 GiB pamäte alebo viac, píše väčší model
+lepšie aplikácie hneď na prvý raz. V **Nastavenia, Pokročilé** nastavte
+`losos.ai.model` na `qwen3.5:4b`. Potom ho použije každá funkcia AI a písanie
+trvá niekoľkonásobne dlhšie.
 
 ## Čo čakať {#what-to-expect}
 
@@ -92,9 +91,11 @@ nesedí, vytvorte ho znova, požiadajte o úpravu alebo upravte kód ručne.
 
 ## Pamäť {#memory}
 
-Kým model píše, zaberie asi 1,5 GiB pamäte navyše k tomu, čo zariadenie
-používa tak či tak. Uvoľní ju päť minút po poslednej tvorbe. Ak zariadeniu
-pamäť chýba, tvorba môže zlyhať a karta to oznámi.
+Model zaberie asi 2,5 GiB pamäte navyše k tomu, čo zariadenie používa
+tak či tak, a zostane načítaný, kým je zapnutá niektorá funkcia AI, takže
+ďalšia tvorba ani otázka nečaká, kým sa načíta. Je to ten istý model, ktorý
+používa každá funkcia AI, takže v pamäti nikdy nie sú dva naraz. Ak
+zariadeniu pamäť chýba, tvorba môže zlyhať a karta to oznámi.
 
 :::note[Vypnutie tvorby]
 **Nastavenia → AI** majú Stavať s AI (`losos.builder.enable`). Je

@@ -52,6 +52,20 @@ losos options set builder.enable true   # experimental
 
 `losos options set ai.builder.enable` is the same as `builder.enable`.
 
+## One model for every feature
+
+Every AI feature on the box asks the same model: Qwen 3.5 0.8B
+(`qwen3.5:0.8b`, Apache License 2.0) by default, set in `losos.ai.model`.
+It fits a box with 4 GiB of memory beside LosOS Cloud and LosOS Repos,
+reads pictures and calls tools. The box downloads it once, about 1.3 GB,
+and once loaded it stays in memory, so no feature waits for another's
+model to load. A box with 8 GiB or more can use `qwen3.5:2b` or
+`qwen3.5:4b`. The context window, `losos.ai.contextTokens`, is shared too.
+
+```sh
+losos options set ai.model qwen3.5:2b
+```
+
 ## On this device
 
 Ask AI and the issue helpers can run on this device. That covers **Ask AI in

@@ -55,14 +55,14 @@ Bau weiter, und die Schritte sagen, dass die App nicht ausprobiert wurde.
 
 ## Es läuft auf der Box {#it-runs-on-the-box}
 
-Das Modell ist Qwen 3.5 0.8B (`builder.model`) vom Qwen-Team bei Alibaba
-Cloud, bereitgestellt von [Ollama](https://ollama.com) auf der Box selbst.
-Es kann auch Bilder lesen. Es ist das kleinste Qwen-Modell mit Bildverständnis, das die Box
-ausführen kann, anstelle des älteren Qwen2.5-Coder 1.5B, der nur Text
-versteht. Was du eintippst, und das Widget oder die
+Das Modell ist das eine Modell der Box, standardmäßig Qwen 3.5 0.8B
+(`ai.model`) vom Qwen-Team bei Alibaba Cloud, bereitgestellt von
+[Ollama](https://ollama.com) auf der Box selbst. Es schreibt sofort, ohne
+vorher nachzudenken: Den zweiten Blick übernehmen die Prüfungen der Box.
+Was du eintippst, und das Widget oder die
 App, die du ändern lässt, verlassen die Box nie, und ein Bau kostet nichts.
 
-Die Box lädt das Modell, etwa 1,2 GB, einmal herunter, wenn sie nach der
+Die Box lädt das Modell, etwa 1,3 GB, einmal herunter, wenn sie nach der
 Installation zum ersten Mal online ist. Bis dahin sagt der Tab, dass das
 Modell noch geladen wird. Das Modell bleibt auf der verschlüsselten Platte,
 ein Neustart lädt es also nicht noch einmal.
@@ -78,10 +78,10 @@ Ein kleines Modell macht mehr Fehler, und dafür ist die Schleife da. Das
 meiste, was es falsch macht, fängt das Prüfen oder das Ausprobieren ab, und
 die nächste Runde korrigiert es.
 
-Auf einer Box mit 8 GiB Speicher oder mehr übrig schreibt ein größerer
-Coder wie Qwen2.5-Coder schon beim ersten Mal bessere Apps. Setze in
-**Einstellungen, Erweitert** `losos.builder.model` auf `qwen2.5-coder:7b`.
-Es braucht beim Schreiben etwa 5 GiB und dauert ein Mehrfaches.
+Auf einer Box mit 8 GiB Speicher oder mehr übrig schreibt ein größeres
+Modell schon beim ersten Mal bessere Apps. Setze in **Einstellungen,
+Erweitert** `losos.ai.model` auf `qwen3.5:4b`. Jede KI-Funktion nutzt es
+dann, und das Schreiben dauert ein Mehrfaches.
 
 ## Was dich erwartet {#what-to-expect}
 
@@ -101,10 +101,12 @@ um eine Änderung oder ändere den Code von Hand.
 
 ## Speicher {#memory}
 
-Während es schreibt, braucht das Modell etwa 1,5 GiB Speicher zusätzlich zu
-dem, was die Box ohnehin nutzt. Fünf Minuten nach dem letzten Bau gibt es ihn
-wieder frei. Fehlt der Box Speicher, kann ein Bau scheitern, und der Tab sagt
-das.
+Das Modell braucht etwa 2,5 GiB Speicher zusätzlich zu dem, was die Box
+ohnehin nutzt, und bleibt geladen, solange eine KI-Funktion an ist, damit
+der nächste Bau oder die nächste Frage nicht aufs Laden wartet. Es ist
+dasselbe Modell, das jede KI-Funktion fragt, also liegen nie zwei
+gleichzeitig im Speicher. Fehlt der Box Speicher, kann ein Bau scheitern,
+und der Tab sagt das.
 
 :::note[Das Bauen mit KI abschalten]
 **Einstellungen → KI** hat Mit KI bauen (`losos.builder.enable`). Es ist
