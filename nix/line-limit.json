@@ -932,7 +932,7 @@
     "nix/tests/moderation.nix": 470,
     "nix/tests/network-unlock.nix": 241,
     "nix/tests/nix-cache.nix": 292,
-    "nix/tests/no-js.nix": 469,
+    "nix/tests/no-js.nix": 446,
     "nix/tests/notes-shots.ts": 404,
     "nix/tests/notes.nix": 360,
     "nix/tests/office-markdown-shots.ts": 330,
