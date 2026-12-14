@@ -254,7 +254,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -310,6 +310,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml --check
             cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
             cargo fmt --manifest-path backend/hivemind/Cargo.toml --check
+            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml --check
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
             cargo fmt --manifest-path backend/tear/Cargo.toml --check
@@ -396,7 +397,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -1237,6 +1238,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml
             cargo fmt --manifest-path backend/edge-path/Cargo.toml
             cargo fmt --manifest-path backend/hivemind/Cargo.toml
+            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml
             cargo fmt --manifest-path backend/mdx/Cargo.toml
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml
             cargo fmt --manifest-path backend/tear/Cargo.toml
