@@ -86,6 +86,8 @@ async function openCloud(path: string, { assistant = false }: { assistant?: bool
     return json(route, 200, {});
   });
   await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));
+  // The AI master switch: off unless this box runs the assistant.
+  await page.route('**/api/ai', (route) => json(route, 200, { disable: !assistant, office: true, assistant: true }));
   await page.route('**/api/assistant/asks', (route) => {
     asked.push(JSON.parse(route.request().postData() ?? '{}'));
     return json(route, 200, { id: 'a1', state: 'done', answer: 'Water the plants daily.', cut: false });
