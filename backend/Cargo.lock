@@ -3235,6 +3235,7 @@ dependencies = [
  "kamadak-exif",
  "losos-access",
  "losos-edge-path",
+ "losos-gate",
  "losos-mdx",
  "losos-names",
  "losos-page",
@@ -3286,6 +3287,13 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "losos-gate"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
