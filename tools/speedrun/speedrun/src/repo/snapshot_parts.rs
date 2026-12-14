@@ -1,8 +1,8 @@
 //! What a snapshot is made from: the scan, the head, the changed files.
 
 use super::{
-    FlattenTree, FsStore, Mode, Repo, Scan, StatCache, StatCacheFile, StatEntry, Tracked, WalkCtx,
-    WorkTree,
+    CacheState, FlattenTree, FsStore, Mode, Repo, Scan, StatCache, StatCacheFile, StatEntry,
+    Tracked, WalkCtx, WorkTree,
 };
 use crate::error::Result;
 use speedrun_core::glob::IgnoreSet;
@@ -101,12 +101,14 @@ impl Repo {
         store: &mut FsStore,
         jobs: usize,
         head_tree: Option<ObjectId>,
+        cache_state: CacheState,
     ) -> Result<Prepared> {
         let cache_path = self.meta_dir(&self.workspace).join("stat-cache");
         let patterns = IgnoreSet::new(&self.root.load_ignore_patterns());
         let has_patterns = !patterns.is_empty();
         let has_gitmodules = self.root.join(".gitmodules").exists();
         let ctx = WalkCtx {
+            root: &self.root,
             patterns: &patterns,
             track_gitlinks: has_gitmodules,
         };
@@ -114,9 +116,13 @@ impl Repo {
         // runs: neither needs the other until the walk is done.
         let (walked, cache) = std::thread::scope(|s| {
             let loading = s.spawn(|| cache_path.load_stat_cache());
-            // Twice the workers: a walker mostly waits on the kernel (and
-            // on the disk when cold), which measured faster both ways.
-            let walkers = if jobs <= 1 { 1 } else { (jobs * 2).min(16) };
+            // A walker mostly waits on the kernel: twice the workers when
+            // warm, four times on a cold disk, which measured fastest.
+            let walkers = match (jobs, cache_state) {
+                (0 | 1, _) => 1,
+                (_, CacheState::Warm) => (jobs * 2).min(16),
+                (_, CacheState::Cold) => (jobs * 4).min(16),
+            };
             let walked = self.root.walk_tree("", &ctx, walkers);
             (walked, loading.join().unwrap_or_default())
         });

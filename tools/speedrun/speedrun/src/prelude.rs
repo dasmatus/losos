@@ -6,4 +6,5 @@ pub(crate) use crate::git::{BranchNames, FastImportWriter, GitDir, GitStderr, Re
 pub(crate) use crate::repo::EpochTime;
 pub(crate) use crate::repo::{ChangeWord, RefFile, RepoInit, StatOf, WorkspaceName};
 pub(crate) use crate::sync::{CloneRepo, RemoteRefs};
+pub(crate) use crate::PrintAll;
 pub(crate) use speedrun_core::prelude::*;

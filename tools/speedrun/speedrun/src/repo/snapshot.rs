@@ -13,7 +13,7 @@ impl Repo {
     /// worktree (all but log), so an edit is committed by the next such
     /// speedrun run in that workspace — never by a daemon, never mid-edit.
     pub fn ensure_snapshot(&self, store: &mut FsStore, jobs: usize) -> Result<Snapshot> {
-        let head = self.head_id()?;
+        let (head, cache_state) = self.head_with_cache_state()?;
         let head_commit = match head {
             Some(h) => Some(store.commit_of(&h)?),
             None => None,
@@ -26,7 +26,7 @@ impl Repo {
             has_gitmodules,
             head_files,
             scan,
-        } = self.prepare_scan(store, jobs, head_tree)?;
+        } = self.prepare_scan(store, jobs, head_tree, cache_state)?;
         let Scan {
             mut files,
             stats,

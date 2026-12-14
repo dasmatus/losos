@@ -17,13 +17,13 @@ impl Session {
                 format!("workspace '{name}' has no snapshot"),
             ));
         };
-        let snap = repo.ensure_snapshot(&mut store, self.jobs)?;
+        let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
         match repo.merge_into(
             &mut store,
             &snap,
             other,
             &format!("workspace '{name}'"),
-            self.jobs,
+            self.jobs(),
         )? {
             MergeKind::AlreadyUpToDate => out!("already up to date"),
             MergeKind::FastForward => out!("fast-forward to {}", other.short()),
@@ -42,7 +42,7 @@ impl Session {
         };
         // With markers left this does not snapshot; it lists the worktree
         // so the checkout below removes what the merge added.
-        let snap = repo.ensure_snapshot(&mut store, self.jobs)?;
+        let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
         if repo.pending_merge(&repo.workspace)?.is_none() {
             // Every marker was already gone: that snapshot recorded it.
             return Err(Fail::new(
@@ -60,7 +60,7 @@ impl Session {
             return Ok(());
         };
         let tree = store.commit_of(&head)?.tree;
-        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs)?;
+        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs())?;
         repo.clear_pending_merge()?;
         out!(
             "dropped the merge from {}; back at {}",
@@ -72,7 +72,7 @@ impl Session {
 
     pub(crate) fn restore(&self, prefix: &str) -> Result<()> {
         let (repo, mut store) = Repo::open_current()?;
-        let snap = repo.ensure_snapshot(&mut store, self.jobs)?;
+        let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
         let mut found: Vec<speedrun_core::ObjectId> = Vec::new();
         for id in store.scan_objects() {
             if !id.starts_with_hex(prefix) {
@@ -108,7 +108,7 @@ impl Session {
         };
         let id = store.put(&Object::Commit(commit))?;
         repo.set_head(id)?;
-        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs)?;
+        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs())?;
         out!("restored {} as {}", target.short(), id.short());
         Ok(())
     }

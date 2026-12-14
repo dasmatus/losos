@@ -41,11 +41,11 @@ impl Session {
                     )
                     .help("pick another name, or remove it with `speedrun workspace remove`"));
                 }
-                let snap = repo.ensure_snapshot(&mut store, self.jobs)?;
+                let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
                 let view = repo.workspace_view(&name)?;
                 if let Some(head) = snap.head {
                     repo.set_workspace_head(&name, head)?;
-                    view.checkout_tree(&mut store, snap.tree, None, self.jobs)?;
+                    view.checkout_tree(&mut store, snap.tree, None, self.jobs())?;
                 }
                 info!(workspace = %name, "workspace created");
                 out!("{}", root.display());
@@ -84,7 +84,7 @@ impl Session {
                         workspace: name.clone(),
                         is_main: false,
                     };
-                    let snap = view.ensure_snapshot(&mut store, self.jobs)?;
+                    let snap = view.ensure_snapshot(&mut store, self.jobs())?;
                     if snap.created {
                         if let Some(h) = snap.head {
                             out!(

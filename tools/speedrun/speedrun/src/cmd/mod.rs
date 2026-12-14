@@ -2,6 +2,7 @@
 
 use crate::prelude::*;
 mod cli;
+mod diff;
 mod dispatch;
 mod log;
 mod maint;

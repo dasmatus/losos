@@ -4,13 +4,12 @@ use super::{Mode, NameSet, WalkLevel};
 use crate::error::{Fail, Result};
 use speedrun_core::glob::IgnoreSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 
 #[derive(Clone)]
 pub(crate) struct WalkEntry {
     pub(crate) rel: String,
-    pub(crate) abs: PathBuf,
     /// size, mtime, mode and is-link from the walk's own lstat, taken
     /// relative to the open directory: a stat by the full path
     /// resolved every component again, and that lookup was most of
@@ -163,6 +162,7 @@ pub(crate) struct Walked {
 }
 
 pub(crate) struct WalkCtx<'a> {
+    pub(crate) root: &'a Path,
     pub(crate) patterns: &'a IgnoreSet,
     pub(crate) track_gitlinks: bool,
 }

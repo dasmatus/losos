@@ -91,6 +91,7 @@ impl ObjectBucket for std::path::Path {
 
 impl Store for FsStore {
     fn get(&mut self, id: &ObjectId) -> speedrun_core::Result<Option<Object>> {
+        self.note_read(id);
         let path = self.path_for(id);
         match fs::read(&path) {
             Ok(bytes) => Ok(Some(Object::decode(&bytes)?)),
@@ -105,6 +106,7 @@ impl Store for FsStore {
     ) -> speedrun_core::Result<Option<speedrun_core::store::Shallow>> {
         use speedrun_core::store::Shallow;
         use std::io::{Read as _, Seek as _, SeekFrom};
+        self.note_read(id);
         let path = self.path_for(id);
         let mut f = match fs::File::open(&path) {
             Ok(f) => f,

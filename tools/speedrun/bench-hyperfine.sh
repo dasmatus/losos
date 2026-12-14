@@ -13,6 +13,7 @@
 #
 #   BENCH_RUNS=100 BENCH_COLD_RUNS=50 BENCH_MID_RUNS=10 BENCH_SLOW_RUNS=5
 #   BENCH_HIST=/path/to/full/clone BENCH_OUT=/path/to/keep/json
+#   BENCH_ONLY="log diff" runs only the named rows.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,6 +31,7 @@ cold_runs=${BENCH_COLD_RUNS:-50}
 mid_runs=${BENCH_MID_RUNS:-10}
 slow_runs=${BENCH_SLOW_RUNS:-5}
 out=${BENCH_OUT:-}
+only=${BENCH_ONLY:-}
 
 w=$(mktemp -d "${TMPDIR:-/tmp}/speedrun-hyperfine.XXXXXX")
 trap 'if [ -n "$out" ]; then mkdir -p "$out" && cp "$w"/*.json "$w/order" "$out"/ 2>/dev/null; fi; rm -rf "$w"' EXIT
@@ -68,11 +70,13 @@ git clone -q "$gb" "$w/g2"
 "$sr" clone "$sb" "$w/r2" >/dev/null 2>&1
 single=$w/single.git
 git init -q --bare "$single"
-git -C "$hist" push -q "$single" "$(git -C "$hist" rev-parse HEAD):refs/heads/main"
+# The source repository's own git hooks are not part of the benchmark.
+git -C "$hist" -c core.hooksPath=/dev/null push -q "$single" "$(git -C "$hist" rev-parse HEAD):refs/heads/main"
 
 # pair NAME WARM_RUNS COLD_RUNS GIT_PREP GIT_CMD SR_PREP SR_CMD
 pair() {
 	local name=$1 n=$2 nc=$3 gp=$4 gc=$5 sp=$6 sc=$7
+	case " ${only:-$name} " in *" $name "*) ;; *) return 0 ;; esac
 	hyperfine -N --style none --runs "$n" --warmup 1 \
 		--prepare "sh -c '$gp'" -n git "sh -c '$gc'" \
 		--prepare "sh -c '$sp'" -n speedrun "sh -c '$sc'" \

@@ -5,22 +5,26 @@ use crate::error::Result;
 use crate::repo::{FsStore, Repo};
 use std::path::{Path, PathBuf};
 
-/// What a command runs with: the number of worker threads.
+/// What a command runs with: the number of worker threads it asked for.
 pub(crate) struct Session {
-    pub(crate) jobs: usize,
+    explicit: usize,
 }
 
 impl Session {
-    /// `explicit` workers, or one per core (at most eight) when it is 0.
     pub(crate) fn with_jobs(explicit: usize) -> Self {
-        let jobs = if explicit > 0 {
-            explicit
+        Self { explicit }
+    }
+
+    /// The workers asked for, or one per core (at most eight) when 0. Asked
+    /// only by commands that use threads: finding the cores reads cgroups.
+    pub(crate) fn jobs(&self) -> usize {
+        if self.explicit > 0 {
+            self.explicit
         } else {
             std::thread::available_parallelism()
                 .map_or(1, std::num::NonZero::get)
                 .clamp(1, 8)
-        };
-        Self { jobs }
+        }
     }
 }
 
@@ -28,12 +32,11 @@ impl Cli {
     /// Run the command these arguments name.
     pub(crate) fn run(self) -> Result<()> {
         let session = Session::with_jobs(self.jobs);
-        let jobs = session.jobs;
         match self.cmd {
             Cmd::Init { path } => path.init_at().map(|_| ()),
             Cmd::Clone { src, dst } => {
                 let dst = dst.unwrap_or_else(|| src.clone_dir_name());
-                src.clone_repo(&dst, jobs)
+                src.clone_repo(&dst, session.jobs())
             }
             Cmd::Status => session.status(),
             Cmd::Diff => Repo::run_open(Repo::diff),
@@ -48,17 +51,17 @@ impl Cli {
                 workspace: None, ..
             } => session.merge_abort(),
             Cmd::Restore { snapshot } => session.restore(&snapshot),
-            Cmd::Sync { cmd } => cmd.run(jobs),
+            Cmd::Sync { cmd } => cmd.run(session.jobs()),
             Cmd::ImportGit { repo: path } => {
                 let (repo, mut store) = Repo::open_or_init_current()?;
-                repo.import_git(&mut store, jobs, &path)
+                repo.import_git(&mut store, session.jobs(), &path)
             }
             Cmd::ExportGit { target } => {
-                Repo::run_open(|repo, store| repo.export_git(store, jobs, &target))
+                Repo::run_open(|repo, store| repo.export_git(store, session.jobs(), &target))
             }
             Cmd::Remote { cmd } => cmd.run(),
             Cmd::Check { all, force } => {
-                Repo::run_open(|repo, store| repo.run_check(store, jobs, all, force))
+                Repo::run_open(|repo, store| repo.run_check(store, session.jobs(), all, force))
             }
             Cmd::Cache { cmd } => cmd.run(),
             Cmd::Verify => Repo::run_open(Repo::verify),

@@ -83,7 +83,6 @@ impl WalkLevel for std::path::Path {
             } else if ft.is_file() || link {
                 out.files.push(WalkEntry {
                     rel,
-                    abs: entry.path(),
                     stat: stat_now(),
                 });
             }

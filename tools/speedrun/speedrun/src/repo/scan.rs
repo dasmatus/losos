@@ -7,6 +7,7 @@ use super::{
 use crate::error::{Fail, Result};
 use speedrun_core::tree::FileMap;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// The files the head tracks, for bringing back ignored paths: the
 /// head's flattened tree, or a stat cache recorded for that same tree.
@@ -44,11 +45,12 @@ pub(crate) enum Probe {
 }
 
 impl WalkEntry {
-    pub(crate) fn probe(self, cached: Option<&StatEntry>, written_ns: i128) -> Probe {
+    pub(crate) fn probe(self, cached: Option<&StatEntry>, written_ns: i128, root: &Path) -> Probe {
         // The walk's lstat gives both the link check and the stat parts;
         // a file it could not stat is read and hashed.
         let Some((size, mtime_ns, mode, is_link)) = self.stat else {
             return Probe::Miss(Pending {
+                abs: root.join(&self.rel),
                 entry: self,
                 pre: None,
             });
@@ -65,6 +67,7 @@ impl WalkEntry {
         }) {
             Some(c) => Probe::Hit(self.rel, c.clone()),
             None => Probe::Miss(Pending {
+                abs: root.join(&self.rel),
                 entry: self,
                 pre: Some((size, mtime_ns, mode, is_link)),
             }),
@@ -108,7 +111,6 @@ impl FsStore {
             } else if tracked.file(&h.rel) {
                 walk.push(WalkEntry {
                     rel: h.rel,
-                    abs: h.abs,
                     stat: h.stat,
                 });
             }
@@ -126,7 +128,7 @@ impl FsStore {
                 .is_some()
             {}
             let entry = cached.next_if(|(k, _)| **k == e.rel).map(|(_, c)| c);
-            match e.probe(entry, cache.written_ns) {
+            match e.probe(entry, cache.written_ns, ctx.root) {
                 Probe::Hit(rel, c) => hits.push((rel, c)),
                 Probe::Miss(m) => pending.push(m),
             }

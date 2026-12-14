@@ -5,6 +5,7 @@
 
 use crate::prelude::*;
 mod byte_cursor;
+mod cache_state;
 mod checkout;
 mod checkout_delta;
 mod checkout_write;
@@ -16,6 +17,7 @@ mod keys_under;
 mod merge;
 mod merge_conflict;
 mod pending;
+mod read_hint;
 mod scan;
 mod scan_hash;
 mod snapshot;
@@ -28,6 +30,7 @@ mod store_write;
 mod walk;
 mod walk_level;
 
+pub(crate) use cache_state::*;
 pub(crate) use clock::*;
 pub(crate) use handle::*;
 pub(crate) use heads::*;
@@ -35,6 +38,7 @@ pub(crate) use init::*;
 pub(crate) use keys_under::*;
 pub(crate) use merge::*;
 pub(crate) use pending::*;
+pub(crate) use read_hint::*;
 pub(crate) use scan::*;
 pub(crate) use scan_hash::*;
 pub(crate) use snapshot_parts::*;

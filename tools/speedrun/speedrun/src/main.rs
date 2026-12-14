@@ -18,6 +18,32 @@ macro_rules! out {
     }};
 }
 
+/// `out!` into a buffer: a command that prints many lines writes them
+/// with one system call instead of one per line.
+macro_rules! out_to {
+    ($buf:expr, $($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let _ = writeln!($buf, $($arg)*);
+    }};
+}
+
+/// Text built with `out_to!`, written to stdout in one go.
+trait PrintAll {
+    fn print_all(&self);
+}
+
+impl PrintAll for str {
+    fn print_all(&self) {
+        use std::io::Write as _;
+        if let Err(e) = std::io::stdout().lock().write_all(self.as_bytes()) {
+            if e.kind() == std::io::ErrorKind::BrokenPipe {
+                std::process::exit(0);
+            }
+            panic!("failed printing to stdout: {e}");
+        }
+    }
+}
+
 mod cache;
 mod checkrun;
 mod cmd;

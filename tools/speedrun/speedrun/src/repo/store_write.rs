@@ -1,12 +1,10 @@
 //! Writing objects: fanout dirs, temp files, the rename that publishes.
 
-use super::{EpochTime, FsStore, Hex};
+use super::{FsStore, Hex, ObjectFiles};
 use speedrun_core::hash::ObjectId;
 use speedrun_core::object::Object;
 use std::fs;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 pub(crate) trait HexBuf {
     /// Hex form of an id in a stack buffer (see `path_for`).
@@ -66,12 +64,7 @@ impl WriteParts for std::fs::File {
 // Writing objects: fanout dirs, temp files, the rename that publishes.
 impl FsStore {
     pub fn path_for(&self, id: &ObjectId) -> PathBuf {
-        // Hex into a stack buffer: this runs per object per store
-        // operation, and a String + format! per call adds up.
-        let buf = id.hex_buf();
-        self.objects_dir
-            .join(std::ffi::OsStr::from_bytes(&buf[..2]))
-            .join(std::ffi::OsStr::from_bytes(&buf[2..]))
+        self.objects_dir.object_path(id)
     }
 
     /// The fanout dir for `id`, created once per process and joined from the
@@ -182,16 +175,8 @@ impl FsStore {
 
     /// A per-process token that keeps temp file names apart.
     pub(crate) fn tmp_token() -> u64 {
-        let mut buf = [0u8; 8];
-        if let Ok(mut f) = fs::File::open("/dev/urandom") {
-            use std::io::Read as _;
-            if f.read_exact(&mut buf).is_ok() {
-                return u64::from_le_bytes(buf);
-            }
-        }
-        // Only the low 64 bits seed the token.
-        let nanos = u64::try_from(SystemTime::now().epoch_nanos() & u128::from(u64::MAX))
-            .unwrap_or_default();
-        nanos ^ (u64::from(std::process::id()) << 32) ^ 0x9e37_79b9_7f4a_7c15
+        // std's per-process random keys, with no /dev/urandom file to open.
+        use std::hash::BuildHasher as _;
+        std::hash::RandomState::new().hash_one(std::process::id())
     }
 }

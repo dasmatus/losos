@@ -7,6 +7,7 @@
 mod checks;
 mod common;
 mod git;
+mod hints;
 mod pulls;
 mod push_git;
 mod snapshots;

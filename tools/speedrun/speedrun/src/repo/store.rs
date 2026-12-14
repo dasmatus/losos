@@ -61,6 +61,8 @@ pub struct FsStore {
     /// use it instead of a stat. `None` means never seeded. Another process
     /// deleting objects meanwhile is not seen; reads never consult it.
     pub(crate) present: Option<PresentSet>,
+    /// The ids read while a command records them for its hint.
+    pub(crate) reads: Option<Vec<ObjectId>>,
 }
 
 // Opening a store and knowing which objects it holds.
@@ -74,6 +76,7 @@ impl FsStore {
             tmp_seq: 0,
             pid: std::process::id(),
             present: None,
+            reads: None,
         }
     }
 
