@@ -3,7 +3,7 @@
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 
-use super::{Api, Caller, Refusal, Route, SecureChat};
+use super::{Api, Caller, Refusal, SecureChat};
 
 /// The body a write route takes, as its refusals name it.
 #[derive(Clone, Copy)]
@@ -37,8 +37,8 @@ impl SecureChat {
         req: HttpRequest,
         bytes: web::Bytes,
     ) -> HttpResponse {
-        let made = Caller::of(&api, &req, Route::Group)
-            .and_then(|c| Ok((c, Shape::Group.field(&bytes, "name")?)));
+        let made =
+            Caller::of(&api, &req).and_then(|c| Ok((c, Shape::Group.field(&bytes, "name")?)));
         match made {
             Ok((c, group)) => {
                 c.run("", move |b, name, shown| {
@@ -53,7 +53,7 @@ impl SecureChat {
 
     /// `POST …/invite`: a fresh one-time invitation link.
     pub(super) async fn invite(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        match Caller::of(&api, &req, Route::Invite) {
+        match Caller::of(&api, &req) {
             Ok(c) => c.run("link", |b, name, shown| b.invite(name, shown)).await,
             Err(answer) => *answer,
         }
@@ -65,8 +65,8 @@ impl SecureChat {
         req: HttpRequest,
         bytes: web::Bytes,
     ) -> HttpResponse {
-        let made = Caller::of(&api, &req, Route::Connect)
-            .and_then(|c| Ok((c, Shape::Connect.field(&bytes, "link")?)));
+        let made =
+            Caller::of(&api, &req).and_then(|c| Ok((c, Shape::Connect.field(&bytes, "link")?)));
         match made {
             Ok((c, link)) => {
                 c.run("ok", move |b, name, shown| {
@@ -84,7 +84,7 @@ impl SecureChat {
         req: HttpRequest,
         bytes: web::Bytes,
     ) -> HttpResponse {
-        let made = Caller::of(&api, &req, Route::Send).and_then(|c| {
+        let made = Caller::of(&api, &req).and_then(|c| {
             let doc = Refusal::object(&bytes, Shape::Send.text())?;
             let kind = doc.get("kind").and_then(Value::as_str);
             let chat = Refusal::chat(kind, doc.get("id").and_then(Value::as_i64))?;

@@ -18,61 +18,48 @@ use refusal::Refusal;
 /// An answer other than the one asked for, boxed: it is large.
 type No = Box<HttpResponse>;
 
-/// One route of the mode.
-#[derive(Clone, Copy)]
-enum Route {
-    State,
-    Contacts,
-    Chats,
-    Messages,
-    Group,
-    Invite,
-    Connect,
-    Send,
-}
-
-impl Route {
-    /// Where the route is served, and the name `sections.json` knows.
-    fn path(self) -> &'static str {
-        match self {
-            Route::State => "/api/chat/super-duper-secure",
-            Route::Contacts => "/api/chat/super-duper-secure/contacts",
-            Route::Chats => "/api/chat/super-duper-secure/chats",
-            Route::Messages => "/api/chat/super-duper-secure/messages",
-            Route::Group => "/api/chat/super-duper-secure/group",
-            Route::Invite => "/api/chat/super-duper-secure/invite",
-            Route::Connect => "/api/chat/super-duper-secure/connect",
-            Route::Send => "/api/chat/super-duper-secure/send",
-        }
-    }
-
-    /// Whether the route changes something.
-    fn writes(self) -> bool {
-        matches!(
-            self,
-            Route::Group | Route::Invite | Route::Connect | Route::Send
-        )
-    }
-}
-
 /// The mode's handlers, registered by [`SecureChat::routes`].
 pub(super) struct SecureChat;
 
 impl SecureChat {
     pub(super) fn routes(cfg: &mut web::ServiceConfig) {
-        cfg.route(Route::State.path(), web::get().to(SecureChat::state))
-            .route(Route::Contacts.path(), web::get().to(SecureChat::contacts))
-            .route(Route::Chats.path(), web::get().to(SecureChat::chats))
-            .route(Route::Messages.path(), web::get().to(SecureChat::messages))
-            .route(Route::Group.path(), web::post().to(SecureChat::group))
-            .route(Route::Invite.path(), web::post().to(SecureChat::invite))
-            .route(Route::Connect.path(), web::post().to(SecureChat::connect))
-            .route(Route::Send.path(), web::post().to(SecureChat::send));
+        cfg.route(
+            "/api/chat/super-duper-secure",
+            web::get().to(SecureChat::state),
+        )
+        .route(
+            "/api/chat/super-duper-secure/contacts",
+            web::get().to(SecureChat::contacts),
+        )
+        .route(
+            "/api/chat/super-duper-secure/chats",
+            web::get().to(SecureChat::chats),
+        )
+        .route(
+            "/api/chat/super-duper-secure/messages",
+            web::get().to(SecureChat::messages),
+        )
+        .route(
+            "/api/chat/super-duper-secure/group",
+            web::post().to(SecureChat::group),
+        )
+        .route(
+            "/api/chat/super-duper-secure/invite",
+            web::post().to(SecureChat::invite),
+        )
+        .route(
+            "/api/chat/super-duper-secure/connect",
+            web::post().to(SecureChat::connect),
+        )
+        .route(
+            "/api/chat/super-duper-secure/send",
+            web::post().to(SecureChat::send),
+        );
     }
 
     /// `GET`: the mode is on; `suggestions` when those are on too.
     async fn state(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        if let Err(answer) = Caller::of(&api, &req, Route::State) {
+        if let Err(answer) = Caller::of(&api, &req) {
             return *answer;
         }
         let suggestions =
@@ -82,7 +69,7 @@ impl SecureChat {
 
     /// `GET …/contacts`: the person's own SimpleX contacts.
     async fn contacts(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        match Caller::of(&api, &req, Route::Contacts) {
+        match Caller::of(&api, &req) {
             Ok(c) => {
                 c.run("contacts", |b, name, shown| b.contacts(name, shown))
                     .await
@@ -93,7 +80,7 @@ impl SecureChat {
 
     /// `GET …/chats`: the person's own contacts and groups.
     async fn chats(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        match Caller::of(&api, &req, Route::Chats) {
+        match Caller::of(&api, &req) {
             Ok(c) => c.run("chats", |b, name, shown| b.chats(name, shown)).await,
             Err(answer) => *answer,
         }
@@ -101,7 +88,7 @@ impl SecureChat {
 
     /// `GET …/messages?kind=contact|group&id=<id>[&after=<itemId>]`.
     async fn messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        let made = Caller::of(&api, &req, Route::Messages).and_then(|c| {
+        let made = Caller::of(&api, &req).and_then(|c| {
             let query = web::Query::<std::collections::HashMap<String, String>>::from_query(
                 req.query_string(),
             );
@@ -135,9 +122,12 @@ pub(super) struct Caller {
 }
 
 impl Caller {
-    /// The signed-in person allowed on `route`, or why not.
-    fn of(api: &web::Data<Api>, req: &HttpRequest, route: Route) -> Result<Caller, No> {
-        let person = chat_person(api, req, route.path(), route.writes())?;
+    /// The signed-in person allowed on the route asked, or why not; any
+    /// method but GET changes something.
+    fn of(api: &web::Data<Api>, req: &HttpRequest) -> Result<Caller, No> {
+        let route = req.match_pattern().unwrap_or_default();
+        let writes = req.method() != actix_web::http::Method::GET;
+        let person = chat_person(api, req, &route, writes)?;
         let bridge = api.super_duper_secure.clone();
         let bridge = bridge.ok_or_else(|| Box::new(err(StatusCode::NOT_FOUND, "off")))?;
         let shown = match person.display_name.trim() {
