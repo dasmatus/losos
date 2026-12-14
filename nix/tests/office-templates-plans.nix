@@ -22,7 +22,7 @@ let
     { sleep = 1500; }
   ];
   din = "Business letter, DIN 5008 Form B.tmplt";
-  thesis = "Thesis, STN ISO 7144.tmplt";
+  thesis = "Záverečná práca, STN ISO 7144.tmplt";
 
   plan =
     name: attrs:

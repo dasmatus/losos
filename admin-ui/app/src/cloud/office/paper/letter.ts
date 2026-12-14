@@ -97,7 +97,7 @@ function mm(n: number): string {
 function place(part: string, box: Box, margin: Letter["margin"]): string {
   const height = box.height === null ? "" : `height: ${mm(box.height)}; overflow: hidden;`;
   const zone = box.zone > 0 ? `padding-top: ${mm(box.zone)};` : "";
-  const size = `position: absolute; width: ${mm(box.width)}; ${height} ${zone}`;
+  const size = `position: absolute; margin: 0; width: ${mm(box.width)}; ${height} ${zone}`;
   return (
     `.paper-page.paper-letter .letter-${part} { ${size} top: ${mm(box.top)}; left: ${mm(box.left)}; }\n` +
     `.paper-print-letter .letter-${part} { ${size} top: ${mm(box.top - margin.top)}; left: ${mm(box.left - margin.left)}; }\n`
@@ -127,7 +127,12 @@ export function markCount(letter: Letter): number {
  * reference line's columns at its tab stops, the marks, and the text
  * starting below the address field. */
 export function letterCss(letter: Letter): string {
+  // The sheet, not ProseMirror's own positioned root, places the blocks,
+  // and its top and left padding are the letter's margins.
   let css = ":is(.paper-page.paper-letter, .paper-print-letter) { position: relative; }\n";
+  // Over the template look's fixed margins (template.css).
+  css += `.paper-page.paper-letter { padding-top: ${mm(letter.margin.top)} !important; padding-left: ${mm(letter.margin.left)} !important; }\n`;
+  css += ":is(.paper-page.paper-letter, .paper-print-letter) .paper-text { position: static; }\n";
   if (letter.address !== null) css += place("address", letter.address, letter.margin);
   if (letter.address !== null && letter.address.zone > 0) {
     // The return line sits at the foot of the notation zone, above the
