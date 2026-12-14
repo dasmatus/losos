@@ -1,22 +1,10 @@
 # nixos-test-vms config for the add-on gate on the Apps pane
-# (admin-ui/app/src/store/shelf.tsx, backend/plugins/gate).
-#
-# A box with the real lososd, nginx, LosOS Login and the built admin UI, and
-# a laptop on the LAN with a browser. Community add-ons (MCP servers) install
-# and run only over a primary or tertiary connection to an edge. The test
-# writes the edge path file lososd reads and asserts what the owner sees:
-#
-#   * no edge: the Apps pane says why add-ons are off, and the API refuses
-#     an install with 409 and reason noEdge;
-#   * a secondary path (a local edge gateway): the same, reason
-#     secondaryPath;
-#   * a tertiary path: no notice, and the install is taken.
-#
-# The laptop's pictures are the ones the pull request shows: the
-# derivation's output holds them, one folder per plan.
-#
-# `before`, a path to an earlier admin-ui/app, builds that UI instead and
-# only takes the pictures, for the Before column.
+# (admin-ui/app/src/store/shelf.tsx, backend/plugins/gate). A box with the
+# real lososd, nginx, LosOS Login and admin UI, and a laptop with a browser.
+# Add-ons run only over a primary or tertiary edge connection: with no edge
+# or a secondary path the pane says why and an install gets 409 (noEdge,
+# secondaryPath); on a tertiary path the install is taken. The output holds
+# the PR's pictures. `before`, an earlier admin-ui/app, only takes pictures.
 {
   pkgs,
   before ? null,

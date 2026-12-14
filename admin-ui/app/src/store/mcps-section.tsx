@@ -35,11 +35,11 @@ import { GroupTitle, PaneSection } from "@/screens/settings/rows";
 import { excludeImplementedMcpTools } from "./fixtures";
 import { installStoreItem, listStoreInstalled, listStoreMcps, removeStoreInstalled } from "./api";
 import { STORE_MCPS_SECTION } from "./sections";
-import type { StoreGate, StoreInstallRequest, StoreInstallTarget, StoreInstalled, StoreItem, StoreSectionProps } from "./types";
+import type { StoreInstallRequest, StoreInstallTarget, StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
-type Catalogue = { state: "loading" } | { state: "failed" } | { state: "ready"; items: StoreItem[]; gate?: StoreGate };
+type Catalogue = { state: "loading" } | { state: "failed" } | { state: "ready"; items: StoreItem[] };
 type InstalledList = { state: "loading" } | { state: "failed" } | { state: "ready"; items: StoreInstalled[] };
 
 /** One row of the assistant picker. */
@@ -112,7 +112,7 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
       const list = await listStoreMcps();
       // The filtered catalogue from store/fixtures.ts; belt and braces, never re-add excluded entries.
       const items = excludeImplementedMcpTools(Array.isArray(list.items) ? list.items : []);
-      setCatalogue({ state: "ready", items, gate: list.gate });
+      setCatalogue({ state: "ready", items });
     } catch {
       setCatalogue({ state: "failed" });
     }
@@ -136,9 +136,6 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
   }, [active, loadCatalogue, loadInstalled]);
 
   const allItems = catalogue.state === "ready" ? catalogue.items : [];
-  // An older box sends no gate: treat it as open, as it behaved before.
-  const gate = catalogue.state === "ready" ? catalogue.gate : undefined;
-  const gateClosed = gate !== undefined && !gate.open;
 
   const categories = React.useMemo(() => {
     const set = new Set<string>();
@@ -184,15 +181,6 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
         <Badge variant="neutral">{t("store.scope.user")}</Badge>
       </div>
       <p className="pb-2 text-[12.5px] leading-snug text-muted">{t("storeMcps.intro")}</p>
-
-      {gateClosed && (
-        <Alert variant="warn" className="mb-3" data-testid="store-mcps-gate" data-reason={gate.reason ?? ""}>
-          <AlertDescription>
-            <p className="font-medium">{t("storeMcps.gate.title")}</p>
-            <p>{t(gateReasonKey(gate.reason))}</p>
-          </AlertDescription>
-        </Alert>
-      )}
 
       {/* ── Catalogue ─────────────────────────────────────────────────── */}
       <section aria-label={t("storeMcps.catalogue.title")} data-testid="store-mcps-catalogue">
@@ -281,14 +269,7 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
         {filtered.length > 0 && (
           <ul className="flex flex-col gap-2" data-testid="store-mcps-list">
             {filtered.map((item) => (
-              <CatalogueItem
-                key={item.id}
-                item={item}
-                disabled={disabled}
-                gateClosed={gateClosed}
-                onInstall={() => setInstalling(item)}
-                t={t}
-              />
+              <CatalogueItem key={item.id} item={item} disabled={disabled} onInstall={() => setInstalling(item)} t={t} />
             ))}
           </ul>
         )}
@@ -390,31 +371,7 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
 
 // ── One catalogue entry ─────────────────────────────────────────────────────
 
-/** The sentence for a closed gate's reason; an unknown one reads as no edge. */
-export function gateReasonKey(reason: string | undefined): MessageKey {
-  switch (reason) {
-    case "secondaryPath":
-      return "storeMcps.gate.secondaryPath";
-    case "unknownTier":
-      return "storeMcps.gate.unknownTier";
-    default:
-      return "storeMcps.gate.noEdge";
-  }
-}
-
-function CatalogueItem({
-  item,
-  disabled,
-  gateClosed,
-  onInstall,
-  t,
-}: {
-  item: StoreItem;
-  disabled: boolean;
-  gateClosed: boolean;
-  onInstall: () => void;
-  t: T;
-}) {
+function CatalogueItem({ item, disabled, onInstall, t }: { item: StoreItem; disabled: boolean; onInstall: () => void; t: T }) {
   return (
     <li
       data-testid="store-mcp"
@@ -445,15 +402,8 @@ function CatalogueItem({
             )}
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={disabled || gateClosed}
-          onClick={onInstall}
-          data-testid="store-mcps-install"
-          data-gate-closed={gateClosed}
-        >
-          {t(gateClosed ? "storeMcps.gate.button" : "storeMcps.install")}
+        <Button size="sm" variant="secondary" disabled={disabled} onClick={onInstall} data-testid="store-mcps-install">
+          {t("storeMcps.install")}
         </Button>
       </div>
     </li>

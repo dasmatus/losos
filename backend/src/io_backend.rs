@@ -2598,7 +2598,7 @@ impl Losos for IoLosos {
     }
 
     fn connection_gate(&mut self) -> losos_gate::Gate {
-        read_connection_gate()
+        crate::store::read_connection_gate()
     }
 
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
@@ -3812,22 +3812,6 @@ fn command_out(cmd: &str, args: &[&str]) -> anyhow::Result<String> {
 /// mapping on one).
 fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
     dev.path == device || dev.children.iter().any(|c| holds(c, device))
-}
-
-/// The connection gate from the files `drive_edge_path` writes, at the paths
-/// the unit names (`LOSOS_EDGE_PATH_FILE`, `LOSOS_EDGE_NONE_FILE`) or the
-/// crate's defaults.
-pub fn read_connection_gate() -> losos_gate::Gate {
-    let path = std::env::var("LOSOS_EDGE_PATH_FILE")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .map_or_else(|| PathBuf::from(losos_gate::PATH_FILE), PathBuf::from);
-    let none = std::env::var("LOSOS_EDGE_NONE_FILE")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .map_or_else(|| PathBuf::from(losos_gate::NONE_FILE), PathBuf::from);
-    let text = std::fs::read_to_string(&path).ok();
-    losos_gate::gate(text.as_deref(), none.exists())
 }
 
 #[cfg(test)]

@@ -79,6 +79,7 @@
 
 pub mod mcps;
 pub mod queue;
+pub mod store_mcps;
 pub mod unsloth;
 
 use std::collections::BTreeMap;

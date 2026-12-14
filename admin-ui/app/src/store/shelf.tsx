@@ -23,7 +23,8 @@ import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
 import { GroupTitle, PaneSection } from "@/screens/settings/rows";
-import { gateReasonKey, StoreMcpInstallDialog } from "./mcps-section";
+import { StoreMcpInstallDialog } from "./mcps-section";
+import { GateNotice, gateClosed, gateReasonKey, type StoreGate } from "./gate";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
@@ -44,7 +45,7 @@ import {
   type StoreView,
   type StoreViewMeta,
 } from "./views";
-import type { StoreGate, StoreInstalled, StoreItem } from "./types";
+import type { StoreInstalled, StoreItem } from "./types";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon, Search } from "@keyline-icons/react";
 
@@ -162,10 +163,8 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const visiblePills = views.slice(0, STORE_PILL_VISIBLE);
   const overflowPills = views.slice(STORE_PILL_VISIBLE);
   const recommended = recommend(mcpItems, serviceItems, installedItems);
-  // Add-ons (MCP servers) need an official edge; an older box sends no gate.
-  const gateClosed = gate !== undefined && !gate.open;
   const installMcp = (item: StoreItem): void => {
-    if (gateClosed) {
+    if (gateClosed(gate)) {
       toast.error(t("storeMcps.gate.title"), t(gateReasonKey(gate?.reason)), { help: "apps" });
       return;
     }
@@ -258,15 +257,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
         </Alert>
       )}
 
-      {gateClosed && (view === "all" || view === "mcp") && (
-        <Alert variant="warn" className="mt-3" data-testid="store-mcps-gate" data-reason={gate?.reason ?? ""}>
-          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertDescription>
-            <p className="font-medium">{t("storeMcps.gate.title")}</p>
-            <p>{t(gateReasonKey(gate?.reason))}</p>
-          </AlertDescription>
-        </Alert>
-      )}
+      {(view === "all" || view === "mcp") && <GateNotice gate={gate} className="mt-3" />}
 
       {loading && (
         <div className="mt-6 grid min-h-24 place-items-center" data-testid="store-shelf-loading">

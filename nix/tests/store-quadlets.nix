@@ -1,23 +1,11 @@
-# A unit test for modules/quadlets.nix's store half: the exact sync script
-# the appliance runs, driven against fixtures on disk. No VM, no KVM, no
-# image pulls — what is under test is the translation of store records into
-# quadlet units and the refusal of records that would escalate.
-#
-# It proves, with the real generator and the real rootless stub:
-#
-#   1. one installed MCP produces exactly one .container unit;
-#   2. one installed Docker Hub service produces a SEPARATE unit, whose
-#      image is the service's and whose LAN route goes through Traefik's
-#      lan-only middleware;
-#   3. every unit carries the app invariants: host network, keep-id, the
-#      unprivileged uid, no new privileges, no capabilities, and volumes
-#      only under the user's data directory;
-#   4. secrets from `values` are in a 0600 credential file loaded with
-#      LoadCredential, never in the unit;
-#   5. a group-writable record and a record that asks for root, a
-#      capability, a host path or cluster credentials are both refused, and
-#      neither produces a unit;
-#   6. adding and removing a record adds and removes exactly one unit.
+# A unit test for modules/quadlets.nix's store half: the sync script the
+# appliance runs, against fixtures on disk (no VM, no pulls). It proves: one
+# MCP gives one .container unit; a Docker Hub service gives a separate unit
+# routed through Traefik's lan-only middleware; every unit keeps the app
+# invariants (host network, keep-id, unprivileged uid, no new privileges or
+# capabilities, volumes under the data dir); secrets sit in a 0600
+# LoadCredential file; group-writable or escalating records are refused; and
+# adding or removing a record adds or removes exactly one unit.
 { pkgs }:
 
 let
@@ -37,6 +25,7 @@ let
   };
   cfg = machine.config;
   sync = cfg.lososInternal.store.syncScript;
+  lososd = import ./store-quadlets-lososd.nix { inherit cfg; };
 in
 
 pkgs.runCommand "losos-store-quadlets-test"
@@ -119,46 +108,12 @@ pkgs.runCommand "losos-store-quadlets-test"
     JSON
     chmod 0644 "$state/installed/evil-escalate.json"
 
-    # Two records exactly as lososd's store::cmd_install writes them: the
-    # catalogue's display source and install reference, and the runtime,
-    # package and command it resolved (backend/src/store.rs, launch_of).
-    cat > "$state/installed/ins-0000000000000001.json" <<'JSON'
-    { "id": "ins-0000000000000001", "itemId": "mcp:curated:sequential-thinking",
-      "kind": "mcp", "name": "sequential-thinking", "source": "MCPHub",
-      "publisher": "Model Context Protocol",
-      "installRef": "npm:@modelcontextprotocol/server-sequential-thinking",
-      "target": "assistant", "assistantSlug": "losos",
-      "installedAt": "2026-12-13T21:00:00Z",
-      "runtime": "npm", "package": "@modelcontextprotocol/server-sequential-thinking",
-      "command": ["mcp-server-sequential-thinking"] }
-    JSON
-    cat > "$state/installed/ins-0000000000000002.json" <<'JSON'
-    { "id": "ins-0000000000000002", "itemId": "service:dockerhub:bitnami:redis",
-      "kind": "service", "name": "redis", "source": "Docker Hub", "publisher": "bitnami",
-      "installRef": "bitnami/redis:latest", "target": "box",
-      "installedAt": "2026-12-13T21:00:00Z",
-      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest" }
-    JSON
-
+    ${lososd.records}
     echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
     count() { find "$qdir" -maxdepth 1 -name '*.container' | wc -l; }
     [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
-    lmcp="$qdir/losos-store-mcp-ins-0000000000000001.container"
-    lsvc="$qdir/losos-store-service-ins-0000000000000002.container"
-    [[ -e "$lmcp" ]] || { echo "FAIL: lososd's MCP record got no unit"; exit 1; }
-    [[ -e "$lsvc" ]] || { echo "FAIL: lososd's service record got no unit"; exit 1; }
-    grep -Fq 'Image=docker.io/bitnami/redis:latest' "$lsvc" || { echo "FAIL: lososd's service image"; exit 1; }
-    grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$lmcp" || { echo "FAIL: lososd's MCP runtime image"; exit 1; }
-    launcher="$state/launchers/ins-0000000000000001/entry.sh"
-    grep -Fxq "exec npm exec --yes --package='@modelcontextprotocol/server-sequential-thinking' -- 'mcp-server-sequential-thinking'" "$launcher" \
-      || { echo "FAIL: npm launcher is not one exec"; cat "$launcher"; exit 1; }
-    jq -e --arg sock "$work/run/ins-0000000000000001/mcp.sock" \
-      '.target == "assistant" and .assistantSlug == "losos"
-       and .registry.transport.args == ["-", "UNIX-CONNECT:\($sock)"]
-       and .registry.display == "sequential-thinking"' \
-      "$state/mcp/ins-0000000000000001.json" > /dev/null \
-      || { echo "FAIL: lososd's MCP manifest"; cat "$state/mcp/ins-0000000000000001.json"; exit 1; }
+    ${lososd.checks}
     [[ -e "$qdir/losos-store-mcp-mcp-search.container" ]] || { echo "FAIL: MCP unit missing"; exit 1; }
     [[ -e "$qdir/losos-store-service-svc-notes.container" ]] || { echo "FAIL: service unit missing"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-install.container" ]] || { echo "FAIL: writable record got a unit"; exit 1; }
