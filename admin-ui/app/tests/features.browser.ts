@@ -63,7 +63,7 @@ const OWNED: Record<string, string> = {
  * (lib/option-value.ts, ON_PANE), as their rules over the document. */
 const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
   DOC.options.flatMap((option) =>
-    option.name === 'cloud.trashDays' || /^git\.site\./.test(option.name)
+    option.name === 'cloud.trashDays' || /^repos\.site\./.test(option.name)
       ? [[option.name, 'apps']]
       : /^inference\.lend\.(enable|memoryMiB)$/.test(option.name)
         ? [[option.name, 'market']]

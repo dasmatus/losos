@@ -1,5 +1,5 @@
 /* LosOS Repos's issues (/repos/issues) under the admin page's policy, with the
- * tracker's API at /git/api/v1/tracker/ stood in by page.route the way
+ * tracker's API at /repos/api/v1/tracker/ stood in by page.route the way
  * backend/src/forge/tracker/api.rs answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: My issues, the keyboard (j,
  * Enter, s and a state, s on a row with nothing open), the board and a
@@ -329,7 +329,7 @@ async function open(
     if (p === '/tracker/inbox/read') return json(route, 200, { unread: 0 });
     return json(route, 404, { message: `no stand-in for ${method} ${p}` });
   });
-  await page.goto(`${origin}/git${path}`);
+  await page.goto(`${origin}/repos${path}`);
   await page.waitForLoadState('networkidle');
   /* The toast stacks' own <style> at load is refused and harmless (see
    * tests/repos.browser.ts). Nothing after that may add a violation. */
@@ -504,7 +504,7 @@ await check('right-clicking a row or a card offers open, copy and pin', async ()
   await menu.getByRole('menuitem', { name: 'Open', exact: true }).click();
   await page.waitForURL(/open=BT-2/);
 
-  await page.goto(`${origin}/git/issues/p/BT?layout=board`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}/repos/issues/p/BT?layout=board`, { waitUntil: 'networkidle' });
   await page.locator('[data-pin="project:BT"]').waitFor();
   const card = page.locator('[data-card][data-issue-key="BT-3"]');
   await card.click({ button: 'right' });

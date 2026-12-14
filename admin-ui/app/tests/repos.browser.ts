@@ -1,5 +1,5 @@
 /* LosOS Repos's pages (/repos/, a screen of the main SPA, inside its shell) under the
- * admin page's policy, with LosOS Repos's API at /git/api/v1/ stood in by
+ * admin page's policy, with LosOS Repos's API at /repos/api/v1/ stood in by
  * page.route the way backend/src/forge/ answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: the repositories, the code with
  * its README, a pull request's conversation (reviewers with the AI
@@ -293,7 +293,7 @@ async function open(path: string, {
       ]);
     return json(route, 404, { message: `no stand-in for ${method} ${p}` });
   });
-  await page.goto(`${origin}/git${path}`);
+  await page.goto(`${origin}/repos${path}`);
   await page.waitForLoadState('networkidle');
   /* The toast stacks' own <style> at load is refused and harmless (their
    * stylesheet is in the bundle; see tests/mail.browser.ts). Nothing
@@ -459,7 +459,7 @@ await check('a visitor goes to their own box to say who they are', async () => {
   await page.waitForURL('https://kitchenbox.local/chat/vouch**');
   const asked = new URL(page.url()).searchParams;
   assert.equal(asked.get('for'), new URL(origin).host);
-  assert.equal(asked.get('back'), `${origin}/git/notshared/notes`);
+  assert.equal(asked.get('back'), `${origin}/repos/notshared/notes`);
   await page.close();
 });
 
@@ -550,7 +550,7 @@ await check('German Git chrome uses the main sidebar, without a second LosOS Rep
   if (Bun.env.GIT_SHOTS) {
     await page.getByTestId('sidebar-box-name').getByText('mattbox').waitFor().catch(() => {});
     await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/repo-de.png`, fullPage: false });
-    const list = page.url().replace(/\/git\/notshared\/notes.*/, '/repos/');
+    const list = page.url().replace(/\/repos\/notshared\/notes.*/, '/repos/');
     await page.goto(list);
     await page.getByRole('link', { name: 'notes' }).waitFor();
     await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/repos-de.png`, fullPage: false });

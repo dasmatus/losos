@@ -181,9 +181,9 @@ async function open({
   );
   // The apps the Overview probes, answering as on a box that is set up.
   await page.route('**/status.php', (route) => json(route, 200, { installed: true }));
-  await page.route('**/git/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+  await page.route('**/repos/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   if (tracker) {
-    await page.route('**/git/api/v1/tracker**', (route) => {
+    await page.route('**/repos/api/v1/tracker**', (route) => {
       const url = new URL(route.request().url());
       box.trackerAsks.push(url.pathname + url.search);
       if (url.pathname.endsWith('/tracker')) return json(route, 200, { assigned: 1, projects: PROJECTS });
@@ -498,7 +498,7 @@ await check('the palette offers the issues given to the person, finds one by key
 
 await check('without LosOS Repos the palette shows no issues group at all', async () => {
   const { page } = await open({ pins: [] });
-  await page.route('**/git/api/v1/tracker**', (route) => json(route, 404, { error: 'not found' }));
+  await page.route('**/repos/api/v1/tracker**', (route) => json(route, 404, { error: 'not found' }));
   await page.keyboard.press('Control+Shift+P');
   const field = page.getByRole('combobox', { name: /^Search pages/ });
   await field.fill('storage');
