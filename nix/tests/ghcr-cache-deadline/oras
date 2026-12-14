@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+# Stub `oras` for test-deadline.py: wedges like the real one did on the edge
+# LAN — spins, never exits, ignores nothing (SIGKILL is the only way out).
+import time
+
+while True:
+    time.sleep(0.01)

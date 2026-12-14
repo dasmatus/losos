@@ -219,7 +219,7 @@ pub fn put(
     // replica diverging). Same tree is an idempotent re-put.
     if let Ok(existing) = fs::read_to_string(dir.join(&key)) {
         if existing.trim() == tree.to_hex() {
-            println!("cached {} {} (already stored)", name, &key[..12]);
+            out!("cached {} {} (already stored)", name, &key[..12]);
             return Ok(());
         }
         return Err(Fail::new(
@@ -232,7 +232,7 @@ pub fn put(
     let tmp = dir.join(format!(".tmp{}", std::process::id()));
     fs::write(&tmp, format!("{}\n", tree.to_hex()))?;
     fs::rename(&tmp, dir.join(&key))?;
-    println!(
+    out!(
         "cached {} {} ({} file(s), tree {})",
         name,
         &key[..12],
@@ -299,14 +299,14 @@ pub fn get(
         is_main: false,
     };
     checkout_tree_ex(&view, store, tree, None, false, 1, None)?;
-    println!("restored {name} {} into {}", &key[..12], dest.display());
+    out!("restored {name} {} into {}", &key[..12], dest.display());
     Ok(())
 }
 
 pub fn list(repo: &Repo, store: &mut FsStore) -> Result<()> {
     let trees = artifact_trees(repo);
     if trees.is_empty() {
-        println!("no cached artifacts");
+        out!("no cached artifacts");
         return Ok(());
     }
     for (name, key, tree) in &trees {
@@ -314,7 +314,7 @@ pub fn list(repo: &Repo, store: &mut FsStore) -> Result<()> {
         // Stored size is the encoded size by construction: stat,
         // don't read+decode+re-encode every object just to count.
         let bytes: u64 = reachable.iter().map(|id| store.object_len(id)).sum();
-        println!(
+        out!(
             "{name} {} tree {} ({} object(s), {bytes} byte(s))",
             &key[..12],
             tree.short(),
@@ -351,7 +351,7 @@ fn dir_bytes(path: &Path) -> u64 {
 pub fn stats(repo: &Repo) -> Result<()> {
     let objects = repo.common.join("objects");
     let (obj_count, obj_bytes) = dir_stats(&objects);
-    println!("object store: {obj_count} object(s), {obj_bytes} byte(s)");
+    out!("object store: {obj_count} object(s), {obj_bytes} byte(s)");
     let checks = repo.common.join("cache/check-cache");
     let per_key = fs::read_dir(repo.common.join("cache/checks"))
         .map(|d| {
@@ -364,7 +364,7 @@ pub fn stats(repo: &Repo) -> Result<()> {
         .map(|t| t.lines().count())
         .unwrap_or(0);
     let entries = per_key + legacy;
-    println!(
+    out!(
         "check cache: {entries} entr(ies), {} byte(s) of outputs",
         dir_bytes(&repo.common.join("cache/check-outputs"))
     );
@@ -372,11 +372,11 @@ pub fn stats(repo: &Repo) -> Result<()> {
     let cargo_dirs = fs::read_dir(&cargo)
         .map(|d| d.flatten().count())
         .unwrap_or(0);
-    println!(
+    out!(
         "cargo target cache: {cargo_dirs} package dir(s), {} byte(s)",
         dir_bytes(&cargo)
     );
-    println!("cached artifacts: {} entr(ies)", artifact_trees(repo).len());
+    out!("cached artifacts: {} entr(ies)", artifact_trees(repo).len());
     Ok(())
 }
 
@@ -512,7 +512,7 @@ pub fn prune(repo: &Repo, max_age_days: u64) -> Result<()> {
             }
         }
     }
-    println!(
+    out!(
         "pruned {removed_checks} check entr(ies), {removed_cargo} cargo target dir(s), {removed_artifacts} artifact ref(s), {removed_orphans} orphaned output(s)"
     );
     Ok(())

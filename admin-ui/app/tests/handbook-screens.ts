@@ -1556,7 +1556,7 @@ async function open({
   await page.route("**/status.php", (route) =>
     json(route, 200, { installed: true, productname: "LosOS Cloud" }),
   );
-  await page.route("**/git/api/v1/version", (route) =>
+  await page.route("**/repos/api/v1/version", (route) =>
     route.fulfill({
       status: 200,
       contentType: "text/html",

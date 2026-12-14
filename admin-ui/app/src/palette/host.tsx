@@ -92,7 +92,7 @@ function inLinkEditor(target: EventTarget | null): boolean {
   return target.closest(LINK_EDITOR) !== null;
 }
 
-/* The LosOS Repos issues tracker (/git/issues/…, src/repos/tracker/) binds
+/* The LosOS Repos issues tracker (/repos/issues/…, src/repos/tracker/) binds
  * Ctrl/Cmd+K to its own issue palette ("Find anything"), so on its routes
  * the chord is left to it; unified search keeps its other ways in. */
 const ISSUES_ROOT = "/repos/issues";

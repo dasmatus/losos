@@ -10,7 +10,7 @@ import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/a
  *   a person   @eva                                  (their sign-in name)
  *   a Matrix ID @tag-chief-of-staff:mattbox.local    (LosOS Chat)
  *   a file     [@plan.canvas](/diagrams?file=...)    (a link on this box)
- *   an issue   [LOS-12 Fix the header](/git/issues/LOS-12)
+ *   an issue   [LOS-12 Fix the header](/repos/issues/LOS-12)
  *
  * People come from GET /api/profiles, files from the Cloud service's own
  * search (GET /cloud/api/files/search), issues from LosOS Repos's

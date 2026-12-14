@@ -200,8 +200,84 @@ fn pull_reports_same_line_conflicts_instead_of_corrupting() {
         stderr.contains("f.txt"),
         "conflict names the path: {stderr}"
     );
-    // b's work is intact.
-    assert_eq!(read(&b.join("f.txt")), "from b\n");
+    // Both sides' lines are in the file, between markers.
+    assert_eq!(
+        read(&b.join("f.txt")),
+        "<<<<<<< workspace 'main'\nfrom b\n=======\nfrom a\n>>>>>>> the remote\n"
+    );
+    // Nothing is recorded while a marker is left, and a second merge
+    // waits for this one.
+    let status = ok(&b, &["status"]);
+    assert!(status.contains("conflict markers left in"), "{status}");
+    let out = run(&b, &["sync", "pull", bare.to_str().unwrap()]);
+    assert!(!out.status.success(), "a second merge must wait");
+
+    // Resolving and running anything records the merge with both
+    // parents, so the push fast-forwards over a's snapshot.
+    write(&b.join("f.txt"), "from both\n");
+    ok(&b, &["status"]);
+    let log = ok(&b, &["log"]);
+    assert!(log.contains("parents:"), "merge snapshot: {log}");
+    ok(&b, &["sync", "push", bare.to_str().unwrap()]);
+    ok(&a, &["sync", "pull", bare.to_str().unwrap()]);
+    assert_eq!(read(&a.join("f.txt")), "from both\n");
+}
+
+#[test]
+fn merge_abort_puts_the_worktree_back() {
+    let dir = TempDir::new("abort");
+    ok(&dir.0, &["init"]);
+    write(&dir.0.join("f.txt"), "l1\nl2\nl3\n");
+    ok(&dir.0, &["status"]);
+    ok(&dir.0, &["workspace", "new", "feat"]);
+    let feat = dir.0.join(".workspaces/feat");
+    write(&feat.join("f.txt"), "l1\nFEAT\nl3\n");
+    write(&feat.join("new.txt"), "only in feat\n");
+    ok(&feat, &["status"]);
+    write(&dir.0.join("f.txt"), "l1\nMAIN\nl3\n");
+    ok(&dir.0, &["status"]);
+
+    let out = run(&dir.0, &["merge", "feat"]);
+    assert!(!out.status.success(), "conflicting merge must fail");
+    assert!(read(&dir.0.join("f.txt")).contains("<<<<<<< workspace 'main'\nMAIN\n=======\nFEAT\n"));
+    assert!(
+        dir.0.join("new.txt").exists(),
+        "the merged part is checked out"
+    );
+
+    ok(&dir.0, &["merge", "--abort"]);
+    assert_eq!(read(&dir.0.join("f.txt")), "l1\nMAIN\nl3\n");
+    assert!(
+        !dir.0.join("new.txt").exists(),
+        "abort removes what the merge added"
+    );
+    let out = run(&dir.0, &["merge", "--abort"]);
+    assert!(!out.status.success(), "nothing left to abort");
+    // The workspace merges again from scratch.
+    let out = run(&dir.0, &["merge", "feat"]);
+    assert!(!out.status.success());
+}
+
+#[test]
+fn output_into_a_closed_pipe_is_not_a_panic() {
+    let dir = TempDir::new("pipe");
+    ok(&dir.0, &["init"]);
+    for i in 0..1000 {
+        write(&dir.0.join("f.txt"), &format!("{i}\n"));
+        ok(&dir.0, &["snapshot"]);
+    }
+    let mut child = Command::new(bin())
+        .current_dir(&dir.0)
+        .arg("log")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let out = child.wait_with_output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!stderr.contains("panicked"), "{stderr}");
+    assert!(out.status.success(), "{stderr}");
 }
 
 #[test]
@@ -413,6 +489,20 @@ fn git_import_export_roundtrip() {
         }
     }
     assert!(found, "no exported branch contains the edit: {branches:?}");
+
+    // A fresh export's HEAD names the main workspace's branch, so a
+    // plain clone checks the edit out.
+    let clone = dir.0.join("cloned");
+    git(
+        &[
+            "clone",
+            "-q",
+            bare.to_str().unwrap(),
+            clone.to_str().unwrap(),
+        ],
+        &dir.0,
+    );
+    assert_eq!(read(&clone.join("dir/f.txt")), "alpha2\nbeta\n");
 }
 
 #[test]
