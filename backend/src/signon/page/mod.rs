@@ -15,9 +15,13 @@ use markup::{Notice, Page};
 use serde::Deserialize;
 use std::path::PathBuf;
 
-/// The box's palette file, served as `/auth/tokens.css`.
+/// Files the page shows that this build does not carry: the box's
+/// palette (`/auth/tokens.css`) and the salmon (`/auth/salmon.png`).
 #[derive(Debug, Clone, Default)]
-pub struct Tokens(pub Option<PathBuf>);
+pub struct Assets {
+    pub tokens: Option<PathBuf>,
+    pub logo: Option<PathBuf>,
+}
 
 /// The page's query.
 #[derive(Debug, Default, Deserialize)]
@@ -42,18 +46,19 @@ pub struct SignInPage;
 
 impl SignInPage {
     /// Register `/auth/`, its stylesheets, and `/auth` without the slash.
-    pub fn register(cfg: &mut web::ServiceConfig, tokens: Tokens) {
-        cfg.app_data(web::Data::new(tokens))
+    pub fn register(cfg: &mut web::ServiceConfig, assets: Assets) {
+        cfg.app_data(web::Data::new(assets))
             .route("/auth", web::get().to(Self::show))
             .route("/auth/", web::get().to(Self::show))
             .route("/auth/", web::post().to(Self::submit))
             .route("/auth/login.css", web::get().to(Self::style))
-            .route("/auth/tokens.css", web::get().to(Self::palette));
+            .route("/auth/tokens.css", web::get().to(Self::palette))
+            .route("/auth/salmon.png", web::get().to(Self::logo));
     }
 
     fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
         builder
-            .insert_header(("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
+            .insert_header(("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
             .insert_header(("X-Frame-Options", "DENY"))
             .insert_header(("Referrer-Policy", "no-referrer"))
             .insert_header(("Cache-Control", "no-store"));
@@ -158,14 +163,27 @@ impl SignInPage {
 
     /// The box's palette, or nothing when this build was given none: the
     /// stylesheet carries the dark palette as its fallbacks.
-    pub async fn palette(tokens: web::Data<Tokens>) -> HttpResponse {
-        let path = tokens.0.clone();
-        let text = web::block(move || path.and_then(|p| std::fs::read_to_string(p).ok()))
+    pub async fn palette(assets: web::Data<Assets>) -> HttpResponse {
+        let text = Self::read(assets.tokens.clone()).await.unwrap_or_default();
+        Self::sheet(String::from_utf8_lossy(&text).into_owned())
+    }
+
+    /// The salmon beside the name; 404 when this build was given none.
+    pub async fn logo(assets: web::Data<Assets>) -> HttpResponse {
+        match Self::read(assets.logo.clone()).await {
+            Some(bytes) => HttpResponse::Ok()
+                .content_type("image/png")
+                .insert_header(("Cache-Control", "public, max-age=86400"))
+                .body(bytes),
+            None => HttpResponse::NotFound().finish(),
+        }
+    }
+
+    async fn read(path: Option<PathBuf>) -> Option<Vec<u8>> {
+        web::block(move || path.and_then(|p| std::fs::read(p).ok()))
             .await
             .ok()
             .flatten()
-            .unwrap_or_default();
-        Self::sheet(text)
     }
 
     fn sheet(text: String) -> HttpResponse {

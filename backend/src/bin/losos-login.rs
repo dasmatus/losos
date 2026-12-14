@@ -8,7 +8,7 @@ use actix_web::{web, App, HttpServer};
 use clap::Parser;
 use losos_ctl::people::People;
 use losos_ctl::signon::http::{Asked, Route};
-use losos_ctl::signon::page::{SignInPage, Tokens};
+use losos_ctl::signon::page::{Assets, SignInPage};
 use losos_ctl::signon::service::Service;
 use losos_ctl::signon::store::Store;
 use std::os::unix::fs::PermissionsExt;
@@ -29,6 +29,9 @@ struct Cli {
     /// The box's palette (the admin pages' tokens.css), for the page.
     #[arg(long)]
     tokens: Option<PathBuf>,
+    /// The salmon shown beside the name on the page.
+    #[arg(long)]
+    logo: Option<PathBuf>,
 }
 
 /// How often expired sessions are swept, in seconds.
@@ -60,13 +63,16 @@ fn main() -> anyhow::Result<()> {
         Store::open(&cli.sessions)?,
     ));
     Sweep::Every.start(service.clone());
-    let tokens = Tokens(cli.tokens);
+    let assets = Assets {
+        tokens: cli.tokens,
+        logo: cli.logo,
+    };
     let _ = std::fs::remove_file(&cli.socket);
     actix_web::rt::System::new().block_on(async move {
         let server = HttpServer::new(move || {
             App::new()
                 .configure(|cfg| Route::register(cfg, service.clone()))
-                .configure(|cfg| SignInPage::register(cfg, tokens.clone()))
+                .configure(|cfg| SignInPage::register(cfg, assets.clone()))
         })
         .workers(2)
         .bind_uds(&cli.socket)?;

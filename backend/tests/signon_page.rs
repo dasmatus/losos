@@ -7,7 +7,7 @@ use actix_web::{web, App};
 use losos_ctl::people::People;
 use losos_ctl::setup::validate_password;
 use losos_ctl::signon::http::Route;
-use losos_ctl::signon::page::{SignInPage, Tokens};
+use losos_ctl::signon::page::{Assets, SignInPage};
 use losos_ctl::signon::service::Service;
 use losos_ctl::signon::store::Store;
 
@@ -43,7 +43,15 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     let app = init_service(
         App::new()
             .configure(|c| Route::register(c, s.clone()))
-            .configure(|c| SignInPage::register(c, Tokens(Some(tokens_file.clone())))),
+            .configure(|c| {
+                SignInPage::register(
+                    c,
+                    Assets {
+                        tokens: Some(tokens_file.clone()),
+                        logo: None,
+                    },
+                )
+            }),
     )
     .await;
 
@@ -67,6 +75,16 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     )
     .await;
     assert_eq!(read_body(palette).await, ":root { --accent: #0e6e7d; }");
+    let logo = call_service(
+        &app,
+        TestRequest::get().uri("/auth/salmon.png").to_request(),
+    )
+    .await;
+    assert_eq!(
+        logo.status(),
+        StatusCode::NOT_FOUND,
+        "no salmon given, none served"
+    );
 
     let signed = call_service(
         &app,
@@ -98,7 +116,7 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
     let s = service(&dir);
     let app = init_service(
         App::new()
-            .configure(|c| SignInPage::register(c, Tokens(None)))
+            .configure(|c| SignInPage::register(c, Assets::default()))
             .app_data(s),
     )
     .await;

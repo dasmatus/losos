@@ -100,7 +100,7 @@ impl Page {
 <p class="help">Can't sign in? <a href="/handbook/manual/sign-in-and-spare-key">Get help</a></p>
 </section>
 <aside class="brand">
-<p class="name">LosOS</p>
+<p class="name"><img src="/auth/salmon.png" alt="" width="96" height="96">LosOS</p>
 <p class="tag">One sign-in for the admin pages, LosOS Cloud and LosOS Repos on this box.</p>
 </aside>
 </main>
