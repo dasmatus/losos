@@ -315,7 +315,10 @@ pkgs.testers.nixosTest {
             m.wait_for_unit("nginx.service")
             m.wait_for_unit("systemd-resolved.service")
             m.wait_for_open_port(443)
-            m.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health", timeout=300)
+            # lososd listens once it has compiled every plugin: seconds
+            # under KVM, but under emulation Wasmtime took over two minutes
+            # for one plugin and the run of 2026-12-14 timed out at 300.
+            m.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health", timeout=1500)
             if DEMO:
                 m.forward_port(host_port=PORTS[m.name], guest_port=443)
                 note(f"{m.name}.port", str(PORTS[m.name]) + "\n")
