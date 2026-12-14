@@ -1,6 +1,6 @@
 //! Owning iteration.
 
-use super::*;
+use super::InlineVec;
 
 impl<T: Copy + Default, const N: usize> IntoIterator for InlineVec<T, N> {
     type Item = T;

@@ -1,6 +1,7 @@
 //! Pull conflicts, and output into a closed pipe.
 
 use crate::common::*;
+use std::fmt::Write as _;
 use std::fs;
 use std::process::{Command, Stdio};
 
@@ -44,7 +45,7 @@ fn a_pull_conflict_resolves_into_a_merge_both_sides_can_pull() {
         ok(&a, &["sync", "pull", s(&bare)]);
         prop_assert_eq!(read(&a.join("f.txt")), "from both\n");
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -54,7 +55,10 @@ fn output_into_a_closed_pipe_is_not_a_panic() {
     property(gens::usize_range(5_000..=20_000), |_cx, n| {
         let dir = TempDir::new("pipe");
         ok(&dir.0, &["init"]);
-        let body: String = (0..n).map(|i| format!("line {i:08}\n")).collect();
+        let body = (0..n).fold(String::new(), |mut out, i| {
+            let _ = writeln!(out, "line {i:08}");
+            out
+        });
         write(&dir.0.join("f.txt"), body);
         ok(&dir.0, &["snapshot"]);
         let mut child = Command::new(bin())
@@ -70,6 +74,6 @@ fn output_into_a_closed_pipe_is_not_a_panic() {
         prop_assert!(!stderr.contains("panicked"), "{stderr}");
         prop_assert!(out.status.success(), "{stderr}");
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

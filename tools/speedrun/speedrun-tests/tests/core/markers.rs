@@ -2,8 +2,8 @@
 //! where the sides really collide.
 
 use crate::fixtures::*;
+use speedrun_core::prelude::*;
 
-use speedrun_core::merge::{has_conflict_markers, merge_text_with_markers};
 use tear_pbt::prelude::*;
 
 pub(crate) fn take_side(text: &[u8], ours: bool) -> Vec<u8> {
@@ -51,18 +51,18 @@ fn conflict_markers_hold_each_side_whole() {
             };
             let (b, o, t) = (lines_text(&base), rewrite(&ours_new), rewrite(&theirs_new));
             assume!(o != t && o != b && t != b);
-            let text = merge_text_with_markers(&b, &o, &t, "ours", "theirs").unwrap();
-            cx.collect(if has_conflict_markers(&text) {
+            let text = b.merge_text_with_markers(&o, &t, "ours", "theirs").unwrap();
+            cx.collect(if text.has_conflict_markers() {
                 "marked"
             } else {
                 "merged clean"
             });
-            if has_conflict_markers(&text) {
+            if text.has_conflict_markers() {
                 // Taking either side of every block gives that side back.
                 prop_assert_eq!(take_side(&text, true), o);
                 prop_assert_eq!(take_side(&text, false), t);
             }
-            prop_assert!(!has_conflict_markers(&o) && !has_conflict_markers(&t));
+            prop_assert!(!o.has_conflict_markers() && !t.has_conflict_markers());
         },
     )
     .check();
@@ -82,14 +82,9 @@ fn disjoint_edits_get_no_markers() {
             ours[i] = "OURS".into();
             let mut theirs = base.clone();
             theirs[j] = "THEIRS".into();
-            let text = merge_text_with_markers(
-                &lines_text(&base),
-                &lines_text(&ours),
-                &lines_text(&theirs),
-                "o",
-                "t",
-            )
-            .unwrap();
+            let text = (lines_text(&base))
+                .merge_text_with_markers(&lines_text(&ours), &lines_text(&theirs), "o", "t")
+                .unwrap();
             let mut both = base.clone();
             both[i] = "OURS".into();
             both[j] = "THEIRS".into();
@@ -108,7 +103,9 @@ fn binary_content_gets_no_markers() {
             ours.extend_from_slice(&a);
             let mut theirs = vec![0u8];
             theirs.extend_from_slice(&b);
-            prop_assert!(merge_text_with_markers(b"\0", &ours, &theirs, "o", "t").is_none());
+            prop_assert!((b"\0")
+                .merge_text_with_markers(&ours, &theirs, "o", "t")
+                .is_none());
         },
     )
     .check();

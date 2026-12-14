@@ -25,8 +25,10 @@ impl<'a> Changed<'a> {
     }
 
     /// Does any changed file have one of these extensions?
-    pub(crate) fn any_ext(&self, exts: &[&str]) -> bool {
-        self.exts.iter().any(|e| exts.contains(&e.as_str()))
+    pub(crate) fn any_ext<E: AsRef<str>>(&self, exts: &[E]) -> bool {
+        self.exts
+            .iter()
+            .any(|e| exts.iter().any(|x| x.as_ref() == e))
     }
 
     /// Did a file with this name change, in any folder?
@@ -35,13 +37,14 @@ impl<'a> Changed<'a> {
     }
 
     /// The changed files with one of these extensions.
-    pub(crate) fn with_ext(&self, exts: &[&str]) -> Vec<String> {
+    pub(crate) fn with_ext<E: AsRef<str>>(&self, exts: &[E]) -> Vec<String> {
         self.paths
             .iter()
             .filter(|p| {
                 p.rsplit('/').next().is_some_and(|name| {
-                    name.rsplit_once('.')
-                        .is_some_and(|(_, e)| exts.iter().any(|x| e.eq_ignore_ascii_case(x)))
+                    name.rsplit_once('.').is_some_and(|(_, e)| {
+                        exts.iter().any(|x| e.eq_ignore_ascii_case(x.as_ref()))
+                    })
                 })
             })
             .cloned()

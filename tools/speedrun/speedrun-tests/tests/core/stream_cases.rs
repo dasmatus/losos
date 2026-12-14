@@ -1,6 +1,8 @@
 //! Generated fast-export streams, and git path quoting.
 
-use speedrun_core::gitstream::{quote_path, unquote_path};
+use speedrun_core::prelude::*;
+use std::fmt::Write as _;
+
 use tear_pbt::prelude::*;
 
 /// A path git would export: words, spaces and non-ASCII, no NUL.
@@ -22,7 +24,7 @@ pub(crate) fn export_path() -> Gen<String> {
 #[tear_pbt::test]
 fn quoted_paths_unquote_to_themselves() {
     property(export_path(), |_cx, path| {
-        prop_assert_eq!(unquote_path(&quote_path(&path)), path);
+        prop_assert_eq!(path.quote_path().unquote_path(), path);
     })
     .example("sp ace/é.txt".to_string())
     .check();
@@ -70,10 +72,13 @@ pub(crate) fn render(case: &StreamCase) -> Vec<u8> {
     );
     for (n, path) in case.paths.iter().enumerate() {
         let mark = n % case.blobs.len() + 1;
-        s.extend(format!("M 100644 :{mark} {}\n", quote_path(path)).bytes());
+        s.extend(format!("M 100644 :{mark} {}\n", path.quote_path()).bytes());
     }
     if let Some(sha) = &case.gitlink {
-        let hex: String = sha.iter().map(|b| format!("{b:02x}")).collect();
+        let hex = sha.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        });
         s.extend(format!("M 160000 {hex} sub\n").bytes());
     }
     s.extend(format!("M 100644 inline in.txt\ndata {}\n", case.inline.len()).bytes());
@@ -83,7 +88,7 @@ pub(crate) fn render(case: &StreamCase) -> Vec<u8> {
         format!(
             "commit refs/heads/main\nmark :{}\nauthor A U Thor <a@x> 1700000100 +0000\ncommitter A U Thor <a@x> 1700000100 +0000\ndata 3\nm2\nfrom :{c1}\nmerge :{c1}\nD {}\n\n",
             c1 + 1,
-            quote_path(&case.paths[0])
+            case.paths[0].quote_path()
         )
         .bytes(),
     );

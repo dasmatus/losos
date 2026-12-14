@@ -10,25 +10,28 @@ pub(crate) struct Cursor<'a> {
     pub(crate) incomplete: bool,
 }
 
-/// Index of the first `\n` in `hay`, or `hay.len()`. Eight bytes at
-/// a time (SWAR): header lines are short, so the scalar tail is the
-/// common exit, but long non-ASCII path lines stop paying per-byte.
-pub(crate) fn find_newline(hay: &[u8]) -> usize {
-    const LO: u64 = 0x0101_0101_0101_0101;
-    const HI: u64 = 0x8080_8080_8080_8080;
-    const NL: u64 = 0x0a0a_0a0a_0a0a_0a0a;
-    let mut off = 0;
-    for chunk in hay.as_chunks::<8>().0 {
-        let word = u64::from_le_bytes(*chunk) ^ NL;
-        let found = word.wrapping_sub(LO) & !word & HI;
-        if found != 0 {
-            return off + (found.trailing_zeros() / 8) as usize;
+pub(crate) trait FindNewline {
+    /// Index of the first `\n` in `hay`, or `hay.len()`. Eight bytes at
+    /// a time (SWAR): header lines are short, so the scalar tail is the
+    /// common exit, but long non-ASCII path lines stop paying per-byte.
+    fn find_newline(&self) -> usize;
+}
+
+impl FindNewline for [u8] {
+    fn find_newline(&self) -> usize {
+        let mut off = 0;
+        for chunk in self.as_chunks::<8>().0 {
+            let word = u64::from_le_bytes(*chunk) ^ (SwarMask::Newline as u64);
+            let found = word.wrapping_sub(SwarMask::Low as u64) & !word & (SwarMask::High as u64);
+            if found != 0 {
+                return off + (found.trailing_zeros() / 8) as usize;
+            }
+            off += 8;
         }
-        off += 8;
-    }
-    match hay[off..].iter().position(|b| *b == b'\n') {
-        Some(p) => off + p,
-        None => hay.len(),
+        match self[off..].iter().position(|b| *b == b'\n') {
+            Some(p) => off + p,
+            None => self.len(),
+        }
     }
 }
 
@@ -47,7 +50,7 @@ impl<'a> Cursor<'a> {
         }
         let start = self.pos;
         let rest = &self.buf[start..];
-        let end = find_newline(rest);
+        let end = rest.find_newline();
         if end < rest.len() {
             self.pos = start + end + 1;
             Some(&rest[..end])
@@ -89,4 +92,13 @@ impl<'a> Cursor<'a> {
         self.pos += n;
         Some(s)
     }
+}
+
+/// The masks of the eight-bytes-at-a-time newline search.
+#[repr(u64)]
+#[derive(Clone, Copy)]
+enum SwarMask {
+    Low = 0x0101_0101_0101_0101,
+    High = 0x8080_8080_8080_8080,
+    Newline = 0x0a0a_0a0a_0a0a_0a0a,
 }

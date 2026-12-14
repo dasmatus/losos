@@ -1,6 +1,7 @@
 //! Running the binary in throwaway folders, and the small file and
 //! git helpers every case uses.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -8,7 +9,14 @@ use std::sync::OnceLock;
 
 /// Every case spawns processes; on a slow runner the default 30 s
 /// for a property's whole search is too little.
-pub(crate) const BUDGET_MS: u64 = 10 * 60 * 1000;
+/// How long a property may run.
+pub(crate) enum Budget {}
+
+impl Budget {
+    pub(crate) fn millis() -> u64 {
+        10 * 60 * 1000
+    }
+}
 
 /// The binary under test: `SPEEDRUN_BIN`, else a debug build of
 /// `../speedrun`, made once per test process.
@@ -102,8 +110,10 @@ pub(crate) fn noise(n: usize, seed: u64) -> Vec<u8> {
     let mut state = seed;
     (0..n)
         .map(|_| {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-            (state >> 33) as u8
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            (state >> 33).to_le_bytes()[0]
         })
         .collect()
 }
@@ -121,7 +131,10 @@ pub(crate) fn lines(n: usize) -> Vec<String> {
 }
 
 pub(crate) fn text(lines: &[String]) -> String {
-    lines.iter().map(|l| format!("{l}\n")).collect()
+    lines.iter().fold(String::new(), |mut out, l| {
+        let _ = writeln!(out, "{l}");
+        out
+    })
 }
 
 pub(crate) fn git(args: &[&str], dir: &Path) -> String {

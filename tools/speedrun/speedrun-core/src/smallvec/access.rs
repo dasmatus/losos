@@ -1,6 +1,6 @@
 //! Slice access: deref and indexing.
 
-use super::*;
+use super::InlineVec;
 use core::ops::{Deref, DerefMut, Index, IndexMut, Range, RangeFull};
 
 impl<T: Copy + Default, const N: usize> Deref for InlineVec<T, N> {

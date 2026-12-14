@@ -1,9 +1,9 @@
 //! Three-way merges of trees, and merge bases.
 
 use crate::fixtures::*;
+use speedrun_core::prelude::*;
 
 use speedrun_core::store::MemoryStore;
-use speedrun_core::sync::merge_base;
 use tear_pbt::prelude::*;
 
 #[tear_pbt::test(runs = 300)]
@@ -96,9 +96,9 @@ fn merge_base_of_two_forks_is_their_fork_point() {
                 let text = format!("right {n}");
                 right = snapshot(&mut store, &one_file("a.txt", text.as_bytes()), &[right]);
             }
-            prop_assert_eq!(merge_base(&mut store, left, right).unwrap(), Some(root));
-            prop_assert_eq!(merge_base(&mut store, root, right).unwrap(), Some(root));
-            prop_assert_eq!(merge_base(&mut store, left, left).unwrap(), Some(left));
+            prop_assert_eq!(store.merge_base(left, right).unwrap(), Some(root));
+            prop_assert_eq!(store.merge_base(root, right).unwrap(), Some(root));
+            prop_assert_eq!(store.merge_base(left, left).unwrap(), Some(left));
         },
     )
     .check();

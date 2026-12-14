@@ -2,21 +2,27 @@
 
 use std::collections::BTreeSet;
 
-use speedrun_core::check::{detect, RepoSignals};
+use speedrun_core::check::RepoSignals;
 use tear_pbt::prelude::*;
 
-pub(crate) const CHANGED: [(&str, &[&str]); 5] = [
-    ("src/main.rs", &["rust-test", "rust-clippy", "rust-fmt"]),
-    ("app/x.py", &["python-pytest", "python-ruff"]),
-    ("web/a.ts", &["js-test", "js-lint"]),
-    ("main.go", &["go-test", "go-vet"]),
-    ("notes.md", &[]),
-];
+pub(crate) enum Changed {}
+
+impl Changed {
+    pub(crate) fn all() -> [(&'static str, &'static [&'static str]); 5] {
+        [
+            ("src/main.rs", &["rust-test", "rust-clippy", "rust-fmt"]),
+            ("app/x.py", &["python-pytest", "python-ruff"]),
+            ("web/a.ts", &["js-test", "js-lint"]),
+            ("main.go", &["go-test", "go-vet"]),
+            ("notes.md", &[]),
+        ]
+    }
+}
 
 #[tear_pbt::test]
 fn check_runs_exactly_the_jobs_the_changed_files_need() {
     property(
-        gens::vec(gens::usize_range(0..=CHANGED.len() - 1), 0..=6),
+        gens::vec(gens::usize_range(0..=Changed::all().len() - 1), 0..=6),
         |cx, picks| {
             let signals = RepoSignals {
                 manifests: ["Cargo.toml", "pyproject.toml", "package.json", "go.mod"]
@@ -31,16 +37,21 @@ fn check_runs_exactly_the_jobs_the_changed_files_need() {
                 has_tests: true,
                 ..RepoSignals::default()
             };
-            let changed: Vec<String> = picks.iter().map(|&p| CHANGED[p].0.to_string()).collect();
-            let got: Vec<String> = detect(&signals, &changed)
-                .into_iter()
-                .map(|j| j.id)
+            let changed: Vec<String> = picks
+                .iter()
+                .map(|&p| Changed::all()[p].0.to_string())
                 .collect();
+            let got: Vec<String> = signals.detect(&changed).into_iter().map(|j| j.id).collect();
             let unique: BTreeSet<&String> = got.iter().collect();
             prop_assert_eq!(unique.len(), got.len(), "a job twice: {got:?}");
             let want: BTreeSet<String> = picks
                 .iter()
-                .flat_map(|&p| CHANGED[p].1.iter().map(|s| s.to_string()))
+                .flat_map(|&p| {
+                    Changed::all()[p]
+                        .1
+                        .iter()
+                        .map(std::string::ToString::to_string)
+                })
                 .collect();
             cx.collect(format!("{} job(s)", want.len()));
             prop_assert_eq!(got.into_iter().collect::<BTreeSet<_>>(), want);
@@ -66,7 +77,7 @@ fn bun_with_a_typecheck_script_typechecks_with_bun() {
         };
         let mut changed = vec!["web/a.ts".to_string()];
         changed.extend((0..extra).map(|n| format!("web/b{n}.tsx")));
-        let jobs = detect(&signals, &changed);
+        let jobs = signals.detect(&changed);
         prop_assert!(jobs
             .iter()
             .any(|j| j.id == "js-typecheck" && j.program == "bun"));
@@ -74,12 +85,18 @@ fn bun_with_a_typecheck_script_typechecks_with_bun() {
     .check();
 }
 
-pub(crate) const PACKAGES: [&str; 3] = ["backend", "tools/x", ""];
+pub(crate) enum Packages {}
+
+impl Packages {
+    pub(crate) fn all() -> [&'static str; 3] {
+        ["backend", "tools/x", ""]
+    }
+}
 
 #[tear_pbt::test]
 fn rust_jobs_run_in_the_package_each_change_belongs_to() {
     property(
-        gens::btree_set(gens::usize_range(0..=PACKAGES.len() - 1), 0..=3),
+        gens::btree_set(gens::usize_range(0..=Packages::all().len() - 1), 0..=3),
         |_cx, changed_pkgs| {
             let signals = RepoSignals {
                 manifests: ["backend/Cargo.toml", "tools/x/Cargo.toml", "Cargo.toml"]
@@ -90,16 +107,16 @@ fn rust_jobs_run_in_the_package_each_change_belongs_to() {
             };
             let mut changed: Vec<String> = changed_pkgs
                 .iter()
-                .map(|&p| match PACKAGES[p] {
+                .map(|&p| match Packages::all()[p] {
                     "" => "src/lib.rs".to_string(),
                     pkg => format!("{pkg}/src/lib.rs"),
                 })
                 .collect();
             changed.push("README.md".into());
-            let jobs = detect(&signals, &changed);
+            let jobs = signals.detect(&changed);
             prop_assert_eq!(jobs.len(), 3 * changed_pkgs.len());
             for &p in &changed_pkgs {
-                let cwd = match PACKAGES[p] {
+                let cwd = match Packages::all()[p] {
                     "" => None,
                     pkg => Some(pkg.to_string()),
                 };

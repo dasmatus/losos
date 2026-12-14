@@ -72,7 +72,7 @@ pub(crate) enum Cmd {
     /// Export every workspace to a git repository (created bare if
     /// PATH does not exist): workspaces become branches.
     ExportGit { target: PathBuf },
-    /// Named sync targets (mesh paths, LosOS Repos URLs).
+    /// Named sync targets (mesh paths, `LosOS` Repos URLs).
     Remote {
         #[command(subcommand)]
         cmd: RemoteCmd,
@@ -165,7 +165,7 @@ pub(crate) enum SyncCmd {
     Pull {
         remote: String,
     },
-    /// Export to git and push with git (e.g. to LosOS Repos, which
+    /// Export to git and push with git (e.g. to `LosOS` Repos, which
     /// is what Mesh CI runs on). Target may be a remote name.
     PushGit {
         remote: String,

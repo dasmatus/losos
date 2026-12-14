@@ -1,6 +1,6 @@
 //! A compiled set of ignore rules, answered per path.
 
-use super::*;
+use super::Glob;
 
 /// One component pattern (no `/`), sorted by the cheapest test.
 pub(crate) enum Component {
@@ -11,13 +11,10 @@ pub(crate) enum Component {
     Glob(alloc::string::String),
 }
 
-/// A set of ignore patterns compiled once, matching exactly what
-/// `patterns.iter().any(|p| matches_ignore(p, path))` matches. The scan
-/// asks it about every entry of the worktree; testing each pattern
-/// against each path component one by one was most of a no-op status
-/// on a tree with a long `.gitignore`. Here the path is split once,
-/// literal names are one set lookup per component, `*.ext` and
-/// `name*` are byte comparisons, and only the rest go through the glob.
+/// Ignore patterns compiled once, matching what `matches_ignore` matches.
+/// The path is split once: literal names are one set lookup per component,
+/// `*.ext` and `name*` byte compares, and only the rest go through the glob
+/// (pattern by component was most of a no-op status with a long .gitignore).
 pub struct IgnoreSet {
     pub(crate) literal: alloc::collections::BTreeSet<alloc::string::String>,
     pub(crate) components: alloc::vec::Vec<Component>,
@@ -87,6 +84,7 @@ impl IgnoreSet {
         set
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.literal.is_empty()
             && self.components.is_empty()
@@ -94,6 +92,7 @@ impl IgnoreSet {
             && self.anchored.is_empty()
     }
 
+    #[must_use]
     pub fn matches(&self, rel_path: &str) -> bool {
         if !self.literal.is_empty() || !self.components.is_empty() || !self.deep.is_empty() {
             for (i, c) in rel_path.split('/').enumerate() {
@@ -104,7 +103,7 @@ impl IgnoreSet {
                     let hit = match p {
                         Component::Suffix(s) => c.ends_with(s.as_str()),
                         Component::Prefix(s) => c.starts_with(s.as_str()),
-                        Component::Glob(g) => glob_match(g, c),
+                        Component::Glob(g) => g.glob_match(c),
                     };
                     if hit {
                         return true;
@@ -130,7 +129,7 @@ impl IgnoreSet {
                     let mut end = 0usize;
                     for part in rel_path.split('/') {
                         end += part.len();
-                        if glob_match(pat, &rel_path[..end]) {
+                        if pat.glob_match(&rel_path[..end]) {
                             return true;
                         }
                         end += 1;

@@ -1,73 +1,101 @@
 //! Running git itself: the error for a missing git, one command's
 //! output, a fresh bare repository and the HEAD of a new export.
 
-use std::path::Path;
 use std::process::Command;
 
 use crate::error::{Fail, Result};
 
-pub(crate) fn git_missing(e: std::io::Error) -> Fail {
-    if e.kind() == std::io::ErrorKind::NotFound {
-        Fail::new("speedrun::git-not-found", "git is not on PATH").help(
-            "git is only needed for import-git/export-git/push-git; every other speedrun command works without it",
-        )
-    } else {
-        Fail::from(e)
+pub(crate) trait GitMissing {
+    fn git_missing(self) -> Fail;
+}
+
+impl GitMissing for std::io::Error {
+    fn git_missing(self) -> Fail {
+        if self.kind() == std::io::ErrorKind::NotFound {
+            Fail::new("speedrun::git-not-found", "git is not on PATH").help(
+                "git is only needed for import-git/export-git/push-git; every other speedrun command works without it",
+            )
+        } else {
+            Fail::from(self)
+        }
     }
 }
 
-/// git's stderr as the help line of a failure.
-pub(crate) fn stderr_help(stderr: &[u8]) -> String {
-    String::from_utf8_lossy(stderr).trim().to_string()
+pub(crate) trait GitStderr {
+    /// git's stderr as the help line of a failure.
+    fn stderr_help(&self) -> String;
 }
 
-pub(crate) fn git_output(git_path: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(git_path)
-        .args(args)
-        .output()
-        .map_err(git_missing)?;
-    if out.status.success() {
-        Ok(out.stdout)
-    } else {
-        Err(Fail::new(
-            "speedrun::git",
-            format!("git {} failed", args.first().copied().unwrap_or("?")),
-        )
-        .help(stderr_help(&out.stderr)))
+impl GitStderr for [u8] {
+    fn stderr_help(&self) -> String {
+        String::from_utf8_lossy(self).trim().to_string()
     }
 }
 
-/// `git init --bare -q TARGET`, failing under `code`.
-pub(crate) fn init_bare(target: &Path, code: &'static str) -> Result<()> {
-    let out = Command::new("git")
-        .args(["init", "--bare", "-q"])
-        .arg(target)
-        .output()
-        .map_err(git_missing)?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(
-            Fail::new(code, format!("git init --bare {} failed", target.display()))
-                .help(stderr_help(&out.stderr)),
-        )
-    }
+pub(crate) trait GitDir {
+    fn git_output(&self, args: &[&str]) -> Result<Vec<u8>>;
+
+    /// `git init --bare -q TARGET`, failing under `code`.
+    fn init_bare(&self, code: &'static str) -> Result<()>;
+
+    /// Point an unborn HEAD at `branch` once it exists. `git init --bare`
+    /// leaves HEAD on `refs/heads/master` (or init.defaultBranch), which
+    /// no export writes, so a clone of a fresh export checked nothing out.
+    /// A HEAD that already names a commit is the far side's choice and
+    /// stays.
+    fn adopt_head(&self, branch: &str) -> Result<()>;
 }
 
-/// Point an unborn HEAD at `branch` once it exists. `git init --bare`
-/// leaves HEAD on `refs/heads/master` (or init.defaultBranch), which
-/// no export writes, so a clone of a fresh export checked nothing out.
-/// A HEAD that already names a commit is the far side's choice and
-/// stays.
-pub(crate) fn adopt_head(git_dir: &Path, branch: &str) -> Result<()> {
-    if git_output(git_dir, &["rev-parse", "-q", "--verify", "HEAD"]).is_ok() {
-        return Ok(());
+impl GitDir for std::path::Path {
+    fn git_output(&self, args: &[&str]) -> Result<Vec<u8>> {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(self)
+            .args(args)
+            .output()
+            .map_err(GitMissing::git_missing)?;
+        if out.status.success() {
+            Ok(out.stdout)
+        } else {
+            Err(Fail::new(
+                "speedrun::git",
+                format!("git {} failed", args.first().copied().unwrap_or("?")),
+            )
+            .help(out.stderr.stderr_help()))
+        }
     }
-    let reference = format!("refs/heads/{branch}");
-    if git_output(git_dir, &["rev-parse", "-q", "--verify", &reference]).is_err() {
-        return Ok(());
+
+    fn init_bare(&self, code: &'static str) -> Result<()> {
+        let out = Command::new("git")
+            .args(["init", "--bare", "-q"])
+            .arg(self)
+            .output()
+            .map_err(GitMissing::git_missing)?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(
+                Fail::new(code, format!("git init --bare {} failed", self.display()))
+                    .help(out.stderr.stderr_help()),
+            )
+        }
     }
-    git_output(git_dir, &["symbolic-ref", "HEAD", &reference]).map(|_| ())
+
+    fn adopt_head(&self, branch: &str) -> Result<()> {
+        if self
+            .git_output(&["rev-parse", "-q", "--verify", "HEAD"])
+            .is_ok()
+        {
+            return Ok(());
+        }
+        let reference = format!("refs/heads/{branch}");
+        if self
+            .git_output(&["rev-parse", "-q", "--verify", &reference])
+            .is_err()
+        {
+            return Ok(());
+        }
+        self.git_output(&["symbolic-ref", "HEAD", &reference])
+            .map(|_| ())
+    }
 }

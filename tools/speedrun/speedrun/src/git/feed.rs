@@ -1,21 +1,17 @@
-//! `git fast-export` as a stream of parsed items.
-//!
-//! A producer thread runs fast-export and parses items off its
-//! stdout pipe into a bounded channel (8 items in flight); the
-//! importer applies them as they arrive and drops each blob payload
-//! after storing it. Peak memory is the largest blob plus the
-//! channel window, not the whole stream (buffering everything
-//! peaked at 4.2 GiB RSS on this repo's main-only stream).
+//! `git fast-export` as a stream of parsed items: a thread parses its
+//! stdout into a channel of 8 items and the importer drops each blob once
+//! stored, so memory is the largest blob plus the window (buffering it all
+//! peaked at 4.2 GiB).
 
+use crate::prelude::*;
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::thread::JoinHandle;
 
 use speedrun_core::gitstream::{ExportItem, StreamParser};
 
-use super::run::{git_missing, stderr_help};
 use crate::error::{Fail, Result};
 
 type Item = std::result::Result<ExportItem, String>;
@@ -39,7 +35,7 @@ impl Feed {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(git_missing)?;
+            .map_err(super::run::GitMissing::git_missing)?;
         let stdout = child
             .stdout
             .take()
@@ -53,7 +49,7 @@ impl Feed {
             text
         });
         let (tx, items) = sync_channel::<Item>(8);
-        let producer = std::thread::spawn(move || produce(stdout, &tx));
+        let producer = std::thread::spawn(move || stdout.produce_chunks(&tx));
         Ok(Self {
             child,
             stderr,
@@ -72,47 +68,59 @@ impl Feed {
             Ok(())
         } else {
             Err(Fail::new("speedrun::import-git", "git fast-export failed")
-                .help(stderr_help(stderr.as_bytes())))
+                .help(stderr.as_bytes().stderr_help()))
         }
     }
 }
 
-/// Send every item the parser holds; `Ok(false)` once the importer
-/// has hung up.
-fn drain(parser: &mut StreamParser, tx: &SyncSender<Item>) -> std::result::Result<bool, String> {
-    loop {
-        match parser.next_item() {
-            Ok(Some(item)) => {
-                if tx.send(Ok(item)).is_err() {
-                    return Ok(false);
-                }
-            }
-            Ok(None) => return Ok(true),
-            Err(e) => return Err(e.to_string()),
-        }
-    }
+pub(crate) trait DrainParser {
+    /// Send every item the parser holds; `Ok(false)` once the importer
+    /// has hung up.
+    fn drain_into(&mut self, tx: &SyncSender<Item>) -> std::result::Result<bool, String>;
 }
 
-fn produce(stdout: ChildStdout, tx: &SyncSender<Item>) {
-    let mut reader = BufReader::with_capacity(64 * 1024, stdout);
-    let mut parser = StreamParser::new();
-    let mut pump = || -> std::result::Result<(), String> {
+impl DrainParser for StreamParser {
+    fn drain_into(&mut self, tx: &SyncSender<Item>) -> std::result::Result<bool, String> {
         loop {
-            if !drain(&mut parser, tx)? {
-                return Ok(());
+            match self.next_item() {
+                Ok(Some(item)) => {
+                    if tx.send(Ok(item)).is_err() {
+                        return Ok(false);
+                    }
+                }
+                Ok(None) => return Ok(true),
+                Err(e) => return Err(e.to_string()),
             }
-            let buf = reader.fill_buf().map_err(|e| e.to_string())?;
-            if buf.is_empty() {
-                parser.finish();
-                drain(&mut parser, tx)?;
-                return Ok(());
-            }
-            let n = buf.len();
-            parser.push_data(buf);
-            reader.consume(n);
         }
-    };
-    if let Err(e) = pump() {
-        let _ = tx.send(Err(e));
+    }
+}
+
+pub(crate) trait ProduceChunks {
+    fn produce_chunks(self, tx: &SyncSender<Item>);
+}
+
+impl ProduceChunks for std::process::ChildStdout {
+    fn produce_chunks(self, tx: &SyncSender<Item>) {
+        let mut reader = BufReader::with_capacity(64 * 1024, self);
+        let mut parser = StreamParser::new();
+        let mut pump = || -> std::result::Result<(), String> {
+            loop {
+                if !parser.drain_into(tx)? {
+                    return Ok(());
+                }
+                let buf = reader.fill_buf().map_err(|e| e.to_string())?;
+                if buf.is_empty() {
+                    parser.finish();
+                    parser.drain_into(tx)?;
+                    return Ok(());
+                }
+                let n = buf.len();
+                parser.push_data(buf);
+                reader.consume(n);
+            }
+        };
+        if let Err(e) = pump() {
+            let _ = tx.send(Err(e));
+        }
     }
 }

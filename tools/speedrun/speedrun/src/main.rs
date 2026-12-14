@@ -1,11 +1,9 @@
-//! speedrun: a faster VCS built on chunked content addressing.
-//!
-//! No branches, no staging area, no `commit`: a repository has
-//! workspaces (linked worktrees over one shared store) and entering
-//! a workspace and running any command auto-commits a snapshot of
-//! whatever changed. Sync transfers only the chunks the far side
-//! lacks. `check` runs only the suites the changed files need.
+//! speedrun: a faster VCS on chunked content addressing. No branches, no
+//! staging, no `commit`: workspaces share one store, and any command in one
+//! snapshots what changed. Sync sends only the chunks the far side lacks;
+//! `check` runs only the suites the changes need.
 
+#![forbid(unsafe_code)]
 /// `println!` for command output. A reader that closes the pipe early
 /// (`speedrun log | head`) ends the output; `println!` would panic.
 macro_rules! out {
@@ -25,31 +23,24 @@ mod checkrun;
 mod cmd;
 mod error;
 mod git;
+mod prelude;
 mod repo;
 mod sync;
 
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
-use cmd::*;
+use cmd::Cli;
 use error::Result;
 use repo::{FsStore, Repo};
 
-fn resolve_jobs(explicit: usize) -> usize {
-    if explicit > 0 {
-        explicit
-    } else {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-            .clamp(1, 8)
+impl Repo {
+    /// The repository around the current directory, with its store.
+    pub(crate) fn open_current() -> Result<(Repo, FsStore)> {
+        let repo = Repo::discover(&std::env::current_dir()?)?;
+        let store = repo.store();
+        Ok((repo, store))
     }
-}
-
-fn open() -> Result<(Repo, FsStore)> {
-    let repo = Repo::discover(&std::env::current_dir()?)?;
-    let store = repo.store();
-    Ok((repo, store))
 }
 
 fn main() -> miette::Result<()> {
@@ -79,5 +70,5 @@ fn main() -> miette::Result<()> {
             .try_init()
             .ok();
     }
-    run(cli).map_err(miette::Report::new)
+    cli.run().map_err(miette::Report::new)
 }

@@ -9,7 +9,13 @@ use std::path::Path;
 use tear_pbt::prelude::*;
 
 /// Paths that take turns being a file and a directory.
-pub(crate) const SHAPES: [&str; 6] = ["a", "a/b", "a/c/d", "a-b", "x/y", "x"];
+pub(crate) enum Shapes {}
+
+impl Shapes {
+    pub(crate) fn all() -> [&'static str; 6] {
+        ["a", "a/b", "a/c/d", "a-b", "x/y", "x"]
+    }
+}
 
 /// Make `rel` a file under `root`, clearing a file or directory that
 /// stands in its way.
@@ -56,7 +62,7 @@ fn every_snapshot_records_what_a_fresh_scan_records() {
     // stat cache, its recorded tree and the file-level tree update
     // must give the tree a repository that never saw the history gives.
     let step = gens::tuple((
-        gens::usize_range(0..=SHAPES.len() - 1),
+        gens::usize_range(0..=Shapes::all().len() - 1),
         gens::u8_range(0..=3),
     ));
     property(gens::vec(step, 1..=6), |_cx, steps| {
@@ -65,7 +71,7 @@ fn every_snapshot_records_what_a_fresh_scan_records() {
         fs::create_dir_all(&w).unwrap();
         ok(&w, &["init"]);
         for (i, (shape, what)) in steps.iter().enumerate() {
-            let rel = SHAPES[*shape];
+            let rel = Shapes::all()[*shape];
             let path = w.join(rel);
             match what {
                 0 if path.is_dir() => fs::remove_dir_all(&path).unwrap(),
@@ -93,7 +99,7 @@ fn every_snapshot_records_what_a_fresh_scan_records() {
             );
         }
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -135,6 +141,6 @@ fn log_prints_the_same_whatever_its_read_ahead_hint_says() {
             prop_assert_eq!(ok(&w, &["log"]), want);
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

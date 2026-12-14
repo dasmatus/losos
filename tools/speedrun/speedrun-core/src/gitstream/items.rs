@@ -1,6 +1,7 @@
 //! What a fast-export stream holds: blobs, commits, resets, and the
 //! file changes and identities inside them.
 
+use crate::prelude::*;
 use alloc::{string::String, vec::Vec};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,7 +13,7 @@ pub struct Ident {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GitChange {
     Modify {
-        mode: u32,
+        mode: Mode,
         blob_mark: u64,
         path: String,
     },
@@ -26,7 +27,7 @@ pub enum GitChange {
     /// `M <mode> inline <path>` + data block: content carried in
     /// the commit itself rather than as a marked blob.
     Inline {
-        mode: u32,
+        mode: Mode,
         path: String,
         data: Vec<u8>,
     },

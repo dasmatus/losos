@@ -56,7 +56,7 @@ fn check_runs_only_the_relevant_suites_and_replays_green_ones() {
             prop_assert!(out.contains("fake-ruff-ok"), "cached output replays: {out}");
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -81,7 +81,7 @@ fn cargo_jobs_share_a_target_dir_in_the_cache() {
         prop_assert!(recorded.contains(".speedrun/cache/cargo"), "{recorded:?}");
         prop_assert!(Path::new(&recorded).is_dir(), "target dir created: {recorded}");
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -114,6 +114,6 @@ fn cached_artifacts_come_back_for_their_key_only() {
             prop_assert!(!out.status.success(), "a changed lockfile must miss");
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

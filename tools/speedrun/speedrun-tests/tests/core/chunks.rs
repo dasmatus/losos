@@ -1,12 +1,13 @@
 //! Chunking, blobs and object ids.
 
 use crate::fixtures::*;
+use speedrun_core::prelude::*;
 use std::collections::BTreeSet;
 
-use speedrun_core::chunk::{chunk_data, chunk_id, Chunker};
+use speedrun_core::chunk::Chunker;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::object::Object;
-use speedrun_core::store::{blob_bytes, blob_from_data, MemoryStore};
+use speedrun_core::store::MemoryStore;
 use speedrun_core::Store;
 use tear_pbt::prelude::*;
 
@@ -24,8 +25,9 @@ fn an_insertion_disturbs_only_nearby_chunks() {
             edited.extend(noise(insert_len, seed ^ 0x5eed));
             edited.extend_from_slice(&base[at..]);
             let base_ids: BTreeSet<ObjectId> =
-                chunk_data(&base).into_iter().map(|(id, _)| id).collect();
-            let fresh = chunk_data(&edited)
+                base.chunk_data().into_iter().map(|(id, _)| id).collect();
+            let fresh = edited
+                .chunk_data()
                 .iter()
                 .filter(|(id, _)| !base_ids.contains(id))
                 .count();
@@ -48,8 +50,8 @@ fn blobs_round_trip_their_bytes() {
         |_cx, (seed, len)| {
             let mut store = MemoryStore::new();
             let data = noise(len, seed);
-            let id = blob_from_data(&mut store, &data).unwrap();
-            prop_assert_eq!(blob_bytes(&mut store, &id).unwrap(), data);
+            let id = store.blob_from_data(&data).unwrap();
+            prop_assert_eq!(store.blob_bytes(&id).unwrap(), data);
         },
     )
     .example((7, 0))
@@ -65,10 +67,10 @@ fn every_chunk_id_is_the_hash_of_its_bytes() {
             gens::usize_range(0..=100_000),
         ),
         |_cx, (seed, len)| {
-            for (id, bytes) in chunk_data(&noise(len, seed)) {
-                prop_assert_eq!(id, chunk_id(&bytes));
+            for (id, bytes) in (noise(len, seed)).chunk_data() {
+                prop_assert_eq!(id, bytes.chunk_id());
             }
-            prop_assert_eq!(chunk_id(b""), Object::Chunk(Vec::new()).id());
+            prop_assert_eq!((b"").chunk_id(), Object::Chunk(Vec::new()).id());
         },
     )
     .check();
@@ -85,7 +87,7 @@ fn streaming_chunker_cuts_where_the_whole_slice_chunker_does() {
         |_cx, (seed, len, piece)| {
             let mut store = MemoryStore::new();
             let data = noise(len, seed);
-            let expect = blob_from_data(&mut store, &data).unwrap();
+            let expect = store.blob_from_data(&data).unwrap();
             let mut chunker = Chunker::new();
             let mut ids = Vec::new();
             for slice in data.chunks(piece) {

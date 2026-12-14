@@ -1,18 +1,12 @@
-//! Sync for the current workspace against a bare speedrun directory
-//! (or a repo root). The transfer set is planned by core: objects
-//! the far side already stores — from any workspace, any past push —
-//! are never sent again, and content-defined chunks make a one-line
-//! edit a handful of small objects. Every sync prints its object
-//! and byte counts so the cheapness is checkable, not asserted.
-//!
-//! Files: `transfer` plans and copies objects, `push`, `pull` and
-//! `clone` are the three commands.
+//! Sync of the current workspace with a bare speedrun folder or a repo:
+//! objects the far side has are never sent again, and every sync prints its
+//! object and byte counts. Files: `transfer` plans and copies objects,
+//! `push`, `pull` and `clone` are the commands.
 
 mod clone;
 mod pull;
 mod push;
 mod transfer;
 
-pub use clone::clone;
-pub use pull::pull;
-pub use push::push;
+pub(crate) use clone::*;
+pub(crate) use transfer::*;

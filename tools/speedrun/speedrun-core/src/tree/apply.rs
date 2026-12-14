@@ -2,36 +2,50 @@
 //! are rebuilt.
 
 use crate::error::Result;
-use crate::object::{Object, TreeEntry, MODE_DIR};
-use crate::store::{tree_entries, Store};
+use crate::object::{Mode, Object, TreeEntry};
+use crate::prelude::*;
+use crate::store::Store;
 use crate::ObjectId;
 use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
 
-/// Apply a set of leaf changes (modify/add/delete at full paths) to
-/// a base tree, updating only the directories on changed paths —
-/// the spine-copy the git-import path needs so a one-file commit
-/// costs one directory chain, not a full-tree rebuild. `changes`
-/// must be consistent (no path both a leaf op and an ancestor of
-/// another op); the caller coalesces. Returns the new root id (the
-/// empty tree's id when nothing survives).
-/// One component-split change for apply_changes' recursion.
-pub(crate) type ChangeOp = (Vec<String>, Option<(u32, ObjectId)>);
+/// One component-split change for the recursion in `apply_ops`.
+pub(crate) type ChangeOp = (Vec<String>, Option<(Mode, ObjectId)>);
 
-pub fn apply_changes<S: Store>(
-    store: &mut S,
-    base: Option<ObjectId>,
-    changes: &[(String, Option<(u32, ObjectId)>)],
-) -> Result<ObjectId> {
-    fn rec<S: Store>(
-        store: &mut S,
+pub trait ApplyChanges: Store + Sized {
+    /// Applies leaf changes to a base tree, rebuilding only the folders on
+    /// changed paths; returns the new root (the empty tree when nothing is left).
+    /// # Errors
+    /// Fails when the store cannot read or write an object.
+    fn apply_changes(
+        &mut self,
         base: Option<ObjectId>,
-        ops: &[ChangeOp],
-    ) -> Result<Option<ObjectId>> {
+        changes: &[(String, Option<(Mode, ObjectId)>)],
+    ) -> Result<ObjectId> {
+        let mut ops: Vec<ChangeOp> = changes
+            .iter()
+            .map(|(p, op)| (p.split('/').map(ToString::to_string).collect(), *op))
+            .collect();
+        ops.sort_by(|a, b| a.0.cmp(&b.0));
+        let root = self.apply_ops(base, &ops)?;
+        if let Some(id) = root {
+            Ok(id)
+        } else {
+            let empty = Object::Tree(Vec::new());
+            let id = empty.id();
+            self.put_known(id, &empty)?;
+            Ok(id)
+        }
+    }
+
+    /// One level of `apply_changes`: `None` when the directory ends up empty.
+    /// # Errors
+    /// Fails when the store cannot read or write an object.
+    fn apply_ops(&mut self, base: Option<ObjectId>, ops: &[ChangeOp]) -> Result<Option<ObjectId>> {
         let base_entries: Vec<TreeEntry> = match base {
-            Some(id) => tree_entries(store, &id)?,
+            Some(id) => self.tree_entries(&id)?,
             None => Vec::new(),
         };
         let mut entries = base_entries.clone();
@@ -66,7 +80,7 @@ pub fn apply_changes<S: Store>(
                 .collect();
             let existing = entries.iter().find(|x| x.name == head);
             let base_sub = match existing {
-                Some(e) if e.mode == MODE_DIR => Some(e.id),
+                Some(e) if e.mode == Mode::Dir => Some(e.id),
                 _ => None,
             };
             if base_sub.is_none() && sub_ops.iter().all(|(_, op)| op.is_none()) {
@@ -75,12 +89,12 @@ pub fn apply_changes<S: Store>(
                 i = j;
                 continue;
             }
-            let new_sub = rec(store, base_sub, &sub_ops)?;
+            let new_sub = self.apply_ops(base_sub, &sub_ops)?;
             match new_sub {
                 Some(id) => {
                     let e = TreeEntry {
                         name: head,
-                        mode: MODE_DIR,
+                        mode: Mode::Dir,
                         id,
                     };
                     match entries.iter_mut().find(|x| x.name == e.name) {
@@ -101,22 +115,9 @@ pub fn apply_changes<S: Store>(
         }
         let tree = Object::Tree(entries);
         let id = tree.id();
-        store.put_known(id, &tree)?;
+        self.put_known(id, &tree)?;
         Ok(Some(id))
     }
-    let mut ops: Vec<ChangeOp> = changes
-        .iter()
-        .map(|(p, op)| (p.split('/').map(ToString::to_string).collect(), *op))
-        .collect();
-    ops.sort_by(|a, b| a.0.cmp(&b.0));
-    let root = rec(store, base, &ops)?;
-    match root {
-        Some(id) => Ok(id),
-        None => {
-            let empty = Object::Tree(Vec::new());
-            let id = empty.id();
-            store.put_known(id, &empty)?;
-            Ok(id)
-        }
-    }
 }
+
+impl<S: Store> ApplyChanges for S {}

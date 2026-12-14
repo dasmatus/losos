@@ -1,20 +1,15 @@
 //! The file-per-object store and the set of objects it knows it holds.
 
-use super::*;
-use crate::error::Result;
+use super::ObjectBucket;
 use speedrun_core::hash::ObjectId;
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// A seeded present-set: an immutable snapshot `base` (shared when
-/// several worker stores copy into one destination) plus this
-/// instance's own insertions since seeding. `buckets` says which of
-/// the 256 fanout dirs are known: a store reads one fanout dir the
-/// first time an id in it is asked about, so a snapshot that writes a
-/// handful of objects reads a handful of dirs instead of listing the
-/// whole store (a 143k-object store took longer to list than git took
-/// for the whole commit).
+/// The ids known to be stored: an immutable `base` shared by worker stores
+/// plus this one's own writes. `buckets` marks which of the 256 fanout dirs
+/// were read; a dir is read when an id in it is first asked about, so a
+/// small snapshot never lists the whole store.
 pub(crate) struct PresentSet {
     pub(crate) base: Option<Arc<HashSet<ObjectId>>>,
     pub(crate) own: HashSet<ObjectId>,
@@ -62,19 +57,9 @@ pub struct FsStore {
     /// Cached at construction: `process::id()` is a syscall, and
     /// tmp naming runs it once per published object.
     pub(crate) pid: u32,
-    /// In-process present-set, authoritative once seeded: `has` and
-    /// the put paths consult it instead of statting the object path.
-    /// Seeded lazily by a full scan on first use (an empty or not yet
-    /// created objects dir seeds an empty set), then updated on
-    /// every publish. `None` means never seeded: `copy_raw_to`'s
-    /// destination check then falls back to a stat rather than
-    /// forcing a scan per worker.
-    ///
-    /// The trust is process-lifetime only: another process writing
-    /// or deleting objects in the same store after seeding is not
-    /// seen (misses then rewrite identical bytes, harmless; hits
-    /// could skip a needed write if the object was deleted). Reads
-    /// (`get`/`get_shallow`) never consult it.
+    /// The present-set, trusted for this process once seeded: `has` and puts
+    /// use it instead of a stat. `None` means never seeded. Another process
+    /// deleting objects meanwhile is not seen; reads never consult it.
     pub(crate) present: Option<PresentSet>,
 }
 
@@ -85,7 +70,7 @@ impl FsStore {
             objects_dir: common.join("objects"),
             common: common.to_path_buf(),
             dirs_seen: [false; 256],
-            tmp_token: tmp_token(),
+            tmp_token: FsStore::tmp_token(),
             tmp_seq: 0,
             pid: std::process::id(),
             present: None,
@@ -118,13 +103,12 @@ impl FsStore {
     /// read, else by a stat of its path, until that dir has answered
     /// enough stats to be worth reading whole.
     pub(crate) fn is_present(&mut self, id: &ObjectId) -> bool {
-        const STATS_BEFORE_SCAN: u8 = 16;
-        let bucket = id.0[0] as usize;
+        let bucket = usize::from(id.0[0]);
         let p = self.present.get_or_insert_with(PresentSet::lazy);
         if p.buckets[bucket] || p.own.contains(id) {
             return p.contains(id);
         }
-        if p.stats[bucket] < STATS_BEFORE_SCAN {
+        if p.stats[bucket] < BucketStats::BeforeScan as u8 {
             p.stats[bucket] += 1;
             let there = self.path_for(id).exists();
             if there {
@@ -133,7 +117,7 @@ impl FsStore {
             return there;
         }
         let mut found = HashSet::new();
-        scan_bucket(&self.objects_dir, bucket as u8, &mut found);
+        self.objects_dir.scan_bucket(id.0[0], &mut found);
         let p = self.present.get_or_insert_with(PresentSet::lazy);
         p.own.extend(found);
         p.buckets[bucket] = true;
@@ -159,17 +143,23 @@ impl FsStore {
         }
     }
 
-    pub fn scan_objects(&self) -> Result<BTreeSet<ObjectId>> {
-        Ok(self.scan_set().into_iter().collect())
+    pub fn scan_objects(&self) -> BTreeSet<ObjectId> {
+        self.scan_set().into_iter().collect()
     }
 
     /// The scan behind `scan_objects`, collecting straight into the
-    /// set the present-cache seeds from (no BTree round trip).
+    /// set the present-cache seeds from (no `BTree` round trip).
     fn scan_set(&self) -> HashSet<ObjectId> {
         let mut out = HashSet::new();
         for bucket in 0..=255u8 {
-            scan_bucket(&self.objects_dir, bucket, &mut out);
+            self.objects_dir.scan_bucket(bucket, &mut out);
         }
         out
     }
+}
+
+/// How many single stats a fanout dir answers before it is read whole.
+#[derive(Clone, Copy)]
+pub(crate) enum BucketStats {
+    BeforeScan = 16,
 }

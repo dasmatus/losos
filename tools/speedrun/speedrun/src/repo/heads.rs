@@ -1,11 +1,11 @@
 //! Workspace heads, remotes and the names a workspace may take.
 
-use super::*;
+use super::Repo;
 use crate::error::{Fail, Result};
 use speedrun_core::hash::ObjectId;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
 
 // Workspace heads: reading and moving each workspace's ref.
 impl Repo {
@@ -23,7 +23,7 @@ impl Repo {
     }
 
     pub fn set_workspace_head(&self, name: &str, id: ObjectId) -> Result<()> {
-        write_ref(&self.ref_path(name), id)
+        self.ref_path(name).write_ref(id)
     }
 
     pub fn set_head(&self, id: ObjectId) -> Result<()> {
@@ -33,7 +33,7 @@ impl Repo {
     /// Every workspace name known here: `main`, linked worktree
     /// directories and ref files, unioned (a workspace whose
     /// worktree was deleted by hand still has a ref worth keeping).
-    pub fn workspace_names(&self) -> Result<BTreeSet<String>> {
+    pub fn workspace_names(&self) -> BTreeSet<String> {
         let mut names: BTreeSet<String> = BTreeSet::from(["main".to_string()]);
         let linked = self.main_root.join(".workspaces");
         if let Ok(rd) = fs::read_dir(&linked) {
@@ -54,7 +54,7 @@ impl Repo {
                 names.insert(e.file_name().to_string_lossy().into_owned());
             }
         }
-        Ok(names)
+        names
     }
 }
 
@@ -63,7 +63,7 @@ impl Repo {
     /// Named sync targets from `.speedrun/remotes`
     /// (`name<TAB>path-or-url` per line). A name may point at a
     /// bare speedrun directory on mesh-shared storage, or at a
-    /// LosOS Repos URL for `sync push-git`.
+    /// `LosOS` Repos URL for `sync push-git`.
     pub fn remotes(&self) -> std::collections::BTreeMap<String, String> {
         let mut out = std::collections::BTreeMap::new();
         if let Ok(text) = fs::read_to_string(self.common.join("remotes")) {
@@ -84,7 +84,7 @@ impl Repo {
     pub fn save_remotes(&self, remotes: &std::collections::BTreeMap<String, String>) -> Result<()> {
         let mut text = String::new();
         for (name, target) in remotes {
-            text.push_str(&format!("{name}\t{target}\n"));
+            let _ = writeln!(text, "{name}\t{target}");
         }
         let path = self.common.join("remotes");
         let tmp = path.with_extension("tmp");
@@ -109,43 +109,55 @@ impl Repo {
     }
 }
 
-/// Write a ref file: `<hex>\n` via a sibling temp + rename. The
-/// parent almost always exists (init_common made it), so only a
-/// NotFound pays for create_dir_all.
-pub fn write_ref(path: &Path, id: ObjectId) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    let mut text = id.to_hex();
-    text.push('\n');
-    match fs::write(&tmp, &text) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(&tmp, &text)?;
-        }
-        Err(e) => return Err(e.into()),
-    }
-    fs::rename(&tmp, path)?;
-    Ok(())
+pub trait RefFile {
+    /// Write a ref file: `<hex>\n` via a sibling temp + rename. The
+    /// parent almost always exists (`init_common` made it), so only a
+    /// `NotFound` pays for `create_dir_all`.
+    fn write_ref(&self, id: ObjectId) -> Result<()>;
 }
 
-pub fn valid_workspace_name(name: &str) -> Result<()> {
-    let ok = !name.is_empty()
-        && name.len() <= 64
-        && name != "main"
-        && name != "."
-        && name != ".."
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
-    if ok {
+impl RefFile for std::path::Path {
+    fn write_ref(&self, id: ObjectId) -> Result<()> {
+        let tmp = self.with_extension("tmp");
+        let mut text = id.to_hex();
+        text.push('\n');
+        match fs::write(&tmp, &text) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if let Some(parent) = self.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(&tmp, &text)?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+        fs::rename(&tmp, self)?;
         Ok(())
-    } else {
-        Err(Fail::new(
-            "speedrun::bad-workspace-name",
-            format!("invalid workspace name {name:?}"),
-        )
-        .help("use letters, digits, '-', '_' or '.', 64 chars at most; 'main' is taken"))
+    }
+}
+
+pub trait WorkspaceName {
+    fn valid_workspace_name(&self) -> Result<()>;
+}
+
+impl WorkspaceName for str {
+    fn valid_workspace_name(&self) -> Result<()> {
+        let ok = !self.is_empty()
+            && self.len() <= 64
+            && self != "main"
+            && self != "."
+            && self != ".."
+            && self
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+        if ok {
+            Ok(())
+        } else {
+            Err(Fail::new(
+                "speedrun::bad-workspace-name",
+                format!("invalid workspace name {self:?}"),
+            )
+            .help("use letters, digits, '-', '_' or '.', 64 chars at most; 'main' is taken"))
+        }
     }
 }

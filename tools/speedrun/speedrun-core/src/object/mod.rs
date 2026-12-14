@@ -7,17 +7,15 @@ mod codec;
 mod cursor;
 
 use alloc::{string::String, vec::Vec};
-use cursor::*;
+use cursor::Cursor;
 
 use crate::hash::ObjectId;
 
-/// One tree entry. `mode` carries the git-style type bits:
-/// `0o100644`/`0o100755` for files, `0o120000` for a symlink (whose
-/// blob is the target text) and `0o040000` for a subtree.
+/// One tree entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeEntry {
     pub name: String,
-    pub mode: u32,
+    pub mode: Mode,
     pub id: ObjectId,
 }
 
@@ -48,12 +46,44 @@ pub enum Object {
     Commit(Commit),
 }
 
-pub const MODE_FILE: u32 = 0o100644;
-pub const MODE_EXEC: u32 = 0o100755;
-pub const MODE_SYMLINK: u32 = 0o120000;
-pub const MODE_DIR: u32 = 0o040000;
-/// A gitlink (submodule) entry: `id` is not a speedrun object but
-/// the referenced commit's SHA-1, zero-padded (see ObjectId helpers
-/// in hash.rs). Exported back to git verbatim; checked out as an
-/// empty directory, exactly like an uninitialised submodule.
-pub const MODE_GITLINK: u32 = 0o160000;
+/// A tree entry's type, with git's mode bits as the discriminant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u32)]
+pub enum Mode {
+    File = 0o100_644,
+    Exec = 0o100_755,
+    /// The blob holds the link's target text.
+    Symlink = 0o120_000,
+    Dir = 0o040_000,
+    /// A submodule: `id` is the commit's SHA-1, zero-padded; checked
+    /// out as an empty directory, like an uninitialised submodule.
+    Gitlink = 0o160_000,
+}
+
+impl Mode {
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        self as u32
+    }
+
+    /// The mode these git bits name; any other file mode git writes
+    /// (644 with group write, say) is a plain file.
+    /// # Errors
+    /// Fails on bits that name no mode.
+    pub fn from_bits(bits: u32) -> crate::Result<Self> {
+        Ok(match bits {
+            0o100_755 => Self::Exec,
+            0o120_000 => Self::Symlink,
+            0o040_000 => Self::Dir,
+            0o160_000 => Self::Gitlink,
+            b if b & 0o170_000 == 0o100_000 => Self::File,
+            _ => return Err(crate::Error::Corrupt("unknown tree entry mode")),
+        })
+    }
+}
+
+impl core::fmt::Octal for Mode {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Octal::fmt(&self.bits(), f)
+    }
+}

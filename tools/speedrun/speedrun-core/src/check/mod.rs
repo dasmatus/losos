@@ -1,10 +1,7 @@
-//! `speedrun check`'s planner: which test suites and linters the
-//! changed files call for. Pure: the CLI gathers the facts
-//! ([`RepoSignals`]) and runs the jobs.
-//!
-//! Files: `changed` describes the change set, `jobs` builds job
-//! records, `packages` finds the package each file belongs to, and
-//! `rust`, `python`, `js`, `go` and `other` each plan one family.
+//! `speedrun check`'s planner: which suites and linters the changed files
+//! call for. Pure: the CLI gathers the facts ([`RepoSignals`]) and runs jobs.
+//! Files: `changed` (the change set), `jobs` (records), `packages` (owning
+//! package), and `rust`, `python`, `js`, `go`, `other` (one family each).
 
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -23,14 +20,10 @@ mod rust;
 
 use changed::Changed;
 
-/// Everything the detector is allowed to know about a worktree,
-/// gathered by the CLI (which may touch the filesystem) and judged
-/// here (which may not). `manifests` holds manifest paths relative
-/// to the tree root (`Cargo.toml`, `backend/package.json`, …);
-/// `scripts` holds the root package.json script names for JS (plus
-/// Python tool markers), while `package_scripts` and
-/// `package_managers` keep sub-package facts keyed by directory so a
-/// monorepo checks each package in its own home.
+/// What the detector may know about a worktree, gathered by the CLI.
+/// `manifests` are root-relative manifest paths; `scripts` the root
+/// package.json scripts (plus Python tool markers); `package_scripts` and
+/// `package_managers` are keyed by folder, so each monorepo package checks at home.
 #[derive(Debug, Default, Clone)]
 pub struct RepoSignals {
     pub manifests: BTreeSet<String>,
@@ -55,25 +48,23 @@ pub struct CheckJob {
     pub reason: String,
 }
 
-/// Pick the test/lint jobs relevant to `changed`, and only those.
-///
-/// Relevance is intersection: a language runs only if a changed file
-/// belongs to it (or its manifest changed), and in a monorepo only
-/// the packages containing changed files run, each in its own
-/// directory. An empty change set runs nothing, which is what makes
-/// `speedrun check` on a clean tree free. Order is fixed (rust,
-/// python, js, go, nix, shell, c) so output and cache keys are
-/// stable across runs.
-pub fn detect(signals: &RepoSignals, changed: &[String]) -> Vec<CheckJob> {
-    if changed.is_empty() {
-        return Vec::new();
+impl RepoSignals {
+    /// The test and lint jobs `changed` calls for, and only those: a language
+    /// runs when a file or manifest of it changed, each monorepo package in its
+    /// own folder. No changes run nothing, so `check` on a clean tree is free.
+    /// The order is fixed (rust, python, js, go, nix, shell, c) to keep keys stable.
+    #[must_use]
+    pub fn detect(&self, changed: &[String]) -> Vec<CheckJob> {
+        if changed.is_empty() {
+            return Vec::new();
+        }
+        let changed = Changed::new(changed);
+        let mut jobs: Vec<CheckJob> = Vec::new();
+        self.plan_rust(&changed, &mut jobs);
+        self.plan_python(&changed, &mut jobs);
+        self.plan_js(&changed, &mut jobs);
+        self.plan_go(&changed, &mut jobs);
+        self.plan_other(&changed, &mut jobs);
+        jobs
     }
-    let changed = Changed::new(changed);
-    let mut jobs: Vec<CheckJob> = Vec::new();
-    rust::plan(signals, &changed, &mut jobs);
-    python::plan(signals, &changed, &mut jobs);
-    js::plan(signals, &changed, &mut jobs);
-    go::plan(signals, &changed, &mut jobs);
-    other::plan(signals, &changed, &mut jobs);
-    jobs
 }

@@ -42,7 +42,7 @@ fn disjoint_edits_in_two_workspaces_merge() {
         },
     )
     .example((5, 0, 4))
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -94,6 +94,6 @@ fn a_conflict_waits_for_its_markers_and_abort_undoes_it() {
             prop_assert!(!run(&dir.0, &["merge", "--abort"]).status.success());
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

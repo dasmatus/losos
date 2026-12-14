@@ -27,6 +27,6 @@ fn push_git_lands_at_a_relative_path_and_clones() {
         git(&["clone", "-q", s(&bare), s(&clone)], &dir.0);
         prop_assert_eq!(read(&clone.join("f.txt")), format!("{body}\n"));
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

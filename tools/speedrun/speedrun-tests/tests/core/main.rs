@@ -3,6 +3,7 @@
 //! Each one states a rule for every generated input; the fixed cases
 //! the earlier example tests used are pinned with `.example(…)`.
 
+#![forbid(unsafe_code)]
 mod check;
 mod chunks;
 mod fixtures;

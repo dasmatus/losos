@@ -21,6 +21,7 @@ pub struct InlineVec<T: Copy + Default, const N: usize> {
 }
 
 impl<T: Copy + Default, const N: usize> InlineVec<T, N> {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             buf: [T::default(); N],
@@ -28,6 +29,7 @@ impl<T: Copy + Default, const N: usize> InlineVec<T, N> {
         }
     }
 
+    #[must_use]
     pub const fn capacity() -> usize {
         N
     }
@@ -41,6 +43,8 @@ impl<T: Copy + Default, const N: usize> InlineVec<T, N> {
     }
 
     /// Append `value`, or hand it back when full.
+    /// # Errors
+    /// Hands the value back when the vector is full.
     pub fn push(&mut self, value: T) -> Result<(), T> {
         if self.len == N {
             return Err(value);
@@ -72,6 +76,8 @@ impl<T: Copy + Default, const N: usize> InlineVec<T, N> {
 
     /// Append a whole slice, or nothing at all when it would not
     /// fit (no partial appends to reason about).
+    /// # Errors
+    /// Fails when the items do not fit the inline capacity.
     pub fn extend_from_slice(&mut self, items: &[T]) -> Result<(), CapacityError> {
         if items.len() > N - self.len {
             return Err(CapacityError);
@@ -82,6 +88,9 @@ impl<T: Copy + Default, const N: usize> InlineVec<T, N> {
         Ok(())
     }
 
+    /// A vector holding copies of the items.
+    /// # Errors
+    /// Fails when the items do not fit the inline capacity.
     pub fn from_slice(items: &[T]) -> Result<Self, CapacityError> {
         let mut v = Self::new();
         v.extend_from_slice(items)?;

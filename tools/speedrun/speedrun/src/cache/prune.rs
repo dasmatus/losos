@@ -9,25 +9,26 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::error::Result;
 use crate::repo::Repo;
 
-pub fn prune(repo: &Repo, max_age_days: u64) -> Result<()> {
-    let cutoff_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0)
-        .saturating_sub(u128::from(max_age_days) * 86_400_000);
-    let cut = Cutoff {
-        repo,
-        ms: cutoff_ms,
-    };
-    let mut remaining: HashSet<String> = HashSet::new();
-    let checks = cut.checks(&mut remaining) + cut.legacy(&mut remaining)?;
-    let artifacts = cut.artifact_refs();
-    let orphans = cut.orphans(&remaining);
-    let cargo = cut.cargo();
-    out!(
-        "pruned {checks} check entr(ies), {cargo} cargo target dir(s), {artifacts} artifact ref(s), {orphans} orphaned output(s)"
-    );
-    Ok(())
+impl Repo {
+    pub fn cache_prune(&self, max_age_days: u64) -> Result<()> {
+        let cutoff_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis())
+            .saturating_sub(u128::from(max_age_days) * 86_400_000);
+        let cut = Cutoff {
+            repo: self,
+            ms: cutoff_ms,
+        };
+        let mut remaining: HashSet<String> = HashSet::new();
+        let checks = cut.checks(&mut remaining) + cut.legacy(&mut remaining)?;
+        let artifacts = cut.artifact_refs();
+        let orphans = cut.orphans(&remaining);
+        let cargo = cut.cargo();
+        out!(
+            "pruned {checks} check entr(ies), {cargo} cargo target dir(s), {artifacts} artifact ref(s), {orphans} orphaned output(s)"
+        );
+        Ok(())
+    }
 }
 
 struct Cutoff<'r> {

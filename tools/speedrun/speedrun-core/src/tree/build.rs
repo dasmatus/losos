@@ -1,83 +1,120 @@
 //! Nested tree objects from a flat file map.
 
-use super::*;
+use super::FileMap;
 use crate::error::{Error, Result};
-use crate::object::{Object, TreeEntry, MODE_DIR};
+use crate::object::{Mode, Object, TreeEntry};
 use crate::store::Store;
 use crate::ObjectId;
 use alloc::{string::ToString, vec::Vec};
 
-pub(crate) fn valid_path(path: &str) -> Result<()> {
-    if path.is_empty() || path.starts_with('/') || path.ends_with('/') {
-        return Err(Error::InvalidPath(path.to_string()));
-    }
-    for part in path.split('/') {
-        if part.is_empty() || part == "." || part == ".." {
-            return Err(Error::InvalidPath(path.to_string()));
+pub(crate) trait TreePath {
+    fn valid_path(&self) -> Result<()>;
+}
+
+impl TreePath for str {
+    fn valid_path(&self) -> Result<()> {
+        if self.is_empty() || self.starts_with('/') || self.ends_with('/') {
+            return Err(Error::InvalidPath(self.to_string()));
         }
+        for part in self.split('/') {
+            if part.is_empty() || part == "." || part == ".." {
+                return Err(Error::InvalidPath(self.to_string()));
+            }
+        }
+        Ok(())
     }
-    Ok(())
 }
 
-/// Build nested tree objects from a flat snapshot and return the root.
-pub fn build_tree<S: Store>(store: &mut S, files: &FileMap) -> Result<ObjectId> {
-    let (root, objects) = tree_objects(files)?;
-    for (_, obj) in &objects {
-        store.put(obj)?;
+pub trait BuildTree: Store + Sized {
+    /// Build nested tree objects from a flat snapshot and return the root.
+    /// # Errors
+    /// Fails when the store cannot read or write an object.
+    fn build_tree(&mut self, files: &FileMap) -> Result<ObjectId> {
+        let (root, objects) = files.tree_objects()?;
+        for (_, obj) in &objects {
+            self.put(obj)?;
+        }
+        Ok(root)
     }
-    Ok(root)
 }
 
-/// Compute every tree object for a flat snapshot without touching a
-/// store, returning the root id and the objects (post-order). The
-/// CLI's fast path: hashing the trees purely and comparing the root
-/// id against the current head costs no store writes at all when
-/// nothing changed — the common case for `status` — and the objects
-/// are inserted only when a snapshot is actually created.
-///
-/// No path strings are cloned and no global sort runs: FileMap
-/// iterates in byte order, every directory's files form one
-/// contiguous interval in that order (prefix sets are intervals),
-/// so grouping by first component at a byte offset over borrowed
-/// slices suffices; only the entry names of each finished tree are
-/// allocated, and only once.
-pub fn tree_objects(files: &FileMap) -> Result<(ObjectId, Vec<(ObjectId, Object)>)> {
-    for p in files.keys() {
-        valid_path(p)?;
+impl<S: Store> BuildTree for S {}
+
+pub trait FileMapTree {
+    /// Every tree of the map hashed without a store, built from borrowed
+    /// slices of the sorted map: the root id and the objects in post-order.
+    /// # Errors
+    /// Fails on a path the map cannot nest into trees.
+    fn tree_objects(&self) -> Result<(ObjectId, Vec<(ObjectId, Object)>)>;
+
+    /// The root tree id for a snapshot, computed without a store. See
+    /// [`tree_objects`] for why this exists.
+    /// # Errors
+    /// Fails on a path the map cannot nest into trees.
+    fn root_tree_id(&self) -> Result<ObjectId>;
+}
+
+impl FileMapTree for FileMap {
+    fn tree_objects(&self) -> Result<(ObjectId, Vec<(ObjectId, Object)>)> {
+        for p in self.keys() {
+            p.valid_path()?;
+        }
+        let items: Vec<TreeItem<'_>> = self
+            .iter()
+            .map(|(p, (mode, id))| TreeItem {
+                path: p.as_str(),
+                mode: *mode,
+                id: *id,
+            })
+            .collect();
+        let mut objects = Vec::new();
+        let root = items.build_range(0, &mut objects);
+        Ok((root, objects))
     }
-    struct Item<'a> {
-        path: &'a str,
-        mode: u32,
-        id: ObjectId,
+
+    fn root_tree_id(&self) -> Result<ObjectId> {
+        Ok(self.tree_objects()?.0)
     }
-    fn build_range(
-        items: &[Item<'_>],
-        offset: usize,
-        objects: &mut Vec<(ObjectId, Object)>,
-    ) -> ObjectId {
+}
+
+/// One file of a map being built into trees, borrowed from the map.
+pub(crate) struct TreeItem<'a> {
+    path: &'a str,
+    mode: Mode,
+    id: ObjectId,
+}
+
+/// Building the trees of a sorted run of items.
+pub(crate) trait BuildRange {
+    /// The tree of these items below `offset`, its subtrees into `objects`.
+    fn build_range(&self, offset: usize, objects: &mut Vec<(ObjectId, Object)>) -> ObjectId;
+}
+
+impl BuildRange for [TreeItem<'_>] {
+    fn build_range(&self, offset: usize, objects: &mut Vec<(ObjectId, Object)>) -> ObjectId {
         let mut entries: Vec<TreeEntry> = Vec::new();
         let mut i = 0;
-        while i < items.len() {
-            let rest = &items[i].path[offset..];
+        while i < self.len() {
+            let rest = &self[i].path[offset..];
             let head = rest.split('/').next().unwrap_or("");
             if !rest.contains('/') {
                 entries.push(TreeEntry {
                     name: head.to_string(),
-                    mode: items[i].mode,
-                    id: items[i].id,
+                    mode: self[i].mode,
+                    id: self[i].id,
                 });
                 i += 1;
                 continue;
             }
             let prefix = alloc::format!("{head}/");
             let mut j = i + 1;
-            while j < items.len() && items[j].path[offset..].starts_with(&prefix) {
+            while j < self.len() && self[j].path[offset..].starts_with(&prefix) {
                 j += 1;
             }
-            let sub_id = build_range(&items[i..j], offset + head.len() + 1, objects);
+            let sub_id = self[i..j].build_range(offset + head.len() + 1, objects);
             entries.push(TreeEntry {
                 name: head.to_string(),
-                mode: MODE_DIR,
+                mode: Mode::Dir,
                 id: sub_id,
             });
             i = j;
@@ -88,21 +125,4 @@ pub fn tree_objects(files: &FileMap) -> Result<(ObjectId, Vec<(ObjectId, Object)
         objects.push((id, tree));
         id
     }
-    let items: Vec<Item<'_>> = files
-        .iter()
-        .map(|(p, (mode, id))| Item {
-            path: p.as_str(),
-            mode: *mode,
-            id: *id,
-        })
-        .collect();
-    let mut objects = Vec::new();
-    let root = build_range(&items, 0, &mut objects);
-    Ok((root, objects))
-}
-
-/// The root tree id for a snapshot, computed without a store. See
-/// [`tree_objects`] for why this exists.
-pub fn root_tree_id(files: &FileMap) -> Result<ObjectId> {
-    Ok(tree_objects(files)?.0)
 }

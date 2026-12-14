@@ -1,15 +1,14 @@
 //! Applying fast-export items to the store: blobs, branch resets
 //! and commits, tracked by fast-export's marks.
 
+use crate::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
 use speedrun_core::gitstream::ExportItem;
 use speedrun_core::object::{Commit, Object};
-use speedrun_core::store::{blob_from_data, Store};
+use speedrun_core::store::Store;
 use speedrun_core::ObjectId;
 
-use super::changes::tree_ops;
-use super::names::short_ref;
 use crate::error::Result;
 use crate::repo::{FsStore, Repo};
 
@@ -49,7 +48,7 @@ impl<'r> Importer<'r> {
     pub(crate) fn apply(&mut self, store: &mut FsStore, item: ExportItem) -> Result<()> {
         match item {
             ExportItem::Blob { mark, data } => {
-                let id = blob_from_data(store, &data)?;
+                let id = store.blob_from_data(&data)?;
                 self.blob_marks.insert(mark, id);
             }
             ExportItem::Reset { reference, from } => self.reset(&reference, from),
@@ -63,7 +62,7 @@ impl<'r> Importer<'r> {
     }
 
     fn reset(&mut self, reference: &str, from: Option<u64>) {
-        let Some(branch) = short_ref(reference) else {
+        let Some(branch) = reference.short_ref() else {
             return;
         };
         if let Some(id) = from.and_then(|m| self.commit_marks.get(&m)) {
@@ -100,7 +99,7 @@ impl<'r> Importer<'r> {
         else {
             return Ok(());
         };
-        let Some(branch) = short_ref(&reference) else {
+        let Some(branch) = reference.short_ref() else {
             return Ok(());
         };
         self.commits += 1;
@@ -114,11 +113,11 @@ impl<'r> Importer<'r> {
                 .copied()
                 .unwrap_or(self.empty_tree)
         };
-        let ops = tree_ops(store, &self.blob_marks, &changes)?;
-        let tree = speedrun_core::tree::apply_changes(store, Some(base_tree), &ops)?;
+        let ops = store.tree_ops(&self.blob_marks, &changes)?;
+        let tree = store.apply_changes(Some(base_tree), &ops)?;
         let (ident, time) = match author {
             Some(i) => (i.name_email, i.time),
-            None => (self.repo.author(), crate::repo::now_secs()),
+            None => (self.repo.author(), crate::repo::UnixSecs::now().0),
         };
         let commit = Commit {
             tree,

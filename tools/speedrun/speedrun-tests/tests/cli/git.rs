@@ -55,7 +55,7 @@ fn git_history_survives_import_and_export() {
             prop_assert_eq!(read(&clone.join("dir/f.txt")), format!("{edit}\n"));
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -107,7 +107,7 @@ fn gitlinks_keep_their_submodule_sha() {
             "{listing}"
         );
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -143,6 +143,6 @@ fn tracked_but_ignored_files_survive_import_and_edits() {
         let out = ok(&work, &["status"]);
         prop_assert!(out.contains(&format!("modified {tracked}")), "{out}");
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

@@ -1,7 +1,7 @@
 //! Push and pull between a worktree and a bare remote.
 
 use crate::common::*;
-use crate::snapshots::{put_file, SHAPES};
+use crate::snapshots::{put_file, Shapes};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -49,7 +49,7 @@ fn a_one_line_edit_syncs_as_a_handful_of_objects() {
             prop_assert_eq!(fs::read(a.join("big.bin")).unwrap(), tail);
         },
     )
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }
 
@@ -87,7 +87,7 @@ fn a_fast_forward_pull_leaves_the_pushed_worktree() {
     // swapping between file and directory; the pulling side, which
     // never edits, must end with the same files and nothing to record.
     let step = gens::tuple((
-        gens::usize_range(0..=SHAPES.len() - 1),
+        gens::usize_range(0..=Shapes::all().len() - 1),
         gens::u8_range(0..=3),
     ));
     property(gens::vec(step, 1..=6), |_cx, steps| {
@@ -102,7 +102,7 @@ fn a_fast_forward_pull_leaves_the_pushed_worktree() {
         let b = dir.0.join("b");
         ok(&a, &["clone", s(&bare), s(&b)]);
         for (i, (shape, what)) in steps.iter().enumerate() {
-            let rel = SHAPES[*shape];
+            let rel = Shapes::all()[*shape];
             let path = a.join(rel);
             match what {
                 0 if path.is_dir() => fs::remove_dir_all(&path).unwrap(),
@@ -126,6 +126,6 @@ fn a_fast_forward_pull_leaves_the_pushed_worktree() {
             );
         }
     })
-    .total_generation_timeout_ms(Some(BUDGET_MS))
+    .total_generation_timeout_ms(Some(Budget::millis()))
     .check();
 }

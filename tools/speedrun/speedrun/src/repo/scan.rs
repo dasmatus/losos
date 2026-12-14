@@ -1,6 +1,9 @@
 //! Scanning the worktree against the stat cache.
 
-use super::*;
+use super::{
+    FsStore, KeysUnder, Pending, Processed, RacyWindow, StatCache, StatEntry, WalkCtx, WalkEntry,
+    Walked, WorkTree,
+};
 use crate::error::{Fail, Result};
 use speedrun_core::tree::FileMap;
 use std::collections::BTreeMap;
@@ -25,17 +28,11 @@ impl Tracked<'_> {
 
     /// Does the head track anything under directory `rel`?
     fn dir(self, rel: &str) -> bool {
-        fn under<V>(m: &BTreeMap<String, V>, prefix: &str) -> bool {
-            use std::ops::Bound;
-            m.range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
-                .next()
-                .is_some_and(|(k, _)| k.starts_with(prefix))
-        }
         let prefix = format!("{rel}/");
         match self {
             Tracked::Nothing => false,
-            Tracked::Head(m) => under(m, &prefix),
-            Tracked::Cache(m) => under(m, &prefix),
+            Tracked::Head(m) => m.has_key_under(&prefix),
+            Tracked::Cache(m) => m.has_key_under(&prefix),
         }
     }
 }
@@ -46,27 +43,32 @@ pub(crate) enum Probe {
     Miss(Pending),
 }
 
-pub(crate) fn probe(entry: WalkEntry, cached: Option<&StatEntry>, written_ns: i128) -> Probe {
-    // The walk's lstat gives both the link check and the stat parts;
-    // a file it could not stat is read and hashed.
-    let Some((size, mtime_ns, mode, is_link)) = entry.stat else {
-        return Probe::Miss(Pending { entry, pre: None });
-    };
-    // A stat-cache hit is trusted without a store probe: the snapshot
-    // path verifies blob presence before committing (see
-    // ensure_snapshot), and probing every file on every status was a
-    // stat per file on top of the walk's own.
-    match cached.filter(|c| {
-        c.size == size
-            && c.mtime_ns == mtime_ns
-            && c.mode == mode
-            && c.mtime_ns.saturating_add(RACY_NS) < written_ns
-    }) {
-        Some(c) => Probe::Hit(entry.rel, c.clone()),
-        None => Probe::Miss(Pending {
-            entry,
-            pre: Some((size, mtime_ns, mode, is_link)),
-        }),
+impl WalkEntry {
+    pub(crate) fn probe(self, cached: Option<&StatEntry>, written_ns: i128) -> Probe {
+        // The walk's lstat gives both the link check and the stat parts;
+        // a file it could not stat is read and hashed.
+        let Some((size, mtime_ns, mode, is_link)) = self.stat else {
+            return Probe::Miss(Pending {
+                entry: self,
+                pre: None,
+            });
+        };
+        // A stat-cache hit is trusted without a store probe: the snapshot
+        // path verifies blob presence before committing (see
+        // ensure_snapshot), and probing every file on every status was a
+        // stat per file on top of the walk's own.
+        match cached.filter(|c| {
+            c.size == size
+                && c.mtime_ns == mtime_ns
+                && c.mode == mode
+                && c.mtime_ns.saturating_add(RacyWindow::Nanos.nanos()) < written_ns
+        }) {
+            Some(c) => Probe::Hit(self.rel, c.clone()),
+            None => Probe::Miss(Pending {
+                entry: self,
+                pre: Some((size, mtime_ns, mode, is_link)),
+            }),
+        }
     }
 }
 
@@ -79,105 +81,109 @@ pub struct Scan {
     pub unchanged: bool,
 }
 
-pub(crate) fn scan_worktree(
-    store: &mut FsStore,
-    jobs: usize,
-    ctx: &WalkCtx,
-    walked: Walked,
-    tracked: Tracked,
-    cache: &StatCache,
-) -> Result<Scan> {
-    // Held-back paths the head tracks come back in (and a tracked
-    // directory is walked, its own ignored paths held again).
-    let Walked {
-        files: mut walk,
-        gitlinks: mut gitlink_dirs,
-        mut held,
-    } = walked;
-    while let Some(h) = held.pop() {
-        if h.dir {
-            if tracked.dir(&h.rel) {
-                let more = walk_tree(&h.abs, &h.rel, ctx, 1)?;
-                walk.extend(more.files);
-                gitlink_dirs.extend(more.gitlinks);
-                held.extend(more.held);
+impl FsStore {
+    pub(crate) fn scan_worktree(
+        &mut self,
+        jobs: usize,
+        ctx: &WalkCtx,
+        walked: Walked,
+        tracked: Tracked,
+        cache: &StatCache,
+    ) -> Result<Scan> {
+        // Held-back paths the head tracks come back in (and a tracked
+        // directory is walked, its own ignored paths held again).
+        let Walked {
+            files: mut walk,
+            gitlinks: mut gitlink_dirs,
+            mut held,
+        } = walked;
+        while let Some(h) = held.pop() {
+            if h.dir {
+                if tracked.dir(&h.rel) {
+                    let more = h.abs.walk_tree(&h.rel, ctx, 1)?;
+                    walk.extend(more.files);
+                    gitlink_dirs.extend(more.gitlinks);
+                    held.extend(more.held);
+                }
+            } else if tracked.file(&h.rel) {
+                walk.push(WalkEntry {
+                    rel: h.rel,
+                    abs: h.abs,
+                    stat: h.stat,
+                });
             }
-        } else if tracked.file(&h.rel) {
-            walk.push(WalkEntry {
-                rel: h.rel,
-                abs: h.abs,
-                stat: h.stat,
-            });
         }
-    }
-    walk.sort_unstable_by(|a, b| a.rel.cmp(&b.rel));
+        walk.sort_unstable_by(|a, b| a.rel.cmp(&b.rel));
 
-    let mut pending: Vec<Pending> = Vec::new();
-    let mut hits: Vec<(String, StatEntry)> = Vec::with_capacity(walk.len());
-    // Both sides are sorted by path: one pass pairs them up, with no
-    // lookup per file.
-    let mut cached = cache.entries.iter().peekable();
-    for e in walk {
-        while cached
-            .next_if(|(k, _)| k.as_str() < e.rel.as_str())
-            .is_some()
-        {}
-        let entry = cached.next_if(|(k, _)| **k == e.rel).map(|(_, c)| c);
-        match probe(e, entry, cache.written_ns) {
-            Probe::Hit(rel, c) => hits.push((rel, c)),
-            Probe::Miss(m) => pending.push(m),
-        }
-    }
-    // Sorted input: the maps are bulk-built, not inserted one by one.
-    let mut files: FileMap = hits
-        .iter()
-        .map(|(rel, c)| (rel.clone(), (c.mode, c.blob)))
-        .collect();
-    let mut stats: BTreeMap<String, StatEntry> = hits.into_iter().collect();
-    let pending_was_empty = pending.is_empty();
-    // Hash pending files in parallel waves (bounded memory: a wave's
-    // chunk bytes are dropped once written), one writer thread here.
-    // Worker count is the caller's; the hashing is CPU work and
-    // shares nothing between files.
-    let workers = jobs.max(1);
-    for wave in pending.chunks(128) {
-        let results: std::result::Result<Vec<Processed>, String> = std::thread::scope(|s| {
-            let mut handles = Vec::new();
-            let chunk_size = wave.len().div_ceil(workers).max(1);
-            for slice in wave.chunks(chunk_size) {
-                handles.push(s.spawn(move || slice.iter().map(process_entry).collect::<Vec<_>>()));
+        let mut pending: Vec<Pending> = Vec::new();
+        let mut hits: Vec<(String, StatEntry)> = Vec::with_capacity(walk.len());
+        // Both sides are sorted by path: one pass pairs them up, with no
+        // lookup per file.
+        let mut cached = cache.entries.iter().peekable();
+        for e in walk {
+            while cached
+                .next_if(|(k, _)| k.as_str() < e.rel.as_str())
+                .is_some()
+            {}
+            let entry = cached.next_if(|(k, _)| **k == e.rel).map(|(_, c)| c);
+            match e.probe(entry, cache.written_ns) {
+                Probe::Hit(rel, c) => hits.push((rel, c)),
+                Probe::Miss(m) => pending.push(m),
             }
-            let mut all = Vec::new();
-            for h in handles {
-                match h.join() {
-                    Ok(v) => {
-                        for item in v {
-                            match item {
-                                Ok(p) => all.push(p),
-                                Err(e) => return Err(e),
+        }
+        // Sorted input: the maps are bulk-built, not inserted one by one.
+        let mut files: FileMap = hits
+            .iter()
+            .map(|(rel, c)| (rel.clone(), (c.mode, c.blob)))
+            .collect();
+        let mut stats: BTreeMap<String, StatEntry> = hits.into_iter().collect();
+        let pending_was_empty = pending.is_empty();
+        // Hash pending files in parallel waves (bounded memory: a wave's
+        // chunk bytes are dropped once written), one writer thread here.
+        // Worker count is the caller's; the hashing is CPU work and
+        // shares nothing between files.
+        let workers = jobs.max(1);
+        for wave in pending.chunks(128) {
+            let results: std::result::Result<Vec<Processed>, String> = std::thread::scope(|s| {
+                let mut handles = Vec::new();
+                let chunk_size = wave.len().div_ceil(workers).max(1);
+                for slice in wave.chunks(chunk_size) {
+                    handles.push(
+                        s.spawn(move || slice.iter().map(Pending::process).collect::<Vec<_>>()),
+                    );
+                }
+                let mut all = Vec::new();
+                for h in handles {
+                    match h.join() {
+                        Ok(v) => {
+                            for item in v {
+                                match item {
+                                    Ok(p) => all.push(p),
+                                    Err(e) => return Err(e),
+                                }
                             }
                         }
+                        Err(_) => return Err("worker thread panicked".to_string()),
                     }
-                    Err(_) => return Err("worker thread panicked".to_string()),
                 }
+                Ok(all)
+            });
+            let groups = results.map_err(|e| Fail::new("speedrun::scan", e))?;
+            for p in groups {
+                for (oid, obj) in &p.objects {
+                    self.put_known(*oid, obj)?;
+                }
+                files.insert(p.rel.clone(), (p.mode, p.blob));
+                stats.insert(p.rel, p.stat);
             }
-            Ok(all)
-        });
-        let groups = results.map_err(|e| Fail::new("speedrun::scan", e))?;
-        for p in groups {
-            for (oid, obj) in &p.objects {
-                store.put_known(*oid, obj)?;
-            }
-            files.insert(p.rel.clone(), (p.mode, p.blob));
-            stats.insert(p.rel, p.stat);
         }
-    }
 
-    let unchanged = pending_was_empty && stats.len() == cache.entries.len();
-    Ok(Scan {
-        files,
-        stats,
-        gitlink_dirs,
-        unchanged,
-    })
+        let unchanged = pending_was_empty && stats.len() == cache.entries.len();
+        Ok(Scan {
+            files,
+            stats,
+            gitlink_dirs,
+            unchanged,
+        })
+    }
 }

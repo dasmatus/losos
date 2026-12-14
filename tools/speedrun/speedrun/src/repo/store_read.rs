@@ -1,13 +1,13 @@
 //! Reading objects back, copying them between stores, listing them.
 
-use super::*;
+use super::{Chunking, FsStore, Hex, HexBuf};
 use crate::error::Result;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::object::Object;
 use speedrun_core::store::Store;
 use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt;
 
 // Objects as stored bytes: reading them and copying them between stores.
 impl FsStore {
@@ -24,9 +24,7 @@ impl FsStore {
 
     /// Stored size without reading the object.
     pub fn object_len(&self, id: &ObjectId) -> u64 {
-        fs::metadata(self.path_for(id))
-            .map(|m| m.len())
-            .unwrap_or(0)
+        fs::metadata(self.path_for(id)).map_or(0, |m| m.len())
     }
 
     /// Copy one object file verbatim to `dst` (sync transfers): no
@@ -53,40 +51,43 @@ impl FsStore {
             // Nothing crosses: the destination had it.
             return Ok(0);
         }
-        use std::os::unix::ffi::OsStrExt;
-        let hex = hex_buf(id);
+        let hex = id.hex_buf();
         let parent = dst.fanout_dir(id, &hex);
         let path = parent.join(std::ffi::OsStr::from_bytes(&hex[2..]));
         let tmp = dst.write_tmp(&parent, &[&bytes])?;
-        dst.publish(&path, *id, tmp)?;
+        dst.publish(&path, *id, &tmp)?;
         Ok(len)
     }
 }
 
-/// The ids stored in one fanout dir of `objects_dir`.
-pub(crate) fn scan_bucket(objects_dir: &Path, bucket: u8, out: &mut HashSet<ObjectId>) {
-    use std::os::unix::ffi::OsStrExt;
-    let dir_b = [
-        HEX_DIGITS[(bucket >> 4) as usize],
-        HEX_DIGITS[(bucket & 0xf) as usize],
-    ];
-    let Ok(rd) = fs::read_dir(objects_dir.join(std::ffi::OsStr::from_bytes(&dir_b))) else {
-        return;
-    };
-    for f in rd.flatten() {
-        let name = f.file_name();
-        let name_b = name.as_os_str().as_bytes();
-        // Object names are 62 hex digits; tmp files start with a dot.
-        if name_b.len() != 62 || !f.file_type().is_ok_and(|t| t.is_file()) {
-            continue;
-        }
-        if let Ok(id) = ObjectId::from_hex_parts(&dir_b, name_b) {
-            out.insert(id);
+pub(crate) trait ObjectBucket {
+    /// The ids stored in one fanout dir of `objects_dir`.
+    fn scan_bucket(&self, bucket: u8, out: &mut HashSet<ObjectId>);
+}
+
+impl ObjectBucket for std::path::Path {
+    fn scan_bucket(&self, bucket: u8, out: &mut HashSet<ObjectId>) {
+        use std::os::unix::ffi::OsStrExt;
+        let dir_b = [
+            (bucket >> 4).hex_digit() as u8,
+            (bucket & 0xf).hex_digit() as u8,
+        ];
+        let Ok(rd) = fs::read_dir(self.join(std::ffi::OsStr::from_bytes(&dir_b))) else {
+            return;
+        };
+        for f in rd.flatten() {
+            let name = f.file_name();
+            let name_b = name.as_os_str().as_bytes();
+            // Object names are 62 hex digits; tmp files start with a dot.
+            if name_b.len() != 62 || !f.file_type().is_ok_and(|t| t.is_file()) {
+                continue;
+            }
+            if let Ok(id) = ObjectId::from_hex_parts(&dir_b, name_b) {
+                out.insert(id);
+            }
         }
     }
 }
-
-pub(crate) const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 impl Store for FsStore {
     fn get(&mut self, id: &ObjectId) -> speedrun_core::Result<Option<Object>> {
@@ -139,14 +140,10 @@ impl Store for FsStore {
         FsStore::put_known(self, id, object)
     }
 
-    /// Borrowed-parts fast path for the blob-building hot path.
-    /// The trait default hashes, probes `has`, then clones the
-    /// chunk into an `Object` and probes again in `put_known`;
-    /// here the tag+payload go straight to the tmp file under the
-    /// one present-set probe (the clone alone was a 4 KiB copy and
-    /// an allocation per chunk on the import path).
+    /// Stores a chunk from borrowed bytes under one present-set probe, without
+    /// the copy into an `Object` the trait default makes.
     fn put_chunk(&mut self, bytes: &[u8]) -> speedrun_core::Result<ObjectId> {
-        let id = speedrun_core::chunk::chunk_id(bytes);
+        let id = bytes.chunk_id();
         if self.is_present(&id) {
             return Ok(id);
         }

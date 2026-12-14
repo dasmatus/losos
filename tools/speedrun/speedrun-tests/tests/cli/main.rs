@@ -3,6 +3,7 @@
 //! checks, the artifact cache and git interop. Every case spawns real
 //! processes, so the run counts are small.
 
+#![forbid(unsafe_code)]
 mod checks;
 mod common;
 mod git;

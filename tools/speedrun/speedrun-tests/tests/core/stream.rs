@@ -1,14 +1,15 @@
 //! The fast-export parser, whole and streaming.
 
 use crate::stream_cases::*;
+use speedrun_core::prelude::*;
 
-use speedrun_core::gitstream::{parse, ExportItem, GitChange, StreamParser};
+use speedrun_core::gitstream::{ExportItem, GitChange, StreamParser};
 use tear_pbt::prelude::*;
 
 #[tear_pbt::test]
 fn fast_export_streams_parse_to_what_was_written() {
     property(stream_case(), |_cx, case| {
-        let items = parse(&render(&case)).unwrap();
+        let items = (render(&case)).parse_git_stream().unwrap();
         prop_assert_eq!(items.len(), case.blobs.len() + 2);
         for (n, blob) in case.blobs.iter().enumerate() {
             match &items[n] {
@@ -29,7 +30,7 @@ fn fast_export_streams_parse_to_what_was_written() {
                     .iter()
                     .enumerate()
                     .map(|(n, p)| GitChange::Modify {
-                        mode: 0o100644,
+                        mode: Mode::File,
                         blob_mark: (n % case.blobs.len() + 1) as u64,
                         path: p.clone(),
                     })
@@ -41,7 +42,7 @@ fn fast_export_streams_parse_to_what_was_written() {
                     });
                 }
                 want.push(GitChange::Inline {
-                    mode: 0o100644,
+                    mode: Mode::File,
                     path: "in.txt".into(),
                     data: case.inline.clone(),
                 });
@@ -73,7 +74,7 @@ fn the_streaming_parser_agrees_with_the_whole_slice_parse() {
         (stream_case(), gens::usize_range(1..=64), gens::bool()),
         |cx, (case, piece, on_lines)| {
             let stream = render(&case);
-            let expect = parse(&stream).unwrap();
+            let expect = stream.parse_git_stream().unwrap();
             let pieces: Vec<&[u8]> = if on_lines {
                 // Every push ends exactly where the parser wants the
                 // next line.

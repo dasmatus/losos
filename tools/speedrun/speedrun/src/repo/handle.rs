@@ -1,6 +1,6 @@
 //! The repository handle: where its parts live on disk.
 
-use super::*;
+use super::FsStore;
 use crate::error::{Fail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ impl Repo {
             let cand = d.join(".speedrun");
             // One stat per level: is_dir()/is_file() would each stat.
             let meta = fs::metadata(&cand).ok();
-            if meta.as_ref().is_some_and(|m| m.is_dir()) {
+            if meta.as_ref().is_some_and(std::fs::Metadata::is_dir) {
                 return Ok(Repo {
                     root: d.to_path_buf(),
                     main_root: d.to_path_buf(),
@@ -38,7 +38,7 @@ impl Repo {
                     is_main: true,
                 });
             }
-            if meta.as_ref().is_some_and(|m| m.is_file()) {
+            if meta.as_ref().is_some_and(std::fs::Metadata::is_file) {
                 let text = fs::read_to_string(&cand)?;
                 let (mut common, mut ws) = (None, None);
                 for line in text.lines() {

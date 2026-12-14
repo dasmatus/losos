@@ -1,4 +1,4 @@
-//! InlineVec against Vec.
+//! `InlineVec` against Vec.
 
 use speedrun_core::smallvec::{CapacityError, InlineVec};
 use tear_pbt::prelude::*;
@@ -26,14 +26,14 @@ pub(crate) fn vec_op() -> Gen<VecOp> {
 #[tear_pbt::test(runs = 300)]
 fn inline_vec_behaves_like_a_bounded_vec() {
     property(gens::vec(vec_op(), 0..=20), |_cx, ops| {
-        const CAP: usize = 4;
-        let mut v: InlineVec<u8, CAP> = InlineVec::new();
+        let cap = 4;
+        let mut v: InlineVec<u8, 4> = InlineVec::new();
         let mut want: Vec<u8> = Vec::new();
         for op in ops {
             match op {
                 VecOp::Push(x) => {
                     let r = v.push(x);
-                    if want.len() < CAP {
+                    if want.len() < cap {
                         prop_assert_eq!(r, Ok(()));
                         want.push(x);
                     } else {
@@ -44,7 +44,7 @@ fn inline_vec_behaves_like_a_bounded_vec() {
                 VecOp::Pop => prop_assert_eq!(v.pop(), want.pop()),
                 VecOp::Extend(xs) => {
                     let r = v.extend_from_slice(&xs);
-                    if want.len() + xs.len() <= CAP {
+                    if want.len() + xs.len() <= cap {
                         prop_assert_eq!(r, Ok(()));
                         want.extend_from_slice(&xs);
                     } else {
@@ -80,7 +80,7 @@ fn inline_vec_behaves_like_a_bounded_vec() {
         front.extend(back);
         prop_assert_eq!(front, want.clone());
         prop_assert_eq!(
-            InlineVec::<u8, CAP>::from_slice(&want).map(|v| v.as_slice().to_vec()),
+            InlineVec::<u8, 4>::from_slice(&want).map(|v| v.as_slice().to_vec()),
             Ok(want.clone())
         );
     })
