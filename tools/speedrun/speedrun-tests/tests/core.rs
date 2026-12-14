@@ -859,12 +859,18 @@ fn ignore_patterns_match_names_anywhere_and_anchors_at_the_root() {
     property((word(), word(), word()), |_cx, (dir, name, rest)| {
         let deep = format!("{dir}/{name}/{rest}");
         prop_assert!(matches_ignore(&name, &deep));
-        prop_assert!(!matches_ignore(&name, &format!("{dir}/{name}x")));
+        // Not a match on a longer name, unless the directory is the name.
+        prop_assert_eq!(
+            matches_ignore(&name, &format!("{dir}/{name}x")),
+            dir == name
+        );
         prop_assert!(matches_ignore(&format!("/{name}"), &name));
-        prop_assert!(!matches_ignore(
-            &format!("/{name}"),
-            &format!("{dir}/{name}")
-        ));
+        // An anchored name misses a nested one, unless the directory
+        // is the name itself (then the path sits under it).
+        prop_assert_eq!(
+            matches_ignore(&format!("/{name}"), &format!("{dir}/{name}")),
+            dir == name
+        );
         prop_assert!(matches_ignore(
             &format!("{name}/"),
             &format!("{name}/{rest}")
