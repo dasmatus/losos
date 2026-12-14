@@ -46,9 +46,11 @@ on:
 # GITHUB_TOKEN — on purpose: a push made with GITHUB_TOKEN starts no workflow
 # runs, while one made with a deploy key does, and tags moved with the key
 # would fire the release-media job once per tag. The deploy-key push of main
-# does start ci.yml once more, on the rewritten tip (its concurrency group
-# cancels the run on the old tip), and this workflow once more, which then
-# finds nothing to do. Rewritten commits cannot carry their old signatures;
+# does start ci.yml once more, on the rewritten tip, and this workflow once
+# more, which then finds nothing to do. ci.yml's concurrency group does not
+# cancel a push run, so the new run would wait behind the old tip's run, an
+# hour or more for a commit no branch has any more: the last step here
+# cancels the push runs of every commit the rewrite replaced. Rewritten commits cannot carry their old signatures;
 # the merges GitHub signed show as unverified afterwards.
 #
 # The key was set up once, as an admin, with:
@@ -78,6 +80,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Cancelling the ci runs of the replaced commits.
+      actions: write
     env:
       DRY_RUN: ${{ inputs.dry_run == true }}
     steps:
@@ -176,3 +180,31 @@ jobs:
               -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
               push "https://github.com/${GITHUB_REPOSITORY}.git" "${tags[@]}"
           fi
+
+      # Each moved branch's old tip is a commit no branch holds now; a ci run
+      # still building it only holds up the run of the new tip in ci.yml's
+      # concurrency group. Pull request runs need nothing here: their group
+      # cancels the old run on the new push by itself.
+      - name: cancel the ci runs of the replaced commits
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -s moved-refs ]; then
+            exit 0
+          fi
+          while read -r old new ref; do
+            case "$ref" in
+              refs/heads/*) branch=${ref#refs/heads/} ;;
+              *) continue ;;
+            esac
+            for status in queued in_progress waiting pending requested; do
+              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&head_sha=${old}&status=${status}&per_page=100" \
+                --jq ".workflow_runs[] | select(.head_branch == \"${branch}\") | .id"
+            done | sort -u | while read -r id; do
+              echo "cancelling ci run ${id} of ${branch} at ${old} (now ${new})"
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null ||
+                echo "::warning::could not cancel ci run ${id}"
+            done
+          done <moved-refs
