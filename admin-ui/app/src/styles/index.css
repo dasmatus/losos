@@ -524,6 +524,19 @@
   }
 }
 
+/* A foldable held like a book (two viewport segments side by side,
+ * components/ui/sidebar.tsx): the side panel fills the left segment and
+ * the page starts on the right one, so nothing lands in the hinge. The
+ * icon rail stays a rail when the person collapsed the panel. */
+@media (horizontal-viewport-segments: 2) {
+  [data-shell-body] nav[data-slot="sidebar"]:not([data-collapsible="icon"]) {
+    width: env(viewport-segment-width 0 0, 15rem);
+  }
+  [data-shell-body] > main {
+    margin-inline-start: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+  }
+}
+
 /* The phone's bottom bar (components/ui/bottom-nav.tsx) is fixed to the
  * viewport and drawn only below md. While it is on the page its height,
  * the home indicator's safe area included, is --bottom-nav: the shell pads
