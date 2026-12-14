@@ -10,7 +10,8 @@ const root = `${import.meta.dirname}/..`;
 const out = `${root}/dist-native`;
 const dev = Bun.argv.includes("--dev");
 
-await Bun.$`rm -rf ${out}`;
+// A relative name: Bun's rm refuses the mixed separators of a Windows path.
+await Bun.$`rm -rf dist-native`.cwd(root);
 const result = await Bun.build({
   entrypoints: [`${root}/native.html`],
   outdir: out,
