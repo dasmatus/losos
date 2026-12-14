@@ -7,9 +7,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "losos appliance control plane: the lososd daemon (D-Bus + admin HTTP API) and the losos-ctl facade CLI + auto-installer"
 license = "AGPL-3.0-or-later"
 
-# The whole dependency set is declared up front, even for modules that land in
-# later phases, so Cargo.lock — and therefore the `cargoHash` in
-# nix/packages.nix — settles once instead of churning every phase.
 [build-dependencies]
 # build.rs parses the tree's sections.json and schema.json with serde_json,
 # the same reader the run time uses, at the same version it already links
@@ -84,9 +81,7 @@ losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
-# Whether the box has a primary or tertiary connection (an official edge
-# straight, or the main cluster): the store's agent add-ons, the Forum and
-# the blogs all close on the same rule, read from lososd's edge path files.
+# The connection gate add-ons, the Forum and the blogs all close on.
 losos-gate = { path = "plugins/gate" }
 # Settings › Logs without JavaScript, drawn by the log reader
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic

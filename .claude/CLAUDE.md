@@ -782,12 +782,11 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     required, goes above the template as the first two lines.
 26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
     (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
-    and on any file in `nix/line-limit.json` that grows; clippy's
-    `too_many_lines` is denied in every crate's `[lints]`, and the functions
-    that were already long carry `#[expect(clippy::too_many_lines)]`. Split
-    by purpose, one job per file with a name that says it, then run
-    `bun nix/check-lines.ts --update` and drop the `expect`s that went
-    unfulfilled. Never add to either list.
+    and on any file in `nix/line-limit.json` that grows; clippy's `all`,
+    `pedantic`, `perf` and `too_many_lines` are denied, never silenced by an
+    `allow` or `expect` attribute. Split by purpose, one job per file with a
+    name that says it, then run `bun nix/check-lines.ts --update`. Never
+    add to the baseline.
 
 ## Rationalizations to reject
 
@@ -1353,7 +1352,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
 - **The `result` symlink is a `nix build` artifact** (pointing into
   `/nix/store`), gitignored, never committed.
 - [ ] `devenv test` passed, not only `nix build`?
-- [ ] No new file over 200 lines, no baselined file grew, no new `too_many_lines` expect?
+- [ ] No new file over 200 lines, no baselined file grew, no `allow` or `expect` on a clippy lint?
 - [ ] New persistent path listed in `impermanence.nix`?
 - [ ] New option declared under `options.losos`, default in `defaults.nix`?
 - [ ] New binary lososd calls added to the unit `path`?

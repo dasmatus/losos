@@ -89,11 +89,10 @@ new file does one job and its name says which, not at line 200. Then run
 `bun nix/check-lines.ts --update`, which lowers the recorded lengths and
 drops the files that now fit; it never raises one or adds one.
 
-Every crate denies clippy's `too_many_lines` in its `[lints.clippy]` table
-(100 lines, clippy's default, counting neither blank lines nor comments).
-The functions that were already longer carry
-`#[expect(clippy::too_many_lines)]`; once one is split the expectation goes
-unfulfilled, clippy warns, `-D warnings` fails, and the attribute comes off.
+Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
+clippy's default, counting neither blank lines nor comments) are denied.
+No `allow` or `expect` attribute silences them: a function over 100 lines
+is split by purpose and every warning is fixed in the code.
 
 ## Rust
 
