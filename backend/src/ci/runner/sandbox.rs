@@ -19,6 +19,8 @@ pub struct Dirs {
     pub temp: PathBuf,
     pub actions: PathBuf,
     pub home: PathBuf,
+    /// The run's artifacts so far, for `actions/download-artifact`.
+    pub artifacts: PathBuf,
 }
 
 impl Dirs {
@@ -29,8 +31,9 @@ impl Dirs {
             temp: root.join("temp"),
             actions: root.join("actions"),
             home: root.join("home"),
+            artifacts: root.join("artifacts"),
         };
-        for p in [&d.workspace, &d.temp, &d.actions, &d.home] {
+        for p in [&d.workspace, &d.temp, &d.actions, &d.home, &d.artifacts] {
             std::fs::create_dir_all(p)?;
         }
         Ok(d)

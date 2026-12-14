@@ -28,6 +28,9 @@
 //! only after [`ORIGIN_GRACE`], so while another box is waiting for work
 //! the job goes there and the box that pushed stays free for its owner.
 
+mod artifacts;
+pub use artifacts::ArtifactLimit;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -272,6 +275,7 @@ impl Ci {
                 let _ = tokio::fs::remove_file(e.path()).await;
             }
         }
+        let _ = tokio::fs::remove_dir_all(dir.join("artifacts")).await;
         Ok(Ci {
             dir: dir.to_path_buf(),
             jobs: Mutex::new(HashMap::new()),
@@ -605,6 +609,7 @@ impl Ci {
         for (id, forget) in gone {
             let _ = std::fs::remove_file(self.archive_path(&id));
             if forget {
+                let _ = std::fs::remove_dir_all(self.artifacts_dir(&id));
                 jobs.remove(&id);
             }
         }

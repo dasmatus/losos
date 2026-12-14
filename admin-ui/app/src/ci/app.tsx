@@ -54,6 +54,7 @@ import {
 } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
+import { Artifacts } from "@/ci/artifacts";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
@@ -637,6 +638,8 @@ function RunPage({ id }: { id: number }) {
           )}
         </section>
       </Card>
+
+      <Artifacts run={run.id} artifacts={run.artifacts} jobs={run.jobs} />
     </div>
   );
 }

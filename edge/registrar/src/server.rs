@@ -97,6 +97,7 @@ use crate::window::{self, valid_hhmm, valid_tz, ComputeWindow};
 use crate::zone::{self, ZoneNames};
 
 mod ci;
+mod ci_artifacts;
 mod llm;
 mod manage;
 mod names;
@@ -964,7 +965,8 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         .merge(llm::chat_router(state.clone()))
         // Mesh CI: a claim waits for work and a submit carries an archive
         // (`ci`), so both run outside the guard with caps of their own.
-        .merge(ci::router(state.clone()));
+        .merge(ci::router(state.clone()))
+        .merge(ci_artifacts::router(state.clone()));
 
     Ok(App { state, router })
 }

@@ -4,7 +4,11 @@
 //! starts and stops with Mesh CI's pm plugin ([`pm`]), and reports the log
 //! and the result as it goes.
 
+<<<<<<< HEAD
 pub mod beneath;
+=======
+pub mod artifacts;
+>>>>>>> feat(ci): keep artifacts on the run's box and build flake outputs
 pub mod commands;
 pub mod job;
 pub mod pm;
@@ -115,10 +119,29 @@ fn report(socket: &Path, kind: &str, id: &str, r: &Report) -> anyhow::Result<boo
     Ok(v["stop"].as_bool().unwrap_or(false))
 }
 
+/// Hand the daemon an artifact of the job, which it keeps with the run.
+fn keep(socket: &Path, kind: &str, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
+    use base64::Engine as _;
+    let data = base64::engine::general_purpose::STANDARD.encode(data);
+    let body = json!({ "kind": kind, "id": id, "name": name, "data": data });
+    let (code, raw) = post(socket, "/runner/artifact", &body, Duration::from_secs(300))?;
+    if !(200..300).contains(&code) {
+        let v: Value = serde_json::from_slice(&raw).unwrap_or_default();
+        let why = v["error"].as_str().map_or_else(
+            || String::from_utf8_lossy(&raw).into_owned(),
+            str::to_string,
+        );
+        anyhow::bail!("{why}");
+    }
+    Ok(())
+}
+
 /// Unpack a gzipped tar into `dir`, refusing paths that leave it.
 pub fn unpack(archive: &[u8], dir: &Path, strip_first: bool) -> anyhow::Result<()> {
-    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
+    // MultiGz: the run's artifacts ride as a second gzip member.
+    let mut tar = tar::Archive::new(flate2::read::MultiGzDecoder::new(archive));
     tar.set_preserve_permissions(true);
+    tar.set_ignore_zeros(true);
     for entry in tar.entries()? {
         let mut entry = entry?;
         let path = entry.path()?.into_owned();
@@ -234,6 +257,11 @@ fn run_one(cfg: &Config, work: Work) {
     let outcome = (|| -> anyhow::Result<job::Outcome> {
         let dirs = Dirs::new(&root)?;
         unpack(&work.archive, &dirs.workspace, false).context("unpacking the commit")?;
+        let bundled = dirs.workspace.join(crate::ci::artifacts::Bundle::dir());
+        if bundled.is_dir() {
+            std::fs::remove_dir_all(&dirs.artifacts)?;
+            std::fs::rename(&bundled, &dirs.artifacts)?;
+        }
         let mut sandbox: Box<dyn Sandbox> = if cfg.sandbox == "host" {
             Box::new(Host::new(&dirs))
         } else {
@@ -261,6 +289,7 @@ fn run_one(cfg: &Config, work: Work) {
         let deadline = Instant::now() + work.timeout;
         let stop_now = || stop.load(Ordering::Relaxed) || Instant::now() >= deadline;
         let mut log = |l: &str| say(l);
+        let keep = |name: &str, data: &[u8]| keep(&cfg.socket, &work.kind, &work.id, name, data);
         let mut j = job::Job {
             payload: &work.payload,
             dirs: &dirs,
@@ -268,6 +297,7 @@ fn run_one(cfg: &Config, work: Work) {
             sandbox: sandbox.as_mut(),
             fetch: &fetch_action,
             pm: cfg.pm.as_ref(),
+            keep: &keep,
             stop: &stop_now,
             log: &mut log,
         };

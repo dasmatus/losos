@@ -141,6 +141,7 @@
     "GET /api/ci/runs/{id}": "signed-in",
     "POST /api/ci/runs/{id}/cancel": "signed-in",
     "POST /api/ci/runs/{id}/rerun": "signed-in",
+    "GET /api/ci/runs/{id}/artifacts/{name}": "signed-in",
     "GET /api/ci/jobs/{id}/log": "signed-in",
     "GET /api/ci/workflows": "signed-in",
     "POST /api/ci/dispatch": "signed-in",

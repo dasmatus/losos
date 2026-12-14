@@ -97,6 +97,14 @@ export default defineMessages({
   "ci.state.error": { en: "Error", sk: "Chyba", de: "Fehler" },
 
   // ── a job ──
+  "ci.artifacts.title": { en: "Artifacts", sk: "Artefakty", de: "Artefakte" },
+  "ci.artifacts.from": { en: "{job} · {size}", sk: "{job} · {size}", de: "{job} · {size}" },
+  "ci.artifacts.download": { en: "Download", sk: "Stiahnuť", de: "Herunterladen" },
+  "ci.artifacts.failed": {
+    en: "{name} could not be downloaded.",
+    sk: "{name} sa nepodarilo stiahnuť.",
+    de: "{name} konnte nicht heruntergeladen werden.",
+  },
   "ci.job.onBox": { en: "This box", sk: "Tento box", de: "Diese Box" },
   "ci.job.onMesh": { en: "Mesh", sk: "Sieť", de: "Mesh" },
   "ci.job.ranOn": { en: "Ran on {runner}", sk: "Bežalo na {runner}", de: "Lief auf {runner}" },

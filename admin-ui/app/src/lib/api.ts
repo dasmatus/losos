@@ -5266,9 +5266,29 @@ export interface CiJob {
   finished: number | null;
 }
 
+/** A file a job of the run kept with `actions/upload-artifact`, held on
+ *  this box whichever box built it. */
+export interface CiArtifact {
+  job: number;
+  name: string;
+  size: number;
+}
+
 export interface CiRunDetail extends CiRun {
   jobs: CiJob[];
+  artifacts: CiArtifact[];
   canChange: boolean;
+}
+
+/** GET /api/ci/runs/{id}/artifacts/{name} — the artifact as a gzipped tar. */
+export async function downloadCiArtifact(run: number, name: string): Promise<Blob> {
+  const headers: Record<string, string> = {};
+  const bearer = getToken();
+  if (bearer !== null) headers["Authorization"] = `Bearer ${bearer}`;
+  const path = `/api/ci/runs/${run}/artifacts/${encodeURIComponent(name)}`;
+  const res = await fetch(apiPath(path), { headers, cache: "no-store", credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res.blob();
 }
 
 export interface CiLog {

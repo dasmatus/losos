@@ -79,6 +79,12 @@ pub trait Mesh: Send + Sync {
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>>;
     /// Returns whether the job's box asked for it to stop.
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
+    /// Hand the edge an artifact of a job this box runs.
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()>;
+    /// The artifacts a finished job this box sent left on the edge.
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>>;
+    /// One of them, which leaves the edge.
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>>;
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.
@@ -326,6 +332,27 @@ impl Mesh for Edge {
         let raw = self.ok("/ci/update", body, 30)?;
         let v: Value = serde_json::from_slice(&raw)?;
         Ok(v["cancel"].as_bool().unwrap_or(false))
+    }
+
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
+        use base64::Engine as _;
+        let data = base64::engine::general_purpose::STANDARD.encode(data);
+        let body = json!({ "id": id, "name": name, "data": data });
+        self.ok("/ci/artifact/put", body, 300).map(drop)
+    }
+
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>> {
+        let raw = self.ok("/ci/artifact/take", json!({ "id": id }), 30)?;
+        let v: Value = serde_json::from_slice(&raw)?;
+        Ok(serde_json::from_value(v["names"].clone())?)
+    }
+
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
+        use base64::Engine as _;
+        let raw = self.ok("/ci/artifact/take", json!({ "id": id, "name": name }), 300)?;
+        let v: Value = serde_json::from_slice(&raw)?;
+        let data = v["data"].as_str().context("the edge gave no artifact")?;
+        Ok(base64::engine::general_purpose::STANDARD.decode(data)?)
     }
 }
 

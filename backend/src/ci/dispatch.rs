@@ -10,6 +10,8 @@
 //! copies their logs and plans what their outputs unblock. Nothing is
 //! written on the commit: checks are LosOS Repos' own (`speedrun check`).
 
+mod keep;
+
 use super::db::{self, Job, NewRun, Run, Store};
 use super::net::{Claimed, EdgeSpec, Forge, Mesh, Report};
 use super::workflow::{self, Event, RunInfo, Workflow};
@@ -788,6 +790,7 @@ impl Ci {
                 return;
             }
         };
+        let archive = self.job_archive(run, job, archive);
         let spec = EdgeSpec {
             name: format!("{} / {name}", run.workflow_name)
                 .chars()
@@ -863,6 +866,9 @@ impl Ci {
             s @ ("queued" | "running" | "success" | "failure" | "error" | "cancelled") => s,
             _ => return Ok(()),
         };
+        if db::finished(state) && !db::finished(&job.state) {
+            self.collect_artifacts(job);
+        }
         if state != job.state || v.runner.as_deref().is_some_and(|r| r != job.runner) {
             self.store.set_job_state(
                 job.id,
@@ -888,6 +894,7 @@ impl Ci {
                     .run(job.run_id)?
                     .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))?;
                 let archive = std::fs::read(self.archive_path(&run)).unwrap_or_default();
+                let archive = self.job_archive(&run, job.id, archive);
                 self.append_log(job.id, &format!("Taken by this box ({}).\n", self.box_id));
                 let timeout = job
                     .payload
@@ -1130,6 +1137,7 @@ impl Ci {
     pub fn sweep(&self) -> anyhow::Result<()> {
         for job in self.store.forget_before(db::now() - KEEP_RUNS_SECS)? {
             let _ = std::fs::remove_file(self.log_path(job));
+            self.artifacts().forget(job);
         }
         Ok(())
     }
@@ -1166,6 +1174,8 @@ mod tests {
     struct FakeMesh {
         up: bool,
         jobs: Mutex<Vec<EdgeRow>>,
+        /// Edge job id, artifact name, bytes.
+        artifacts: Mutex<Vec<(String, String, Vec<u8>)>>,
     }
 
     impl Mesh for Arc<FakeMesh> {
@@ -1207,6 +1217,24 @@ mod tests {
         }
         fn update(&self, _id: &str, _report: &Report) -> anyhow::Result<bool> {
             Ok(false)
+        }
+        fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
+            let row = (id.to_string(), name.to_string(), data.to_vec());
+            self.artifacts.lock().unwrap().push(row);
+            Ok(())
+        }
+        fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>> {
+            let all = self.artifacts.lock().unwrap();
+            Ok(all
+                .iter()
+                .filter(|a| a.0 == id)
+                .map(|a| a.1.clone())
+                .collect())
+        }
+        fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
+            let mut all = self.artifacts.lock().unwrap();
+            let at = all.iter().position(|a| a.0 == id && a.1 == name);
+            Ok(at.map(|i| all.remove(i).2).unwrap_or_default())
         }
     }
 

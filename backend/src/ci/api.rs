@@ -3,12 +3,15 @@
 //! * The events socket: LosOS Repos's `POST /events` (`crate::forge::events`).
 //!   Its directory is open to the `losos-ci-events` group, which LosOS Repos
 //!   is in.
-//! * The runner socket: `POST /runner/claim` and `POST /runner/report`, for
+//! * The runner socket: `POST /runner/claim`, `/runner/report` and
+//!   `/runner/artifact` ([`artifacts`]), for
 //!   `losos-ci runner` as `shared`. Its directory is open to `shared`.
 //! * The page socket: the admin pages' `/ci/*`, which lososd's `ci` plugin
 //!   relays from `/api/ci/*` after LosOS Login (or the spare key) let the
 //!   caller in. Root only. The plugin names the person in
 //!   `X-Losos-Person` and says `X-Losos-Admin: 1` for an administrator.
+
+mod artifacts;
 
 use super::dispatch::{Ci, Lend};
 use super::net::Report;
@@ -312,6 +315,7 @@ async fn run(ci: Shared, req: HttpRequest, path: web::Path<i64>) -> HttpResponse
         let jobs = ci.store.jobs(id)?;
         let mut v = serde_json::to_value(&run)?;
         v["jobs"] = serde_json::to_value(&jobs)?;
+        v["artifacts"] = serde_json::to_value(ci.run_artifacts(id)?)?;
         v["canChange"] = json!(write);
         Ok(Some(v))
     })
@@ -509,6 +513,10 @@ fn page_routes(cfg: &mut web::ServiceConfig) {
         .route("/ci/runs/{id}", web::get().to(run))
         .route("/ci/runs/{id}/cancel", web::post().to(cancel))
         .route("/ci/runs/{id}/rerun", web::post().to(rerun))
+        .route(
+            "/ci/runs/{id}/artifacts/{name}",
+            web::get().to(artifacts::download),
+        )
         .route("/ci/jobs/{id}/log", web::get().to(log))
         .route("/ci/workflows", web::get().to(workflows))
         .route("/ci/dispatch", web::post().to(dispatch))
@@ -576,9 +584,11 @@ pub fn serve(ci: Arc<Ci>, sockets: Sockets) -> anyhow::Result<()> {
             0o666,
             |c| {
                 c.route("/runner/claim", web::post().to(claim))
-                    .route("/runner/report", web::post().to(report));
+                    .route("/runner/report", web::post().to(report))
+                    .route("/runner/artifact", web::post().to(artifacts::keep));
             },
-            2 * 1024 * 1024,
+            // An artifact: 24 MiB in base64.
+            34 * 1024 * 1024,
         )?);
         servers.push(listen(&sockets.page, 0o600, page_routes, 64 * 1024)?);
         for result in futures_util::future::join_all(servers).await {
