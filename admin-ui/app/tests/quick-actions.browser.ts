@@ -220,16 +220,24 @@ await check('Alt+F10 reaches the bar, the arrows walk it, Escape goes back and h
   await type(page, 'keyboard only');
   await pickLast(page, 4);
   await quick(page).waitFor();
-  await page.keyboard.press('Alt+F10');
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-action'));
-  assert.equal(await focused(), 'bold');
+  // Ask AI leads the bar wherever this browser can run the model; the
+  // formatting follows it.
+  const intoBar = async (): Promise<void> => {
+    await page.keyboard.press('Alt+F10');
+    if ((await action(page, 'quick-ask-ai').count()) > 0) {
+      assert.equal(await focused(), 'quick-ask-ai');
+      await page.keyboard.press('ArrowRight');
+    }
+    assert.equal(await focused(), 'bold');
+  };
+  await intoBar();
   await page.keyboard.press('ArrowRight');
   assert.equal(await focused(), 'italic');
   await page.keyboard.press('Enter');
   assert.equal(await text(page), 'keyboard *only*');
   // The press handed the keyboard back to the text; into the bar again.
-  await page.keyboard.press('Alt+F10');
-  assert.equal(await focused(), 'bold');
+  await intoBar();
   await page.keyboard.press('Escape');
   await quick(page).waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'DIV', 'the editor has the focus again');
