@@ -70,8 +70,7 @@ impl Walk {
         sealed: Vec<u8>,
     ) -> Result<(), Error> {
         hive.open(&id, &sealed)?;
-        hive.store.put(id, sealed);
-        Ok(())
+        hive.store.put(id, sealed)
     }
 
     fn expand(&mut self, object: &Object, depth: usize) {

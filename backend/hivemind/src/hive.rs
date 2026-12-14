@@ -26,13 +26,13 @@ impl<S: Store, C: Seal> Hive<S, C> {
     /// Seal and keep `object`, returning its id.
     ///
     /// # Errors
-    /// [`Error::Unsealed`] when the cipher refuses.
+    /// [`Error::Unsealed`] when the cipher refuses, [`Error::Storage`].
     pub fn put(&mut self, object: &Object) -> Result<ObjectId, Error> {
         let plain = object.encode();
         let id = self.key.id_of(&plain);
         if !self.store.has(&id) {
             let sealed = self.cipher.seal(&self.key.sealing_key(&id), &plain)?;
-            self.store.put(id, sealed);
+            self.store.put(id, sealed)?;
         }
         Ok(id)
     }

@@ -33,7 +33,7 @@ impl Case {
 
     fn share(from: &TestHive, to: &mut TestHive) {
         for (id, sealed) in &from.store.objects {
-            to.store.put(*id, sealed.clone());
+            to.store.put(*id, sealed.clone()).expect("put");
         }
     }
 

@@ -4,13 +4,16 @@
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
+use crate::error::Error;
 use crate::id::ObjectId;
 
 /// Sealed bytes by id. A store never sees plaintext.
 pub trait Store {
     fn has(&self, id: &ObjectId) -> bool;
     fn get(&self, id: &ObjectId) -> Option<Vec<u8>>;
-    fn put(&mut self, id: ObjectId, sealed: Vec<u8>);
+    /// # Errors
+    /// [`Error::Storage`] when the bytes could not be kept.
+    fn put(&mut self, id: ObjectId, sealed: Vec<u8>) -> Result<(), Error>;
 }
 
 /// A store in memory that also counts what went in, which the tests use
@@ -30,10 +33,11 @@ impl Store for MemStore {
         self.objects.get(id).cloned()
     }
 
-    fn put(&mut self, id: ObjectId, sealed: Vec<u8>) {
+    fn put(&mut self, id: ObjectId, sealed: Vec<u8>) -> Result<(), Error> {
         if !self.objects.contains_key(&id) {
             self.bytes_in += sealed.len() as u64;
             self.objects.insert(id, sealed);
         }
+        Ok(())
     }
 }

@@ -14,6 +14,8 @@ pub enum Error {
     WrongId,
     /// Bytes that are not an object of this format.
     Malformed,
+    /// The store could not keep an object.
+    Storage,
 }
 
 impl fmt::Display for Error {
@@ -23,6 +25,7 @@ impl fmt::Display for Error {
             Self::Unsealed => "the object does not open with this key",
             Self::WrongId => "the object does not match its id",
             Self::Malformed => "the object is not in hivemind's format",
+            Self::Storage => "the object could not be kept",
         })
     }
 }
