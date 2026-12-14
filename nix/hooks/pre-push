@@ -321,9 +321,10 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
     const typecheck = async (p: string): Promise<number> => {
       const dir = path.join(hookRoot(), p);
       if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
+      // --cwd, not process.chdir: the checks after this one (the VM
+      // tests' flake.nix read among them) resolve paths from the root.
       if (!existsSync(path.join(dir, "node_modules"))) {
-        process.chdir(dir);
-        if ((await hookBun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
+        if ((await hookBun(["--cwd", dir, "install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
       }
       return hookBun(["--cwd", dir, "run", "typecheck"]);
     };
