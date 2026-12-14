@@ -9,7 +9,7 @@ mdx:
 
 Firemný edge má pre ľudí, ktorí ho spravujú, webovú stránku na `/manage/`.
 Ukazuje zariadenia, ktoré edge smeruje, a na každom zariadení, ktorého
-vlastník to dovolí, mení nastavenia LosOS Cloud a LosOS Git a inštaluje či
+vlastník to dovolí, mení nastavenia LosOS Cloud a LosOS Repos a inštaluje či
 odstraňuje aplikácie. Oficiálne edge LosOS túto stránku nemajú a zariadenie
 odmietne, aby ho niektorý z nich spravoval.
 
@@ -19,7 +19,7 @@ ho edge smie spravovať.
 
 ## Zapnutie
 
-Na edge nastavte `losos.edge.manage.enable`. Počítač s
+Na edge nastavte `losos.edgeGateway.manage.enable`. Počítač s
 [edge bránou](edge-federation.md) ho má zapnuté.
 
 Edge si pri prvom spustení vytvorí kľúč na správu: 64 znakov, `0` až `9` a
@@ -37,10 +37,10 @@ zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
 Stránka si vypýta kľúč na správu a overí ho na edge, až potom pokračuje.
 Kľúč drží len v danej karte prehliadača, takže zatvorením karty sa
-odhlásite. **Odhlásiť sa** hore urobí to isté hneď.
+odhlásite. **Odhlásiť sa** v bočnom paneli urobí to isté hneď.
 
 Ak edge odpovie, že kľúč nepozná, kľúč je preklepnutý alebo zmenený. Ak
-odpovie, že nespravuje zariadenia, je `losos.edge.manage.enable` vypnuté.
+odpovie, že nespravuje zariadenia, je `losos.edgeGateway.manage.enable` vypnuté.
 
 ## Zoznam zariadení
 
@@ -50,7 +50,7 @@ odpovie, že nespravuje zariadenia, je `losos.edge.manage.enable` vypnuté.
 časom, kedy sa edge naposledy ozvalo. Zoznam sa obnovuje každých 10 sekúnd.
 
 - **Spravované tu** znamená, že vlastník zariadenia zapol na stránke Mesh
-  zariadenia **Nechať firemný okrajový server spravovať toto zariadenie**.
+  zariadenia **Nechať firemný edge gateway spravovať toto zariadenie**.
   **Spravovať** zariadenie otvorí.
 - **Nezapnuté** znamená, že vlastník to nezapol. Edge zariadenie smeruje,
   ale meniť ho nemôže. Ak to firma potrebuje, opýtajte sa vlastníka.
@@ -58,6 +58,42 @@ odpovie, že nespravuje zariadenia, je `losos.edge.manage.enable` vypnuté.
 Zariadenie pri každom heartbeate povie, či to vlastník dovoľuje, takže zmena
 na zariadení sa tu ukáže do jedného heartbeatu. Zariadenie, ktoré heartbeaty
 prestane posielať, zo zoznamu zmizne.
+
+## Nastavenia edge
+
+Na počítači s [edge bránou](edge-federation.md) skupina **Nastavenia edge**
+nesie vlastné voľby edge. Kým brána nie je prevzatá, najprv ju prevezmite
+podpísaným súborom s nastaveniami vlastníkom.
+
+Každé pole môže ostať prázdne; prázdne ponechá hodnotu zverejneného obrazu.
+Polia, ktoré už sú v aktuálnom podpísanom súbore, sú vyplnené a každé pole
+ukazuje predvolenú hodnotu obrazu.
+
+- **Odstrániť tiché zariadenie po (sekundách)** je, ako dlho smie zariadenie
+  mlčať, kým jeho trasy zmiznú.
+- **Znovu kontrolovať trasy každých (sekúnd)** je, ako často edge znovu
+  skontroluje svoje trasy.
+- **Trh** platí tam, kde zverejnený obraz prevádzkuje trh: poplatok trhu v
+  základných bodoch, limit poplatkov v mincích, vrátiť kupujúcemu peniaze po
+  určitom čase, mena, adresa návratu po checkoute a platiť predajcom priamo.
+  Platiť predajcom priamo môže ponechať predvolbu obrazu alebo zapnúť či
+  vypnúť.
+
+**Vytvoriť koncept** vráti úplný `settings.json`. Pasaport a poplatky
+ostanú nezmenené; nahradia sa len nastavenia edge. Uložte ho a na vlastnom
+počítači ho podpíšte aktuálnym vlastníckym kľúčom OpenPGP ako oddelený
+podpis (napríklad `gpg --detach-sign --armor settings.json`, čím vznikne
+`settings.json.asc`); potom zvoľte vyššie **Zmeniť nastavenia**, pridajte
+`settings.json` a `settings.json.asc` a uložte. Podpísaním nastavení
+neprevzatého edge sa podpisujúcemu stane vlastníkom; ďalšie zmeny potrebujú
+podpis od toho istého vlastníka.
+
+Na bežiacom edge sa nič nemení. Zmena je nový súbor s nastaveniami podpísaný
+vlastníkom a reštart, nie úprava na mieste: edge súbor zapíše, reštartuje
+sa a zmeria ho do PCR 15. Samotný zverejnený obraz sa nemení; neprevzaté
+polia ponechajú hodnoty obrazu. Hodnoty v obraze Nix, ako
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` a
+`losos.edgeGateway.market.feeBps`, sú predvolené, ktoré táto stránka môže prekryť.
 
 ## Štatistiky
 
@@ -70,21 +106,21 @@ smeruje, s počtom požiadaviek, chýb, odoslaných bajtov a 95. percentilom
 času odpovede.
 
 Registrátor číta počítadlá Prometheus z Traefiku každých 15 sekúnd na porte
-na loopbacku (`losos.edge.traefikMetricsPort`, 8091), na ktorý sa zvonka
+na loopbacku (`losos.edgeGateway.traefikMetricsPort`, 8091), na ktorý sa zvonka
 stroja nedostane nikto, a posledných 60 minút drží v pamäti. Reštart
 registrátora začne hodinu odznova; riadky trás počítajú od štartu Traefiku,
 ako stránka uvádza pod nimi, a čas odpovede berú z poslednej hodiny.
 
 ## Stránka zariadenia
 
-![Stránka zariadenia: nastavenia LosOS Cloud a LosOS Git, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
+![Stránka zariadenia: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
 
 Stránka zariadenia má tri časti, tie isté ako panel Aplikácie na samotnom
 zariadení:
 
-- **Nastavenia LosOS Cloud a LosOS Git.** Predvolený jazyk, oblasť
+- **Nastavenia LosOS Cloud a LosOS Repos.** Predvolený jazyk, oblasť
   telefónnych čísel, ako dlho sa držia zmazané súbory a staré verzie,
-  predvolená kvóta, verejné odkazy s heslom a platnosťou, a v LosOS Git
+  predvolená kvóta, verejné odkazy s heslom a platnosťou, a v LosOS Repos
   prihlásenie, súkromie a nastavenia pushu. Je tu aj federácia LosOS
   cloud s inými zariadeniami. Nastavenie, ktoré zariadenie pevne určilo
   vo vlastnej konfigurácii, sa neukáže.
@@ -108,7 +144,7 @@ k ničomu inému.
 
 Edge preto nemôže:
 
-- otvoriť ničie súbory, v LosOS Cloud, LosOS Git ani nikde inde;
+- otvoriť ničie súbory, v LosOS Cloud, LosOS Repos ani nikde inde;
 - pridávať, meniť ani odstraňovať ľudí, ani obnovovať heslá;
 - meniť úložisko, zálohy, sieť, zdieľanie ani aktualizácie;
 - zapnúť prepínač, ani ho držať zapnutý, keď ho vlastník vypne.

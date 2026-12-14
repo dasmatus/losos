@@ -13,7 +13,7 @@ verwaltet. Es zeigt dieselben Bereiche wie die Admin-Seiten, mit denselben
 Worten und Farben, und braucht kein SSH, weil die Box keines hat.
 
 Es meldet sich mit LosOS Login an, der eigenen Anmeldung der Box, so wie die
-Admin-Seiten, LosOS Cloud und LosOS Git. Du gibst es im Browser frei. Danach
+Admin-Seiten, LosOS Cloud und LosOS Repos. Du gibst es im Browser frei. Danach
 handelt das Terminal als du: deine Rolle und die Teile der Box, die dir
 gegeben wurden. Es gibt kein eigenes Terminal-Passwort und kein Zugangstoken
 zum Abschreiben aus dem Bereich Zugangstokens.
@@ -116,15 +116,15 @@ die alte Anmeldung. Es gibt einen Weg hinein.
 ## Im eigenen Netz der Box
 
 Die Aufrufe des Terminals bleiben im eigenen Netz der Box, wie die
-Admin-Seiten. LosOS Login, LosOS Cloud und LosOS Git antworten über das
+Admin-Seiten. LosOS Login, LosOS Cloud und LosOS Repos antworten über das
 Internet. Das Terminal schickt seine Aufrufe nicht auf diesem Weg hinaus,
 weil diese Aufrufe die Anmeldung tragen.
 
-## LosOS Cloud und LosOS Git von diesem Rechner \{#use-losos-cloud-and-losos-git-from-this-computer}
+## LosOS Cloud und LosOS Repos von diesem Rechner \{#use-losos-cloud-and-losos-repos-from-this-computer}
 
 ```sh
 losos cloud setup
-losos git setup
+losos repos setup
 ```
 
 Jedes fragt nach deinem LosOS-Passwort, dem, mit dem du dich bei LosOS Login
@@ -144,7 +144,7 @@ hält es im Schlüsselbund. git holt es dann von `losos`, wann immer es mit der
 Box spricht, sodass Klonen und Schieben kein Passwort brauchen:
 
 ```sh
-git clone https://mattbox.local/git/notshared/notes.git
+git clone https://mattbox.local/repos/notshared/notes.git
 ```
 
 Hat die Box ein eigenes Zertifikat, sagt der Client git, genau den Schlüssel
@@ -153,7 +153,7 @@ dieses Zertifikats anzunehmen, dieselbe Prüfung, die `losos` macht.
 Beide heißen nach dem Rechner, etwa „LosOS on laptop“. `--device` wählt einen
 anderen Namen. Um einem Rechner den Zugang zu nehmen, lösche seinen Eintrag
 unter **Sicherheit** in den Einstellungen von LosOS Cloud oder unter
-**Anwendungen** in LosOS Git. Ein erneutes Einrichten ersetzt das Passwort
+**Anwendungen** in LosOS Repos. Ein erneutes Einrichten ersetzt das Passwort
 oder Token dieses Rechners.
 
 ## In einem Skript

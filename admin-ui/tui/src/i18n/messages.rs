@@ -29,9 +29,9 @@ messages! {
         de: "Box",
     },
     "tui.kind.edge" => {
-        en: "edge",
-        sk: "edge",
-        de: "Edge",
+        en: "edge gateway",
+        sk: "edge gateway",
+        de: "Edge-Gateway",
     },
     "tui.loading" => {
         en: "Asking the box",
@@ -182,14 +182,14 @@ messages! {
     },
     // ── Hosts ───────────────────────────────────────────────────────────────
     "tui.host.none" => {
-        en: "No box or edge yet. Run losos login <url> first.",
-        sk: "Zatiaľ žiadne zariadenie ani edge. Najprv spustite losos login <url>.",
-        de: "Noch keine Box und keine Edge. Führe zuerst losos login <url> aus.",
+        en: "No box or edge gateway yet. Run losos login <url> first.",
+        sk: "Zatiaľ žiadne zariadenie ani edge gateway. Najprv spustite losos login <url>.",
+        de: "Noch keine Box und kein Edge-Gateway. Führe zuerst losos login <url> aus.",
     },
     "tui.host.noEdge" => {
-        en: "No edge yet. Run losos login https://register.<domain> first.",
-        sk: "Zatiaľ žiadny edge. Najprv spustite losos login https://register.<doména>.",
-        de: "Noch keine Edge. Führe zuerst losos login https://register.<Domain> aus.",
+        en: "No edge gateway yet. Run losos login <url> first.",
+        sk: "Zatiaľ žiadny edge gateway. Najprv spustite losos login <url>.",
+        de: "Noch kein Edge-Gateway. Führe zuerst losos login <url> aus.",
     },
     "tui.host.unknown" => {
         en: "You are not logged in to {url}. Run losos login {url}.",
@@ -423,30 +423,15 @@ messages! {
         sk: "To nie je adresa, ktorú losos vie použiť: {detail}",
         de: "Das ist keine Adresse, die losos verwenden kann: {detail}",
     },
-    "tui.app.badPath" => {
-        en: "{path} is not a plain path on the box.",
-        sk: "{path} nie je obyčajná cesta na zariadení.",
-        de: "{path} ist kein einfacher Pfad auf der Box.",
-    },
-    "tui.app.badMethod" => {
-        en: "losos sends only GET, POST, PUT, PATCH and DELETE, not {method}.",
-        sk: "losos posiela iba GET, POST, PUT, PATCH a DELETE, nie {method}.",
-        de: "losos sendet nur GET, POST, PUT, PATCH und DELETE, nicht {method}.",
-    },
     "tui.app.confirmCertificate" => {
         en: "{url} shows a certificate losos has not seen before. Confirm it before signing in.",
         sk: "{url} ukazuje certifikát, ktorý losos ešte nevidel. Potvrďte ho pred prihlásením.",
         de: "{url} zeigt ein Zertifikat, das losos noch nicht gesehen hat. Bestätige es vor der Anmeldung.",
     },
-    "tui.app.noSignIn" => {
-        en: "No sign-in is waiting for {url}. Start it again.",
-        sk: "Na {url} nečaká žiadne prihlásenie. Spustite ho znova.",
-        de: "Für {url} wartet keine Anmeldung. Starte sie erneut.",
-    },
-    "tui.app.loginFailed" => {
-        en: "The sign-in to the box failed: {detail}",
-        sk: "Prihlásenie do zariadenia zlyhalo: {detail}",
-        de: "Die Anmeldung bei der Box ist fehlgeschlagen: {detail}",
+    "tui.app.switchBox" => {
+        en: "Switch box",
+        sk: "Prepnúť zariadenie",
+        de: "Box wechseln",
     },
     "tui.logout.login" => {
         en: "Signed out of {url}. Both tokens were handed back to LosOS Login and forgotten.",
@@ -622,9 +607,9 @@ messages! {
         de: "Jede Option, die diese Box deklariert, mit ihrem aktuellen Wert, auch die, die die anderen Bereiche nicht zeigen. Geändert werden sie in der Weboberfläche.",
     },
     "tui.history.synced" => {
-        en: "Synced with LosOS Git",
-        sk: "Synchronizované s LosOS Git",
-        de: "Mit LosOS Git abgeglichen",
+        en: "Synced with LosOS Repos",
+        sk: "Synchronizované s LosOS Repos",
+        de: "Mit LosOS Repos abgeglichen",
     },
     "tui.backup.noTarget" => {
         en: "No bucket set",
@@ -1002,7 +987,7 @@ messages! {
     "tui.edge.releaserNone" => {
         en: "This edge has no escrow key yet. Make one with losos edge escrow releaser --new.",
         sk: "Tento edge ešte nemá kľúč pre escrow. Vytvorte ho príkazom losos edge escrow releaser --new.",
-        de: "Diese Edge hat noch keinen Escrow-Schlüssel. Legen Sie ihn mit losos edge escrow releaser --new an.",
+        de: "Diese Edge hat noch keinen Escrow-Schlüssel. Lege ihn mit losos edge escrow releaser --new an.",
     },
     "tui.edge.releaserAddress" => {
         en: "The escrow takes release and refund calls from {address}.",
@@ -1050,14 +1035,14 @@ messages! {
         de: "Senden Sie {address} auf jedem EVM-Netz etwas ETH für Gas. Setzen Sie LososEscrow mit dieser Adresse als Releaser auf, oder lassen Sie die Treasury auf jedem bestehenden Escrow setReleaser({address}) aufrufen.",
     },
     "tui.edge.notEdge" => {
-        en: "{url} is a box, not an edge.",
-        sk: "{url} je zariadenie, nie edge.",
-        de: "{url} ist eine Box, keine Edge.",
+        en: "{url} is a box, not an edge gateway.",
+        sk: "{url} je zariadenie, nie edge gateway.",
+        de: "{url} ist eine Box, kein Edge-Gateway.",
     },
     "tui.edge.overviewSummary" => {
-        en: "The edge's health, its tenants and their last heartbeat, and what is switched on.",
-        sk: "Stav edge, jeho nájomníci s posledným signálom a čo je zapnuté.",
-        de: "Zustand der Edge, ihre Mandanten mit letztem Lebenszeichen und was eingeschaltet ist.",
+        en: "The edge gateway's health, its tenants and their last heartbeat, and what is switched on.",
+        sk: "Stav edge gateway, jeho nájomníci s posledným signálom a čo je zapnuté.",
+        de: "Zustand des Edge-Gateways, seine Mandanten mit letztem Lebenszeichen und was eingeschaltet ist.",
     },
     "tui.edge.overviewKeywords" => {
         en: "tenants heartbeat",
@@ -1065,9 +1050,9 @@ messages! {
         de: "mandanten lebenszeichen",
     },
     "tui.edge.thisEdge" => {
-        en: "This edge",
-        sk: "Tento edge",
-        de: "Diese Edge",
+        en: "This edge gateway",
+        sk: "Tento edge gateway",
+        de: "Dieses Edge-Gateway",
     },
     "tui.edge.official" => {
         en: "Holds a LosOS certificate",
@@ -1296,7 +1281,7 @@ messages! {
         de: "LOSOS_CI_GPG_KEY hat eine Passphrase. CI braucht einen Schlüssel ohne, wie ihn losos ci setup erzeugt.",
     },
 
-    // ── This computer: LosOS Cloud and LosOS Git ────────────────────────────
+    // ── This computer: LosOS Cloud and LosOS Repos ────────────────────────────
     "tui.help.cmd.cloud" => {
         en: "Set up this computer for LosOS Cloud",
         sk: "Nastaviť tento počítač pre LosOS Cloud",
@@ -1308,14 +1293,14 @@ messages! {
         de: "LosOS Cloud in die Dateiverwaltung legen, angemeldet mit einem eigenen App-Passwort dieses Computers",
     },
     "tui.help.cmd.git" => {
-        en: "Set up this computer for LosOS Git",
-        sk: "Nastaviť tento počítač pre LosOS Git",
-        de: "Diesen Computer für LosOS Git einrichten",
+        en: "Set up this computer for LosOS Repos",
+        sk: "Nastaviť tento počítač pre LosOS Repos",
+        de: "Diesen Computer für LosOS Repos einrichten",
     },
     "tui.help.cmd.gitSetup" => {
-        en: "Let git clone and push to LosOS Git with a token of this computer's own",
-        sk: "Umožniť git klonovať a posielať do LosOS Git vlastným tokenom tohto počítača",
-        de: "git mit einem eigenen Token dieses Computers aus LosOS Git klonen und dorthin pushen lassen",
+        en: "Let git clone and push to LosOS Repos with a token of this computer's own",
+        sk: "Umožniť git klonovať a posielať do LosOS Repos vlastným tokenom tohto počítača",
+        de: "git mit einem eigenen Token dieses Computers aus LosOS Repos klonen und dorthin pushen lassen",
     },
     "tui.help.opt.device" => {
         en: "What this computer is called in the box's lists (default: its hostname)",
@@ -1328,9 +1313,9 @@ messages! {
         de: "Dieser Computer",
     },
     "tui.computer.summary" => {
-        en: "LosOS Cloud and LosOS Git on the computer you are using now",
-        sk: "LosOS Cloud a LosOS Git na počítači, ktorý práve používate",
-        de: "LosOS Cloud und LosOS Git auf dem Computer, den du gerade benutzt",
+        en: "LosOS Cloud and LosOS Repos on the computer you are using now",
+        sk: "LosOS Cloud a LosOS Repos na počítači, ktorý práve používate",
+        de: "LosOS Cloud und LosOS Repos auf dem Computer, den du gerade benutzt",
     },
     "tui.computer.keywords" => {
         en: "computer laptop device files webdav git clone setup",
@@ -1343,9 +1328,9 @@ messages! {
         de: "LosOS Cloud",
     },
     "tui.computer.git" => {
-        en: "LosOS Git",
-        sk: "LosOS Git",
-        de: "LosOS Git",
+        en: "LosOS Repos",
+        sk: "LosOS Repos",
+        de: "LosOS Repos",
     },
     "tui.computer.cloudDetail" => {
         en: "Puts your files in the file manager's sidebar, signed in with a password of this computer's own",
@@ -1408,9 +1393,9 @@ messages! {
         de: "Das ist nicht das Passwort von LosOS Cloud. Nichts wurde eingerichtet.",
     },
     "tui.computer.gitOff" => {
-        en: "LosOS Git is off on this box, so there is nothing to set up.",
-        sk: "LosOS Git je na tomto zariadení vypnutý, takže nie je čo nastaviť.",
-        de: "LosOS Git ist auf dieser Box aus, es gibt also nichts einzurichten.",
+        en: "LosOS Repos is off on this box, so there is nothing to set up.",
+        sk: "LosOS Repos je na tomto zariadení vypnutý, takže nie je čo nastaviť.",
+        de: "LosOS Repos ist auf dieser Box aus, es gibt also nichts einzurichten.",
     },
     "tui.computer.tooOld" => {
         en: "This box does not make passwords for other computers yet. It will after an update.",
@@ -1428,14 +1413,14 @@ messages! {
         de: "Das Zertifikat der Box konnte für git nicht gelesen werden. Nichts wurde eingerichtet.",
     },
     "tui.computer.noGit" => {
-        en: "git is not installed. The token is in your keychain; run losos git setup again once git is there.",
-        sk: "git nie je nainštalovaný. Token je v kľúčenke; po inštalácii gitu spustite losos git setup znova.",
-        de: "git ist nicht installiert. Das Token liegt im Schlüsselbund; führe losos git setup erneut aus, sobald git da ist.",
+        en: "git is not installed. The token is in your keychain; run losos repos setup again once git is there.",
+        sk: "git nie je nainštalovaný. Token je v kľúčenke; po inštalácii gitu spustite losos repos setup znova.",
+        de: "git ist nicht installiert. Das Token liegt im Schlüsselbund; führe losos repos setup erneut aus, sobald git da ist.",
     },
     "tui.computer.gitFailed" => {
-        en: "{command} failed. The token is in your keychain; run losos git setup again once git works.",
-        sk: "{command} zlyhal. Token je v kľúčenke; keď git funguje, spustite losos git setup znova.",
-        de: "{command} ist fehlgeschlagen. Das Token liegt im Schlüsselbund; führe losos git setup erneut aus, sobald git funktioniert.",
+        en: "{command} failed. The token is in your keychain; run losos repos setup again once git works.",
+        sk: "{command} zlyhal. Token je v kľúčenke; keď git funguje, spustite losos repos setup znova.",
+        de: "{command} ist fehlgeschlagen. Das Token liegt im Schlüsselbund; führe losos repos setup erneut aus, sobald git funktioniert.",
     },
     "tui.computer.cloudLabel" => {
         en: "LosOS Cloud on {host}",
@@ -1443,14 +1428,14 @@ messages! {
         de: "LosOS Cloud auf {host}",
     },
     "tui.computer.gitLabel" => {
-        en: "LosOS Git on {host}",
-        sk: "LosOS Git na {host}",
-        de: "LosOS Git auf {host}",
+        en: "LosOS Repos on {host}",
+        sk: "LosOS Repos na {host}",
+        de: "LosOS Repos auf {host}",
     },
     "tui.computer.notBox" => {
-        en: "{url} is an edge. LosOS Cloud and LosOS Git live on a box.",
-        sk: "{url} je edge. LosOS Cloud a LosOS Git bežia na zariadení.",
-        de: "{url} ist eine Edge. LosOS Cloud und LosOS Git laufen auf einer Box.",
+        en: "{url} is an edge. LosOS Cloud and LosOS Repos live on a box.",
+        sk: "{url} je edge. LosOS Cloud a LosOS Repos bežia na zariadení.",
+        de: "{url} ist eine Edge. LosOS Cloud und LosOS Repos laufen auf einer Box.",
     },
     "tui.computer.cloudDone" => {
         en: "LosOS Cloud is set up on this computer as {device}.",
@@ -1473,9 +1458,9 @@ messages! {
         de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Sicherheit in den Einstellungen von LosOS Cloud.",
     },
     "tui.computer.gitDone" => {
-        en: "LosOS Git is set up on this computer as {device}.",
-        sk: "LosOS Git je na tomto počítači nastavený ako {device}.",
-        de: "LosOS Git ist auf diesem Computer als {device} eingerichtet.",
+        en: "LosOS Repos is set up on this computer as {device}.",
+        sk: "LosOS Repos je na tomto počítači nastavený ako {device}.",
+        de: "LosOS Repos ist auf diesem Computer als {device} eingerichtet.",
     },
     "tui.computer.gitWhere" => {
         en: "Clone with: git clone {location}",
@@ -1483,9 +1468,9 @@ messages! {
         de: "Klonen mit: git clone {location}",
     },
     "tui.computer.gitRevoke" => {
-        en: "To take this computer's access away, delete \"LosOS on {device}\" under Applications in LosOS Git's settings.",
-        sk: "Prístup tohto počítača zrušíte vymazaním „LosOS on {device}“ v časti Aplikácie v nastaveniach LosOS Git.",
-        de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Anwendungen in den Einstellungen von LosOS Git.",
+        en: "To take this computer's access away, delete \"LosOS on {device}\" under Applications in LosOS Repos's settings.",
+        sk: "Prístup tohto počítača zrušíte vymazaním „LosOS on {device}“ v časti Aplikácie v nastaveniach LosOS Repos.",
+        de: "Um diesem Computer den Zugang zu nehmen, lösche „LosOS on {device}“ unter Anwendungen in den Einstellungen von LosOS Repos.",
     },
     "tui.help.cmd.credentials" => {
         en: "The secrets this box keeps, sealed to it",
@@ -1892,6 +1877,91 @@ messages! {
         en: "{tool} already has an MCP server called losos that LosOS did not write, in {path}. It was left as it is.",
         sk: "{tool} už má MCP server s názvom losos, ktorý nezapísal LosOS, v {path}. Zostal bez zmeny.",
         de: "{tool} hat in {path} schon einen MCP-Server namens losos, den nicht LosOS geschrieben hat. Er bleibt unverändert.",
+    },
+    "tui.bfs.help" => {
+        en: "Build the LosOS installer from source, with or without the edge. Needs Nix; no box or sign-in.",
+        sk: "Zostaví inštalátor LosOS zo zdrojového kódu, s edgeom alebo bez neho. Potrebuje Nix, nie zariadenie ani prihlásenie.",
+        de: "Baut den LosOS-Installer aus dem Quellcode, mit oder ohne Edge. Braucht Nix, aber keine Box und keine Anmeldung.",
+    },
+    "tui.bfs.argEdge" => {
+        en: "true: the installer whose boxes can use an edge; false: the edgeless one",
+        sk: "true: inštalátor, ktorého zariadenia môžu používať edge; false: inštalátor bez edgeu",
+        de: "true: der Installer, dessen Boxen eine Edge nutzen können; false: der ohne Edge",
+    },
+    "tui.bfs.argFlake" => {
+        en: "The source to build (default: github:dasmatus/losos, or LOSOS_BFS_FLAKE)",
+        sk: "Zdroj na zostavenie (predvolené: github:dasmatus/losos alebo LOSOS_BFS_FLAKE)",
+        de: "Die Quelle, aus der gebaut wird (Standard: github:dasmatus/losos oder LOSOS_BFS_FLAKE)",
+    },
+    "tui.bfs.argOutLink" => {
+        en: "Leave a link to the built installer at this path",
+        sk: "Ponechá odkaz na zostavený inštalátor na tejto ceste",
+        de: "Legt unter diesem Pfad einen Link auf den gebauten Installer an",
+    },
+    "tui.bfs.argDryRun" => {
+        en: "Print the build command and stop",
+        sk: "Vypíše príkaz na zostavenie a skončí",
+        de: "Gibt den Build-Befehl aus und hört auf",
+    },
+    "tui.bfs.badEdge" => {
+        en: "'{value}' is not a boolean: --edge takes true or false",
+        sk: "'{value}' nie je logická hodnota: --edge berie true alebo false",
+        de: "'{value}' ist kein Wahrheitswert: --edge nimmt true oder false",
+    },
+    "tui.bfs.building" => {
+        en: "Building the {which} LosOS installer from {flake}",
+        sk: "Zostavuje sa inštalátor LosOS {which} z {flake}",
+        de: "Der {which} LosOS-Installer wird aus {flake} gebaut",
+    },
+    "tui.bfs.withEdge" => {
+        en: "edge-capable",
+        sk: "s edgeom",
+        de: "Edge-fähige",
+    },
+    "tui.bfs.edgeless" => {
+        en: "edgeless",
+        sk: "bez edgeu",
+        de: "edgelose",
+    },
+    "tui.bfs.noNix" => {
+        en: "{nix} could not be started ({why}). bfs needs Nix: https://nixos.org/download",
+        sk: "{nix} sa nepodarilo spustiť ({why}). bfs potrebuje Nix: https://nixos.org/download",
+        de: "{nix} konnte nicht gestartet werden ({why}). bfs braucht Nix: https://nixos.org/download",
+    },
+    "tui.bfs.failed" => {
+        en: "nix build failed (exit {code}).",
+        sk: "nix build zlyhal (kód {code}).",
+        de: "nix build ist fehlgeschlagen (Exit-Code {code}).",
+    },
+    "tui.bfs.noPath" => {
+        en: "nix build finished but named no store path.",
+        sk: "nix build skončil, ale neuviedol žiadnu cestu v úložisku.",
+        de: "nix build ist fertig, hat aber keinen Store-Pfad genannt.",
+    },
+    "tui.bfs.done" => {
+        en: "ISO: {path}",
+        sk: "ISO: {path}",
+        de: "ISO: {path}",
+    },
+    "tui.bfs.argOutDir" => {
+        en: "Where the container build puts the ISO (default: this directory)",
+        sk: "Kam zostavenie v kontajneri uloží ISO (predvolené: tento priečinok)",
+        de: "Wohin der Container-Build das ISO legt (Standard: dieses Verzeichnis)",
+    },
+    "tui.bfs.argNoContainer" => {
+        en: "Build with this machine's own nix instead of a container",
+        sk: "Zostaví pomocou vlastného nix tohto počítača namiesto kontajnera",
+        de: "Baut mit dem eigenen nix dieses Rechners statt in einem Container",
+    },
+    "tui.bfs.noEngine" => {
+        en: "Neither podman nor docker was found, and bfs builds in a container by default.",
+        sk: "Nenašiel sa podman ani docker a bfs predvolene zostavuje v kontajneri.",
+        de: "Weder podman noch docker wurde gefunden, und bfs baut standardmäßig in einem Container.",
+    },
+    "tui.bfs.noEngineHelp" => {
+        en: "Install podman (or docker), or build with this machine's own Nix: bfs --no-container",
+        sk: "Nainštalujte podman (alebo docker), alebo zostavte vlastným Nixom tohto počítača: bfs --no-container",
+        de: "Installiere podman (oder docker) oder baue mit dem eigenen Nix dieses Rechners: bfs --no-container",
     },
     "tui.options.applied" => {
         en: "Applying {name}: the box is rebuilding (job {job}).",

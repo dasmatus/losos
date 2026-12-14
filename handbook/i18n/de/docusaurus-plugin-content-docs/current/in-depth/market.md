@@ -30,8 +30,8 @@ Ebenen.
 
 |                                  | Standard     | Schalter                                         |
 | -------------------------------- | ------------ | ------------------------------------------------ |
-| Die Edge bietet ihn an           | aus          | `losos.edge.market.enable`                       |
-| Eine Box darf handeln            | aus          | `losos.edge.tenants.<id>.market`                 |
+| Die Edge bietet ihn an           | aus          | `losos.edgeGateway.market.enable`                       |
+| Eine Box darf handeln            | aus          | `losos.edgeGateway.tenants.<id>.market`                 |
 | Ein Verkäufer darf anbieten      | geschlossen  | Stripe meldet das verbundene Konto als bereit, oder auf einer Edge mit Coins hat der Verkäufer eine USDC-Auszahlungsadresse oder einen Coin-Schlüssel hinterlegt |
 
 Eine Box, die nie handelt, ist nicht betroffen. Der Marktplatz ist eine
@@ -180,7 +180,7 @@ Maschinen haben eine eigene Seite, [Virtuelle Maschinen](/in-depth/virtual-machi
 und einen eigenen Bereich in der Admin-Oberfläche.
 
 Preise sind in der kleinsten Einheit (Cent) einer Währung pro Edge angegeben
-(`losos.edge.market.currency`). Eine einzelne Bestellung muss insgesamt
+(`losos.edgeGateway.market.currency`). Eine einzelne Bestellung muss insgesamt
 mindestens 50 kleinste Einheiten betragen, das Minimum von Stripe.
 
 ## Erfüllung {#fulfilment}
@@ -193,7 +193,7 @@ nach Monatsende weiterhin Longhorn-Kapazität.
 - **Speicher.** Die Edge legt im Mesh-Cluster den Namespace
   `market-<buyer id>` an sowie einen `PersistentVolumeClaim` in der gekauften
   Größe, benannt nach der Bestellung (`ord-...`), aus
-  `losos.edge.market.storageClass` (Standard `longhorn`). Das läuft nach
+  `losos.edgeGateway.market.storageClass` (Standard `longhorn`). Das läuft nach
   jedem Reconcile-Durchlauf und direkt nach einem Webhook über eine Zahlung.
   Es ist idempotent, da eine `AlreadyExists`-Antwort als erledigt zählt, und
   wird in jedem Reconcile-Intervall wiederholt, wenn der Apiserver ablehnt.
@@ -216,7 +216,7 @@ nach Monatsende weiterhin Longhorn-Kapazität.
   oder früher, wenn die unten beschriebene Gesundheitsprüfung schneller ist —
   einen
   `rest-server` pro Bestellung neben dem Claim, aus einem Image, das sie
-  mitbringt (`losos.edge.market.backups.enable`, standardmäßig an) und nie
+  mitbringt (`losos.edgeGateway.market.backups.enable`, standardmäßig an) und nie
   zieht. Das einzige Konto des Servers ist das der Edge, mit einem Passwort
   nur für diese Bestellung, also öffnen ihn die Mesh-Boxen nicht, die seine
   Cluster-Adresse erreichen. Die Edge öffnet diesen Pfad nur für einen
@@ -293,7 +293,7 @@ der Box, nicht der Edge.
   `GET /api/market` und
   `POST /api/market/{onboard,listings,listings/close,orders,release}`. Das Relay
   verwendet die URL des Registrars, die Appliance-ID und das Proxy-Token, die
-  `losos.proxy.enable` bereits bereitstellt. Es verlangt https und übergibt
+  `losos.edgeGateway.tunnel.enable` bereits bereitstellt. Es verlangt https und übergibt
   das Token an `curl` über stdin statt auf der Kommandozeile.
 - Wo der Marktplatz aus ist (kein Proxy, die Edge hat ihn deaktiviert oder
   dieser Tenant ist nicht freigeschaltet), antwortet `GET /api/market` mit
@@ -360,7 +360,7 @@ Diese Schritte richten Kartenzahlungen ein. Eine Edge, die nur Coins annimmt,
      /var/secrets/losos-stripe-secret-key.cred
    ```
 
-   Der Pfad des Blobs ist `losos.edge.market.stripeSecretKeySealed`, und nur
+   Der Pfad des Blobs ist `losos.edgeGateway.market.stripeSecretKeySealed`, und nur
    die Gate-Unit entschlüsselt ihn jemals. Der Name muss genau
    `stripe-secret-key` lauten, denn ein Blob lässt sich nur unter dem Namen
    entschlüsseln, mit dem er versiegelt wurde.
@@ -371,14 +371,14 @@ Diese Schritte richten Kartenzahlungen ein. Eine Edge, die nur Coins annimmt,
    Konten, `account.updated`) hört. Stripe signiert jeden mit einem eigenen
    Secret, also versiegle beide `whsec_...`-Secrets, eines pro Zeile,
    unter dem Namen `stripe-webhook-secret` in
-   `losos.edge.market.webhookSecretSealed` (Standard
+   `losos.edgeGateway.market.webhookSecretSealed` (Standard
    `/var/secrets/losos-stripe-webhook-secret.cred`). Die Edge akzeptiert
    jedes der beiden.
-4. Setze `losos.edge.market.enable = true` und
-   `losos.edge.market.returnUrl`, eine absolute http(s)-URL ohne Zugangsdaten
+4. Setze `losos.edgeGateway.market.enable = true` und
+   `losos.edgeGateway.market.returnUrl`, eine absolute http(s)-URL ohne Zugangsdaten
    und ohne `#fragment` (Bestellung und Status werden als Query-Parameter
    angehängt).
-5. Setze `losos.edge.tenants.<id>.market = true` für jede Box, die
+5. Setze `losos.edgeGateway.tenants.<id>.market = true` für jede Box, die
    handeln darf.
 
 :::tip[Im Stripe-Testmodus beginnen]
@@ -465,7 +465,7 @@ dieser Zeit versiegelt, geht nichts verloren.
   Chiffretext. Ein Secret zu rotieren heißt, einen neuen Blob zu versiegeln
   und `losos-stripe-gate` neu zu starten. Ein fehlender Blob überspringt das
   Gate, was den Marktplatz abschaltet (503) und sonst nichts. Das Gate ist
-  eine eigene Unit, also bemerkt der Master-Proxy im Registrar davon nichts.
+  eine eigene Unit, also bemerkt der Edge-Gateway im Registrar davon nichts.
 - **Das Stripe-Konto trägt die UUID der Box, nicht ihren
   Wiederherstellungscode.** Der Wiederherstellungscode ist ein Zugangsnachweis
   und bleibt auf der Box. Die Box sendet einen daraus abgeleiteten

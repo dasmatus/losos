@@ -6,7 +6,7 @@ slug: /manual/chat
 
 # Chat
 
-![Miestnosť repozitára v LosOS Chat s tým, čo tam napísal LosOS Git.](@site/docs/img/chat-room.png)
+![Miestnosť repozitára v LosOS Chat s tým, čo tam napísal LosOS Repos.](@site/docs/img/chat-room.png)
 
 LosOS Chat je komunikátor na zariadení pre každého, kto má účet v LosOS
 Login.
@@ -129,6 +129,30 @@ uloží sa dešifrovaný do priečinka **Chat** vo vašom Cloude a tlačidlo ho
 potom otvorí tam. Keď v LosOS Cloud pošlete súbor do chatu, chat sa spýta,
 do ktorej konverzácie má ísť.
 
+## Formátovanie správy
+
+Pole na písanie rozumie Markdownu, rovnakému písaniu ako Notes. Vidíte to
+hneď počas písania: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`,
+`` `code` ``, ohraničené bloky kódu, zoznamy, zoznamy úloh `- [ ]`, citáty
+`>`, nadpisy, odkazy, tabuľky, matematika `$x^2$` a callouty `> [!tip]`.
+Značky zostávajú v texte; sú stlmené, kým je kurzor vnútri, a zmiznú, keď
+pokračujete ďalej. Žiadny panel nástrojov.
+
+Enter odošle, Shift+Enter začne nový riadok (a pokračuje v zozname).
+
+Správy prídu vykreslené rovnako: tučné, zoznamy, tabuľky, zoznamy úloh
+(len na čítanie), matematika, callouty a farebný kód v jazykoch, ktoré
+Notes farbí.
+
+Čo Chat zámerne vynecháva z Notes a zobrazuje tak, ako je napísané:
+`[[wikilinks]]` a `![[embeds]]` (chat nemá vault; pomocou @ prepojíte
+osobu, súbor alebo issue), vlastnosti na začiatku, `%%comments%%` (skryli
+by slová pred čitateľom), `#tags`, poznámky pod čiarou, komponenty MDX a
+obrázky z webu (zobrazia sa ako odkaz).
+
+Odoslaný je samotný Markdown, takže iné aplikácie pre Matrix ho zobrazia
+ako obyčajný text.
+
 Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
 ![Konverzácia s Evou v LosOS Chat, kým píše: Eva píše… pod jej menom v zozname a nad poľom na písanie, reakcia a odpoveď vo vlákne pod jej správou, obrázok, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
@@ -153,6 +177,6 @@ Aby sa dalo písať aj na servery Matrix na internete, zariadenie potrebuje
 vlastnú doménu, ktorú dosiahnu. `losos.chat.federation.enable` v
 **Nastavenia** > **Rozšírené** spojenie s inými servermi úplne vypne.
 
-Repozitár v [LosOS Git](losos-git#a-chat-room-for-a-repository) tu môže mať
-miestnosť, kam LosOS Git píše, čo sa v ňom deje. Ľudia z iných boxov sa do
-LosOS Git prihlasujú aj svojou chatovou adresou.
+Repozitár v [LosOS Repos](losos-repos#a-chat-room-for-a-repository) tu môže mať
+miestnosť, kam LosOS Repos píše, čo sa v ňom deje. Ľudia z iných boxov sa do
+LosOS Repos prihlasujú aj svojou chatovou adresou.

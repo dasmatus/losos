@@ -27,8 +27,8 @@ Trh je predvolene vypnutý, a to na troch úrovniach.
 
 |                            | Predvolene | Prepínač                                      |
 | -------------------------- | ---------- | --------------------------------------------- |
-| Edge ho poskytuje          | vypnuté    | `losos.edge.market.enable`                    |
-| Zariadenie môže obchodovať | vypnuté    | `losos.edge.tenants.<id>.market`              |
+| Edge ho poskytuje          | vypnuté    | `losos.edgeGateway.market.enable`                    |
+| Zariadenie môže obchodovať | vypnuté    | `losos.edgeGateway.tenants.<id>.market`              |
 | Predajca môže ponúkať      | zatvorené  | Stripe hlási pripojený účet ako pripravený, alebo na edge s mincami predajca nastavil adresu pre výplaty v USDC alebo kľúč pre mince |
 
 Zariadenie, ktoré nikdy neobchoduje, to neovplyvní. Trh je funkcia
@@ -159,7 +159,7 @@ Stroje majú vlastnú stránku, [Virtuálne stroje](/in-depth/virtual-machines.m
 vlastný panel v administrácii.
 
 Ceny sú v menšej jednotke (centoch) jednej meny na edge
-(`losos.edge.market.currency`). Jedna objednávka musí mať spolu aspoň 50
+(`losos.edgeGateway.market.currency`). Jedna objednávka musí mať spolu aspoň 50
 menších jednotiek, čo je minimum Stripe.
 
 ## Plnenie {#fulfilment}
@@ -170,7 +170,7 @@ claim zmizne, pretože claim drží kapacitu v Longhorne aj po skončení mesiac
 
 - **Úložisko.** Edge vytvorí v mesh klastri namespace `market-<buyer id>`
   a `PersistentVolumeClaim` zakúpenej veľkosti, pomenovaný podľa objednávky
-  (`ord-...`), z `losos.edge.market.storageClass` (predvolene `longhorn`).
+  (`ord-...`), z `losos.edgeGateway.market.storageClass` (predvolene `longhorn`).
   Beží to po každom prechode reconcile a hneď po webhooku o zaplatení. Je to
   idempotentné, keďže odpoveď `AlreadyExists` sa počíta ako hotovo, a ak
   apiserver odmietne, skúša sa to znova v každom intervale reconcile.
@@ -192,7 +192,7 @@ claim zmizne, pretože claim drží kapacitu v Longhorne aj po skončení mesiac
   protokol REST nástroja restic. Edge pri prvom použití — alebo skôr, keď
   sa tam dostane skôr kontrola zdravia uvedená nižšie — spustí pre každú
   objednávku jeden `rest-server` vedľa claimu, z obrazu, ktorý nesie so
-  sebou (`losos.edge.market.backups.enable`, predvolene zapnuté) a nikdy
+  sebou (`losos.edgeGateway.market.backups.enable`, predvolene zapnuté) a nikdy
   ho nesťahuje. Jediný účet servera patrí edge, s heslom vytvoreným pre
   túto objednávku, takže zariadenia mesh siete, ktoré dosiahnu jeho adresu
   v klastri, ho neotvoria. Edge túto cestu otvorí len kľúču, ktorý ukladá
@@ -262,7 +262,7 @@ zariadenia, nie edge.
   Namiesto toho to preposiela `lososd`: `GET /api/market`
   a `POST /api/market/{onboard,listings,listings/close,orders,release}`. Relay
   používa URL registrara, id appliance a proxy token, ktoré už poskytuje
-  `losos.proxy.enable`. Vyžaduje https a token posiela do `curl` cez stdin,
+  `losos.edgeGateway.tunnel.enable`. Vyžaduje https a token posiela do `curl` cez stdin,
   nie na príkazovom riadku.
 - Tam, kde je trh vypnutý (žiadna proxy, edge ho má vypnutý alebo tento
   tenant nie je prihlásený), `GET /api/market` odpovie `{"available": false}`
@@ -323,7 +323,7 @@ vynechá; ten prípad opisujú poznámky pre operátora pri zdrojovom kóde
      /var/secrets/losos-stripe-secret-key.cred
    ```
 
-   Cesta k blobu je `losos.edge.market.stripeSecretKeySealed` a dešifruje
+   Cesta k blobu je `losos.edgeGateway.market.stripeSecretKeySealed` a dešifruje
    ho vždy len jednotka gate. Meno musí byť presne `stripe-secret-key`,
    pretože blob sa dešifruje len pod menom, s ktorým bol zapečatený.
 3. Pridajte dva webhook endpointy, oba na
@@ -333,12 +333,12 @@ vynechá; ten prípad opisujú poznámky pre operátora pri zdrojovom kóde
    pripojených účtoch, `account.updated`). Stripe každý podpisuje vlastným
    tajomstvom, takže zapečaťte obe tajomstvá `whsec_...`, každé na samostatnom
    riadku, pod menom `stripe-webhook-secret` do
-   `losos.edge.market.webhookSecretSealed` (predvolene
+   `losos.edgeGateway.market.webhookSecretSealed` (predvolene
    `/var/secrets/losos-stripe-webhook-secret.cred`). Edge prijme ktorékoľvek.
-4. Nastavte `losos.edge.market.enable = true` a `losos.edge.market.returnUrl`,
+4. Nastavte `losos.edgeGateway.market.enable = true` a `losos.edgeGateway.market.returnUrl`,
    absolútnu http(s) URL bez prihlasovacích údajov a bez `#fragment`
    (objednávka a stav sa pripoja ako parametre dopytu).
-5. Nastavte `losos.edge.tenants.<id>.market = true` pre každé zariadenie, ktoré smie
+5. Nastavte `losos.edgeGateway.tenants.<id>.market = true` pre každé zariadenie, ktoré smie
    obchodovať.
 
 :::tip[Začnite v testovacom režime Stripe]
@@ -413,7 +413,7 @@ zapečatí zodpovedajúci pár, nič sa nestratí.
   a kópia `/var` nesie len šifrovaný text. Rotácia tajomstva znamená
   zapečatiť nový blob a reštartovať `losos-stripe-gate`. Chýbajúci blob gate
   preskočí, čo vypne trh (503) a nič iné. Gate je samostatná jednotka, takže
-  master proxy v registrari si to ani nevšimne.
+  edge gateway v registrari si to ani nevšimne.
 - **Účet Stripe nesie UUID zariadenia, nie jeho kód na obnovenie.** Kód na
   obnovenie je prihlasovací údaj a zostáva na zariadení. Zariadenie posiela jednosmernú
   hodnotu z neho odvodenú, prvých 16 bajtov

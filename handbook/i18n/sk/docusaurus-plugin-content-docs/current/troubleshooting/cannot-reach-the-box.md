@@ -40,7 +40,7 @@ Na zariadení neodpovedá nič.
 ## Mimo LAN \{#from-outside-the-lan}
 
 Samostatné zariadenie zvonku dostupné nie je a nie je to chyba. Zariadenie
-s edge je na svojom verejnom mene dostupné iba pre LosOS Cloud a LosOS Git.
+s edge je na svojom verejnom mene dostupné iba pre LosOS Cloud a LosOS Repos.
 Správcovské stránky zariadenie nikdy nezverejňuje. Ak verejné meno prestane
 odpovedať, tunel nefunguje. V LAN panel Mesh ukáže, či zariadenie edge
 nachádza, a prípad, keď ho nenachádza, rieši stránka

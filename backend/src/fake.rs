@@ -76,7 +76,7 @@ pub struct FakeLosos {
     /// Registrar answers by `METHOD path`, as `(status, body)`. A route with no
     /// entry models a box with no registrar configured.
     pub market_routes: std::collections::BTreeMap<String, (u16, String)>,
-    /// The edge `market_config` reports; `None`, no master proxy.
+    /// The edge `market_config` reports; `None`, no edge gateway.
     pub market_config: Option<crate::market::Config>,
     /// Every operation asked for, in order.
     pub market_ops: Vec<crate::market::Op>,
@@ -91,11 +91,18 @@ pub struct FakeLosos {
     /// removed.
     pub relay_pass: Option<Option<String>>,
 
-    // ── Finding an edge proxy ───────────────────────────────────────────
+    // ── Finding an edge gateway ───────────────────────────────────────────
     /// What the fake scanner last found. The default has one LAN edge in
     /// reach, so the happy path is the default and a test of the gate puts
     /// an empty scan here on purpose.
     pub edge: crate::edge::EdgeStatus,
+    /// A browse for an edge gateway is in flight (`GET /api/edge`
+    /// `discovery.state = searching` while nothing has answered).
+    pub edge_scanning: bool,
+    /// The registrar URL the owner last connected to (`POST /api/edge/path`).
+    pub preferred_url: Option<String>,
+    /// Stands in for `losos.edgeless`: the fake does not read the env.
+    pub edgeless: bool,
     /// How often the status was asked for: the gate must read it on every
     /// turn-on, and a read-only command must not.
     pub edge_asked: usize,
@@ -104,15 +111,15 @@ pub struct FakeLosos {
     /// Stands in for `user-apps/<id>.json`, by app id.
     pub app_data: std::collections::BTreeMap<String, crate::user_apps::AppData>,
     /// Every app version, local and pushed, by sha: one object store for
-    /// the box and the fake LosOS Git, as fetching would make it.
+    /// the box and the fake LosOS Repos, as fetching would make it.
     pub app_commits: std::collections::BTreeMap<String, FakeAppCommit>,
     /// Each app's branch, by app id.
     pub app_heads: std::collections::BTreeMap<String, String>,
-    /// The fake LosOS Git's branch of each app repository, by URL.
+    /// The fake LosOS Repos's branch of each app repository, by URL.
     pub app_remotes: std::collections::BTreeMap<String, String>,
     /// Every push of an app repository, by URL.
     pub app_pushes: Vec<String>,
-    /// The fake LosOS Git does not answer fetches and pushes.
+    /// The fake LosOS Repos does not answer fetches and pushes.
     pub app_remote_down: bool,
     // ── The pin picker ──────────────────────────────────────────────────
     /// LosOS Cloud's next answers, in order; empty is "not answering".
@@ -147,8 +154,8 @@ pub struct FakeLosos {
     pub pushed: Vec<String>,
     /// Every fast-forward made, by target sha.
     pub fast_forwarded: Vec<String>,
-    /// LosOS Git's answers by `METHOD path`; a route with no entry models a
-    /// LosOS Git that is not up.
+    /// LosOS Repos's answers by `METHOD path`; a route with no entry models a
+    /// LosOS Repos that is not up.
     pub git_routes: std::collections::BTreeMap<String, (u16, String)>,
     /// Every request made, as `METHOD path`.
     pub git_calls: Vec<String>,
@@ -343,23 +350,32 @@ impl FakeLosos {
             public_names: None,
             public_tls: crate::edge::PublicTls::default(),
             relay_pass: None,
-            edge: crate::edge::EdgeStatus::found(
-                vec![crate::edge::Edge {
-                    name: "edge".to_string(),
-                    url: "http://edge.local:8443".to_string(),
-                    source: crate::edge::Source::Lan,
-                    official: true,
-                    gateway: None,
-                    tunnel: Some("edge.local:2333".to_string()),
-                    on_network: true,
-                    tier: crate::edge::Tier::Tertiary,
-                    cluster: None,
-                    member: None,
-                    official_cluster: None,
-                }],
-                true,
-                None,
-            ),
+            edge: {
+                let mut status = crate::edge::EdgeStatus::found(
+                    vec![crate::edge::Edge {
+                        name: "edge".to_string(),
+                        url: "http://edge.local:8443".to_string(),
+                        source: crate::edge::Source::Lan,
+                        official: true,
+                        gateway: None,
+                        tunnel: Some("edge.local:2333".to_string()),
+                        on_network: true,
+                        tier: crate::edge::Tier::Tertiary,
+                        cluster: None,
+                        member: None,
+                        official_cluster: None,
+                        latency_ms: None,
+                        version: None,
+                    }],
+                    true,
+                    None,
+                );
+                status.checked_at = Some(1);
+                status
+            },
+            edge_scanning: false,
+            preferred_url: None,
+            edgeless: false,
             edge_asked: 0,
             user_apps: crate::user_apps::UserApps::default(),
             app_data: std::collections::BTreeMap::new(),
@@ -425,11 +441,22 @@ impl FakeLosos {
     /// A fake whose scan found nothing: the box with no edge in reach.
     #[must_use]
     pub fn without_edge(mut self) -> Self {
-        self.edge = crate::edge::EdgeStatus::found(Vec::new(), true, None);
+        let mut status = crate::edge::EdgeStatus::found(Vec::new(), true, None);
+        status.checked_at = Some(1);
+        self.edge = status;
+        self.edge_scanning = false;
         self
     }
 
-    /// A local gateway in reach and nothing else: the edge a box on a
+    /// A browse is in flight and nothing has answered yet.
+    #[must_use]
+    pub fn searching_for_edge(mut self) -> Self {
+        self.edge = crate::edge::EdgeStatus::unknown();
+        self.edge_scanning = true;
+        self
+    }
+
+    /// A local edge gateway in reach and nothing else: the edge a box on a
     /// company network finds, its link secondary.
     #[must_use]
     pub fn with_local_gateway(mut self) -> Self {
@@ -469,14 +496,14 @@ impl FakeLosos {
         Vec::new()
     }
 
-    /// The configuration repository switched on, pointing at a LosOS Git
+    /// The configuration repository switched on, pointing at a LosOS Repos
     /// that answers "exists" for the owner and the repository.
     pub fn with_config_repo(mut self) -> Self {
         self.repo = Some(crate::config_repo::RepoConfig {
             owner: "notshared".to_string(),
             name: "losos-config".to_string(),
             git_url: "http://127.0.0.1:3000".to_string(),
-            token_file: "/var/lib/losos-git/admin-token".to_string(),
+            token_file: "/var/lib/losos-repos/admin-token".to_string(),
             remote_url: None,
         });
         self.git_routes.insert(
@@ -628,12 +655,23 @@ impl Losos for FakeLosos {
         Ok(self.edge.clone())
     }
 
+    fn edge_scanning(&self) -> bool {
+        self.edge_scanning
+    }
+
+    fn edgeless(&self) -> bool {
+        self.edgeless
+    }
+
     /// The real path rule, over the scripted scan.
     fn set_edge_cluster(
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus> {
-        let current = self.edge.path.as_ref().map(|p| p.url.clone());
+        let current = self
+            .preferred_url
+            .clone()
+            .or_else(|| self.edge.path.as_ref().map(|p| p.url.clone()));
         self.edge.route(&crate::edge::PathRule {
             member_of: cluster,
             current: current.as_deref(),
@@ -641,6 +679,42 @@ impl Losos for FakeLosos {
             ..crate::edge::PathRule::default()
         });
         Ok(self.edge.clone())
+    }
+
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        match url {
+            Some(u) => {
+                let (preferred, cluster) = {
+                    let edge = crate::edge::check_path_connect(&self.edge, u)?;
+                    let cluster = (edge.tier == crate::edge::Tier::Secondary)
+                        .then(|| crate::edge::cluster_key(edge));
+                    (edge.url.clone(), cluster)
+                };
+                let member_of = cluster.or_else(|| self.edge.cluster.clone());
+                self.preferred_url = Some(preferred);
+                self.edge.route(&crate::edge::PathRule {
+                    member_of: member_of.as_deref(),
+                    current: Some(u),
+                    seed: "box",
+                    ..crate::edge::PathRule::default()
+                });
+            }
+            None => {
+                self.preferred_url = None;
+                let member_of = self.edge.cluster.clone();
+                self.edge.route(&crate::edge::PathRule {
+                    member_of: member_of.as_deref(),
+                    current: None,
+                    seed: "box",
+                    ..crate::edge::PathRule::default()
+                });
+            }
+        }
+        Ok(self.edge.clone())
+    }
+
+    fn edge_preferred(&self) -> Option<String> {
+        self.preferred_url.clone()
     }
 
     fn market_config(&mut self) -> Option<crate::market::Config> {
@@ -752,7 +826,7 @@ impl Losos for FakeLosos {
     fn app_repo_fetch(&mut self, _id: &str, url: &str) -> anyhow::Result<Option<String>> {
         if self.app_remote_down {
             return Err(
-                crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into(),
+                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
             );
         }
         Ok(self.app_remotes.get(url).cloned())
@@ -788,7 +862,7 @@ impl Losos for FakeLosos {
     fn app_repo_push(&mut self, id: &str, url: &str) -> anyhow::Result<()> {
         if self.app_remote_down {
             return Err(
-                crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into(),
+                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
             );
         }
         let head = self
@@ -987,7 +1061,7 @@ impl Losos for FakeLosos {
         match self.git_routes.get(&key) {
             Some((status, body)) => Ok((*status, body.clone())),
             None => {
-                Err(crate::config_repo::NotUp("the fake LosOS Git is not up".to_string()).into())
+                Err(crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into())
             }
         }
     }

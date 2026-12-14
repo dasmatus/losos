@@ -1,6 +1,6 @@
 # Gateway-local SkyPilot (Phase 3).
 #
-# When a box acts as a local edge gateway (`losos.edge.gateway.enable`) and
+# When a box acts as a local edge gateway (`losos.edgeGateway.appliance.enable`) and
 # kinda-shared capacity should be schedulable, the gateway runs its own
 # SkyPilot API server over a gateway-local k3s cluster. Kinda-shared boxes
 # join that cluster (not the official edge's rke2 cluster), so the official
@@ -14,28 +14,11 @@
   ...
 }:
 let
-  cfg = config.losos.edge.gateway.skypilot;
-  gw = config.losos.edge.gateway;
+  cfg = config.losos.edgeGateway.appliance.skypilot;
+  gw = config.losos.edgeGateway.appliance;
 in
 {
-  options.losos.edge.gateway.skypilot = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Run a gateway-local SkyPilot API server over a k3s cluster, so
-        kinda-shared capacity in this network is schedulable without
-        involving the official edge (Phase 3).
-      '';
-    };
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 46581;
-      description = "Port the gateway-local SkyPilot API server listens on.";
-    };
-  };
-
-  config = lib.mkIf (config.losos.edge.enable && gw.enable && cfg.enable) {
+  config = lib.mkIf (config.losos.edgeGateway.enable && gw.enable && cfg.enable) {
     # Gateway-local k3s server for SkyPilot scheduling within this network.
     # Separate from the mesh rke2 cluster; uses k3s because gateways are
     # smaller than the edge VPS.

@@ -38,7 +38,7 @@ pkgs.testers.nixosTest {
     {
       environment.etc."losos-test/tenants.json".text = "{}";
       systemd.tmpfiles.rules = [ "d /var/lib/reg 0700 root root -" ];
-      # The registrar as modules/edge.nix starts it with losos.edge.tang:
+      # The registrar as modules/edge.nix starts it with losos.edgeGateway.tang:
       # no Traefik, no tunnel, no mesh.
       systemd.services.registrar = {
         wantedBy = [ "multi-user.target" ];
@@ -107,7 +107,7 @@ pkgs.testers.nixosTest {
       losos.installer.package = lososPkgs.losos-ctl;
       losos.targetDrives = [ "/dev/vdb" ];
       # The medium's edge, which `--tang-edge` with no address asks.
-      losos.proxy.registrarUrl = edgeUrl;
+      losos.edgeGateway.registrarUrl = edgeUrl;
 
       disko.enableConfig = false;
 

@@ -3,7 +3,7 @@
 //! Every route goes on to `losos-ci`'s page socket as `/ci/*`, with who is
 //! asking in two headers: `X-Losos-Person` (the LosOS Login name, empty
 //! for the spare key) and `X-Losos-Admin`. `losos-ci` decides per
-//! repository what that person may see and do, from LosOS Git's own
+//! repository what that person may see and do, from LosOS Repos's own
 //! answer. While the box does not share or is in no mesh there is no
 //! `losos-ci` and every route answers 404.
 

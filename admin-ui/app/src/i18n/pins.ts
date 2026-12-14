@@ -57,9 +57,9 @@ export default defineMessages({
   },
   "pins.issues.noMatch": { en: "No issue matches.", sk: "Žiadna úloha nezodpovedá.", de: "Kein Issue passt." },
   "pins.issues.noGit": {
-    en: "Issues come from LosOS Git, which needs you signed in with your password.",
-    sk: "Úlohy prichádzajú z LosOS Git, ktorý potrebuje prihlásenie heslom.",
-    de: "Issues kommen aus LosOS Git, dafür musst du mit deinem Passwort angemeldet sein.",
+    en: "Issues come from LosOS Repos, which needs you signed in with your password.",
+    sk: "Úlohy prichádzajú z LosOS Repos, ktorý potrebuje prihlásenie heslom.",
+    de: "Issues kommen aus LosOS Repos, dafür musst du mit deinem Passwort angemeldet sein.",
   },
 
   "pins.apps.overview": { en: "On the Overview", sk: "Na prehľade", de: "In der Übersicht" },
@@ -99,19 +99,19 @@ export default defineMessages({
   },
 
   "pins.repos.empty": {
-    en: "You have no repositories on LosOS Git yet.",
-    sk: "Na LosOS Git zatiaľ nemáte žiadne repozitáre.",
-    de: "Du hast noch keine Repositorys auf LosOS Git.",
+    en: "You have no repositories on LosOS Repos yet.",
+    sk: "Na LosOS Repos zatiaľ nemáte žiadne repozitáre.",
+    de: "Du hast noch keine Repositorys auf LosOS Repos.",
   },
   "pins.repos.noGit": {
-    en: "This box does not run LosOS Git.",
-    sk: "Na tomto zariadení LosOS Git nebeží.",
-    de: "Auf dieser Box läuft kein LosOS Git.",
+    en: "This box does not run LosOS Repos.",
+    sk: "Na tomto zariadení LosOS Repos nebeží.",
+    de: "Auf dieser Box läuft kein LosOS Repos.",
   },
   "pins.repos.notUp": {
-    en: "LosOS Git did not answer. It may still be starting.",
-    sk: "LosOS Git neodpovedá. Možno sa ešte spúšťa.",
-    de: "LosOS Git antwortet nicht. Vielleicht startet es noch.",
+    en: "LosOS Repos did not answer. It may still be starting.",
+    sk: "LosOS Repos neodpovedá. Možno sa ešte spúšťa.",
+    de: "LosOS Repos antwortet nicht. Vielleicht startet es noch.",
   },
   "pins.repos.private": { en: "private", sk: "súkromný", de: "privat" },
 

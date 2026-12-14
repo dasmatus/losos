@@ -124,6 +124,132 @@ pub fn options() -> Value {
           "set": "14"
         },
         {
+          "name": "ai.disable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Turn off every AI feature on this box.",
+          "default": true,
+          "defaultText": "true",
+          "current": true,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.office.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Ask AI in LosOS Office.",
+          "default": true,
+          "defaultText": "true",
+          "current": true,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "assistant.enable",
+          "group": "assistant",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Ask AI in the other apps. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "builder.enable",
+          "group": "builder",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Build with AI. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "tag.enable",
+          "group": "tag",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "LosOS Tag. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.review.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "LosOS Reviewer. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "ai.issues.enable",
+          "group": "ai",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Issue breakdown. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "calls.agent.enable",
+          "group": "calls",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Voice agent in calls. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
+          "name": "cloud.photos.faces",
+          "group": "cloud",
+          "editor": { "kind": "bool" },
+          "nixType": "boolean",
+          "description": "Face grouping in photos. Experimental.",
+          "default": false,
+          "defaultText": "false",
+          "current": false,
+          "danger": false,
+          "fixed": null,
+          "readOnly": false,
+          "set": null
+        },
+        {
           "name": "updates.extraSubstituters",
           "group": "updates",
           "editor": {
@@ -236,8 +362,107 @@ pub fn edge() -> Value {
       ],
       "lanSearched": true,
       "configuredUrl": "https://register.losos.dasmat.us",
+      "checkedAt": 1791960000,
+      "discovery": { "state": "found", "lastLookedAt": 1791960000 }
+    })
+}
+
+/// GET /api/edge when the search found nothing (not edgeless).
+pub fn edge_none() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": true,
+      "configuredUrl": null,
       "checkedAt": 1791960000
     })
+}
+
+/// GET /api/edge on a box built with `losos.edgeless`.
+pub fn edge_edgeless() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": false,
+      "configuredUrl": null,
+      "checkedAt": 1791960000,
+      "edgeless": true
+    })
+}
+
+/// A browse in flight, nothing answered, no host named.
+pub fn edge_searching() -> Value {
+    json!({
+      "reachable": false,
+      "official": false,
+      "edges": [],
+      "lanSearched": false,
+      "configuredUrl": null,
+      "checkedAt": null,
+      "discovery": { "state": "searching", "lastLookedAt": null }
+    })
+}
+
+/// A LAN edge gateway that answered. No baked-in public host.
+pub fn edge_found_lan() -> Value {
+    json!({
+      "reachable": true,
+      "official": false,
+      "edges": [
+        {
+          "name": "office-edge",
+          "member": "office-edge",
+          "official": false,
+          "url": "http://edge.local:8443",
+          "source": "lan",
+          "tier": "secondary",
+          "latencyMs": 12,
+          "version": "0.6.0",
+          "tunnel": "edge.local:2333"
+        },
+        {
+          "name": "garage",
+          "member": "garage",
+          "official": false,
+          "url": "http://garage.local:8443",
+          "source": "lan",
+          "tier": "secondary",
+          "latencyMs": 48,
+          "tunnel": "garage.local:2333"
+        }
+      ],
+      "path": {
+        "name": "office-edge",
+        "url": "http://edge.local:8443",
+        "source": "lan",
+        "tunnel": "edge.local:2333",
+        "tier": "secondary",
+        "member": "office-edge"
+      },
+      "preferredUrl": "http://edge.local:8443",
+      "lanSearched": true,
+      "configuredUrl": null,
+      "checkedAt": 1791960000,
+      "discovery": { "state": "found", "lastLookedAt": 1791960000 }
+    })
+}
+
+pub fn box_route_searching(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_searching());
+    }
+    box_route(method, path, body)
+}
+
+pub fn box_route_found_lan(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_found_lan());
+    }
+    box_route(method, path, body)
 }
 
 pub fn config() -> Value {
@@ -246,7 +471,7 @@ pub fn config() -> Value {
       "repository": {
         "owner": "matus",
         "name": "losos-config",
-        "url": "/git/matus/losos-config",
+        "url": "/repos/matus/losos-config",
         "clone": "http://127.0.0.1:3000/matus/losos-config.git",
         "viaServer": true
       },
@@ -273,7 +498,7 @@ pub fn config() -> Value {
       ],
       "sync": {
         "state": "ok",
-        "detail": "Up to date with LosOS Git.",
+        "detail": "Up to date with LosOS Repos.",
         "syncedAt": "2026-10-14T08:00:00Z",
         "remoteHead": "4f2a9c1e0b7d"
       },
@@ -423,6 +648,46 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
             json!({ "chart": search()["results"][0]["chart"], "release": "immich", "valuesYaml": "", "values": {}, "schema": null }),
         ),
         ("GET", "/api/edge") => (200, edge()),
+        _ => box_route_rest(method, path, body),
+    }
+}
+
+/// The box's routes, with GET /api/edge as a search that found nothing.
+pub fn box_route_no_edge(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_none());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+/// The box's routes, with GET /api/edge as an edgeless box answers it.
+/// Cluster join and the tunnel stay off: modules/edgeless.nix holds them.
+pub fn box_route_edgeless(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    if method == "GET" && p == "/api/edge" {
+        return (200, edge_edgeless());
+    }
+    if method == "GET" && p == "/api/settings" {
+        let mut s = settings();
+        s["clusterEnable"] = json!(false);
+        s["shareCompute"] = json!(false);
+        s["proxyEnable"] = json!(false);
+        return (200, s);
+    }
+    box_route(method, path, body)
+}
+
+fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let p = path.split('?').next().unwrap_or(path);
+    match (method, p) {
         ("GET", "/api/config") => (200, config()),
         ("GET", "/api/backup") => (200, backup()),
         ("POST", "/api/apply") => match body.as_str() {
@@ -466,9 +731,9 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
             200,
             json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
         ),
-        ("POST", "/api/devices/git") => (
+        ("POST", "/api/devices/repos") => (
             200,
-            json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/git/" }),
+            json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" }),
         ),
         ("GET" | "POST", _) => (404, json!({ "error": format!("no route {p}") })),
         _ => (405, json!({ "error": "method" })),

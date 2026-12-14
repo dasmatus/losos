@@ -11,7 +11,7 @@ diesem Netz erreichen ihn, sonst niemand.
 
 ## Was du bekommst \{#what-you-get}
 
-- LosOS Cloud und LosOS Git unter der Adresse der Box, für alle im Netz, die
+- LosOS Cloud und LosOS Repos unter der Adresse der Box, für alle im Netz, die
   ein Konto haben.
 - Die Admin-Seiten, entsperrt mit dem Passwort des Besitzers.
 - Nächtliche Selbstreparatur und Selbstaktualisierung, eine verschlüsselte
@@ -30,7 +30,7 @@ diesem Netz erreichen ihn, sonst niemand.
   den Schalter nicht aus Versehen einschalten kannst.
 - **Kein Markt.**
 
-![Der Bereich Mesh auf einer Box ohne Edge: Kein Edge-Proxy gefunden, mit dem, was die Box versucht hat, und die ausgegrauten Mesh-Schalter mit Braucht einen erreichbaren Edge-Proxy.](@site/docs/img/mesh-none-de.png)
+![Der Bereich Mesh auf einer Box ohne Edge: Suche nach Edge-Gateways, mit dem, wann die Box zuletzt gesucht hat, und die ausgegrauten Mesh-Schalter mit Braucht ein erreichbares Edge-Gateway.](@site/docs/img/mesh-none-de.png)
 
 ## Wann diese Art die richtige ist \{#when-this-is-the-right-type}
 
@@ -45,7 +45,7 @@ an, weil die Box sie selbst holt, und der Weg der Updates braucht keine Edge.
 | Netzwerk     | Name                        | `losos`, bis du im Assistenten einen festlegst    |
 | Netzwerk     | Verbindung verschlüsseln    | an; das Zertifikat ist das eigene der Box         |
 | Netzwerk     | Auch von außerhalb erreichbar | aus, und genau das macht sie zu einer Box für sich allein |
-| Apps         | LosOS Git                   | an                                                |
+| Apps         | LosOS Repos                   | an                                                |
 | Hardware     | Grafik                      | aus, außer die Box hat eine GPU, die Pods nutzen sollen |
 | Sicherheit   | die vier zusätzlichen Schutzmaßnahmen | aus; jede kostet etwas                  |
 

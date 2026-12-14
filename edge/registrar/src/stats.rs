@@ -1,7 +1,7 @@
 //! What Traefik counted, for the Statistics page of the edge's `/manage/`.
 //!
 //! Traefik exposes Prometheus counters on a loopback entrypoint
-//! (`modules/edge.nix`, `losos.edge.traefikMetricsPort`). Counters only grow
+//! (`modules/edge.nix`, `losos.edgeGateway.traefikMetricsPort`). Counters only grow
 //! from when Traefik started, so a page that wants "the last hour" needs
 //! someone to remember earlier readings: the registrar reads them every
 //! [`SCRAPE_EVERY`] and keeps one minute of differences per slot for the

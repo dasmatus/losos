@@ -1,0 +1,34 @@
+# speedrun, the client: clap commands, tracing (info) logging and
+# miette diagnostics over the no_std speedrun-core. All std, threads
+# and subprocesses live here; every rule lives in the core.
+[package]
+name = "speedrun"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "speedrun: a faster, chunk-deduplicated VCS with workspace auto-commits and relevant-only checks"
+license = "AGPL-3.0-or-later"
+
+# Its own lock and workspace, like every crate in this repository.
+[workspace]
+
+[[bin]]
+name = "speedrun"
+path = "src/main.rs"
+
+[dependencies]
+speedrun-core = { path = "../speedrun-core" }
+clap = { version = "4.5", features = ["derive", "string", "wrap_help"] }
+miette = { version = "7", features = ["fancy"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "std"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"

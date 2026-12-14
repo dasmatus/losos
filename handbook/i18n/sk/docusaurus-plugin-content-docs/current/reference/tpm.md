@@ -63,7 +63,7 @@ Má to dva dôsledky.
    vymazania. V každom z týchto prípadov si ten, kto ho číta, pripojí ESP,
    skopíruje kľúč z initrd a otvorí zväzok. Stačia na to
    bežné linuxové nástroje a pár minút. Odhalí to súbory vlastníka
-   v LosOS Cloud, repozitáre v LosOS Git, admin kľúč a zvyšok `/persist`.
+   v LosOS Cloud, repozitáre v LosOS Repos, admin kľúč a zvyšok `/persist`.
 2. Kľúč úložiska pre mesh príde o svoj čip a vráti sa k obyčajnému súboru
    na `/var/secrets/losos-shared-key`, na tom istom zväzku ako dáta, ktoré
    chráni. Kópia `/persist`, ktorá opustí zariadenie, si kľúč vezme so sebou, a chyba, ktorá službe dovolí čítať

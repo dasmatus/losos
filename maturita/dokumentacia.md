@@ -136,7 +136,7 @@ Systém je rozdelený do modulov v adresári `modules/`. Každý modul má úzku
 | `modules/backup.nix`, `modules/recovery.nix` | zálohy a obnova |
 | `modules/hardening.nix` | bezpečnostné sprísnenia |
 | `modules/installer.nix`, `modules/setup.nix` | inštalátor a sprievodca prvým spustením |
-| `modules/cloud.nix`, `modules/git.nix` | LosOS Cloud a LosOS Git |
+| `modules/cloud.nix`, `modules/repos.nix` | LosOS Cloud a LosOS Git |
 
 Výhodou tohto rozdelenia je, že zmena v jednom module neznamená prepísanie celého systému a že test v `nix/tests/` vie pomenovať presnú časť, ktorú overuje. Moduly sa importujú do konfigurácie `install`, z ktorej sa stavia hotový systém; ISO a edge VPS majú vlastné konfigurácie a importujú len to, čo potrebujú.
 

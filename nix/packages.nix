@@ -34,6 +34,11 @@
 #                vendored crate tarball; the first `nix build
 #                .#losos-registrar` after a dependency change prints the real
 #                hash to paste here.
+#   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
+#                tools/speedrun/speedrun-core/ it depends on by path):
+#                clap, tracing and miette over chunked content addressing,
+#                workspace auto-commits and relevant-only checks. A
+#                developer tool, not wired into any system closure.
 #   losos, losos-static — the terminal client (admin-ui/tui/), a Rust crate
 #                with clap, miette, tracing and ratatui. Its build script
 #                reads the web UI's catalogue, palette, pane keywords and the
@@ -205,12 +210,6 @@ let
     mkdir -p src/mdx/pkg
     cp ${losos-mdx-wasm}/* src/mdx/pkg/
     chmod -R u+w src/mdx/pkg
-    # The wasm-URL twin metro.config.js resolves the ?url import to (nix/
-    # packages.nix's preBuild repeats it for the lab copies; here the
-    # parser's own: scripts/lab-core.ts is the checkout's hand).
-    mkdir -p public/wasm
-    cp src/mdx/pkg/losos_mdx_bg.wasm public/wasm/mdx.wasm
-    printf 'export default "/wasm/mdx.wasm";\n' > src/mdx/pkg/losos_mdx_bg.wasm.url.ts
   '';
 
   # The formula engine of LosOS Sheets (backend/sheets-core), built for
@@ -227,9 +226,6 @@ let
     mkdir -p src/sheets/pkg
     cp ${losos-sheets-wasm}/* src/sheets/pkg/
     chmod -R u+w src/sheets/pkg
-    mkdir -p public/wasm
-    cp src/sheets/pkg/losos_sheets_core_bg.wasm public/wasm/sheets.wasm
-    printf 'export default "/wasm/sheets.wasm";\n' > src/sheets/pkg/losos_sheets_core_bg.wasm.url.ts
   '';
 
   # The Lab's libvirt client (admin-ui/lab/virt-rpc/README.md), loaded
@@ -350,6 +346,23 @@ let
     };
     cargoRoot = "admin-ui/tui";
     buildAndTestSubdir = "admin-ui/tui";
+  };
+
+  # speedrun's CLI depends on its core crate by path
+  # (`../speedrun-core`), so its source is both crates, rooted at the repo.
+  speedrunSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../tools/speedrun/speedrun/Cargo.toml
+        ./../tools/speedrun/speedrun/Cargo.lock
+        ./../tools/speedrun/speedrun/src
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "tools/speedrun/speedrun";
+    buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
@@ -514,8 +527,7 @@ images
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
     # source this derivation gets is admin-ui/app alone: ../nix does not
-    # exist beside it, and app.config.ts respects the env first for that
-    # reason. The dependencies, from admin-ui/app/bun.lock alone
+    # exist beside it. The dependencies, from admin-ui/app/bun.lock alone
     # (nix/bun-deps.nix).
     env.LOSOS_VERSION = version;
     configurePhase = ''
@@ -533,24 +545,6 @@ images
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
-        # The virtual modules bundler.ts answers on Bun (`losos:pages`,
-        # `losos:build`): the generated files metro.config.cjs's resolver
-        # points the imports at; `bun run virtuals` is the checkout's hand.
-        bun scripts/gen-virtuals.ts
-        # The wasm-URL twins metro.config.js resolves the loaders' ?url
-        # imports to, and the public/wasm/ copies they name (mdxPkg wrote
-        # the parser's; scripts/lab-core.ts is the checkout's hand). The
-        # Bun build.ts copies public/. over dist/ as before, so the twin
-        # URL is served by both bundlers' outputs.
-        mkdir -p public/wasm
-        cp src/lab/core-pkg/losos_lab_core_bg.wasm public/wasm/core.wasm
-        printf 'export default "/wasm/core.wasm";\n' > src/lab/core-pkg/losos_lab_core_bg.wasm.url.ts
-        cp src/lab/virt-pkg/losos_lab_virt_bg.wasm public/wasm/virt.wasm
-        printf 'export default "/wasm/virt.wasm";\n' > src/lab/virt-pkg/losos_lab_virt_bg.wasm.url.ts
-        for backend in webgpu webgl2; do
-          cp src/lab/render-pkg/$backend/losos_lab_render_bg.wasm public/wasm/render-$backend.wasm
-          printf 'export default "/wasm/render-$backend.wasm";\n' > src/lab/render-pkg/$backend/losos_lab_render_bg.wasm.url.ts
-        done
       '';
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
@@ -588,7 +582,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-OsARSs8BcevS+Xru/N7I3K8h/VKiFutO7ngzg0nxTdA=";
+        hash = "sha256-sqlV+/p+ykfGmmurUUfOyomkx79dxQwTfb/cpr0jHZc=";
       };
     };
   });
@@ -665,13 +659,17 @@ images
   # what tests/voice-agent.browser.mjs runs in Chromium.
   losos-voice = import ./voice.nix { inherit pkgs; };
 
+  # Gemma 3 270M instruction-tuned, 4-bit ONNX (nix/on-device-ai.nix):
+  # served at /ai-model/ by modules/on-device-ai.nix; what on-device AI in
+  # admin-ui/app/src/ai/on-device runs on. Gemma Terms of Use.
+  losos-on-device-ai = import ./on-device-ai.nix { inherit pkgs; };
   # The sensitive-topic suggestions' in-browser model (nix/sensitive-model.nix):
   # served at /sensitive/ by modules/super-duper-secure-messaging.nix.
   losos-sensitive-model = import ./sensitive-model.nix { inherit pkgs; };
 
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against
-  # (nix/gateway/tpm-roots.nix, losos.proxy.gateways.tpmRoots).
+  # (nix/gateway/tpm-roots.nix, losos.edgeGateway.trust.tpmRoots).
   losos-tpm-roots = import ./gateway/tpm-roots.nix { inherit pkgs; };
   # The same with the probe, a plugin that tries every import, for
   # nix/tests/plugins.nix. Never on a box.
@@ -692,7 +690,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-EP3ImMM8Nrcvos+68w720vcLlJuTLmt81a5qEJ/We90=";
+    cargoHash = "sha256-eIixMFjEAZXePORkMh1kTn4OMHzbfvQq+tx3YdNXv8E=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -718,7 +716,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-oHJ0V1T2faUiVcMT+oVlTE4gKllObPTqWIwc0AG88Zk=";
+    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -745,8 +743,22 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-oHJ0V1T2faUiVcMT+oVlTE4gKllObPTqWIwc0AG88Zk=";
+    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
     doCheck = false;
+  };
+
+  # speedrun: a developer's VCS, built for the operator's machine like
+  # losos-static. Its suites run via cargo test in the lint lane (crates.json
+  # lists both speedrun crates), not inside this derivation.
+  speedrun = buildRustPackage {
+    pname = "speedrun";
+    version = "0.1.0";
+    inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
+    # SHA256 of the vendored crate tarball. If deps change, `nix build
+    # .#speedrun` will print the new hash to paste here.
+    cargoHash = "sha256-jHzpH/oMM0zcowhQWgj/SvCl7hr35OYMfWvNefF1d4Y=";
+    doCheck = false;
+    meta.mainProgram = "speedrun";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
@@ -760,6 +772,12 @@ images
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
     doCheck = false;
+    # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was
+    # started under): build the installer from source, with or without the
+    # edge.
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The same client for any x86_64 Linux machine, which is where the curl
@@ -771,6 +789,9 @@ images
     cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
     env.LOSOS_VERSION = version;
     doCheck = false;
+    postInstall = ''
+      ln -s losos $out/bin/bfs
+    '';
   };
 
   # The browser build the web UI loads (admin-ui/tui/Cargo.toml's

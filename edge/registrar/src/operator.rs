@@ -1,7 +1,7 @@
 //! The edge's half of `losos`, the terminal client (`docs/edge-terminal.md`).
 //!
 //! The envelope is the box's (`backend/access`, `docs/terminal-access.md`):
-//! a request signed by a GPG key seeded in `losos.edge.access.gpgKeys` and
+//! a request signed by a GPG key seeded in `losos.edgeGateway.access.gpgKeys` and
 //! encrypted to this edge's own OpenPGP key, carrying a token made by
 //! `provision token create`; the answer signed by the edge and encrypted back
 //! to the signer. What differs is what a call can reach. A box forwards a
@@ -43,7 +43,7 @@ pub struct OperatorOpts {
     /// token file (`tokens.json`).
     pub access_dir: String,
     /// The operator's seeded public keys, written by `modules/edge.nix` from
-    /// `losos.edge.access.gpgKeys`. Missing is an empty ring.
+    /// `losos.edgeGateway.access.gpgKeys`. Missing is an empty ring.
     pub keys_file: String,
     /// `--seal-credential`: the `losos-seal-credential` script. `None` and
     /// the two secret paths answer 503.
@@ -146,7 +146,7 @@ struct SetBody {
     value: String,
 }
 
-/// A credential name as `losos.edge.credentials.secrets` keys them.
+/// A credential name as `losos.edgeGateway.credentials.secrets` keys them.
 pub fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64

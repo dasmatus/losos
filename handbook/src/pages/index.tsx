@@ -44,7 +44,7 @@ const FEATURES: Feature[] = [
     to: '/start/what-is-losos',
   },
   {
-    title: <Translate id="losos.home.feature.git.title">LosOS Git</Translate>,
+    title: <Translate id="losos.home.feature.git.title">LosOS Repos</Translate>,
     body: (
       <Translate id="losos.home.feature.git.body">
         Your code repositories, on the same box and behind the same password.
@@ -85,7 +85,7 @@ const FEATURES: Feature[] = [
       <Translate id="losos.home.feature.password.body">
         There is no login prompt and no SSH. You use the box from a web
         browser, and one password, set when you claim the box, opens the
-        admin pages, LosOS Cloud and LosOS Git.
+        admin pages, LosOS Cloud and LosOS Repos.
       </Translate>
     ),
     to: '/manual/sign-in-and-spare-key',

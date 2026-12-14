@@ -300,7 +300,7 @@ await check('share mode is the shared ToggleGroup: git by default, link with an 
   const mode = page.getByTestId('store-sharing-mode');
   assert.equal(await mode.getAttribute('role'), 'radiogroup', 'a radio group');
   assert.equal(await mode.getAttribute('aria-label'), 'Share mode', 'aria-label from useT()');
-  assert.equal(await mode.locator('[data-view="git"]').getAttribute('aria-checked'), 'true', 'git first');
+  assert.equal(await mode.locator('[data-view="repos"]').getAttribute('aria-checked'), 'true', 'repos first');
   assert.equal(await page.getByTestId('store-sharing-repo').count(), 1, 'repository field for git');
   assert.equal(await page.getByTestId('store-sharing-expiry').count(), 0, 'no expiry for git');
 
@@ -309,7 +309,7 @@ await check('share mode is the shared ToggleGroup: git by default, link with an 
   assert.equal(await page.getByTestId('store-sharing-expiry').count(), 1, 'expiry offered for link');
   assert.equal(await page.getByTestId('store-sharing-repo').count(), 0, 'no repository for link');
 
-  await mode.locator('[data-view="git"]').click();
+  await mode.locator('[data-view="repos"]').click();
   assert.equal(await page.getByTestId('store-sharing-repo').count(), 1, 'back to the repository field');
   await clean(page);
 });

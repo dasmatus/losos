@@ -60,7 +60,7 @@ pub enum ApiError {
     #[error("unknown appliance; re-register")]
     UnknownAppliance,
     /// An authenticated tenant asked to join the mesh cluster without
-    /// `losos.edge.tenants.<id>.cluster` set. Mesh membership is a second,
+    /// `losos.edgeGateway.tenants.<id>.cluster` set. Mesh membership is a second,
     /// narrower whitelist than proxy membership: the master-proxy tunnel only
     /// forwards HTTP to one box, whereas a mesh node runs a kubelet on the
     /// edge's cluster. Enrolling every proxy tenant by default would hand that
@@ -68,7 +68,7 @@ pub enum ApiError {
     #[error("cluster enrolment not permitted for this id")]
     ClusterForbidden,
     /// An authenticated tenant posted `/relay` without
-    /// `losos.edge.tenants.<id>.relayZone`. Relaying is a fourth, separate
+    /// `losos.edgeGateway.tenants.<id>.relayZone`. Relaying is a fourth, separate
     /// bit: a tenant that may publish its own site may not vouch for others.
     #[error("relaying not permitted for this id")]
     RelayForbidden,
@@ -84,7 +84,7 @@ pub enum ApiError {
     /// A join reached an edge started without `--mesh-agent-token-file` /
     /// `--mesh-server-addr`, or whose agent token file is unusable. The route
     /// exists unconditionally so the master-proxy half needs no second binary,
-    /// but an edge with `losos.edge.cluster.enable = false` has no node token
+    /// but an edge with `losos.edgeGateway.cluster.enable = false` has no node token
     /// to hand out.
     #[error("mesh enrolment not configured on this edge")]
     MeshUnconfigured,

@@ -14,7 +14,7 @@ unter `/wikis`.
 Es ist auch das Verzeichnis der Wikis auf der Box. Eine Liste zeigt jedes
 Wiki auf der Box, das du lesen darfst:
 
-- **Bereiche**: die Wikis von Repositorys in LosOS Git, hier geschrieben.
+- **Bereiche**: die Wikis von Repositorys in LosOS Repos, hier geschrieben.
 - **Wissensdatenbanken**: Ordner mit Notizen, veröffentlicht aus den
   [Notizen in LosOS Cloud](notes-and-knowledge-bases). Sie werden in den
   Notizen geschrieben; das Verzeichnis verlinkt ihre Seiten.
@@ -28,7 +28,7 @@ Handbuchs an.
 
 ## Bereiche \{#spaces}
 
-Ein Bereich ist das Wiki eines Repositorys in [LosOS Git](losos-git).
+Ein Bereich ist das Wiki eines Repositorys in [LosOS Repos](losos-repos).
 Seine Seiten sind Markdown-Dateien in einem eigenen Git-Repository neben
 dem Code, `<Repository>.wiki.git`, im selben Aufbau wie bei Forgejo und
 GitHub. Eine Box, die von Forgejo umgezogen ist, hat ihre Wikis schon dort,
@@ -44,7 +44,7 @@ Wer was darf, richtet sich nach dem Repository:
 
 **Neuer Bereich** legt ein Repository mit diesem Namen und der gewählten
 Sichtbarkeit an und schreibt seine erste Seite. Um einem bestehenden
-Repository ein Wiki zu geben, öffne es in LosOS Git und wähle **Wiki** in
+Repository ein Wiki zu geben, öffne es in LosOS Repos und wähle **Wiki** in
 seinem Menü.
 
 ## Seiten \{#pages}
@@ -84,7 +84,7 @@ git clone https://<box>/git/<Besitzer>/<Repository>.wiki.git
 ```
 
 Zum Pushen braucht es dieselben Rechte und denselben Token wie für das
-Repository selbst (siehe [LosOS Git](losos-git)). Der erste Push an die
+Repository selbst (siehe [LosOS Repos](losos-repos)). Der erste Push an die
 Wiki-Adresse eines Repositorys legt den Bereich an. Im Browser geschriebene
 und mit Git gepushte Seiten sind dieselben Dateien.
 
@@ -101,6 +101,6 @@ dürfen; ein öffentlicher Bereich lässt sich also ohne Anmeldung lesen, auch
 LosOS Wiki öffnet. `https://<box>/wiki/` listet alle Bereiche, die du lesen
 darfst.
 
-Hält LosOS Git seine Seiten hinter LosOS Login
-(`losos.git.site.requireSignIn`), liegen auch die veröffentlichten Seiten
+Hält LosOS Repos seine Seiten hinter LosOS Login
+(`losos.repos.site.requireSignIn`), liegen auch die veröffentlichten Seiten
 dahinter.

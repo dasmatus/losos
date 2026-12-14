@@ -10,7 +10,7 @@ slug: /manual/ai-agents
 
 The terminal client can find the AI tools on your computer and put the
 **LosOS companion** in them. The companion lets a tool look through your
-files in LosOS Cloud and your repositories in LosOS Git, so you can ask it
+files in LosOS Cloud and your repositories in LosOS Repos, so you can ask it
 about your own notes and code. It can only look. It cannot change, move or
 delete anything on the box.
 
@@ -96,7 +96,7 @@ Once it is in, the tool has these tools from the companion:
 
 - list a folder in LosOS Cloud, find files by name, and search the text
   inside them;
-- list your repositories in LosOS Git and search the code on their
+- list your repositories in LosOS Repos and search the code on their
   default branches;
 - list your folders in LosOS Mail, search a folder, and read a message,
   which stays unread for you;

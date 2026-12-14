@@ -128,16 +128,23 @@ pub trait Losos {
     fn escrow_keys(&mut self) -> anyhow::Result<Option<crate::escrow_key::Keys>>;
 
     /// The edge this box trades through and its id there, or `None` with no
-    /// master proxy configured.
+    /// edge gateway configured.
     fn market_config(&mut self) -> Option<crate::market::Config> {
         crate::market::Config::from_env()
     }
 
-    // ── Finding an edge proxy ───────────────────────────────────────────
-    /// What the last scan for an edge proxy found (`crate::edge`). The real
+    // ── Finding an edge gateway ───────────────────────────────────────────
+    /// What the last scan for an edge gateway found (`crate::edge`). The real
     /// daemon answers from its scanner's cache; the fake answers what a test
     /// put there. Never an error for "nothing found": that is a status.
     fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus>;
+    /// Whether a browse for an edge gateway is in flight right now. `GET
+    /// /api/edge` reports `discovery.state = searching` while this is true
+    /// and nothing has answered yet; the scanner's cache is otherwise the
+    /// last finished look.
+    fn edge_scanning(&self) -> bool {
+        false
+    }
     /// Whether this box was built edgeless (`losos.edgeless`,
     /// modules/edgeless.nix): then nothing an edge serves may be turned on.
     fn edgeless(&self) -> bool {
@@ -150,6 +157,19 @@ pub trait Losos {
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus>;
+    /// Prefer the discovered gateway at `url` as the path, or (`None`)
+    /// forget that preference and let the path rule choose again. The
+    /// gateway must have answered the last scan. Returns the status with
+    /// the new path.
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        let _ = url;
+        anyhow::bail!("choosing an edge gateway is not available here")
+    }
+    /// The registrar URL the owner last connected to, if they did
+    /// (`POST /api/edge/path`). The Mesh pane's Forget only names this one.
+    fn edge_preferred(&self) -> Option<String> {
+        None
+    }
     /// The box's own TLS on its public names (`crate::edge::PublicTls`):
     /// what modules/public-tls.nix wrote. Absent files are a status.
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls>;
@@ -177,7 +197,7 @@ pub trait Losos {
     /// Delete one app's data. Not an error when there is none.
     fn remove_app_data(&mut self, id: &str) -> anyhow::Result<()>;
     // `crate::app_repo`: each app's versions in a bare repository of its
-    // own beside the list, kept in step with LosOS Git.
+    // own beside the list, kept in step with LosOS Repos.
     /// The commit the app's branch names, `None` before the first.
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>>;
     /// Commit `files` (and nothing else) as the next version on the app's
@@ -220,7 +240,7 @@ pub trait Losos {
     // ── The option document and the configuration repository ───────────
     // `crate::options` is the gate every Apply goes through; `crate::
     // config_repo` is the git history every change lands in. The git and
-    // LosOS Git effects are one method each, named by what they do, so the
+    // LosOS Repos effects are one method each, named by what they do, so the
     // sync in [`cmd_config_sync`] reads as the plan it is and the fake can
     // model a two-sided history in a few lines.
     /// The document `modules/config-repo.nix` wrote, or `None` when this
@@ -252,8 +272,8 @@ pub trait Losos {
     fn config_show(&mut self, rev: &str, path: &str) -> anyhow::Result<Option<String>>;
     /// The last `n` commits, newest first.
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>>;
-    /// One request to LosOS Git's API as its administrator: status and
-    /// body. [`crate::config_repo::NotUp`] when LosOS Git cannot be asked at
+    /// One request to LosOS Repos's API as its administrator: status and
+    /// body. [`crate::config_repo::NotUp`] when LosOS Repos cannot be asked at
     /// all.
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)>;
     fn load_sync_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>>;
@@ -292,7 +312,7 @@ pub trait Losos {
 
     // ── The mesh configuration mirror (crate::autoprovision) ──────────────
     // One git remote the mesh keeps its modified box configuration in, and
-    // every box keeps in step with the same kind of run as the LosOS Git
+    // every box keeps in step with the same kind of run as the LosOS Repos
     // sync above. The mirror is a plain git URL, so the effects are one
     // method each here; the fetch is shallow and into a ref of its own, so
     // the mirror's history never muddles the box's own.
@@ -550,7 +570,7 @@ pub fn sharing_tick<L: Losos>(
 }
 
 /// [`sharing_tick`] for `losos.sharingLocally`, the `kindashared` side:
-/// pause when no local gateway has answered for `pause_after` seconds, share
+/// pause when no local edge gateway has answered for `pause_after` seconds, share
 /// again once one is back. `clock` observes [`crate::edge::EdgeStatus::
 /// local_gateway`], not plain reachability: an official edge answering does
 /// not keep this kind of sharing on.
@@ -594,7 +614,7 @@ pub fn local_sharing_tick<L: Losos>(
             set_local_sharing(
                 l,
                 false,
-                "Pause local sharing: no local gateway answers",
+                "Pause local sharing: no local edge gateway answers",
                 |s| {
                     s.local_sharing_paused_at = Some(now);
                 },
@@ -604,7 +624,7 @@ pub fn local_sharing_tick<L: Losos>(
             set_local_sharing(
                 l,
                 true,
-                "Resume local sharing: a local gateway answers again",
+                "Resume local sharing: a local edge gateway answers again",
                 |s| {
                     s.local_sharing_paused_at = None;
                     s.local_sharing_edge_seen = true;
@@ -616,7 +636,7 @@ pub fn local_sharing_tick<L: Losos>(
 }
 
 /// Write `losos.sharingLocally` and rebuild: the box's own pause and resume
-/// of sharing with its local gateways. Unlike [`set_sharing`] it leaves
+/// of sharing with its local edge gateways. Unlike [`set_sharing`] it leaves
 /// `mode`, which is about the mesh, alone.
 fn set_local_sharing<L: Losos>(
     l: &mut L,
@@ -730,7 +750,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     crate::edge::check_edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::check_gate(&now, &want, &edge)?;
-    // Sharing as `kindashared` needs more than any edge: a local gateway.
+    // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::check_local_gate(&now, &want, &edge)?;
     crate::edge::check_mesh(nix_code)?;
     let body = crate::overrides::drop_retired(nix_code);
@@ -745,7 +765,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         l.save_state(&s)?;
     }
     if now.sharing_locally != want.sharing_locally {
-        // The same for sharing with the local gateways: the gate above just
+        // The same for sharing with the local edge gateways: the gate above just
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
         s.local_sharing_paused_at = None;
@@ -917,7 +937,7 @@ pub fn cmd_storage<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 ///
 /// The people file is written by the HTTP layer, which holds it
 /// (`crate::people`), and no app keeps a copy of its own: LosOS Cloud and
-/// LosOS Git take the person from LosOS Login. Both validations run before
+/// LosOS Repos take the person from LosOS Login. Both validations run before
 /// the HTTP layer writes anything.
 pub fn cmd_set_password<L: Losos>(_l: &mut L, user: &str, password: &str) -> anyhow::Result<Value> {
     use crate::setup::{validate_password, validate_user};
@@ -1064,7 +1084,7 @@ pub fn cmd_device_cloud<L: Losos>(
     }
 }
 
-/// `POST /api/devices/git`: an access token for LosOS Git, for one of the
+/// `POST /api/devices/repos`: an access token for LosOS Repos, for one of the
 /// owner's computers.
 ///
 /// The HTTP layer has judged the owner's password against LosOS Login's
@@ -1077,7 +1097,7 @@ pub fn cmd_device_git<L: Losos>(
     device: &str,
 ) -> anyhow::Result<Value> {
     use crate::devices::{
-        credential_name, interpret_token, validate_device, GitOff, Minted, GIT_PATH,
+        credential_name, interpret_token, validate_device, GitOff, Minted, REPOS_PATH,
     };
 
     let device = validate_device(device).map_err(|e| anyhow::anyhow!(e))?;
@@ -1103,8 +1123,8 @@ pub fn cmd_device_git<L: Losos>(
         .map_err(not_up)?;
     match interpret_token(status, &body) {
         Minted::Credential(token) => {
-            tracing::info!(device = device.as_str(), "LosOS Git token made");
-            Ok(json!({ "user": repo.owner, "token": token, "path": GIT_PATH }))
+            tracing::info!(device = device.as_str(), "LosOS Repos token made");
+            Ok(json!({ "user": repo.owner, "token": token, "path": REPOS_PATH }))
         }
         other => Err(mint_refusal(other)),
     }
@@ -1122,7 +1142,7 @@ pub fn cmd_device_git<L: Losos>(
 /// The person's own account in each app, as `crate::app_names` names it
 /// (the owner's is `notshared`): a LosOS Cloud app password, and a LosOS
 /// Git token that replaces one of the same name from an earlier sign-in of
-/// the same computer. A box without LosOS Git answers `git: null` with
+/// the same computer. A box without LosOS Repos answers `git: null` with
 /// `gitOff`, and the backups put repositories in LosOS Cloud instead. When
 /// neither app can be asked, it is not now.
 pub fn cmd_device_backups<L: Losos>(
@@ -1132,7 +1152,7 @@ pub fn cmd_device_backups<L: Losos>(
 ) -> anyhow::Result<Value> {
     use crate::devices::{
         credential_name, dav_path, interpret_app_password, interpret_token, validate_device,
-        Minted, GIT_PATH,
+        Minted, REPOS_PATH,
     };
     use crate::pins::CloudRequest;
 
@@ -1170,7 +1190,7 @@ pub fn cmd_device_backups<L: Losos>(
         }
     };
 
-    // The owner's LosOS Git account is the configuration repository's
+    // The owner's LosOS Repos account is the configuration repository's
     // owner, as `cmd_device_git` makes its tokens for.
     let mut git_account = account.clone();
     let git = match l.config_repo().filter(|r| r.via_server()) {
@@ -1194,9 +1214,9 @@ pub fn cmd_device_backups<L: Losos>(
             };
             match made {
                 Err(e) => {
-                    tracing::info!(error = ?e, "LosOS Git could not make the account");
+                    tracing::info!(error = ?e, "LosOS Repos could not make the account");
                     Minted::Unavailable(
-                        "LosOS Git could not be reached. It may still be starting.".to_string(),
+                        "LosOS Repos could not be reached. It may still be starting.".to_string(),
                     )
                 }
                 Ok(()) => match l.git_request(&crate::config_repo::GitOp::CreateToken {
@@ -1205,9 +1225,10 @@ pub fn cmd_device_backups<L: Losos>(
                 }) {
                     Ok((status, body)) => interpret_token(status, &body),
                     Err(e) => {
-                        tracing::info!(error = ?e, "the token request could not reach LosOS Git");
+                        tracing::info!(error = ?e, "the token request could not reach LosOS Repos");
                         Minted::Unavailable(
-                            "LosOS Git could not be reached. It may still be starting.".to_string(),
+                            "LosOS Repos could not be reached. It may still be starting."
+                                .to_string(),
                         )
                     }
                 },
@@ -1215,7 +1236,7 @@ pub fn cmd_device_backups<L: Losos>(
         }),
     };
 
-    let mut out = json!({ "cloud": null, "git": null });
+    let mut out = json!({ "cloud": null, "repos": null });
     let mut why = Vec::new();
     match cloud {
         Minted::Credential(app_password) => {
@@ -1228,13 +1249,13 @@ pub fn cmd_device_backups<L: Losos>(
         other => why.push(refusal_sentence(other)),
     }
     match git {
-        None => out["gitOff"] = Value::Bool(true),
+        None => out["reposOff"] = Value::Bool(true),
         Some(Minted::Credential(token)) => {
-            out["git"] = json!({ "user": git_account, "token": token, "path": GIT_PATH });
+            out["repos"] = json!({ "user": git_account, "token": token, "path": REPOS_PATH });
         }
         Some(other) => why.push(refusal_sentence(other)),
     }
-    if out["cloud"].is_null() && out["git"].is_null() {
+    if out["cloud"].is_null() && out["repos"].is_null() {
         return Err(crate::setup::NotReady(why.join(" ")).into());
     }
     if !why.is_empty() {
@@ -1741,14 +1762,45 @@ pub fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // Sharing the box turned off itself while no edge answered, and turns
     // back on once one does (`sharing_tick`).
     out["sharingPausedAt"] = json!(state.sharing_paused_at);
-    // The same for sharing with the local gateways (`local_sharing_tick`).
+    // The same for sharing with the local edge gateways (`local_sharing_tick`).
     out["localSharingPausedAt"] = json!(state.local_sharing_paused_at);
     // Whether the edge can read what passes through it.
     out["publicTls"] = serde_json::to_value(l.public_tls()?)?;
     // Built with no edge at all (modules/edgeless.nix): the Mesh pane says
-    // so instead of "no edge proxy found".
+    // so instead of "no edge gateway found".
     out["edgeless"] = json!(l.edgeless());
+    // Searching / found / none, plus when the last browse finished. The
+    // UI draws the animated look from this, never from a baked-in host.
+    out["discovery"] = crate::edge::discovery_json(&status, l.edge_scanning(), l.edgeless());
+    // The gateway the owner connected to, if they did. Forget only names
+    // this one; an auto-chosen path has none.
+    out["preferredUrl"] = json!(l.edge_preferred());
     Ok(out)
+}
+
+/// The owner connects to a discovered edge gateway, or forgets that
+/// preference (`POST /api/edge/path`, `{"url": "http://office.local:8443"}`
+/// or `{"url": null}`). Connecting to a local gateway also moves the box
+/// into that gateway's cluster. The path is chosen again from the last
+/// scan and the tunnel units follow at once.
+///
+/// # Errors
+/// [`crate::edge::PathNotInReach`] when `url` did not answer,
+/// [`crate::edge::PathNotUsable`] when it cannot be the path, and
+/// [`crate::edge::HeldByDomain`] while a custom domain holds the box
+/// elsewhere.
+pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<Value> {
+    if let Some(u) = url {
+        crate::edge::check_path_connect(&l.edge_status()?, u)?;
+    } else if let Some(held) = l.edge_status()?.held {
+        return Err(crate::edge::HeldByDomain(held).into());
+    }
+    let status = l.set_edge_path(url)?;
+    Ok(json!({
+        "cluster": status.cluster,
+        "path": status.path,
+        "preferredUrl": l.edge_preferred(),
+    }))
 }
 
 /// The owner moves the box to another secondary cluster in reach, or lets it
@@ -1795,7 +1847,7 @@ fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Va
     })
 }
 
-/// Let the company edge this box uses manage its LosOS Cloud, LosOS Git and
+/// Let the company edge this box uses manage its LosOS Cloud, LosOS Repos and
 /// app settings, or stop it (`POST /api/edge/manage`). Switching on names the
 /// edge in use, so a box that later moves to another edge is not managed by
 /// that one. Switching off always works.
@@ -1836,7 +1888,7 @@ pub fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     }
 }
 
-/// The settings of LosOS Cloud and LosOS Git (`GET /api/site`; see
+/// The settings of LosOS Cloud and LosOS Repos (`GET /api/site`; see
 /// `crate::site`), in the shape of `GET /api/options`.
 pub fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     match l.read_options_doc()? {
@@ -1869,7 +1921,7 @@ pub fn cmd_site_set<L: Losos>(
 }
 
 /// The configuration repository as the History pane shows it: where it is
-/// on LosOS Git, the branch head, the last commits, and how the last sync
+/// on LosOS Repos, the branch head, the last commits, and how the last sync
 /// went (`GET /api/config`; see `crate::config_repo`).
 pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let repo = l.config_repo();
@@ -1878,14 +1930,14 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let sync = match (&repo, l.load_sync_report()?) {
         (None, _) => crate::config_repo::SyncReport {
             state: "off".to_string(),
-            detail: "LosOS Git is off on this box; changes are still committed here.".to_string(),
+            detail: "LosOS Repos is off on this box; changes are still committed here.".to_string(),
             synced_at: None,
             remote_head: None,
         },
         (Some(_), Some(r)) => r,
         (Some(_), None) => crate::config_repo::SyncReport {
             state: "pending".to_string(),
-            detail: "Not synced with LosOS Git yet.".to_string(),
+            detail: "Not synced with LosOS Repos yet.".to_string(),
             synced_at: None,
             remote_head: None,
         },
@@ -1944,12 +1996,12 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     }))
 }
 
-/// Bring the box and LosOS Git in step, once, and report
+/// Bring the box and LosOS Repos in step, once, and report
 /// (`POST /api/config/sync`, and the daemon's reconciler every half minute).
 ///
 /// The decision is [`crate::config_repo::plan_sync`] over the two branch
 /// heads; what happens on each answer is written out in [`try_sync`]. Every
-/// way this can fail is a *report*, not an error: LosOS Git not up yet is the
+/// way this can fail is a *report*, not an error: LosOS Repos not up yet is the
 /// normal state of a box in its first minutes, and the owner reads the
 /// outcome on the History pane either way.
 pub fn cmd_config_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
@@ -1963,13 +2015,13 @@ fn sync_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
     let Some(repo) = l.config_repo() else {
         return SyncReport::new(
             "off",
-            "LosOS Git is off on this box; changes are still committed here.",
+            "LosOS Repos is off on this box; changes are still committed here.",
         );
     };
     match try_sync(l, &repo) {
         Ok(report) => report,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
-            tracing::info!(reason = %e, "configuration sync: LosOS Git is not up");
+            tracing::info!(reason = %e, "configuration sync: LosOS Repos is not up");
             SyncReport::new("unavailable", e.to_string())
         }
         Err(e) => {
@@ -1993,7 +2045,7 @@ fn repository_broken(error: &anyhow::Error) -> bool {
 ///
 ///  1. anything uncommitted in `/etc/nixos` is committed, so the push below
 ///     carries it (and so a box the installer left with no commit gets one);
-///  2. on LosOS Git, the owner's account and the private repository are
+///  2. on LosOS Repos, the owner's account and the private repository are
 ///     made if missing (both calls are idempotent);
 ///  3. the remote branch is fetched and the plan decided;
 ///  4. ahead → push. Behind → the pushed `overrides.nix` goes through the
@@ -2055,10 +2107,10 @@ fn try_sync<L: Losos>(
         local_in_remote,
         remote_in_local,
     ) {
-        SyncPlan::Nothing => SyncReport::new("ok", "LosOS Git has this box's configuration."),
+        SyncPlan::Nothing => SyncReport::new("ok", "LosOS Repos has this box's configuration."),
         SyncPlan::Push => {
             l.config_push(&url, &head.branch)?;
-            let mut r = SyncReport::new("ok", format!("Pushed {} to LosOS Git.", short(&head.sha)));
+            let mut r = SyncReport::new("ok", format!("Pushed {} to LosOS Repos.", short(&head.sha)));
             r.remote_head = Some(head.sha.clone());
             return Ok(r);
         }
@@ -2071,7 +2123,7 @@ fn try_sync<L: Losos>(
             if building {
                 SyncReport::new(
                     "waiting",
-                    "LosOS Git has a newer configuration; it is picked up when the running rebuild finishes.",
+                    "LosOS Repos has a newer configuration; it is picked up when the running rebuild finishes.",
                 )
             } else {
                 match l.config_show(r, "modules/overrides.nix")? {
@@ -2095,7 +2147,7 @@ fn try_sync<L: Losos>(
                             queue_rebuild(l, MSG_STARTED)?;
                             SyncReport::new(
                                 "ok",
-                                format!("Took {} from LosOS Git; rebuilding.", short(r)),
+                                format!("Took {} from LosOS Repos; rebuilding.", short(r)),
                             )
                         }
                     },
@@ -2104,8 +2156,8 @@ fn try_sync<L: Losos>(
         }
         SyncPlan::Diverged => SyncReport::new(
             "diverged",
-            "LosOS Git and this box have each moved on, so the box keeps its own configuration. \
-             Reset the branch on LosOS Git to the box's commit, or push again from a fresh clone.",
+            "LosOS Repos and this box have each moved on, so the box keeps its own configuration. \
+             Reset the branch on LosOS Repos to the box's commit, or push again from a fresh clone.",
         ),
     };
     report.remote_head = remote;
@@ -2280,7 +2332,7 @@ fn try_follow<L: Losos>(
             format!(
                 "Files other than overrides.nix and install-target.nix were changed in this box's \
                  configuration, so it keeps them and does not take {label} at {short}. \
-                 Put those files back on LosOS Git to follow again."
+                 Put those files back on LosOS Repos to follow again."
             ),
         ),
         FollowPlan::Follow => {
@@ -2482,7 +2534,7 @@ fn ask<L: Losos>(
     Ok(crate::config_repo::classify(status, &body))
 }
 
-/// The owner's account on LosOS Git, made if missing, and an administrator.
+/// The owner's account on LosOS Repos, made if missing, and an administrator.
 /// The apps' repositories (`crate::user_apps::cmd_sync`) need it too.
 pub(crate) fn ensure_owner<L: Losos>(
     l: &mut L,
@@ -2500,9 +2552,9 @@ pub(crate) fn ensure_owner<L: Losos>(
         },
     )? {
         Answer::Ok(_) | Answer::Exists => Ok(()),
-        Answer::Missing => anyhow::bail!("LosOS Git has no admin API at the expected path"),
+        Answer::Missing => anyhow::bail!("LosOS Repos has no admin API at the expected path"),
         Answer::Refused { status, message } => {
-            anyhow::bail!("LosOS Git refused to make {login} ({status}): {message}")
+            anyhow::bail!("LosOS Repos refused to make {login} ({status}): {message}")
         }
     }
 }
@@ -2524,9 +2576,9 @@ fn ensure_repo<L: Losos>(
         },
     )? {
         Answer::Ok(_) | Answer::Exists => Ok(()),
-        Answer::Missing => anyhow::bail!("LosOS Git has no admin API at the expected path"),
+        Answer::Missing => anyhow::bail!("LosOS Repos has no admin API at the expected path"),
         Answer::Refused { status, message } => {
-            anyhow::bail!("LosOS Git refused to make {owner}/{name} ({status}): {message}")
+            anyhow::bail!("LosOS Repos refused to make {owner}/{name} ({status}): {message}")
         }
     }
 }
@@ -2737,7 +2789,7 @@ mod tests {
     #[test]
     fn settings_reflects_an_applied_body() {
         let mut f = FakeLosos::new();
-        let code = "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n  losos.proxy.enable = true;\n}\n";
+        let code = "{ ... }:\n{\n  losos.sharingMyStorage = false;\n  losos.hostName = \"box2\";\n  losos.edgeGateway.tunnel.enable = true;\n}\n";
         cmd_apply(&mut f, code).unwrap();
         let out = cmd_settings(&mut f).unwrap();
         assert_eq!(out["hostName"], "box2");
@@ -3490,7 +3542,7 @@ mod tests {
         assert_eq!(fake.state, State::default(), "nothing was saved");
     }
 
-    // ── Sharing with the local gateways (kindashared) ───────────────────
+    // ── Sharing with the local edge gateways (kindashared) ───────────────────
 
     fn locally_body(fake: &FakeLosos, on: bool) -> String {
         crate::overrides::inject_bool("sharingLocally", on, &fake.config).join("\n")
@@ -3503,7 +3555,7 @@ mod tests {
     #[test]
     fn sharing_locally_is_refused_through_an_official_edge_alone() {
         // The default fake's edge is official and tertiary: any edge, but
-        // not a local gateway.
+        // not a local edge gateway.
         let mut fake = FakeLosos::new();
         let before = fake.config.clone();
         let body = locally_body(&fake, true);
@@ -3657,7 +3709,10 @@ mod tests {
             err.downcast_ref::<crate::edge::MeshNotReady>(),
             Some(&crate::edge::MeshNotReady::ProxyOff)
         );
-        let proxied = join.replace("losos.proxy.enable = false;", "losos.proxy.enable = true;");
+        let proxied = join.replace(
+            "losos.edgeGateway.tunnel.enable = false;",
+            "losos.edgeGateway.tunnel.enable = true;",
+        );
         let err = cmd_apply(&mut fake, &proxied).unwrap_err();
         assert_eq!(
             err.downcast_ref::<crate::edge::MeshNotReady>(),
@@ -3709,11 +3764,113 @@ mod tests {
         let doc = cmd_edge(&mut fake).unwrap();
         assert_eq!(doc["reachable"], false);
         assert_eq!(doc["edges"], serde_json::json!([]));
+        assert_eq!(doc["discovery"]["state"], "none");
+        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "GET /api/edge must not invent a host, got {body}"
+        );
+    }
+
+    #[test]
+    fn the_edge_document_says_when_the_box_is_searching_for_a_gateway() {
+        let mut fake = FakeLosos::new();
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["discovery"]["state"], "found");
+        assert_eq!(doc["discovery"]["lastLookedAt"], 1);
+        assert_eq!(doc["edges"][0]["url"], "http://edge.local:8443");
+
+        let mut fake = FakeLosos::new().searching_for_edge();
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["discovery"]["state"], "searching");
+        assert_eq!(doc["discovery"]["lastLookedAt"], Value::Null);
+        assert_eq!(doc["reachable"], false);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "a searching document must not name a host, got {body}"
+        );
+
+        let mut fake = FakeLosos::new().without_edge();
+        fake.edgeless = true;
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["edgeless"], true);
+        assert_eq!(doc["discovery"]["state"], "none");
+    }
+
+    #[test]
+    fn the_edge_document_lists_every_discovered_gateway() {
+        use crate::edge::{Edge, EdgeStatus, Source, Tier};
+        let mut fake = FakeLosos::new();
+        fake.edge = EdgeStatus::found(
+            vec![
+                Edge {
+                    name: "office".into(),
+                    url: "http://office.local:8443".into(),
+                    source: Source::Lan,
+                    official: false,
+                    gateway: None,
+                    tunnel: Some("office.local:2333".into()),
+                    on_network: true,
+                    tier: Tier::Secondary,
+                    cluster: Some("office".into()),
+                    member: Some("office".into()),
+                    official_cluster: None,
+                    latency_ms: Some(12),
+                    version: Some("0.6.0".into()),
+                },
+                Edge {
+                    name: "garage".into(),
+                    url: "http://garage.local:8443".into(),
+                    source: Source::Lan,
+                    official: false,
+                    gateway: None,
+                    tunnel: Some("garage.local:2333".into()),
+                    on_network: true,
+                    tier: Tier::Secondary,
+                    cluster: Some("lab".into()),
+                    member: Some("garage".into()),
+                    official_cluster: None,
+                    latency_ms: Some(40),
+                    version: None,
+                },
+            ],
+            true,
+            None,
+        );
+        fake.edge.checked_at = Some(1);
+        let doc = cmd_edge(&mut fake).unwrap();
+        assert_eq!(doc["edges"].as_array().map(|a| a.len()), Some(2));
+        assert_eq!(doc["edges"][0]["url"], "http://office.local:8443");
+        assert_eq!(doc["edges"][1]["name"], "garage");
+        assert_eq!(doc["edges"][0]["latencyMs"], 12);
+        let body = doc.to_string();
+        assert!(
+            !body.contains("dasmat") && !body.contains("register."),
+            "the list must not invent a host, got {body}"
+        );
+
+        cmd_edge_path(&mut fake, Some("http://garage.local:8443")).unwrap();
+        assert_eq!(
+            fake.preferred_url.as_deref(),
+            Some("http://garage.local:8443")
+        );
+        assert_eq!(
+            cmd_edge(&mut fake).unwrap()["path"]["url"],
+            "http://garage.local:8443"
+        );
+        cmd_edge_path(&mut fake, None).unwrap();
+        assert_eq!(fake.preferred_url, None);
+        assert!(cmd_edge_path(&mut fake, Some("http://gone.local:8443"))
+            .unwrap_err()
+            .downcast_ref::<crate::edge::PathNotInReach>()
+            .is_some());
     }
 
     #[test]
     fn only_a_lan_edge_in_use_can_be_let_manage_the_box() {
-        // The fake's edge passed the gateway checks, and a checked gateway
+        // The fake's edge passed the edge gateway checks, and a checked edge gateway
         // manages the boxes its owner lets it like any other LAN edge.
         let mut fake = FakeLosos::new();
         cmd_edge_manage(&mut fake, true).unwrap();
@@ -3763,6 +3920,8 @@ mod tests {
             cluster: Some(cluster.into()),
             member: Some(member.into()),
             official_cluster: None,
+            latency_ms: None,
+            version: None,
         };
         let mut fake = FakeLosos::new();
         fake.edge = EdgeStatus::found(
@@ -4693,8 +4852,10 @@ mod tests {
             .collect();
         options.push(json!({ "name": "cloud.trashDays", "group": "cloud",
             "editor": { "kind": "int", "min": 1 }, "nixType": "int" }));
-        options.push(json!({ "name": "git.site.defaultPrivate", "group": "git",
-            "editor": { "kind": "enum", "values": ["last", "public"] }, "nixType": "enum" }));
+        options.push(
+            json!({ "name": "repos.site.defaultPrivate", "group": "repos",
+            "editor": { "kind": "enum", "values": ["last", "public"] }, "nixType": "enum" }),
+        );
         serde_json::from_value(json!({ "version": 1, "options": options })).unwrap()
     }
 
@@ -4711,13 +4872,16 @@ mod tests {
             .iter()
             .map(|o| o["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["cloud.trashDays", "git.site.defaultPrivate"]);
+        assert_eq!(names, ["cloud.trashDays", "repos.site.defaultPrivate"]);
 
         let out = cmd_site_set(
             &mut f,
             &[
                 ("cloud.trashDays".into(), Some("30".into())),
-                ("git.site.defaultPrivate".into(), Some("\"public\"".into())),
+                (
+                    "repos.site.defaultPrivate".into(),
+                    Some("\"public\"".into()),
+                ),
             ],
         )
         .unwrap();
@@ -4809,18 +4973,18 @@ mod tests {
     #[test]
     fn apply_is_gated_by_the_option_document() {
         let mut f = with_doc(FakeLosos::new());
-        let err = cmd_apply(&mut f, "{ losos.git.enable = \"yes\"; }").unwrap_err();
+        let err = cmd_apply(&mut f, "{ losos.repos.enable = \"yes\"; }").unwrap_err();
         let rejected = err
             .downcast_ref::<crate::options::Rejected>()
             .expect("typed, so the HTTP layer answers 400");
-        assert_eq!(rejected.0, "losos.git.enable must be true or false");
+        assert_eq!(rejected.0, "losos.repos.enable must be true or false");
         assert!(!f.spawned, "a refused apply rebuilds nothing");
         assert_eq!(f.commits.len(), 1, "and commits nothing");
 
         let err = cmd_apply(&mut f, "{ losos.tpm.enable = false; }").unwrap_err();
         assert!(err.downcast_ref::<crate::options::Rejected>().is_some());
 
-        cmd_apply(&mut f, "{ losos.git.enable = false; }").unwrap();
+        cmd_apply(&mut f, "{ losos.repos.enable = false; }").unwrap();
         assert!(f.spawned);
     }
 
@@ -4837,11 +5001,11 @@ mod tests {
     #[test]
     fn options_joins_what_overrides_sets() {
         let mut f = with_doc(FakeLosos::new());
-        cmd_apply(&mut f, "{ losos.git.enable = false; }").unwrap();
+        cmd_apply(&mut f, "{ losos.repos.enable = false; }").unwrap();
         let out = cmd_options(&mut f).unwrap();
         assert_eq!(out["available"], true);
         let opts = out["options"].as_array().unwrap();
-        let fe = opts.iter().find(|o| o["name"] == "git.enable").unwrap();
+        let fe = opts.iter().find(|o| o["name"] == "repos.enable").unwrap();
         assert_eq!(fe["set"], "false");
         assert_eq!(fe["editor"]["kind"], "bool");
         let hn = opts.iter().find(|o| o["name"] == "hostName").unwrap();
@@ -4874,7 +5038,7 @@ mod tests {
         let head = "f".repeat(40);
         f.mesh_head = Some(head.clone());
         f.mesh_text = Some(
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.git.enable = false;\n}\n"
+            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n"
                 .to_string(),
         );
         f.mesh_times.insert(head.clone(), f.clock as i64 - 7);
@@ -4959,7 +5123,7 @@ mod tests {
             vec!["http://127.0.0.1:3000/notshared/losos-config.git"]
         );
         assert_eq!(f.remote_commits, vec![FakeLosos::sha(0)]);
-        assert_eq!(out["repository"]["url"], "/git/notshared/losos-config");
+        assert_eq!(out["repository"]["url"], "/repos/notshared/losos-config");
         assert_eq!(out["sync"]["remoteHead"], FakeLosos::sha(0));
         // In step: nothing to do.
         cmd_config_sync(&mut f).unwrap();
@@ -4994,7 +5158,7 @@ mod tests {
         let pushed = "f".repeat(40);
         f.remote_commits.push(pushed.clone());
         f.remote_overrides = Some(
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.git.enable = false;\n}\n"
+            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n"
                 .to_string(),
         );
         let out = cmd_config_sync(&mut f).unwrap();
@@ -5016,7 +5180,7 @@ mod tests {
         assert!(f
             .read_overrides()
             .unwrap()
-            .contains("losos.git.enable = false;"));
+            .contains("losos.repos.enable = false;"));
         // Nothing was pushed back: the remote already has it.
         assert_eq!(f.pushed.len(), 1);
     }
@@ -5036,13 +5200,13 @@ mod tests {
         assert!(!f.spawned);
         assert_eq!(f.commits.last().unwrap().sha, before);
         // A value of the wrong type: the second gate.
-        f.remote_overrides = Some("{ losos.git.enable = \"yes\"; }".to_string());
+        f.remote_overrides = Some("{ losos.repos.enable = \"yes\"; }".to_string());
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
         assert!(out["sync"]["detail"]
             .as_str()
             .unwrap()
-            .contains("losos.git.enable must be true or false"));
+            .contains("losos.repos.enable must be true or false"));
         // No overrides.nix at all in the pushed commit.
         f.remote_overrides = None;
         let out = cmd_config_sync(&mut f).unwrap();
@@ -5055,7 +5219,7 @@ mod tests {
         let mut f = with_doc(FakeLosos::new().with_config_repo());
         cmd_config_sync(&mut f).unwrap();
         f.remote_commits.push("d".repeat(40));
-        f.remote_overrides = Some("{ losos.git.enable = false; }".to_string());
+        f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
         f.state.rebuild = Some(building("job-9", MSG_STARTED));
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "waiting");
@@ -5274,7 +5438,7 @@ mod tests {
     }
 
     #[test]
-    fn sync_reports_unavailable_while_losos_git_is_not_up() {
+    fn sync_reports_unavailable_while_losos_repos_is_not_up() {
         // No routes at all: the pod is still starting.
         let mut f = FakeLosos::new();
         f.repo = FakeLosos::new().with_config_repo().repo;
@@ -5317,7 +5481,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_from_losos_git_is_reported_not_raised() {
+    fn a_refusal_from_losos_repos_is_reported_not_raised() {
         let mut f = FakeLosos::new().with_config_repo();
         f.git_routes.insert(
             "PUT /api/v1/admin/users/notshared".into(),

@@ -1,12 +1,12 @@
 ---
-title: KI-Review in LosOS Git
+title: KI-Review in LosOS Repos
 sidebar_position: 4.6
 slug: /manual/ai-review
 ---
 
-# KI-Review in LosOS Git
+# KI-Review in LosOS Repos
 
-LosOS Reviewer liest die Pull-Requests eines Repositorys in LosOS Git und
+LosOS Reviewer liest die Pull-Requests eines Repositorys in LosOS Repos und
 hinterlässt ein Review, so wie es ein Review-Bot auf einer gehosteten Forge
 tut. Er läuft auf der Box, mit demselben Sprachmodell wie Mit KI bauen.
 Der Code verlässt die Box also nie, und das Review kostet nichts.
@@ -15,15 +15,17 @@ Er ist in jedem Repository aus, bis jemand ihn einschaltet.
 
 ## Einschalten \{#turning-it-on}
 
-Öffne das Repository in LosOS Git, dann **Einstellungen**, und schalte
+Öffne das Repository in LosOS Repos, dann **Einstellungen**, und schalte
 **KI-Review** ein. Nur die Administratoren des Repositorys sehen den
 Schalter.
 
-Der Schalter lässt sich nicht einschalten, solange Mit KI bauen auf der
-Box aus ist (`losos.builder.enable`), denn diese Einstellung installiert
-das Modell. Eine neue Box lädt das Modell einmal herunter, wenn sie zum
-ersten Mal online ist. Bis der Download fertig ist, warten Reviews in der
-Warteschlange, und der Pull-Request sagt das.
+Der Schalter lässt sich nicht einschalten, solange **LosOS Reviewer**
+unter [Einstellungen → KI](./ai.md) aus ist (`losos.ai.review.enable`).
+Dieser Schalter ist experimentell und bleibt aus, bis du ihn einschaltest,
+und braucht auch den Hauptschalter aus. Eine neue Box lädt das Modell
+einmal herunter, wenn sie zum ersten Mal online ist. Bis der Download
+fertig ist, warten Reviews in der Warteschlange, und der Pull-Request sagt
+das.
 
 ![Die Einstellungen eines Repositorys mit eingeschaltetem KI-Review: LosOS Reviewer kommentiert jeden Pull-Request und genehmigt oder mergt nie.](@site/docs/img/git-settings-de.png)
 
@@ -103,6 +105,6 @@ also ist ein Pull-Request mit ein paar Dateien in wenigen Minuten geprüft.
 Ein Bau in Mit KI bauen und ein Review teilen sich das Modell, und jedes
 wartet auf die laufende Frage des anderen.
 
-LosOS Git erreicht nur Adressen auf der Box selbst. Der Reviewer nutzt die
+LosOS Repos erreicht nur Adressen auf der Box selbst. Der Reviewer nutzt die
 geteilten Rechner des Mesh nicht, weil er sonst deinen Code auf die Boxen
 anderer Leute schicken würde.

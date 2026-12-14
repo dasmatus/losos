@@ -9,7 +9,7 @@ mdx:
 
 A company edge has a web page at `/manage/` for the people who run it. It
 lists the boxes the edge routes, and for each box whose owner allows it, it
-changes the box's LosOS Cloud and LosOS Git settings and installs or removes
+changes the box's LosOS Cloud and LosOS Repos settings and installs or removes
 apps. The official LosOS edges do not serve this page, and a box refuses to
 be managed by one.
 
@@ -19,7 +19,7 @@ may manage it at all.
 
 ## Turning it on
 
-Set `losos.edge.manage.enable` on the edge. An
+Set `losos.edgeGateway.manage.enable` on the edge. An
 [edge gateway machine](edge-federation.md) has it on already.
 
 On its first start the edge makes a manage key: 64 characters, `0` to `9`
@@ -37,10 +37,10 @@ find it by, for example `http://<edge>.local:8443/manage/`.
 
 The page asks for the manage key and checks it with the edge before it goes
 on. It keeps the key in the browser tab only, so closing the tab signs out.
-**Sign out** at the top does the same at once.
+**Sign out** in the sidebar does the same at once.
 
 If the edge says it does not know the key, the key was mistyped or changed.
-If it says the edge does not manage boxes, `losos.edge.manage.enable` is off.
+If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is off.
 
 ## The list of boxes
 
@@ -58,6 +58,41 @@ A box says on each heartbeat whether its owner allows it, so a change on the
 box shows here within one heartbeat. A box that stops sending heartbeats drops
 off the list.
 
+## Edge settings
+
+On an [edge gateway](edge-federation.md), **Edge settings** holds the
+edge's own choices. Until the gateway is claimed, claim it with an
+owner-signed settings file first.
+
+Every field may be left empty; an empty field keeps the published image's
+value. Fields already set in the current owner-signed settings are filled
+in, and each field shows the image's default.
+
+- **Drop a silent box after (seconds)** is how long a box may stay silent
+  before its routes go.
+- **Re-check routes every (seconds)** is how often the edge re-checks its
+  routes.
+- **Market** applies where the published image runs the market: market fee
+  in basis points, coin fee limit, refund an offline buyer after, currency,
+  return address after checkout, and pay sellers directly. Pay sellers
+  directly can keep the image default, or be switched on or off.
+
+**Draft the settings** returns a complete `settings.json`. The passport and
+fees are unchanged; only the edge settings are replaced. Save it, sign it on
+your own computer with your current owner OpenPGP key as a detached signature
+(for example `gpg --detach-sign --armor settings.json`, producing
+`settings.json.asc`), then choose **Change the settings** above, provide
+`settings.json` and `settings.json.asc`, and save. Signing settings for an
+unclaimed gateway makes the signer its owner; afterwards, changes need a
+signature from the same owner.
+
+Nothing changes on the running edge. A change is a new owner-signed settings
+file and a restart, not an in-place edit: the edge writes the file, reboots,
+and measures it into PCR 15. The published image itself stays unchanged;
+fields left unset keep the image's values. The Nix image values, such as
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` and
+`losos.edgeGateway.market.feeBps`, are the defaults this page can override.
+
 ## Statistics
 
 The **Statistics** card above the list counts the requests the edge's
@@ -68,7 +103,7 @@ what was sent, with a bar per minute. **Open** goes to the Statistics page,
 its requests, errors, bytes sent and the 95th percentile answer time.
 
 The registrar reads Traefik's Prometheus counters every 15 seconds on a
-loopback port (`losos.edge.traefikMetricsPort`, 8091), which nothing off the
+loopback port (`losos.edgeGateway.traefikMetricsPort`, 8091), which nothing off the
 machine can reach, and keeps the last 60 minutes in memory. A restart of
 the registrar starts the hour again; the route rows count since Traefik
 started, as the page says under them, and take their answer time from the
@@ -76,13 +111,13 @@ last hour.
 
 ## A box's page
 
-![A box's page: LosOS Cloud and LosOS Git settings, the installed apps and the app search.](../img/edge-manage-box.png)
+![A box's page: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
 
 A box's page has three parts, the same ones as the box's own Apps pane:
 
-- **LosOS Cloud and LosOS Git settings.** Default language, phone region, how
+- **LosOS Cloud and LosOS Repos settings.** Default language, phone region, how
   long deleted files and old versions are kept, the default quota, public
-  links and their password and expiry, and LosOS Git's sign-in, privacy
+  links and their password and expiry, and LosOS Repos's sign-in, privacy
   and push settings. LosOS Cloud's federation with other boxes is here too.
   A setting the box fixed in its own configuration does not show.
 - **Installed apps.** What runs on the box, with a button to remove each.
@@ -102,7 +137,7 @@ apps settings and read what any signed-in page reads, nothing else.
 
 So the edge cannot:
 
-- open anyone's files, in LosOS Cloud, LosOS Git or anywhere else;
+- open anyone's files, in LosOS Cloud, LosOS Repos or anywhere else;
 - add, change or remove people, or reset passwords;
 - change storage, backups, the network, sharing or updates;
 - turn the switch on, or keep it on after the owner turns it off.

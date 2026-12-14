@@ -2,7 +2,7 @@
 #
 # One of them now: the sandbox (pause) image every pod on the local cluster is
 # built around. The box's own apps used to run here as pods too; LosOS Cloud
-# (modules/cloud.nix) and LosOS Git (modules/git.nix) are plain services now,
+# (modules/cloud.nix) and LosOS Repos (modules/repos.nix) are plain services now,
 # and the cluster runs only the apps of the box's shared side. The image is
 # preloaded through the cluster's `images` option, which symlinks the tarball
 # into /var/lib/rancher/k3s/agent/images for the agent to import at start, so

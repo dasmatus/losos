@@ -71,7 +71,7 @@
 //! key, and systemd opens it into each job's own credential directory
 //! (`LoadCredentialEncrypted=`). The JSON that says which bucket keeps no
 //! secret. The key is never an argument vector, never in `overrides.nix`
-//! (which is committed to LosOS Git), and never sent back to the browser,
+//! (which is committed to LosOS Repos), and never sent back to the browser,
 //! which sees only whether one is set.
 
 use serde::{Deserialize, Serialize};

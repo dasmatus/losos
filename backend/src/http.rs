@@ -25,7 +25,7 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge,
+    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path,
     cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
     cmd_state, cmd_status, cmd_storage,
 };
@@ -92,9 +92,9 @@ struct Api {
     super_duper_secure: Option<
         std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
     >,
-    /// The chat rooms lososd made for LosOS Git repositories
-    /// (`crate::git_rooms`).
-    git_rooms: crate::git_rooms::Rooms,
+    /// The chat rooms lososd made for LosOS Repos repositories
+    /// (`crate::repos_rooms`).
+    repos_rooms: crate::repos_rooms::Rooms,
     /// The chat rooms lososd made for LosOS Office documents
     /// (`crate::office_rooms`).
     office_rooms: crate::office_rooms::Rooms,
@@ -327,11 +327,11 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
         );
         return resp;
     }
-    // Sharing turned on with no edge proxy in reach (`crate::edge`):
+    // Sharing turned on with no edge gateway in reach (`crate::edge`):
     // 409 with the reason and a flag the Mesh pane keys on, so the switch
     // can say why it did not take rather than "command failed".
     if let Some(why) = e.downcast_ref::<crate::edge::EdgeRequired>() {
-        tracing::warn!(setting = why.setting, "refused: no edge proxy reachable");
+        tracing::warn!(setting = why.setting, "refused: no edge gateway reachable");
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": why.to_string(),
             "edgeRequired": true,
@@ -347,9 +347,9 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             "setting": why.setting,
         }));
     }
-    // Sharing with this network turned on with no local gateway in reach.
+    // Sharing with this network turned on with no local edge gateway in reach.
     if let Some(why) = e.downcast_ref::<crate::edge::LocalGatewayRequired>() {
-        tracing::warn!("refused: no local gateway reachable");
+        tracing::warn!("refused: no local edge gateway reachable");
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": why.to_string(),
             "localGatewayRequired": true,
@@ -378,6 +378,12 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
     // A move to a secondary cluster with no gateway in reach, or one a
     // custom domain holds the box against.
     if let Some(why) = e.downcast_ref::<crate::edge::ClusterNotInReach>() {
+        return err(StatusCode::CONFLICT, &why.to_string());
+    }
+    if let Some(why) = e.downcast_ref::<crate::edge::PathNotInReach>() {
+        return err(StatusCode::CONFLICT, &why.to_string());
+    }
+    if let Some(why) = e.downcast_ref::<crate::edge::PathNotUsable>() {
         return err(StatusCode::CONFLICT, &why.to_string());
     }
     if let Some(why) = e.downcast_ref::<crate::edge::HeldByDomain>() {
@@ -797,7 +803,7 @@ fn gate_at(
         audit("forbidden", Some("edge"));
         return Err(Box::new(HttpResponse::Forbidden().json(
             serde_json::json!({
-                "error": "the edge may manage only LosOS Cloud, LosOS Git and the apps on this box",
+                "error": "the edge may manage only LosOS Cloud, LosOS Repos and the apps on this box",
                 "section": section,
             }),
         )));
@@ -1305,7 +1311,7 @@ async fn post_person_password(
 }
 
 /// `POST /api/people/remove`: `{"name"}`. They can no longer sign in; their
-/// accounts in LosOS Cloud and LosOS Git, and the files in them, stay.
+/// accounts in LosOS Cloud and LosOS Repos, and the files in them, stay.
 async fn post_person_remove(
     api: web::Data<Api>,
     req: HttpRequest,
@@ -1699,7 +1705,7 @@ fn start_login_marks(api: web::Data<Api>) {
     });
 }
 
-/// Give LosOS Cloud and LosOS Git LosOS Login's name and address for
+/// Give LosOS Cloud and LosOS Repos LosOS Login's name and address for
 /// everyone (`only` none) or one person, in the background: either app may
 /// still be starting, so whoever is left is asked again for a while.
 fn sync_names_later(api: web::Data<Api>, only: Option<String>) {
@@ -3458,8 +3464,8 @@ async fn post_chat_openid(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
 }
 
 /// `POST /api/chat/git-room` `{"owner": "...", "repo": "..."}`: give a
-/// LosOS Git repository a chat room (`crate::git_rooms`). Only an
-/// administrator of the repository, asked of LosOS Git as that person. A
+/// LosOS Repos repository a chat room (`crate::repos_rooms`). Only an
+/// administrator of the repository, asked of LosOS Repos as that person. A
 /// repository that has its room gets the same one back.
 async fn post_chat_git_room(
     api: web::Data<Api>,
@@ -3478,7 +3484,7 @@ async fn post_chat_git_room(
             .to_string()
     };
     let (owner, repo) = (field("owner"), field("repo"));
-    if !crate::git_rooms::plain_name(&owner) || !crate::git_rooms::plain_name(&repo) {
+    if !crate::repos_rooms::plain_name(&owner) || !crate::repos_rooms::plain_name(&repo) {
         return err(
             StatusCode::BAD_REQUEST,
             r#"body must be JSON: {"owner": "...", "repo": "..."}"#,
@@ -3510,10 +3516,10 @@ fn git_room(
         person.name.clone()
     };
     let not_up = |e: anyhow::Error| {
-        tracing::warn!(error = ?e, "LosOS Git for a chat room");
+        tracing::warn!(error = ?e, "LosOS Repos for a chat room");
         (
             StatusCode::SERVICE_UNAVAILABLE,
-            "LosOS Git is not answering; try again in a moment.".to_string(),
+            "LosOS Repos is not answering; try again in a moment.".to_string(),
         )
     };
     let mut backend = api.backend.clone();
@@ -3532,7 +3538,7 @@ fn git_room(
         Answer::Exists | Answer::Refused { .. } => {
             return Err((
                 StatusCode::BAD_GATEWAY,
-                format!("LosOS Git answered {status}."),
+                format!("LosOS Repos answered {status}."),
             ));
         }
     };
@@ -3543,7 +3549,7 @@ fn git_room(
         ));
     }
     let linked = doc["chat_room"].as_str().unwrap_or("");
-    let room = match api.git_rooms.get(owner, repo) {
+    let room = match api.repos_rooms.get(owner, repo) {
         Some(room) if room == linked => return Ok(room),
         // Made before, unlinked since: link the same room again.
         Some(room) => room,
@@ -3553,7 +3559,7 @@ fn git_room(
                 person,
                 &crate::chat::RepoRoom {
                     name: repo.to_string(),
-                    url: format!("https://{server}/git/{owner}/{repo}"),
+                    url: format!("https://{server}/repos/{owner}/{repo}"),
                     public: doc["visibility"] == "public",
                 },
             );
@@ -3563,7 +3569,7 @@ fn git_room(
                     e.to_string(),
                 )
             })?;
-            api.git_rooms.set(owner, repo, &room).map_err(|e| {
+            api.repos_rooms.set(owner, repo, &room).map_err(|e| {
                 tracing::warn!(error = ?e, "the chat room of a repository was not kept");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -3585,7 +3591,7 @@ fn git_room(
         Answer::Ok(_) => Ok(room),
         _ => Err((
             StatusCode::BAD_GATEWAY,
-            format!("LosOS Git would not link the room ({status})."),
+            format!("LosOS Repos would not link the room ({status})."),
         )),
     }
 }
@@ -3922,22 +3928,24 @@ fn office_comment(
     }))
 }
 
-/// Take LosOS Git's events and post those of a repository with a room
-/// there (`crate::git_rooms`). Only where chat runs and `modules/chat.nix`
+/// Take LosOS Repos's events and post those of a repository with a room
+/// there (`crate::repos_rooms`). Only where chat runs and `modules/chat.nix`
 /// names the socket.
 fn listen_for_git_events(api: &web::Data<Api>) {
-    let Some(path) = std::env::var_os("LOSOS_GIT_CHAT_EVENTS_SOCKET") else {
+    let Some(path) = std::env::var_os("LOSOS_REPOS_CHAT_EVENTS_SOCKET")
+        .or_else(|| std::env::var_os("LOSOS_GIT_CHAT_EVENTS_SOCKET"))
+    else {
         return;
     };
     if !api.chat.live() {
         return;
     }
     let api = api.clone();
-    let started = crate::git_rooms::listen(std::path::Path::new(&path), move |event| {
+    let started = crate::repos_rooms::listen(std::path::Path::new(&path), move |event| {
         git_event(&api, &event);
     });
     if let Err(e) = started {
-        tracing::warn!(error = ?e, "LosOS Git's events will not reach chat rooms");
+        tracing::warn!(error = ?e, "LosOS Repos's events will not reach chat rooms");
     }
 }
 
@@ -3946,7 +3954,7 @@ fn listen_for_git_events(api: &web::Data<Api>) {
 /// `/sync` ([`listen_tag_events`]), and asks run on the queue
 /// ([`crate::tag::queue::run`]), whose answers post back into the rooms.
 fn listen_for_tag(api: &web::Data<Api>) {
-    if std::env::var_os("LOSOS_TAG").is_none() {
+    if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
         return;
     }
     if !api.chat.live() {
@@ -4122,7 +4130,7 @@ fn members_lock() -> std::sync::MutexGuard<
 }
 
 /// Read one sync answer into the tag's cache and its queues. Notices are
-/// dropped: LosOS Git's posts, and the tag's own answers, are not asks.
+/// dropped: LosOS Repos's posts, and the tag's own answers, are not asks.
 fn tag_hear(api: &Api, body: &serde_json::Value) {
     tag_accept_invites(api, body);
     let Some(joined) = body
@@ -4395,7 +4403,8 @@ fn git_event(api: &Api, event: &serde_json::Value) {
             .unwrap_or("")
     };
     let room = text("chatRoom");
-    if room.is_empty() || api.git_rooms.get(text("owner"), text("repo")).as_deref() != Some(room) {
+    if room.is_empty() || api.repos_rooms.get(text("owner"), text("repo")).as_deref() != Some(room)
+    {
         return;
     }
     let Some(server) = api.chat.server_name() else {
@@ -4412,13 +4421,13 @@ fn git_event(api: &Api, event: &serde_json::Value) {
         .map(|p| format!("@{}:{server}", p.name))
         .unwrap_or_default();
     let who = |login: &str| {
-        crate::git_rooms::address(login, server, crate::app_names::OWNER_ACCOUNT, &owner)
+        crate::repos_rooms::address(login, server, crate::app_names::OWNER_ACCOUNT, &owner)
     };
-    let Some(notice) = crate::git_rooms::notice(event, &format!("https://{server}"), &who) else {
+    let Some(notice) = crate::repos_rooms::notice(event, &format!("https://{server}"), &who) else {
         return;
     };
     if let Err(e) = api.chat.git_notice(room, &notice) {
-        tracing::warn!(error = %e, room, "a LosOS Git notice was not posted");
+        tracing::warn!(error = %e, room, "a LosOS Repos notice was not posted");
     }
 }
 
@@ -4564,12 +4573,75 @@ async fn get_status(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/status", false, || run(&api, cmd_status))
 }
 
-/// What the daemon found when it last looked for an edge proxy.
+/// What the daemon found when it last looked for an edge gateway.
 async fn get_edge(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/edge", false, || run(&api, cmd_edge))
 }
 
-/// The owner lets the company edge in use manage LosOS Cloud, LosOS Git and
+/// Live list of edge gateways: Server-Sent Events, one `edge` event whenever
+/// the scan cache or the in-flight browse flag changes. The Mesh pane
+/// follows this so a gateway appearing or vanishing does not need a reload.
+/// Falls back to polling GET /api/edge when this route is missing.
+async fn get_edge_watch(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    if let Err(refused) = gate_at(&api, &req, "/api/edge/watch", None, false) {
+        return *refused;
+    }
+    let backend = api.backend.clone();
+    let rx = backend.subscribe_edge();
+    let stream =
+        futures_util::stream::unfold((backend, rx, true), |(backend, mut rx, first)| async move {
+            if !first {
+                tokio::select! {
+                    changed = rx.changed() => {
+                        if changed.is_err() {
+                            return None;
+                        }
+                    }
+                    _ = tokio::time::sleep(std::time::Duration::from_secs(15)) => {
+                        return Some((
+                            Ok::<_, std::io::Error>(web::Bytes::from_static(b": keepalive\n\n")),
+                            (backend, rx, false),
+                        ));
+                    }
+                }
+            }
+            let doc = match backend.serialized(cmd_edge) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = ?e, "edge watch could not read the scan");
+                    return None;
+                }
+            };
+            let chunk = format!("event: edge\ndata: {doc}\n\n");
+            Some((Ok(web::Bytes::from(chunk)), (backend, rx, false)))
+        });
+    HttpResponse::Ok()
+        .content_type("text/event-stream")
+        .insert_header(("Cache-Control", "no-cache"))
+        .insert_header(("X-Accel-Buffering", "no"))
+        .streaming(stream)
+}
+
+/// The owner connects to a discovered edge gateway, or forgets that
+/// preference: `{"url": "http://office.local:8443"}` or `{"url": null}`.
+async fn post_edge_path(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    guarded(&api, &req, "/api/edge/path", true, || {
+        let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
+        let url = match parsed.as_ref().and_then(|v| v.get("url")) {
+            Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::String(u)) if crate::edge::plain_http_url(u) => Some(u.clone()),
+            _ => {
+                return err(
+                    StatusCode::BAD_REQUEST,
+                    r#"body must be JSON: {"url": "<http(s) url>"|null}"#,
+                )
+            }
+        };
+        run(&api, |l| cmd_edge_path(l, url.as_deref()))
+    })
+}
+
+/// The owner lets the company edge in use manage LosOS Cloud, LosOS Repos and
 /// the apps, or stops it: `{"enabled": bool}`.
 async fn post_edge_manage(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded(&api, &req, "/api/edge/manage", true, || {
@@ -5099,7 +5171,7 @@ async fn post_set_password(
 }
 
 /// A person changing their own password: the one LosOS Login checks, and
-/// for the person who owns the box (`State::owner`), their LosOS Git
+/// for the person who owns the box (`State::owner`), their LosOS Repos
 /// account's too, so one password keeps opening both.
 fn post_own_password(api: &Api, person: &crate::people::Person, body: &[u8]) -> HttpResponse {
     const SHAPE: &str = r#"body must be JSON: {"password": "..."}"#;
@@ -5132,7 +5204,7 @@ fn post_own_password(api: &Api, person: &crate::people::Person, body: &[u8]) -> 
         use crate::losos::Losos;
         api.people.set_password(&name, &secret)?;
         note_password(api, &name);
-        // The owner's LosOS Git account keeps the same password.
+        // The owner's LosOS Repos account keeps the same password.
         if l.load_state()?.owner.as_deref() == Some(name.as_str()) {
             cmd_set_password(l, crate::setup::DEFAULT_ADMIN_USER, &password)?;
         }
@@ -5189,7 +5261,7 @@ fn post_set_password_inner(api: &Api, body: &[u8]) -> HttpResponse {
     })
 }
 
-/// `POST /api/devices/backups`: LosOS Cloud and LosOS Git credentials of one
+/// `POST /api/devices/backups`: LosOS Cloud and LosOS Repos credentials of one
 /// computer's own, for the backups LosOS Login signed in as a person
 /// (`crate::losos::cmd_device_backups`). No password: the token is the
 /// sign-in, with the person's second factor and consent behind it. A person
@@ -5392,8 +5464,8 @@ async fn post_directory_jobs(
     }
 }
 
-/// `POST /api/devices/cloud` and `POST /api/devices/git`: a credential of
-/// one computer's own for LosOS Cloud or LosOS Git (`crate::devices`).
+/// `POST /api/devices/cloud` and `POST /api/devices/repos`: a credential of
+/// one computer's own for LosOS Cloud or LosOS Repos (`crate::devices`).
 ///
 /// Bearer-gated like every other route, and on top of that the owner's
 /// password, checked against LosOS Login's people file before either app
@@ -5471,7 +5543,7 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
         Err(e) if e.downcast_ref::<crate::devices::GitOff>().is_some() => {
             HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
                 "error": e.to_string(),
-                "gitOff": true,
+                "reposOff": true,
             }))
         }
         Err(e) => error_response(e),
@@ -5569,10 +5641,10 @@ async fn get_cloud_text(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `GET /api/git/text?q=` — lines on the repositories' default branches
+/// `GET /api/repos/text?q=` — lines on the repositories' default branches
 /// that match.
 async fn get_git_text(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded_as(&api, &req, "/api/git/text", false, |who| {
+    guarded_as(&api, &req, "/api/repos/text", false, |who| {
         graded_text::<crate::textsearch::GitHit>(
             &api,
             who,
@@ -5651,7 +5723,7 @@ fn graded_text<T: serde::de::DeserializeOwned + serde::Serialize>(
 }
 
 /// Relay one text search. Not offered (the socket variable unset: the search
-/// is off, or the box runs no LosOS Git) is 200 with `available: false` and
+/// is off, or the box runs no LosOS Repos) is 200 with `available: false` and
 /// the reason, never 404, which the palette latches; neither is a search
 /// unit that is not up yet. A bad `q` is 400 with the reason.
 /// How long lososd waits for a search before it calls it failed. The Git
@@ -5853,7 +5925,7 @@ async fn post_tag_clearance(
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/clearance", true, |who| {
         let (person, _admin) = tag_who(who);
-        // One of the three visibilities, shared with LosOS Git; any
+        // One of the three visibilities, shared with LosOS Repos; any
         // other value, including an old level name, is refused.
         let Some(level) = body
             .get("level")
@@ -6635,6 +6707,11 @@ async fn post_market_llm_models(
 ) -> HttpResponse {
     let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
     let network = field_str(&doc, "network");
+    if crate::ai::disable() {
+        return guarded(&api, &req, "/api/market/llm/models", false, || {
+            HttpResponse::Ok().json(serde_json::json!({ "available": false }))
+        });
+    }
     relayed(&api, &req, "/api/market/llm/models", false, move |b| {
         crate::losos::cmd_llm_models(b, network)
     })
@@ -6745,6 +6822,14 @@ async fn post_market_llm_chat(
     body: web::Bytes,
 ) -> HttpResponse {
     const ROUTE: &str = "/api/market/llm/chat";
+    if crate::ai::disable() {
+        return guarded(&api, &req, ROUTE, false, || {
+            err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "AI is off. Turn the master switch off under Settings → AI.",
+            )
+        });
+    }
     let mut who: Option<String> = None;
     let gate = guarded_as(&api, &req, ROUTE, false, |p| {
         who = Some(p.audit_name().to_string());
@@ -6793,6 +6878,13 @@ async fn post_market_llm_chat(
 // A model on this box writes a widget from the owner's description
 // (`crate::builder`). It has its own lock: a build takes minutes and must
 // not hold the backend's.
+
+/// `GET /api/ai` — the master switch and each feature as they are now.
+async fn get_ai(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/ai", false, || {
+        HttpResponse::Ok().json(crate::ai::view())
+    })
+}
 
 /// `GET /api/builder` — whether the model is ready, and the recent builds.
 async fn get_builder(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -7940,7 +8032,7 @@ async fn post_user_app_data(
 
 // ── The pin picker ────────────────────────────────────────────────────────
 // The two lists the sidebar's picker pins from, LosOS Cloud's files and
-// LosOS Git's repositories (`crate::pins`). The pins themselves are the
+// LosOS Repos's repositories (`crate::pins`). The pins themselves are the
 // pins plugin's (`plugins/pins/`).
 
 /// `GET /api/cloud/files?path=/...` — one folder of LosOS Cloud, or with
@@ -7956,9 +8048,9 @@ async fn get_cloud_files(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
     })
 }
 
-/// `GET /api/git/repos[?q=...]` — the owner's repositories on LosOS Git.
+/// `GET /api/repos/repos[?q=...]` — the owner's repositories on LosOS Repos.
 async fn get_git_repos(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/git/repos", false, || {
+    guarded(&api, &req, "/api/repos/repos", false, || {
         let q = query_map(&req);
         run(&api, |b| {
             crate::pins::cmd_git_repos(b, q.get("q").map(String::as_str))
@@ -7982,7 +8074,7 @@ async fn get_options(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/options", false, || run(&api, cmd_options))
 }
 
-/// `GET /api/site` — the settings of LosOS Cloud and LosOS Git only
+/// `GET /api/site` — the settings of LosOS Cloud and LosOS Repos only
 /// (`crate::site`), for the apps section and a managing edge, which may not
 /// read every option.
 async fn get_site(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -7992,7 +8084,7 @@ async fn get_site(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 }
 
 /// `POST /api/site` — `{"set": {"cloud.trashDays": "30",
-/// "git.site.pushCreate": null}}`: each value a Nix literal, or null to
+/// "repos.site.pushCreate": null}}`: each value a Nix literal, or null to
 /// go back to the default. Only those lines of `overrides.nix` change; the
 /// rest is an apply.
 async fn post_site(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
@@ -8029,7 +8121,7 @@ async fn get_config(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/config", false, || run(&api, cmd_config))
 }
 
-/// `POST /api/config/sync` — one sync with LosOS Git, now, then the same
+/// `POST /api/config/sync` — one sync with LosOS Repos, now, then the same
 /// document as the read. Mutating (it can push, fast-forward and rebuild),
 /// so audited.
 async fn post_config_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -8406,7 +8498,7 @@ fn admin_port() -> anyhow::Result<u16> {
 
 /// Put the person who claimed the box in `losos-owner`, which a box claimed
 /// before the group existed lacks. nginx signs that group in to LosOS Cloud
-/// and LosOS Git as the owner's own accounts (`modules/app-sign-in.nix`).
+/// and LosOS Repos as the owner's own accounts (`modules/app-sign-in.nix`).
 /// A box with nobody yet, or no people file, has nothing to do.
 fn owner_in_owner_group(api: &Api) {
     use crate::losos::Losos;
@@ -8605,7 +8697,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
             super_duper_secure: crate::super_duper_secure::from_env().map(std::sync::Arc::new),
-            git_rooms: crate::git_rooms::Rooms::from_env(),
+            repos_rooms: crate::repos_rooms::Rooms::from_env(),
             office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
             contacts: std::env::var("LOSOS_CLOUD_CONTACTS").is_ok_and(|v| v == "1"),
@@ -8693,8 +8785,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/settings", web::get().to(get_settings))
                 .route("/api/status", web::get().to(get_status))
                 .route("/api/edge", web::get().to(get_edge))
+                .route("/api/edge/watch", web::get().to(get_edge_watch))
                 .route("/api/edge/manage", web::post().to(post_edge_manage))
                 .route("/api/edge/cluster", web::post().to(post_edge_cluster))
+                .route("/api/edge/path", web::post().to(post_edge_path))
                 .route("/api/change", web::post().to(post_change))
                 .route("/api/apply", web::post().to(post_apply))
                 .route("/api/factory-reset", web::post().to(post_factory_reset))
@@ -8824,7 +8918,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/devices/{kind}", web::post().to(post_device))
                 .route("/api/apps/search", web::get().to(get_apps_search))
                 .route("/api/cloud/text", web::get().to(get_cloud_text))
-                .route("/api/git/text", web::get().to(get_git_text))
+                .route("/api/repos/text", web::get().to(get_git_text))
                 .route("/api/apps", web::get().to(get_apps))
                 .route("/api/apps/chart", web::get().to(get_app_chart))
                 .route("/api/apps/install", web::post().to(post_app_install))
@@ -8880,6 +8974,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     "/api/market/taps/stop",
                     web::post().to(post_market_taps_stop),
                 )
+                .route("/api/ai", web::get().to(get_ai))
                 .route("/api/builder", web::get().to(get_builder))
                 .route("/api/builder/builds", web::post().to(post_builder_start))
                 .route("/api/builder/builds/{id}", web::get().to(get_builder_build))
@@ -8920,7 +9015,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/config/sync", web::post().to(post_config_sync))
                 .route("/api/config/update", web::post().to(post_config_update))
                 .route("/api/cloud/files", web::get().to(get_cloud_files))
-                .route("/api/git/repos", web::get().to(get_git_repos))
+                .route("/api/repos/repos", web::get().to(get_git_repos))
                 // The web UI's side of terminal access (crate::access):
                 // Bearer-authed like every route above.
                 .route("/api/access", web::get().to(get_access))

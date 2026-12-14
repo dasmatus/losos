@@ -31,18 +31,18 @@ import { SelectRow, slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 
-/* The configuration repository: where it is on LosOS Git, how the last sync
+/* The configuration repository: where it is on LosOS Repos, how the last sync
  * went, and the commits lososd made.
  *
  * Every Apply, storage change and factory reset is one commit in /etc/nixos
  * (backend/src/losos.rs, commit_settings), and lososd's reconciler pushes
- * the branch to a private repository on LosOS Git owned by the admin's
+ * the branch to a private repository on LosOS Repos owned by the admin's
  * account, then takes a push made there (a clone, edited and pushed) and
  * rebuilds from it after the same per-line check Apply gets. This pane is
  * the read of that: GET /api/config, and POST /api/config/sync for a sync
  * now rather than at the reconciler's next tick. No draft and no Apply bar.
  *
- * The clone address shown is the box's own origin plus LosOS Git's path, not
+ * The clone address shown is the box's own origin plus LosOS Repos's path, not
  * the loopback URL lososd pushes to: the owner clones from where they are.
  *
  * The release channel is the one setting here: `losos.updates.channel`, a

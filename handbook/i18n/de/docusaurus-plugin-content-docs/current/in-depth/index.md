@@ -44,7 +44,7 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - [Mit KI bauen](/in-depth/widget-builder.md). Ein Sprachmodell auf der Box
   schreibt ein Widget oder eine App nach einer Beschreibung, und die Box
   prüft und probiert es aus.
-- [Master-Proxy](/in-depth/master-proxy.md). Die Box aus dem Internet erreichen, ohne
+- [Edge-Gateway](/in-depth/master-proxy.md). Die Box aus dem Internet erreichen, ohne
   einen Port zu öffnen.
 - [Edge-Föderation](/in-depth/edge-federation.md). Deine eigene Edge im LAN, weitergeleitet über die offiziellen.
 - [Webseite der Edge](/in-depth/edge-web-ui.md). Die Seite unter `/manage/`, von der eine Firmen-Edge ihre Boxen verwaltet.
@@ -69,7 +69,7 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - **Ein VPS.** Die Box steht bei dir zu Hause, und ihre Festplatte ist
   verschlüsselt. Der Schlüssel ist im TPM-Chip der Box versiegelt oder liegt
   auf einem Rechner ohne Chip auf der Boot-Partition. Der optionale
-  [Master-Proxy](/in-depth/master-proxy.md) gibt ihr eine öffentliche Adresse ohne
+  [Edge-Gateway](/in-depth/master-proxy.md) gibt ihr eine öffentliche Adresse ohne
   eingehenden Port.
 - **Reines NixOS.** Du könntest das alles selbst schreiben. Hier ist es
   bereits geschrieben, und Benutzertrennung, verschlüsselte Persistenz,

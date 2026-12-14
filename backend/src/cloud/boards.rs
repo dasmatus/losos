@@ -1,5 +1,5 @@
 //! Boards: columns of cards, the Kanban the cloud keeps (the schema agreed
-//! with LosOS Git, where a card may stand for an issue). This part holds
+//! with LosOS Repos, where a card may stand for an issue). This part holds
 //! the tables, what the Nextcloud import writes into them, and reading a
 //! board back; editing comes with the board page.
 

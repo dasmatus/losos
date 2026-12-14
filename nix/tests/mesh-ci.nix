@@ -1,5 +1,5 @@
 # nixos-test-vms config for Mesh CI (modules/ci.nix, backend/src/ci/): an
-# edge with the job queue and two boxes of its mesh, each with LosOS Git,
+# edge with the job queue and two boxes of its mesh, each with LosOS Repos,
 # lososd and a runner that starts its jobs' containers through pm with Mesh
 # CI's pm plugin.
 #
@@ -10,7 +10,7 @@
 #     network; a step builds a signed pm recipe in pm's jail and gets its
 #     archive back as an output;
 #   * no step reaches a LAN address, the edge's included;
-#   * each job's result is a check on the commit in LosOS Git;
+#   * each job's result is a check on the commit in LosOS Repos;
 #   * a private repository's job stays on its own box;
 #   * a run started by hand is cancelled, and its containers are gone;
 #   * pm loads nothing but Mesh CI's signed plugin, and the plugin touches
@@ -282,7 +282,7 @@ let
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/daemon.nix
-        ../../modules/git.nix
+        ../../modules/repos.nix
         ../../modules/ci.nix
       ]
       ++ lib.optionals real [
@@ -319,8 +319,8 @@ let
         # In a mesh as far as the gate goes; rke2 is not imported.
         cluster.enable = true;
         shared.fscrypt.enable = false;
-        proxy = {
-          enable = true;
+        edgeGateway = {
+          tunnel.enable = true;
           applianceId = id;
           registrarUrl = "http://192.168.1.3:8443";
           tokenFile = "/var/secrets/edge-token";
@@ -597,7 +597,7 @@ let
     edge.wait_for_unit("registrar.service")
     edge.wait_for_open_port(8443)
     for b in BOXES.values():
-        b.wait_for_unit("losos-git.service")
+        b.wait_for_unit("losos-repos.service")
         b.wait_for_unit("lososd.service")
         b.wait_for_unit("losos-ci.service")
         b.wait_for_unit("lci-test-image.service", timeout=600)
@@ -615,7 +615,7 @@ let
         return json.loads(b.succeed(f"curl {args} 127.0.0.1:8082{path}"))
 
     def forge(b, method, path, body=None, token=None):
-        token = token or b.succeed("cat /var/lib/losos-git/admin-token").strip()
+        token = token or b.succeed("cat /var/lib/losos-repos/admin-token").strip()
         args = f"-fsS -X {method} -H 'Authorization: token {token}'"
         if body is not None:
             args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"

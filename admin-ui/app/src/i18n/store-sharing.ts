@@ -81,9 +81,9 @@ export default defineMessages({
 
   /* Share mode, on the shared ToggleGroup. */
   "storeSharing.mode.label": { en: "Share mode", sk: "Spôsob zdieľania", de: "Freigabeart" },
-  "storeSharing.mode.git": { en: "Private repository", sk: "Súkromný repozitár", de: "Privates Repository" },
+  "storeSharing.mode.repos": { en: "Private repository", sk: "Súkromný repozitár", de: "Privates Repository" },
   "storeSharing.mode.link": { en: "Signed link", sk: "Podpísaný odkaz", de: "Signierter Link" },
-  "storeSharing.mode.gitDetail": {
+  "storeSharing.mode.reposDetail": {
     en: "Pushed to a private repository you name, the way the box keeps its own configuration.",
     sk: "Odošle sa do súkromného repozitára, ktorý určíte, tak ako box uchováva vlastnú konfiguráciu.",
     de: "Wird in ein privates Repository geschoben, das du angibst, so wie das Gerät seine eigene Konfiguration hält.",

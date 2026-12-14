@@ -1,7 +1,7 @@
 //! `losos-ci serve`'s three sockets.
 //!
-//! * The events socket: LosOS Git's `POST /events` (`crate::forge::events`).
-//!   Its directory is open to the `losos-ci-events` group, which LosOS Git
+//! * The events socket: LosOS Repos's `POST /events` (`crate::forge::events`).
+//!   Its directory is open to the `losos-ci-events` group, which LosOS Repos
 //!   is in.
 //! * The runner socket: `POST /runner/claim` and `POST /runner/report`, for
 //!   `losos-ci runner` as `shared`. Its directory is open to `shared`.
@@ -44,7 +44,7 @@ async fn events(ci: Shared, body: web::Json<Value>) -> HttpResponse {
     let Some(inc) = super::dispatch::parse_event(&body) else {
         return HttpResponse::NoContent().finish();
     };
-    // Answer LosOS Git at once; reading the commit and planning is ours.
+    // Answer LosOS Repos at once; reading the commit and planning is ours.
     let ci = ci.get_ref().clone();
     std::thread::spawn(move || {
         if let Err(e) = ci.on_event(&inc) {

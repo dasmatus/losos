@@ -1,5 +1,5 @@
-//! Setting up this computer for LosOS Cloud and LosOS Git: `losos cloud
-//! setup`, `losos git setup` and the This computer pane.
+//! Setting up this computer for LosOS Cloud and LosOS Repos: `losos cloud
+//! setup`, `losos repos setup` and the This computer pane.
 //!
 //! The box makes a credential of this computer's own (`POST
 //! /api/devices/{cloud,git}`, backend/src/devices.rs), named after the
@@ -13,9 +13,9 @@
 //!   with the scheme's default filled in). A bookmark in the GTK bookmarks
 //!   file puts LosOS Cloud in the file manager's sidebar, and opening it
 //!   mounts the files with no password typed.
-//! - LosOS Git: the token goes into the Secret Service, and git's global
+//! - LosOS Repos: the token goes into the Secret Service, and git's global
 //!   configuration gets a credential helper for the box's address that is
-//!   this program (`losos git credential`), so a clone or a push asks the
+//!   this program (`losos repos credential`), so a clone or a push asks the
 //!   keychain and nothing is written to a file. A box with its own
 //!   certificate gets the same pin git's libcurl understands: that public
 //!   key, whatever name the box was reached by.
@@ -51,14 +51,14 @@ const MAX_DEVICE_CHARS: usize = 48;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Service {
     Cloud,
-    Git,
+    Repos,
 }
 
 impl Service {
     fn path(self) -> &'static str {
         match self {
             Service::Cloud => "/api/devices/cloud",
-            Service::Git => "/api/devices/git",
+            Service::Repos => "/api/devices/repos",
         }
     }
 }
@@ -95,7 +95,7 @@ impl Computer {
         self.env.get(name).cloned().filter(|v| !v.is_empty())
     }
 
-    /// The name this computer goes by in LosOS Cloud's and LosOS Git's
+    /// The name this computer goes by in LosOS Cloud's and LosOS Repos's
     /// lists: `--device`, else `$LOSOS_DEVICE`, else the hostname, made to
     /// fit the box's rule.
     pub fn device_name(&self, given: Option<&str>) -> String {
@@ -144,7 +144,10 @@ impl Computer {
                 tr!("tui.computer.wrongPassword"),
             ));
         }
-        if answer.status == 409 && answer.body.get("gitOff") == Some(&json!(true)) {
+        if answer.status == 409
+            && (answer.body.get("reposOff") == Some(&json!(true))
+                || answer.body.get("gitOff") == Some(&json!(true)))
+        {
             return Err(Problem::new("losos::git", tr!("tui.computer.gitOff")));
         }
         if answer.status == 404 {
@@ -228,7 +231,7 @@ impl Computer {
         })
     }
 
-    /// `losos git setup`.
+    /// `losos repos setup`.
     pub fn git_setup(
         &self,
         host: &HostRecord,
@@ -236,7 +239,7 @@ impl Computer {
         password: &str,
         device: &str,
     ) -> Result<Done> {
-        let answer = self.mint(transport, Service::Git, password, device)?;
+        let answer = self.mint(transport, Service::Repos, password, device)?;
         let field = |k: &str| {
             answer
                 .get(k)
@@ -291,7 +294,7 @@ impl Computer {
             &serde_json::to_string(&record).expect("a credential serialises"),
         )?;
 
-        let helper = format!("!{} git credential", shell_quote(&self.program()));
+        let helper = format!("!{} repos credential", shell_quote(&self.program()));
         let mut settings: Vec<(String, Vec<String>)> = vec![
             // An empty helper first: whatever helpers come before this one
             // in git's configuration do not answer for the box.
@@ -350,10 +353,10 @@ impl Computer {
         ))
     }
 
-    /// `losos git credential get`: git's credential protocol, answered from
+    /// `losos repos credential get`: git's credential protocol, answered from
     /// the keychain. `store` and `erase` are taken and ignored: the token is
-    /// the box's to revoke and `losos git setup` makes it again.
-    pub fn git_credential(&self, action: &str, input: &str) -> Result<String> {
+    /// the box's to revoke and `losos repos setup` makes it again.
+    pub fn repos_credential(&self, action: &str, input: &str) -> Result<String> {
         if action != "get" {
             return Ok(String::new());
         }

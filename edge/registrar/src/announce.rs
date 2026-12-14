@@ -54,7 +54,7 @@ struct HeartbeatReq<'a> {
     idle: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     relay_pass: Option<&'a str>,
-    /// The owner lets this edge manage the box's LosOS Cloud, LosOS Git and
+    /// The owner lets this edge manage the box's LosOS Cloud, LosOS Repos and
     /// apps (`crate::server::manage`). Only lets the edge's page list it:
     /// the box decides what the edge may do on every call it makes.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -92,7 +92,7 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
     // token to cleartext. It is conditional on the configured scheme because
     // the VM test dials the registrar's loopback API over plain HTTP with no
     // Traefik in front; forcing it unconditionally would break that path
-    // rather than secure it. In production `losos.proxy.registrarUrl` is
+    // rather than secure it. In production `losos.edgeGateway.registrarUrl` is
     // `https://register.<domain>`, so this is on.
     let https_only = base.starts_with("https://");
     if !https_only {

@@ -42,7 +42,7 @@ refs/heads/provision
 
 Eine für Provision gebootete Maschine heißt `box-<first 8 hex of the
 machine id>`, solange kein Operator einen Namen wünscht
-(`losos-autoprovision --name lease-3`). Im LosOS Git einer Mesh-Box ist dies
+(`losos-autoprovision --name lease-3`). Im LosOS Repos einer Mesh-Box ist dies
 ein weiteres privates Repository-klon: Lege es dort für den Spiegel an oder
 zeige auf ein beliebiges Git-Remote-Repo, das das Mesh erreicht.
 
@@ -108,7 +108,7 @@ Mit gesetztem `mirror` ist die Synchronisation standardmäßig an, also muss
 `autoprovision.enable` nicht geändert werden (`modules/autoprovision.nix`).
 
 lososds Konfigurations-Reconciler — derselbe Thread, der das
-Konfigurations-Repository auf der eigenen LosOS Git der Box hält — schaut
+Konfigurations-Repository auf der eigenen LosOS Repos der Box hält — schaut
 auch jede halbe Minute in den Spiegel und entscheidet mit zwei Fakten: der
 Text der Box und der Text des Spiegelkopfs gegen das, was die Box von beiden
 zuletzt aufgeschrieben hat. Beide bewegt sich → der neuere Schreiber
@@ -127,7 +127,7 @@ bewegt, pusht sie sie beim nächsten Sync zurück und das ganze Mesh baut
 nach; genau das ist der Punkt.
 
 Das History-Panel trägt die Antwort des Spiegels
-neben die des LosOS Git-Syncs und des veröffentlichten Branches
+neben die des LosOS Repos-Syncs und des veröffentlichten Branches
 (`mesh.sync.state`).
 
 ## Das Zusammenspiel
@@ -136,7 +136,7 @@ Alle drei Hüter von `/etc/nixos` laufen auf einem Thread des Daemons und
 nehmen eine State-Lock, damit sie nicht gegenseitig gleichzeitig
 schreiben können:
 
-* LosOS Git — die eigene Konfiguration der Box, privat
+* LosOS Repos — die eigene Konfiguration der Box, privat
   (`losos.configRepo.enable`), deckt jede Datei, die es führt.
 * das veröffentlichte Branch — neue LosOS-Versionen
   ([Install in depth](install.md)).

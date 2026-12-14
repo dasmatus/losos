@@ -27,11 +27,11 @@ options in full.
 | -------- | --------------------------- | --------------------------------------------------- | ----------------------- |
 | Network  | Name                        | `losos.hostName`                                    | `losos`                 |
 | Network  | Encrypt the connection      | `losos.tls.enable`                                  | on                      |
-| Network  | Reachable from outside      | `losos.proxy.enable`                                | off                     |
-| Network  | Edge address                | `losos.proxy.registrarUrl`                          | the LosOS edge          |
-| Apps     | LosOS Git                   | `losos.git.enable`                                  | on                      |
+| Network  | Reachable from outside      | `losos.edgeGateway.tunnel.enable`                   | off                     |
+| Network  | Edge address                | `losos.edgeGateway.registrarUrl`                    | unset (mDNS)            |
+| Apps     | LosOS Repos                 | `losos.repos.enable`                                | on                      |
 | Apps     | LosOS Cloud, days in the trash | `losos.cloud.trashDays` | 30 |
-| Apps     | LosOS Git, settings for everyone | `losos.git.site.*` | as LosOS Git ships |
+| Apps     | LosOS Repos, settings for everyone | `losos.repos.site.*` | as LosOS Repos ships |
 | Storage  | Use the reserve             | grows the disk into the reserve, which is `losos.storage.fillPercent` | 90 %  |
 | Mesh     | Join the mesh               | `losos.cluster.enable`                              | off                     |
 | Mesh     | Share my spare time         | `losos.cluster.shareCompute`                        | off                     |
@@ -42,6 +42,15 @@ options in full.
 | Security | Hardened memory allocator   | `losos.hardening.malloc`                            | off                     |
 | Security | No SMT                      | `losos.hardening.nosmt`                             | off                     |
 | Security | USBGuard                    | `losos.hardening.usbguard`                          | off                     |
+| AI       | Turn off all AI             | `losos.ai.disable`                                  | on                      |
+| AI       | Ask AI in LosOS Office      | `losos.ai.office.enable`                            | on                      |
+| AI       | Ask AI in the other apps    | `losos.assistant.enable`                            | off, experimental       |
+| AI       | Build with AI               | `losos.builder.enable`                              | off, experimental       |
+| AI       | LosOS Tag                   | `losos.tag.enable`                                  | off, experimental       |
+| AI       | LosOS Reviewer              | `losos.ai.review.enable`                            | off, experimental       |
+| AI       | Issue breakdown             | `losos.ai.issues.enable`                            | off, experimental       |
+| AI       | Voice agent in calls        | `losos.calls.agent.enable`                          | off, experimental       |
+| AI       | Face grouping in photos     | `losos.cloud.photos.faces`                          | off, experimental       |
 
 ## Not on the panes
 

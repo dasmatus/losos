@@ -12,7 +12,8 @@ install the [git hooks](#git-hooks).
 
 | Script                         | Does |
 | ------------------------------ | ---- |
-| `fmt` · `lint` · `test-rust`   | Format, lint and test every Rust crate in `crates.json` (14 of them) |
+| `fmt` · `lint` · `test-rust`   | Format, lint and test every Rust crate in `crates.json` (15 of them) |
+| `test-tear`                    | tear property suites |
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
@@ -96,6 +97,19 @@ Another job then rewrites the history so that no commit credits Claude or
 links a claude.ai session, and force-pushes the branches and tags that
 moved. If `main` changed under you, `git pull --rebase` picks up the
 rewritten commits cleanly. A plain `git pull` would merge the two histories.
+
+### tear property suites
+
+`backend/tear` holds tear property suites. Run them with
+`cargo test --manifest-path backend/tear/Cargo.toml`, or `test-tear` in
+devenv; `test-rust` includes the crate too. Failed cases are saved under
+`backend/tear/.tear-failures/`. Replay a printed `tpbt1_…` token with:
+
+```sh
+PBT_REPLAY=<tpbt1_ token> cargo test --manifest-path backend/tear/Cargo.toml --test <file> <property>
+```
+
+Known-bug properties are `#[ignore]`d; run one with `-- --ignored <property>`.
 
 ## Admin UI
 
@@ -181,7 +195,7 @@ Before / After prose, a screenshots table, How, Tested, notes for the
 reviewer. Keep every section.
 
 Screenshots are required for any change a person can see: the admin UI and
-the wizard, the installer and the tty1 banner, LosOS Cloud, LosOS Git, the LosOS Login
+the wizard, the installer and the tty1 banner, LosOS Cloud, LosOS Repos, the LosOS Login
 theme, the handbook and docs pages. Take a Before and an After per screen at
 the same window size and in the same state, so the only difference is the
 change, and drag them into the table. A change with nothing visible says
@@ -299,7 +313,7 @@ this is the reasoning behind it.
   `backend/sections.json`, read by lososd (`backend/src/sections.rs`) and by
   nginx; a route missing there is admin only. `nix/tests/identity.nix` boots it.
   `backend/src/signin.rs` now only holds the LosOS Cloud login helpers that
-  device setup (`losos cloud setup`, `losos git setup`) and the pin picker
+  device setup (`losos cloud setup`, `losos repos setup`) and the pin picker
   use. Keep the password in a Basic header over loopback, never a `curl -u`
   (it would be in an argv), and let `signin::validate_candidate` check shape
   only.
@@ -396,8 +410,9 @@ this is the reasoning behind it.
     derivative of the recovery code (`backend/src/boxid.rs`), never the code
     itself.
 - **Any edge opens sharing; only an *official* edge opens the market.**
-  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`
-  plus `losos.proxy.registrarUrl`, probed on `/health`). With none in reach
+  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
+  plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).
+  With none in reach
   it refuses to turn `sharingMyStorage` or `cluster.enable` on (409
   `edgeRequired`). The refusal applies only to turning things on, so a box
   can always leave. Joining the mesh also needs the tunnel on and a name

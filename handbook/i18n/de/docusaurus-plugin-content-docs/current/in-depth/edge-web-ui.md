@@ -10,7 +10,7 @@ mdx:
 Eine Firmen-Edge hat unter `/manage/` eine Webseite für die Leute, die sie
 betreuen. Sie listet die Boxen, die die Edge weiterleitet, und ändert auf
 jeder Box, deren Besitzer es erlaubt, die Einstellungen von LosOS Cloud und
-LosOS Git und installiert oder entfernt Apps. Die offiziellen LosOS-Edges
+LosOS Repos und installiert oder entfernt Apps. Die offiziellen LosOS-Edges
 haben diese Seite nicht, und eine Box lehnt es ab, von einer verwaltet zu
 werden.
 
@@ -20,16 +20,16 @@ Box, ob die Edge sie überhaupt verwalten darf.
 
 ## Einschalten
 
-Setzen Sie auf der Edge `losos.edge.manage.enable`. Ein
+Setze auf der Edge `losos.edgeGateway.manage.enable`. Ein
 [Edge-Gateway-Rechner](edge-federation.md) hat es schon an.
 
 Beim ersten Start erzeugt die Edge einen Verwaltungsschlüssel: 64 Zeichen,
 `0` bis `9` und `a` bis `f`, abgelegt in
 `/var/lib/losos-registrar/manage-key`. Wer den Schlüssel hat, kann die Seite
-benutzen, also bewahren Sie ihn bei den anderen Admin-Passwörtern der Firma
+benutzen, also bewahre ihn bei den anderen Admin-Passwörtern der Firma
 auf. Ein Edge-Gateway-Rechner zeigt den Schlüssel mit der Adresse der Seite
 auf seinem Bildschirm; eine Konsolenanmeldung hat er nicht. Um den Schlüssel
-auf einer einfachen Edge zu wechseln, löschen Sie die Datei und starten den Registrar neu. Die Edge
+auf einer einfachen Edge zu wechseln, lösche die Datei und starte den Registrar neu. Die Edge
 erzeugt einen neuen, und der alte gilt nicht mehr.
 
 Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
@@ -39,11 +39,11 @@ die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
 
 Die Seite fragt nach dem Verwaltungsschlüssel und prüft ihn bei der Edge,
 bevor sie weitermacht. Sie behält den Schlüssel nur im Browser-Tab, also
-meldet das Schließen des Tabs Sie ab. **Abmelden** oben tut dasselbe sofort.
+meldet das Schließen des Tabs dich ab. **Abmelden** in der Seitenleiste tut dasselbe sofort.
 
 Sagt die Edge, sie kenne den Schlüssel nicht, ist er vertippt oder wurde
 gewechselt. Sagt sie, sie verwalte keine Boxen, ist
-`losos.edge.manage.enable` aus.
+`losos.edgeGateway.manage.enable` aus.
 
 ## Die Liste der Boxen
 
@@ -58,11 +58,52 @@ neu.
   öffnet die Box.
 - **Nicht eingeschaltet** heißt, der Besitzer hat das nicht getan. Die Edge
   leitet die Box weiter, kann sie aber nicht ändern. Braucht die Firma das,
-  fragen Sie den Besitzer.
+  frage den Besitzer.
 
 Eine Box sagt bei jedem Heartbeat, ob ihr Besitzer es erlaubt, also zeigt
 sich eine Änderung auf der Box hier innerhalb eines Heartbeats. Eine Box,
 die keine Heartbeats mehr schickt, fällt aus der Liste.
+
+## Edge-Einstellungen
+
+Auf einem [Edge-Gateway-Rechner](edge-federation.md) hält
+**Edge-Einstellungen** die eigenen Entscheidungen der Edge. Solange das Gateway
+nicht in Besitz genommen ist, nimm es zuerst mit einer vom Besitzer
+signierten Einstellungsdatei in Besitz.
+
+Jedes Feld darf leer bleiben; ein leeres Feld behält den Wert des
+veröffentlichten Images. Felder, die in den aktuellen vom Besitzer
+signierten Einstellungen schon stehen, sind ausgefüllt, und jedes Feld zeigt
+die Vorgabe aus dem Image.
+
+- **Stille Box nach (Sekunden) entfernen**: wie lange eine Box schweigen
+  darf, bevor ihre Routen verschwinden.
+- **Routen alle (Sekunden) neu prüfen**: wie oft die Edge ihre Routen neu
+  prüft.
+- **Markt**: wo das veröffentlichte Image den Markt betreibt. Marktgebühr in
+  Basispunkten, Obergrenze für Minzen-Gebühren, Offline-Käufer nach Sekunden
+  erstatten, Währung, Rückkehradresse nach Checkout und Verkäufer direkt
+  bezahlen. Verkäufer direkt bezahlen kann die Image-Vorgabe behalten oder
+  einschalten/ausschalten.
+
+**Entwurf erstellen** liefert eine vollständige `settings.json`. Passport
+und Gebühren bleiben unverändert; nur die Edge-Einstellungen werden ersetzt.
+Speichere die Datei und signiere sie auf deinem eigenen Rechner mit deinem
+aktuellen Besitzer-OpenPGP-Schlüssel als abgetrennte Signatur (zum Beispiel
+`gpg --detach-sign --armor settings.json`, daraus entsteht
+`settings.json.asc`); wähle dann oben **Einstellungen ändern**, gib
+`settings.json` und `settings.json.asc` an und speichere. Wer die Einstellungen
+eines nicht in Besitz genommenen Gateways signiert, wird damit sein
+Besitzer; spätere Änderungen brauchen eine Signatur vom selben Besitzer.
+
+An der laufenden Edge ändert sich nichts. Eine Änderung ist eine neue,
+vom Besitzer signierte Einstellungsdatei und ein Neustart, keine Änderung
+an Ort und Stelle: die Edge schreibt die Datei, startet neu und misst sie in
+PCR 15. Das veröffentlichte Image selbst bleibt unverändert; Felder, die
+nicht gesetzt sind, behalten die Werte des Images. Nix-Image-Werte wie
+`losos.edgeGateway.heartbeatTtl`, `losos.edgeGateway.reconcileInterval` und
+`losos.edgeGateway.market.feeBps` sind Vorgaben, die diese Seite überschreiben
+kann.
 
 ## Statistik
 
@@ -75,7 +116,7 @@ die die Edge weiterleitet, mit Anfragen, Fehlern, gesendeten Bytes und dem
 95. Perzentil der Antwortzeit.
 
 Der Registrar liest die Prometheus-Zähler von Traefik alle 15 Sekunden auf
-einem Loopback-Port (`losos.edge.traefikMetricsPort`, 8091), den von
+einem Loopback-Port (`losos.edgeGateway.traefikMetricsPort`, 8091), den von
 außerhalb der Maschine niemand erreicht, und hält die letzten 60 Minuten im
 Speicher. Ein Neustart des Registrars beginnt die Stunde von vorn; die
 Zeilen der Routen zählen seit dem Start von Traefik, wie die Seite darunter
@@ -83,15 +124,15 @@ sagt, und nehmen die Antwortzeit aus der letzten Stunde.
 
 ## Die Seite einer Box
 
-![Die Seite einer Box: Einstellungen von LosOS Cloud und LosOS Git, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
+![Die Seite einer Box: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
 
 Die Seite einer Box hat drei Teile, dieselben wie der Bereich Apps auf der
 Box selbst:
 
-- **Einstellungen von LosOS Cloud und LosOS Git.** Standardsprache,
+- **Einstellungen von LosOS Cloud und LosOS Repos.** Standardsprache,
   Telefonregion, wie lange gelöschte Dateien und alte Versionen bleiben, das
   Standardkontingent, öffentliche Links mit Passwort und Ablauf, und bei
-  LosOS Git Anmeldung, Privatsphäre und Push. Die Föderation von LosOS Cloud
+  LosOS Repos Anmeldung, Privatsphäre und Push. Die Föderation von LosOS Cloud
   mit anderen Boxen ist auch hier. Eine Einstellung, die die Box in ihrer eigenen
   Konfiguration festgelegt hat, erscheint nicht.
 - **Installierte Apps.** Was auf der Box läuft, mit einer Schaltfläche zum
@@ -114,7 +155,7 @@ liest, an nichts sonst.
 
 Die Edge kann deshalb nicht:
 
-- Dateien von jemandem öffnen, weder in LosOS Cloud, LosOS Git noch sonstwo;
+- Dateien von jemandem öffnen, weder in LosOS Cloud, LosOS Repos noch sonstwo;
 - Personen anlegen, ändern oder entfernen oder Passwörter zurücksetzen;
 - Speicher, Sicherungen, Netzwerk, Teilen oder Updates ändern;
 - den Schalter einschalten oder ihn an lassen, wenn der Besitzer ihn

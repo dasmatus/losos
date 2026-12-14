@@ -1,4 +1,4 @@
-/* LosOS Git's issues (/git/issues) under the admin page's policy, with the
+/* LosOS Repos's issues (/git/issues) under the admin page's policy, with the
  * tracker's API at /git/api/v1/tracker/ stood in by page.route the way
  * backend/src/forge/tracker/api.rs answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: My issues, the keyboard (j,
@@ -7,7 +7,7 @@
  * inbox, a reader who gets no property chips, a description whose Markdown
  * carries script, German, the phone layout, the pins on the admin page's
  * sidebar, a row's right-click menu and a new issue another app links to
- * (?new=1&title=…). nix/tests/git-issues.nix
+ * (?new=1&title=…). nix/tests/repos-issues.nix
  * runs the same pages against a real box. */
 
 import type { Page, Route } from 'playwright';
@@ -178,7 +178,7 @@ function model(permission = 'admin'): Model {
     startedAt: null,
     completedAt: null,
     canceledAt: null,
-    url: `/git/issues/BT-${number}`,
+    url: `/repos/issues/BT-${number}`,
     ...extra,
   });
   return {
@@ -280,7 +280,7 @@ async function open(
       return json(route, 200, { pins: m.pins, limit: 24 });
     });
   }
-  const api = '/git/api/v1';
+  const api = '/repos/api/v1';
   await page.route(`**${api}/**`, (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -309,7 +309,7 @@ async function open(
       return json(route, 200, { issues: m.issues.filter((i) => matches(i, url.searchParams)) });
     if (p === '/tracker/issues' && method === 'POST') {
       const n = m.next++;
-      const i: Issue = { ...m.issues[2]!, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: STATES[1]!, url: `/git/issues/BT-${n}` };
+      const i: Issue = { ...m.issues[2]!, id: n, number: n, key: `BT-${n}`, title: body.title, body: body.body ?? '', assignee: null, labels: [], state: STATES[1]!, url: `/repos/issues/BT-${n}` };
       m.issues.push(i);
       return json(route, 201, detail(m, i));
     }
@@ -332,7 +332,7 @@ async function open(
   await page.goto(`${origin}/git${path}`);
   await page.waitForLoadState('networkidle');
   /* The toast stacks' own <style> at load is refused and harmless (see
-   * tests/git.browser.ts). Nothing after that may add a violation. */
+   * tests/repos.browser.ts). Nothing after that may add a violation. */
   const atLoad = await page.evaluate(() => window.__violations);
   assert.deepEqual(atLoad, [], `CSP violations at load: ${JSON.stringify(atLoad)}`);
   const settle = async () => {

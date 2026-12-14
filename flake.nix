@@ -1,5 +1,5 @@
 {
-  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Git, mesh storage and compute on rke2/Longhorn, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
+  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Repos, mesh storage and compute on rke2/Longhorn, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -337,13 +337,14 @@
         # with no chip stops with the reason, it does not install weaker
         # than the medium was built for.
         #
-        # The medium's edge is `losos.proxy.registrarUrl` here — what
+        # The medium's edge is `losos.edgeGateway.registrarUrl` here — what
         # `--tang-edge` with no address asks. Like LOSOS_ABRT_VAR in `iso`
         # above, an env read so a build can name it: `LOSOS_EDGE_URL` sets
-        # it, pure evaluation sees "" and the module default stays. Whoever
-        # bakes a medium names the edge they mean: `LOSOS_EDGE_URL` in the
-        # environment of the build, the same `--impure` reading that brings
-        # LOSOS_ABRT_VAR in.
+        # it. Pure evaluation sees "" and leaves the URL unset (there is no
+        # baked-in host), so tangEdge stays off until a bake names one.
+        # Whoever bakes a medium names the edge they mean: `LOSOS_EDGE_URL`
+        # in the environment of the build, the same `--impure` reading that
+        # brings LOSOS_ABRT_VAR in.
         #
         # A distinct volume label and file name, for the same reason
         # nix/disk-images.nix gives for losos-disk-iso: a stick written and
@@ -352,13 +353,13 @@
           modules = [
             (
               { lib, ... }:
+              let
+                url = builtins.getEnv "LOSOS_EDGE_URL";
+                named = lib.hasPrefix "http://" url || lib.hasPrefix "https://" url;
+              in
               {
-                losos.installer.tangEdge = true;
-                losos.proxy.registrarUrl =
-                  let
-                    url = builtins.getEnv "LOSOS_EDGE_URL";
-                  in
-                  lib.mkIf (url != "") (lib.mkDefault url);
+                losos.installer.tangEdge = named;
+                losos.edgeGateway.registrarUrl = lib.mkIf named (lib.mkDefault url);
                 image.baseName = lib.mkForce "losos-installer-edge";
                 isoImage.volumeID = lib.mkForce "LOSOS_EDGE";
               }
@@ -540,6 +541,8 @@
             # The end of the launch film's score, played when the box is
             # switched on.
             ./modules/startup-sound.nix
+            # The AI master switch and the effective flags lososd reads.
+            ./modules/ai.nix
             # The model the widget builder asks, on loopback.
             ./modules/builder.nix
             # LosOS Tag, the assistant tagged in chat (`modules/tag.nix`).
@@ -577,6 +580,9 @@
             # Calls from chat rooms and DMs: the SFU, as the shared user, which
             # forwards only frames the browsers encrypted (backend/src/calls/).
             ./modules/calls.nix
+            # On-device AI: the small model every app's AI runs on in the
+            # browser, served at /ai-model/ (nix/on-device-ai.nix).
+            ./modules/on-device-ai.nix
             # Backups to the owner's S3 bucket, restoring them, and the
             # boot-time wipe of an erase (backend/src/{backup,erase}.rs).
             ./modules/backup.nix
@@ -605,8 +611,8 @@
             # off by default): the `losos-registrar lab` helper lososd relays
             # /api/lab to.
             ./modules/lab.nix
-            # LosOS Git, the box's Git server (backend/src/forge/).
-            ./modules/git.nix
+            # LosOS Repos, the box's Git server (backend/src/forge/).
+            ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.
             ./modules/mail.nix
             # Mesh CI: GitHub Actions workflows on the boxes of the mesh,
@@ -667,14 +673,14 @@
       # The master-proxy edge: Traefik (master), the QUIC tunnel server, and
       # losos-registrar (serve) on a public VPS. Exported as a module, not a
       # nixosConfiguration: the VPS flake imports this next to its own
-      # hardware/bootloader config and sets losos.edge.* (a bare
+      # hardware/bootloader config and sets losos.edgeGateway.* (a bare
       # nixosConfiguration would fail the root-fs/bootloader assertions and
       # could not be configured from outside anyway). `self` is baked in so
-      # losos.edge.registrar.package resolves to this flake's registrar.
+      # losos.edgeGateway.registrar.package resolves to this flake's registrar.
       # The edge of the two-VM LAN demo (nix/demo/edge-lan/): the edge module on a
       # QEMU VM that is also the LAN's router. `nix build
       # .#nixosConfigurations.edge-demo.config.system.build.vm` makes the
-      # run script; nix/demo/edge-lan/run.sh drives it beside the installer ISO.
+      # run script; nix/demo/edge-lan/run.ts drives it beside the installer ISO.
       nixosConfigurations.edge-demo = nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
@@ -755,6 +761,8 @@
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
+        # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
+        losos-mdns-discovery = import ./nix/tests/mdns-discovery.nix { inherit pkgs; };
         losos-edge-manage = import ./nix/tests/edge-manage.nix { inherit pkgs; };
         losos-edge-statistics = import ./nix/tests/edge-statistics.nix { inherit pkgs; };
         losos-edge-federation = import ./nix/tests/edge-federation.nix { inherit pkgs; };
@@ -878,7 +886,7 @@
         # 4.5 GiB copy over WebDAV (nix/tests/cloud-shell.nix).
         losos-cloud-shell = import ./nix/tests/cloud-shell.nix { inherit pkgs; };
         losos-live-edge-proof = import ./nix/demo/live-edge/proof.nix { inherit pkgs; };
-        # How fast LosOS Cloud and LosOS Git take files in on a two-core,
+        # How fast LosOS Cloud and LosOS Repos take files in on a two-core,
         # 4 GiB box, as numbers to compare trees by (nix/tests/upload-speed.nix).
         losos-upload-speed = import ./nix/tests/upload-speed.nix { inherit pkgs; };
         # The right-click menu on the admin page and in LosOS Cloud, with
@@ -982,27 +990,27 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko; };
-        # LosOS Git: Forgejo's repositories moved in, the configuration
+        # LosOS Repos: Forgejo's repositories moved in, the configuration
         # repository's round trip through lososd, clone and push through
-        # nginx, and who it believes (nix/tests/git.nix).
-        losos-git = import ./nix/tests/git.nix { inherit pkgs; };
+        # nginx, and who it believes (nix/tests/repos.nix).
+        losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request reviewed and merged, the
-        # worktrees (nix/tests/git-pages.nix).
-        losos-git-pages = import ./nix/tests/git-pages.nix { inherit pkgs; };
-        # LosOS Git's issue tracker: Forgejo's issues and LosOS Cloud's
+        # worktrees (nix/tests/repos-pages.nix).
+        losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
+        # LosOS Repos's issue tracker: Forgejo's issues and LosOS Cloud's
         # boards carried over, closing words in commits and pull requests,
-        # and the pages from Chromium (nix/tests/git-issues.nix).
-        losos-git-issues = import ./nix/tests/git-issues.nix { inherit pkgs; };
-        # LosOS Wiki: spaces kept as LosOS Git wikis, written with git and in
+        # and the pages from Chromium (nix/tests/repos-issues.nix).
+        losos-repos-issues = import ./nix/tests/repos-issues.nix { inherit pkgs; };
+        # LosOS Wiki: spaces kept as LosOS Repos wikis, written with git and in
         # the browser, the directory with the knowledge bases, and each
         # space's published site (nix/tests/wiki.nix).
         losos-wiki = import ./nix/tests/wiki.nix { inherit pkgs; };
-        # People of another box in LosOS Git by their chat address, and a
-        # repository's chat room between two boxes (nix/tests/git-federation.nix).
-        losos-git-federation = import ./nix/tests/git-federation.nix { inherit pkgs; };
-        # A Forgejo box's switch: everything it held, carried into LosOS Git.
-        losos-git-forgejo = import ./nix/tests/git-forgejo.nix { inherit pkgs; };
-        # Mesh CI: a push to LosOS Git runs its GitHub Actions workflows on
+        # People of another box in LosOS Repos by their chat address, and a
+        # repository's chat room between two boxes (nix/tests/repos-federation.nix).
+        losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
+        # A Forgejo box's switch: everything it held, carried into LosOS Repos.
+        losos-repos-forgejo = import ./nix/tests/repos-forgejo.nix { inherit pkgs; };
+        # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.
         losos-mesh-ci = import ./nix/tests/mesh-ci.nix {
@@ -1017,8 +1025,8 @@
           screens = true;
         };
         # LosOS Reviewer: the code model's reviews of pull requests, on
-        # recorded answers (nix/tests/git-reviewer.nix).
-        losos-git-reviewer = import ./nix/tests/git-reviewer.nix { inherit pkgs; };
+        # recorded answers (nix/tests/repos-reviewer.nix).
+        losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
         # The signed installer medium under OVMF's Secure Boot build: the
         # real ISO (plus the test backdoor) signed with a throwaway key the
         # sandbox makes, boots with that key enrolled beside Microsoft's and
@@ -1039,6 +1047,37 @@
         # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
         # unlock or to run, and the stock box is untouched
         # (nix/tests/edgeless-eval.nix).
+        # Not a VM: the retired losos.proxy.* / losos.edge.* names still
+        # evaluate as losos.edgeGateway.* (nix/tests/edge-gateway-rename.nix).
+        losos-edge-gateway-rename = import ./nix/tests/edge-gateway-rename.nix {
+          inherit pkgs;
+          inherit (nixpkgs) lib;
+          box =
+            (self.nixosConfigurations.install.extendModules {
+              modules = [
+                {
+                  # overrides.nix assigns the new name; the alias copies the
+                  # old one at the same priority, so both must agree.
+                  losos.edgeGateway.tunnel.enable = nixpkgs.lib.mkForce true;
+                  losos.proxy.enable = true;
+                  losos.proxy.registrarUrl = nixpkgs.lib.mkForce "http://gw.test:8443";
+                  losos.proxy.edgeTunnelEndpoint = nixpkgs.lib.mkForce "gw.test:2333";
+                  losos.proxy.hostname = nixpkgs.lib.mkForce "box.example.test";
+                }
+              ];
+            }).config;
+          edge =
+            (self.nixosConfigurations.edge-gateway.extendModules {
+              modules = [
+                {
+                  losos.edge.enable = nixpkgs.lib.mkForce true;
+                  losos.edge.publicDomain = nixpkgs.lib.mkForce "acme.test";
+                  losos.edge.bansFile = nixpkgs.lib.mkForce "/tmp/edge-bans.json";
+                  losos.edge.gateway.enable = nixpkgs.lib.mkForce true;
+                }
+              ];
+            }).config;
+        };
         losos-edgeless-eval = import ./nix/tests/edgeless-eval.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;
@@ -1082,12 +1121,18 @@
             (self.nixosConfigurations.install.extendModules {
               modules = [
                 {
-                  losos.proxy.enable = nixpkgs.lib.mkForce true;
+                  losos.edgeGateway.tunnel.enable = nixpkgs.lib.mkForce true;
                   losos.hostName = nixpkgs.lib.mkForce "invariants";
                   losos.cluster.enable = nixpkgs.lib.mkForce true;
                 }
               ];
             }).config;
+        };
+        # No baked-in edge host in the published defaults or the live-edge demo.
+        losos-no-hardcoded-edge = import ./nix/tests/no-hardcoded-edge.nix {
+          inherit pkgs;
+          inherit (self.nixosConfigurations.install) config;
+          src = ./.;
         };
       };
     };

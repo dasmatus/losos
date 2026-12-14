@@ -5,7 +5,7 @@ sidebar_position: 5
 
 # Wo die Apps laufen
 
-LosOS Cloud und LosOS Git sind Dienste der Box selbst, wie die Admin-Seiten.
+LosOS Cloud und LosOS Repos sind Dienste der Box selbst, wie die Admin-Seiten.
 Jeder läuft als eigener Systemdienst mit eigenem Datenverzeichnis, und
 keiner braucht einen Cluster. Du findest sie auf jeder Box unter denselben
 Adressen.
@@ -31,11 +31,11 @@ Mitternacht würde diese Apps also vom Netz nehmen.
 
 ## Wo die Apps sind \{#where-the-apps-are}
 
-![Der Bereich Apps: LosOS Cloud, LosOS Git, eine installierte App und darunter Mehr finden.](@site/docs/img/apps-de.png)
+![Der Bereich Apps: LosOS Cloud, LosOS Repos, eine installierte App und darunter Mehr finden.](@site/docs/img/apps-de.png)
 
 | App          | Adresse             | Hinweis                                                                                   |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |
 | LosOS Cloud  | `/cloud/`           | Die Apps für Computer und Telefon bekommen die Adresse der Box ohne Pfad.                 |
-| LosOS Git    | `/git/`             | Schalte es im Bereich Apps ab, wenn du es nicht willst.                                   |
+| LosOS Repos    | `/repos/`             | Schalte es im Bereich Apps ab, wenn du es nicht willst.                                   |
 | Admin-Seiten | `/`                 | Nur im LAN.                                                                               |
 | Handbuch     | `/handbook/`        | Nur im LAN.                                                                               |

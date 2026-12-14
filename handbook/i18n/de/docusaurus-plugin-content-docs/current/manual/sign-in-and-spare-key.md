@@ -57,9 +57,9 @@ Nach einigen falschen Passwörtern hintereinander weist LosOS Login diesen
 Namen ein paar Minuten lang ab. Warte und versuch es dann noch einmal.
 :::
 
-## LosOS Cloud und LosOS Git \{#losos-cloud-and-losos-git}
+## LosOS Cloud und LosOS Repos \{#losos-cloud-and-losos-repos}
 
-LosOS Cloud und LosOS Git melden dich ebenfalls über LosOS Login an, im
+LosOS Cloud und LosOS Repos melden dich ebenfalls über LosOS Login an, im
 eigenen Netz der Box und über das Internet gleichermaßen. Öffnest du eine
 der beiden abgemeldet, landest du bei LosOS Login; meldest du dich dort
 einmal an, lassen dich beide Apps herein, ohne zweites Passwort. Keine der
@@ -83,7 +83,7 @@ Der Netzwerkordner von LosOS Cloud nimmt im Netz der Box deinen Namen und
 dein Passwort von LosOS Login, über das Internet ein App-Passwort; siehe
 [Dateien auf deinem Computer](files-on-your-computer).
 
-**Abmelden** in LosOS Cloud meldet dich auch bei LosOS Login ab. LosOS Git
+**Abmelden** in LosOS Cloud meldet dich auch bei LosOS Login ab. LosOS Repos
 führt keine eigene Anmeldung: Es fragt auf jeder Seite LosOS Login, also
 meldet dich das Abmelden bei LosOS Login (in den Admin-Seiten oder in LosOS
 Cloud) auch dort ab. Ein schon offener Tab von LosOS Cloud bleibt angemeldet,
@@ -135,7 +135,7 @@ Was jede Rolle darf, zeigt die Tabelle unter
 ![Der Bereich Benutzer: alle mit ihrer Rolle und die Tabelle, was jede Rolle darf.](@site/docs/img/settings-users-de.png)
 
 Bei einer neuen Person ist **Eigenes Konto** eingeschaltet. Gib Namen und Passwort selbst weiter. Die Anmeldung läuft über LosOS Login.
-LosOS Cloud und LosOS Git legen beim ersten Öffnen jeweils ein eigenes Konto
+LosOS Cloud und LosOS Repos legen beim ersten Öffnen jeweils ein eigenes Konto
 an.
 
 Jede Person trägt ein Abzeichen mit ihrer Rolle. Wer eine Authenticator-App
@@ -159,7 +159,7 @@ Jede Person in der Liste hat diese Knöpfe:
   eins hat.
 - **Entfernen** beendet sofort die Anmeldung an den Admin-Seiten und an
   beiden Apps und löscht das Profil. Konten und Dateien in LosOS Cloud und
-  LosOS Git bleiben auf der Box.
+  LosOS Repos bleiben auf der Box.
 
 Deine eigene Zeile hat keine Knöpfe. Die Zeile des Besitzers hat nur
 **Zwei-Faktor zurücksetzen**, für einen anderen Administrator. Den Besitzer
@@ -186,14 +186,14 @@ für den Ersatzschlüssel, der kein Konto hat.
   niemand mit einem Bild als du ausgeben kann. Die Farbe, die du wählst, ist
   auch die Akzentfarbe deiner eigenen Seiten. Sie färbt Knöpfe, Links und
   den gewählten Platz in der Seitenleiste, in den Verwaltungsseiten, in
-  LosOS Cloud und in LosOS Git, mit oder ohne JavaScript. Solange du keine
+  LosOS Cloud und in LosOS Repos, mit oder ohne JavaScript. Solange du keine
   wählst, bleiben deine Seiten petrolfarben.
 - **Deine Angaben**: vollständiger Name und E-Mail-Adresse. LosOS Cloud und
-  LosOS Git zeigen dieselben. Nur ein Administrator kann deinen
+  LosOS Repos zeigen dieselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.
 - **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn
   die Box diese Regel hat. Ein neues Passwort folgt denselben Regeln wie das
-  erste und öffnet auch LosOS Cloud und LosOS Git.
+  erste und öffnet auch LosOS Cloud und LosOS Repos.
 - **Zwei-Faktor-Anmeldung**: ob du eine Authenticator-App hast und wie
   viele Passkeys. **LosOS Login öffnen** öffnet die eigene Seite von LosOS
   Login in einem neuen Tab, wo du sie hinzufügst oder entfernst. Mit einem
@@ -217,11 +217,11 @@ Benutzer > Anmelderegeln**:
 
 Wen eine Regel erfasst, der ist angehalten. Die Person meldet sich weiter
 an, aber die Admin-Seiten zeigen ihr nur **Dein Konto**, mit einem Hinweis,
-was zu tun ist, und LosOS Login hält sie aus LosOS Cloud und LosOS Git
+was zu tun ist, und LosOS Login hält sie aus LosOS Cloud und LosOS Repos
 heraus. Sobald sie ein neues Passwort wählt oder einen zweiten Faktor
 hinzufügt, öffnet sich der Rest wieder. Nach einem neuen zweiten Faktor
 fragt LosOS Login einmal danach, bevor die nächste Seite kommt. Wer
-angehalten ist und LosOS Cloud oder LosOS Git öffnet, sieht eine Seite, die
+angehalten ist und LosOS Cloud oder LosOS Repos öffnet, sieht eine Seite, die
 zum eigenen Konto schickt; das öffnet sich im eigenen Netz der Box.
 
 Bevor du die Zwei-Faktor-Anmeldung verlangst, füge deinem eigenen Konto eine
@@ -272,7 +272,7 @@ LosOS Login nimmt Passkeys an. Du fügst einen auf der Seite von LosOS Login
 hinzu, die du aus [Dein Konto](#your-account) öffnest, über HTTPS, sobald
 das Zertifikat der Box installiert ist. Auf der Anmeldeseite meldet dich ein
 Handy oder Laptop dann mit seiner eigenen Entsperrung an statt mit Name und
-Passwort, für die Admin-Seiten, LosOS Cloud und LosOS Git gleichermaßen. Ein
+Passwort, für die Admin-Seiten, LosOS Cloud und LosOS Repos gleichermaßen. Ein
 Passkey ist kein zweiter Ersatzschlüssel: Er öffnet nur dein eigenes Konto.
 
 ## Das Zeitfenster zum Beanspruchen \{#the-claim-window}

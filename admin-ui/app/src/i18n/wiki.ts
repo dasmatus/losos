@@ -2,13 +2,13 @@ import { defineMessages } from "./define";
 
 /* LosOS Wiki (src/wikis/ in the admin shell, src/wiki/ for a space's
  * published site): the box's directory of wikis, and the spaces whose pages
- * are written here. A space is a LosOS Git repository's wiki. */
+ * are written here. A space is a LosOS Repos repository's wiki. */
 export default defineMessages({
   "wiki.title": { en: "Wiki", sk: "Wiki", de: "Wiki" },
   "wiki.summary": {
-    en: "Every wiki on this box you may read: the spaces kept in LosOS Git, the knowledge bases published from Notes, and the handbook.",
-    sk: "Všetky wiki na tomto boxe, ktoré smiete čítať: priestory uložené v LosOS Git, znalostné bázy zverejnené z Poznámok a príručka.",
-    de: "Jedes Wiki auf dieser Box, das du lesen darfst: die Bereiche in LosOS Git, die aus Notizen veröffentlichten Wissensdatenbanken und das Handbuch.",
+    en: "Every wiki on this box you may read: the spaces kept in LosOS Repos, the knowledge bases published from Notes, and the handbook.",
+    sk: "Všetky wiki na tomto boxe, ktoré smiete čítať: priestory uložené v LosOS Repos, znalostné bázy zverejnené z Poznámok a príručka.",
+    de: "Jedes Wiki auf dieser Box, das du lesen darfst: die Bereiche in LosOS Repos, die aus Notizen veröffentlichten Wissensdatenbanken und das Handbuch.",
   },
   "wiki.all": { en: "All wikis", sk: "Všetky wiki", de: "Alle Wikis" },
   "wiki.search": { en: "Search every wiki", sk: "Hľadať vo všetkých wiki", de: "Alle Wikis durchsuchen" },
@@ -26,9 +26,9 @@ export default defineMessages({
     de: "„{query}“ im Handbuch suchen",
   },
   "wiki.gitDown": {
-    en: "LosOS Git does not answer, so its spaces are missing for now.",
-    sk: "LosOS Git neodpovedá, preto tu jeho priestory zatiaľ chýbajú.",
-    de: "LosOS Git antwortet nicht, darum fehlen seine Bereiche vorerst.",
+    en: "LosOS Repos does not answer, so its spaces are missing for now.",
+    sk: "LosOS Repos neodpovedá, preto tu jeho priestory zatiaľ chýbajú.",
+    de: "LosOS Repos antwortet nicht, darum fehlen seine Bereiche vorerst.",
   },
   "wiki.noSpaces": {
     en: "No space yet. Make one, or open the wiki of a repository you have.",
@@ -93,9 +93,9 @@ export default defineMessages({
   "wiki.space.new": { en: "New space", sk: "Nový priestor", de: "Neuer Bereich" },
   "wiki.space.newTitle": { en: "New space", sk: "Nový priestor", de: "Neuer Bereich" },
   "wiki.space.newBody": {
-    en: "A space is a repository in LosOS Git with its wiki. Whoever may read the repository reads the space, and whoever may push to it writes.",
-    sk: "Priestor je repozitár v LosOS Git s jeho wiki. Kto smie čítať repozitár, číta aj priestor, a kto doň smie posielať zmeny, píše.",
-    de: "Ein Bereich ist ein Repository in LosOS Git mit seinem Wiki. Wer das Repository lesen darf, liest den Bereich, und wer hineinpushen darf, schreibt.",
+    en: "A space is a repository in LosOS Repos with its wiki. Whoever may read the repository reads the space, and whoever may push to it writes.",
+    sk: "Priestor je repozitár v LosOS Repos s jeho wiki. Kto smie čítať repozitár, číta aj priestor, a kto doň smie posielať zmeny, píše.",
+    de: "Ein Bereich ist ein Repository in LosOS Repos mit seinem Wiki. Wer das Repository lesen darf, liest den Bereich, und wer hineinpushen darf, schreibt.",
   },
   "wiki.space.name": { en: "Name", sk: "Názov", de: "Name" },
   "wiki.space.nameHint": {
@@ -232,8 +232,8 @@ export default defineMessages({
   },
   "wiki.site.offline.title": { en: "The space did not load", sk: "Priestor sa nenačítal", de: "Der Bereich wurde nicht geladen" },
   "wiki.site.offline.text": {
-    en: "LosOS Git does not answer right now. Try again in a minute.",
-    sk: "LosOS Git práve neodpovedá. Skúste to znova o minútu.",
-    de: "LosOS Git antwortet gerade nicht. Versuch es in einer Minute noch einmal.",
+    en: "LosOS Repos does not answer right now. Try again in a minute.",
+    sk: "LosOS Repos práve neodpovedá. Skúste to znova o minútu.",
+    de: "LosOS Repos antwortet gerade nicht. Versuch es in einer Minute noch einmal.",
   },
 });

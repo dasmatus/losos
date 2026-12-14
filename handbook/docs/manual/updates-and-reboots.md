@@ -17,7 +17,7 @@ Two timers run on every box. The About pane shows both.
 
 ## What survives
 
-Only what is on a short list: your files and LosOS Git's data, the system's
+Only what is on a short list: your files and LosOS Repos's data, the system's
 own store, the settings you chose, the box's keys and identity, the mesh
 membership. Everything else is gone at 00:07. The
 [reference page](../reference/what-survives-a-reboot) has the list.
@@ -33,7 +33,7 @@ the next night.
 
 ## Where new versions come from
 
-The box keeps its description in its own repository, the one LosOS Git
+The box keeps its description in its own repository, the one LosOS Repos
 shows on the History pane. Before the 03:00 rebuild, it fetches the newest
 commit of the `main` branch at `https://github.com/dasmatus/losos.git` and
 makes it the box's next version, as one commit named `Update to
@@ -45,7 +45,7 @@ Apply after it.
 
 :::note[Your own changes stop updates]
 If you changed any other file in the box's repository, for example by
-pushing a commit to LosOS Git from a clone, the box keeps your change and
+pushing a commit to LosOS Repos from a clone, the box keeps your change and
 does not update. The History pane says so. Put those files back to follow
 the project again.
 :::

@@ -321,7 +321,7 @@ pub const BACKUPS_CLIENT_ID: &str = "losos-backups";
 pub const TUI_CLIENT_ID: &str = "losos-tui";
 
 /// The one route a backups token reaches: `POST`, which hands the computer
-/// its LosOS Cloud app password and LosOS Git token
+/// its LosOS Cloud app password and LosOS Repos token
 /// (`backend/src/losos.rs`, `cmd_device_backups`).
 pub const BACKUPS_ROUTE: &str = "/api/devices/backups";
 
@@ -341,8 +341,8 @@ pub const COMPANION_ROUTES: &[&str] = &[
     "/api/status",
     "/api/cloud/files",
     "/api/cloud/text",
-    "/api/git/repos",
-    "/api/git/text",
+    "/api/repos/repos",
+    "/api/repos/text",
     "/api/mail",
     "/api/mail/messages",
     "/api/mail/messages/{id}",

@@ -1,7 +1,7 @@
 import { defineMessages } from "./define";
 
 /* The Advanced pane (every option the box declares, with a typed editor
- * each) and the History pane (the configuration repository on LosOS Git).
+ * each) and the History pane (the configuration repository on LosOS Repos).
  * The pane names and summaries sit with the other panes in settings.ts. */
 
 export default defineMessages({
@@ -232,9 +232,9 @@ export default defineMessages({
     de: "Wo die Konfiguration liegt",
   },
   "history.repo.onGit": {
-    en: "On LosOS Git",
-    sk: "V LosOS Git",
-    de: "In LosOS Git",
+    en: "On LosOS Repos",
+    sk: "V LosOS Repos",
+    de: "In LosOS Repos",
   },
   "history.repo.open": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
   "history.repo.branch": { en: "Branch", sk: "Vetva", de: "Branch" },
@@ -249,19 +249,19 @@ export default defineMessages({
     de: "Clone-Adresse",
   },
   "history.repo.off": {
-    en: "LosOS Git is off on this box, so the configuration stays in the box's own history only. Every change is still committed there.",
-    sk: "LosOS Git je na tomto zariadení vypnutý, takže konfigurácia zostáva len vo vlastnej histórii zariadenia. Každá zmena sa tam stále ukladá.",
-    de: "LosOS Git ist auf dieser Box aus, die Konfiguration bleibt also nur in der eigenen Historie der Box. Jede Änderung wird dort trotzdem festgehalten.",
+    en: "LosOS Repos is off on this box, so the configuration stays in the box's own history only. Every change is still committed there.",
+    sk: "LosOS Repos je na tomto zariadení vypnutý, takže konfigurácia zostáva len vo vlastnej histórii zariadenia. Každá zmena sa tam stále ukladá.",
+    de: "LosOS Repos ist auf dieser Box aus, die Konfiguration bleibt also nur in der eigenen Historie der Box. Jede Änderung wird dort trotzdem festgehalten.",
   },
   "history.repo.caption": {
-    en: "The box keeps its configuration in a private repository on LosOS Git, owned by your account, and pushes every change there. Clone it with your LosOS Git password, edit modules/overrides.nix, push, and the box takes the commit within a minute and rebuilds, after checking each line the way this page does. A rewritten history is left alone and reported here.",
-    sk: "Zariadenie uchováva svoju konfiguráciu v súkromnom repozitári na LosOS Git, ktorý vlastní váš účet, a posiela tam každú zmenu. Naklonujte ho so svojím heslom do LosOS Git, upravte modules/overrides.nix, pošlite zmeny a zariadenie commit do minúty prevezme a prestaví sa, po kontrole každého riadku rovnako, ako to robí táto stránka. Prepísaná história sa nechá tak a nahlási sa tu.",
-    de: "Die Box hält ihre Konfiguration in einem privaten Repository auf LosOS Git, das deinem Konto gehört, und pusht jede Änderung dorthin. Klone es mit deinem LosOS-Git-Passwort, bearbeite modules/overrides.nix, pushe, und die Box übernimmt den Commit innerhalb einer Minute und baut neu, nachdem sie jede Zeile so geprüft hat wie diese Seite. Eine umgeschriebene Historie wird nicht angefasst und hier gemeldet.",
+    en: "The box keeps its configuration in a private repository on LosOS Repos, owned by your account, and pushes every change there. Clone it with your LosOS Repos password, edit modules/overrides.nix, push, and the box takes the commit within a minute and rebuilds, after checking each line the way this page does. A rewritten history is left alone and reported here.",
+    sk: "Zariadenie uchováva svoju konfiguráciu v súkromnom repozitári na LosOS Repos, ktorý vlastní váš účet, a posiela tam každú zmenu. Naklonujte ho so svojím heslom do LosOS Repos, upravte modules/overrides.nix, pošlite zmeny a zariadenie commit do minúty prevezme a prestaví sa, po kontrole každého riadku rovnako, ako to robí táto stránka. Prepísaná história sa nechá tak a nahlási sa tu.",
+    de: "Die Box hält ihre Konfiguration in einem privaten Repository auf LosOS Repos, das deinem Konto gehört, und pusht jede Änderung dorthin. Klone es mit deinem LosOS-Git-Passwort, bearbeite modules/overrides.nix, pushe, und die Box übernimmt den Commit innerhalb einer Minute und baut neu, nachdem sie jede Zeile so geprüft hat wie diese Seite. Eine umgeschriebene Historie wird nicht angefasst und hier gemeldet.",
   },
   "history.sync.title": {
-    en: "Sync with LosOS Git",
-    sk: "Synchronizácia s LosOS Git",
-    de: "Abgleich mit LosOS Git",
+    en: "Sync with LosOS Repos",
+    sk: "Synchronizácia s LosOS Repos",
+    de: "Abgleich mit LosOS Repos",
   },
   "history.sync.now": { en: "Sync now", sk: "Synchronizovať teraz", de: "Jetzt abgleichen" },
   "history.sync.syncing": { en: "Syncing…", sk: "Synchronizuje sa…", de: "Gleicht ab…" },
@@ -271,9 +271,9 @@ export default defineMessages({
     de: "Zuletzt geprüft {when}",
   },
   "history.sync.remote": {
-    en: "LosOS Git has {sha}",
-    sk: "LosOS Git má {sha}",
-    de: "LosOS Git hat {sha}",
+    en: "LosOS Repos has {sha}",
+    sk: "LosOS Repos má {sha}",
+    de: "LosOS Repos hat {sha}",
   },
   "history.sync.state.off": { en: "Off", sk: "Vypnuté", de: "Aus" },
   "history.sync.state.pending": { en: "Not yet", sk: "Zatiaľ nie", de: "Noch nicht" },
@@ -282,9 +282,9 @@ export default defineMessages({
   "history.sync.state.refused": { en: "Refused", sk: "Odmietnuté", de: "Abgelehnt" },
   "history.sync.state.diverged": { en: "Diverged", sk: "Rozišlo sa", de: "Auseinandergelaufen" },
   "history.sync.state.unavailable": {
-    en: "LosOS Git not answering",
-    sk: "LosOS Git neodpovedá",
-    de: "LosOS Git antwortet nicht",
+    en: "LosOS Repos not answering",
+    sk: "LosOS Repos neodpovedá",
+    de: "LosOS Repos antwortet nicht",
   },
   "history.sync.state.error": { en: "Error", sk: "Chyba", de: "Fehler" },
   "history.update.title": {
@@ -380,9 +380,9 @@ export default defineMessages({
     de: "Noch keine Änderungen festgehalten.",
   },
   "history.commits.caption": {
-    en: "The last forty. Each Apply, storage change and reset is one commit, named after the settings it changed; the full list is on LosOS Git.",
-    sk: "Posledných štyridsať. Každé Použitie, zmena úložiska a reset je jeden commit pomenovaný podľa nastavení, ktoré zmenil; celý zoznam je na LosOS Git.",
-    de: "Die letzten vierzig. Jedes Anwenden, jede Speicheränderung und jeder Reset ist ein Commit, benannt nach den geänderten Einstellungen; die vollständige Liste steht auf LosOS Git.",
+    en: "The last forty. Each Apply, storage change and reset is one commit, named after the settings it changed; the full list is on LosOS Repos.",
+    sk: "Posledných štyridsať. Každé Použitie, zmena úložiska a reset je jeden commit pomenovaný podľa nastavení, ktoré zmenil; celý zoznam je na LosOS Repos.",
+    de: "Die letzten vierzig. Jedes Anwenden, jede Speicheränderung und jeder Reset ist ein Commit, benannt nach den geänderten Einstellungen; die vollständige Liste steht auf LosOS Repos.",
   },
   "history.loadError": {
     en: "The history could not be read: {message}",

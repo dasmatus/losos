@@ -1,7 +1,7 @@
-//! The LosOS source, cloned into LosOS Git the first time the box starts.
+//! The LosOS source, cloned into LosOS Repos the first time the box starts.
 //!
 //! `dasmatus/losos` is the box's own tree. A fresh appliance should already
-//! hold a copy under LosOS Git, owned by the first person made on the box,
+//! hold a copy under LosOS Repos, owned by the first person made on the box,
 //! with GitHub as `origin` so Settings can show the remote and whether the
 //! copy is in step. The clone is idempotent: a second start, a restored
 //! backup, or a person made after the clone, all leave one repository.
@@ -16,7 +16,7 @@ use super::server::State;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Where the box clones from, unless `$LOSOS_GIT_SEED_URL` says otherwise
+/// Where the box clones from, unless `$LOSOS_REPOS_SEED_URL` says otherwise
 /// (tests point it at a local repository).
 pub const UPSTREAM: &str = "https://github.com/dasmatus/losos.git";
 /// The repository's name under the first person.
@@ -73,10 +73,11 @@ pub fn ensure(state: &State) {
 }
 
 /// Whether this service was asked to seed the box. The unit sets
-/// `LOSOS_GIT_SEED_URL`; a test that starts `losos-git` does not, so it never
+/// `LOSOS_REPOS_SEED_URL`; a test that starts `losos-repos` does not, so it never
 /// fetches the upstream repository.
 pub fn configured() -> bool {
-    std::env::var("LOSOS_GIT_SEED_URL")
+    std::env::var("LOSOS_REPOS_SEED_URL")
+        .or_else(|_| std::env::var("LOSOS_GIT_SEED_URL"))
         .ok()
         .is_some_and(|url| !url.trim().is_empty())
 }
@@ -175,7 +176,7 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
     tracing::info!(
         owner = user.login.as_str(),
         repo = repo.name.as_str(),
-        "dasmatus/losos is on LosOS Git"
+        "dasmatus/losos is on LosOS Repos"
     );
     Ok(())
 }
@@ -233,7 +234,8 @@ pub fn assigned_repo(state: &State) -> anyhow::Result<Option<(User, Repo)>> {
 }
 
 fn upstream() -> String {
-    std::env::var("LOSOS_GIT_SEED_URL")
+    std::env::var("LOSOS_REPOS_SEED_URL")
+        .or_else(|_| std::env::var("LOSOS_GIT_SEED_URL"))
         .ok()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| UPSTREAM.to_string())
@@ -329,7 +331,7 @@ mod tests {
                 require_sign_in: false,
                 default_private: true,
                 push_create: false,
-                base_path: "/git".into(),
+                base_path: "/repos".into(),
                 matrix: matrix::MatrixConfig::default(),
             },
             store: Store::open(&dir.join("git.db")).unwrap(),

@@ -52,7 +52,7 @@ let
   );
 
   # /etc/nixos as the installer leaves it, so the configuration sync that
-  # makes the owner's account on LosOS Git has a repository to publish.
+  # makes the owner's account on LosOS Repos has a repository to publish.
   configTree = pkgs.writeShellScript "losos-config-tree" ''
     [ -e /etc/nixos/.git ] && exit 0
     install -d /etc/nixos/modules
@@ -90,7 +90,7 @@ pkgs.testers.nixosTest {
           ../../modules/tls.nix
           ../../modules/daemon.nix
           ../../modules/identity.nix
-          ../../modules/git.nix
+          ../../modules/repos.nix
           ../../modules/config-repo.nix
         ];
         # configuration.nix is not imported; the claim checks Host against
@@ -252,8 +252,8 @@ pkgs.testers.nixosTest {
             tasks = [c["task"] for c in data["collections"]["chores"]]
             assert tasks == ["Water the plants"], tasks
 
-        GIT_ADMIN = box.succeed("cat /var/lib/losos-git/admin-token").strip()
-        BARE = "/var/lib/losos-git/repositories/notshared/app-chores.git"
+        GIT_ADMIN = box.succeed("cat /var/lib/losos-repos/admin-token").strip()
+        BARE = "/var/lib/losos-repos/repositories/notshared/app-chores.git"
 
         def remote_head():
             return box.succeed(f"git -c safe.directory='*' --git-dir {BARE} rev-parse main").strip()
@@ -263,7 +263,7 @@ pkgs.testers.nixosTest {
                 f"curl -sf -H 'Authorization: Bearer {TOKEN}' 127.0.0.1:8082/api/user-apps/u1"
             ))["app"]
 
-        with subtest("the saved app is in a private repository of its own on LosOS Git"):
+        with subtest("the saved app is in a private repository of its own on LosOS Repos"):
             repo = json.loads(box.succeed(
                 f"curl -sf -H 'Authorization: token {GIT_ADMIN}' 127.0.0.1:3000/api/v1/repos/notshared/app-chores"
             ))
@@ -287,7 +287,7 @@ pkgs.testers.nixosTest {
             git_token = json.loads(out)["token"]
             git = "git -c http.sslVerify=false -c user.name=Matus -c user.email=matus@laptop"
             laptop.succeed(
-                f"GIT_TERMINAL_PROMPT=0 {git} clone -q https://x:{git_token}@mattbox.local/git/notshared/app-chores.git /tmp/app"
+                f"GIT_TERMINAL_PROMPT=0 {git} clone -q https://x:{git_token}@mattbox.local/repos/notshared/app-chores.git /tmp/app"
             )
             laptop.succeed("grep -q 'title=\"Chores\"' /tmp/app/app.jsx")
             laptop.succeed("sed -i 's/title=\"Chores\"/title=\"Chores at home\"/' /tmp/app/app.jsx")

@@ -13,7 +13,7 @@ It shows the same panes as the admin pages, in the same words and colours,
 and needs no SSH, because the box has none.
 
 It signs in with LosOS Login, the box's own sign-in, the same way the admin
-pages, LosOS Cloud and LosOS Git do. You approve it in the browser. From
+pages, LosOS Cloud and LosOS Repos do. You approve it in the browser. From
 then on the terminal acts as you: your role, and the parts of the box you
 were given. There is no separate terminal password, and no access token to
 copy off the Access tokens pane.
@@ -110,15 +110,15 @@ Login instead. `losos logout` removes the old sign-in. There is one way in.
 ## On the box's own network
 
 The terminal's calls stay on the box's own network, the same as the admin
-pages. LosOS Login, LosOS Cloud and LosOS Git answer through the internet.
+pages. LosOS Login, LosOS Cloud and LosOS Repos answer through the internet.
 The terminal does not send its calls out that way, because those calls
 carry the sign-in.
 
-## Use LosOS Cloud and LosOS Git from this computer
+## Use LosOS Cloud and LosOS Repos from this computer
 
 ```sh
 losos cloud setup
-losos git setup
+losos repos setup
 ```
 
 Each asks for your LosOS password, the one you sign in to LosOS Login
@@ -133,12 +133,12 @@ file managers that read GTK bookmarks), and opening it shows your files
 without asking for a password. The file manager asks once to accept the
 box's own certificate when it first connects.
 
-`git setup` asks the box for a LosOS Git token for this computer alone
+`git setup` asks the box for a LosOS Repos token for this computer alone
 and keeps it in the keychain. git then gets it from `losos` whenever it
 talks to the box, so cloning and pushing need no password:
 
 ```sh
-git clone https://mattbox.local/git/notshared/notes.git
+git clone https://mattbox.local/repos/notshared/notes.git
 ```
 
 When the box has its own certificate, the client tells git to accept exactly
@@ -147,7 +147,7 @@ that certificate's key, the same check `losos` makes.
 Both are named after the computer, as in "LosOS on laptop". `--device`
 picks another name. To take a computer's access away, delete its entry
 under **Security** in LosOS Cloud's settings, or under **Applications** in
-LosOS Git's. Running a setup again replaces that computer's password or
+LosOS Repos's. Running a setup again replaces that computer's password or
 token.
 
 ## In a script

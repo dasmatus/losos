@@ -9,7 +9,7 @@ slug: /manual/mesh-ci
 ![Mesh CI: runner tohto boxu a kedy berie úlohy iných boxov, potom behy, jeden beží, jeden zrušený a dva prešli, a hore Spustiť workflow.](@site/docs/img/mesh-ci-sk.png)
 
 Mesh CI spúšťa workflowy GitHub Actions vo vašich repozitároch v
-[LosOS Git](losos-git). Push alebo pull request spustí workflowy z
+[LosOS Repos](losos-repos). Push alebo pull request spustí workflowy z
 priečinka `.github/workflows/` v danom commite, boxy vašej siete si úlohy
 rozdelia a výsledok každej úlohy sa ukáže pri commite a v kontrolách pull
 requestu. **Mesh CI** v bočnom paneli ho otvorí na `/ci`.

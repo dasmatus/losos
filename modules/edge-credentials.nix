@@ -11,7 +11,7 @@
 # The deploy key is root's only because sealing with the host key and
 # restarting the gate need root. `restrict,command=` pins it to this one
 # script: no shell, no forwarding, no pty, and the only thing the workflow can
-# choose is which entry of `losos.edge.credentials.secrets` to replace.
+# choose is which entry of `losos.edgeGateway.credentials.secrets` to replace.
 #
 # The Stripe key's mode (test or live) is read off the key by the gate itself
 # (edge/registrar/src/stripe_mode.rs); this script only reports it.
@@ -23,7 +23,7 @@
 }:
 
 let
-  cfg = config.losos.edge;
+  cfg = config.losos.edgeGateway;
   creds = cfg.credentials.secrets;
 
   # One `--list` line per credential: sealed or not, and when.
@@ -128,7 +128,7 @@ in
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
-        losos.edge.credentials.secrets = {
+        losos.edgeGateway.credentials.secrets = {
           stripe-secret-key = {
             sealed = lib.mkDefault cfg.market.stripeSecretKeySealed;
             # A secret or restricted key whose mode can be read off it. The
@@ -184,7 +184,7 @@ in
         };
 
         environment.systemPackages = [ seal ];
-        losos.edge.credentials.sealPackage = seal;
+        losos.edgeGateway.credentials.sealPackage = seal;
       }
       (lib.mkIf (cfg.credentials.deployKey != null) {
         services.openssh.enable = true;

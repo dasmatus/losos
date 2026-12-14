@@ -13,9 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { git, GitError, type WikiPage } from "@/git/api";
-import { when, whenFull } from "@/git/format";
-import { Markdown } from "@/git/markdown";
+import { git, GitError, type WikiPage } from "@/repos/api";
+import { when, whenFull } from "@/repos/format";
+import { Markdown } from "@/repos/markdown";
 import { pageHref, pageTree, wikiLinks, wikiName, type PageNode } from "./links";
 import { ArrowRight, File, Folder } from "@keyline-icons/react";
 

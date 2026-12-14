@@ -42,8 +42,9 @@ import { contextMenu } from "@/lib/context-menu";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
-import { GitAccount, useGitChrome } from "@/git/session";
+import { GitAccount, useGitChrome } from "@/repos/session";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
@@ -89,7 +90,7 @@ import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, De
  * sub-entries. The magnifier at the top opens the command palette
  * (src/palette/), as Ctrl/Cmd+Shift+P and Ctrl/Cmd+K do, which finds every
  * entry here and also the pins, apps, files in LosOS Cloud and repositories
- * in LosOS Git.
+ * in LosOS Repos.
  *
  * On a wide screen the trigger (or Ctrl/Cmd+B) narrows the panel to a rail of
  * icons — the compact rail is the intended collapsed shape. Icons share one
@@ -189,14 +190,14 @@ const TREE: readonly Entry[] = [
   {
     kind: "link",
     key: "git",
-    to: "/git",
+    to: "/repos",
     label: "shell.nav.git",
     icon: GitBranch,
     children: [
-      { kind: "link", key: "git-repos", to: "/git", label: "git.nav.repos", icon: BookOpen },
-      { kind: "link", key: "git-issues", to: "/git/issues", label: "git.nav.issues", icon: ListTodo },
-      { kind: "link", key: "git-inbox", to: "/git/issues/inbox", label: "tracker.nav.inbox", icon: Inbox },
-      { kind: "link", key: "git-all", to: "/git/issues/all", label: "tracker.nav.all", icon: ListTodo },
+      { kind: "link", key: "git-repos", to: "/repos", label: "git.nav.repos", icon: BookOpen },
+      { kind: "link", key: "git-issues", to: "/repos/issues", label: "git.nav.issues", icon: ListTodo },
+      { kind: "link", key: "git-inbox", to: "/repos/issues/inbox", label: "tracker.nav.inbox", icon: Inbox },
+      { kind: "link", key: "git-all", to: "/repos/issues/all", label: "tracker.nav.all", icon: ListTodo },
     ],
   },
   {
@@ -289,7 +290,7 @@ const TREE: readonly Entry[] = [
     icon: Settings,
     railTo: "/settings",
     children: (
-      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
+      ["network", "look", "hardware", "statistics", "security", "account", "users", "moderation", "access", "credentials", "problems", "tag", "ai", "features", "advanced", "history", "logs", "backup", "about", "reset"] as const
     ).map(
       settingsLeaf,
     ),
@@ -377,10 +378,10 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   // and a repository, so the parent and the child are never both filled.
   if (entry.key === "git") return false;
   if (entry.key === "git-repos") {
-    return path === "/git" || (path.startsWith("/git/") && !path.startsWith("/git/issues"));
+    return path === "/repos" || (path.startsWith("/repos/") && !path.startsWith("/repos/issues"));
   }
   if (entry.key === "git-issues") {
-    return path === "/git/issues" || path.startsWith("/git/issues/p/") || path.startsWith("/git/issues/views/");
+    return path === "/repos/issues" || path.startsWith("/repos/issues/p/") || path.startsWith("/repos/issues/views/");
   }
   if (entry.key === "documents") return path === "/office";
   if (entry.key === "chat") return path === "/chat" || path.startsWith("/chat/");
@@ -577,6 +578,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
+          <OfflineSyncStatus compact={rail} />
           {/* On the rail the bell sits directly above the account button;
               expanded, they stay a row: the person, then the bell. */}
           <GitAccount />

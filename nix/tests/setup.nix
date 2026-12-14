@@ -34,17 +34,17 @@
 { pkgs }:
 
 let
-  # LosOS Git's stand-in, on the socket modules/containers.nix proxies /git/
-  # to (modules/git.nix). An nginx server block on the same socket is a
+  # LosOS Repos's stand-in, on the socket modules/containers.nix proxies /git/
+  # to (modules/repos.nix). An nginx server block on the same socket is a
   # faithful one, and it is here only so the "the vhost still has
   # containers.nix' routes" subtest asserts a 200 rather than a 502.
   stubGit = {
     services.nginx.virtualHosts."stub-git" = {
-      listen = [ { addr = "unix:/run/losos-git/http.sock"; } ];
+      listen = [ { addr = "unix:/run/losos-repos/http.sock"; } ];
       locations."/".extraConfig = ''return 200 "stub-git\n";'';
     };
-    # Where modules/git.nix's RuntimeDirectory would put the socket.
-    systemd.tmpfiles.rules = [ "d /run/losos-git 0750 nginx nginx -" ];
+    # Where modules/repos.nix's RuntimeDirectory would put the socket.
+    systemd.tmpfiles.rules = [ "d /run/losos-repos 0750 nginx nginx -" ];
   };
 in
 
@@ -69,7 +69,7 @@ pkgs.testers.nixosTest {
         # See the file header: not a gate on the setup routes, and off here so
         # the admin UI package stays out of this closure.
         admin.enable = false;
-        # Only the front vhost's route to it; LosOS Git is the stand-in above.
+        # Only the front vhost's route to it; LosOS Repos is the stand-in above.
         git.enable = true;
       };
 
@@ -165,7 +165,7 @@ pkgs.testers.nixosTest {
         # Not because a certificate is secret — it is not — but because
         # master-proxy tunnel traffic reaches this vhost from 127.0.0.1, so a
         # route that answers loopback is a route on the public internet the
-        # moment losos.proxy.enable is on. A version of this subtest expecting
+        # moment losos.edgeGateway.tunnel.enable is on. A version of this subtest expecting
         # 200 here is testing that bug.
         for path in (CERT_URL, STATE_URL, SH_URL, PS1_URL):
             got = code(f"http://127.0.0.1{path}")
@@ -267,7 +267,7 @@ pkgs.testers.nixosTest {
         assert cors(STATE_URL, "https://evil.example") is None
         assert cors(STATE_URL, "http://losos-edge.dasmat.us") is None, "scheme is part of the origin"
         assert cors(CERT_URL, FINDER) is None, "the certificate is not for other origins"
-        assert cors("/git/", FINDER) is None, "the service route gets no CORS header"
+        assert cors("/repos/", FINDER) is None, "the service route gets no CORS header"
         # And allowing the read did not cost the route its security headers.
         h = headers(STATE_URL, f"-H 'Origin: {FINDER}'")
         assert "default-src 'none'" in h.get("content-security-policy", ""), h
@@ -355,7 +355,7 @@ pkgs.testers.nixosTest {
         # declaring a vhost of its own; this is the assertion that the merge did
         # not displace what was already there.
         got = code("http://127.0.0.1/git/")
-        assert got == "200", f"/git/ went missing: {got}"
+        assert got == "200", f"/repos/ went missing: {got}"
         assert "stub-git" in appliance.succeed("curl -s http://127.0.0.1/git/")
 
     with subtest("republishing changes nothing"):

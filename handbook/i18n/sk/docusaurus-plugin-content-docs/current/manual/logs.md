@@ -8,7 +8,7 @@ slug: /manual/logs
 
 **Nastavenia › Záznamy** ukazujú, čo služby zariadenia zapísali do
 systémového denníka: riadiaca služba, LosOS Login, webový server, LosOS
-Cloud, LosOS Git, aplikácie, zálohy, aktualizácie a ostatné. Keď niečo
+Cloud, LosOS Repos, aplikácie, zálohy, aktualizácie a ostatné. Keď niečo
 zlyhá, práve tu zariadenie povie prečo, a prečítate si to v prehliadači.
 Nikto sa nemusí prihlasovať priamo do zariadenia.
 

@@ -192,7 +192,7 @@ fn wiki_clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String {
     }
 }
 
-/// The wiki's published site, beside LosOS Git's pages: `/wiki/<owner>/<name>`
+/// The wiki's published site, beside LosOS Repos's pages: `/wiki/<owner>/<name>`
 /// (the admin UI's wiki/ page, served by nginx to whoever may read it).
 fn html_url(_state: &State, repo: &Repo) -> String {
     format!("/wiki/{}/{}", repo.owner, repo.name)

@@ -63,7 +63,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Print what lososd found when it last looked for an edge proxy.
+    /// Print what lososd found when it last looked for an edge gateway.
     Edge {
         #[arg(long)]
         json: bool,
@@ -83,7 +83,7 @@ enum Command {
     /// pvcreate and vgextend and run this again.
     Grow,
     /// Replace the owner's password, read from stdin: the one LosOS Login
-    /// checks and their LosOS Git account's.
+    /// checks and their LosOS Repos account's.
     ///
     /// Replaces it; there is no way to read the existing one out.
     ///
@@ -119,14 +119,14 @@ enum Command {
         #[arg(long, hide = true)]
         json: bool,
     },
-    /// Print the configuration repository: its place on LosOS Git, the
+    /// Print the configuration repository: its place on LosOS Repos, the
     /// branch head, the last commits and how the last sync went.
     ///
     /// /etc/nixos is a git repository; every apply, change and factory-reset
     /// commits there, and lososd keeps it in step with the owner's
-    /// repository on LosOS Git every half minute.
+    /// repository on LosOS Repos every half minute.
     Config {
-        /// Sync with LosOS Git now instead of waiting for the next run: push
+        /// Sync with LosOS Repos now instead of waiting for the next run: push
         /// what the box has, or take a commit pushed from a clone and rebuild.
         #[arg(long, conflicts_with = "update")]
         sync: bool,
@@ -174,7 +174,7 @@ struct InstallArgs {
     /// Open the disk only with the TPM2 AND this box's edge, which makes a
     /// Tang key for this box alone and stops answering once its owner
     /// reports it stolen. URL: the edge's registrar; without one, the
-    /// medium's (losos.proxy.registrarUrl). With --tang as well, the disk
+    /// medium's (losos.edgeGateway.registrarUrl). With --tang as well, the disk
     /// needs the TPM2, a home server and the edge.
     #[arg(long = "tang-edge", value_name = "URL", num_args = 0..=1, default_missing_value = "", conflicts_with = "no_tpm")]
     tang_edge: Option<String>,

@@ -16,8 +16,8 @@ use crate::supervisor;
 use anyhow::Context;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Where everything lives. Resolved once from the environment.
@@ -114,13 +114,13 @@ impl Paths {
         self.state_dir.join("mesh-sync.json")
     }
 
-    /// The git credential store for LosOS Git, written from the bot token
+    /// The git credential store for LosOS Repos, written from the bot token
     /// before each fetch or push. 0600, in the daemon's 0700 state directory.
     pub fn git_credentials_file(&self) -> PathBuf {
         self.state_dir.join("git-credentials")
     }
 
-    /// The `Authorization` header curl reads for LosOS Git's API, written
+    /// The `Authorization` header curl reads for LosOS Repos's API, written
     /// from the bot token before each request so it is in no argv.
     pub fn git_header_file(&self) -> PathBuf {
         self.state_dir.join("git-auth")
@@ -196,6 +196,88 @@ fn fill_temp(tmp: &Path, content: &[u8], mode: u32, owner: Option<u32>) -> std::
     file.sync_all()
 }
 
+/// Join `rel` onto `root` only when `rel` cannot walk out of `root`.
+///
+/// Absolute paths, `..`, `.` and other non-[`Component::Normal`] parts are
+/// refused. The root is canonicalised, then the joined path is canonicalised
+/// (when it already exists) and checked to stay under that root, before any
+/// caller opens or creates it. The final name is not followed, so a write can
+/// replace a last-component symlink instead of writing through it.
+pub(crate) fn join_under(root: &Path, rel: impl AsRef<Path>) -> anyhow::Result<PathBuf> {
+    let rel = rel.as_ref();
+    let rel_text = rel
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if rel_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    if rel.is_absolute() {
+        anyhow::bail!("path must be relative to the allowed directory");
+    }
+    if rel_text.is_empty()
+        || rel_text
+            .split(['/', '\\'])
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let rel = Path::new(rel_text);
+    if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let root =
+        std::fs::canonicalize(root).with_context(|| format!("resolving {}", root.display()))?;
+    let mut at = root.clone();
+    let mut parts = rel.components().peekable();
+    while let Some(part) = parts.next() {
+        let Component::Normal(seg) = part else {
+            anyhow::bail!("refusing a path that leaves its directory");
+        };
+        at = at.join(seg);
+        let last = parts.peek().is_none();
+        if let Ok(real) = std::fs::canonicalize(&at) {
+            if !real.starts_with(&root) {
+                anyhow::bail!("refusing a path that leaves its directory");
+            }
+            if !last {
+                at = real;
+            }
+        }
+    }
+    let file_path = std::fs::canonicalize(&at).unwrap_or_else(|_| at.clone());
+    if !file_path.starts_with(&root) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    Ok(at)
+}
+
+fn confined_write_path(path: &Path) -> anyhow::Result<PathBuf> {
+    let path_text = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if path_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = PathBuf::from(path_text);
+    let mut rel = PathBuf::new();
+    let mut absolute = false;
+    for c in path.components() {
+        match c {
+            Component::Prefix(_) | Component::RootDir => absolute = true,
+            Component::Normal(n) => rel.push(n),
+            Component::CurDir | Component::ParentDir => {
+                anyhow::bail!("refusing a path that leaves its directory");
+            }
+        }
+    }
+    let root = if absolute {
+        Path::new("/")
+    } else {
+        Path::new(".")
+    };
+    join_under(root, &rel)
+}
+
 /// Write `content` to `path` atomically, with `mode` on the resulting file and
 /// `dir_mode` on any parent directory this call has to create.
 pub(crate) fn write_atomically(
@@ -205,6 +287,33 @@ pub(crate) fn write_atomically(
     dir_mode: u32,
     owner: Option<u32>,
 ) -> anyhow::Result<()> {
+    let path_text = path
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("path is not valid utf-8"))?;
+    if path_text.contains("..") {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = confined_write_path(Path::new(path_text))?;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("path must name a file in a directory"))?;
+    let root = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("path has no file name"))?;
+    let path = root.join(name);
+    // Canonicalise a real file, then require starts_with the parent. A last-
+    // component symlink is left as the name so the rename replaces it.
+    let file_path = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.file_type().is_symlink() => path.clone(),
+        Ok(_) => std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone()),
+        Err(_) => path.clone(),
+    };
+    if !file_path.starts_with(&root) {
+        anyhow::bail!("refusing a path that leaves its directory");
+    }
+    let path = file_path;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::DirBuilder::new()
             .recursive(true)
@@ -213,12 +322,12 @@ pub(crate) fn write_atomically(
             .with_context(|| format!("creating {}", dir.display()))?;
     }
 
-    let tmp = temp_path(path);
+    let tmp = temp_path(&path);
     if let Err(e) = fill_temp(&tmp, content, mode, owner) {
         let _ = std::fs::remove_file(&tmp);
         return Err(anyhow::Error::new(e).context(format!("writing {}", tmp.display())));
     }
-    if let Err(e) = std::fs::rename(&tmp, path) {
+    if let Err(e) = std::fs::rename(&tmp, &path) {
         let _ = std::fs::remove_file(&tmp);
         return Err(anyhow::Error::new(e).context(format!(
             "renaming {} to {}",
@@ -564,34 +673,43 @@ impl VarlinkConn {
     }
 }
 
+/// One `/health` probe: how long it took and what version the body named.
+struct EdgeProbe {
+    latency_ms: u32,
+    version: Option<String>,
+}
+
 /// Whether `url` is a live edge registrar: its `/health` answers 2xx inside
 /// the probe budget. Plain curl, no `--proto` pin: a LAN edge is reached
 /// over http by design (there is no CA for `.local`), and the probe carries
-/// nothing but the request line.
-fn edge_answers(url: &str) -> bool {
+/// nothing but the request line. The Mesh pane draws a signal from the
+/// time, and a version from the body when it is JSON.
+fn edge_probe(url: &str) -> Option<EdgeProbe> {
+    let start = std::time::Instant::now();
     let out = std::process::Command::new("curl")
-        .args([
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--output",
-            "/dev/null",
-        ])
+        .args(["--silent", "--show-error", "--fail"])
         .args(["--max-time", &crate::edge::PROBE_TIMEOUT_SECS.to_string()])
         .args(["--max-redirs", "0"])
         .arg(format!("{url}/health"))
         .stdin(std::process::Stdio::null())
         .output();
     match out {
-        Ok(out) => out.status.success(),
+        Ok(out) if out.status.success() => {
+            let latency_ms = start.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+            Some(EdgeProbe {
+                latency_ms,
+                version: crate::edge::parse_health_version(&String::from_utf8_lossy(&out.stdout)),
+            })
+        }
+        Ok(_) => None,
         Err(e) => {
             tracing::info!(error = %e, "curl could not run (is it on lososd's unit path? see modules/daemon.nix)");
-            false
+            None
         }
     }
 }
 
-/// The gateway checks' two requests over curl, with the probe's discipline:
+/// The edge gateway checks' two requests over curl, with the probe's discipline:
 /// no redirects, a deadline, and a size bound so a hostile edge cannot feed
 /// the parser a gigabyte. The attestation runs the TPM, so it gets longer.
 struct CurlWire;
@@ -748,7 +866,7 @@ fn fresh_nonce() -> String {
 }
 
 /// One complete scan: the LAN browse, the configured URL from
-/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the gateway checks
+/// `$LOSOS_EDGE_URL`, a probe of every candidate, and the edge gateway checks
 /// for the ones that answered.
 fn scan_edge_now() -> crate::edge::EdgeStatus {
     let configured = std::env::var("LOSOS_EDGE_URL")
@@ -763,11 +881,22 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
     let nonce = fresh_nonce();
     let mut vetter = vetter().lock().unwrap_or_else(|p| p.into_inner());
     let mut ledger_changed = false;
+    let probes = std::sync::Mutex::new(std::collections::HashMap::<String, EdgeProbe>::new());
+    let answered = |url: &str| match edge_probe(url) {
+        Some(p) => {
+            probes
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .insert(url.to_string(), p);
+            true
+        }
+        None => false,
+    };
     let mut status = crate::edge::assemble_with(
         browse_lan().as_deref(),
         configured.as_deref(),
         configured_tunnel.as_deref(),
-        edge_answers,
+        answered,
         edge_describe,
         |url| {
             if nonce.is_empty() {
@@ -784,6 +913,13 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
         },
         now,
     );
+    let probed = probes.into_inner().unwrap_or_else(|p| p.into_inner());
+    for edge in &mut status.edges {
+        if let Some(p) = probed.get(&edge.url) {
+            edge.latency_ms = Some(p.latency_ms);
+            edge.version = p.version.clone();
+        }
+    }
     if ledger_changed {
         let body = serde_json::to_vec_pretty(&vetter.ledger).unwrap_or_default();
         if let Err(e) = atomic_write(&gateways_file(), &body) {
@@ -795,7 +931,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
 }
 
 /// Whether an official edge is held to its domain (`$LOSOS_EDGE_DOMAIN_CHECK`,
-/// set by modules/daemon.nix from `losos.proxy.gateways.domain.enable`).
+/// set by modules/daemon.nix from `losos.edgeGateway.trust.domain.enable`).
 /// On unless it says `0`.
 fn domain_check_on() -> bool {
     std::env::var("LOSOS_EDGE_DOMAIN_CHECK").map_or(true, |v| v.trim() != "0")
@@ -874,13 +1010,13 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
 /// `$LOSOS_EDGE_PATH_FILE`), and start, restart or stop them on a change.
 ///
 /// Only when `LOSOS_EDGE_PATH_FILE` is set, which modules/daemon.nix does
-/// with the master proxy on: without it there are no units to drive. The
+/// with the edge gateway on: without it there are no units to drive. The
 /// decision is [`crate::edge::drive`], from what the previous scan left on
 /// disk; both files are on /run, so a boot starts clean and the units dial
 /// the configured edge until the first scan. `systemctl` is asked not to
 /// block: this runs on the scanner thread, and a unit that takes a while
 /// to stop must not delay the next scan.
-/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the master proxy
+/// `$LOSOS_EDGE_PATH_FILE`, set by modules/daemon.nix with the edge gateway
 /// on: the env file the tunnel units read the path from.
 /// The ban list (`crate::edge::Bans`) at `$LOSOS_EDGE_BANS_FILE`. Absent or
 /// unreadable is no bans: the file is the only thing that moves a box off an
@@ -922,7 +1058,7 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
 
     let next = status.path.as_ref().map(|p| {
         // The pin lives with the edge it belongs to: the configured one at
-        // losos.proxy.tunnelPinFile, any other (a LAN gateway, or an
+        // losos.edgeGateway.tunnelPinFile, any other (a LAN gateway, or an
         // official peer the configured edge listed) under the pin dir by its
         // host, so a second edge never inherits the first's certificate.
         let pin = configured_pin.as_ref().map(|configured| {
@@ -1054,7 +1190,7 @@ fn ensure_proxy_token() {
 }
 
 /// Seconds without an edge before the box pauses sharing
-/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.proxy.pauseSharingAfter`; 0 is
+/// (`$LOSOS_SHARING_PAUSE_AFTER_SECS`, `losos.edgeGateway.pauseSharingAfter`; 0 is
 /// never).
 fn sharing_pause_after() -> u64 {
     std::env::var("LOSOS_SHARING_PAUSE_AFTER_SECS")
@@ -1080,7 +1216,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             ensure_proxy_token();
             let pause_after = sharing_pause_after();
             let mut clock = crate::edge::OutageClock::default();
-            // Sharing as kindashared counts only the local gateways.
+            // Sharing as kindashared counts only the local edge gateways.
             let mut local_clock = crate::edge::OutageClock::default();
             loop {
                 let status = backend.scan_edge();
@@ -1107,10 +1243,10 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                 }) {
                     Ok(crate::edge::SharingStep::Pause) => tracing::warn!(
                         pause_after,
-                        "no local gateway answered for {pause_after} s: sharing with this network is paused until one does"
+                        "no local edge gateway answered for {pause_after} s: sharing with this network is paused until one does"
                     ),
                     Ok(crate::edge::SharingStep::Resume) => {
-                        tracing::info!("a local gateway answers again: sharing with this network is back on");
+                        tracing::info!("a local edge gateway answers again: sharing with this network is back on");
                     }
                     Ok(_) => {}
                     Err(e) => {
@@ -1303,15 +1439,15 @@ fn first_line(stderr: &[u8]) -> String {
         .to_string()
 }
 
-/// One request to LosOS Git's API as its administrator, by `curl`.
+/// One request to LosOS Repos's API as its administrator, by `curl`.
 ///
 /// The token goes into a 0600 file as a ready-made `Authorization` header
 /// and curl reads it with `--header @file`, never in an argument vector; the
 /// body goes to curl on stdin. Loopback and plain HTTP: the request never
-/// leaves the box (`modules/git.nix` binds LosOS Git to 127.0.0.1).
+/// leaves the box (`modules/repos.nix` binds LosOS Repos to 127.0.0.1).
 ///
 /// A curl that could not connect is [`crate::config_repo::NotUp`], the
-/// normal state of a box whose LosOS Git is still starting. A reply, any
+/// normal state of a box whose LosOS Repos is still starting. A reply, any
 /// reply, is handed back with its status for [`crate::config_repo::classify`].
 fn curl_git(
     paths: &Paths,
@@ -1327,7 +1463,7 @@ fn curl_git(
         header.push_str(&format!("X-Losos-As: {person}\n"));
     }
     atomic_write_secret(&paths.git_header_file(), header.as_bytes())
-        .context("writing the LosOS Git header file")?;
+        .context("writing the LosOS Repos header file")?;
     let (method, path) = op.route();
     let body = op.body();
 
@@ -1358,17 +1494,17 @@ fn curl_git(
     if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
         stdin
             .write_all(body.as_bytes())
-            .context("sending the LosOS Git request to curl")?;
+            .context("sending the LosOS Repos request to curl")?;
     }
     let out = child.wait_with_output().context("waiting for curl")?;
     if !out.status.success() {
         return Err(NotUp(format!(
-            "LosOS Git is not answering yet ({})",
+            "LosOS Repos is not answering yet ({})",
             first_line(&out.stderr)
         ))
         .into());
     }
-    let text = String::from_utf8(out.stdout).context("LosOS Git returned non-UTF-8")?;
+    let text = String::from_utf8(out.stdout).context("LosOS Repos returned non-UTF-8")?;
     let (body, code) = text
         .rsplit_once('\n')
         .context("curl returned no status line")?;
@@ -1379,18 +1515,18 @@ fn curl_git(
     Ok((status, body.to_string()))
 }
 
-/// LosOS Git's admin token, or [`crate::config_repo::NotUp`] when
-/// `losos-git` has not written it yet.
+/// LosOS Repos's admin token, or [`crate::config_repo::NotUp`] when
+/// `losos-repos` has not written it yet.
 fn read_bot_token(repo: &crate::config_repo::RepoConfig) -> anyhow::Result<String> {
     match std::fs::read_to_string(&repo.token_file) {
         Ok(t) if !t.trim().is_empty() => Ok(t.trim().to_string()),
         Ok(_) => Err(crate::config_repo::NotUp(
-            "LosOS Git has not finished its first start yet (the access token is empty)"
+            "LosOS Repos has not finished its first start yet (the access token is empty)"
                 .to_string(),
         )
         .into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(crate::config_repo::NotUp(
-            "LosOS Git has not finished its first start yet (no access token at its path)"
+            "LosOS Repos has not finished its first start yet (no access token at its path)"
                 .to_string(),
         )
         .into()),
@@ -1406,7 +1542,7 @@ fn read_bot_token(repo: &crate::config_repo::RepoConfig) -> anyhow::Result<Strin
 /// call about a `.gitconfig` it cannot read. `GIT_TERMINAL_PROMPT=0` is what
 /// keeps a push with no credentials from hanging on a prompt nobody will
 /// answer. `with_auth` adds a credential store written from the bot token,
-/// for the two commands that talk to LosOS Git.
+/// for the two commands that talk to LosOS Repos.
 fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::process::Output> {
     let mut cmd = std::process::Command::new("git");
     cmd.arg("-C")
@@ -1433,8 +1569,8 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
 }
 
 /// The `-c credential.helper=…` pair that lets git fetch from and push to
-/// LosOS Git with the bot token, writing the store it names. Nothing when
-/// the configuration repository is not on LosOS Git.
+/// LosOS Repos with the bot token, writing the store it names. Nothing when
+/// the configuration repository is not on LosOS Repos.
 fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
     let Some(repo) = crate::config_repo::RepoConfig::from_env().filter(|r| r.via_server()) else {
         return Ok(Vec::new());
@@ -1455,7 +1591,7 @@ fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
     );
     let store = paths.git_credentials_file();
     atomic_write_secret(&store, line.as_bytes())
-        .context("writing the LosOS Git credential store")?;
+        .context("writing the LosOS Repos credential store")?;
     Ok(vec![
         "-c".to_string(),
         format!("credential.helper=store --file={}", store.display()),
@@ -1630,7 +1766,7 @@ pub fn read_state(path: &Path) -> State {
                     Err(ref m) if m.kind() == std::io::ErrorKind::NotFound
                 ) =>
         {
-            return State::default()
+            return State::default();
         }
         Err(e) => {
             // A path that became a directory, lost traversal permission or
@@ -1958,32 +2094,61 @@ pub struct IoLosos {
     pub paths: Paths,
     state_lock: Arc<Mutex<()>>,
     /// The latest edge scan (`crate::edge`), shared by every clone. `None`
-    /// until the scanner thread has run once; `edge_status` then scans
-    /// inline rather than answer "unknown" to the first caller.
+    /// until the scanner thread has run once; `GET /api/edge` then answers
+    /// `discovery.state = searching` rather than blocking on a browse.
     edge: Arc<Mutex<Option<crate::edge::EdgeStatus>>>,
+    /// True while `scan_edge` is in a browse. The Mesh pane's spinner
+    /// reads this through `discovery.state`.
+    scanning: Arc<AtomicBool>,
+    /// Bumped when the cached scan or the in-flight flag changes, so
+    /// `GET /api/edge/watch` can push the Mesh pane a new list.
+    edge_watch: tokio::sync::watch::Sender<u64>,
 }
 
 impl IoLosos {
     /// A backend and a fresh lock. Call this **once** per process and clone the
     /// result; two separately constructed backends do not serialise each other.
     pub fn new(paths: Paths) -> Self {
+        let (edge_watch, _) = tokio::sync::watch::channel(0);
         IoLosos {
             paths,
             state_lock: Arc::new(Mutex::new(())),
             edge: Arc::new(Mutex::new(None)),
+            scanning: Arc::new(AtomicBool::new(false)),
+            edge_watch,
         }
     }
 
-    /// Look for an edge proxy now and remember the answer. What the scanner
+    /// Tell watchers the list of edge gateways may have changed.
+    fn notify_edge(&self) {
+        self.edge_watch.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// A receiver that fires whenever [`IoLosos::notify_edge`] runs.
+    pub fn subscribe_edge(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.edge_watch.subscribe()
+    }
+
+    /// Look for an edge gateway now and remember the answer. What the scanner
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
     pub fn scan_edge(&self) -> crate::edge::EdgeStatus {
+        self.scanning.store(true, Ordering::Release);
+        self.notify_edge();
+        let status = self.scan_edge_inner();
+        self.scanning.store(false, Ordering::Release);
+        self.notify_edge();
+        status
+    }
+
+    fn scan_edge_inner(&self) -> crate::edge::EdgeStatus {
         // An edgeless box (modules/edgeless.nix) looks for no edge: no
         // registrar probe, no LAN browse, and no path files for units it
         // does not run.
         if crate::edge::edgeless() {
             let status = crate::edge::edgeless_status();
             *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+            self.notify_edge();
             return status;
         }
         let mut status = scan_edge_now();
@@ -2011,6 +2176,18 @@ impl IoLosos {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
+    }
+
+    /// The registrar URL the owner last connected to (`POST /api/edge/path`).
+    fn edge_prefer_file(&self) -> PathBuf {
+        self.paths.state_dir.join("edge-prefer")
+    }
+
+    fn edge_prefer(&self) -> Option<String> {
+        std::fs::read_to_string(self.edge_prefer_file())
+            .ok()
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| crate::edge::plain_http_url(s))
     }
 
     fn edge_hold_file(&self) -> PathBuf {
@@ -2056,10 +2233,12 @@ impl IoLosos {
     fn route_edge(&self, status: &mut crate::edge::EdgeStatus) {
         let member_of = self.edge_cluster();
         let current_env = edge_path_file().and_then(|f| std::fs::read_to_string(f).ok());
-        let current = current_env
-            .as_deref()
-            .and_then(|env| crate::edge::env_value(env, "LOSOS_EDGE_PATH_URL"))
-            .map(str::to_string);
+        let current = self.edge_prefer().or_else(|| {
+            current_env
+                .as_deref()
+                .and_then(|env| crate::edge::env_value(env, "LOSOS_EDGE_PATH_URL"))
+                .map(str::to_string)
+        });
         let hold = self.edge_hold(current_env.as_deref());
         let seed = std::env::var("LOSOS_APPLIANCE_ID").unwrap_or_default();
         let bans = edge_bans();
@@ -2124,6 +2303,39 @@ impl IoLosos {
         *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
         drive_edge_path(&status);
         self.publish_managed();
+        self.notify_edge();
+        Ok(status)
+    }
+
+    /// The owner connects to the discovered gateway at `url`, or forgets
+    /// that preference (`None`). A local gateway also becomes this box's
+    /// cluster. The last scan is routed again and the tunnel units follow.
+    pub fn set_edge_path(&self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        match url {
+            Some(u) => {
+                let status = self.edge_cached();
+                let edge = crate::edge::check_path_connect(&status, u)?;
+                atomic_write(
+                    &self.edge_prefer_file(),
+                    format!("{}\n", edge.url).as_bytes(),
+                )?;
+                if edge.tier == crate::edge::Tier::Secondary {
+                    let cluster = crate::edge::cluster_key(edge);
+                    atomic_write(&self.edge_cluster_file(), format!("{cluster}\n").as_bytes())?;
+                }
+            }
+            None => match std::fs::remove_file(self.edge_prefer_file()) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            },
+        }
+        let mut status = self.edge_cached();
+        self.route_edge(&mut status);
+        *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+        drive_edge_path(&status);
+        self.publish_managed();
+        self.notify_edge();
         Ok(status)
     }
 
@@ -2162,13 +2374,14 @@ impl IoLosos {
         }
     }
 
-    /// The cached scan, or a fresh one when there is none yet.
+    /// The cached scan, or unknown before the first. GET /api/edge must
+    /// not wait for a browse: it reports searching until this is filled.
     fn edge_cached(&self) -> crate::edge::EdgeStatus {
-        let cached = self.edge.lock().unwrap_or_else(|p| p.into_inner()).clone();
-        match cached {
-            Some(status) => status,
-            None => self.scan_edge(),
-        }
+        self.edge
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+            .unwrap_or_else(crate::edge::EdgeStatus::unknown)
     }
 
     /// Take the state lock.
@@ -2212,11 +2425,23 @@ impl Losos for IoLosos {
         Ok(self.edge_cached())
     }
 
+    fn edge_scanning(&self) -> bool {
+        self.scanning.load(Ordering::Acquire)
+    }
+
     fn set_edge_cluster(
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus> {
         IoLosos::set_edge_cluster(self, cluster)
+    }
+
+    fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+        IoLosos::set_edge_path(self, url)
+    }
+
+    fn edge_preferred(&self) -> Option<String> {
+        self.edge_prefer()
     }
 
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls> {
@@ -2491,7 +2716,7 @@ impl Losos for IoLosos {
         )?;
         if !out.status.success() {
             return Err(crate::config_repo::NotUp(format!(
-                "LosOS Git could not be reached ({})",
+                "LosOS Repos could not be reached ({})",
                 first_line(&out.stderr)
             ))
             .into());
@@ -2803,8 +3028,13 @@ impl Losos for IoLosos {
             std::fs::remove_dir_all(&staged).context("clearing a staged source")?;
         }
         atomic_write_secret(&staged.join("compose.yaml"), compose.as_bytes())?;
-        for (path, text) in files {
-            atomic_write_secret(&staged.join("files").join(path), text.as_bytes())?;
+        if !files.is_empty() {
+            let files_dir = join_under(&staged, Path::new("files"))?;
+            std::fs::create_dir_all(&files_dir).context("creating the app's files directory")?;
+            for (path, text) in files {
+                let dest = join_under(&files_dir, Path::new(path))?;
+                atomic_write_secret(&dest, text.as_bytes())?;
+            }
         }
         let live = dir.join("source");
         if live.exists() {
@@ -2956,7 +3186,7 @@ impl Losos for IoLosos {
         let out = git(&self.paths, true, &["ls-remote", "--heads", url, &refspec])?;
         if !out.status.success() {
             return Err(crate::config_repo::NotUp(format!(
-                "LosOS Git could not be reached ({})",
+                "LosOS Repos could not be reached ({})",
                 first_line(&out.stderr)
             ))
             .into());
@@ -3065,7 +3295,7 @@ impl Losos for IoLosos {
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
         // Shallow and into a ref of its own: the box needs the newest tree,
         // never the project's history, and FETCH_HEAD is shared with the
-        // LosOS Git sync.
+        // LosOS Repos sync.
         let refspec = format!("+refs/heads/{}:{FETCHED_REF}", up.branch);
         let out = git(
             &self.paths,
@@ -3231,7 +3461,7 @@ impl Losos for IoLosos {
     fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>> {
         // Shallow and into a ref of its own, like the published tree: the
         // box carries what plan_mesh compares, never the mirror's history,
-        // and fetching here leaves the LosOS Git sync's refs alone.
+        // and fetching here leaves the LosOS Repos sync's refs alone.
         let refspec = format!("+refs/heads/{branch}:{MIRROR_FETCHED_REF}");
         let out = git(
             &self.paths,
@@ -3718,6 +3948,36 @@ mod tests {
             took < CEILING + std::time::Duration::from_secs(1),
             "{took:?}"
         );
+    }
+
+    #[test]
+    fn join_under_refuses_traversal_and_absolute_paths() {
+        let dir = tmpdir();
+        let root = std::fs::canonicalize(&dir).unwrap();
+        for bad in [
+            "../escaped.json",
+            "/etc/passwd",
+            "foo/../../etc/passwd",
+            "foo/./bar",
+            "foo/../bar",
+            "",
+        ] {
+            assert!(
+                join_under(&dir, Path::new(bad)).is_err(),
+                "accepted {bad:?}"
+            );
+        }
+        let nested = join_under(&dir, Path::new("nested/file.json")).unwrap();
+        assert!(
+            nested.starts_with(&root),
+            "{} left {}",
+            nested.display(),
+            root.display()
+        );
+        atomic_write(&nested, b"ok").unwrap();
+        assert_eq!(std::fs::read_to_string(&nested).unwrap(), "ok");
+        assert!(atomic_write(&dir.join("..").join("escaped.json"), b"no").is_err());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

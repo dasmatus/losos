@@ -90,7 +90,7 @@ const LEVEL_KEY: Record<Visibility, MessageKey> = {
 };
 
 const MODE_KEY: Record<StoreShareMode, MessageKey> = {
-  git: "storeSharing.mode.git",
+  repos: "storeSharing.mode.repos",
   link: "storeSharing.mode.link",
 };
 
@@ -189,7 +189,7 @@ function repoName(url: string): string {
 
 /** A name for a share, for a toast's second line. */
 function shareName(share: StoreShare): string {
-  return share.mode === "git" ? repoName(share.repoUrl ?? "") : share.item.name;
+  return share.mode === "repos" ? repoName(share.repoUrl ?? "") : share.item.name;
 }
 
 /** The ISO expiry a choice stands for; null never expires. */
@@ -291,7 +291,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
   const [configs, setConfigs] = React.useState<ConfigState>({ state: "loading" });
   const [filter, setFilter] = React.useState<KindFilter>("all");
   const [pickedId, setPickedId] = React.useState("");
-  const [mode, setMode] = React.useState<StoreShareMode>("git");
+  const [mode, setMode] = React.useState<StoreShareMode>("repos");
   const [repoUrl, setRepoUrl] = React.useState("");
   const [expiry, setExpiry] = React.useState<Expiry>("week");
   const [creating, setCreating] = React.useState(false);
@@ -347,7 +347,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
   // filter change never leaves a value that no option carries.
   const picked = shown.find((config) => config.id === pickedId) ?? shown[0] ?? null;
 
-  const repoRequired = mode === "git";
+  const repoRequired = mode === "repos";
   const repoEntered = repoUrl.trim();
   const repoInvalid = repoRequired && repoEntered !== "" && !GIT_ADDRESS.test(repoEntered);
   const canCreate = !disabled && !creating && picked !== null && (!repoRequired || GIT_ADDRESS.test(repoEntered));
@@ -358,7 +358,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
     setCreateError(null);
     try {
       const request: StoreShareRequest = { itemId: picked.id, mode };
-      if (mode === "git") request.repoUrl = repoEntered;
+      if (mode === "repos") request.repoUrl = repoEntered;
       if (mode === "link") request.expiresAt = expiryAt(expiry);
       const share = await createStoreShare(request);
       setCreated(share);
@@ -550,25 +550,25 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
           <p className="text-sm leading-snug text-ink">{t("storeSharing.mode.label")}</p>
           <ToggleGroup
             value={mode}
-            onValueChange={(value) => setMode(value === "link" ? "link" : "git")}
+            onValueChange={(value) => setMode(value === "link" ? "link" : "repos")}
             aria-label={t("storeSharing.mode.label")}
             data-testid="store-sharing-mode"
             data-store-sharing-mode
           >
-            <ToggleGroupItem value="git" data-view="git" data-mode="git" disabled={disabled}>
-              {t("storeSharing.mode.git")}
+            <ToggleGroupItem value="repos" data-view="repos" data-mode="repos" disabled={disabled}>
+              {t("storeSharing.mode.repos")}
             </ToggleGroupItem>
             <ToggleGroupItem value="link" data-view="link" data-mode="link" disabled={disabled}>
               {t("storeSharing.mode.link")}
             </ToggleGroupItem>
           </ToggleGroup>
           <p className="text-[12.5px] leading-snug text-muted">
-            {t(mode === "git" ? "storeSharing.mode.gitDetail" : "storeSharing.mode.linkDetail")}
+            {t(mode === "repos" ? "storeSharing.mode.reposDetail" : "storeSharing.mode.linkDetail")}
           </p>
         </StackRow>
 
         {/* What that mode still needs. */}
-        {mode === "git" ? (
+        {mode === "repos" ? (
           <StackRow>
             <label htmlFor={repoId} className="text-sm leading-snug text-ink">
               {t("storeSharing.repo.label")}
@@ -651,7 +651,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                     <Badge variant="neutral">{t(MODE_KEY[created.mode])}</Badge>
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
-                    <span>{t(created.mode === "git" ? "storeSharing.created.repo" : "storeSharing.created.link")}:</span>
+                    <span>{t(created.mode === "repos" ? "storeSharing.created.repo" : "storeSharing.created.link")}:</span>
                     <code className="min-w-0 break-all font-mono text-ink" data-testid="store-sharing-created-value">
                       {shareValue(created)}
                     </code>
@@ -673,7 +673,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                   <CopyValue
                     value={shareValue(created)}
                     what={
-                      created.mode === "git"
+                      created.mode === "repos"
                         ? t("storeSharing.row.repo", { name: repoName(created.repoUrl ?? "") })
                         : t("storeSharing.created.link")
                     }
@@ -833,7 +833,7 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                     <div className="flex shrink-0 items-center gap-1.5">
                       <CopyValue
                         value={shareValue(share)}
-                        what={share.mode === "git" ? t("storeSharing.row.repo", { name: repoName(share.repoUrl ?? "") }) : t("storeSharing.created.link")}
+                        what={share.mode === "repos" ? t("storeSharing.row.repo", { name: repoName(share.repoUrl ?? "") }) : t("storeSharing.created.link")}
                         disabled={disabled}
                       />
                       {admin && (

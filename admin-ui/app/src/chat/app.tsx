@@ -341,7 +341,7 @@ function ChatHome({ signed }: { signed: Signed }) {
     const search = new URLSearchParams(window.location.search);
     const raw = search.get("with") ?? search.get("dm");
     const shared = readShare(search);
-    // `?join=<room>` from a LosOS Git repository: that room, joined first.
+    // `?join=<room>` from a LosOS Repos repository: that room, joined first.
     // With `&call=voice|video`, from the notice a call leaves for other
     // Matrix apps, the call going on there too.
     const joining = linkedRoom(window.location.search);

@@ -1,11 +1,11 @@
-//! Each person's name and address from LosOS Login, in LosOS Git.
+//! Each person's name and address from LosOS Login, in LosOS Repos.
 //!
 //! Both apps make a person's account at their first sign-in through LosOS
 //! Login (`modules/app-sign-in.nix`), with the name nginx passes on. LosOS
-//! Cloud takes the name and address again with every request; LosOS Git
-//! does at every later sign-in, but the owner's LosOS Git account, which
+//! Cloud takes the name and address again with every request; LosOS Repos
+//! does at every later sign-in, but the owner's LosOS Repos account, which
 //! this daemon makes before anyone signs in (`crate::config_repo`), never
-//! had them. So this daemon sets them in LosOS Git itself: for everyone
+//! had them. So this daemon sets them in LosOS Repos itself: for everyone
 //! when it starts, and for one person when they change their details on
 //! their own account.
 //!
@@ -54,8 +54,8 @@ pub enum Outcome {
     Off,
 }
 
-/// Give `who` their name and address in LosOS Git, making the account if
-/// they have none yet. `Err` when LosOS Git could not be asked, or refused.
+/// Give `who` their name and address in LosOS Repos, making the account if
+/// they have none yet. `Err` when LosOS Repos could not be asked, or refused.
 pub fn git<L: Losos>(l: &mut L, who: &Profile) -> anyhow::Result<Outcome> {
     let op = crate::config_repo::GitOp::EnsureUser {
         login: who.account.clone(),
@@ -67,10 +67,10 @@ pub fn git<L: Losos>(l: &mut L, who: &Profile) -> anyhow::Result<Outcome> {
         Ok((code, _)) if (200..300).contains(&code) => Ok(Outcome::Set),
         Ok((code, body)) => {
             let answer = crate::config_repo::classify(code, &body);
-            anyhow::bail!("LosOS Git refused {}'s name: {answer:?}", who.account)
+            anyhow::bail!("LosOS Repos refused {}'s name: {answer:?}", who.account)
         }
         Err(e) if e.is::<crate::config_repo::NotUp>() => Err(e),
-        // No LosOS Git on this box (no configuration repository either).
+        // No LosOS Repos on this box (no configuration repository either).
         Err(_) => Ok(Outcome::Off),
     }
 }
@@ -80,7 +80,7 @@ pub fn sync<L: Losos>(l: &mut L, who: &Profile) -> bool {
     match git(l, who) {
         Ok(_) => true,
         Err(e) => {
-            tracing::info!(app = "LosOS Git", account = %who.account, error = %e, "a name waits for its app");
+            tracing::info!(app = "LosOS Repos", account = %who.account, error = %e, "a name waits for its app");
             false
         }
     }
@@ -115,7 +115,7 @@ mod tests {
     }
 
     #[test]
-    fn the_name_goes_to_losos_git() {
+    fn the_name_goes_to_losos_repos() {
         let mut l = crate::fake::FakeLosos::new();
         l.git_routes
             .insert("PUT /api/v1/admin/users/eva".into(), (200, "{}".into()));
@@ -135,7 +135,7 @@ mod tests {
         let who = profile(&listed("eva", "Eva", &[]));
         assert_eq!(git(&mut l, &who).unwrap(), Outcome::Set);
         assert!(sync(&mut l, &who));
-        // The fake LosOS Git answers nothing else: not up, so asked again.
+        // The fake LosOS Repos answers nothing else: not up, so asked again.
         let oma = profile(&listed("oma", "Oma", &[]));
         assert!(!sync(&mut l, &oma));
     }
@@ -152,7 +152,7 @@ mod tests {
             serde_json::from_str(&op("eva@example.org").body().unwrap()).unwrap();
         assert_eq!(body["full_name"], "Eva N");
         assert_eq!(body["email"], "eva@example.org");
-        // An empty address is sent empty, and LosOS Git keeps what it had.
+        // An empty address is sent empty, and LosOS Repos keeps what it had.
         let body: serde_json::Value = serde_json::from_str(&op("").body().unwrap()).unwrap();
         assert_eq!(body["email"], "");
     }

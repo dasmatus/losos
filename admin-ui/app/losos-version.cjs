@@ -1,17 +1,16 @@
-/* The tag the tree is, for app.config.ts's version (backend/build.rs's
+/* The tag the tree is, for the LosOS app's mobile builds: release.yml's
+ * mobile-release lane stamps it over Tauri's version (`bun -e require(...)`
+ * then `tauri android|ios build -c '{"version":…}'`). backend/build.rs's
  * stamp_version reads the same file the same way; nix/version.nix's header
- * is the sync contract that keeps it). The helper is plain CommonJS
- * because the ways this file gets evaluated split at the package's ESM /
- * CommonJS seam: @expo/config transpiles app.config.ts itself, so an
- * ESM `import { readFileSync } from "node:fs"` at its top broke. One
- * .cjs in the root, beside metro.config.cjs, reads both ways: require()
- * from the transpiled config under node, and bun's own require from
- * ESM under the checkout and the nix build.
+ * is the sync contract that keeps it. The helper is plain CommonJS because
+ * the package is ESM ("type": "module") and the lane evaluates it with
+ * bun's require from admin-ui/app; a .cjs in the root reads both ways.
  *
- * Order mirrors build.rs: LOSOS_VERSION first (nix's losos-admin-ui
- * exports it — its source fileset is admin-ui/app alone, so the in-nix
- * config eval cannot walk ../nix), then nix/version.nix (the checkout's
- * own file), then the plain counter (a source checkout without nix/).
+ * Order mirrors build.rs: LOSOS_VERSION first (the lane exports the pushed
+ * tag, stripped of its v; nix's losos-admin-ui exports it too, because its
+ * source fileset is admin-ui/app alone and cannot walk ../nix), then
+ * nix/version.nix (the checkout's own file), then the plain counter
+ * (a source checkout without nix/).
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -54,7 +53,7 @@ function lososTag() {
   return "0.1.0";
 }
 
-/** Expo's version field wants semver; the tag's display v stays for the
+/** Tauri's version field wants semver; the tag's display v stays for the
  * consumers that print it (losos --version, the boot menus). */
 function lososSemver() {
   return lososTag().replace(/^v/, "");

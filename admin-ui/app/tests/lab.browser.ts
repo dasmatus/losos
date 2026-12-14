@@ -63,7 +63,7 @@ const EDGE = {
   official: true,
   edges: [{ name: 'edge demo', url: 'http://edge.local:8443', source: 'lan', official: true }],
   lanSearched: true,
-  configuredUrl: 'https://losos-edge.dasmat.us',
+  configuredUrl: null,
   checkedAt: 1760000000,
 };
 

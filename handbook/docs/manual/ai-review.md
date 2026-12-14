@@ -1,14 +1,14 @@
 ---
-title: AI review in LosOS Git
+title: AI review in LosOS Repos
 sidebar_position: 4.6
 slug: /manual/ai-review
 ---
 
-# AI review in LosOS Git
+# AI review in LosOS Repos
 
 ![AI review on a pull request.](../img/ai-review-pull.png)
 
-LosOS Reviewer reads the pull requests of a repository in LosOS Git and
+LosOS Reviewer reads the pull requests of a repository in LosOS Repos and
 leaves a review, the way a code review bot does on a hosted forge. It runs
 on the box, with the same language model as Build with AI, so the code
 never leaves the box and the review costs nothing.
@@ -17,13 +17,15 @@ It is off for every repository until someone turns it on.
 
 ## Turning it on
 
-Open the repository in LosOS Git, then **Settings**, and turn on **AI
+Open the repository in LosOS Repos, then **Settings**, and turn on **AI
 review**. Only the repository's administrators see the switch.
 
-You can't turn the switch on while Build with AI is off on the box
-(`losos.builder.enable`), because that setting installs the model. A new box
-downloads the model once, the first time it is online. Until the download
-finishes, reviews wait in the queue and the pull request says so.
+You can't turn the switch on while **LosOS Reviewer** is off on
+[Settings → AI](./ai.md) (`losos.ai.review.enable`). That switch is
+experimental and off until you turn it on, and it needs the master switch
+off too. A new box downloads the model once, the first time it is online.
+Until the download finishes, reviews wait in the queue and the pull request
+says so.
 
 ![A repository's Settings with AI review turned on: LosOS Reviewer comments on every pull request and never approves or merges.](../img/git-settings.png)
 
@@ -95,6 +97,6 @@ On two cores, a piece takes about 10 to 20 seconds, so LosOS Reviewer gets
 through a pull request of a few files in a few minutes. A build in Build with AI and a
 review share the model, and each waits for the other's current question.
 
-LosOS Git can reach only addresses on the box itself. The reviewer does not
+LosOS Repos can reach only addresses on the box itself. The reviewer does not
 use the mesh's shared computers, because that would send your code to
 other people's boxes.

@@ -168,14 +168,14 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   (`losos-<section>` groups, `losos-admins`, `losos-viewers`); a missing
   route is admin only. The claim makes the first person an administrator
   and puts them in `losos-owner`. `nix/tests/identity.nix` boots it.
-  LosOS Cloud and LosOS Git take the person from nginx in
+  LosOS Cloud and LosOS Repos take the person from nginx in
   `X-Losos-Cloud-*` headers (`modules/app-sign-in.nix`: LosOS Cloud reads
-  them in `backend/src/cloud/auth.rs`, LosOS Git in
+  them in `backend/src/cloud/auth.rs`, LosOS Repos in
   `backend/src/forge/auth.rs`); the owner maps to `notshared`. nginx sets
   the headers on every request to either app, and each app believes them
-  only on a Unix socket nginx alone opens (LosOS Git's `127.0.0.1:3000`
+  only on a Unix socket nginx alone opens (LosOS Repos's `127.0.0.1:3000`
   takes tokens and nothing else); drop either and anything on the box can
-  name anyone. `nix/tests/app-sign-in.nix` boots LosOS Git on the headers
+  name anyone. `nix/tests/app-sign-in.nix` boots LosOS Repos on the headers
   and `nix/tests/cloud.nix` LosOS Cloud.
 - Terminal access (`docs/terminal-access.md`, `docs/edge-terminal.md`):
   `losos`, a Rust client in `admin-ui/tui` (clap derive, miette reports,
@@ -197,9 +197,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `systemd-run`; its tokens come from `provision token` behind the GitHub
   allowlist. The client keeps keys and tokens in the Secret Service through
   `secret-tool`, never a file; `losos ci setup` pushes a separate CI key with
-  `gh`, never an edge-made key. `losos cloud setup` and `losos git setup` mint an
-  app password and a LosOS Git token per computer with the owner's password
-  (`backend/src/devices.rs`); `losos git credential` is git's helper.
+  `gh`, never an edge-made key. `losos cloud setup` and `losos repos setup` mint an
+  app password and a LosOS Repos token per computer with the owner's password
+  (`backend/src/devices.rs`); `losos repos credential` is git's helper.
 - Calls (`modules/calls.nix`, `losos.calls.enable`, wherever chat runs):
   `losos-calls` (`backend/src/calls/`, str0m, ICE-lite, VP8 and Opus) is an
   SFU as `notshared` on `/run/losos-calls/http.sock` (nginx's group only),
@@ -309,35 +309,35 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `containers.nix`, `cluster.nix`: the box's own k3s server runs only the
   apps of its shared side (sharing on and in a mesh); `services.rke2`
   (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
-  `/git/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (apps.nix).
-- `git.nix` + `backend/src/forge/` (`losos-git`, a second binary of the
-  backend crate): LosOS Git, the box's Git server in place of Forgejo.
+  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (apps.nix).
+- `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
+  backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
-  v2), repositories in `/var/lib/losos-git/repositories/<owner>/<name>.git`,
+  v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
   accounts and SHA-256-hashed scoped tokens in SQLite. Two listeners: the
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
-  `/var/lib/losos-git/admin-token` with `X-Losos-As`). Issues, PRs,
+  `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
   comments, labels and attachments are in the same SQLite. Pull requests
   are writable: compare, open, line comments in threads, reviews with a
   verdict, requested reviewers, merge (merge, squash, fast-forward) in a
   temporary worktree (`forge/pulls.rs`). Worktrees are marked by push
   options `worktree=` and `computer=` (`forge/worktrees.rs`). The pages
-  are a fifth page of the admin UI (`admin-ui/app/git/`, `src/git/`)
-  at `/git/`: nginx serves them, strips `/git` from `/git/api/` and the
+  are a fifth page of the admin UI (`admin-ui/app/git/`, `src/repos/`)
+  at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the
   smart-HTTP paths to the socket. A write with sign-in headers and no
   token is refused when `Sec-Fetch-Site`/`Origin` say another site sent
-  it (`server::cross_site`). A box upgraded from Forgejo runs `losos-git-forgejo-import`
-  before LosOS Git: it moves the repositories, exports Forgejo's Postgres
+  it (`server::cross_site`). A box upgraded from Forgejo runs `losos-repos-forgejo-import`
+  before LosOS Repos: it moves the repositories, exports Forgejo's Postgres
   (a private copy of the data dir when Postgres is off) or SQLite, keeps a
   full dump, and `forge/import.rs` takes in accounts, tokens (Forgejo's
   PBKDF2 hash and salt, so old values work), issues and the rest in one
   transaction, idempotent through `forgejo_ids`. Anything not carried over
-  is named in `/var/lib/losos-git/forgejo/import.json`; nothing of
-  Forgejo's is deleted. `nix/tests/git-forgejo.nix` switches a real
-  Forgejo box to LosOS Git and checks every record. The old
+  is named in `/var/lib/losos-repos/forgejo/import.json`; nothing of
+  Forgejo's is deleted. `nix/tests/repos-forgejo.nix` switches a real
+  Forgejo box to LosOS Repos and checks every record. The old
   `losos.forgejo.*` names stay as hidden aliases (`lib.doRename`,
-  `options.rs` `ALIASES`). `nix/tests/git.nix` boots it with a laptop.
+  `options.rs` `ALIASES`). `nix/tests/repos.nix` boots it with a laptop.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
   a repository's wiki is `<name>.wiki.git` beside it, Forgejo's layout, so
   a box moved from Forgejo keeps its wikis (`names::repo` refuses `.wiki`
@@ -346,7 +346,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   changed meanwhile. `/wikis` in the admin SPA is the box's directory of
   wikis (spaces, LosOS Cloud's knowledge bases from `GET /kb/api/`, the
   handbook) and the editor; `/wiki/<owner>/<name>/` is each space as a
-  site, its own page of the admin UI under nginx's `/wiki/` location beside `/git/`,
+  site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
 - `apps.nix` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
@@ -406,7 +406,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `search.nix` + `backend/src/textsearch/` (`losos-search`): text inside
   files for the palette. A timer pass keeps an SQLite FTS5 index of the
   owner's cloud files in `/var/lib/losos-search` as `losos-cloud` (only what
-  changed is re-read); Git is `git grep` per query as `losos-git`. Both answer
+  changed is re-read); Git is `git grep` per query as `losos-repos`. Both answer
   on Accept=yes sockets under `/run/losos-search` that only root (lososd's
   `/api/{cloud,git}/text`) can open. `nix/tests/search.nix` boots it.
 - `tag.nix` + `backend/src/tag.rs` + `backend/src/tag/queue.rs`
@@ -437,7 +437,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
-  GitHub Actions workflows of LosOS Git's repositories, only on a box that
+  GitHub Actions workflows of LosOS Repos's repositories, only on a box that
   shares and is in a mesh. `losos-ci serve` (user `losos-ci`) plans runs
   and hands jobs to the edge's `/ci/*` queue; `losos-ci runner` (as
   `shared`) takes them and starts each job's containers through pm
@@ -484,10 +484,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   the edge's own onion with the enrolment's password, public destinations
   only, for a desktop in schizo mode.
 - `admin-ui/themes/`: the SPA's `tokens.css` is shipped byte for byte as
-  `losos-tokens.css` into LosOS Login's page; LosOS Cloud and LosOS Git are
+  `losos-tokens.css` into LosOS Login's page; LosOS Cloud and LosOS Repos are
   part of the SPA's own build, so one colour change moves all of them.
   `default.nix` is the data every caller imports. Owners see LosOS Cloud and
-  LosOS Git.
+  LosOS Repos.
 - `credentials.nix` + `backend/src/credentials.rs` (`losos.credentials.entries`):
   every secret of the box (admin token, LosOS Login's keys, lososd's OIDC
   client secret, the mail master secret, the backup bucket's keys) is a
@@ -787,7 +787,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 |---|---|
 | "`allow 127.0.0.1` fixes the 403 in the VM test" | It opens the admin surface to the internet whenever the proxy tunnel is on. |
 | "Strict rp_filter is on every hardening checklist" | It drops the mDNS replies of an SSH-less box and Calico stops working. |
-| "One cluster is simpler" | Midnight reboots plus an edge outage take the owner's LosOS Git down. |
+| "One cluster is simpler" | Midnight reboots plus an edge outage take the owner's LosOS Repos down. |
 | "Raw random bytes are a stronger key" | disko's command substitution drops NULs; the volume is formatted with one key and unlocked with another. |
 | "Pure evaluation is cleaner, drop `--impure`" | A `github:` upgrade flips a keyfile box to TPM, forgets its drives and resets every setting. |
 | "`nix build` passed" | It compiled. The suites run in `devenv test` and CI only. |
@@ -948,7 +948,7 @@ ordering of destructive steps is asserted without formatting anything. Wire
 contract: `backend/schema.json`. Set `losos.backend.package = null` to run
 without it.
 
-**Every option on one pane, and the configuration in LosOS Git**
+**Every option on one pane, and the configuration in LosOS Repos**
 (`nix/options-doc.nix` + `modules/config-repo.nix` + `backend/src/options.rs`
 + `backend/src/config_repo.rs` + `admin-ui/app/src/screens/settings/pane-advanced.tsx`
 + `pane-history.tsx`): the `losos.*` declarations are walked at build time
@@ -965,10 +965,10 @@ renders the real document (`nix/tests/admin-ui.nix` passes the
 ill-typed values, and any `${`, are refused with the key named. Every
 apply, mode change and reset is a commit in `/etc/nixos` (the repository
 the installer made), and a reconciler thread in lososd polls every 30 s:
-it creates the owner's LosOS Git account (`notshared`, no password: the
+it creates the owner's LosOS Repos account (`notshared`, no password: the
 owner signs in with LosOS Login) and a private `losos-config` repository
-through LosOS Git's admin API (admin token at
-`/var/lib/losos-git/admin-token`, `X-Losos-As` to act as the owner), pushes
+through LosOS Repos's admin API (admin token at
+`/var/lib/losos-repos/admin-token`, `X-Losos-As` to act as the owner), pushes
 when behind, and when a clone has pushed ahead fast-forwards, gates
 the new `overrides.nix` the same way, and rebuilds; a diverged history is
 reported, never touched. There is deliberately **no CI runner**
@@ -982,12 +982,12 @@ quotes (it used to cut inside them, which mangled the default
 `upgradeFlakeUri`), and a list is one `[ "a" "b" ]` line, strings only.
 
 **Workloads and the single front door** (`modules/containers.nix` +
-`modules/cluster.nix` + `modules/cloud.nix` + `modules/git.nix`):
+`modules/cluster.nix` + `modules/cloud.nix` + `modules/repos.nix`):
 systemd-nspawn is gone, and so are Nextcloud and Forgejo. LosOS Cloud and
-LosOS Git are host services of their own on Unix sockets, and the box's own
+LosOS Repos are host services of their own on Unix sockets, and the box's own
 k3s cluster runs only the apps of its shared side. Nginx holds the web ports
 (Traefik holds only the installed apps' LAN range): path-based routing on the appliance's mDNS name
-(`/cloud/` plus the Nextcloud client addresses, `/git/`) and the admin SPA on
+(`/cloud/` plus the Nextcloud client addresses, `/repos/`) and the admin SPA on
 the same vhost. `admin-ui/design-system/` (`tokens.css` + `losos.css`, plus
 a `react/` wrapper package for claude.ai/design) is **dev-machine-only and no
 longer served at all** — the shipped SPA carries its own palette in
@@ -997,13 +997,13 @@ because `losos-admin-ui`'s source *root* is `admin-ui/app`; that is a stronger
 guarantee than the `design-system` name filter it replaced, which would have
 stopped matching on a rename.
 
-**One look across the admin pages, LosOS Cloud, LosOS Git and LosOS Login** (`admin-ui/themes/`):
-LosOS Cloud and LosOS Git are pages of the admin UI's own build
+**One look across the admin pages, LosOS Cloud, LosOS Repos and LosOS Login** (`admin-ui/themes/`):
+LosOS Cloud and LosOS Repos are pages of the admin UI's own build
 (`admin-ui/app/cloud/`, `admin-ui/app/git/`), so they share the components
 and `tokens.css`. `tokens.css` is plain CSS on purpose, because LosOS
 Login's page ships it byte for byte (as `losos-tokens.css`) and maps its own
 variables onto it — change a colour there and everything moves together.
-Owners see the two apps as **LosOS Cloud** and **LosOS Git**, and both get
+Owners see the two apps as **LosOS Cloud** and **LosOS Repos**, and both get
 logos drawn from `admin-ui/themes/brand/` (`marks.py` wraps
 `salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, into
 the SVGs and copies it to the SPA and the handbook; every PNG and the
@@ -1213,7 +1213,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   path. `backend/sections.json` decides who may call what, for lososd and
   nginx alike; a route missing from it is admin only. `signin.rs` is left
   for the shape check of a password one of the owner's computers offers
-  (`crate::devices`) and the LosOS Git requests: never `curl -u`, and
+  (`crate::devices`) and the LosOS Repos requests: never `curl -u`, and
   `signin::validate_candidate` checks shape only.
 - **LosOS Cloud keeps answering where Nextcloud did.** `modules/cloud.nix`
   routes `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/`,
@@ -1301,8 +1301,8 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   (`backend/src/boxid.rs`, a SHA-256 derivative of the recovery code — never the
   code itself) onto the Stripe account.
 - **Any edge opens sharing; only an *official* edge opens the market.**
-  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`
-  plus `losos.proxy.registrarUrl`, `/health` probed) and refuses to turn
+  lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
+  plus an opt-in `losos.proxy.registrarUrl` when set, `/health` probed) and refuses to turn
   `sharingMyStorage`/`cluster.enable` on with none in reach (409
   `edgeRequired`; enable-only, so a box can always leave). A sharing box
   that then finds no edge for `losos.proxy.pauseSharingAfter` (600 s) turns

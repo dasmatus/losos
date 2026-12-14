@@ -71,7 +71,7 @@ ein Neustart lädt es also nicht noch einmal.
 
 Das Modell ist für die kleinste Box ausgelegt, auf der LosOS läuft: 4 GiB
 Speicher, zwei Prozessorkerne, keine Grafikkarte, und daneben laufen LosOS
-cloud und LosOS Git. Ein größeres Modell passte dort nicht hinein oder
+cloud und LosOS Repos. Ein größeres Modell passte dort nicht hinein oder
 bräuchte fast eine Stunde pro App.
 
 Ein kleines Modell macht mehr Fehler, und dafür ist die Schleife da. Das
@@ -107,9 +107,10 @@ wieder frei. Fehlt der Box Speicher, kann ein Bau scheitern, und der Tab sagt
 das.
 
 :::note[Das Bauen mit KI abschalten]
-**Einstellungen, Erweitert** hat `losos.builder.enable`. Schaltest du es ab,
-lädt und startet die Box das Modell nicht, und der Tab sagt, dass das Bauen
-mit KI aus ist.
+**Einstellungen → KI** hat Mit KI bauen (`losos.builder.enable`). Es ist
+experimentell und bleibt aus, bis du es einschaltest, und braucht auch den
+Hauptschalter aus. Schaltest du es ab, lädt und startet die Box das Modell
+nicht, und der Tab sagt, dass das Bauen mit KI aus ist.
 :::
 
 ## Bedingungen von Qwen {#qwens-terms}

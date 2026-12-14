@@ -1199,7 +1199,7 @@ impl Store {
 }
 
 /// Who may read, past the people it is shared with. One shared vocabulary
-/// across LosOS Git, wikis and LosOS Tag: private, then internal, then
+/// across LosOS Repos, wikis and LosOS Tag: private, then internal, then
 /// public, in that order (`Visibility::rank`). What each value grants
 /// differs by feature: a repository's readers, a wiki's readers, or a
 /// tag's reader clearance. A tag reads; it is never a publisher.

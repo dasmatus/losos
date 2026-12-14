@@ -5,14 +5,14 @@
  * What is checked: the page asks for the edge's manage key and says what is
  * wrong with a bad one; it lists the boxes and opens only one whose owner
  * switched management on; every call for that box goes through the edge's
- * relay with the key; the box's LosOS Cloud and LosOS Git rows change only
+ * relay with the key; the box's LosOS Cloud and LosOS Repos rows change only
  * the options named, through POST /api/site, and the bar follows the rebuild
  * to its end; the apps it lists have no link to their port and no pin; a
  * box that refuses the edge says so; a deep link reloads; the claim takes a
  * pasted statement signature and a whole uploaded file as well; and the page
  * logs no Content-Security-Policy violation under the edge's own policy beyond
  * what the admin page itself logs. On the
- * box, the switch sends POST /api/edge/manage, for a checked gateway on the
+ * box, the switch sends POST /api/edge/manage, for a checked edge gateway on the
  * LAN as for any other edge there.
  *
  * Same arrangement as the other files: the real dist/ bundle under the real
@@ -38,7 +38,7 @@ const BOXES = [
   { id: 'reception', hostname: 'reception', seenAgoSecs: 300, managed: false },
 ];
 const DOC = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const SITE_NAMES = /^(cloud\.trashDays|git\.site\..+)$/;
+const SITE_NAMES = /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const SITE = {
   available: true,
   version: DOC.version,
@@ -81,6 +81,10 @@ interface GatewayDoc {
   enrolled: string[];
   cluster: { joined: Record<string, unknown> | null };
   main: unknown[];
+  edge?: {
+    measured: Record<string, unknown>;
+    defaults: Record<string, unknown>;
+  } | null;
 }
 
 interface EdgeOptions {
@@ -138,6 +142,9 @@ async function openEdge({ path = '/manage/', signedIn = true, refuse = false, ga
       if (url.pathname === '/manage/api/gateway/cluster') {
         gateway.cluster.joined = null;
         return json(route, 200, { joined: null });
+      }
+      if (url.pathname === '/manage/api/gateway/settings/draft' && request.method() === 'POST') {
+        return json(route, 200, { settings: `${JSON.stringify({ version: 1, edge: body?.edge ?? {} }, null, 2)}\n` });
       }
       const forget = url.pathname.match(/^\/manage\/api\/gateway\/boxes\/([^/]+)$/);
       if (forget !== null) {
@@ -204,7 +211,7 @@ console.log('admin-ui edge manage page checks');
 
 await check('the page asks for the key and says what is wrong with a bad one', async () => {
   const { page, context, errors } = await openEdge({ signedIn: false });
-  await page.getByRole('heading', { name: 'Manage the boxes behind this edge', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Manage the boxes behind this edge gateway', level: 1 }).waitFor();
   const field = page.getByLabel('Manage key');
   await field.fill('not-a-key');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -215,6 +222,8 @@ await check('the page asks for the key and says what is wrong with a bad one', a
   await field.fill(KEY);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Boxes', level: 1 }).waitFor();
+  await page.getByRole('navigation', { name: 'LosOS edge gateway' }).waitFor();
+  await page.getByRole('navigation').getByRole('button', { name: 'Sign out' }).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -228,7 +237,7 @@ await check('only a box whose owner switched management on can be opened', async
   const reception = page.getByTestId('box-reception');
   assert.match(await reception.innerText(), /Not switched on/);
   assert.match(await reception.innerText(), /5 minutes ago/);
-  assert.match(await reception.innerText(), /has not let this edge manage it/);
+  assert.match(await reception.innerText(), /has not let this edge gateway manage it/);
   assert.equal(await reception.getByRole('link').count(), 0);
   assert.ok(calls.every((c) => c.auth === `Bearer ${KEY}`), JSON.stringify(calls));
   await office.getByRole('link', { name: 'Manage' }).click();
@@ -255,7 +264,7 @@ await check("a box's settings change through the edge's relay, only the lines na
   assert.deepEqual(posts, [
     {
       path: '/api/site',
-      body: { set: { 'git.site.defaultPrivate': '"public"', 'cloud.trashDays': '14' } },
+      body: { set: { 'repos.site.defaultPrivate': '"public"', 'cloud.trashDays': '14' } },
     },
   ]);
   assert.deepEqual(errors, []);
@@ -292,7 +301,7 @@ await check('the gateway is set up from the page: its owner, its hub and the box
   await page.getByLabel('Settings file').fill('{"version":1}');
   await page.getByLabel('Signature').fill('not a signature');
   await section.getByRole('button', { name: 'Save' }).click();
-  await section.getByRole('alert').filter({ hasText: "not from this gateway's owner" }).waitFor();
+  await section.getByRole('alert').filter({ hasText: "not from this edge gateway's owner" }).waitFor();
   await page.getByLabel('Signature').fill('-----BEGIN PGP SIGNATURE-----\nabc\n-----END PGP SIGNATURE-----');
   await section.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Settings accepted', { exact: true }).last().waitFor();
@@ -355,6 +364,99 @@ await check('the gateway is set up from the page: its owner, its hub and the box
   await enrolled.getByRole('button', { name: 'Forget' }).click();
   await enrolled.waitFor({ state: 'detached' });
   assert.ok(writes.some((w) => w.method === 'DELETE' && w.path === '/manage/api/gateway/boxes/reception'), JSON.stringify(writes));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('edge settings are drafted on the page for the owner to sign', async () => {
+  const gateway = gatewayFixture();
+  gateway.passport.claimed = true;
+  gateway.edge = {
+    measured: { heartbeat_ttl_secs: 300, market: { fee_bps: 50, currency: 'eur' } },
+    defaults: {
+      heartbeat_ttl_secs: 120,
+      reconcile_interval_secs: 15,
+      market: {
+        fee_bps: 400,
+        coin_fee_limit_bps: 1000,
+        offline_refund_after_secs: 86400,
+        currency: 'eur',
+        return_url: 'https://example.test/market',
+        direct_pay: false,
+      },
+    },
+  };
+  const { page, context, writes, errors } = await openEdge({ gateway });
+  const section = page.getByTestId('edge-settings');
+  await section.waitFor();
+  assert.match(await section.innerText(), /Edge settings/);
+  assert.match(await section.innerText(), /Image default/);
+  assert.match(await section.innerText(), /Image default: 120/);
+  assert.match(await section.innerText(), /Image default: 400/);
+
+  const heartbeat = section.getByLabel('Drop a silent box after (seconds)');
+  const reconcile = section.getByLabel('Re-check routes every (seconds)');
+  const fee = section.getByLabel('Market fee (basis points)');
+  const currency = section.getByLabel('Currency (three lower-case letters)');
+  const coinFeeLimit = section.getByLabel('Coin fee limit (basis points)');
+  const offlineRefund = section.getByLabel('Refund an offline buyer after (seconds)');
+  const returnUrl = section.getByLabel('Return address after checkout (https://…)');
+  const directPay = section.getByLabel('Pay sellers directly');
+
+  assert.equal(await heartbeat.inputValue(), '300');
+  assert.equal(await reconcile.inputValue(), '');
+  assert.equal(await fee.inputValue(), '50');
+  assert.equal(await currency.inputValue(), 'eur');
+  assert.equal(await coinFeeLimit.inputValue(), '');
+  assert.equal(await offlineRefund.inputValue(), '');
+  assert.equal(await returnUrl.inputValue(), '');
+  assert.equal(await directPay.inputValue(), '');
+
+  await heartbeat.fill('600');
+  await reconcile.fill('30');
+  await fee.fill('100');
+  await currency.fill('usd');
+  await coinFeeLimit.fill('2500');
+  await offlineRefund.fill('7200');
+  await returnUrl.fill('https://shop.example/m');
+  await directPay.selectOption('true');
+  await section.getByRole('button', { name: 'Draft the settings' }).click();
+  const draft = page.getByTestId('edge-settings-draft');
+  await draft.waitFor();
+
+  const sent = writes.filter((w) => w.method === 'POST' && w.path === '/manage/api/gateway/settings/draft').at(-1);
+  assert.ok(sent !== undefined, JSON.stringify(writes));
+  assert.deepEqual(sent.body, {
+    edge: {
+      heartbeat_ttl_secs: 600,
+      reconcile_interval_secs: 30,
+      market: {
+        fee_bps: 100,
+        coin_fee_limit_bps: 2500,
+        offline_refund_after_secs: 7200,
+        currency: 'usd',
+        return_url: 'https://shop.example/m',
+        direct_pay: true,
+      },
+    },
+  });
+  const text = await draft.locator('textarea').inputValue();
+  const file = JSON.parse(text) as { edge?: { heartbeat_ttl_secs?: number } };
+  assert.equal(file.edge?.heartbeat_ttl_secs, 600);
+  assert.match(await draft.innerText(), /sign it on your own computer/);
+  assert.match(await draft.innerText(), /gpg --detach-sign --armor settings.json/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+await check('edge settings ask for a claimed gateway first', async () => {
+  const gateway = gatewayFixture();
+  gateway.edge = { measured: {}, defaults: {} };
+  const { page, context, errors } = await openEdge({ gateway });
+  const section = page.getByTestId('edge-settings');
+  await section.waitFor();
+  assert.match(await section.innerText(), /Claim this gateway first/);
+  assert.equal(await section.getByRole('button', { name: 'Draft the settings' }).count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -509,15 +611,15 @@ await check("the owner's switch lets the company edge in use manage the box, and
   await toggle(page, name);
   // The toast's live region repeats the line, prefixed; the row's own text is exact.
   await page.getByText('Office edge can manage this box now', { exact: true }).first().waitFor();
-  await page.getByText(/can change LosOS Cloud, LosOS Git and the apps here/).waitFor();
+  await page.getByText(/can change LosOS Cloud, LosOS Repos and the apps here/).waitFor();
   assert.equal(await page.getByRole('switch', { name, exact: true }).isChecked(), true);
   await toggle(page, name);
-  await page.getByText('No edge manages this box now', { exact: true }).first().waitFor();
+  await page.getByText('No edge gateway manages this box now', { exact: true }).first().waitFor();
   assert.deepEqual(posts, [{ enabled: true }, { enabled: false }]);
   await context.close();
 });
 
-await check('a checked gateway on the LAN may manage the box like any other edge there', async () => {
+await check('a checked edge gateway on the LAN may manage the box like any other edge there', async () => {
   const { page, context, posts } = await openBox({ official: true });
   const name = 'Let Office edge manage this box';
   await page.getByRole('switch', { name, exact: true }).waitFor();
@@ -531,7 +633,7 @@ await check('a checked gateway on the LAN may manage the box like any other edge
 await check('an edge outside the box\'s own network is never offered the switch', async () => {
   const { page, context, posts } = await openBox({ outside: true });
   await page.getByText(/is not on its own network, so it may not manage the box/).waitFor();
-  const sw = page.getByRole('switch', { name: 'Let the company edge manage this box', exact: true });
+  const sw = page.getByRole('switch', { name: 'Let the company edge gateway manage this box', exact: true });
   assert.equal(await sw.isDisabled(), true);
   assert.equal(await sw.isChecked(), false);
   assert.deepEqual(posts, []);

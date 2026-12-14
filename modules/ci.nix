@@ -1,15 +1,15 @@
-# Mesh CI: the GitHub Actions workflows of LosOS Git's repositories, run on
+# Mesh CI: the GitHub Actions workflows of LosOS Repos's repositories, run on
 # the boxes of a mesh (`losos-ci`, backend/src/ci/, a binary of lososd's
-# crate). Only while lososInternal.ci.live: the shared side and LosOS Git.
+# crate). Only while lososInternal.ci.live: the shared side and LosOS Repos.
 #
 # Two services:
 #
-#   losos-ci          as `losos-ci`. Takes LosOS Git's pushes and pull
+#   losos-ci          as `losos-ci`. Takes LosOS Repos's pushes and pull
 #                     requests, plans the runs, hands jobs to the edge's
 #                     queue or keeps them on the box, follows them and
 #                     writes each job's check on the commit. It alone holds
 #                     the edge token (a credential) and reads commits
-#                     (LosOS Git's internal socket, group losos-git-peers).
+#                     (LosOS Repos's internal socket, group losos-repos-peers).
 #   losos-ci-runner   as `shared`, the mesh user. Asks the daemon for one
 #                     job at a time, its own box's first, then other boxes'
 #                     through the edge, and runs it in rootless Podman
@@ -25,7 +25,7 @@
 #
 # Sockets, each in a directory that is its gate:
 #
-#   /run/losos-ci-events/events.sock   LosOS Git (group losos-ci-events)
+#   /run/losos-ci-events/events.sock   LosOS Repos (group losos-ci-events)
 #   /run/losos-ci-runner/runner.sock   the runner (group shared)
 #   /run/losos-ci/api.sock             lososd: its `ci` plugin, and joined
 #                                      LosOS Desktop computers' jobs (root)
@@ -48,7 +48,7 @@ let
   cfg = config.losos.ci;
   live = config.lososInternal.ci.live;
   pkg = config.losos.backend.package;
-  proxy = config.losos.proxy;
+  proxy = config.losos.edgeGateway;
   window = config.losos.cluster.computeWindow;
 
   # The account the shared side runs as (lososInternal.sideUser): `shared`
@@ -146,12 +146,12 @@ in
     users.users.losos-ci = {
       isSystemUser = true;
       group = "losos-ci";
-      # LosOS Git's internal socket (modules/git.nix).
-      extraGroups = [ "losos-git-peers" ];
+      # LosOS Repos's internal socket (modules/repos.nix).
+      extraGroups = [ "losos-repos-peers" ];
       description = "LosOS Mesh CI";
     };
-    # LosOS Git sends its events through the socket in this group's directory.
-    users.users.losos-git.extraGroups = [ "losos-ci-events" ];
+    # LosOS Repos sends its events through the socket in this group's directory.
+    users.users.losos-repos.extraGroups = [ "losos-ci-events" ];
 
     # Rootless Podman as the side's account: sub-ids of its own, apart from
     # `notshared`'s (modules/apps.nix) and from the other sharing account's,
@@ -212,14 +212,16 @@ in
         "systemd-tmpfiles-setup.service"
       ];
       wants = [ "network-online.target" ];
-      # LosOS Git connects to the events socket per event; it waits for
+      # LosOS Repos connects to the events socket per event; it waits for
       # nothing of ours.
-      before = [ "losos-git.service" ];
+      before = [ "losos-repos.service" ];
       path = [ pkgs.curl ];
       environment = {
         RUST_LOG = "info";
         LOSOS_CI_APPLIANCE_ID = proxy.applianceId;
-        LOSOS_CI_REGISTRAR_URL = lib.optionalString proxy.enable proxy.registrarUrl;
+        LOSOS_CI_REGISTRAR_URL = lib.optionalString (
+          proxy.tunnel.enable && proxy.registrarUrl != null
+        ) proxy.registrarUrl;
         LOSOS_EDGE_PATH_FILE = "/run/losos/edge-path.env";
         LOSOS_EDGE_NONE_FILE = "/run/losos/edge-none";
       };
@@ -239,7 +241,7 @@ in
             "--page-socket"
             pageSocket
             "--git-socket"
-            "/run/losos-git-peers/internal.sock"
+            "/run/losos-repos-peers/internal.sock"
             "--server-url"
             "https://${config.losos.hostName}.local/git"
             "--window"
@@ -249,7 +251,7 @@ in
         );
         # The edge token, readable by this unit alone. No edge configured,
         # no token: jobs stay on the box.
-        LoadCredential = lib.optional proxy.enable "edge-token:${toString proxy.tokenFile}";
+        LoadCredential = lib.optional proxy.tunnel.enable "edge-token:${toString proxy.tokenFile}";
         Restart = "on-failure";
         RestartSec = "2s";
         StateDirectory = "losos-ci";
@@ -339,7 +341,7 @@ in
             "--work-dir"
             "${runnerRoot}/jobs"
             "--name"
-            config.losos.proxy.applianceId
+            config.losos.edgeGateway.applianceId
             "--default-image"
             cfg.pmPlugin.baseImageName
             "--pm"

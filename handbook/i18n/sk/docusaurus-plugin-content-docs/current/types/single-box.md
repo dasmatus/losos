@@ -11,7 +11,7 @@ a telefóny v tej sieti a nič iné.
 
 ## Čo dostanete \{#what-you-get}
 
-- LosOS Cloud a LosOS Git na adrese zariadenia, pre každého v sieti, kto má
+- LosOS Cloud a LosOS Repos na adrese zariadenia, pre každého v sieti, kto má
   účet.
 - Admin stránky, odomknuté heslom vlastníka.
 - Nočnú samoopravu a samoaktualizáciu, šifrovaný disk a základný hardening.
@@ -27,7 +27,7 @@ a telefóny v tej sieti a nič iné.
   zdieľanie úložiska, ktoré závisí od siete, takže prepínač omylom nezapnete.
 - **Žiadny trh.**
 
-![Panel Mesh na zariadení bez edge: Žiadny okrajový proxy server sa nenašiel, s tým, čo zariadenie skúsilo, a prepínače mesh sivé s textom Vyžaduje dostupný okrajový proxy server.](@site/docs/img/mesh-none-sk.png)
+![Panel Mesh na zariadení bez edge: Hľadajú sa okrajové brány, s tým, kedy zariadenie naposledy hľadalo, a prepínače mesh sivé s textom Vyžaduje dostupnú okrajovú bránu.](@site/docs/img/mesh-none-sk.png)
 
 ## Kedy je to správny typ \{#when-this-is-the-right-type}
 
@@ -42,7 +42,7 @@ si ich zariadenie sťahuje samo a cesta aktualizácií žiadny edge nepotrebuje.
 | Sieť         | Názov                       | `losos`, kým ho nenastavíte v sprievodcovi        |
 | Sieť         | Šifrovať pripojenie         | zapnuté; certifikát je vlastný certifikát zariadenia |
 | Sieť         | Dostupné aj mimo domova     | vypnuté, a práve to z neho robí samostatné zariadenie |
-| Aplikácie    | LosOS Git                   | zapnuté                                           |
+| Aplikácie    | LosOS Repos                   | zapnuté                                           |
 | Hardvér      | Grafika                     | vypnuté, pokiaľ zariadenie nemá GPU, ktoré chcete dať k dispozícii podom |
 | Zabezpečenie | štyri ďalšie ochrany        | vypnuté; každá niečo stojí                        |
 

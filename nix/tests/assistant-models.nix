@@ -183,6 +183,9 @@ pkgs.testers.nixosTest {
       admin.ui = pkgs.runCommand "no-admin-ui" { } "mkdir $out; touch $out/index.html";
       cloud.enable = true;
       forgejo.enable = false;
+      # A new box has the master switch on and these features off.
+      ai.disable = false;
+      builder.enable = true;
       # The coder sized for a 4 GiB box, beside the assistant's Gemma.
       builder.model = builderModel;
       builder.contextTokens = 12288;

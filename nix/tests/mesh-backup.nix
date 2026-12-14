@@ -440,8 +440,8 @@ pkgs.testers.nixosTest {
         box.succeed(
             "install -d /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
-            "install -d /var/lib/losos-git",
-            f"sqlite3 /var/lib/losos-git/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
+            "install -d /var/lib/losos-repos",
+            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
         )
 
     code = api("GET", "/api/recovery")["code"]
@@ -528,7 +528,7 @@ pkgs.testers.nixosTest {
         edge.succeed("test -s /var/lib/volume/config", "ls /var/lib/volume/data | grep -c .")
         # Positive controls first, so a grep that cannot read proves nothing.
         box.succeed(f"grep -rqF '{NOTE}' /var/lib/losos-cloud")
-        box.succeed(f"grep -rqaF '{ROW}' /var/lib/losos-git")
+        box.succeed(f"grep -rqaF '{ROW}' /var/lib/losos-repos")
         edge.succeed("grep -qai 'authorization: basic' /tmp/hop.pcap")
         edge.succeed("grep -qa 'POST /data/' /tmp/hop.pcap")
         for text in (NOTE, ROW):
@@ -550,7 +550,7 @@ pkgs.testers.nixosTest {
         api("POST", "/api/backup/restore", {"code": code})
         wait_job("done")
         box.succeed(f"grep -qF '{NOTE}' /var/lib/losos-cloud/notshared/files/note.txt")
-        row = box.succeed("sqlite3 /var/lib/losos-git/git.db 'select body from notes'")
+        row = box.succeed("sqlite3 /var/lib/losos-repos/git.db 'select body from notes'")
         assert row.strip() == ROW, row
   '';
 }

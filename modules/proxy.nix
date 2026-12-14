@@ -11,14 +11,16 @@
 #
 # Which edge: lososd decides (backend/src/edge.rs, "the path"), and tells
 # the two units here through /run/losos/edge-path.env — an edge found on the
-# LAN first, the configured official one (losos.proxy.registrarUrl,
-# losos.proxy.edgeTunnelEndpoint) when the LAN has none, and when neither
-# answers it writes /run/losos/edge-none and stops both units, so a box with
-# no edge in reach runs no tunnel at all. Both files live on /run and are
-# gone at boot: until lososd's first scan the units dial the configured
-# edge, which is also what they do on a box that runs no lososd
-# (nix/tests/edge-vm.nix). The daemon only writes the files when
-# losos.proxy.enable is on; see modules/daemon.nix.
+# LAN first, a configured override (losos.edgeGateway.registrarUrl,
+# losos.edgeGateway.tunnelEndpoint) when the owner set one and the LAN has
+# none, and when neither answers it writes /run/losos/edge-none and stops
+# both units, so a box with no edge in reach runs no tunnel at all. Both
+# files live on /run and are gone at boot. With no override, the units wait
+# for lososd's first scan rather than dial a baked-in host. With an
+# override, they dial that edge until the scan, which is also what they do
+# on a box that runs no lososd (nix/tests/edge-vm.nix). The daemon only
+# writes the files when losos.edgeGateway.tunnel.enable is on; see
+# modules/daemon.nix.
 #
 # See handbook/docs/in-depth/master-proxy.md, the edge side in
 # modules/edge.nix, and handbook/docs/in-depth/edge-federation.md for the
@@ -36,10 +38,10 @@
 }:
 
 let
-  cfg = config.losos.proxy;
-  enabled = cfg.enable;
+  cfg = config.losos.edgeGateway;
+  enabled = cfg.tunnel.enable;
   registrar = cfg.registrar.package;
-  lend = config.losos.inference.lend.enable;
+  lend = config.losos.inference.lend.enable && !config.losos.ai.disable;
 
   # The box ends TLS for its public names itself (modules/public-tls.nix):
   # the tunnel delivers to nginx's stream splitter instead of port 80.
@@ -81,10 +83,18 @@ let
   # A box that lends memory to AI models (modules/inference-lend.nix) serves
   # a second service, the llama.cpp RPC server's port, under the name the
   # edge gives it, with the box's own token.
+  # Opt-in override, or nothing: never a baked-in host. lososd's env file
+  # supplies both once a scan has chosen a path. `${VAR:?}` fails the unit
+  # (Restart=always) until that file is there, which is the wait for mDNS.
+  pathUrlDefault =
+    if cfg.registrarUrl != null then ":-${cfg.registrarUrl}" else ":?no edge discovered yet";
+  pathTunnelDefault =
+    if cfg.tunnelEndpoint != null then ":-${cfg.tunnelEndpoint}" else ":?no edge discovered yet";
+
   genClientConf = pkgs.writeShellScript "losos-tunnel-client-conf" ''
     set -eu
-    remote="''${LOSOS_EDGE_PATH_TUNNEL:-${cfg.edgeTunnelEndpoint}}"
-    registrar="''${LOSOS_EDGE_PATH_URL:-${cfg.registrarUrl}}"
+    remote="''${LOSOS_EDGE_PATH_TUNNEL${pathTunnelDefault}}"
+    registrar="''${LOSOS_EDGE_PATH_URL${pathUrlDefault}}"
     pin_file="''${LOSOS_EDGE_PATH_TUNNEL_PIN:-${toString cfg.tunnelPinFile}}"
     if [ ! -s "$pin_file" ]; then
       pin="$(curl -fsS --max-time 20 "$registrar/tunnel-pin")"
@@ -184,7 +194,7 @@ in
     assertions = [
       {
         assertion = registrar != null;
-        message = "losos.proxy.enable needs losos.proxy.registrar.package (wired by defaults.nix).";
+        message = "losos.edgeGateway.tunnel.enable needs losos.edgeGateway.registrar.package (wired by defaults.nix).";
       }
     ];
 
@@ -197,7 +207,10 @@ in
       # The condition is read when the unit starts: lososd stops the unit
       # when it writes the marker, and a later `systemctl restart` from the
       # daemon (the marker gone, a path written) starts it again.
-      unitConfig.ConditionPathExists = "!${noneMarker}";
+      unitConfig.ConditionPathExists = [
+        "!${noneMarker}"
+      ]
+      ++ lib.optional (cfg.registrarUrl == null) pathEnv;
       path = [
         pkgs.curl
         pkgs.coreutils
@@ -214,7 +227,7 @@ in
         NoNewPrivileges = true;
         ProtectSystem = "strict";
         # The pins are written under /var/secrets by ExecStartPre; the
-        # configured edge's at losos.proxy.tunnelPinFile, a LAN edge's
+        # configured edge's at losos.edgeGateway.tunnelPinFile, a LAN edge's
         # under losos-edge-pins/ (named by lososd).
         ReadWritePaths = [
           confDir
@@ -226,7 +239,7 @@ in
     };
 
     # ── the edge that manages this box ───────────────────────────────────
-    # A company's own edge may change LosOS Cloud, LosOS Git and the apps,
+    # A company's own edge may change LosOS Cloud, LosOS Repos and the apps,
     # once the owner switched that on for it on the Mesh page
     # (backend/src/edge.rs, "management"). Its calls come through this box's
     # own tunnel, which lands on 127.0.0.1:80, so this server takes loopback
@@ -270,8 +283,13 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
-      unitConfig.ConditionPathExists = "!${noneMarker}";
-      environment.LOSOS_EDGE_PATH_URL = cfg.registrarUrl;
+      unitConfig.ConditionPathExists = [
+        "!${noneMarker}"
+      ]
+      ++ lib.optional (cfg.registrarUrl == null) pathEnv;
+      environment = lib.optionalAttrs (cfg.registrarUrl != null) {
+        LOSOS_EDGE_PATH_URL = cfg.registrarUrl;
+      };
       # The tunnel is up independently; announce just tells the edge
       # to publish the route. Don't hard-depend (announce retries forever).
       serviceConfig = {

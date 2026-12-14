@@ -20,7 +20,7 @@
 # socket only nginx can open, so a Remote-User it reads is nginx's.
 #
 # Where the media goes depends on the edge. A box that tunnels through one
-# (losos.proxy.enable) opens no port for calls either: losos-calls keeps one
+# (losos.edgeGateway.tunnel.enable) opens no port for calls either: losos-calls keeps one
 # QUIC connection to the edge the tunnel uses, the edge gives it a UDP port
 # there, and the browsers are told the edge's addresses
 # (edge/registrar/src/calls_relay.rs). The edge's certificate is pinned by
@@ -49,8 +49,8 @@ let
   tap = config.lososInternal.callsTap;
   # The account chat runs as.
   user = config.lososInternal.chatUser;
-  proxy = config.losos.proxy;
-  throughEdge = proxy.enable;
+  proxy = config.losos.edgeGateway;
+  throughEdge = proxy.tunnel.enable;
   voice = import ../nix/voice.nix { inherit pkgs; };
   edgePathEnv = "/run/losos/edge-path.env";
   edgeNone = "/run/losos/edge-none";
@@ -72,7 +72,9 @@ let
   # Ask the edge lososd chose for its relay, then become losos-calls.
   throughEdgeStart = pkgs.writeShellScript "losos-calls-through-edge" ''
     set -eu
-    registrar="''${LOSOS_EDGE_PATH_URL:-${proxy.registrarUrl}}"
+    registrar="''${LOSOS_EDGE_PATH_URL${
+      if proxy.registrarUrl != null then ":-${proxy.registrarUrl}" else ":?no edge discovered yet"
+    }}"
     info="$(${pkgs.curl}/bin/curl -fsS --max-time 20 "$registrar/calls/relay")"
     port="$(printf '%s' "$info" | ${pkgs.jq}/bin/jq -er .port)"
     cert="$(printf '%s' "$info" | ${pkgs.jq}/bin/jq -er .certSha256)"
@@ -180,7 +182,7 @@ in
     networking.firewall.allowedUDPPorts = lib.optional (!throughEdge) cfg.udpPort;
 
     services.nginx.virtualHosts."losos-front".locations =
-      lib.optionalAttrs cfg.agent.enable {
+      lib.optionalAttrs (cfg.agent.enable && !config.losos.ai.disable) {
         # The call agent's models and engines (nix/voice.nix, src/voice/): the
         # page fetches each once and keeps it. Static files, LAN only; the
         # worker scripts among them carry the COEP header the chat page's

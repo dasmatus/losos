@@ -1,4 +1,4 @@
-//! LosOS Git against real git: the `losos-git` binary on a free port, a
+//! LosOS Repos against real git: the `losos-repos` binary on a free port, a
 //! throwaway state directory, and `git clone`/`git push` as a person would
 //! run them.
 
@@ -30,7 +30,7 @@ fn free_port() -> u16 {
         .port()
 }
 
-/// Start `losos-git` on a free port. The tests run in parallel, so another
+/// Start `losos-repos` on a free port. The tests run in parallel, so another
 /// test's server can take the port between `free_port` and the bind: ours
 /// then exits, the port still answers, and it is someone else's. A server
 /// that is gone once the port answers is started again on another port.
@@ -38,7 +38,7 @@ fn start(dir: &Path, extra: &[&str]) -> Server {
     let state = dir.join("state");
     for _ in 0..5 {
         let port = free_port();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_losos-git"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_losos-repos"))
             .args(["serve", "--state-dir"])
             .arg(&state)
             .args(["--listen", &format!("127.0.0.1:{port}")])
@@ -53,7 +53,7 @@ fn start(dir: &Path, extra: &[&str]) -> Server {
                 exited = true;
                 break;
             }
-            assert!(Instant::now() < deadline, "losos-git did not start");
+            assert!(Instant::now() < deadline, "losos-repos did not start");
             std::thread::sleep(Duration::from_millis(50));
         }
         std::thread::sleep(Duration::from_millis(200));
@@ -68,7 +68,7 @@ fn start(dir: &Path, extra: &[&str]) -> Server {
             admin: admin.trim().to_string(),
         };
     }
-    panic!("losos-git did not start on any of five ports");
+    panic!("losos-repos did not start on any of five ports");
 }
 
 /// One HTTP/1.0 request; status and body.
@@ -386,11 +386,11 @@ fn public_repositories_rename_and_collaborators() {
     assert_eq!(status, 201, "{body}");
     let doc = json(&body);
     assert_eq!(doc["empty"], false);
-    assert_eq!(doc["html_url"], "/git/notshared/Notes");
+    assert_eq!(doc["html_url"], "/repos/notshared/Notes");
     assert!(doc["clone_url"]
         .as_str()
         .unwrap()
-        .ends_with("/git/notshared/Notes.git"));
+        .ends_with("/repos/notshared/Notes.git"));
     let (status, _) = http(
         s.port,
         "POST",
@@ -633,7 +633,7 @@ fn a_forgejo_export_is_imported_and_served() {
     std::fs::create_dir_all(&att).unwrap();
     std::fs::write(att.join("cafe0000-0000-4000-8000-000000000007"), "log").unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_losos-git"))
+    let out = Command::new(env!("CARGO_BIN_EXE_losos-repos"))
         .args(["import-forgejo", "--state-dir"])
         .arg(dir.join("state"))
         .arg("--from")

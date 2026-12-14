@@ -13,6 +13,9 @@
 //! PUT    /manage/api/gateway/cluster      start a secondary cluster, or join
 //!                                         the one another gateway started
 //! DELETE /manage/api/gateway/cluster      stand alone again
+//! POST   /manage/api/gateway/settings/draft  a new settings file with these
+//!                                         edge settings, for the owner to
+//!                                         sign on their own computer
 //! ```
 //!
 //! The owner's passport is claimed through `POST /passport/settings`, which
@@ -28,7 +31,7 @@ use std::path::{Path, PathBuf};
 use axum::extract::{Path as UrlPath, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, put};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
@@ -55,6 +58,37 @@ pub(super) fn routes() -> Router<AppState> {
             "/manage/api/gateway/cluster",
             put(set_cluster).delete(leave_cluster),
         )
+        .route("/manage/api/gateway/settings/draft", post(draft_settings))
+}
+
+/// The body of `POST /manage/api/gateway/settings/draft`.
+#[derive(Debug, Deserialize)]
+struct DraftForm {
+    edge: losos_access::gateway::check::EdgeSettings,
+}
+
+/// A new settings file: the measured one with its passport and fees as they
+/// are and `edge` replaced. Nothing is written and nothing is signed here:
+/// the owner signs it with their own key on their own computer and sends it
+/// with `POST /passport/settings`; the edge then reboots to measure it.
+async fn draft_settings(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(form): Json<DraftForm>,
+) -> Response {
+    if let Some(r) = refused(&st, &headers) {
+        return r;
+    }
+    let Some(measured) = st.gateway.as_ref().and_then(|gw| gw.measured()) else {
+        return plain(
+            StatusCode::CONFLICT,
+            "this edge has no owner yet; claim it with a signed settings file first",
+        );
+    };
+    match crate::edge_settings::draft(&measured, form.edge) {
+        Ok(text) => Json(serde_json::json!({ "settings": text })).into_response(),
+        Err(problem) => plain(StatusCode::BAD_REQUEST, &problem),
+    }
 }
 
 /// The body of `PUT /manage/api/gateway/uplink`: the hub's tenant row its
@@ -219,12 +253,20 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
         "enrolled": enrolled,
         "cluster": cluster,
         "main": main,
+        "edge": st.gateway.as_ref().map(|gw| serde_json::json!({
+            "measured": gw
+                .measured()
+                .as_deref()
+                .and_then(crate::edge_settings::measured)
+                .unwrap_or_default(),
+            "defaults": crate::edge_settings::image_defaults(),
+        })),
     }))
     .into_response()
 }
 
 /// The body of `PUT /manage/api/gateway/cluster`: a name alone starts a
-/// cluster with this gateway in it; a name, the founder's secret and the URL
+/// cluster with this edge gateway in it; a name, the founder's secret and the URL
 /// of a gateway already in it join that cluster.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ClusterForm {
@@ -288,7 +330,7 @@ impl ClusterForm {
     }
 }
 
-/// This gateway's name in a cluster: its host name, as a DNS label.
+/// This edge gateway's name in a cluster: its host name, as a DNS label.
 fn member_name(host: &str) -> String {
     let m = host.trim().to_ascii_lowercase();
     if dns_label(&m) {
@@ -318,7 +360,7 @@ async fn set_cluster(
     let Some(sec) = &st.secondary else {
         return plain(
             StatusCode::NOT_FOUND,
-            "this gateway runs no secondary cluster",
+            "this edge gateway runs no secondary cluster",
         );
     };
     let creating = form.secret.as_deref().is_none_or(|s| s.trim().is_empty());
@@ -327,7 +369,7 @@ async fn set_cluster(
             return plain(
                 StatusCode::CONFLICT,
                 &format!(
-                    "this gateway is in the cluster {} already: leave it first",
+                    "this edge gateway is in the cluster {} already: leave it first",
                     current.name
                 ),
             );
@@ -383,7 +425,7 @@ async fn leave_cluster(State(st): State<AppState>, headers: HeaderMap) -> Respon
     let Some(sec) = &st.secondary else {
         return plain(
             StatusCode::NOT_FOUND,
-            "this gateway runs no secondary cluster",
+            "this edge gateway runs no secondary cluster",
         );
     };
     match remove(Path::new(&sec.opts.file)).await {

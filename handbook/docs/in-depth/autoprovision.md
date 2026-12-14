@@ -40,7 +40,7 @@ refs/heads/provision
 
 A machine netbooted to provision calls itself `box-<first 8 hex of the
 machine id>` unless an operator asks for a name (`losos-autoprovision
---name lease-3`). Within a mesh box's LosOS Git this is one more private
+--name lease-3`). Within a mesh box's LosOS Repos this is one more private
 repository clone: create a repository there for the mirror, or point at any
 git remote the mesh reaches.
 
@@ -100,7 +100,7 @@ With `mirror` set, the sync is on by default, so `autoprovision.enable`
 needs no change (`modules/autoprovision.nix`).
 
 lososd's configuration reconciler — the same thread that keeps the
-configuration repository on the box's own LosOS Git — then also looks at the
+configuration repository on the box's own LosOS Repos — then also looks at the
 mirror every half minute, and decides with two facts: the box's text and the
 mirror head's text, against what it last recorded of both. Both moved → the
 newest writer wins (the mirror head's commit time against the moment this
@@ -116,14 +116,14 @@ provisioned box installs a configuration that later moves on, the next sync
 pushes it back and every box rebuilds with it; that is precisely the point.
 
 The History pane carries the mirror's answer beside
-the LosOS Git sync's and the published branch's (`mesh.sync.state`).
+the LosOS Repos sync's and the published branch's (`mesh.sync.state`).
 
 ## The interplay
 
 All three keepers of `/etc/nixos` run on one daemon thread and take the one
 state lock, so they cannot write at the same time:
 
-* LosOS Git — this *box's own* configuration, private (`losos.configRepo.
+* LosOS Repos — this *box's own* configuration, private (`losos.configRepo.
   enable`), covering every file it holds.
 * the published branch — new LosOS versions ([Install in depth](install.md)).
 * the mirror — the *mesh's* `modules/overrides.nix` only, machine facts

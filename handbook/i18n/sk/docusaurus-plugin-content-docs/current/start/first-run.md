@@ -64,7 +64,7 @@ písmeno, veľké písmeno, číslicu a symbol, napríklad `-` alebo `!`.
 Sprievodca počas písania odškrtáva každé pravidlo. Stanete sa prvým správcom
 zariadenia a do admin stránok sa prihlasujete týmto menom a heslom v LosOS
 Login, prihlasovacej stránke zariadenia na `https://<zariadenie>/auth/`. To
-isté heslo otvára LosOS Cloud aj LosOS Git.
+isté heslo otvára LosOS Cloud aj LosOS Repos.
 
 <img src={require("@site/docs/img/wizard-step2-password-sk.png").default} alt="Krok 2 so zadaným prihlasovacím menom a heslom: každé zo štyroch pravidiel pre heslo je odškrtnuté, keď je splnené." width="520" />
 

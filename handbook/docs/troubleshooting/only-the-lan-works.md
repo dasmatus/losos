@@ -40,7 +40,7 @@ it.
 | What                                | Why it does not need the internet                                                                                |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Signing in to the admin pages       | LosOS Login checks the password on the box itself, over its own loopback. The printed spare key works too. |
-| LosOS Cloud and LosOS Git           | Both run on the box, so files, calendars, contacts, repositories and the mobile apps on the same Wi-Fi all stay local. |
+| LosOS Cloud and LosOS Repos           | Both run on the box, so files, calendars, contacts, repositories and the mobile apps on the same Wi-Fi all stay local. |
 | Your own files                      | They are on the box's encrypted disk, in every storage mode.                                                     |
 | Local sharing between people at home | The box decides shares, links and permissions inside LosOS Cloud.                                             |
 | The whole admin UI                  | Apply, Settings, the Look pane, the Storage pane and restarts all talk to the box over the LAN.                |

@@ -18,7 +18,7 @@ Auf jeder Box laufen zwei Timer. Der Bereich Über zeigt beide.
 ## Was erhalten bleibt \{#what-survives}
 
 Nur, was auf einer kurzen Liste steht: deine Dateien und die Daten von
-LosOS Git, der eigene Store des Systems, die von dir gewählten
+LosOS Repos, der eigene Store des Systems, die von dir gewählten
 Einstellungen, die Schlüssel und die Identität der Box, die Mitgliedschaft
 im Mesh. Alles andere ist um 00:07 weg. Die
 [Referenzseite](../reference/what-survives-a-reboot) hat die Liste.
@@ -47,7 +47,7 @@ und genauso jedes Anwenden danach.
 
 :::note[Eigene Änderungen stoppen Updates]
 Hast du eine andere Datei im Repository der Box geändert, zum Beispiel
-indem du aus einem Klon einen Commit nach LosOS Git gepusht hast, behält die
+indem du aus einem Klon einen Commit nach LosOS Repos gepusht hast, behält die
 Box deine Änderung und aktualisiert sich nicht. Der Bereich Historie sagt
 das. Setze diese Dateien zurück, um dem Projekt wieder zu folgen.
 :::

@@ -7,7 +7,7 @@ import { PaneHeader } from "@/screens/settings/rows";
 import { goSignIn } from "./session";
 
 /* `/chat/vouch?for=<box>&back=<page>`: another LosOS box asks who the
- * person is, so they can sign in to its LosOS Git with their chat address.
+ * person is, so they can sign in to its LosOS Repos with their chat address.
  * Asked, this box hands that page a Matrix OpenID token
  * (POST /api/chat/openid, backend/src/chat.rs), which the other box checks
  * with this one's chat server. It learns the person's chat address and

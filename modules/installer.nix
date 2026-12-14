@@ -28,9 +28,12 @@
 # With `losos.installer.tangEdge` too (the edge-prefilled medium,
 # nixosConfigurations.iso-edge), the autorun unit runs the installer with
 # `--tang-edge` ahead of any typed flags: the disk key is sealed to the TPM2
-# AND the medium's edge (losos.proxy.registrarUrl). Assertions keep the
-# flavor legal at eval time: it implies the autorun, and the edge it names
-# is an http(s) address.
+# AND an edge. An explicit losos.edgeGateway.registrarUrl is an opt-in
+# override; unset, `--tang-edge` finds the edge over mDNS
+# (`_losos-edge._tcp`). Assertions keep the flavor legal at eval time: it
+# implies the autorun, and a named URL (when set) is an http(s) address.
+# Unset on a stock medium too: the installed box discovers its edge over
+# mDNS. Never bake a discovery host into the default.
 #
 # With `losos.autoprovision.medium` too (the netboot medium,
 # nixosConfigurations.netboot), the autorun unit runs `losos-autoprovision`
@@ -61,18 +64,24 @@ let
   provision = config.losos.autoprovision.medium;
   mirror = config.losos.autoprovision.mirror;
 
-  # The medium's edge: what `--tang-edge` with no address asks, and what
-  # the flavor asserts below is a usable address.
-  registrarUrl = config.losos.proxy.registrarUrl;
-  registrarUsable = lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl;
+  # The medium's edge: what `--tang-edge` with no address asks when a URL
+  # is set, and what the flavor asserts below is a usable address. Unset on
+  # a stock medium, and on iso-edge until LOSOS_EDGE_URL names one: the
+  # installer and the installed box discover the edge over mDNS.
+  registrarUrl = config.losos.edgeGateway.registrarUrl;
+  registrarUsable =
+    registrarUrl != null
+    && (lib.hasPrefix "http://" registrarUrl || lib.hasPrefix "https://" registrarUrl);
 
   # The flavor's prefilled flags, ahead of "$@": the autorun install asks the
   # edge without anyone typing `--tang-edge`, and whatever is typed after
   # still outranks anything the medium preselects. escapeShellArgs holds it
-  # to the CLI's spelling; the LOSOS_REGISTRAR_URL the wrapper carries as a
-  # set-default is the edge, so no address is passed here. The provision
-  # flavor prefills `--tang` the same way (`losos.autoprovision.tang`): the
-  # disk key is sealed to the TPM2 AND a Tang server nobody types in.
+  # to the CLI's spelling. LOSOS_REGISTRAR_URL is wrapped only on the
+  # edge-prefilled medium (tangEdge): the stock stick and the edgeless
+  # medium name no host, so a box finds an edge over mDNS, and `--tang-edge`
+  # without an address has nothing to ask. The provision flavor prefills
+  # `--tang` the same way (`losos.autoprovision.tang`): the disk key is
+  # sealed to the TPM2 AND a Tang server nobody types in.
   prefillArgs = lib.escapeShellArgs (
     lib.optionals (autorun && tangEdge) [ "--tang-edge" ]
     ++ lib.optionals (autorun && edgeless) [ "--edgeless" ]
@@ -136,6 +145,12 @@ let
   # operator's `$LOSOS_MESH_CONFIG_URL` answers.
   mirrorEnv = lib.optionals (mirror != null) [
     "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
+  ];
+
+  # Only the edge-prefilled medium names an edge: `--tang-edge` with no
+  # address reads this. An empty or relative address is refused above.
+  registrarEnv = lib.optionals (tangEdge && registrarUsable) [
+    "--set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg registrarUrl}"
   ];
 
   # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
@@ -218,8 +233,8 @@ let
         wrapProgram $out/bin/${binName} --prefix PATH : ${tools} ${lib.concatStringsSep " " reportEnv} \
           ${lib.concatStringsSep " " mirrorEnv} \
           ${lib.concatStringsSep " " unlockEnv} \
-          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch} \
-          --set-default LOSOS_REGISTRAR_URL ${lib.escapeShellArg config.losos.proxy.registrarUrl}${
+          ${lib.concatStringsSep " " registrarEnv} \
+          --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null
             ) " --set-default LOSOS_FLAKE_URL ${lib.escapeShellArg bundledFlakeUrl}"
@@ -233,11 +248,12 @@ in
 {
   config = lib.mkIf (ctl != null) {
     # The flavor is the autorun's default and nowhere else's: without the
-    # autorun there is no unattended install for --tang-edge to prefetch, and
-    # an empty or relative address would die mid-unattended-install on the
-    # edge's own check (backend/src/installer.rs, EdgeAddress) after the 30
-    # s firmware menu, warranty wiped onto whatever disk was in the slot.
-    # Eval-time here, where CI's check job reaches it, beats run-time there.
+    # autorun there is no unattended install for --tang-edge to prefetch.
+    # A named URL that is empty or relative would die mid-unattended-install
+    # on the edge's own check (backend/src/installer.rs, EdgeAddress) after
+    # the 30 s firmware menu, warranty wiped onto whatever disk was in the
+    # slot. Unset is mDNS. Eval-time here, where CI's check job reaches it,
+    # beats run-time there.
     assertions = [
       {
         assertion = config.losos.installer.unlock == "tang" -> config.losos.installer.unlockTang != null;
@@ -250,10 +266,11 @@ in
           + " --tang-edge; set losos.installer.autorun too";
       }
       {
-        assertion = tangEdge -> registrarUsable;
+        # A URL is optional: unset means mDNS. A set URL must be http(s).
+        assertion = tangEdge -> (registrarUrl == null || registrarUsable);
         message =
-          "losos.installer.tangEdge needs the medium's edge as an http(s)"
-          + " address in losos.proxy.registrarUrl, not ${registrarUrl}";
+          "losos.installer.tangEdge, when it names an edge, needs that as an http(s)"
+          + " address in losos.edgeGateway.registrarUrl, not ${toString registrarUrl}";
       }
       {
         assertion = edgeless -> autorun;

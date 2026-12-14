@@ -20,7 +20,7 @@ import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
  * and scroll lock write CSSOM, which the admin CSP allows.
  *
  * It lives at the foot of the sidebar (components/app-sidebar.tsx), where
- * sidebar-10 puts the person. Someone of another box signed in to LosOS Git
+ * sidebar-10 puts the person. Someone of another box signed in to LosOS Repos
  * uses the same menu there. `full` draws the footer's full-width row with the name and the
  * second line; the bar's version is the compact one, and hides the name on
  * a phone where the picture is enough. `side` is which way the menu opens:

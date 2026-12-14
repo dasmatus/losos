@@ -2,7 +2,7 @@
 //! setting, in one SQLite file. A job's log is a file beside it
 //! (`logs/<job>.log`), appended to as the lines arrive.
 //!
-//! One connection behind a mutex, as LosOS Git keeps its records
+//! One connection behind a mutex, as LosOS Repos keeps its records
 //! (`crate::forge::db`). The schema grows by appending to [`MIGRATIONS`].
 
 use rusqlite::{params, Connection, OptionalExtension, Row};

@@ -115,6 +115,11 @@ export function classicScripts(html: Response | string): Response {
  * loads the same files — and the model under nudity/, both outside assets/,
  * so the 14 MB runtime and the 22 MB model load only when a page asks.
  *
+ * ONNX Runtime's runtime files land under ort/: the WebAssembly pair for
+ * the wasm backend, plus the asyncify pair the WebGPU build needs
+ * (on-device AI, src/ai/on-device; Kokoro and the nudity warning share
+ * the wasm ones). They are outside assets/, so nothing loads until asked.
+ *
  * LosOS Lab's splash can carry a two-panel meme: LOSOS_LAB_MEME names a
  * folder with no.jpg and yes.jpg, copied beside dist/diagrams/index.html as
  * meme-no.jpg and meme-yes.jpg; `losos:build`'s LAB_MEME tells the page they
@@ -129,6 +134,9 @@ export function copiedFiles(): [string, string][] {
     ["chat/calls-ml/vision_wasm_internal.wasm", `${wasm}/vision_wasm_internal.wasm`],
     ["ort/ort-wasm-simd-threaded.mjs", `${ort}/ort-wasm-simd-threaded.mjs`],
     ["ort/ort-wasm-simd-threaded.wasm", `${ort}/ort-wasm-simd-threaded.wasm`],
+    // The WebGPU build of ORT loads these asyncify runtime files instead.
+    ["ort/ort-wasm-simd-threaded.asyncify.mjs", `${ort}/ort-wasm-simd-threaded.asyncify.mjs`],
+    ["ort/ort-wasm-simd-threaded.asyncify.wasm", `${ort}/ort-wasm-simd-threaded.asyncify.wasm`],
   ];
   const segmenter = Bun.env["LOSOS_SEGMENTER_MODEL"];
   if (segmenter) list.push(["chat/calls-ml/selfie_segmenter.tflite", segmenter]);
@@ -182,7 +190,7 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
  * serves at /manage/ from this same dist/
  * (edge/registrar/src/server/manage.rs), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
- * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Git
+ * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Repos
  * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. The hosted copy of Diagrams
  * (LOSOS_LAB_HOSTED=1, admin-ui/lab/engine/build.ts) adds
  * diagrams/index.html, the same screen on a page of its own; a box never
