@@ -333,8 +333,9 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     std::fs::create_dir_all(config.repositories())?;
     let store = Store::open(&config.database())?;
     let admin = ensure_admin_token(&config.admin_token_file())?;
-    super::store::write_hook(&config)?;
-    let git = Git::new(&config.git, &config.state_dir).with_hooks(super::store::hooks_dir(&config));
+    let stores = super::store::Stores(&config);
+    stores.write_hook()?;
+    let git = Git::new(&config.git, &config.state_dir).with_hooks(stores.hooks_dir());
     let state = web::Data::new(State {
         admin_hash: super::db::token_hash(&admin),
         config,
@@ -349,8 +350,12 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         // meanwhile (the store's lock orders the two).
         let reconciling = state.clone();
         std::thread::spawn(move || {
-            let (ok, failed) = super::store::reconcile(&reconciling.config);
-            tracing::info!(ok, failed, "speedrun stores reconciled");
+            let done = super::store::Stores(&reconciling.config).reconcile();
+            tracing::info!(
+                ok = done.ok,
+                failed = done.failed,
+                "speedrun stores reconciled"
+            );
         });
     }
     let adopted = adopt_repositories(&state)?;

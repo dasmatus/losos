@@ -59,7 +59,7 @@ impl Git {
     /// The same environment for a [`tokio::process::Command`], without
     /// the hook: these are git's protocol and reads, and the transport
     /// hands a push to the speedrun store itself, off the push's path
-    /// (`super::store::import_later`).
+    /// (`super::store::Stores::import_later`).
     pub fn async_command(&self) -> tokio::process::Command {
         let mut c = tokio::process::Command::new(&self.bin);
         c.env_clear();

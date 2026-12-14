@@ -96,6 +96,39 @@ the copy that counts: the `.git` is served from an export of it.
   `sync push` and `sync pull` take that address, with the token in
   `SPEEDRUN_TOKEN` or from `git credential`.
 
+### The git mirror
+
+Inside a mirror store, beside speedrun's own `objects/`:
+
+```text
+refs/workspaces/    one workspace per git branch (HEAD's is main)
+refs/git/<ref>      every git ref, full name, as a speedrun id
+git-head            HEAD: "ref: refs/heads/main" or a speedrun id
+git-map             branch <TAB> workspace
+git/s2g/ab/cd…      speedrun id -> git SHA-1
+git/g2s/ab/cd…      git SHA-1 -> speedrun id
+git/lock            held while importing or exporting
+```
+
+`refs/git` is the truth. An import makes it match the git repository; an
+export first folds workspaces that a speedrun push moved into it, then makes
+the git repository match it.
+
+### Sync over HTTP
+
+```text
+GET  …/speedrun/refs     "<workspace> <id>" per line
+POST …/speedrun/upload   "want <id>" and "have <id>" lines in, a pack out
+POST …/speedrun/receive  "update <workspace> <old|-> <new>" lines, a blank
+                         line and a pack in; "ok <ws>" or "ng <ws> <reason>"
+                         per update out
+```
+
+A pack is `SRP1`, then per object its 32-byte id, a big-endian u32 length
+and the object's stored bytes, then 32 zero bytes. The receiver hashes every
+object before keeping it. The client runs curl, so TLS, proxies and
+certificates are curl's.
+
 ## Artifact caching
 
 Caches are heavy and layered, all under `.speedrun/cache/` (shared by

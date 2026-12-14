@@ -5,6 +5,7 @@ use alloc::{
 
 use crate::error::{Error, Result};
 use crate::hash::ObjectId;
+pub use crate::tag::Tag;
 
 /// One tree entry. `mode` carries the git-style type bits:
 /// `0o100644`/`0o100755` for files, `0o120000` for a symlink (whose
@@ -25,37 +26,11 @@ pub struct Commit {
     /// Seconds since the epoch. Supplied by the caller so the core
     /// stays clock-free — and so tests are reproducible.
     pub time: i64,
-    /// For a commit that came from git: the git commit object's bytes
-    /// after its `tree` and `parent` lines (author, committer, any
-    /// other header such as `encoding` or `gpgsig`, then the message),
-    /// verbatim. With it the commit exports back to the very same git
-    /// object, SHA-1 and signature included; `message`, `author` and
-    /// `time` are then a readable copy of what these bytes say.
-    /// Encoded as an optional trailing field, so a commit without it
-    /// encodes exactly as before and keeps its id.
+    /// For a commit from git: its bytes after the `tree` and `parent`
+    /// lines, verbatim, so it exports back to the same SHA-1. Then
+    /// `message`, `author` and `time` are a readable copy of them.
+    /// An optional trailing field: a commit without it keeps its id.
     pub git: Option<Vec<u8>>,
-}
-
-/// An annotated git tag. `target` is the speedrun id of what the tag
-/// points at (a commit, a tree, a blob or another tag); `raw` is the
-/// git tag object's bytes after its `object` line (`type`, `tag`,
-/// `tagger`, the message and any signature), verbatim, so it exports
-/// back to the same tag object.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tag {
-    pub target: ObjectId,
-    pub raw: Vec<u8>,
-}
-
-impl Tag {
-    /// The `type` line of the raw bytes: what kind of git object the
-    /// tag points at.
-    pub fn target_kind(&self) -> Option<&str> {
-        let text = core::str::from_utf8(&self.raw).ok()?;
-        text.lines()
-            .take_while(|l| !l.is_empty())
-            .find_map(|l| l.strip_prefix("type "))
-    }
 }
 
 /// The four object kinds. Encoding is deterministic binary: a tag

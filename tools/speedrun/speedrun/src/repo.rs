@@ -37,6 +37,8 @@ use tracing::{info, warn};
 
 use crate::error::{Fail, Result};
 
+mod raw;
+
 pub struct Repo {
     /// The current workspace's worktree root.
     pub root: PathBuf,
@@ -702,28 +704,6 @@ impl FsStore {
         let tmp = dst.write_tmp(&parent, &[&bytes])?;
         dst.publish(&path, *id, tmp)?;
         Ok(len)
-    }
-
-    /// Store an object received as raw encoded bytes (a sync over
-    /// HTTP), refusing bytes that do not hash to `id`. Returns the
-    /// byte count.
-    pub fn put_raw(&mut self, id: &ObjectId, bytes: &[u8]) -> Result<u64> {
-        if ObjectId::from_bytes(bytes) != *id {
-            return Err(Fail::new(
-                "speedrun::corrupt-transfer",
-                format!("object {} failed its hash check on arrival", id.to_hex()),
-            ));
-        }
-        if self.path_for(id).exists() {
-            return Ok(bytes.len() as u64);
-        }
-        use std::os::unix::ffi::OsStrExt;
-        let hex = hex_buf(id);
-        let parent = self.fanout_dir(id, &hex);
-        let path = parent.join(std::ffi::OsStr::from_bytes(&hex[2..]));
-        let tmp = self.write_tmp(&parent, &[bytes])?;
-        self.publish(&path, *id, tmp)?;
-        Ok(bytes.len() as u64)
     }
 
     pub fn scan_objects(&self) -> Result<BTreeSet<ObjectId>> {

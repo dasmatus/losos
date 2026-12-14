@@ -268,52 +268,7 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"git clone -q {url(owner, 'notshared/photos.git')} /tmp/photos2")
         laptop.succeed("cmp /tmp/photos/big.bin /tmp/photos2/big.bin")
 
-    with subtest("every repository has a speedrun store that gives back the same SHA-1s"):
-        # The moved Forgejo repository gets its store from the first pass,
-        # a new one from its creation, and each git push is taken in.
-        def same_refs(path):
-            box.succeed("rm -rf /tmp/rebuilt && install -d -o losos-repos /tmp/rebuilt")
-            box.succeed(
-                f"runuser -u losos-repos -- ${lososPkgs.speedrun}/bin/speedrun mirror export"
-                f" --store {REPOS}/{path}.speedrun /tmp/rebuilt/{path}.git"
-            )
-            refs = "for-each-ref --format='%(refname) %(objectname)'"
-            a = box.succeed(f"git -c safe.directory='*' -C {REPOS}/{path}.git {refs}")
-            b = box.succeed(f"git -c safe.directory='*' -C /tmp/rebuilt/{path}.git {refs}")
-            return a.strip() != "" and a == b
-        box.wait_until_succeeds(f"test -d {REPOS}/matus/notes.speedrun", timeout=60)
-        box.wait_until_succeeds(f"test -d {REPOS}/notshared/photos.speedrun", timeout=60)
-        for path in ["matus/notes", "notshared/photos", "notshared/losos-config"]:
-            for _ in range(30):
-                if same_refs(path):
-                    break
-                time.sleep(1)
-            else:
-                raise AssertionError(f"{path}: the store does not export the same refs")
-            box.succeed(f"git -c safe.directory='*' -C /tmp/rebuilt/{path}.git fsck --strict")
-
-    with subtest("speedrun clones and pushes over the address git uses"):
-        sr = f"http://{BOX}/git/matus/notes"
-        laptop.succeed(f"SPEEDRUN_TOKEN={matus} speedrun clone {sr} /tmp/srnotes")
-        assert "more" in laptop.succeed("cat /tmp/srnotes/README.md")
-        laptop.succeed(
-            "cd /tmp/srnotes && echo 'from speedrun' >> README.md"
-            f" && SPEEDRUN_TOKEN={matus} speedrun sync push {sr}"
-        )
-        # git sees the push at once: it was exported before the answer.
-        laptop.succeed("cd /tmp/notes && git pull -q && grep -q 'from speedrun' README.md")
-        # And a git push reaches speedrun.
-        laptop.succeed(
-            "cd /tmp/notes && echo 'from git' >> README.md"
-            " && git -c user.name=Matus -c user.email=m@x commit -qam 'From git'"
-            " && git push -q origin main"
-        )
-        laptop.succeed(f"cd /tmp/srnotes && SPEEDRUN_TOKEN={matus} speedrun sync pull {sr}")
-        laptop.succeed("grep -q 'from git' /tmp/srnotes/README.md")
-        # Someone else's token reads nothing.
-        laptop.fail(f"SPEEDRUN_TOKEN={owner} speedrun clone http://{BOX}/git/matus/nothing /tmp/sr2")
-        laptop.fail(f"SPEEDRUN_TOKEN={'0' * 40} speedrun clone {sr} /tmp/sr3")
-
+    ${import ./repos-speedrun.nix { inherit lososPkgs; }}
     with subtest("tokens, private repositories and missing ones are turned away"):
         # No token, and a token this box never made.
         laptop.fail(f"git ls-remote http://{BOX}/git/notshared/losos-config.git 2>/dev/null")

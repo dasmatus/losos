@@ -45,7 +45,7 @@ pub mod reviewer;
 pub mod seed;
 pub mod server;
 pub mod statuses;
-pub mod store;
+mod store;
 pub mod tracker;
 pub mod transport;
 pub mod wiki;

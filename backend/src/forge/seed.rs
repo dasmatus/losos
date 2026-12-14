@@ -147,7 +147,7 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
         std::fs::rename(&pending, &dest)?;
         // Moved in from outside `repositories/`, where the hook does not
         // reach: its speedrun store is made now.
-        if let Err(e) = super::store::import(&state.config, &dest) {
+        if let Err(e) = super::store::Stores(&state.config).import(&dest) {
             tracing::warn!(error = %e, "the seed's speedrun store waits for the next start");
         }
     }
