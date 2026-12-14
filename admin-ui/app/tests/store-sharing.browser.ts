@@ -295,7 +295,7 @@ await check('a box with nothing to share says so', async () => {
 
 // ── Both share modes ──────────────────────────────────────────────────────
 
-await check('share mode is the shared ToggleGroup: git by default, link with an expiry', async () => {
+await check('share mode is the shared ToggleGroup: repos by default, link with an expiry', async () => {
   const page = await openApps();
   const mode = page.getByTestId('store-sharing-mode');
   assert.equal(await mode.getAttribute('role'), 'radiogroup', 'a radio group');
@@ -334,14 +334,14 @@ await check('an invalid repository address is refused before anything is sent', 
 
 // ── What a share hands back ───────────────────────────────────────────────
 
-await check('git mode: creating a share shows the repository and a copy button', async () => {
+await check('repos mode: creating a share shows the repository and a copy button', async () => {
   const page = await openApps({ shotName: 'apps-store-sharing' });
   await page.getByTestId('store-sharing-repo').fill('https://git.example.org/matus/loso-config.git');
   await page.getByTestId('store-sharing-create').click();
 
   const created = page.getByTestId('store-sharing-created');
   await created.waitFor();
-  assert.equal(await created.getAttribute('data-mode'), 'git', 'created as a private repository');
+  assert.equal(await created.getAttribute('data-mode'), 'repos', 'created as a private repository');
   assert.equal(
     (await page.getByTestId('store-sharing-created-value').textContent()) ?? '',
     'https://git.example.org/matus/loso-config.git',
