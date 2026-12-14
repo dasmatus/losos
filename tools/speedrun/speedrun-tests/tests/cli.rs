@@ -96,7 +96,7 @@ fn write(path: &Path, text: impl AsRef<[u8]>) {
 }
 
 fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+    fs::read_to_string(path).unwrap_or_else(|e| panic!("read failed: {e}"))
 }
 
 fn s(path: &Path) -> &str {
