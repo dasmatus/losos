@@ -280,6 +280,9 @@ async function on() {
   if ((await heart.getAttribute("aria-pressed")) !== "true") throw new Error("the pill does not light a reaction of yours");
   await heart.click();
   await eva.getByRole("log").getByRole("button", { name: /^❤️\s*1$/ }).waitFor({ state: "detached" });
+  // Press again only once Matus's own page has the reaction gone, as a
+  // person would: a press while the pill is still lit takes it back again.
+  await owner.waitForFunction((el) => el?.getAttribute("aria-pressed") === "false", await heart.elementHandle());
   await heart.click();
   await eva.getByRole("log").getByRole("button", { name: /^❤️\s*1$/ }).waitFor();
   await evaRow.getByText("Nice. Can we plan the holiday here?").hover();
