@@ -1912,6 +1912,33 @@ in
       '';
     };
 
+    # ── hivemind (modules/hivemind.nix) ──────────────────────────────────
+    hivemind.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Keep people's files ready on paired boxes. Their home box keeps
+        them; while it is busy it hands what they need to the paired boxes
+        the edge suggests, and the one they sign in on fetches the rest as
+        they open it. The other boxes delete their copy at once, and that
+        one at the end of the session. Everything is sealed before it
+        leaves: a paired box holds only what it cannot read. Only a box
+        that shares its storage takes in other people's files.
+      '';
+    };
+
+    hivemind.port = lib.mkOption {
+      type = lib.types.port;
+      default = 2334;
+      description = "The LAN port paired boxes reach hivemind on.";
+    };
+
+    hivemind.package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "The losos-hivemind service. Null leaves hivemind off.";
+    };
+
     # ── Settings › Logs (modules/log-reader.nix) ─────────────────────────
     logReader.enable = lib.mkOption {
       type = lib.types.bool;

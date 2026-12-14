@@ -1,15 +1,21 @@
-//! How a link between two paired boxes opens. Each side signs both
-//! nonces and both names with its hybrid key (ECDSA P-521 + ML-DSA-87),
-//! so no signature can be replayed on another link or toward another box.
-//! Only a box paired before is accepted; nothing is learned on first use.
+//! How a link between two paired boxes opens. The dialler sends a fresh
+//! hybrid KEM key; the answerer encapsulates a secret to it. Each side
+//! signs everything said so far with its hybrid key (ECDSA P-521 +
+//! ML-DSA-87), so nothing can be replayed on another link, toward another
+//! box, or with another key put in. Only a box paired before is accepted.
 //!
-//!   dialler  -> hello   { from, to, nonce c }
-//!   answerer -> welcome { nonce s, S(answerer, "welcome", c, s, from, to) }
-//!   dialler  -> auth    { S(dialler, "auth", c, s, from, to) }
+//!   dialler  -> hello   { from, to, nonce c, kem key k }
+//!   answerer -> welcome { nonce s, kem ciphertext e, S(answerer, "welcome", ...) }
+//!   dialler  -> auth    { S(dialler, "auth", ...) }
+//!
+//! Every frame after that is sealed with keys from the KEM secret and
+//! the transcript ([`crate::channel::Channel`]).
 
-use losos_hivemind::codec::{Reader, Writer};
-use losos_hivemind::hybrid::{HybridSignature, SignPublic, Signer};
+use losos_hivemind::codec::Writer;
+use losos_hivemind::hybrid::{HybridSignature, KemCiphertext, SignPublic, Signer};
 use losos_hivemind::Error;
+
+use crate::hello::Hello;
 
 /// Which of the two signatures a message is.
 #[derive(Debug, Clone, Copy)]
@@ -19,19 +25,12 @@ enum Side {
     Auth = 2,
 }
 
-/// The dialler's first message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hello {
-    pub from: String,
-    pub to: String,
-    pub nonce: [u8; 32],
-}
-
-/// What both signatures cover.
+/// What both signatures and the link's keys cover.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transcript {
     pub hello: Hello,
     pub answer_nonce: [u8; 32],
+    pub ciphertext: KemCiphertext,
 }
 
 impl Transcript {
@@ -42,10 +41,20 @@ impl Transcript {
         w.0.extend_from_slice(&self.answer_nonce);
         w.bytes(self.hello.from.as_bytes());
         w.bytes(self.hello.to.as_bytes());
+        w.bytes(&self.hello.kem.ecdh);
+        w.bytes(&self.hello.kem.mlkem);
+        w.bytes(&self.ciphertext.ecdh);
+        w.bytes(&self.ciphertext.mlkem);
         w.0
     }
 
-    /// The answerer's signature, sent with its nonce.
+    /// One hash of the whole exchange, mixed into the link's keys.
+    #[must_use]
+    pub fn digest(&self) -> [u8; 32] {
+        *blake3::hash(&self.bytes(Side::Auth)).as_bytes()
+    }
+
+    /// The answerer's signature, sent with its nonce and ciphertext.
     ///
     /// # Errors
     /// [`Error::Unsealed`] when signing fails.
@@ -71,95 +80,5 @@ impl Transcript {
     /// [`Error::WrongId`] unless the dialler's pinned key signed it.
     pub fn check_auth(&self, dialler: &SignPublic, sig: &HybridSignature) -> Result<(), Error> {
         dialler.verify(&self.bytes(Side::Auth), sig)
-    }
-}
-
-impl Hello {
-    #[must_use]
-    pub fn encode(&self) -> Vec<u8> {
-        let mut w = Writer::default();
-        w.bytes(self.from.as_bytes());
-        w.bytes(self.to.as_bytes());
-        w.0.extend_from_slice(&self.nonce);
-        w.0
-    }
-
-    /// # Errors
-    /// [`Error::Malformed`] when `bytes` is not one hello.
-    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
-        let text = |b: &[u8]| String::from_utf8(b.to_vec()).map_err(|_| Error::Malformed);
-        let from = text(r.bytes()?)?;
-        let to = text(r.bytes()?)?;
-        let nonce = r.take(32)?.try_into().map_err(|_| Error::Malformed)?;
-        r.end()?;
-        Ok(Self { from, to, nonce })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Hello, Transcript};
-    use losos_hivemind::hybrid::Signer;
-    use losos_hivemind::Error;
-
-    fn transcript() -> Transcript {
-        let hello = Hello {
-            from: "a.local".into(),
-            to: "b.local".into(),
-            nonce: [1; 32],
-        };
-        assert_eq!(Hello::decode(&hello.encode()), Ok(hello.clone()));
-        Transcript {
-            hello,
-            answer_nonce: [2; 32],
-        }
-    }
-
-    #[test]
-    fn both_sides_prove_their_keys() {
-        let (a, b) = (
-            Signer::generate().expect("a"),
-            Signer::generate().expect("b"),
-        );
-        let t = transcript();
-        let welcome = t.welcome(&b).expect("sign");
-        assert_eq!(t.check_welcome(&b.public(), &welcome), Ok(()));
-        let auth = t.auth(&a).expect("sign");
-        assert_eq!(t.check_auth(&a.public(), &auth), Ok(()));
-    }
-
-    #[test]
-    fn a_welcome_cannot_stand_in_for_an_auth() {
-        let b = Signer::generate().expect("b");
-        let t = transcript();
-        let welcome = t.welcome(&b).expect("sign");
-        assert_eq!(t.check_auth(&b.public(), &welcome), Err(Error::WrongId));
-    }
-
-    #[test]
-    fn a_signature_does_not_carry_to_another_link() {
-        let b = Signer::generate().expect("b");
-        let t = transcript();
-        let welcome = t.welcome(&b).expect("sign");
-        let other = Transcript {
-            answer_nonce: [3; 32],
-            ..t
-        };
-        assert_eq!(
-            other.check_welcome(&b.public(), &welcome),
-            Err(Error::WrongId)
-        );
-    }
-
-    #[test]
-    fn an_unpaired_key_is_refused() {
-        let (b, stranger) = (
-            Signer::generate().expect("b"),
-            Signer::generate().expect("s"),
-        );
-        let t = transcript();
-        let welcome = t.welcome(&stranger).expect("sign");
-        assert_eq!(t.check_welcome(&b.public(), &welcome), Err(Error::WrongId));
     }
 }

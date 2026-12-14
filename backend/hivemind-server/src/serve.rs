@@ -21,6 +21,9 @@ enum Batch {
 pub struct Boxes<'a> {
     pub root: PathBuf,
     pub index: &'a Index,
+    /// Whether this box shares its storage, and so takes in other
+    /// people's data as a candidate.
+    pub standby: bool,
 }
 
 impl Boxes<'_> {
@@ -32,7 +35,7 @@ impl Boxes<'_> {
         match frame {
             Frame::Head { person, head } => {
                 let role = self.role(&person).await?.unwrap_or(Role::Candidate);
-                if role == Role::Candidate {
+                if role == Role::Candidate && self.standby {
                     self.index
                         .set_person(&person, role, &head)
                         .await
@@ -45,6 +48,7 @@ impl Boxes<'_> {
                 Ok(Vec::new())
             }
             Frame::Want { person, ids } => Ok(self.answer(&person, &ids)),
+            Frame::Objects { person, .. } if self.role(&person).await?.is_none() => Ok(Vec::new()),
             Frame::Objects { person, objects } => {
                 let mut store = FileStore::new(&self.root, &person);
                 let mut bytes = 0i64;
@@ -89,6 +93,8 @@ impl Boxes<'_> {
             .map(|(r, _)| r))
     }
 
+    /// The objects asked for that this box holds, in batches, then an
+    /// empty batch to end the answer.
     fn answer(&self, person: &str, ids: &[losos_hivemind::ObjectId]) -> Vec<Frame> {
         let store = FileStore::new(&self.root, person);
         let mut frames = Vec::new();
@@ -107,12 +113,17 @@ impl Boxes<'_> {
                 size = 0;
             }
         }
-        if !batch.is_empty() || frames.is_empty() {
+        if !batch.is_empty() {
             frames.push(Frame::Objects {
                 person: person.into(),
                 objects: batch,
             });
         }
+        // The empty frame ends the answer: ids missing here are not in it.
+        frames.push(Frame::Objects {
+            person: person.into(),
+            objects: Vec::new(),
+        });
         frames
     }
 }

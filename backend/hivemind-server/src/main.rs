@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use losos_hivemind::hybrid::Signer;
 use losos_hivemind_server::index::Index;
+use losos_hivemind_server::pair_link::Pairing;
 use losos_hivemind_server::service::Service;
 
 /// Where the service finds what it needs; each from the environment.
@@ -36,7 +37,10 @@ async fn main() -> ExitCode {
         "LOSOS_HIVEMIND_STATE",
         "/var/lib/losos-hivemind",
     ));
-    let socket = Config::var("LOSOS_HIVEMIND_SOCKET", "/run/losos-hivemind/link.sock");
+    let control = Config::var("LOSOS_HIVEMIND_CONTROL", "/run/losos-hivemind/control.sock");
+    let listen = Config::var("LOSOS_HIVEMIND_LISTEN", "0.0.0.0:2334");
+    let name = Config::var("LOSOS_HIVEMIND_NAME", "losos.local");
+    let url = Config::var("LOSOS_HIVEMIND_URL", &format!("ws://{name}:2334"));
     let Some(signer) = Config::seed().and_then(|s| Signer::from_seed(&s).ok()) else {
         eprintln!("<2>hivemind: the hivemind-seed credential is missing or unreadable");
         return ExitCode::FAILURE;
@@ -48,20 +52,32 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let _ = std::fs::remove_file(&socket);
-    let listener = match tokio::net::UnixListener::bind(&socket) {
+    let _ = std::fs::remove_file(&control);
+    let desk = match tokio::net::UnixListener::bind(&control) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("<2>hivemind: cannot listen on {socket}: {e}");
+            eprintln!("<2>hivemind: cannot listen on {control}: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let service = Service {
-        name: Config::var("LOSOS_HIVEMIND_NAME", "losos.local"),
+    let links = match tokio::net::TcpListener::bind(&listen).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("<2>hivemind: cannot listen on {listen}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let service = Arc::new(Service {
+        me: Service::writer_id(&name),
+        name,
+        url,
         signer,
         index,
         objects: state.join("objects"),
-    };
-    Arc::new(service).run(listener).await;
+        pairing: Pairing::default(),
+        standby: Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1",
+    });
+    tokio::spawn(service.clone().desk(desk));
+    service.run(links).await;
     ExitCode::SUCCESS
 }

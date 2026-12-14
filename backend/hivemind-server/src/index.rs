@@ -1,6 +1,8 @@
 //! The box's index in an embedded Turso file: whose hives are here and
 //! in what role, which boxes this one is paired with, and how many bytes
-//! each person takes. The objects themselves are files ([`crate::files`]).
+//! each person takes. The objects themselves are files ([`crate::files`]);
+//! paired boxes are in [`crate::peers`], a person's candidates in
+//! [`crate::candidates`].
 
 use std::path::Path;
 
@@ -26,7 +28,7 @@ impl Role {
 
 /// The open index.
 pub struct Index {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 /// Why the index failed.
@@ -50,7 +52,8 @@ impl Index {
         let conn = db.connect()?;
         for table in [
             "CREATE TABLE IF NOT EXISTS people (person TEXT PRIMARY KEY, role TEXT NOT NULL, head BLOB, home TEXT)",
-            "CREATE TABLE IF NOT EXISTS peers (box TEXT PRIMARY KEY, public BLOB NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS peers (box TEXT PRIMARY KEY, public BLOB NOT NULL, url TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS candidates (person TEXT NOT NULL, box TEXT NOT NULL, PRIMARY KEY (person, box))",
             "CREATE TABLE IF NOT EXISTS usage (person TEXT PRIMARY KEY, bytes INTEGER NOT NULL)",
         ] {
             conn.execute(table, ()).await?;
@@ -142,51 +145,10 @@ impl Index {
         self.conn
             .execute("DELETE FROM usage WHERE person = ?1", (person,))
             .await?;
-        Ok(())
-    }
-
-    /// Pin `public`, the hybrid key of the paired box `name`.
-    ///
-    /// # Errors
-    /// Turso's.
-    pub async fn pair(&self, name: &str, public: &[u8]) -> Result<(), IndexError> {
-        let sql = "INSERT INTO peers (box, public) VALUES (?1, ?2) ON CONFLICT(box) DO UPDATE SET public = ?2";
-        self.conn.execute(sql, (name, public.to_vec())).await?;
-        Ok(())
-    }
-
-    /// The pinned key of the paired box `name`, if paired.
-    ///
-    /// # Errors
-    /// Turso's.
-    pub async fn peer(&self, name: &str) -> Result<Option<Vec<u8>>, IndexError> {
-        let mut rows = self
-            .conn
-            .query("SELECT public FROM peers WHERE box = ?1", (name,))
+        self.conn
+            .execute("DELETE FROM candidates WHERE person = ?1", (person,))
             .await?;
-        Ok(match rows.next().await? {
-            Some(row) => match row.get_value(0)? {
-                Value::Blob(b) => Some(b),
-                _ => None,
-            },
-            None => None,
-        })
-    }
-
-    /// Every paired box and its pinned key.
-    ///
-    /// # Errors
-    /// Turso's.
-    pub async fn peers(&self) -> Result<Vec<(String, Vec<u8>)>, IndexError> {
-        let mut rows = self.conn.query("SELECT box, public FROM peers", ()).await?;
-        let mut out = Vec::new();
-        while let Some(row) = rows.next().await? {
-            if let (Value::Text(name), Value::Blob(public)) = (row.get_value(0)?, row.get_value(1)?)
-            {
-                out.push((name, public));
-            }
-        }
-        Ok(out)
+        Ok(())
     }
 
     /// Count `bytes` more for `person`, for the lent storage quota.

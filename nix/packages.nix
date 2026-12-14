@@ -366,6 +366,25 @@ let
     buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
+  # hivemind's service and the core crate it builds on, with the chunker
+  # the core shares with speedrun.
+  hivemindSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../backend/hivemind-server/Cargo.toml
+        ./../backend/hivemind-server/Cargo.lock
+        ./../backend/hivemind-server/src
+        ./../backend/hivemind/Cargo.toml
+        ./../backend/hivemind/src
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "backend/hivemind-server";
+    buildAndTestSubdir = "backend/hivemind-server";
+  };
+
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
   # is the crate alone (losos-tui-wasm's uiSrc): the admin-ui root keeps the
   # app/Themes paths the script reads, so the env var is the checkout's own
@@ -757,6 +776,17 @@ images
     cargoHash = "sha256-BSVJeG18ZGtFd6ySvSj3QjyqGx64GRpMK2IIuQRLQgU=";
     doCheck = false;
     meta.mainProgram = "speedrun";
+  };
+
+  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
+  # in the lint lane (crates.json lists both hivemind crates).
+  losos-hivemind = buildRustPackage {
+    pname = "losos-hivemind";
+    version = "0.1.0";
+    inherit (hivemindSource) src cargoRoot buildAndTestSubdir;
+    cargoHash = "sha256-fSrMcEPEcJWrNy/9V+fHViVaLyUsMoVMM9ZTwLsSmsI=";
+    doCheck = false;
+    meta.mainProgram = "losos-hivemind";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo

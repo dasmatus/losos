@@ -630,6 +630,9 @@
             # Settings › Logs: the journal for the admin pages, apart from
             # lososd (backend/src/logs/).
             ./modules/log-reader.nix
+            # hivemind: people's files kept ready on paired boxes
+            # (backend/hivemind-server).
+            ./modules/hivemind.nix
             ./modules/defaults.nix
             ./modules/proxy.nix
             # losos.edgeless: the box with no edge at all (install-edgeless below).
@@ -943,6 +946,9 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
+        # hivemind: three boxes pair, a candidate reads lazily and drops
+        # its copy (nix/tests/hivemind.nix).
+        losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs impermanence; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and
