@@ -19,6 +19,24 @@ fn paths_in(dir: &TempDir) -> Paths {
     }
 }
 
+/// The file backend reads the connection gate from the edge path files;
+/// point every test at one tertiary path, written once, so an MCP install
+/// on the file backend meets an open gate.
+fn open_gate() {
+    static ONCE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| {
+        let path =
+            std::env::temp_dir().join(format!("losos-store-tests-{}.env", std::process::id()));
+        std::fs::write(
+            &path,
+            "LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n",
+        )
+        .unwrap();
+        std::env::set_var("LOSOS_EDGE_PATH_FILE", &path);
+        std::env::set_var("LOSOS_EDGE_NONE_FILE", path.with_extension("none"));
+    });
+}
+
 fn install_doc(item: &str, target: &str) -> Value {
     json!({ "itemId": item, "target": target })
 }
@@ -163,7 +181,13 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     );
 
     let list = store::mcps(&mut store::LososWire(&mut fake));
-    assert_eq!(list.total, 2);
+    // The loopback service is not hosted, but it is not something the box
+    // installs either (nothing to run), so only the package is listed.
+    assert_eq!(list.total, 1);
+    assert_eq!(
+        list.items[0].install_ref,
+        "npm:@modelcontextprotocol/server-filesystem"
+    );
     assert!(list.items.iter().all(|i| {
         !i.install_ref.contains("mcp.linear.app") && !i.install_ref.contains("mcp.notion.com")
     }));
@@ -287,6 +311,7 @@ fn share_routes_are_pinned_administrator_in_sections_json() {
 
 #[test]
 fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
+    open_gate();
     let dir = TempDir::new().unwrap();
     let paths = paths_in(&dir);
     let backend = IoLosos::new(paths.clone());
@@ -317,6 +342,10 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
     assert!(one.get("assistantSlug").is_none());
     assert!(one.get("values").is_none());
     assert!(one["installedAt"].as_str().unwrap().ends_with('Z'));
+    // What the sync worker (modules/quadlets.nix) runs, resolved here.
+    assert_eq!(one["runtime"], "npm");
+    assert_eq!(one["package"], "@modelcontextprotocol/server-memory");
+    assert_eq!(one["command"], json!(["mcp-server-memory"]));
 
     // A remove takes both the aggregate entry and the item's own file.
     backend
@@ -329,6 +358,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
 
 #[test]
 fn concurrent_installs_each_keep_their_own_record() {
+    open_gate();
     let dir = TempDir::new().unwrap();
     let paths = paths_in(&dir);
     let backend = IoLosos::new(paths.clone());
@@ -417,4 +447,131 @@ fn the_wire_spec_and_access_map_name_every_store_route() {
     assert_eq!(access["POST /api/store/share"], "admin");
     assert_eq!(access["GET /api/store/shares"], "signed-in");
     assert_eq!(access["DELETE /api/store/share/{token}"], "admin");
+}
+
+#[test]
+fn an_add_on_needs_a_primary_or_tertiary_connection() {
+    let request = InstallRequest::parse(&install_doc("mcp:curated:memory", "box")).unwrap();
+    for (env, marker, reason) in [
+        (None, false, "noEdge"),
+        (
+            Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n"),
+            true,
+            "noEdge",
+        ),
+        (
+            Some("LOSOS_EDGE_PATH_URL=http://gw.local:8443\nLOSOS_EDGE_PATH_TIER=secondary\n"),
+            false,
+            "secondaryPath",
+        ),
+    ] {
+        let mut fake = FakeLosos::new();
+        fake.gate = losos_gate::gate(env, marker);
+        let refused = store::cmd_install(&mut fake, &request, true).unwrap_err();
+        let closed = refused
+            .downcast_ref::<store::Closed>()
+            .expect("a closed gate is its own error");
+        assert_eq!(
+            closed.0.reason.map(losos_gate::Reason::as_str),
+            Some(reason)
+        );
+        assert!(fake.store.installed.is_empty(), "nothing is recorded");
+    }
+
+    // Services and skills do not need the edge.
+    let mut fake = FakeLosos::new();
+    fake.gate = losos_gate::gate(None, true);
+    let service = InstallRequest::parse(&install_doc("service:dockerhub:postgres", "box")).unwrap();
+    let one = store::cmd_install(&mut fake, &service, true).unwrap();
+    assert_eq!(one.runtime.as_deref(), Some("dockerhub"));
+    assert_eq!(
+        one.package.as_deref(),
+        Some("docker.io/library/postgres:latest")
+    );
+
+    // Primary opens it as tertiary does.
+    fake.gate = losos_gate::gate(
+        Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=primary\n"),
+        false,
+    );
+    assert!(store::cmd_install(&mut fake, &request, false).is_ok());
+}
+
+#[test]
+fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
+    let mut fake = FakeLosos::new();
+    let mcps = store::mcps(&mut store::LososWire(&mut fake));
+    assert!(mcps.total >= 5, "the fallback lists the curated MCPs");
+    for item in &mcps.items {
+        let launch = store::launch_of(item).expect("a listed MCP has a launch");
+        assert!(
+            matches!(launch.runtime, "npm" | "pip" | "cargo" | "oci"),
+            "{}",
+            item.id
+        );
+        assert!(
+            !launch.command.is_empty(),
+            "a curated MCP names its program: {}",
+            item.id
+        );
+    }
+    let services = store::services(&mut store::LososWire(&mut fake));
+    for item in &services.items {
+        let launch = store::launch_of(item).expect("a listed service has an image");
+        assert_eq!(launch.runtime, "dockerhub");
+        assert!(
+            launch.package.starts_with("docker.io/"),
+            "{}",
+            launch.package
+        );
+    }
+}
+
+#[test]
+fn install_references_translate_to_the_sync_workers_runtimes() {
+    let item = |kind, install_ref: &str| store::StoreItem {
+        id: "x".into(),
+        kind,
+        name: "x".into(),
+        summary: String::new(),
+        source: "MCPHub".into(),
+        publisher: "x".into(),
+        verified: None,
+        category: None,
+        install_ref: install_ref.into(),
+        icon_url: None,
+    };
+    let runs = |kind, raw: &str| store::launch_of(&item(kind, raw)).map(|l| (l.runtime, l.package));
+    assert_eq!(
+        runs(StoreKind::Mcp, "npm:@scope/pkg@1.2.3"),
+        Some(("npm", "@scope/pkg@1.2.3".into()))
+    );
+    assert_eq!(
+        runs(StoreKind::Mcp, "pypi:mcp-server-time"),
+        Some(("pip", "mcp-server-time".into()))
+    );
+    assert_eq!(
+        runs(StoreKind::Mcp, "local:npx -y local-notes"),
+        Some(("npm", "local-notes".into()))
+    );
+    assert_eq!(
+        runs(StoreKind::Mcp, "uvx mcp-server-fetch"),
+        Some(("pip", "mcp-server-fetch".into()))
+    );
+    assert_eq!(
+        runs(StoreKind::Mcp, "docker:ghcr.io/acme/mcp:1"),
+        Some(("oci", "ghcr.io/acme/mcp:1".into()))
+    );
+    assert_eq!(runs(StoreKind::Mcp, "https://github.com/acme/mcp"), None);
+    assert_eq!(runs(StoreKind::Mcp, "mcphub:abc"), None);
+    assert_eq!(runs(StoreKind::Mcp, "npm:bad name; rm -rf /"), None);
+    assert_eq!(
+        runs(StoreKind::Service, "postgres:latest"),
+        Some(("dockerhub", "docker.io/library/postgres:latest".into()))
+    );
+    assert_eq!(
+        runs(StoreKind::Service, "bitnami/redis"),
+        Some(("dockerhub", "docker.io/bitnami/redis:latest".into()))
+    );
+    assert_eq!(runs(StoreKind::Service, "../../etc:latest"), None);
 }

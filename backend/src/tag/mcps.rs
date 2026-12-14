@@ -110,13 +110,30 @@ pub struct McpEntry {
     /// Who registered it; [`EVERYONE`] is the box's own.
     #[serde(default)]
     pub owner: String,
+    /// Assistants that may call it without naming it in their own `mcps`:
+    /// the one a store add-on was installed into, or `*` for an add-on
+    /// installed on the whole box. Only store manifests set it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub granted: Vec<String>,
 }
+
+/// The `granted` value for every assistant on the box.
+pub const EVERY_ASSISTANT: &str = "*";
+/// How many assistants one entry grants by name.
+pub const MAX_GRANTED: usize = 16;
 
 fn yes() -> bool {
     true
 }
 
 impl McpEntry {
+    /// Whether this entry is granted to the assistant `slug` by itself.
+    pub fn grants(&self, slug: &str) -> bool {
+        self.granted
+            .iter()
+            .any(|named| named == EVERY_ASSISTANT || named == slug)
+    }
+
     /// Refuse anything that cannot be safely registered: a bad slug, a
     /// shell-shaped argument, a credential in the entry, an unlisted
     /// command, or a url that is not local/self-hosted. A `http`/`https`
@@ -126,6 +143,14 @@ impl McpEntry {
     /// endpoints are refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
+        if self.granted.len() > MAX_GRANTED {
+            return Err(format!("an MCP names at most {MAX_GRANTED} assistants"));
+        }
+        for assistant in &self.granted {
+            if assistant != EVERY_ASSISTANT {
+                crate::tag::validate_slug(assistant, "an assistant granted an MCP")?;
+            }
+        }
         if self.display.trim().is_empty() || self.display.chars().count() > MAX_LABEL_CHARS {
             return Err(format!(
                 "an MCP shows one name, at most {MAX_LABEL_CHARS} characters"
@@ -427,6 +452,102 @@ pub fn file() -> PathBuf {
 /// Load from `file()`. An absent, unreadable or malformed file is empty.
 pub fn load() -> Registry {
     load_from(&file())
+}
+
+/// `LOSOS_STORE_STATE_DIR`, which modules/quadlets.nix gives lososd: the
+/// store's state directory, where the sync worker writes one manifest per
+/// installed MCP under `mcp/`.
+pub const STORE_DIR_ENV: &str = "LOSOS_STORE_STATE_DIR";
+/// The store's state directory on a box.
+pub const DEFAULT_STORE_DIR: &str = "/var/lib/losos/store";
+
+/// The store's state directory from the environment, else the default.
+pub fn store_dir() -> PathBuf {
+    std::env::var_os(STORE_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_STORE_DIR))
+}
+
+/// The registry a turn offers: [`load`], plus every MCP installed from the
+/// store while the connection gate is open. Store add-ons are community
+/// code; with no accountable edge they are neither offered nor called.
+/// Nothing here is ever saved back to the registry file.
+pub fn load_with_store() -> Registry {
+    let mut registry = load();
+    if crate::io_backend::read_connection_gate().open {
+        merge_store(&mut registry, store_entries_from(&store_dir(), Some(0)));
+    }
+    registry
+}
+
+/// Append store entries whose slug the registry does not already hold.
+pub fn merge_store(registry: &mut Registry, entries: Vec<McpEntry>) {
+    for entry in entries {
+        if registry.entries.len() >= MAX_ENTRIES {
+            break;
+        }
+        if registry.entries.iter().all(|kept| kept.slug != entry.slug) {
+            registry.entries.push(entry);
+        }
+    }
+}
+
+/// The `registry` of each manifest under `<dir>/mcp/`, granted to the
+/// assistant it was installed into or to every assistant. A manifest is
+/// read only when `owner_uid` (root on a box) owns it and nobody else can
+/// write it, the rule the worker holds the records to; anything else is
+/// skipped.
+pub fn store_entries_from(dir: &Path, owner_uid: Option<u32>) -> Vec<McpEntry> {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(listing) = std::fs::read_dir(dir.join("mcp")) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<PathBuf> = listing
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    paths.sort();
+    let mut out = Vec::new();
+    for path in paths.into_iter().take(MAX_ENTRIES) {
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if !meta.is_file()
+            || meta.mode() & 0o022 != 0
+            || owner_uid.is_some_and(|uid| meta.uid() != uid)
+        {
+            continue;
+        }
+        let Some(manifest) = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        else {
+            continue;
+        };
+        let Some(mut entry) = manifest
+            .get("registry")
+            .cloned()
+            .and_then(|v| serde_json::from_value::<McpEntry>(v).ok())
+        else {
+            continue;
+        };
+        entry.owner = EVERYONE.to_string();
+        entry.display = entry.display.chars().take(MAX_LABEL_CHARS).collect();
+        entry.granted = match manifest.get("target").and_then(Value::as_str) {
+            Some("assistant") => manifest
+                .get("assistantSlug")
+                .and_then(Value::as_str)
+                .map(|slug| vec![slug.to_string()])
+                .unwrap_or_default(),
+            _ => vec![EVERY_ASSISTANT.to_string()],
+        };
+        if entry.checked().is_ok() {
+            out.push(entry);
+        }
+    }
+    out
 }
 
 /// Load from one path, keeping only entries that pass validation.
@@ -805,23 +926,18 @@ pub fn store_installed() -> Value {
         .map(PathBuf::from);
     // The store backend owns this file; either layout it writes is fine,
     // and neither existing is the normal case on a fresh box.
-    let candidates = override_path.map_or_else(
-        || {
-            vec![
-                PathBuf::from("/var/lib/losos/store/installed.json"),
-                PathBuf::from("/var/lib/losos/store.json"),
-            ]
-        },
-        |path| vec![path],
-    );
+    let candidates =
+        override_path.map_or_else(|| vec![store_dir().join("store.json")], |path| vec![path]);
     let raw = candidates
         .iter()
         .find_map(|path| std::fs::read_to_string(path).ok())
         .unwrap_or_default();
     let value = serde_json::from_str::<Value>(&raw).unwrap_or_else(|_| json!({ "items": [] }));
+    // lososd's `store.json` keeps the records under `installed`.
     let list = value
-        .get("items")
+        .get("installed")
         .and_then(Value::as_array)
+        .or_else(|| value.get("items").and_then(Value::as_array))
         .or_else(|| value.as_array())
         .cloned()
         .unwrap_or_default();
@@ -848,4 +964,111 @@ pub fn store_installed() -> Value {
         .take(128)
         .collect();
     json!({ "items": items, "total": items.len() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(dir: &Path, id: &str, body: &Value, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir_all(dir.join("mcp")).unwrap();
+        let path = dir.join("mcp").join(format!("{id}.json"));
+        std::fs::write(&path, serde_json::to_vec(body).unwrap()).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    fn registry(slug: &str, display: &str) -> Value {
+        json!({
+            "slug": slug, "display": display, "enabled": true, "owner": "someone",
+            "transport": { "type": "stdio", "command": "/nix/store/x-socat/bin/socat",
+                           "args": ["-", "UNIX-CONNECT:/run/losos-store/x/mcp.sock"] }
+        })
+    }
+
+    #[test]
+    fn store_manifests_become_entries_granted_where_they_were_installed() {
+        let dir = std::env::temp_dir().join(format!("losos-mcps-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        manifest(
+            &dir,
+            "ins-a",
+            &json!({ "target": "assistant", "assistantSlug": "helper", "registry": registry("ins-a", "Memory") }),
+            0o644,
+        );
+        manifest(
+            &dir,
+            "ins-b",
+            &json!({ "target": "box", "registry": registry("ins-b", "Time") }),
+            0o644,
+        );
+        // Writable by others: never read, whatever it says.
+        manifest(
+            &dir,
+            "ins-c",
+            &json!({ "target": "box", "registry": registry("ins-c", "Evil") }),
+            0o666,
+        );
+        // A secret in the arguments fails the entry's own check.
+        let mut leaky = registry("ins-d", "Leaky");
+        leaky["transport"]["args"] = json!(["--token=swordfish"]);
+        manifest(
+            &dir,
+            "ins-d",
+            &json!({ "target": "box", "registry": leaky }),
+            0o644,
+        );
+
+        let entries = store_entries_from(&dir, None);
+        let slugs: Vec<&str> = entries.iter().map(|e| e.slug.as_str()).collect();
+        assert_eq!(slugs, ["ins-a", "ins-b"]);
+        assert!(entries.iter().all(|e| e.owner == EVERYONE));
+        assert!(entries[0].grants("helper") && !entries[0].grants("other"));
+        assert!(entries[1].grants("helper") && entries[1].grants("other"));
+
+        // Owned by someone else than the uid asked for: skipped.
+        assert!(store_entries_from(&dir, Some(u32::MAX)).is_empty());
+
+        // A slug the registry already holds keeps the registry's entry.
+        let mut kept = Registry::default();
+        kept.entries
+            .push(serde_json::from_value(registry("ins-a", "Mine")).unwrap());
+        merge_store(&mut kept, entries);
+        assert_eq!(kept.entries.len(), 2);
+        assert_eq!(kept.find("ins-a").unwrap().display, "Mine");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_store_installed_adapter_reads_lososds_own_file() {
+        let dir =
+            std::env::temp_dir().join(format!("losos-store-installed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("store.json");
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&json!({
+                "installed": [
+                    { "id": "ins-1", "itemId": "service:dockerhub:postgres", "kind": "service",
+                      "name": "postgres", "source": "Docker Hub", "publisher": "Docker Official Images",
+                      "target": "box", "values": { "POSTGRES_PASSWORD": "hunter2" } },
+                    { "id": "ins-2", "itemId": "mcp:curated:time", "kind": "mcp", "name": "time",
+                      "source": "MCPHub", "publisher": "x", "target": "box" }
+                ],
+                "shares": []
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::env::set_var("LOSOS_STORE_INSTALLED_FILE", &file);
+        let answer = store_installed();
+        std::env::remove_var("LOSOS_STORE_INSTALLED_FILE");
+        assert_eq!(answer["total"], 1);
+        assert_eq!(answer["items"][0]["id"], "ins-1");
+        assert!(
+            !answer.to_string().contains("hunter2"),
+            "values never reach a turn"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

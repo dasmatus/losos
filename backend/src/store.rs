@@ -75,6 +75,10 @@ pub struct StoreList {
     pub kind: Option<StoreKind>,
     pub items: Vec<StoreItem>,
     pub total: usize,
+    /// On the MCP list only: whether add-ons may be installed and run on
+    /// this box now (`losos_gate`). Browsing stays open either way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<losos_gate::View>,
 }
 
 /// Where an install lands. Mirrors the UI's `StoreInstallTarget`.
@@ -104,6 +108,12 @@ pub struct Invalid(pub String);
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct Forbidden(pub String);
+
+/// The connection gate is closed: an agent add-on needs a primary or
+/// tertiary connection (`losos_gate`). 409 with the gate's `reason`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}", .0.sentence().unwrap_or("the connection gate is closed"))]
+pub struct Closed(pub losos_gate::Gate);
 
 /// An id or token that is not on this box: 404.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -171,6 +181,18 @@ pub struct StoreInstalled {
     pub values: Option<Value>,
     #[serde(rename = "installedAt")]
     pub installed_at: String,
+    /// How the sync worker (modules/quadlets.nix) starts it: `npm`, `pip`,
+    /// `cargo`, `oci` or `dockerhub`. Absent on a skill or a config, which
+    /// run nothing, and on records an older build wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// The package or the fully qualified image the runtime takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// The program and its arguments, when the package's own default is not
+    /// the server (a folder to serve, a database path).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command: Vec<String>,
 }
 
 /// Answer of `GET /api/store/installed`.
@@ -593,65 +615,210 @@ fn id_for(prefix: &str, raw: &str) -> String {
 /// A checked-in subset, used when an upstream body cannot be had or parsed.
 /// The rows carry the same ids as the live sources, so an install made while
 /// upstream was down keeps working from the fallback.
+/// The checked-in MCP subset: shown when the catalogues do not answer, and
+/// what a curated id resolves to afterwards. Every row is a package that
+/// exists under that name, with the program it installs.
+const CURATED_MCPS: &[(&str, &str, &str, &str, &[&str])] = &[
+    (
+        "filesystem",
+        "Read and write files in this add-on's own folder.",
+        "npm:@modelcontextprotocol/server-filesystem",
+        "files",
+        &["mcp-server-filesystem", "/home/mcp"],
+    ),
+    (
+        "memory",
+        "A knowledge graph the assistant keeps between sessions.",
+        "npm:@modelcontextprotocol/server-memory",
+        "memory",
+        &["mcp-server-memory"],
+    ),
+    (
+        "sequential-thinking",
+        "Work a problem out step by step, revising earlier steps.",
+        "npm:@modelcontextprotocol/server-sequential-thinking",
+        "reasoning",
+        &["mcp-server-sequential-thinking"],
+    ),
+    (
+        "fetch",
+        "Turn a web page into text an assistant can read.",
+        "pypi:mcp-server-fetch",
+        "web",
+        &["mcp-server-fetch"],
+    ),
+    (
+        "git",
+        "Read, search and change Git repositories in this add-on's folder.",
+        "pypi:mcp-server-git",
+        "development",
+        &["mcp-server-git", "--repository", "/home/mcp"],
+    ),
+    (
+        "sqlite",
+        "Query and change a SQLite database in this add-on's folder.",
+        "pypi:mcp-server-sqlite",
+        "data",
+        &["mcp-server-sqlite", "--db-path", "/home/mcp/data.sqlite"],
+    ),
+    (
+        "time",
+        "The time now in any zone, and conversions between zones.",
+        "pypi:mcp-server-time",
+        "productivity",
+        &["mcp-server-time"],
+    ),
+];
+
 fn curated_mcps() -> Vec<StoreItem> {
-    let rows = [
-        (
-            "filesystem",
-            "Read and write files under a folder you choose.",
-            "npm:@modelcontextprotocol/server-filesystem",
-            "Model Context Protocol",
-            "files",
-        ),
-        (
-            "github",
-            "Search repositories, read issues and open pull requests.",
-            "npm:@modelcontextprotocol/server-github",
-            "Model Context Protocol",
-            "development",
-        ),
-        (
-            "memory",
-            "A knowledge graph the assistant keeps between sessions.",
-            "npm:@modelcontextprotocol/server-memory",
-            "Model Context Protocol",
-            "memory",
-        ),
-        (
-            "playwright",
-            "Drive a browser and take snapshots of pages.",
-            "npm:@modelcontextprotocol/server-playwright",
-            "Model Context Protocol",
-            "browser",
-        ),
-        (
-            "fetch",
-            "Turn a web page into text an assistant can read.",
-            "npm:mcp-server-fetch",
-            "Model Context Protocol",
-            "web",
-        ),
-        (
-            "sqlite",
-            "Query and change a local SQLite database.",
-            "npm:mcp-server-sqlite",
-            "Model Context Protocol",
-            "data",
-        ),
-    ];
-    rows.into_iter()
-        .map(|(name, summary, install, publisher, category)| StoreItem {
+    CURATED_MCPS
+        .iter()
+        .map(|(name, summary, install, category, _)| StoreItem {
             id: id_for("mcp:curated", name),
             kind: StoreKind::Mcp,
-            name: name.into(),
-            summary: summary.into(),
+            name: (*name).into(),
+            summary: (*summary).into(),
             source: "MCPHub".into(),
-            publisher: publisher.into(),
+            publisher: "Model Context Protocol".into(),
             verified: Some(true),
-            category: Some(category.into()),
-            install_ref: install.into(),
+            category: Some((*category).into()),
+            install_ref: (*install).into(),
             icon_url: None,
         })
         .collect()
+}
+
+// ── How an install runs ───────────────────────────────────────────────────
+//
+// A catalogue's install reference is display text ("npm:@scope/pkg", "npx -y
+// pkg", "postgres:latest"); the sync worker in modules/quadlets.nix takes a
+// runtime and a package it checks against its own allowlists. This is the
+// one translation between the two, so a record lososd writes is a record the
+// worker runs.
+
+/// What the sync worker starts for one install.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launch {
+    /// `npm`, `pip`, `cargo`, `oci` or `dockerhub`.
+    pub runtime: &'static str,
+    /// The package, or the image with its registry and tag.
+    pub package: String,
+    /// The program and its arguments; empty for the package's default.
+    pub command: Vec<String>,
+}
+
+fn npm_package(raw: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(r"^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9._+-]+)?$")
+            .expect("npm package pattern")
+    })
+    .is_match(raw)
+        && raw.len() <= 214
+}
+
+fn pip_package(raw: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$")
+            .expect("pip package pattern")
+    })
+    .is_match(raw)
+        && raw.len() <= 200
+}
+
+fn cargo_crate(raw: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| {
+        regex::Regex::new(r"^[a-z0-9][a-z0-9_-]{0,63}(@[A-Za-z0-9._+-]+)?$")
+            .expect("cargo crate pattern")
+    })
+    .is_match(raw)
+}
+
+/// An image reference with its registry and tag spelled out, the way
+/// rootless Podman resolves it without a short-name prompt: `postgres`
+/// becomes `docker.io/library/postgres:latest`. `None` for anything the
+/// sync worker's reference check would refuse.
+pub fn qualified_image(raw: &str) -> Option<String> {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(
+            r"^[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,64})?(@sha256:[0-9a-f]{64})?$",
+        )
+        .expect("image pattern")
+    });
+    let raw = raw.trim();
+    let first = raw.split('/').next().unwrap_or("");
+    let has_registry =
+        raw.contains('/') && (first.contains('.') || first.contains(':') || first == "localhost");
+    let full = if has_registry {
+        raw.to_string()
+    } else if raw.contains('/') {
+        format!("docker.io/{raw}")
+    } else {
+        format!("docker.io/library/{raw}")
+    };
+    let last = full.rsplit('/').next().unwrap_or("");
+    let full = if last.contains(':') || last.contains('@') {
+        full
+    } else {
+        format!("{full}:latest")
+    };
+    (re.is_match(&full) && !full.contains("//") && !full.contains("..")).then_some(full)
+}
+
+/// The package a runner command names: the first word after the runner
+/// that is not a flag (`npx -y pkg` is `pkg`).
+fn runner_package(rest: &str) -> Option<&str> {
+    rest.split_whitespace().find(|word| !word.starts_with('-'))
+}
+
+/// How the box runs a catalogue entry, or `None` when it cannot: the rule
+/// the MCP list filters by and the install records by.
+pub fn launch_of(item: &StoreItem) -> Option<Launch> {
+    let raw = item.install_ref.trim();
+    let launch = |runtime, package: String| Launch {
+        runtime,
+        package,
+        command: Vec::new(),
+    };
+    match item.kind {
+        StoreKind::Service => qualified_image(raw).map(|image| launch("dockerhub", image)),
+        StoreKind::Mcp => {
+            // `local:` is the registry's marker for a command run on the box.
+            let raw = raw.strip_prefix("local:").unwrap_or(raw).trim();
+            let (scheme, rest) = raw.split_once(':').unwrap_or(("", raw));
+            let mut found = match scheme.to_ascii_lowercase().as_str() {
+                "npm" => npm_package(rest).then(|| launch("npm", rest.to_string())),
+                "pypi" | "pip" => pip_package(rest).then(|| launch("pip", rest.to_string())),
+                "cargo" => cargo_crate(rest).then(|| launch("cargo", rest.to_string())),
+                "docker" | "podman" => qualified_image(rest).map(|image| launch("oci", image)),
+                _ => {
+                    let mut words = raw.splitn(2, char::is_whitespace);
+                    let runner = words.next().unwrap_or("");
+                    let rest = words.next().unwrap_or("");
+                    let package = runner_package(rest);
+                    match runner {
+                        "npx" | "bunx" => package
+                            .filter(|p| npm_package(p))
+                            .map(|p| launch("npm", p.to_string())),
+                        "uvx" => package
+                            .filter(|p| pip_package(p))
+                            .map(|p| launch("pip", p.to_string())),
+                        _ => None,
+                    }
+                }
+            }?;
+            if let Some((.., command)) = CURATED_MCPS.iter().find(|(name, _, install, _, _)| {
+                item.id == id_for("mcp:curated", name) || *install == raw
+            }) {
+                found.command = command.iter().map(|w| (*w).to_string()).collect();
+            }
+            Some(found)
+        }
+        StoreKind::Skill | StoreKind::Config => None,
+    }
 }
 
 fn curated_services() -> Vec<StoreItem> {
@@ -683,13 +850,6 @@ fn curated_services() -> Vec<StoreItem> {
             "mariadb",
             "Docker Official Images",
             "databases",
-        ),
-        (
-            "nextcloud",
-            "A home for your files, calendar and contacts.",
-            "nextcloud",
-            "Docker Official Images",
-            "productivity",
         ),
         (
             "jellyfin/jellyfin",
@@ -1214,12 +1374,19 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
     }
     // The local-only rule is applied to every source, including the checked-in
     // subset, before dedupe and before this list is served.
-    let items: Vec<StoreItem> = items.into_iter().filter(is_local_mcp).collect();
+    // Only what the box can start is listed: an entry whose install
+    // reference names no package a runtime here takes (a repository page,
+    // a free-form command) would install a record nothing ever runs.
+    let items: Vec<StoreItem> = items
+        .into_iter()
+        .filter(|item| is_local_mcp(item) && launch_of(item).is_some())
+        .collect();
     let items = dedupe_and_cap(items, MAX_MCPS);
     StoreList {
         kind: Some(StoreKind::Mcp),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1234,7 +1401,6 @@ const SERVICE_QUERIES: &[&str] = &[
     "redis",
     "nginx",
     "mariadb",
-    "nextcloud",
     "jellyfin",
     "minio",
     "grafana",
@@ -1330,6 +1496,7 @@ pub fn services(wire: &mut dyn Wire) -> StoreList {
         kind: Some(StoreKind::Service),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1583,6 +1750,7 @@ pub fn skills(wire: &mut dyn Wire, custom_sources_raw: &str) -> StoreList {
         kind: Some(StoreKind::Skill),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1654,6 +1822,20 @@ pub fn cmd_install<L: Losos + ?Sized>(
             Invalid("a service is installed on the box, not in one assistant".into()).into(),
         );
     }
+    // An MCP is an agent add-on: community code, run only while the box
+    // reaches an accountable edge. Services and skills stay open.
+    if item.kind == StoreKind::Mcp {
+        let gate = l.connection_gate();
+        if !gate.open {
+            return Err(Closed(gate).into());
+        }
+    }
+    let launch = match item.kind {
+        StoreKind::Mcp | StoreKind::Service => Some(launch_of(&item).ok_or_else(|| {
+            Invalid("this box cannot run that entry: it names no package or image".into())
+        })?),
+        StoreKind::Skill | StoreKind::Config => None,
+    };
     let mut state = l.load_store()?;
     let id = loop {
         let candidate = format!("ins-{}", &l.store_token()?[..16]);
@@ -1673,6 +1855,9 @@ pub fn cmd_install<L: Losos + ?Sized>(
         assistant_slug: request.assistant_slug.clone(),
         values: request.values.clone(),
         installed_at: iso_time(l.now()),
+        runtime: launch.as_ref().map(|l| l.runtime.to_string()),
+        package: launch.as_ref().map(|l| l.package.clone()),
+        command: launch.map(|l| l.command).unwrap_or_default(),
     };
     state.installed.push(record.clone());
     l.save_store(&state)?;

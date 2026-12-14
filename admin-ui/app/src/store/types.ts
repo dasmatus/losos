@@ -49,6 +49,18 @@ export interface StoreItem {
 
 // ── Lists ──────────────────────────────────────────────────────────────────
 
+/** Whether add-ons may be installed and run now: they need a connection to
+ *  an official edge (primary or tertiary). Browsing is open either way. */
+export interface StoreGate {
+  open: boolean;
+  /** "primary" | "secondary" | "tertiary", when the box has an edge. */
+  tier?: string;
+  /** "noEdge" | "secondaryPath" | "unknownTier", when closed. */
+  reason?: string;
+  /** The box's own sentence, when closed. */
+  message?: string;
+}
+
 /** A list answer from GET /api/store/{mcps,services,skills}. */
 export interface StoreList {
   /** Which catalog this list is from; absent on a merged list. */
@@ -56,6 +68,8 @@ export interface StoreList {
   items: StoreItem[];
   /** Total matches before paging; items.length when nothing pages. */
   total: number;
+  /** On the MCP list: the connection gate add-ons need. */
+  gate?: StoreGate;
 }
 
 // ── Installing ─────────────────────────────────────────────────────────────
@@ -99,6 +113,12 @@ export interface StoreInstalled {
   values?: Record<string, unknown>;
   /** ISO-8601 time it was installed. */
   installedAt: string;
+  /** How the box runs it ("npm", "pip", "cargo", "oci", "dockerhub"). */
+  runtime?: string;
+  /** The package or image the runtime takes. */
+  package?: string;
+  /** The program and its arguments, when not the package's default. */
+  command?: string[];
 }
 
 /** Answer from GET /api/store/installed. */

@@ -61,6 +61,7 @@ pkgs.runCommand "losos-store-quadlets-test"
     export LOSOS_STORE_DATA_DIR="$work/data"
     export LOSOS_STORE_TRAEFIK_DIR="$work/traefik"
     export LOSOS_STORE_DRY_RUN=1
+    export LOSOS_STORE_SOCKET_DIR="$work/run"
     # A build runs as a build user, not uid 0; make the ownership check use
     # that uid so the fixtures are trusted. The refusal cases below test the
     # mode and the contents instead.
@@ -71,7 +72,9 @@ pkgs.runCommand "losos-store-quadlets-test"
         { "id": "mcp-search" },
         { "id": "svc-notes" },
         { "id": "evil-install" },
-        { "id": "evil-escalate" }
+        { "id": "evil-escalate" },
+        { "id": "ins-0000000000000001" },
+        { "id": "ins-0000000000000002" }
       ],
       "shares": [] }
     JSON
@@ -116,10 +119,46 @@ pkgs.runCommand "losos-store-quadlets-test"
     JSON
     chmod 0644 "$state/installed/evil-escalate.json"
 
-    echo '=== sync 1: one MCP, one service, two refusals ==='
+    # Two records exactly as lososd's store::cmd_install writes them: the
+    # catalogue's display source and install reference, and the runtime,
+    # package and command it resolved (backend/src/store.rs, launch_of).
+    cat > "$state/installed/ins-0000000000000001.json" <<'JSON'
+    { "id": "ins-0000000000000001", "itemId": "mcp:curated:sequential-thinking",
+      "kind": "mcp", "name": "sequential-thinking", "source": "MCPHub",
+      "publisher": "Model Context Protocol",
+      "installRef": "npm:@modelcontextprotocol/server-sequential-thinking",
+      "target": "assistant", "assistantSlug": "losos",
+      "installedAt": "2026-12-13T21:00:00Z",
+      "runtime": "npm", "package": "@modelcontextprotocol/server-sequential-thinking",
+      "command": ["mcp-server-sequential-thinking"] }
+    JSON
+    cat > "$state/installed/ins-0000000000000002.json" <<'JSON'
+    { "id": "ins-0000000000000002", "itemId": "service:dockerhub:bitnami:redis",
+      "kind": "service", "name": "redis", "source": "Docker Hub", "publisher": "bitnami",
+      "installRef": "bitnami/redis:latest", "target": "box",
+      "installedAt": "2026-12-13T21:00:00Z",
+      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest" }
+    JSON
+
+    echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
     count() { find "$qdir" -maxdepth 1 -name '*.container' | wc -l; }
-    [[ "$(count)" == 2 ]] || { echo "FAIL: expected 2 units, got $(count)"; exit 1; }
+    [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
+    lmcp="$qdir/losos-store-mcp-ins-0000000000000001.container"
+    lsvc="$qdir/losos-store-service-ins-0000000000000002.container"
+    [[ -e "$lmcp" ]] || { echo "FAIL: lososd's MCP record got no unit"; exit 1; }
+    [[ -e "$lsvc" ]] || { echo "FAIL: lososd's service record got no unit"; exit 1; }
+    grep -Fq 'Image=docker.io/bitnami/redis:latest' "$lsvc" || { echo "FAIL: lososd's service image"; exit 1; }
+    grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$lmcp" || { echo "FAIL: lososd's MCP runtime image"; exit 1; }
+    launcher="$state/launchers/ins-0000000000000001/entry.sh"
+    grep -Fxq "exec npm exec --yes --package='@modelcontextprotocol/server-sequential-thinking' -- 'mcp-server-sequential-thinking'" "$launcher" \
+      || { echo "FAIL: npm launcher is not one exec"; cat "$launcher"; exit 1; }
+    jq -e --arg sock "$work/run/ins-0000000000000001/mcp.sock" \
+      '.target == "assistant" and .assistantSlug == "losos"
+       and .registry.transport.args == ["-", "UNIX-CONNECT:\($sock)"]
+       and .registry.display == "sequential-thinking"' \
+      "$state/mcp/ins-0000000000000001.json" > /dev/null \
+      || { echo "FAIL: lososd's MCP manifest"; cat "$state/mcp/ins-0000000000000001.json"; exit 1; }
     [[ -e "$qdir/losos-store-mcp-mcp-search.container" ]] || { echo "FAIL: MCP unit missing"; exit 1; }
     [[ -e "$qdir/losos-store-service-svc-notes.container" ]] || { echo "FAIL: service unit missing"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-install.container" ]] || { echo "FAIL: writable record got a unit"; exit 1; }
@@ -142,7 +181,7 @@ pkgs.runCommand "losos-store-quadlets-test"
       grep -Fq "Volume=$work/data/" "$f" || { echo "FAIL: $f has no data volume"; exit 1; }
     done
     grep -Fq 'ContainerName=losos-store-mcp-mcp-search' "$mcp" || { echo "FAIL: MCP container name"; exit 1; }
-    grep -Fq 'Image=docker.io/node:22-alpine' "$mcp" || { echo "FAIL: MCP runtime image"; exit 1; }
+    grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$mcp" || { echo "FAIL: MCP runtime image"; exit 1; }
     grep -Fq 'ContainerName=losos-store-service-svc-notes' "$svc" || { echo "FAIL: service container name"; exit 1; }
     grep -Fq 'Image=docker.io/library/nginx:1.27-alpine' "$svc" || { echo "FAIL: service image"; exit 1; }
     [[ "$(grep -c '^\[Container\]' "$mcp")" == 1 ]] || { echo "FAIL: MCP is not one container"; exit 1; }
@@ -161,7 +200,8 @@ pkgs.runCommand "losos-store-quadlets-test"
 
     echo '=== sync 2: add one MCP, get one more unit ==='
     cat > "$state/store.json" <<'JSON'
-    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }, { "id": "mcp-echo" }], "shares": [] }
+    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }, { "id": "mcp-echo" },
+        { "id": "ins-0000000000000001" }, { "id": "ins-0000000000000002" }], "shares": [] }
     JSON
     cat > "$state/installed/mcp-echo.json" <<'JSON'
     { "id": "mcp-echo", "kind": "mcp", "name": "Echo", "source": "oci",
@@ -169,18 +209,19 @@ pkgs.runCommand "losos-store-quadlets-test"
       "values": { "transport": "http", "port": 30101 } }
     JSON
     ${sync}/bin/losos-store-sync
-    [[ "$(count)" == 3 ]] || { echo "FAIL: expected 3 units, got $(count)"; exit 1; }
+    [[ "$(count)" == 5 ]] || { echo "FAIL: expected 5 units, got $(count)"; exit 1; }
     [[ -e "$qdir/losos-store-mcp-mcp-echo.container" ]] || { echo "FAIL: added MCP has no unit"; exit 1; }
     grep -Fq 'Image=ghcr.io/losos/mcp-echo:1' "$qdir/losos-store-mcp-mcp-echo.container" \
       || { echo "FAIL: OCI MCP image"; exit 1; }
 
     echo '=== sync 3: remove it again ==='
     cat > "$state/store.json" <<'JSON'
-    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }], "shares": [] }
+    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" },
+        { "id": "ins-0000000000000001" }, { "id": "ins-0000000000000002" }], "shares": [] }
     JSON
     rm "$state/installed/mcp-echo.json"
     ${sync}/bin/losos-store-sync
-    [[ "$(count)" == 2 ]] || { echo "FAIL: expected 2 units after removal, got $(count)"; exit 1; }
+    [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units after removal, got $(count)"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-mcp-echo.container" ]] || { echo "FAIL: removed unit still there"; exit 1; }
 
     {

@@ -23,7 +23,7 @@ import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
 import { GroupTitle, PaneSection } from "@/screens/settings/rows";
-import { StoreMcpInstallDialog } from "./mcps-section";
+import { gateReasonKey, StoreMcpInstallDialog } from "./mcps-section";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
@@ -44,7 +44,7 @@ import {
   type StoreView,
   type StoreViewMeta,
 } from "./views";
-import type { StoreInstalled, StoreItem } from "./types";
+import type { StoreGate, StoreInstalled, StoreItem } from "./types";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon, Search } from "@keyline-icons/react";
 
@@ -77,6 +77,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const [installed, setInstalled] = React.useState<Listed<StoreInstalled>>({ state: "loading" });
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [installingMcp, setInstallingMcp] = React.useState<StoreItem | null>(null);
+  const [gate, setGate] = React.useState<StoreGate | undefined>(undefined);
   const [installingService, setInstallingService] = React.useState<StoreItem | null>(null);
 
   const loadMcps = React.useCallback(async (): Promise<void> => {
@@ -84,6 +85,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
       const list = await listStoreMcps();
       const items = excludeImplementedMcpTools(Array.isArray(list.items) ? list.items : []);
       setMcps({ state: "ready", items });
+      setGate(list.gate);
     } catch {
       setMcps({ state: "failed" });
     }
@@ -160,6 +162,15 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const visiblePills = views.slice(0, STORE_PILL_VISIBLE);
   const overflowPills = views.slice(STORE_PILL_VISIBLE);
   const recommended = recommend(mcpItems, serviceItems, installedItems);
+  // Add-ons (MCP servers) need an official edge; an older box sends no gate.
+  const gateClosed = gate !== undefined && !gate.open;
+  const installMcp = (item: StoreItem): void => {
+    if (gateClosed) {
+      toast.error(t("storeMcps.gate.title"), t(gateReasonKey(gate?.reason)), { help: "apps" });
+      return;
+    }
+    setInstallingMcp(item);
+  };
 
   return (
     <PaneSection data-testid="store-shelf" data-store-view={view}>
@@ -247,6 +258,16 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
         </Alert>
       )}
 
+      {gateClosed && (view === "all" || view === "mcp") && (
+        <Alert variant="warn" className="mt-3" data-testid="store-mcps-gate" data-reason={gate?.reason ?? ""}>
+          <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <AlertDescription>
+            <p className="font-medium">{t("storeMcps.gate.title")}</p>
+            <p>{t(gateReasonKey(gate?.reason))}</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {loading && (
         <div className="mt-6 grid min-h-24 place-items-center" data-testid="store-shelf-loading">
           <Spinner label={t("storeMcps.loading")} />
@@ -270,7 +291,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
                 testId="store-recommended"
                 installTestId="store-recommended-install"
                 removeTestId="store-recommended-remove"
-                onInstall={(item) => (item.kind === "mcp" ? setInstallingMcp(item) : setInstallingService(item))}
+                onInstall={(item) => (item.kind === "mcp" ? installMcp(item) : setInstallingService(item))}
               />
             </StoreSection>
           )}
@@ -289,7 +310,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
             scope="user"
             emptyTestId="store-mcps-no-matches"
             onViewAll={() => go(storeHref("mcp"))}
-            onInstall={(item) => setInstallingMcp(item)}
+            onInstall={installMcp}
             onRemove={(record) => void remove(record)}
           />
           {admin && (
@@ -366,7 +387,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
           sectionId="store-mcps-section"
           scope="user"
           emptyTestId="store-mcps-no-matches"
-          onInstall={(item) => setInstallingMcp(item)}
+          onInstall={installMcp}
           onRemove={(record) => void remove(record)}
         />
       )}
