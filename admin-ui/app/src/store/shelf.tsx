@@ -24,7 +24,7 @@ import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
 import { GroupTitle, PaneSection } from "@/screens/settings/rows";
 import { StoreMcpInstallDialog } from "./mcps-section";
-import { GateNotice, gateClosed, gateReasonKey, type StoreGate } from "./gate";
+import { GateNotice, GateReading, type StoreGate } from "./gate";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
@@ -164,8 +164,8 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const overflowPills = views.slice(STORE_PILL_VISIBLE);
   const recommended = recommend(mcpItems, serviceItems, installedItems);
   const installMcp = (item: StoreItem): void => {
-    if (gateClosed(gate)) {
-      toast.error(t("storeMcps.gate.title"), t(gateReasonKey(gate?.reason)), { help: "apps" });
+    if (GateReading.closed(gate)) {
+      toast.error(t("storeMcps.gate.title"), t(GateReading.reasonKey(gate?.reason)), { help: "apps" });
       return;
     }
     setInstallingMcp(item);

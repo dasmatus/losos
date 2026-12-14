@@ -438,7 +438,7 @@ impl FakeLosos {
             store_responses: std::collections::BTreeMap::new(),
             store_fetches: Vec::new(),
             store_token_seq: 1,
-            gate: losos_gate::gate(
+            gate: losos_gate::Gate::decide(
                 Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n"),
                 false,
             ),

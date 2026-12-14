@@ -1,78 +1,124 @@
 //! The checked-in MCP servers the store offers when the catalogues do not
-//! answer. The rows carry the same ids as the live sources, so an install
-//! made while upstream was down keeps working from this list.
+//! answer. They carry the live sources' ids, so an install made while
+//! upstream was down keeps working; each names a package that exists.
 
 use super::{id_for, StoreItem, StoreKind};
 
-/// The checked-in MCP subset: shown when the catalogues do not answer, and
-/// what a curated id resolves to afterwards. Every row is a package that
-/// exists under that name, with the program it installs.
-pub(super) const CURATED_MCPS: &[(&str, &str, &str, &str, &[&str])] = &[
-    (
-        "filesystem",
-        "Read and write files in this add-on's own folder.",
-        "npm:@modelcontextprotocol/server-filesystem",
-        "files",
-        &["mcp-server-filesystem", "/home/mcp"],
-    ),
-    (
-        "memory",
-        "A knowledge graph the assistant keeps between sessions.",
-        "npm:@modelcontextprotocol/server-memory",
-        "memory",
-        &["mcp-server-memory"],
-    ),
-    (
-        "sequential-thinking",
-        "Work a problem out step by step, revising earlier steps.",
-        "npm:@modelcontextprotocol/server-sequential-thinking",
-        "reasoning",
-        &["mcp-server-sequential-thinking"],
-    ),
-    (
-        "fetch",
-        "Turn a web page into text an assistant can read.",
-        "pypi:mcp-server-fetch",
-        "web",
-        &["mcp-server-fetch"],
-    ),
-    (
-        "git",
-        "Read, search and change Git repositories in this add-on's folder.",
-        "pypi:mcp-server-git",
-        "development",
-        &["mcp-server-git", "--repository", "/home/mcp"],
-    ),
-    (
-        "sqlite",
-        "Query and change a SQLite database in this add-on's folder.",
-        "pypi:mcp-server-sqlite",
-        "data",
-        &["mcp-server-sqlite", "--db-path", "/home/mcp/data.sqlite"],
-    ),
-    (
-        "time",
-        "The time now in any zone, and conversions between zones.",
-        "pypi:mcp-server-time",
-        "productivity",
-        &["mcp-server-time"],
-    ),
-];
+/// One checked-in MCP server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub(super) enum CuratedMcp {
+    Filesystem,
+    Memory,
+    SequentialThinking,
+    Fetch,
+    Git,
+    Sqlite,
+    Time,
+}
 
-pub(super) fn curated_mcps() -> Vec<StoreItem> {
-    CURATED_MCPS
-        .iter()
-        .map(|(name, summary, install, category, _)| StoreItem {
-            id: id_for("mcp:curated", name),
+impl CuratedMcp {
+    pub(super) fn every() -> [Self; 7] {
+        [
+            Self::Filesystem,
+            Self::Memory,
+            Self::SequentialThinking,
+            Self::Fetch,
+            Self::Git,
+            Self::Sqlite,
+            Self::Time,
+        ]
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Filesystem => "filesystem",
+            Self::Memory => "memory",
+            Self::SequentialThinking => "sequential-thinking",
+            Self::Fetch => "fetch",
+            Self::Git => "git",
+            Self::Sqlite => "sqlite",
+            Self::Time => "time",
+        }
+    }
+
+    fn summary(self) -> &'static str {
+        match self {
+            Self::Filesystem => "Read and write files in this add-on's own folder.",
+            Self::Memory => "A knowledge graph the assistant keeps between sessions.",
+            Self::SequentialThinking => "Work a problem out step by step, revising earlier steps.",
+            Self::Fetch => "Turn a web page into text an assistant can read.",
+            Self::Git => "Read, search and change Git repositories in this add-on's folder.",
+            Self::Sqlite => "Query and change a SQLite database in this add-on's folder.",
+            Self::Time => "The time now in any zone, and conversions between zones.",
+        }
+    }
+
+    fn install(self) -> &'static str {
+        match self {
+            Self::Filesystem => "npm:@modelcontextprotocol/server-filesystem",
+            Self::Memory => "npm:@modelcontextprotocol/server-memory",
+            Self::SequentialThinking => "npm:@modelcontextprotocol/server-sequential-thinking",
+            Self::Fetch => "pypi:mcp-server-fetch",
+            Self::Git => "pypi:mcp-server-git",
+            Self::Sqlite => "pypi:mcp-server-sqlite",
+            Self::Time => "pypi:mcp-server-time",
+        }
+    }
+
+    fn category(self) -> &'static str {
+        match self {
+            Self::Filesystem => "files",
+            Self::Memory => "memory",
+            Self::SequentialThinking => "reasoning",
+            Self::Fetch => "web",
+            Self::Git => "development",
+            Self::Sqlite => "data",
+            Self::Time => "productivity",
+        }
+    }
+
+    /// The program the package installs, with its arguments.
+    pub(super) fn command(self) -> &'static [&'static str] {
+        match self {
+            Self::Filesystem => &["mcp-server-filesystem", "/home/mcp"],
+            Self::Memory => &["mcp-server-memory"],
+            Self::SequentialThinking => &["mcp-server-sequential-thinking"],
+            Self::Fetch => &["mcp-server-fetch"],
+            Self::Git => &["mcp-server-git", "--repository", "/home/mcp"],
+            Self::Sqlite => &["mcp-server-sqlite", "--db-path", "/home/mcp/data.sqlite"],
+            Self::Time => &["mcp-server-time"],
+        }
+    }
+
+    fn id(self) -> String {
+        id_for("mcp:curated", self.name())
+    }
+
+    /// The curated server an item is, by its id or its install reference.
+    pub(super) fn matching(item_id: &str, install: &str) -> Option<Self> {
+        Self::every()
+            .into_iter()
+            .find(|mcp| mcp.id() == item_id || mcp.install() == install)
+    }
+
+    fn item(self) -> StoreItem {
+        StoreItem {
+            id: self.id(),
             kind: StoreKind::Mcp,
-            name: (*name).into(),
-            summary: (*summary).into(),
+            name: self.name().into(),
+            summary: self.summary().into(),
             source: "MCPHub".into(),
             publisher: "Model Context Protocol".into(),
             verified: Some(true),
-            category: Some((*category).into()),
-            install_ref: (*install).into(),
+            category: Some(self.category().into()),
+            install_ref: self.install().into(),
             icon_url: None,
-        })
-        .collect()
+        }
+    }
+
+    /// Every curated server as a store entry.
+    pub(super) fn items() -> Vec<StoreItem> {
+        Self::every().into_iter().map(Self::item).collect()
+    }
 }

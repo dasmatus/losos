@@ -26,7 +26,7 @@ fn an_add_on_needs_a_primary_or_tertiary_connection() {
         ),
     ] {
         let mut fake = FakeLosos::new();
-        fake.gate = losos_gate::gate(env, marker);
+        fake.gate = losos_gate::Gate::decide(env, marker);
         let refused = store::cmd_install(&mut fake, &request, true).unwrap_err();
         let closed = refused
             .downcast_ref::<store::Closed>()
@@ -40,7 +40,7 @@ fn an_add_on_needs_a_primary_or_tertiary_connection() {
 
     // Services and skills do not need the edge.
     let mut fake = FakeLosos::new();
-    fake.gate = losos_gate::gate(None, true);
+    fake.gate = losos_gate::Gate::decide(None, true);
     let service = InstallRequest::parse(&install_doc("service:dockerhub:postgres", "box")).unwrap();
     let one = store::cmd_install(&mut fake, &service, true).unwrap();
     assert_eq!(one.runtime.as_deref(), Some("dockerhub"));
@@ -50,7 +50,7 @@ fn an_add_on_needs_a_primary_or_tertiary_connection() {
     );
 
     // Primary opens it as tertiary does.
-    fake.gate = losos_gate::gate(
+    fake.gate = losos_gate::Gate::decide(
         Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=primary\n"),
         false,
     );
@@ -63,9 +63,9 @@ fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
     let mcps = store::mcps(&mut store::LososWire(&mut fake));
     assert!(mcps.total >= 5, "the fallback lists the curated MCPs");
     for item in &mcps.items {
-        let launch = store::launch_of(item).expect("a listed MCP has a launch");
+        let launch = store::Launch::of(item).expect("a listed MCP has a launch");
         assert!(
-            matches!(launch.runtime, "npm" | "pip" | "cargo" | "oci"),
+            matches!(launch.runtime.as_str(), "npm" | "pip" | "cargo" | "oci"),
             "{}",
             item.id
         );
@@ -77,8 +77,8 @@ fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
     }
     let services = store::services(&mut store::LososWire(&mut fake));
     for item in &services.items {
-        let launch = store::launch_of(item).expect("a listed service has an image");
-        assert_eq!(launch.runtime, "dockerhub");
+        let launch = store::Launch::of(item).expect("a listed service has an image");
+        assert_eq!(launch.runtime.as_str(), "dockerhub");
         assert!(
             launch.package.starts_with("docker.io/"),
             "{}",
@@ -101,7 +101,9 @@ fn install_references_translate_to_the_sync_workers_runtimes() {
         install_ref: install_ref.into(),
         icon_url: None,
     };
-    let runs = |kind, raw: &str| store::launch_of(&item(kind, raw)).map(|l| (l.runtime, l.package));
+    let runs = |kind, raw: &str| {
+        store::Launch::of(&item(kind, raw)).map(|l| (l.runtime.as_str(), l.package))
+    };
     assert_eq!(
         runs(StoreKind::Mcp, "npm:@scope/pkg@1.2.3"),
         Some(("npm", "@scope/pkg@1.2.3".into()))

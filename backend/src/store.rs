@@ -29,9 +29,9 @@ use crate::losos::Losos;
 mod connection;
 mod curated_mcps;
 mod launch;
-pub use connection::read_connection_gate;
-use curated_mcps::curated_mcps;
-pub use launch::{launch_of, qualified_image, Launch};
+pub use connection::GateFile;
+use curated_mcps::CuratedMcp;
+pub use launch::{Launch, Runtime};
 
 // ── Wire contract ──────────────────────────────────────────────────────────
 
@@ -1138,14 +1138,14 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
         Ok(body) => {
             let rows = parse_mcphub(&body);
             if rows.is_empty() {
-                items.extend(curated_mcps());
+                items.extend(CuratedMcp::items());
             } else {
                 items.extend(rows);
             }
         }
         Err(e) => {
             tracing::info!(error = %e, "MCPHub did not answer; using the checked-in subset");
-            items.extend(curated_mcps());
+            items.extend(CuratedMcp::items());
         }
     }
     match wire.get(
@@ -1160,14 +1160,14 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
                 .unwrap_or_default();
             let rows = parse_openchamber(&body, &descriptions);
             if rows.is_empty() {
-                items.extend(curated_mcps());
+                items.extend(CuratedMcp::items());
             } else {
                 items.extend(rows);
             }
         }
         Err(e) => {
             tracing::info!(error = %e, "the integration registry did not answer; using the checked-in subset");
-            items.extend(curated_mcps());
+            items.extend(CuratedMcp::items());
         }
     }
     // The local-only rule is applied to every source, including the checked-in
@@ -1177,7 +1177,7 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
     // a free-form command) would install a record nothing ever runs.
     let items: Vec<StoreItem> = items
         .into_iter()
-        .filter(|item| is_local_mcp(item) && launch_of(item).is_some())
+        .filter(|item| is_local_mcp(item) && Launch::of(item).is_some())
         .collect();
     let items = dedupe_and_cap(items, MAX_MCPS);
     StoreList {
@@ -1588,7 +1588,7 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
     // A curated id stays installable after the live catalogue answers again:
     // it is what a box installed while upstream was down recorded.
     let fallback = if id.starts_with("mcp:curated:") {
-        curated_mcps()
+        CuratedMcp::items()
     } else if id.starts_with("skill:curated:") {
         curated_skills()
     } else {
@@ -1629,7 +1629,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
         }
     }
     let launch = match item.kind {
-        StoreKind::Mcp | StoreKind::Service => Some(launch_of(&item).ok_or_else(|| {
+        StoreKind::Mcp | StoreKind::Service => Some(Launch::of(&item).ok_or_else(|| {
             Invalid("this box cannot run that entry: it names no package or image".into())
         })?),
         StoreKind::Skill | StoreKind::Config => None,
@@ -1653,7 +1653,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
         assistant_slug: request.assistant_slug.clone(),
         values: request.values.clone(),
         installed_at: iso_time(l.now()),
-        runtime: launch.as_ref().map(|l| l.runtime.to_string()),
+        runtime: launch.as_ref().map(|l| l.runtime.as_str().to_string()),
         package: launch.as_ref().map(|l| l.package.clone()),
         command: launch.map(|l| l.command).unwrap_or_default(),
     };

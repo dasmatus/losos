@@ -48,6 +48,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::tag::grant::Grant;
 use crate::tag::EVERYONE;
 
 /// Where the registry lives unless the environment moves it.
@@ -117,23 +118,11 @@ pub struct McpEntry {
     pub granted: Vec<String>,
 }
 
-/// The `granted` value for every assistant on the box.
-pub const EVERY_ASSISTANT: &str = "*";
-/// How many assistants one entry grants by name.
-pub const MAX_GRANTED: usize = 16;
-
 fn yes() -> bool {
     true
 }
 
 impl McpEntry {
-    /// Whether this entry is granted to the assistant `slug` by itself.
-    pub fn grants(&self, slug: &str) -> bool {
-        self.granted
-            .iter()
-            .any(|named| named == EVERY_ASSISTANT || named == slug)
-    }
-
     /// Refuse anything that cannot be safely registered: a bad slug, a
     /// shell-shaped argument, a credential in the entry, an unlisted
     /// command, or a url that is not local/self-hosted. A `http`/`https`
@@ -143,11 +132,12 @@ impl McpEntry {
     /// endpoints are refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
-        if self.granted.len() > MAX_GRANTED {
-            return Err(format!("an MCP names at most {MAX_GRANTED} assistants"));
+        let most = usize::from(Self::most_granted());
+        if self.granted.len() > most {
+            return Err(format!("an MCP names at most {most} assistants"));
         }
         for assistant in &self.granted {
-            if assistant != EVERY_ASSISTANT {
+            if assistant != Grant::EveryAssistant.as_str() {
                 crate::tag::validate_slug(assistant, "an assistant granted an MCP")?;
             }
         }
@@ -831,7 +821,11 @@ pub fn store_installed() -> Value {
     // The store backend owns this file; either layout it writes is fine,
     // and neither existing is the normal case on a fresh box.
     let candidates = override_path.map_or_else(
-        || vec![super::store_mcps::store_dir().join("store.json")],
+        || {
+            vec![super::store_mcps::StoreDir::on_box()
+                .path()
+                .join("store.json")]
+        },
         |path| vec![path],
     );
     let raw = candidates

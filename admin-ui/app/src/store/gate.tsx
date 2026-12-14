@@ -21,33 +21,36 @@ export interface StoreGate {
   message?: string;
 }
 
-/** True only for a gate the box sent and that is shut. */
-export function gateClosed(gate: StoreGate | undefined): boolean {
-  return gate !== undefined && !gate.open;
-}
+/** Reading a gate the box sent with the MCP list. */
+export class GateReading {
+  /** True only for a gate the box sent and that is shut. */
+  static closed(gate: StoreGate | undefined): boolean {
+    return gate !== undefined && !gate.open;
+  }
 
-/** The sentence for a closed gate's reason; an unknown one reads as no edge. */
-export function gateReasonKey(reason: string | undefined): MessageKey {
-  switch (reason) {
-    case "secondaryPath":
-      return "storeMcps.gate.secondaryPath";
-    case "unknownTier":
-      return "storeMcps.gate.unknownTier";
-    default:
-      return "storeMcps.gate.noEdge";
+  /** The sentence for a closed gate's reason; an unknown one reads as no edge. */
+  static reasonKey(reason: string | undefined): MessageKey {
+    switch (reason) {
+      case "secondaryPath":
+        return "storeMcps.gate.secondaryPath";
+      case "unknownTier":
+        return "storeMcps.gate.unknownTier";
+      default:
+        return "storeMcps.gate.noEdge";
+    }
   }
 }
 
 /** Why add-ons are off, above the shelf; nothing while the gate is open. */
 export function GateNotice({ gate, className }: { gate: StoreGate | undefined; className?: string }) {
   const t = useT();
-  if (!gateClosed(gate)) return null;
+  if (!GateReading.closed(gate)) return null;
   return (
     <Alert variant="warn" className={className} data-testid="store-mcps-gate" data-reason={gate?.reason ?? ""}>
       <KeylineIcon icon={AlertIcon} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
       <AlertDescription>
         <p className="font-medium">{t("storeMcps.gate.title")}</p>
-        <p>{t(gateReasonKey(gate?.reason))}</p>
+        <p>{t(GateReading.reasonKey(gate?.reason))}</p>
       </AlertDescription>
     </Alert>
   );

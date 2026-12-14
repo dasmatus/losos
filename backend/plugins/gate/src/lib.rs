@@ -1,30 +1,20 @@
-//! The connection gate: whether a feature that needs an accountable edge may
-//! run on this box right now.
-//!
-//! Community add-ons, the Forum and the blogs open only while the box reaches
-//! an official edge straight (the tertiary connection) or is part of the main
-//! cluster (the primary one). A box behind a local edge gateway (secondary)
-//! and a box with no edge at all may look but not act.
-//!
-//! The inputs are the two files lososd keeps on `/run`: the edge path env
-//! file ([`PATH_FILE`], `LOSOS_EDGE_PATH_TIER=...`) and the marker it writes
-//! when no edge answers ([`NONE_FILE`]). The crate reads neither: lososd and
-//! its binaries read them with `std::fs`, a plugin through its `files`
-//! import with `{ "path": "/run/losos", "access": "ro" }` in its manifest.
-//! Both then call [`gate`], so every feature closes for the same reasons.
+//! Whether a feature that needs an accountable edge may run now. Add-ons, the
+//! Forum and the blogs open only on a primary or tertiary connection. The
+//! crate reads no file: callers pass the text of [`RunFile::EdgePath`] and
+//! whether [`RunFile::NoEdge`] exists to [`Gate::decide`].
+#![no_std]
 
 use serde::Serialize;
 
-/// The edge path lososd writes, in systemd `EnvironmentFile=` syntax.
-pub const PATH_FILE: &str = "/run/losos/edge-path.env";
-/// Present while lososd found no edge to dial.
-pub const NONE_FILE: &str = "/run/losos/edge-none";
-/// The directory a plugin lists in its manifest to read both.
-pub const RUN_DIR: &str = "/run/losos";
+mod path;
+
+use path::PathKey;
+pub use path::RunFile;
 
 /// How the box reaches the mesh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[repr(u8)]
 pub enum Tier {
     /// Part of the main cluster, run by the official edges.
     Primary,
@@ -49,11 +39,27 @@ impl Tier {
     pub fn opens(self) -> bool {
         matches!(self, Self::Primary | Self::Tertiary)
     }
+
+    /// The tier a path file names. With no tier, lososd's own rule holds:
+    /// a configured edge is tertiary, one found on the LAN secondary.
+    fn named_in(text: &str) -> Result<Self, Reason> {
+        match PathKey::Tier.value_in(text) {
+            Some("primary") => Ok(Self::Primary),
+            Some("tertiary") => Ok(Self::Tertiary),
+            Some("secondary") => Ok(Self::Secondary),
+            Some("") | None => Ok(match PathKey::Source.value_in(text) {
+                Some("configured") => Self::Tertiary,
+                _ => Self::Secondary,
+            }),
+            Some(_) => Err(Reason::UnknownTier),
+        }
+    }
 }
 
 /// Why the gate is closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[repr(u8)]
 pub enum Reason {
     /// No edge answers, or lososd has not chosen one yet.
     NoEdge,
@@ -104,6 +110,27 @@ impl Gate {
         }
     }
 
+    /// Decide from the path file's text (`None` when missing) and whether
+    /// the no-edge marker exists. The marker wins over a stale path file.
+    #[must_use]
+    pub fn decide(edge_path: Option<&str>, no_edge_marker: bool) -> Self {
+        let Some(text) = edge_path.filter(|_| !no_edge_marker) else {
+            return Self::closed(None, Reason::NoEdge);
+        };
+        if PathKey::Url.value_in(text).is_none_or(str::is_empty) {
+            return Self::closed(None, Reason::NoEdge);
+        }
+        match Tier::named_in(text) {
+            Err(reason) => Self::closed(None, reason),
+            Ok(tier) if tier.opens() => Self {
+                open: true,
+                tier: Some(tier),
+                reason: None,
+            },
+            Ok(tier) => Self::closed(Some(tier), Reason::SecondaryPath),
+        }
+    }
+
     /// The sentence a closed gate answers with; `None` when open.
     #[must_use]
     pub fn sentence(&self) -> Option<&'static str> {
@@ -134,50 +161,7 @@ pub struct View {
     pub message: Option<&'static str>,
 }
 
-fn env_value<'a>(env: &'a str, key: &str) -> Option<&'a str> {
-    env.lines()
-        .filter_map(|l| l.split_once('='))
-        .find(|(k, _)| k.trim() == key)
-        .map(|(_, v)| v.trim().trim_matches('"'))
-}
-
-/// Decide from the path file's text (`None` when it does not exist) and
-/// whether the no-edge marker exists.
-///
-/// The marker wins over a stale path file. A path without a tier keeps the
-/// rule lososd reads it by (`edge::path_from_env`): a configured edge is
-/// tertiary, one found on the LAN secondary.
-#[must_use]
-pub fn gate(path_env: Option<&str>, none_marker: bool) -> Gate {
-    if none_marker {
-        return Gate::closed(None, Reason::NoEdge);
-    }
-    let Some(env) = path_env else {
-        return Gate::closed(None, Reason::NoEdge);
-    };
-    if env_value(env, "LOSOS_EDGE_PATH_URL").is_none_or(str::is_empty) {
-        return Gate::closed(None, Reason::NoEdge);
-    }
-    let tier = match env_value(env, "LOSOS_EDGE_PATH_TIER") {
-        Some("primary") => Tier::Primary,
-        Some("tertiary") => Tier::Tertiary,
-        Some("secondary") => Tier::Secondary,
-        Some("") | None => match env_value(env, "LOSOS_EDGE_PATH_SOURCE") {
-            Some("configured") => Tier::Tertiary,
-            _ => Tier::Secondary,
-        },
-        Some(_) => return Gate::closed(None, Reason::UnknownTier),
-    };
-    if tier.opens() {
-        Gate {
-            open: true,
-            tier: Some(tier),
-            reason: None,
-        }
-    } else {
-        Gate::closed(Some(tier), Reason::SecondaryPath)
-    }
-}
-
+#[cfg(test)]
+extern crate std;
 #[cfg(test)]
 mod tests;

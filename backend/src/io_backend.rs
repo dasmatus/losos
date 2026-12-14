@@ -2598,7 +2598,7 @@ impl Losos for IoLosos {
     }
 
     fn connection_gate(&mut self) -> losos_gate::Gate {
-        crate::store::read_connection_gate()
+        crate::store::GateFile::read_gate()
     }
 
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
