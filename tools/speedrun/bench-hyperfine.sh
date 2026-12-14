@@ -7,7 +7,12 @@
 # it only the warm table is printed.
 #
 #   tools/speedrun/bench-hyperfine.sh [speedrun binary]
-#   BENCH_RUNS=10 BENCH_COLD_RUNS=5 BENCH_SLOW_RUNS=3 BENCH_HIST=/path/to/full/clone
+# Every cell is a percentile (p25, p50, p98, p99) of many runs, so the
+# fast commands run a hundred times warm and fifty cold. BENCH_OUT keeps
+# hyperfine's JSON.
+#
+#   BENCH_RUNS=100 BENCH_COLD_RUNS=50 BENCH_MID_RUNS=10 BENCH_SLOW_RUNS=5
+#   BENCH_HIST=/path/to/full/clone BENCH_OUT=/path/to/keep/json
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -20,12 +25,14 @@ sr=$(cd "$(dirname "$sr")" && pwd)/$(basename "$sr")
 command -v hyperfine >/dev/null || { echo "hyperfine is not on PATH" >&2; exit 1; }
 src=${BENCH_SRC:-$(cd "$here/../.." && pwd)}
 hist=${BENCH_HIST:-$src}
-runs=${BENCH_RUNS:-10}
-cold_runs=${BENCH_COLD_RUNS:-5}
-slow_runs=${BENCH_SLOW_RUNS:-3}
+runs=${BENCH_RUNS:-100}
+cold_runs=${BENCH_COLD_RUNS:-50}
+mid_runs=${BENCH_MID_RUNS:-10}
+slow_runs=${BENCH_SLOW_RUNS:-5}
+out=${BENCH_OUT:-}
 
 w=$(mktemp -d "${TMPDIR:-/tmp}/speedrun-hyperfine.XXXXXX")
-trap 'rm -rf "$w"' EXIT
+trap 'if [ -n "$out" ]; then mkdir -p "$out" && cp "$w"/*.json "$w/order" "$out"/ 2>/dev/null; fi; rm -rf "$w"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$w/gitconfig"
 git config --file "$w/gitconfig" user.name Bench
 git config --file "$w/gitconfig" user.email bench@example.invalid
@@ -63,15 +70,15 @@ single=$w/single.git
 git init -q --bare "$single"
 git -C "$hist" push -q "$single" "$(git -C "$hist" rev-parse HEAD):refs/heads/main"
 
-# pair NAME RUNS GIT_PREP GIT_CMD SR_PREP SR_CMD
+# pair NAME WARM_RUNS COLD_RUNS GIT_PREP GIT_CMD SR_PREP SR_CMD
 pair() {
-	local name=$1 n=$2 gp=$3 gc=$4 sp=$5 sc=$6
+	local name=$1 n=$2 nc=$3 gp=$4 gc=$5 sp=$6 sc=$7
 	hyperfine -N --style none --runs "$n" --warmup 1 \
 		--prepare "sh -c '$gp'" -n git "sh -c '$gc'" \
 		--prepare "sh -c '$sp'" -n speedrun "sh -c '$sc'" \
 		--export-json "$w/warm-$name.json" >/dev/null
 	if [ "$cold" = 1 ]; then
-		hyperfine -N --style none --runs "$(( n < cold_runs ? n : cold_runs ))" \
+		hyperfine -N --style none --runs "$nc" \
 			--prepare "sh -c '$gp; $drop'" -n git "sh -c '$gc'" \
 			--prepare "sh -c '$sp; $drop'" -n speedrun "sh -c '$sc'" \
 			--export-json "$w/cold-$name.json" >/dev/null
@@ -84,33 +91,34 @@ nop=true
 touch_g="find $g -path $g/.git -prune -o -type f -exec touch {} +"
 touch_r="find $r -path $r/.speedrun -prune -o -type f -exec touch {} +"
 
-pair status-noop "$runs" "$nop" "cd $g && git status --porcelain" "$nop" "cd $r && $sr status"
-pair status-touched "$runs" "$touch_g" "cd $g && git status --porcelain" "$touch_r" "cd $r && $sr status"
-pair log "$runs" "$nop" "cd $g && git log" "$nop" "cd $r && $sr log"
+pair status-noop "$runs" "$cold_runs" "$nop" "cd $g && git status --porcelain" "$nop" "cd $r && $sr status"
+pair status-touched "$runs" "$cold_runs" "$touch_g" "cd $g && git status --porcelain" "$touch_r" "cd $r && $sr status"
+# speedrun log stops at 20 commits by default; git log is held to the same.
+pair log "$runs" "$cold_runs" "$nop" "cd $g && git log -20" "$nop" "cd $r && $sr log"
 # speedrun's log and diff read recorded snapshots, as git log and git show do.
-pair diff "$runs" "$nop" "cd $g && git show --format= HEAD" "$nop" "cd $r && $sr diff"
-pair commit-edit "$runs" \
+pair diff "$runs" "$cold_runs" "$nop" "cd $g && git show --format= HEAD" "$nop" "cd $r && $sr diff"
+pair commit-edit "$runs" "$cold_runs" \
 	"echo x\$\$ >>$g/README.md" "cd $g && git add -A && git commit -qm e" \
 	"echo x\$\$ >>$r/README.md" "cd $r && $sr snapshot"
-pair push-edit "$runs" \
+pair push-edit "$runs" "$cold_runs" \
 	"echo x\$\$ >>$g/README.md && cd $g && git commit -qam e" "cd $g && git push -q $gb HEAD:refs/heads/main" \
 	"echo x\$\$ >>$r/README.md && cd $r && $sr snapshot >/dev/null" "cd $r && $sr sync push $sb"
-pair pull-edit "$runs" \
+pair pull-edit "$runs" "$cold_runs" \
 	"echo x\$\$ >>$g/README.md && cd $g && git commit -qam e && git push -q $gb HEAD:refs/heads/main" "cd $w/g2 && git pull -q --ff-only" \
 	"echo x\$\$ >>$r/README.md && cd $r && $sr snapshot >/dev/null 2>&1 && $sr sync push $sb >/dev/null 2>&1" "cd $w/r2 && $sr sync pull $sb"
-pair push-empty-remote "$runs" \
+pair push-empty-remote "$mid_runs" "$mid_runs" \
 	"rm -rf $w/gb2 && git init -q --bare $w/gb2" "cd $g && git push -q $w/gb2 HEAD:refs/heads/main" \
 	"rm -rf $w/sb2" "cd $r && $sr sync push $w/sb2"
-pair clone "$runs" \
+pair clone "$mid_runs" "$mid_runs" \
 	"rm -rf $w/gc" "git clone -q --no-local $gb $w/gc" \
 	"rm -rf $w/rc" "$sr clone $sb $w/rc"
-pair init-and-first-commit "$runs" \
+pair init-and-first-commit "$mid_runs" "$mid_runs" \
 	"rm -rf $w/gi && cp -a $w/tree $w/gi" "cd $w/gi && git init -q && git add -A && git commit -qm i" \
 	"rm -rf $w/ri && cp -a $w/tree $w/ri" "cd $w/ri && $sr init && $sr snapshot"
-pair import-single-branch "$slow_runs" \
+pair import-single-branch "$slow_runs" "$slow_runs" \
 	"rm -rf $w/gs" "git clone -q --no-local $single $w/gs" \
 	"rm -rf $w/rs && mkdir $w/rs" "cd $w/rs && $sr init && $sr import-git $single"
-pair import-full-history "$slow_runs" \
+pair import-full-history "$slow_runs" "$slow_runs" \
 	"rm -rf $w/gm" "git clone -q --mirror --no-local $hist $w/gm" \
 	"rm -rf $w/rm && mkdir $w/rm" "cd $w/rm && $sr init && $sr import-git $hist"
 
