@@ -6,6 +6,12 @@ pub(super) fn eva() -> Person {
         admin: false,
     }
 }
+pub(super) fn ana_note() -> Federated<'static> {
+    Federated {
+        note: "https://social.example/n/1",
+        actor: "https://social.example/users/ana",
+    }
+}
 pub(super) fn owner() -> Person {
     Person {
         name: "matus".into(),

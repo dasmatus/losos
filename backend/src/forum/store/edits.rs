@@ -54,19 +54,15 @@ impl Store {
         Ok(p.topic)
     }
 
-    /// Removes a reply that came from another server, when the server that
-    /// sent it says its author deleted it. Only that author's note goes;
-    /// an unknown note is not an error.
+    /// Removes a reply that came from another server, when the actor whose
+    /// signature brought it says it is deleted. Nobody else's note goes; an
+    /// unknown note is not an error.
     pub fn delete_remote(&self, note: &str, actor: &str) -> Result<()> {
-        let Some(owner) = actor.split('/').nth(2).filter(|h| !h.is_empty()) else {
-            return Err(Error::Invalid("the actor is not an address".into()));
-        };
-        let host = note.split('/').nth(2).unwrap_or_default();
-        if !host.eq_ignore_ascii_case(owner) {
-            return Err(Error::Forbidden);
-        }
         let db = self.db();
-        db.execute("DELETE FROM posts WHERE remote = ?1", [note])?;
+        db.execute(
+            "DELETE FROM posts WHERE remote = ?1 AND remote_actor = ?2",
+            [note, actor],
+        )?;
         // A conversation that note started and nobody answered goes too.
         db.execute(
             "DELETE FROM topics WHERE NOT EXISTS (SELECT 1 FROM posts WHERE posts.topic_id = topics.id)",
@@ -86,7 +82,7 @@ impl Store {
         title: &str,
         url: &str,
         body: &str,
-        remote: Option<&str>,
+        remote: Option<Federated<'_>>,
     ) -> Result<(Topic, Post)> {
         if reference.is_empty() || reference.len() > 300 || reference.chars().any(char::is_control)
         {
@@ -110,8 +106,8 @@ impl Store {
                 )?;
                 if let Some(remote) = remote {
                     self.db().execute(
-                        "UPDATE posts SET remote = ?2 WHERE topic_id = ?1",
-                        params![t.id, remote],
+                        "UPDATE posts SET remote = ?2, remote_actor = ?3 WHERE topic_id = ?1",
+                        params![t.id, remote.note, remote.actor],
                     )?;
                 }
                 let post = self

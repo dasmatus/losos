@@ -4,38 +4,45 @@ use super::*;
 pub struct Remote;
 
 impl Remote {
-    /// The public key and the actor behind a signature's key id.
+    /// The public key and the actor behind a signature's key id. The key
+    /// must name itself and an owner on its own server, and the owner, read
+    /// from its own address, must list that very key.
     pub fn key_of(net: &dyn Net, key_id: &str) -> Result<(String, Value)> {
         let doc = net.fetch(key_id)?;
-        // A key id is either the actor with its key inside, or the key with
-        // its owner named.
-        let (pem, owner) = if let Some(key) = doc.get("publicKey") {
-            (
-                key["publicKeyPem"].as_str(),
-                doc["id"].as_str().map(str::to_string),
-            )
-        } else {
-            (
-                doc["publicKeyPem"].as_str(),
-                doc["owner"].as_str().map(str::to_string),
-            )
-        };
-        let pem = pem
+        // The key is the document itself or sits inside an actor document.
+        let key = doc.get("publicKey").unwrap_or(&doc);
+        if key["id"].as_str() != Some(key_id) {
+            return Err(Error::Invalid("the key document names another key".into()));
+        }
+        let owner = key["owner"]
+            .as_str()
+            .ok_or_else(|| Error::Invalid("the key has no owner".into()))?;
+        let pem = key["publicKeyPem"]
+            .as_str()
             .ok_or_else(|| Error::Invalid("no key at the key id".into()))?
             .to_string();
-        let owner = owner.ok_or_else(|| Error::Invalid("the key has no owner".into()))?;
-        let actor = if doc.get("publicKey").is_some() {
-            doc
-        } else {
-            net.fetch(&owner)?
-        };
-        if actor["id"].as_str() != Some(owner.as_str()) {
+        if Remote::origin_of(owner)? != Remote::origin_of(key_id)? {
+            return Err(Error::Invalid(
+                "the key and its owner are on different servers".into(),
+            ));
+        }
+        // The actor as its own address serves it, never as the key says.
+        let actor = net.fetch(owner)?;
+        if actor["id"].as_str() != Some(owner) {
             return Err(Error::Invalid("the key's owner is someone else".into()));
         }
-        if actor["publicKey"]["publicKeyPem"].as_str() != Some(pem.as_str()) {
+        let listed = &actor["publicKey"];
+        if listed["id"].as_str() != Some(key_id) || listed["publicKeyPem"].as_str() != Some(&pem) {
             return Err(Error::Invalid("the actor does not list this key".into()));
         }
         Ok((pem, actor))
+    }
+
+    /// The scheme, host and port of an address.
+    fn origin_of(address: &str) -> Result<url::Origin> {
+        url::Url::parse(address)
+            .map(|u| u.origin())
+            .map_err(|_| Error::Invalid("not an address".into()))
     }
 
     /// The inbox to deliver to for an actor document: its shared inbox when it

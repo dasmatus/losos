@@ -43,7 +43,7 @@ impl Store {
         who: &Person,
         topic: i64,
         body: &str,
-        remote: Option<&str>,
+        remote: Option<Federated<'_>>,
     ) -> Result<Post> {
         let body = Text::body_ok(body, Limit::Body.size())?;
         let html = Text::render(body, Flavour::Md)?;
@@ -55,9 +55,11 @@ impl Store {
             let mut db = self.db();
             if let Some(remote) = remote {
                 let have: Option<i64> = db
-                    .query_row("SELECT id FROM posts WHERE remote = ?1", [remote], |r| {
-                        r.get(0)
-                    })
+                    .query_row(
+                        "SELECT id FROM posts WHERE remote = ?1",
+                        [remote.note],
+                        |r| r.get(0),
+                    )
                     .optional()?;
                 if let Some(id) = have {
                     drop(db);
@@ -67,8 +69,17 @@ impl Store {
             let tx = db.transaction()?;
             let at = Text::now();
             tx.execute(
-                "INSERT INTO posts (topic_id, author, body, html, created, remote) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![topic, who.name, body, html, at, remote],
+                "INSERT INTO posts (topic_id, author, body, html, created, remote, remote_actor)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    topic,
+                    who.name,
+                    body,
+                    html,
+                    at,
+                    remote.map(|r| r.note),
+                    remote.map(|r| r.actor)
+                ],
             )?;
             let id = tx.last_insert_rowid();
             tx.execute(

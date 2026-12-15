@@ -14,11 +14,13 @@ use std::sync::{Mutex, MutexGuard};
 #[derive(Clone, Copy)]
 pub(super) enum Migration {
     First,
+    /// Who sent each federated reply, so only they can delete it.
+    RemoteActor,
 }
 
 impl Migration {
-    pub(super) fn all() -> [Migration; 1] {
-        [Migration::First]
+    pub(super) fn all() -> [Migration; 2] {
+        [Migration::First, Migration::RemoteActor]
     }
 
     pub(super) fn sql(self) -> &'static str {
@@ -103,6 +105,7 @@ impl Migration {
         ('blog-comments', 'Blog comments', 'The conversation under each blog post.', 'topics', 9, 0, strftime('%s','now'));
     "
             }
+            Migration::RemoteActor => "ALTER TABLE posts ADD COLUMN remote_actor TEXT;",
         }
     }
 }

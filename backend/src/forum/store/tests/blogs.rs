@@ -26,26 +26,19 @@ pub(super) fn comments_open_one_topic_per_reference() {
         admin: false,
     };
     let (_, r1) = s
-        .comment(
-            &remote,
-            "blog:matus/hello",
-            "",
-            "",
-            "Hi",
-            Some("https://social.example/n/1"),
-        )
+        .comment(&remote, "blog:matus/hello", "", "", "Hi", Some(ana_note()))
         .unwrap();
     let (_, r2) = s
-        .comment(
-            &remote,
-            "blog:matus/hello",
-            "",
-            "",
-            "Hi",
-            Some("https://social.example/n/1"),
-        )
+        .comment(&remote, "blog:matus/hello", "", "", "Hi", Some(ana_note()))
         .unwrap();
     assert_eq!(r1.id, r2.id);
+    // Only the actor whose signature brought the note may delete it, not
+    // another account on the same server.
+    s.delete_remote(ana_note().note, "https://social.example/users/mallory")
+        .unwrap();
+    assert!(s.post(r1.id).is_ok());
+    s.delete_remote(ana_note().note, ana_note().actor).unwrap();
+    assert!(s.post(r1.id).is_err());
 }
 
 #[test]

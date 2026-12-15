@@ -173,7 +173,10 @@ impl Inbox {
                         &article.title,
                         &me.post(slug),
                         &text,
-                        Some(note_id),
+                        Some(store::Federated {
+                            note: note_id,
+                            actor: actor_id,
+                        }),
                     )
                     .map(|_| ())
             }

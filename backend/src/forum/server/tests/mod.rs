@@ -102,3 +102,4 @@ async fn body_text(res: actix_web::dev::ServiceResponse) -> String {
 mod blog;
 mod board;
 mod federation;
+mod forgery;

@@ -96,3 +96,11 @@ pub struct Person {
 pub struct Store {
     pub(super) conn: Mutex<Connection>,
 }
+
+/// A reply that came from another server: its note's id and the actor
+/// whose signature brought it.
+#[derive(Debug, Clone, Copy)]
+pub struct Federated<'a> {
+    pub note: &'a str,
+    pub actor: &'a str,
+}
