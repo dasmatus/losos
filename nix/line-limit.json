@@ -25,7 +25,7 @@
     ".github/scripts/test_channels.py": 497,
     ".github/workflows/ci.yml": 2524,
     ".github/workflows/dependency-hashes.yml": 204,
-    ".github/workflows/mobile-release.yml": 278,
+    ".github/workflows/mobile-release.yml": 272,
     ".github/workflows/native-app.yml": 228,
     "admin-ui/app/build.ts": 264,
     "admin-ui/app/public/sw.js": 315,

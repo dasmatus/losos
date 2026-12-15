@@ -159,35 +159,12 @@ jobs:
           || matrix.platform == 'ios'
         working-directory: admin-ui/app
         run: scripts/tauri-mobile.sh ${{ matrix.platform }}
-      # Gradle's own cache, set up once the generated project exists (the
-      # action keys it on the project's Gradle files): plugins and
-      # dependencies come from Maven Central once, not on every run, which
-      # kept failing the build with 429 Too Many Requests.
-      - uses: gradle/actions/setup-gradle@v6
+      - name: build the signed release APK (Gradle's cache, three tries)
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        uses: ./.github/actions/android-apk
         with:
-          cache-provider: basic
-      - name: build the signed release APK
-        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
-        working-directory: admin-ui/app
-        env:
-          LOSOS_VERSION: ${{ inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          LOSOS_VERSION="${LOSOS_VERSION#v}"
-          version_config=$(
-            bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
-          )
-          # Three tries: Maven Central and the plugin portal answer 429 or
-          # "not found" now and then. Gradle remembers a failed lookup, so
-          # a retry first asks again with --refresh-dependencies.
-          for attempt in 1 2 3; do
-            bunx @tauri-apps/cli@2.13.0 android build --apk -c "$version_config" && exit 0
-            echo "::warning::the APK build failed (attempt $attempt/3)"
-            sleep $((attempt * 30))
-            (cd src-tauri/gen/android && ./gradlew --refresh-dependencies --no-configuration-cache help) || true
-          done
-          exit 1
+          args: --apk
+          version: ${{ inputs.tag || github.ref_name }}
       - name: build the unsigned iOS release
         if: matrix.platform == 'ios'
         working-directory: admin-ui/app
