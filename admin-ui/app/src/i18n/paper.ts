@@ -5,7 +5,6 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "paper.kind.paper": { en: "Document", sk: "Dokument", de: "Dokument" },
   "paper.kind.slides": { en: "Presentation", sk: "Prezentácia", de: "Präsentation" },
-  "paper.kind.tmplt": { en: "Template", sk: "Šablóna", de: "Vorlage" },
   "paper.open": { en: "Open in LosOS Office", sk: "Otvoriť v LosOS Office", de: "In LosOS Office öffnen" },
   "paper.broken": {
     en: "Someone is halfway through writing something this page cannot show yet: {error}. Editing here waits until it reads again.",
@@ -139,11 +138,13 @@ export default defineMessages({
   "paper.word.tab": { en: "Tab {n}", sk: "Karta {n}", de: "Reiter {n}" },
 
   // The ribbon's tabs and the tools that live behind them.
-  "paper.ribbon.tabs": { en: "Office tabs", sk: "Karty Office", de: "Office-Register" },
-  "paper.tab.home": { en: "Home", sk: "Domov", de: "Start" },
-  "paper.tab.insert": { en: "Insert", sk: "Vložiť", de: "Einfügen" },
-  "paper.tab.format": { en: "Format", sk: "Formát", de: "Format" },
-  "paper.tab.view": { en: "View", sk: "Zobrazenie", de: "Ansicht" },
+  "paper.keys.general": { en: "General", sk: "Všeobecné", de: "Allgemein" },
+  "paper.keys.format": { en: "Formatting", sk: "Formátovanie", de: "Formatierung" },
+  "paper.app": { en: "LosOS Office", sk: "LosOS Office", de: "LosOS Office" },
+  "paper.named.insert": { en: "Insert: {name}", sk: "Vložiť: {name}", de: "Einfügen: {name}" },
+  "paper.named.style": { en: "Style: {name}", sk: "Štýl: {name}", de: "Formatvorlage: {name}" },
+  "paper.named.layout": { en: "Slide layout: {name}", sk: "Rozloženie snímky: {name}", de: "Folienlayout: {name}" },
+  "paper.zoom.reset": { en: "Zoom to 100%", sk: "Lupa na 100 %", de: "Zoom auf 100 %" },
   "paper.format.clear": { en: "Clear formatting", sk: "Odstrániť formátovanie", de: "Formatierung entfernen" },
   "paper.find.title": { en: "Find", sk: "Hľadať", de: "Suchen" },
   "paper.find.replaceTitle": { en: "Find and replace", sk: "Hľadať a nahradiť", de: "Suchen und ersetzen" },

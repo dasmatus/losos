@@ -42,7 +42,7 @@ export function insertFigureBox(caption: string): Command {
 }
 
 /** A cross-reference to the last numbered item before the cursor, or the
- * first one in the document; the bar under the ribbon changes which. */
+ * first one in the document; the bar under the strip changes which. */
 export const insertRef: Command = (state, dispatch, view) => {
   const list = numberingOf(state.doc);
   const before = list.filter((e) => e.pos < state.selection.from);

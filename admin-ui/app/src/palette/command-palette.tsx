@@ -11,6 +11,7 @@ import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { appActions } from "./app-actions";
 import { actionItems, appItems, pageItems, pinItems, rank, type GroupId, type Item, type Target } from "./items";
 import {
   cloudTextHref,
@@ -59,6 +60,7 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Searc
  * steps that pane asks for. */
 
 const GROUP_TITLE: Record<GroupId, MessageKey> = {
+  here: "palette.group.actions",
   pins: "pins.title",
   pages: "palette.group.pages",
   people: "palette.group.people",
@@ -73,7 +75,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, install: 5, actions: 8 };
+const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, install: 5, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
@@ -81,7 +83,7 @@ const TEXT_MIN = 3;
 
 /** Before anything is typed: the pins, where to go, a few repositories,
  *  the open issues given to the person, what to do. */
-const IDLE_GROUPS: readonly GroupId[] = ["pins", "pages", "repos", "issues", "actions"];
+const IDLE_GROUPS: readonly GroupId[] = ["here", "pins", "pages", "repos", "issues", "actions"];
 
 interface Group {
   id: GroupId;
@@ -153,6 +155,11 @@ function PaletteBody({ initial }: { initial: string }) {
   const cloudText = useRemote(true, query, TEXT_MIN, searchCloudText);
   const gitText = useRemote(true, query, TEXT_MIN, searchGitText);
   const pins = React.useSyncExternalStore(subscribePins, getPinsState, getServerPinsState);
+  // The open app's own actions, listed first: its strip keeps only a few.
+  const inApp = appActions();
+  const here: Item[] = (inApp?.actions ?? [])
+    .filter((action) => action.hidden !== true)
+    .map((action) => ({ id: `here-${action.id}`, group: "here", title: action.title, icon: action.icon, keys: action.keys, words: action.words, target: { kind: "run", run: action.run } }));
   const pinned = pinItems(
     pins.pins.flatMap((pin) => {
       const view = viewPin(pin, pins.installed, pins.names);
@@ -213,6 +220,7 @@ function PaletteBody({ initial }: { initial: string }) {
     }
   };
 
+  push("here", typed ? rank(here, query) : here);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
   // the line under each name is for telling matches apart.
@@ -420,7 +428,7 @@ function PaletteBody({ initial }: { initial: string }) {
               role="presentation"
               className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-faint"
             >
-              {t(GROUP_TITLE[group.id])}
+              {group.id === "here" ? inApp?.name : t(GROUP_TITLE[group.id])}
             </div>
             {group.items.map((item) => (
               <Option
