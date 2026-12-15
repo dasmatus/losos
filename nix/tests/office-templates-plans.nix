@@ -1,8 +1,9 @@
 # The pictures nix/tests/office-templates.nix takes, as plans for
 # nix/tests/screens/capture.ts: the store's Templates view on a light desktop
-# and a dark phone, then two templates added and opened in LosOS Office.
+# and a dark phone, its company group, then three templates (a letter, a
+# thesis and an invoice) added and opened in LosOS Office.
 # Before the change (`after` false) the same screens are taken on the
-# earlier UI: the store with no Templates view, and the two templates, put in
+# earlier UI: the store with no Templates view, and the three templates, put in
 # the owner's files by the test, opened in that UI's Office.
 { pkgs, after }:
 
@@ -19,12 +20,17 @@ let
   # Opens a file of the owner's in LosOS Office from its folder.
   open = folder: name: [
     { goto = "/cloud/files/Templates/${folder}"; }
+    # Under TCG the first visit to LosOS Cloud is still settling when the
+    # list appears, and Playwright never finds the link stable: let it rest.
+    { waitFor.selector = "[data-entry=\"${name}\"] a[href]"; }
+    { sleep = 5000; }
     { click.selector = "[data-entry=\"${name}\"] a[href]"; }
     { waitFor.selector = "[data-testid=paper-page]"; }
     { sleep = 1500; }
   ];
   din = "Letter, DIN 5008 Form B.tmplt";
   thesis = "Záverečná práca, STN ISO 7144.tmplt";
+  invoice = "Rechnung.tmplt";
 
   plan =
     name: attrs:
@@ -60,6 +66,12 @@ let
           path = if after then "/apps?view=templates" else "/apps";
           waitFor.selector = if after then ready else "[data-testid=store-shelf]";
         }
+        {
+          name = "store-companies";
+          path = if after then "/apps?view=templates" else "/apps";
+          waitFor.selector = if after then ready else "[data-testid=store-shelf]";
+          steps = lib.optional after { scroll.selector = "[data-testid=store-templates-company]"; };
+        }
       ];
     };
     office = plan "office" {
@@ -76,7 +88,7 @@ let
               name = "template-added";
               path = "/apps?view=templates";
               waitFor.selector = ready;
-              steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis";
+              steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis" ++ add "de-rechnung";
             }
           else
             {
@@ -95,10 +107,20 @@ let
           path = "/cloud/files";
           steps = open "Slovakia" thesis;
         }
+        {
+          name = "de-rechnung";
+          path = "/cloud/files";
+          steps = open "Germany" invoice;
+        }
       ];
     };
   };
 in
 {
-  inherit plans din thesis;
+  inherit
+    plans
+    din
+    thesis
+    invoice
+    ;
 }

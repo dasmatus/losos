@@ -5,8 +5,8 @@
 #
 # A box with the real lososd, nginx, LosOS Login, LosOS Cloud and the built
 # admin UI, and a laptop on the LAN with a browser. The owner opens the
-# store's Templates view, adds the DIN 5008 letter and the Slovak thesis,
-# and opens both in LosOS Office; then
+# store's Templates view, adds the DIN 5008 letter, the Slovak thesis and
+# the German invoice, and opens them in LosOS Office; then
 #
 #   * the box holds each template in the owner's files under
 #     Templates/<region>/, byte for byte the checked-in copy;
@@ -14,7 +14,7 @@
 #   * no page is wider than a phone (report.json).
 #
 # `before`, a path to an earlier admin-ui/app, builds that UI instead, for
-# the Before column: the store as it was, and the same two templates, put in
+# the Before column: the store as it was, and the same three templates, put in
 # the owner's files over WebDAV, opened in that UI's Office.
 {
   pkgs,
@@ -32,7 +32,12 @@ let
     lososPkgs.losos-admin-ui.overrideAttrs (_: lib.optionalAttrs (!after) { src = before; })
   );
 
-  inherit (import ./office-templates-plans.nix { inherit pkgs after; }) plans din thesis;
+  inherit (import ./office-templates-plans.nix { inherit pkgs after; })
+    plans
+    din
+    thesis
+    invoice
+    ;
 in
 
 pkgs.testers.nixosTest {
@@ -122,17 +127,21 @@ pkgs.testers.nixosTest {
         capture("store")
 
     if AFTER:
-        with subtest("two templates added land in the owner's files, opened in Office"):
+        with subtest("three templates added land in the owner's files, opened in Office"):
             capture("office")
     else:
-        with subtest("the same two templates, put in over WebDAV, opened in Office"):
+        with subtest("the same three templates, put in over WebDAV, opened in Office"):
             dav = f"-f -u 'matus:{PASSWORD}' https://{BOX}/remote.php/webdav"
             curl(f"{dav}/Templates -X MKCOL")
+            made = set()
             for folder, name, slug in [
                 ("Germany", "${din}", "din-5008-form-b"),
                 ("Slovakia", "${thesis}", "stn-iso-7144-thesis"),
+                ("Germany", "${invoice}", "de-rechnung"),
             ]:
-                curl(f"{dav}/Templates/{folder} -X MKCOL")
+                if folder not in made:
+                    curl(f"{dav}/Templates/{folder} -X MKCOL")
+                    made.add(folder)
                 laptop.copy_from_host("${templates}/" + slug + ".tmplt", f"/tmp/{slug}.tmplt")
                 path = urllib.parse.quote(f"Templates/{folder}/{name}")
                 curl(f"{dav}/{path} -T /tmp/{slug}.tmplt")
@@ -143,6 +152,7 @@ pkgs.testers.nixosTest {
             for folder, name, slug in [
                 ("Germany", "${din}", "din-5008-form-b"),
                 ("Slovakia", "${thesis}", "stn-iso-7144-thesis"),
+                ("Germany", "${invoice}", "de-rechnung"),
             ]:
                 path = urllib.parse.quote(f"Templates/{folder}/{name}")
                 got = curl(f"-f -u 'matus:{PASSWORD}' https://{BOX}/remote.php/webdav/{path}")
