@@ -9,7 +9,7 @@
 use super::Template;
 use crate::losos::Losos;
 use crate::pins::{dav_path, CloudRequest};
-use crate::store::{InstallRequest, Invalid, StoreInstalled};
+use crate::store::{InstallRequest, Invalid, StoreInstalled, StoreKind};
 
 /// One WebDAV write into LosOS Cloud.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +55,20 @@ impl DavWrite<'_> {
             DavWrite::Folder { user, path } => format!("mkcol {user} {path}"),
             DavWrite::NewFile { user, path, .. } => format!("put {user} {path}"),
         }
+    }
+}
+
+impl StoreInstalled {
+    /// Whether the person whose LosOS Cloud is `viewer` sees this record:
+    /// a template only by whoever it was copied for (an older record, with
+    /// no name, was the owner's), everything else by everyone.
+    pub fn seen_by(&self, viewer: &str) -> bool {
+        self.kind != StoreKind::Template
+            || self
+                .cloud_user
+                .as_deref()
+                .unwrap_or(crate::setup::DEFAULT_ADMIN_USER)
+                == viewer
     }
 }
 
@@ -115,7 +129,7 @@ impl Template {
             anyhow::Error::new(Invalid("the catalog no longer offers that item".into()))
         })?;
         let placed = template.place(l, user)?;
-        let record: StoreInstalled = crate::store::cmd_install(l, request, false)?;
+        let record: StoreInstalled = crate::store::cmd_install_for(l, request, false, Some(user))?;
         let mut answer = serde_json::to_value(record)?;
         answer["cloudPath"] = placed.path.into();
         answer["keptExisting"] = placed.kept_existing.into();
@@ -187,5 +201,28 @@ mod tests {
         f.cloud_answers.extend([(507, Vec::new())]);
         assert!(Template::install(&mut f, &request, "notshared").is_err());
         assert_eq!(f.load_store().expect("store").installed.len(), 2);
+        assert_eq!(again["cloudUser"], "notshared");
+    }
+
+    #[test]
+    fn a_template_is_listed_and_removed_only_for_whoever_installed_it() {
+        let mut f = crate::fake::FakeLosos::new();
+        let request = InstallRequest {
+            item_id: "template:losos:din-5008-form-b".into(),
+            target: crate::store::InstallTarget::Box,
+            assistant_slug: None,
+            values: None,
+        };
+        f.cloud_answers
+            .extend([(201, Vec::new()), (201, Vec::new()), (201, Vec::new())]);
+        let alice = Template::install(&mut f, &request, "alice").expect("installs");
+        let id = alice["id"].as_str().expect("id").to_string();
+        let seen = |f: &mut crate::fake::FakeLosos, who| {
+            crate::store::installed(f, who).expect("lists").total
+        };
+        assert_eq!(seen(&mut f, "alice"), 1);
+        assert_eq!(seen(&mut f, "bob"), 0);
+        assert!(crate::store::cmd_remove_as(&mut f, &id, true, "bob").is_err());
+        assert!(crate::store::cmd_remove_as(&mut f, &id, false, "alice").is_ok());
     }
 }

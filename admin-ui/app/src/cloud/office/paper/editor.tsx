@@ -74,7 +74,7 @@ import { findPlugin } from "./find";
 import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
-import { drawMarks, letterOf, useLetterSheet } from "./letter";
+import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
@@ -549,8 +549,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     const sheet = mountRef.current?.parentElement;
     if (sheet) drawMarks(sheet, letter);
   }, [letter]);
+  // A letter prints inside its own margins: the blocks count from them.
   const rule =
-    kind === "tmplt"
+    letter !== null
+      ? letterPrintRule(letter)
+      : kind === "tmplt"
       ? TEMPLATE_PRINT_RULE
       : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
   React.useEffect(() => {

@@ -175,6 +175,10 @@ pub struct StoreInstalled {
     pub values: Option<Value>,
     #[serde(rename = "installedAt")]
     pub installed_at: String,
+    /// The LosOS Cloud account a template was copied into: a template is
+    /// one person's, the rest of the store is the box's.
+    #[serde(default, rename = "cloudUser", skip_serializing_if = "Option::is_none")]
+    pub cloud_user: Option<String>,
 }
 
 /// Answer of `GET /api/store/installed`.
@@ -1651,6 +1655,16 @@ pub fn cmd_install<L: Losos + ?Sized>(
     request: &InstallRequest,
     admin: bool,
 ) -> anyhow::Result<StoreInstalled> {
+    cmd_install_for(l, request, admin, None)
+}
+
+/// [`cmd_install`], recording whose LosOS Cloud the item went into.
+pub fn cmd_install_for<L: Losos + ?Sized>(
+    l: &mut L,
+    request: &InstallRequest,
+    admin: bool,
+    cloud_user: Option<&str>,
+) -> anyhow::Result<StoreInstalled> {
     if request.item_id.starts_with("service:") && !admin {
         return Err(
             Forbidden("only an administrator can install a service on this box".into()).into(),
@@ -1681,6 +1695,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
         assistant_slug: request.assistant_slug.clone(),
         values: request.values.clone(),
         installed_at: iso_time(l.now()),
+        cloud_user: cloud_user.map(str::to_string),
     };
     state.installed.push(record.clone());
     l.save_store(&state)?;
@@ -1695,9 +1710,24 @@ pub fn cmd_remove<L: Losos + ?Sized>(
     id: &str,
     admin: bool,
 ) -> anyhow::Result<StoreRemoval> {
+    cmd_remove_as(l, id, admin, crate::setup::DEFAULT_ADMIN_USER)
+}
+
+/// [`cmd_remove`] for the person whose LosOS Cloud is `viewer`: another
+/// person's template is not theirs to see or remove.
+pub fn cmd_remove_as<L: Losos + ?Sized>(
+    l: &mut L,
+    id: &str,
+    admin: bool,
+    viewer: &str,
+) -> anyhow::Result<StoreRemoval> {
     let id = validate_id(id).map_err(anyhow::Error::new)?;
     let mut state = l.load_store()?;
-    let Some(at) = state.installed.iter().position(|r| r.id == id) else {
+    let found = state
+        .installed
+        .iter()
+        .position(|r| r.id == id && r.seen_by(viewer));
+    let Some(at) = found else {
         return Err(Missing("no installed item has that id".into()).into());
     };
     if state.installed[at].kind == StoreKind::Service && !admin {
@@ -1711,9 +1741,11 @@ pub fn cmd_remove<L: Losos + ?Sized>(
     Ok(StoreRemoval { id, deleted: true })
 }
 
-/// `GET /api/store/installed`.
-pub fn installed<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<StoreInstalledList> {
-    let items = l.load_store()?.installed;
+/// `GET /api/store/installed` for the person whose LosOS Cloud is
+/// `viewer`: the box's items and that person's own templates.
+pub fn installed<L: Losos + ?Sized>(l: &mut L, viewer: &str) -> anyhow::Result<StoreInstalledList> {
+    let mut items = l.load_store()?.installed;
+    items.retain(|r| r.seen_by(viewer));
     Ok(StoreInstalledList {
         total: items.len(),
         items,

@@ -8309,8 +8309,9 @@ impl Principal {
 
 /// `GET /api/store/installed`.
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/installed", false, || {
-        run(&api, |b| store_value(crate::store::installed(b)))
+    guarded_as(&api, &req, "/api/store/installed", false, |who| {
+        let viewer = who.cloud_user();
+        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
     })
 }
 
@@ -8351,9 +8352,9 @@ async fn delete_store_installed(
     id: web::Path<String>,
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed/{id}", true, |who| {
-        let admin = who.is_admin();
+        let (admin, viewer) = (who.is_admin(), who.cloud_user());
         run(&api, |b| {
-            store_value(crate::store::cmd_remove(b, &id, admin))
+            store_value(crate::store::cmd_remove_as(b, &id, admin, &viewer))
         })
     })
 }

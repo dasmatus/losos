@@ -24,7 +24,7 @@ const { fromMdast } = await import('../src/mdx/from-mdast.ts');
 const { toMdx } = await import('../src/mdx/to-mdx.ts');
 const { schema } = await import('../src/mdx/schema.ts');
 const { properties } = await import('../src/cloud/office/paper/page.ts');
-const { letterOf, letterCss, markCount, millimetres } = await import('../src/cloud/office/paper/letter.ts');
+const { letterOf, letterCss, letterPrintRule, markCount, millimetres } = await import('../src/cloud/office/paper/letter.ts');
 
 // Beside lososd; the Nix check hands the folder over, as it is outside
 // this package's source.
@@ -82,6 +82,11 @@ check('DIN 5008 Form B puts the window 45 mm down and draws three marks', () => 
   assert.ok(css.includes('.paper-page.paper-letter .letter-address { position: absolute; margin: 0; width: 85mm;'), css);
   assert.ok(css.includes('.paper-print-letter .letter-address {') && css.includes('top: 0mm; left: -5mm;'), css);
   assert.ok(css.includes('.paper-letter-mark-2 {') && css.includes('top: 148.5mm;'), css);
+  // The print's page margins are the letter's own, so the window prints
+  // 45 mm down the sheet and not at the default rule's 25 mm.
+  const rule = letterPrintRule(letter);
+  assert.ok(rule.includes('margin: 45mm 20mm 20mm 25mm;'), rule);
+  assert.ok(!rule.includes('counter(page)'), rule);
 });
 
 check('a document without `letter:` is no letter', () => assert.equal(letterOf({ page: { size: 'A4' } }), null));

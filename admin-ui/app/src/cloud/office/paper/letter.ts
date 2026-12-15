@@ -46,8 +46,10 @@ export interface Box {
 }
 
 export interface Letter {
-  /** The page's top and left margins, which the print counts from. */
-  margin: { top: number; left: number };
+  /** The page's margins, which the print counts from. */
+  margin: { top: number; right: number; bottom: number; left: number };
+  /** Whether the print numbers the pages (`page.numbers` not `none`). */
+  numbers: boolean;
   address: Box | null;
   info: Box | null;
   tabs: number[];
@@ -77,9 +79,12 @@ function lengths(v: unknown): number[] {
 export function letterOf(props: Record<string, unknown>): Letter | null {
   if (!("letter" in props)) return null;
   const l = record(props["letter"]);
-  const margins = record(record(props["page"])["margins"]);
+  const page = record(props["page"]);
+  const margins = record(page["margins"]);
+  const side = (k: string) => millimetres(margins[k]) ?? 25.4;
   return {
-    margin: { top: millimetres(margins["top"]) ?? 25.4, left: millimetres(margins["left"]) ?? 25.4 },
+    margin: { top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left") },
+    numbers: page["numbers"] !== "none",
     address: boxOf(l["address"]),
     info: boxOf(l["info"]),
     tabs: lengths(record(l["reference"])["tabs"]),
@@ -152,6 +157,15 @@ export function letterCss(letter: Letter): string {
     css += `:is(.paper-page.paper-letter, .paper-print-letter) .letter-reference :is(td, th):nth-child(${i + 1}) { width: ${mm(x - prev)}; }\n`;
   });
   return css + marks(letter);
+}
+
+/** The print's page rule for `letter`: its own margins, so the blocks,
+ * placed from the printed area's corner, land where the standard puts
+ * them on the sheet; page numbers, when kept, from the second page. */
+export function letterPrintRule(letter: Letter): string {
+  const { top, right, bottom, left } = letter.margin;
+  const numbers = letter.numbers ? "@bottom-center { content: counter(page); } " : "";
+  return `@page { size: 210mm 297mm; margin: ${mm(top)} ${mm(right)} ${mm(bottom)} ${mm(left)}; ${numbers}} @page :first { @bottom-center { content: none; } }`;
 }
 
 /** Adopts the sheet for `letter` while it is set; the CSP allows a
