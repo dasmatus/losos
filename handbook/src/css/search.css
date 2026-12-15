@@ -1,0 +1,77 @@
+/* The offline search (@easyops-cn/docusaurus-search-local) in the head of
+ * the sidebar, drawn as the web UI's sidebar search field: a 32px field on
+ * the surface against the recessed panel, the glyph at its start, the
+ * accent ring on focus, and its results in a popover card. Without
+ * JavaScript the field is a link to the search page (src/theme/SearchBar). */
+.hb-sidebar-search {
+  position: relative;
+}
+.hb-sidebar-search .navbar__search,
+.hb-sidebar-search [class*='searchBarContainer'] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.hb-sidebar-search .navbar__search-input {
+  display: flex;
+  align-items: center;
+  width: 100% !important;
+  height: 32px;
+  padding: 0 10px 0 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+}
+.hb-sidebar-search .navbar__search-input::placeholder {
+  color: var(--muted);
+}
+.hb-sidebar-search .navbar__search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgb(from var(--accent) r g b / 0.35);
+  outline: none;
+}
+.hb-sidebar-search [class*='searchIcon'],
+.hb-search__icon {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.hb-sidebar-search [class*='searchHintContainer'],
+.hb-sidebar-search [class*='searchBarLoadingRing'] {
+  display: none;
+}
+.hb-search__link {
+  color: var(--muted) !important;
+  text-decoration: none !important;
+  cursor: text;
+}
+.hb-sidebar-search [class*='dropdownMenu'] {
+  left: 0 !important;
+  right: auto !important;
+  width: min(26rem, calc(100vw - 2rem));
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--elev-pop);
+  background: var(--surface);
+  z-index: 60;
+}
+
+/* The search page: its field the same field, at the page's width. */
+.search-page-wrapper .navbar__search-input,
+[class*='searchQueryInput'] {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+[class*='searchQueryInput']:focus {
+  border-color: var(--accent);
+  outline: none;
+}

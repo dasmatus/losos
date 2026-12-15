@@ -8,8 +8,10 @@ import { Language } from "@keyline-icons/react";
 /* The language picker: Browser language (the default), then each language
  * named in itself. A native <select> rather than a custom menu — it is the one
  * control every phone already renders well, and three entries do not need
- * more. Sits beside the theme toggle and matches its height. */
-export function LanguagePicker({ className }: { className?: string }) {
+ * more. Sits beside the theme toggle and matches its height. The handbook
+ * draws it too, with `auto` off: a static page has no browser-language
+ * mode, only one copy per language. */
+export function LanguagePicker({ className, auto = true }: { className?: string; auto?: boolean }) {
   const t = useT();
   const [choice, setChoice] = useLocaleChoice();
 
@@ -43,7 +45,7 @@ export function LanguagePicker({ className }: { className?: string }) {
           "max-sm:absolute max-sm:inset-0 max-sm:opacity-0",
         )}
       >
-        <option value="auto">{t("ui.language.auto")}</option>
+        {auto && <option value="auto">{t("ui.language.auto")}</option>}
         {LOCALES.map((locale) => (
           <option key={locale} value={locale} lang={locale}>
             {LOCALE_NAMES[locale]}
