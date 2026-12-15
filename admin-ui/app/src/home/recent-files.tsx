@@ -1,5 +1,5 @@
-import { cloud } from "@/cloud/api";
 import { formatWhen } from "@/cloud/format";
+import { recentCloudFiles } from "@/lib/cloud-files";
 import { fileTypeIcon } from "@/lib/file-icons";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
@@ -12,7 +12,7 @@ import { useLoaded } from "./load";
  * /cloud/api/files/recent), each opening in the app that edits it. */
 export function RecentFiles({ count }: { count: number }) {
   const t = useT();
-  const files = useLoaded(true, (signal) => cloud.recent(signal).then((r) => r.entries.slice(0, count)), count);
+  const files = useLoaded(true, (signal) => recentCloudFiles(signal).then((entries) => entries.slice(0, count)), count);
   if (files.state === "absent") return null;
   return (
     <DeskCard
