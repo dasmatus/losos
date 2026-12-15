@@ -85,13 +85,14 @@
         "narHash": "sha256-9BhdpjiifwotgDDY1CxNn711ClGP0k+aT7lSdlrd3jM=",
         "ref": "master",
         "rev": "30abe308587967a71ee9142915d735d784430a9e",
-        "revCount": 214,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       },
       "original": {
         "ref": "master",
         "rev": "30abe308587967a71ee9142915d735d784430a9e",
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       }

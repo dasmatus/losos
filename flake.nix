@@ -19,8 +19,9 @@
     # source only, built here with this flake's nixpkgs. Pinned to the newest
     # master whose root Cargo.lock still agrees with its Cargo.toml: from PR
     # #55 on the lock carries wit-component 0.262 while Cargo.toml asks for
-    # 0.261, so an offline build cannot resolve it.
-    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e";
+    # 0.261, so an offline build cannot resolve it. Shallow: only this
+    # commit's tree is used, never pm's history (nix/check-pins.ts).
+    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e&shallow=1";
     pm.flake = false;
     # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
     # static musl CLI that replaced the node-based agent stack on the VPS.
