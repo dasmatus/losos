@@ -15,6 +15,7 @@ export const SLIDE_LAYOUTS = ["title", "content", "two-columns", "picture"] as c
 export const CHART_TYPES = ["bar", "line", "area", "pie"] as const;
 export const ALIGNS = ["left", "center", "right"] as const;
 export const DATE_FORMATS = ["short", "long"] as const;
+export const FIGURE_KINDS = ["figure", "table", "listing"] as const;
 
 const block = (tag: string, cls: string): DOMOutputSpec => [tag, { class: cls }, 0];
 
@@ -112,7 +113,7 @@ const nodes: Record<string, NodeSpec> = {
     content: "table_row+",
     tableRole: "table",
     isolating: true,
-    attrs: { caption: { default: "" } },
+    attrs: { caption: { default: "" }, id: { default: "" } },
     toDOM: () => ["table", { class: "paper-table" }, ["tbody", 0]],
     parseDOM: [{ tag: "table" }],
   },
@@ -177,17 +178,27 @@ const nodes: Record<string, NodeSpec> = {
     group: "block",
     atom: true,
     draggable: true,
-    attrs: { src: { default: "" }, alt: { default: "" }, caption: { default: "" } },
+    attrs: { src: { default: "" }, alt: { default: "" }, caption: { default: "" }, id: { default: "" } },
     toDOM: () => ["figure", { class: "mdx-figure" }],
+  },
+  /** A `<Figure>` around a table, code or anything else, numbered by its
+   * kind; `kind` is "" when the file leaves it to what is inside. */
+  figure_box: {
+    group: "block",
+    content: "block+",
+    defining: true,
+    attrs: { caption: { default: "" }, id: { default: "" }, kind: { default: "" } },
+    toDOM: () => block("figure", "mdx-figure"),
   },
   chart: {
     group: "block",
     atom: true,
-    attrs: { src: { default: "" }, range: { default: "" }, type: { default: "bar" }, title: { default: "" } },
+    attrs: { src: { default: "" }, range: { default: "" }, type: { default: "bar" }, title: { default: "" }, id: { default: "" } },
     toDOM: () => ["figure", { class: "mdx-chart" }],
   },
   page_break: { group: "block", atom: true, toDOM: () => ["div", { class: "page-break" }] },
   toc: { group: "block", atom: true, attrs: { title: { default: "" } }, toDOM: () => ["nav", { class: "mdx-toc" }] },
+  lof: { group: "block", atom: true, attrs: { kind: { default: "figure" }, title: { default: "" } }, toDOM: () => ["nav", { class: "mdx-lof" }] },
 
   /** Anything the editor does not draw: an element it does not know, an
    * expression, HTML in a `.md`, a link definition. Written back as it
@@ -218,6 +229,9 @@ const nodes: Record<string, NodeSpec> = {
     toDOM: () => ["time", { class: "mdx-date" }],
   },
   page_number: { group: "inline", inline: true, atom: true, toDOM: () => ["span", { class: "mdx-page-number" }, "#"] },
+  /** `<Ref to>`: the number of a figure, table or listing, filled in by
+   * the page (paper/figures.ts). */
+  ref: { group: "inline", inline: true, atom: true, attrs: { to: { default: "" } }, toDOM: () => ["a", { class: "mdx-ref" }] },
   footnote_ref: { group: "inline", inline: true, atom: true, attrs: { label: { default: "1" } }, toDOM: (n) => ["sup", { class: "paper-footnote-ref" }, String(n.attrs["label"])] },
   embed: {
     group: "inline",

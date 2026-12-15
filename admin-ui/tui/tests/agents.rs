@@ -79,28 +79,20 @@ impl Desk {
     }
 }
 
-/// A PATH of its own holding `tools` (played by the fake) and the few
-/// programs the fake runs, so nothing on the machine's own PATH is found.
+/// A PATH of its own holding only `tools` (played by the fake), so nothing
+/// on the machine's own PATH is found. The fake itself runs `mkdir`, `cp`
+/// and `rm` from the machine's PATH, handed over as `FAKE_AGENT_PATH`: a
+/// link to the first `rm` found would break any wrapper that runs the next
+/// one on PATH, as a sealed PATH holds no next one.
 fn bin(home: &Path, tools: &[&str]) -> String {
     let dir = home.join("bin");
     std::fs::create_dir_all(&dir).unwrap();
     #[cfg(unix)]
-    {
-        for tool in tools {
-            std::os::unix::fs::symlink(fake_bin("agent-tool"), dir.join(tool)).unwrap();
-        }
-        for program in ["basename", "dirname", "mkdir", "cp", "rm"] {
-            let found = std::env::split_paths(&std::env::var("PATH").unwrap())
-                .map(|d| d.join(program))
-                .find(|p| p.is_file())
-                .unwrap_or_else(|| panic!("{program} is not on PATH"));
-            std::os::unix::fs::symlink(found, dir.join(program)).unwrap();
-        }
+    for tool in tools {
+        std::os::unix::fs::symlink(fake_bin("agent-tool"), dir.join(tool)).unwrap();
     }
     #[cfg(not(unix))]
-    {
-        let _ = tools;
-    }
+    let _ = tools;
     dir.display().to_string()
 }
 
@@ -133,6 +125,7 @@ fn desk(tools: &[&str]) -> Desk {
         .set("XDG_DATA_HOME", &at(".local/share"))
         .set("PATH", &bin(home.path(), tools))
         .set("FAKE_AGENT_LOG", &at("agent.log"))
+        .set("FAKE_AGENT_PATH", &std::env::var("PATH").unwrap())
         .set("LOSOS_SELF", SELF)
         .set("LOSOS_DEVICE", "laptop");
     // Signed in already, the way `losos login` leaves a box: the companion

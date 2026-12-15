@@ -37,6 +37,8 @@ use anyhow::Context;
 use std::path::Path;
 use std::time::Instant;
 
+mod chat_sso;
+
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -228,6 +230,14 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_REQUEST),
             &r.message,
         );
+    }
+    // An agent add-on with no accountable edge: 409 with the gate's reason,
+    // which the store pages and the Forum read alike.
+    if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
+        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
+            "error": closed.to_string(),
+            "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+        }));
     }
     // Store requests the caller can fix, and ids/tokens that are not here.
     if let Some(why) = e
@@ -830,6 +840,12 @@ fn shared_apps(api: &Api) -> Vec<&'static str> {
     // modules/ci.nix names the socket only while Mesh CI runs.
     if std::env::var_os("LOSOS_CI_SOCKET").is_some() {
         apps.push("ci");
+    }
+    // modules/forum.nix names the socket while LosOS Forum runs: the Forum
+    // and the blogs are one service.
+    if std::env::var_os("LOSOS_FORUM_SOCKET").is_some() {
+        apps.push("forum");
+        apps.push("blog");
     }
     apps
 }
@@ -2864,6 +2880,7 @@ fn windows_answer(api: &Api, name: &str) -> HttpResponse {
         Ok(Some(status)) => HttpResponse::Ok().json(serde_json::json!({
             "on": true,
             "ready": status.ready,
+            "held": status.held,
             "share": status.share,
             "host": host.trim(),
         })),
@@ -8254,7 +8271,9 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/mcps", false, || {
         run(&api, |b| {
-            store_value(Ok(crate::store::mcps(&mut crate::store::LososWire(b))))
+            let mut list = crate::store::mcps(&mut crate::store::LososWire(b));
+            list.gate = Some(crate::losos::Losos::connection_gate(b).view());
+            store_value(Ok(list))
         })
     })
 }
@@ -8759,6 +8778,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
                 .route("/api/chat/session", web::post().to(post_chat_session))
+                .route(
+                    "/api/chat/sso",
+                    web::get().to(chat_sso::SingleSignOn::start),
+                )
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
@@ -8776,6 +8799,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
+                .route(
+                    "/internal/chat/cas/proxyValidate",
+                    web::get().to(chat_sso::SingleSignOn::check_ticket),
+                )
                 .route("/api/tag", web::get().to(get_tag))
                 .route("/api/tag/areas", web::post().to(post_tag_area))
                 .route("/api/tag/assistants", web::post().to(post_tag_assistant))

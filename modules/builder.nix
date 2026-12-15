@@ -42,7 +42,7 @@ let
   builderOn = masterOff && cfg.enable;
   assistantOn = masterOff && assistant.enable;
   officeOn = masterOff && ai.office.enable;
-  tagOn = masterOff && tag.enable;
+  tagOn = config.lososInternal.tag;
   reviewOn = masterOff && ai.review.enable;
   issuesOn = masterOff && ai.issues.enable;
   port = 11434;

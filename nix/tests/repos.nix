@@ -16,7 +16,10 @@
 #     away;
 #   * private, internal and public repositories read for exactly their
 #     people, through the API, the pages and git, and push for none else;
-#   * the headers that name a person count only on the socket nginx opens.
+#   * the headers that name a person count only on the socket nginx opens;
+#   * every repository, the moved Forgejo one too, has a speedrun store
+#     beside it that exports back to the same SHA-1s, and speedrun clones
+#     and pushes over the same address git uses.
 { pkgs }:
 
 let
@@ -84,6 +87,7 @@ pkgs.testers.nixosTest {
         backend.package = lososPkgs.losos-ctl;
         admin.ui = stubUi;
         git.enable = true;
+        repos.speedrun = lososPkgs.speedrun;
         # No LosOS Login here (nix/tests/identity.nix boots it): nginx then
         # clears the sign-in headers and every call carries a token.
         identity.enable = false;
@@ -123,6 +127,7 @@ pkgs.testers.nixosTest {
         pkgs.gitMinimal
         pkgs.curl
         pkgs.jq
+        lososPkgs.speedrun
       ];
       # A refused clone fails instead of asking for a password.
       environment.variables.GIT_TERMINAL_PROMPT = "0";
@@ -132,6 +137,7 @@ pkgs.testers.nixosTest {
 
   testScript = ''
     import json
+    import time
 
     BOX = "192.168.1.1"
     REPOS = "/var/lib/losos-repos/repositories"
@@ -298,6 +304,7 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"git clone -q {url(owner, 'notshared/photos.git')} /tmp/photos2")
         laptop.succeed("cmp /tmp/photos/big.bin /tmp/photos2/big.bin")
 
+    ${import ./repos-speedrun.nix { inherit lososPkgs; }}
     with subtest("tokens, private repositories and missing ones are turned away"):
         # No token, and a token this box never made.
         laptop.fail(f"git ls-remote http://{BOX}/git/notshared/losos-config.git 2>/dev/null")

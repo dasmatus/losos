@@ -228,6 +228,9 @@ pub struct FakeLosos {
     pub store_fetches: Vec<String>,
     /// Numbers the deterministic tokens the fake mints.
     pub store_token_seq: u64,
+    /// What `connection_gate` answers: open on a tertiary path unless a test
+    /// closes it.
+    pub gate: losos_gate::Gate,
 }
 
 /// One commit in the fake's history.
@@ -439,6 +442,10 @@ impl FakeLosos {
             store_responses: std::collections::BTreeMap::new(),
             store_fetches: Vec::new(),
             store_token_seq: 1,
+            gate: losos_gate::Gate::decide(
+                Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n"),
+                false,
+            ),
         }
     }
 
@@ -1315,5 +1322,9 @@ impl Losos for FakeLosos {
         let token = format!("{:016x}{:032x}", self.store_token_seq, 0);
         self.store_token_seq += 1;
         Ok(token)
+    }
+
+    fn connection_gate(&mut self) -> losos_gate::Gate {
+        self.gate
     }
 }

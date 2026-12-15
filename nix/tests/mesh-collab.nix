@@ -243,6 +243,15 @@ pkgs.testers.nixosTest {
         assert code == 400, code
         code, _ = call(mattbox, "GET", "/cloud/api/mesh/box")
         assert code == 401, code
+        # The link's address reaches the link and nothing else of the
+        # service, however the path is written, and a sign-in header the
+        # client made up goes nowhere.
+        forged = "--path-as-is -H 'X-Losos-Cloud-User: notshared' -H 'X-Losos-Cloud-Login: matus'"
+        up = "/cloud/api/mesh/box/../../../.."
+        code, body = call(mattbox, "GET", f"{up}/mesh/v1/link", extra=forged)
+        assert code == 400 and "matus@" not in body, (code, body)
+        code, body = call(mattbox, "GET", f"{up}/mesh/v1/notshared", extra=forged)
+        assert "matus@" not in body, (code, body)
         # Sandboxed: the network, but not the box's own loopback services.
         deny = mattbox.succeed("systemctl show -p IPAddressDeny --value losos-cloud").split()
         assert "127.0.0.0/8" in deny and "::1/128" in deny, deny
