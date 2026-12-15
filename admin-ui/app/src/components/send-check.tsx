@@ -1,9 +1,10 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n-react";
 import { flaggedBeforeSending } from "@/lib/nudity";
 import { usePictureSettings } from "@/lib/pictures";
+import { Hint } from "@/components/hint";
 
 /* "Send anyway?" for a picture the nudity warning flags, asked before it is
  * encrypted and uploaded. Only while the person's warning is on (always, on
@@ -36,12 +37,13 @@ export function useSendCheck(): { check: (file: Blob) => Promise<boolean>; dialo
   const dialog = (
     <Dialog open={asking !== null} onOpenChange={(open) => !open && answer(false)} labelledBy="send-check-title" describedBy="send-check-body">
       <DialogHeader>
-        <DialogTitle id="send-check-title">{t("pictures.send.title")}</DialogTitle>
+        <Hint text={t("pictures.send.private")} focusable={false} forward>
+          <DialogTitle id="send-check-title" className="w-fit">
+            {t("pictures.send.title")}
+          </DialogTitle>
+        </Hint>
         <DialogDescription id="send-check-body">{child ? t("pictures.send.childBody") : t("pictures.send.body")}</DialogDescription>
       </DialogHeader>
-      <DialogBody>
-        <p className="text-[13px] text-muted">{t("pictures.send.private")}</p>
-      </DialogBody>
       <DialogFooter>
         <Button variant="secondary" onClick={() => answer(true)} data-send-anyway>
           {t("pictures.send.anyway")}

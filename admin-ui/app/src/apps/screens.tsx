@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { BuilderPanel, builtApp } from "@/widgets/builder-panel";
 import { AppFrame, type TryResult } from "./app-frame";
 import { Alert as AlertIcon, ArrowLeft, GitBranch, Sparkles } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 /** How long the source rests before the box checks it. */
 const CHECK_MS = 500;
@@ -114,9 +115,12 @@ export function AppScreen() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <BackLink />
-          <h1 className="mt-1.5 truncate text-[19px] leading-tight font-semibold tracking-tight text-ink">{app.name}</h1>
-          {app.summary !== null && app.summary !== "" && (
-            <p className="mt-0.5 text-[12.5px] text-muted">{app.summary}</p>
+          {app.summary !== null && app.summary !== "" ? (
+            <Hint text={app.summary}>
+              <h1 className="mt-1.5 truncate text-[19px] leading-tight font-semibold tracking-tight text-ink">{app.name}</h1>
+            </Hint>
+          ) : (
+            <h1 className="mt-1.5 truncate text-[19px] leading-tight font-semibold tracking-tight text-ink">{app.name}</h1>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -369,7 +373,7 @@ function AppEditor({ app }: { app?: UserApp }) {
               </TabsContent>
               <TabsContent value="code" className="pt-4">
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-[12.5px] leading-relaxed text-muted">{t("userApps.editor.codeHint")}</p>
+                  <HintMark text={t("userApps.editor.codeHint")} className="self-end" />
                   <CodeEditor
                     value={source}
                     onChange={setSource}
@@ -471,7 +475,9 @@ function AppEditor({ app }: { app?: UserApp }) {
                 />
               )}
             </div>
-            <p className="border-t border-hair px-5 py-2.5 text-[12px] text-muted">{t("userApps.editor.previewNote")}</p>
+            <div className="flex justify-end border-t border-hair px-5 py-2.5">
+              <HintMark text={t("userApps.editor.previewNote")} />
+            </div>
           </Card>
         </div>
       </div>

@@ -167,6 +167,24 @@ pkgs.testers.nixosTest {
     )
     assert code == "400", f"apply with an undeclared key answered {code!r}, expected 400"
     assert "noSuch.option" in machine.succeed("cat /tmp/apply.out")
+    # Any Nix beside the losos.* lines would run as root at the rebuild, so
+    # a body with a NixOS option of its own is refused and nothing is written.
+    rogue = (
+      "{ ... }: {\n"
+      "  losos.hostName = \"mattbox\";\n"
+      "  systemd.services.rogue = { wantedBy = [ \"multi-user.target\" ]; script = \"touch /tmp/rogue\"; };\n"
+      "}\n"
+    )
+    machine.succeed(f"cat > /tmp/rogue.nix <<'EOF'\n{rogue}EOF")
+    code = machine.succeed(
+      f"curl -s -o /tmp/apply.out -w '%{{http_code}}' -H '{hdr}' "
+      "-H 'Content-Type: text/plain' --data-binary @/tmp/rogue.nix localhost:8082/api/apply"
+    )
+    assert code == "400", f"apply with a NixOS service answered {code!r}, expected 400"
+    assert "may only assign losos.* options" in machine.succeed("cat /tmp/apply.out")
+    machine.fail("grep -q rogue /etc/nixos/modules/overrides.nix")
+    out = machine.fail("losos-ctl apply < /tmp/rogue.nix 2>&1")
+    assert "may only assign losos.* options" in out, out
     claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
     assert '"claimed":false' in claim.replace(" ", ""), f"box got claimed: {claim!r}"
 
