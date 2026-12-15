@@ -49,10 +49,14 @@ with subtest("the apps' Compose files are in notshared's own Git repo"):
     assert repo("show HEAD~1:notes/compose.yaml") == sent, "the stored file is not the one sent"
     repo("diff --quiet HEAD")
 
+# Read once while the unit exists: removal deletes it, the store stays.
+storage_conf = box.succeed(
+  "systemctl show -p Environment losos-app-notes-web.service "
+  "| grep -o 'CONTAINERS_STORAGE_CONF=[^ ]*' | cut -d= -f2"
+).strip()
 podman = (
   "runuser -u notshared -- env XDG_RUNTIME_DIR=/run/user/1000 "
-  "CONTAINERS_STORAGE_CONF=$(systemctl show -p Environment losos-app-notes-web.service "
-  "| grep -o 'CONTAINERS_STORAGE_CONF=[^ ]*' | cut -d= -f2) podman"
+  f"CONTAINERS_STORAGE_CONF={storage_conf} podman"
 )
 
 with subtest("nothing an app runs reaches lososd"):
