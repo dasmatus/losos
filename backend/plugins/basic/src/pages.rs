@@ -945,7 +945,7 @@ fn capacity_meter(m: &Messages, storage: Option<&Value>) -> Html {
                     .attr("aria-label", &m.t("settings.capacity.unmeasured"))
                     .class("flex h-3 w-full overflow-hidden rounded-full border border-line bg-sunk opacity-60"),
             )
-            .child(el("p").class("text-[12.5px] leading-snug text-muted").text(&m.t(why)))
+            .child(el("p").class("text-[12.5px] leading-snug text-ink").text(&m.t(why)))
             .into();
     };
     let used = bytes(&facts, "usedBytes").unwrap_or(0);
@@ -1547,7 +1547,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
     let problem = d["problem"].as_str().map(|p| {
         Html::from(
             el("p")
-                .class("text-[12.5px] leading-snug text-muted")
+                .class("text-[12.5px] leading-snug text-ink")
                 .text(&m.t(&format!("panes.network.domains.problem.{p}"))),
         )
     });
@@ -1575,7 +1575,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
     let apex = (!live && !addresses.is_empty()).then(|| {
         Html::from(
             el("p")
-                .class("text-[12.5px] leading-snug text-muted")
+                .class("text-[12.5px] leading-snug text-ink")
                 .text(&m.tv(
                     "panes.network.domains.apex",
                     &[("addresses", Var::from(addresses.join(", ").as_str()))],

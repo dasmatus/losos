@@ -217,10 +217,11 @@
  * keyboard focus, with the salmon cursor, as the script pages' hint does at
  * the pointer (components/hint.tsx). */
 :root[data-basic] [data-basic-hint-wrap] > [role="tooltip"] {
+  /* Fixed with no offsets stays where it would sit in the flow, under the
+   * trigger, but no card's overflow clips it. */
   display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
+  margin-top: 6px;
   z-index: 60;
   width: max-content;
   max-width: min(22rem, 80vw);
