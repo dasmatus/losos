@@ -19,7 +19,8 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 # rPGP, pure Rust. bzip2 (its only default feature) is off: openpgp.js does
 # not compress, and a bzip2 bomb is one more way to spend the server's memory.
-pgp = { version = "0.21", default-features = false }
+# pqc is RFC 9980: the host key's ML-KEM-768+X25519 subkey (post_quantum.rs).
+pgp = { version = "0.21", default-features = false, features = ["pqc"] }
 # The versions rPGP itself uses, so neither adds a second copy to the tree.
 rand = "0.8"
 sha2 = "0.10"

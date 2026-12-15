@@ -16,7 +16,10 @@ use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::types::{KeyDetails, Password, SigningKey};
 
 use crate::envelope::{read_limited, Answer, Request};
-use crate::keys::{encryption_subkeys, KeyError, SeededKey};
+use crate::{
+    keys::{encryption_subkeys, KeyError, SeededKey},
+    post_quantum::SealingSubkeys,
+};
 
 /// Why a key cannot be the owner's key.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -230,7 +233,7 @@ pub fn seal_call(
     let mut rng = rand::thread_rng();
     let mut builder =
         MessageBuilder::from_bytes("", bytes).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
-    for sub in server.encryption_subkeys() {
+    for sub in server.sealing_subkeys() {
         builder
             .encrypt_to_key(&mut rng, sub)
             .map_err(|e| KeyError::Pgp(format!("encrypting to {}: {e}", server.fingerprint)))?;
