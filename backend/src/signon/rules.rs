@@ -2,9 +2,10 @@
 //! ([`crate::login`]): the same rules Authelia's access control had.
 //!
 //! A person in `losos-locked` keeps the admin pages (to fix their account)
-//! but not LosOS Cloud or LosOS Repos. A person in `losos-two-factor` needs
-//! a session that passed a second step.
+//! but not LosOS Cloud, LosOS Repos, its wikis or the knowledge bases. A
+//! person in `losos-two-factor` needs a session that passed a second step.
 
+use super::request_path::RequestPath;
 use crate::people::{LOCKED, TWO_FACTOR};
 
 /// How far a session got at sign-in.
@@ -48,22 +49,36 @@ pub enum Decision {
     Deny,
 }
 
-/// The paths a locked person may not open: LosOS Cloud and LosOS Repos.
+/// The paths a locked person may not open: the apps that hold people's
+/// files and repositories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppPath {
     /// LosOS Cloud.
     Cloud,
     /// LosOS Cloud's addresses for apps set up against Nextcloud.
     Nextcloud,
+    /// LosOS Cloud's knowledge bases.
+    KnowledgeBases,
+    /// LosOS Repos.
+    Repos,
     /// LosOS Repos' old prefix, still routed.
     Git,
+    /// LosOS Repos' wikis, each read as a site.
+    Wiki,
 }
 
 impl AppPath {
     /// Every app path.
     #[must_use]
-    pub fn all() -> [AppPath; 3] {
-        [Self::Cloud, Self::Nextcloud, Self::Git]
+    pub fn all() -> [AppPath; 6] {
+        [
+            Self::Cloud,
+            Self::Nextcloud,
+            Self::KnowledgeBases,
+            Self::Repos,
+            Self::Git,
+            Self::Wiki,
+        ]
     }
 
     /// The first path segment.
@@ -72,20 +87,24 @@ impl AppPath {
         match self {
             Self::Cloud => "cloud",
             Self::Nextcloud => "nextcloud",
+            Self::KnowledgeBases => "kb",
+            Self::Repos => "repos",
             Self::Git => "git",
+            Self::Wiki => "wiki",
         }
     }
 
-    /// Whether `path` is under one of the apps.
+    /// Whether `path` is under one of the apps once nginx has normalised
+    /// it, so `//cloud/` and `/%63loud/` count as `/cloud/`.
     #[must_use]
     pub fn holds(path: &str) -> bool {
-        let Some(rest) = path.strip_prefix('/') else {
+        if !path.starts_with('/') {
             return false;
-        };
-        Self::all().iter().any(|app| {
-            rest.strip_prefix(app.segment())
-                .is_some_and(|tail| tail.is_empty() || tail.starts_with(['/', '?']))
-        })
+        }
+        let asked = RequestPath::of(path);
+        Self::all()
+            .iter()
+            .any(|app| app.segment() == asked.first_segment())
     }
 }
 
@@ -118,8 +137,25 @@ mod tests {
         for path in ["/cloud", "/cloud/", "/git?x", "/nextcloud/remote.php"] {
             assert!(AppPath::holds(path), "{path}");
         }
+        for path in ["/repos/api/v1/user", "/wiki/eva/notes/", "/kb/api/x"] {
+            assert!(AppPath::holds(path), "{path}");
+        }
         for path in ["/", "/cloudy", "/api/cloud", "cloud", "/settings"] {
             assert!(!AppPath::holds(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_path_nginx_normalises_is_held_too() {
+        for path in [
+            "//cloud/api/",
+            "//repos/api/v1/user",
+            "/./repos/",
+            "/settings/../cloud/",
+            "/%63loud/api/",
+            "/%72epos/api/v1/user",
+        ] {
+            assert!(AppPath::holds(path), "{path}");
         }
     }
 
