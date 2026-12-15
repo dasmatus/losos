@@ -32,7 +32,7 @@ export function RecentFiles({ count }: { count: number }) {
             <DeskRow
               key={file.id}
               href={openFileHref(file.id)}
-              lead={<KeylineIcon icon={fileTypeIcon(file.name)} size={16} aria-hidden="true" />}
+              mark={<KeylineIcon icon={fileTypeIcon(file.name)} size={16} aria-hidden="true" />}
               title={file.name}
               pin={{ kind: "file", id: file.id, path: file.path, folder: file.dir }}
               name={file.name}

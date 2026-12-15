@@ -32,6 +32,10 @@ import { Composer } from "./composer";
 import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
+import { SensitivePopup } from "./secure/popup";
+import type { SuperDuperRef } from "./secure/api";
+import { SuperDuperConversation } from "./secure/conversation";
+import { useSuperDuperRoute } from "./secure/route";
 import { linkedCall, linkedRoom, withoutCall, withoutLink, withUserId } from "./links";
 import { useDetailsOn } from "@/components/details";
 import { blackOut } from "@/lib/sensitive";
@@ -301,6 +305,7 @@ function ChatHome({ signed }: { signed: Signed }) {
   const { client } = signed;
   const me = client.getSafeUserId();
   const [current, setCurrent] = useHashRoom();
+  const superDuperRoute = useSuperDuperRoute();
   const [anchorId, setAnchorId] = useHashAnchor();
   const [space, setSpace] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState("");
@@ -391,8 +396,11 @@ function ChatHome({ signed }: { signed: Signed }) {
   });
 
   const room = current !== null ? (client.getRoom(current) ?? null) : null;
+  const superDuperConversation: SuperDuperRef | null =
+    superDuperRoute?.type === "conversation" ? { kind: superDuperRoute.kind, id: superDuperRoute.id } : null;
   const spaceRoom = space !== null ? client.getRoom(space) : null;
   const unsafe = trust !== "ready" && trust !== "loading";
+  const anyConversation = room !== null || superDuperConversation !== null;
 
   return (
     <div className="flex flex-col">
@@ -461,7 +469,7 @@ function ChatHome({ signed }: { signed: Signed }) {
           <>
             <section
               aria-label={t("chat.list.label")}
-              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", room !== null ? "hidden" : "flex")}
+              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
             >
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
@@ -480,7 +488,13 @@ function ChatHome({ signed }: { signed: Signed }) {
             onJoin={() => setDialog("join")}
           />
         </section>
-        {room !== null ? (
+        {superDuperConversation !== null ? (
+          <SuperDuperConversation
+            key={`${superDuperConversation.kind}-${superDuperConversation.id}`}
+            chatRef={superDuperConversation}
+            onBack={() => setCurrent(null)}
+          />
+        ) : room !== null ? (
           <RoomView key={room.roomId} signed={signed} room={room} onBack={() => setCurrent(null)} onDialog={setDialog} />
         ) : (
           <section className="hidden min-w-0 flex-1 items-center justify-center p-6 md:flex">
@@ -614,6 +628,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
   const [panel, setPanel] = React.useState<{ root: string | null } | null>(null);
   const [image, setImage] = React.useState<string | null>(null);
   const [seed, setSeed] = React.useState<{ text: string; nonce: number } | null>(null);
+  const [composerDraft, setComposerDraft] = React.useState("");
   const partner = directPartner(client, room, directRooms(client));
   const topic = room.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent()["topic"];
   const encrypted = room.hasEncryptionStateEvent();
@@ -689,6 +704,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           <>
             <RoomTimeline client={client} room={room} me={me} actions={actions} />
             <SuggestPill room={room} seed={(text) => setSeed({ text, nonce: Date.now() })} />
+            <SensitivePopup client={client} room={room} draft={composerDraft} />
             <Composer
               client={client}
               room={room}
@@ -701,6 +717,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
               placeholder={t("chat.composer.placeholder", { room: roomName(room) })}
               seed={seed}
               onSeedApplied={() => setSeed(null)}
+              onDraftChange={setComposerDraft}
             />
           </>
         )}

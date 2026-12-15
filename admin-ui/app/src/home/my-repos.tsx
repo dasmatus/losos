@@ -35,7 +35,7 @@ export function MyRepos({ count }: { count: number }) {
             <DeskRow
               key={repo.id}
               href={gp(`/${repo.owner.login}/${repo.name}/pulls`)}
-              lead={<KeylineIcon icon={GitPullRequest} size={16} aria-hidden="true" />}
+              mark={<KeylineIcon icon={GitPullRequest} size={16} aria-hidden="true" />}
               title={
                 <>
                   <span className="font-medium">{repo.name}</span>

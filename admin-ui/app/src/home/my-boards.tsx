@@ -46,7 +46,7 @@ export function MyBoards({ count }: { count: number }) {
                   <DeskRow
                     key={issue.id}
                     href={gp(`/issues/${encodeURIComponent(issue.key)}`)}
-                    lead={<Dot colour={issue.state.color} />}
+                    mark={<Dot colour={issue.state.color} />}
                     title={issue.title}
                     pin={{ kind: "issue", key: issue.key }}
                     name={issue.title}

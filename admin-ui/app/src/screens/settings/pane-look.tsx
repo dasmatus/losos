@@ -251,7 +251,7 @@ export function LookPane({ locked }: { locked: boolean }) {
             <RowText
               htmlFor={veilId}
               title={t("look.veil.title")}
-              detail={t("look.veil.detail")}
+              hint={t("look.veil.detail")}
             />
             <div className="flex shrink-0 items-center gap-3">
               <input

@@ -1312,7 +1312,7 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
   const header = heading.locator('xpath=ancestor::header[1]');
   assert.equal(await header.locator('p:not(.sr-only)').count(), 0, 'the grey summary line is still under the title');
   await heading.focus();
-  await page.locator('[data-slot="tooltip-content"]').waitFor();
+  await page.locator('[data-slot="hint-popup"]').waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1345,7 +1345,7 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   const security = await open({ path: '/settings/security', stored: true });
   const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
   await title.focus();
-  await security.page.locator('[data-slot="tooltip-content"]').waitFor();
+  await security.page.locator('[data-slot="hint-popup"]').waitFor();
   if (dir) await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
   assert.deepEqual(security.errors, []);
   await security.page.close();

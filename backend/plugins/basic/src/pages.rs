@@ -334,8 +334,11 @@ fn setup_prompt(m: &Messages) -> Html {
         .child(
             el("div")
                 .class("min-w-0 flex-1")
-                .child(el("p").class("text-[13.5px] font-medium text-ink").text(&m.t("home.setup.title")))
-                .child(el("p").class("text-[12.5px] text-muted").text(&m.t("home.setup.body"))),
+                .child(ui::hint(
+                    el("p").class("text-[13.5px] font-medium text-ink").text(&m.t("home.setup.title")),
+                    &m.t("home.setup.body"),
+                    "home-setup-hint",
+                )),
         )
         .child(
             ui::link_button(&shell::href("/setup"), Variant::Primary, Size::Sm)
@@ -854,13 +857,13 @@ pub fn storage(
         .child(ui::stack_row().child(capacity_meter(m, storage)))
         .child(
             ui::row()
-                .child(ui::row_text(
+                .child(ui::row_text_hint(
                     &m.t("panes.storage.held.title"),
-                    Some(&m.t(if spent {
+                    &m.t(if spent {
                         "panes.storage.held.spent"
                     } else {
                         "panes.storage.held.detail"
-                    })),
+                    }),
                     None,
                 ))
                 .child(
@@ -962,7 +965,7 @@ fn capacity_meter(m: &Messages, storage: Option<&Value>) -> Html {
                     .attr("aria-label", &m.t("settings.capacity.unmeasured"))
                     .class("flex h-3 w-full overflow-hidden rounded-full border border-line bg-sunk opacity-60"),
             )
-            .child(el("p").class("text-[12.5px] leading-snug text-muted").text(&m.t(why)))
+            .child(el("p").class("text-[12.5px] leading-snug text-ink").text(&m.t(why)))
             .into();
     };
     let used = bytes(&facts, "usedBytes").unwrap_or(0);
@@ -1307,9 +1310,9 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
         .class("contents")
         .child(
             ui::row()
-                .child(ui::row_text(
+                .child(ui::row_text_hint(
                     &m.t("look.veil.title"),
-                    Some(&m.t("look.veil.detail")),
+                    &m.t("look.veil.detail"),
                     Some("f-veil"),
                 ))
                 .child(
@@ -1445,18 +1448,18 @@ pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
             None,
             None,
         )),
-        Some(v) if v["available"] != Value::Bool(true) => one(ui::row_text(
+        Some(v) if v["available"] != Value::Bool(true) => one(ui::row_text_hint(
             &m.t("panes.network.domains.unavailable"),
-            Some(&m.t(if v["reason"] == "noOfficialEdge" {
+            &m.t(if v["reason"] == "noOfficialEdge" {
                 "panes.network.domains.noOfficialEdge"
             } else {
                 "panes.network.domains.notOffered"
-            })),
+            }),
             None,
         )),
-        Some(v) if v["eligible"] != Value::Bool(true) => one(ui::row_text(
+        Some(v) if v["eligible"] != Value::Bool(true) => one(ui::row_text_hint(
             &m.t("panes.network.domains.needsStripe"),
-            Some(&m.t("panes.network.domains.needsStripeDetail")),
+            &m.t("panes.network.domains.needsStripeDetail"),
             None,
         )),
         Some(v) => domain_list(ctx, v, off),
@@ -1491,9 +1494,9 @@ fn domain_list(ctx: &Ctx, v: &Value, off: bool) -> Html {
         .unwrap_or_default();
     let mut group = ui::group().child(
         ui::row()
-            .child(ui::row_text(
+            .child(ui::row_text_hint(
                 &m.t("panes.network.domains.target"),
-                Some(&m.t("panes.network.domains.targetDetail")),
+                &m.t("panes.network.domains.targetDetail"),
                 None,
             ))
             .child(ui::row_value(target)),
@@ -1564,7 +1567,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
     let problem = d["problem"].as_str().map(|p| {
         Html::from(
             el("p")
-                .class("text-[12.5px] leading-snug text-muted")
+                .class("text-[12.5px] leading-snug text-ink")
                 .text(&m.t(&format!("panes.network.domains.problem.{p}"))),
         )
     });
@@ -1592,7 +1595,7 @@ fn domain_row(ctx: &Ctx, d: &Value, target: &str, addresses: &[&str], off: bool)
     let apex = (!live && !addresses.is_empty()).then(|| {
         Html::from(
             el("p")
-                .class("text-[12.5px] leading-snug text-muted")
+                .class("text-[12.5px] leading-snug text-ink")
                 .text(&m.tv(
                     "panes.network.domains.apex",
                     &[("addresses", Var::from(addresses.join(", ").as_str()))],
