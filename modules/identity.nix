@@ -206,6 +206,7 @@ let
       default "";
     }
     map $uri $losos_app_back {
+      ~^/repos/ /repos/;
       ~^/git/ /git/;
       default $request_uri;
     }

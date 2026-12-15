@@ -66,6 +66,9 @@ pkgs.testers.nixosTest {
           backend.package = lososPkgs.losos-ctl;
           admin.ui = stubUi;
           git.enable = true;
+          # The pages behind LosOS Login, so the sign-in and held pages
+          # below have something to guard.
+          repos.site.requireSignIn = true;
         };
         systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
         # The script asks for more one-time codes from one address than
