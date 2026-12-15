@@ -99,6 +99,13 @@ Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
 zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
 ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
 
+Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v jednotke, ktorú
+zariadenie zapíše pre každú službu: zalomenie riadka alebo iný riadiaci znak
+kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v
+`environment`, `image`, ktorý nie je odkazom na obraz, `platform`, ktorá nie
+je `os/arch`, a `depends_on`, ktorý nepomenúva službu aplikácie. Skript na
+viac riadkov v `command` je v poriadku.
+
 ## Inštalácia
 
 `POST /api/apps/compose` prijme súbor a súbory vedľa neho:
