@@ -1,0 +1,63 @@
+{
+ "corrId": "15226-g1",
+ "resp": {
+  "type": "sentInvitation",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "bob",
+   "profile": {
+    "profileId": 1,
+    "displayName": "bob",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 1,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "connection": {
+   "pccConnId": 3,
+   "pccAgentConnId": "eEkwMXNsdjJLWWVhbzBEZw==",
+   "pccConnStatus": {
+    "type": "joined"
+   },
+   "viaContactUri": true,
+   "groupLinkId": "GY6nrO4dhVQPrCL7NfoFwA==",
+   "localAlias": "",
+   "createdAt": "2026-12-11T10:23:03.537381941Z",
+   "updatedAt": "2026-12-11T10:23:03.537381941Z"
+  }
+ }
+}

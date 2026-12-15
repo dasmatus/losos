@@ -1,0 +1,54 @@
+import os
+import subprocess
+
+URL = "https://mattbox.local"
+BEFORE = "/run/current-system/specialisation/modeOff/bin/switch-to-configuration test"
+AFTER = "/run/booted-system/bin/switch-to-configuration test"
+
+
+def capture(name, shots):
+    out = os.path.join(os.environ.get("out", os.getcwd()), name)
+    plan = os.path.join(out, "plan.json")
+    os.makedirs(out, exist_ok=True)
+    with open(plan, "w") as f:
+        json.dump({"width": 1280, "height": 800, "shots": shots}, f)
+    ran = subprocess.run(
+        [CAPTURE, "--base", URL, "--plan", plan, "--out", out, "--proxy", "socks5://127.0.0.1:1080",
+         "--user", "matus", "--password", "Correct-Horse-Battery-9"],
+        capture_output=True, text=True, timeout=2400,
+    )
+    print(ran.stdout, ran.stderr)
+    assert ran.returncode == 0, ran.stderr
+
+
+ROOMS = {"role": "region", "name": "Conversations"}
+NEW = {"role": "button", "name": "New SDSMM chat"}
+
+with subtest("before: LosOS Chat without the mode"):
+    box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
+    relay.wait_for_unit("socks.service")
+    box.succeed(BEFORE)
+    box.wait_for_unit("lososd.service")
+    box.wait_for_open_port(8082)
+    capture("before", [{"live": True, "name": "chat-list", "path": "/chat/", "waitFor": ROOMS, "settle": 3000}])
+
+with subtest("after: the mode in LosOS Chat"):
+    box.succeed(AFTER)
+    box.wait_for_unit("losos-super-duper-secure-messaging.service")
+    box.wait_for_open_port(8082)
+    box.wait_for_open_port(5225)
+    until("Matus's chats to answer again", lambda: len(ok(f"{BASE}/chats", "matus")["chats"]) >= 2)
+    contact = f"/chat/#/super-duper-secure/contact/{to_eva['id']}"
+    group_path = f"/chat/#/super-duper-secure/group/{made['id']}"
+    capture("after", [
+        {"live": True, "name": "chat-list", "path": "/chat/", "waitFor": {"text": "Taxes 2026"}, "settle": 3000},
+        {"live": True, "name": "new-chat-invitation", "path": "/chat/", "waitFor": NEW,
+         "steps": [{"click": NEW}, {"waitText": "This invitation works once."}]},
+        {"live": True, "name": "new-chat-use", "path": "/chat/", "waitFor": NEW,
+         "steps": [{"click": NEW}, {"click": {"role": "tab", "name": "Use an invitation"}}, {"sleep": 500}]},
+        {"live": True, "name": "new-chat-group", "path": "/chat/", "waitFor": NEW,
+         "steps": [{"click": NEW}, {"click": {"role": "tab", "name": "New group"}},
+                   {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
+        {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
+        {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
+    ])

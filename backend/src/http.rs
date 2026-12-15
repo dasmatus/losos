@@ -38,6 +38,7 @@ use std::path::Path;
 use std::time::Instant;
 
 mod chat_sso;
+mod super_duper_secure;
 
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
@@ -89,6 +90,11 @@ struct Api {
     share: crate::cloud_share::Share,
     /// LosOS Chat's homeserver, as far as lososd runs it (`crate::chat`).
     chat: crate::chat::Chat,
+    /// Super duper secure messaging mode: per-person SimpleX profiles
+    /// (`crate::super_duper_secure`); `None` when the mode is off.
+    super_duper_secure: Option<
+        std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
+    >,
     /// The chat rooms lososd made for LosOS Repos repositories
     /// (`crate::repos_rooms`).
     repos_rooms: crate::repos_rooms::Rooms,
@@ -1346,6 +1352,11 @@ async fn post_person_remove(
                 }
                 if let Err(e) = api.profiles.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's profile stayed");
+                }
+                if let Some(secure) = &api.super_duper_secure {
+                    if let Err(e) = secure.forget(&name) {
+                        tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
+                    }
                 }
                 // Every chat device they had, signed out (`crate::chat`).
                 match api.chat.close(&name) {
@@ -8504,6 +8515,8 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             login,
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
+            super_duper_secure: crate::super_duper_secure::Bridge::from_env()
+                .map(std::sync::Arc::new),
             repos_rooms: crate::repos_rooms::Rooms::from_env(),
             office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
@@ -8845,6 +8858,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // (crate::cloud_share, modules/identity.nix).
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
+                .configure(super_duper_secure::SecureChat::routes)
                 .route("/api/chat/session", web::post().to(post_chat_session))
                 .route(
                     "/api/chat/sso",

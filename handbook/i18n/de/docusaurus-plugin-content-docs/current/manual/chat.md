@@ -83,6 +83,16 @@ Die Schaltfläche mit dem Schloss in der oberen Leiste öffnet jederzeit
 **Sichere Nachrichten**. Dort stehen deine Geräte, und du kannst jedes
 einzelne überprüfen oder abmelden.
 
+## Super-duper-sicherer Nachrichtenmodus
+
+Super-duper-sicherer Nachrichtenmodus fügt eigene SimpleX-Unterhaltungen
+hinzu, zwischen zwei Personen und in Gruppen, neben normalem Matrix-Chat:
+keine Benutzerkennungen, einmalige Einladungen,
+Double-Ratchet-Ende-zu-Ende-Verschlüsselung mit Post-Quantum-Schutz, Tor;
+nur Text. Er ist optional; einschalten unter **Einstellungen** >
+**Funktionen**. Mehr unter [Super-duper-sicherer
+Nachrichtenmodus](super-duper-secure-messaging).
+
 ## Jemandem schreiben
 
 - **Eine Direktnachricht:** Klick auf **Jemandem schreiben** und wähle eine

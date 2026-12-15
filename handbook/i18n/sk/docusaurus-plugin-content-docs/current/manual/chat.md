@@ -78,6 +78,15 @@ Tlačidlo so zámkom v hornej lište kedykoľvek otvorí
 **Zabezpečené správy**. Uvádza vaše zariadenia a každé z nich môžete overiť
 alebo odhlásiť.
 
+## Super duper bezpečný režim správ
+
+Super duper bezpečný režim správ pridáva samostatné SimpleX konverzácie,
+jedna na jedného aj v skupinách, vedľa obyčajného Matrix chatu: žiadne
+používateľské identifikátory, jednorazové pozvánky, Double-ratchet šifrovanie
+od konca po koniec s postkvantovou ochranou, Tor; len text. Je nepovinný,
+zapnúť sa dá v **Nastavenia** > **Funkcie**. Viac v časti [Super duper
+bezpečný režim správ](super-duper-secure-messaging).
+
 ## Písanie ľuďom
 
 - **Priama správa:** kliknite na **Napísať niekomu** a vyberte človeka. V
