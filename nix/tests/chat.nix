@@ -58,8 +58,8 @@ let
   '';
 
   # The admin UI as it ships, without LosOS Diagrams' WebAssembly, which
-  # takes longer to build than the test to run: stand-ins take the place of
-  # the three packages, so the bundle builds without Bevy, and only
+  # takes longer to build than the test to run: a stand-in takes the place
+  # of its core, so the bundle builds without Rust, and only
   # /diagrams, which no step here opens, would fail. The nudity model is
   # the stand-in above.
   ui = lososPkgs.losos-admin-ui.overrideAttrs (old: {
@@ -68,8 +68,7 @@ let
       LOSOS_NUDITY_MODEL = "${nudityStandIn}";
     };
     preBuild = ''
-      for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-               render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+      for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
         echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"

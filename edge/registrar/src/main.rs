@@ -120,13 +120,6 @@ async fn async_main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::Lab(opts)) => match losos_registrar::lab::run(opts).await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                tracing::error!(target: Action::Lab.target(), "{:?}", e);
-                ExitCode::FAILURE
-            }
-        },
         Ok(Mode::TunnelServer(opts)) => match losos_registrar::tunnel::serve(opts).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

@@ -1,8 +1,8 @@
-/* Ordering the hardware of a setup. Only in the copy a box serves at /diagrams/,
- * and only when the box has `losos.lab.ordering.enable`: lososd answers
- * GET /api/lab/order with `enabled: false` otherwise, and the Lab draws
- * nothing. The catalogue and the checkout come from the official edge
- * through lososd; payment and the shipping address are on Stripe's page. */
+/* Ordering the hardware a diagram shows, only when the box has
+ * `losos.lab.ordering.enable`: lososd answers GET /api/lab/order with
+ * `enabled: false` otherwise, and Diagrams draws nothing. The
+ * catalogue and the checkout come from the official edge through lososd;
+ * payment and the shipping address are on Stripe's page. */
 
 const TOKEN_KEY = "losos-token";
 
@@ -25,7 +25,7 @@ export type Ordering =
   | { enabled: true; available: false; reason: "noOfficialEdge" | "notSold" }
   | { enabled: true; available: true; catalogue: Catalogue };
 
-/** The device types the Lab counts for each sku the edge sells. */
+/** The device types Diagrams counts for each sku the edge sells. */
 export const SKU_OF_TYPE: Record<string, string> = { box: "box", "edge-local": "gateway" };
 
 /** The spare key the admin page keeps for this tab, else nothing: the LosOS

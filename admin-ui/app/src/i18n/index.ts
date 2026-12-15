@@ -29,7 +29,10 @@ import home from "./home";
 import inference from "./inference";
 import install from "./install";
 import diagrams from "./diagrams";
-import lab from "./lab";
+import diagramsCards from "./diagrams-cards";
+import diagramsErrors from "./diagrams-errors";
+import diagramsOrder from "./diagrams-order";
+import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
@@ -109,8 +112,11 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...profile,
-  ...lab,
   ...diagrams,
+  ...diagramsCards,
+  ...diagramsErrors,
+  ...diagramsOrder,
+  ...diagramsProps,
   ...tour,
   ...pages,
   ...palette,

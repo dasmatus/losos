@@ -604,10 +604,6 @@
             ./modules/sheets.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
-            # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
-            # off by default): the `losos-registrar lab` helper lososd relays
-            # /api/lab to.
-            ./modules/lab.nix
             # LosOS Repos, the box's Git server (backend/src/forge/).
             ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.

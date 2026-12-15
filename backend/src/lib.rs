@@ -67,7 +67,6 @@ pub mod installer;
 pub mod installer_io;
 pub mod io_backend;
 pub mod jsx;
-pub mod lab;
 pub mod login;
 pub mod logs;
 pub mod losos;

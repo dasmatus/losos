@@ -11,9 +11,10 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, Dial
 import { Spinner } from "@/components/ui/spinner";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { actions } from "./actions";
+import { deviceOf } from "./devices";
+import { ops } from "./ops";
 import { type CatalogueItem, checkout, money, SKU_OF_TYPE } from "./order";
-import { useLab } from "./store";
+import { useDiagram } from "./store";
 import { Info, Minus, Plus } from "@keyline-icons/react";
 
 const MAX_QUANTITY = 20;
@@ -35,7 +36,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
       <Button
         variant="secondary"
         size="icon-sm"
-        aria-label={t("lab.order.fewer", { name: item.name })}
+        aria-label={t("dg.order.fewer", { name: item.name })}
         disabled={disabled || value <= 0}
         onClick={() => onChange(value - 1)}
       >
@@ -43,7 +44,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
       </Button>
       <output
         className="w-7 text-center text-[14px] font-semibold tabular-nums"
-        aria-label={t("lab.order.quantity", { name: item.name })}
+        aria-label={t("dg.order.quantity", { name: item.name })}
         aria-live="polite"
         data-testid={`order-qty-${item.sku}`}
       >
@@ -52,7 +53,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
       <Button
         variant="secondary"
         size="icon-sm"
-        aria-label={t("lab.order.more", { name: item.name })}
+        aria-label={t("dg.order.more", { name: item.name })}
         disabled={disabled || value >= MAX_QUANTITY}
         onClick={() => onChange(value + 1)}
       >
@@ -63,7 +64,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
 }
 
 export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const s = useLab();
+  const s = useDiagram();
   const t = useT();
   const titleId = React.useId();
   const descId = React.useId();
@@ -72,7 +73,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
 
-  const types = s.snap.world.devices.map((d) => d.type);
+  const types = s.snap.nodes.map((n) => deviceOf(n.losos)?.key).filter((k): k is string => k !== undefined);
   const onCanvas = counted(types);
   // Every opening starts again from the canvas.
   const typesKey = types.join(",");
@@ -96,7 +97,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     const result = await checkout(lines.filter((l) => l.quantity > 0).map((l) => ({ sku: l.item.sku, quantity: l.quantity })));
     if ("url" in result) {
       // The setup is kept in this browser, so coming back finds it.
-      actions().keepLast();
+      ops().files.keepLast();
       window.location.assign(result.url);
       return;
     }
@@ -115,11 +116,11 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       data-testid="order-dialog"
     >
       <DialogHeader>
-        <DialogTitle id={titleId}>{t("lab.order.title")}</DialogTitle>
+        <DialogTitle id={titleId}>{t("dg.order.title")}</DialogTitle>
         <DialogDescription id={descId}>
-          {t("lab.order.counted", {
-            boxes: t("lab.order.boxes", { count: onCanvas["box"] ?? 0 }),
-            gateways: t("lab.order.gateways", { count: onCanvas["gateway"] ?? 0 }),
+          {t("dg.order.counted", {
+            boxes: t("dg.order.boxes", { count: onCanvas["box"] ?? 0 }),
+            gateways: t("dg.order.gateways", { count: onCanvas["gateway"] ?? 0 }),
           })}
         </DialogDescription>
       </DialogHeader>
@@ -127,7 +128,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         {!ordering.available ? (
           <Alert variant="warn" data-testid="order-unavailable">
             <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "lab.order.noOfficialEdge" : "lab.order.notSold")}</AlertDescription>
+            <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "dg.order.noOfficialEdge" : "dg.order.notSold")}</AlertDescription>
           </Alert>
         ) : (
           <>
@@ -152,18 +153,18 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
               ))}
             </ul>
             <div className="flex items-baseline justify-between px-1">
-              <span className="text-[14px] font-semibold">{t("lab.order.total")}</span>
+              <span className="text-[14px] font-semibold">{t("dg.order.total")}</span>
               <span className="text-[17px] font-semibold tabular-nums" data-testid="order-total">
                 {money(total, catalogue!.currency, locale)}
               </span>
             </div>
             <p className="px-1 text-[12.5px] leading-snug text-muted">
-              {t("lab.order.ships", { countries: catalogue!.countries.map((c) => countries?.of(c) ?? c).join(", ") })}
+              {t("dg.order.ships", { countries: catalogue!.countries.map((c) => countries?.of(c) ?? c).join(", ") })}
             </p>
             {problem && (
               <Alert variant="crit" role="alert">
                 <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                <AlertDescription>{t("lab.order.failed", { detail: problem })}</AlertDescription>
+                <AlertDescription>{t("dg.order.failed", { detail: problem })}</AlertDescription>
               </Alert>
             )}
           </>
@@ -171,12 +172,12 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>
-          {t("lab.order.cancel")}
+          {t("dg.order.cancel")}
         </Button>
         {ordering.available && (
           <Button disabled={busy || total === 0} onClick={() => void pay()} data-testid="order-pay">
             {busy && <Spinner size={15} />}
-            {busy ? t("lab.order.paying") : t("lab.order.pay")}
+            {busy ? t("dg.order.paying") : t("dg.order.pay")}
           </Button>
         )}
       </DialogFooter>

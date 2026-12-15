@@ -1,0 +1,120 @@
+/* What sits inside a card other than Markdown: a device, a machine on the
+ * mesh, a web link, a file (stage/bodies.tsx). */
+
+.dg-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+.dg-device-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--sunk);
+  color: var(--ink);
+}
+.dg-node.colored .dg-device-icon {
+  background: color-mix(in oklch, var(--dg-card) 18%, var(--surface));
+}
+.dg-device-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.dg-device-text b,
+.dg-link b,
+.dg-file b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-device-text span,
+.dg-file span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dg-machine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dg-machine-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dg-machine-image,
+.dg-machine-line {
+  font-size: 12.5px;
+}
+.dg-replicas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.dg-replicas li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dg-replica-status {
+  font-size: 11px;
+}
+.dg-replicas i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.dg-replicas i.tone-ok {
+  background: var(--ok);
+}
+.dg-replicas i.tone-warn {
+  background: var(--warn);
+}
+.dg-replicas i.tone-crit {
+  background: var(--crit);
+}
+.dg-link,
+.dg-file {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dg-link > div,
+.dg-file > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.dg-link span,
+.dg-file span,
+.dg-link a {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-file-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dg-body:has(.dg-file-img) {
+  padding: 0;
+}

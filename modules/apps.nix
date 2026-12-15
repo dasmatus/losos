@@ -465,7 +465,6 @@ let
       443
       config.losos.admin.apiPort
       3000 # LosOS Repos, modules/repos.nix
-      config.losos.lab.libvirt.port
       5432
       6379
       6443

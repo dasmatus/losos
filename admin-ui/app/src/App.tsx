@@ -501,6 +501,8 @@ function Shell() {
    * has toolbars and a sidebar of its own, and its own <main>. */
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
+  /* Diagrams is a canvas: it takes the window's height and never scrolls it. */
+  const filling = editing || (signedIn && !held && location.pathname.startsWith("/diagrams"));
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
@@ -515,7 +517,7 @@ function Shell() {
       inert={stage === "preview"}
       className={cn(
         "losos-shell min-h-dvh text-ink",
-        editing && "flex h-dvh flex-col",
+        filling && "flex h-dvh flex-col",
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
@@ -523,12 +525,12 @@ function Shell() {
 
       {apple ? (
         <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
-          <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+          <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
             <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
           </ShellBody>
         </LiquidGlassProvider>
       ) : (
-        <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+        <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
           <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
         </ShellBody>
       )}
