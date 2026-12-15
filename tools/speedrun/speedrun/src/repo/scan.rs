@@ -140,6 +140,9 @@ impl FsStore {
             .collect();
         let mut stats: BTreeMap<String, StatEntry> = hits.into_iter().collect();
         let pending_was_empty = pending.is_empty();
+        if !pending_was_empty {
+            tracing::debug!(files = pending.len(), "read again");
+        }
         // Hash pending files in parallel waves (bounded memory: a wave's
         // chunk bytes are dropped once written), one writer thread here.
         // Worker count is the caller's; the hashing is CPU work and

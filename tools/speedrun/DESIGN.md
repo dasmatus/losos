@@ -11,9 +11,16 @@ The long reasons behind choices that the code's short doc comments only name.
 - `speedrun-core` has no std, no filesystem and no processes. The CLI owns
   every effect: disk, threads and subprocesses. That keeps the merge and sync
   rules testable against an in-memory store.
-- Snapshots are lazy. No daemon watches the tree; the next command in a
-  workspace snapshots what changed since its head. The stat cache turns that
-  into a walk of `stat` calls rather than a re-read of every file.
+- Snapshots are lazy. No daemon watches the tree by default; the next command
+  in a workspace snapshots what changed since its head. The stat cache turns
+  that into a walk of `stat` calls rather than a re-read of every file.
+- The watcher (`speedrun watch`) is opt-in because a cold walk is bound by the
+  disk: reading every inode was about 40 of the 45 ms of a cold no-op status
+  on two CPUs, and no code change removes those reads. With it, a command
+  rereads only the folders around the changed paths. Its token is written
+  after the stat cache, so a crash between the two only makes the next
+  command reread more. Any doubt (another epoch, lost events, no answer
+  within two seconds) is a full walk.
 - The stat cache is binary because parsing a text line per file took a third
   of a no-op `status` on a tree of a few thousand files.
 - The store keeps a present-set per process. It reads one of the 256 fanout

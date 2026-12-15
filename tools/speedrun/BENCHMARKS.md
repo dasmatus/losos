@@ -37,6 +37,45 @@ Rows: `status` with nothing changed and with every file touched, `log`
 (`git log -20`), `diff` (`git show --format= HEAD`), and a one-line edit
 committed, pushed to a bare remote and pulled into a second copy.
 
+## On the worst-case box, with and without the watcher
+
+The same rows on 2 CPUs and 4 GiB of memory (a cgroup on the same VM),
+15 December 2026, 100 warm and 60 cold runs, git / speedrun. `speedrun
+watch` is opt-in: with it on, a command rereads only the folders around
+the paths that changed instead of every file's inode, which was about 40
+of the 45 ms of a cold no-op status.
+
+Without the watcher:
+
+| command | mode | runs | p25 | p50 | p98 | p99 | git RSS | speedrun RSS |
+|---|---|---|---|---|---|---|---|---|
+| status-noop | warm | 100 | 13.5 ms / 12.2 ms | 14.3 ms / 12.8 ms | 20.8 ms / 15.4 ms | 21.8 ms / 15.8 ms | 7 MiB | 8 MiB |
+| status-noop | cold | 60 | 43.8 ms / 37.6 ms | 45.4 ms / 39.4 ms | 114.0 ms / 147.5 ms | 148.7 ms / 181.8 ms | 7 MiB | 9 MiB |
+| commit-edit | warm | 100 | 23.9 ms / 15.9 ms | 25.0 ms / 16.9 ms | 33.1 ms / 20.9 ms | 58.9 ms / 21.2 ms | 6 MiB | 9 MiB |
+| commit-edit | cold | 60 | 65.3 ms / 44.2 ms | 67.1 ms / 46.2 ms | 83.3 ms / 52.7 ms | 85.4 ms / 57.0 ms | 6 MiB | 9 MiB |
+| push-edit | warm | 100 | 19.4 ms / 12.2 ms | 20.1 ms / 12.8 ms | 25.0 ms / 16.7 ms | 25.5 ms / 16.9 ms | 40 MiB | 8 MiB |
+| push-edit | cold | 60 | 86.3 ms / 44.4 ms | 93.1 ms / 45.7 ms | 120.1 ms / 51.2 ms | 123.1 ms / 52.8 ms | 40 MiB | 9 MiB |
+| pull-edit | warm | 100 | 32.4 ms / 16.6 ms | 33.6 ms / 17.6 ms | 41.5 ms / 22.0 ms | 43.0 ms / 22.4 ms | 40 MiB | 10 MiB |
+| pull-edit | cold | 60 | 135.2 ms / 49.4 ms | 141.5 ms / 52.1 ms | 167.8 ms / 62.5 ms | 169.2 ms / 75.2 ms | 40 MiB | 10 MiB |
+
+With `speedrun watch --background` in both worktrees:
+
+| command | mode | runs | p25 | p50 | p98 | p99 | git RSS | speedrun RSS |
+|---|---|---|---|---|---|---|---|---|
+| status-noop | warm | 100 | 16.6 ms / 6.7 ms | 17.6 ms / 6.9 ms | 20.4 ms / 8.9 ms | 20.9 ms / 12.5 ms | 7 MiB | 8 MiB |
+| status-noop | cold | 60 | 45.5 ms / 12.9 ms | 48.1 ms / 13.8 ms | 170.2 ms / 21.3 ms | 220.4 ms / 74.2 ms | 7 MiB | 8 MiB |
+| commit-edit | warm | 100 | 24.2 ms / 8.7 ms | 25.1 ms / 9.6 ms | 31.3 ms / 28.4 ms | 32.3 ms / 55.2 ms | 6 MiB | 8 MiB |
+| commit-edit | cold | 60 | 61.9 ms / 16.7 ms | 63.8 ms / 17.6 ms | 77.7 ms / 22.1 ms | 86.6 ms / 22.4 ms | 6 MiB | 8 MiB |
+| push-edit | warm | 100 | 19.7 ms / 6.2 ms | 20.6 ms / 6.4 ms | 26.8 ms / 7.5 ms | 28.5 ms / 8.0 ms | 40 MiB | 8 MiB |
+| push-edit | cold | 60 | 84.4 ms / 15.1 ms | 91.0 ms / 15.4 ms | 103.6 ms / 18.9 ms | 103.7 ms / 19.5 ms | 40 MiB | 8 MiB |
+| pull-edit | warm | 100 | 35.4 ms / 9.2 ms | 36.9 ms / 9.6 ms | 44.6 ms / 10.7 ms | 44.9 ms / 10.9 ms | 40 MiB | 9 MiB |
+| pull-edit | cold | 60 | 135.0 ms / 22.0 ms | 143.8 ms / 23.1 ms | 176.6 ms / 26.8 ms | 177.8 ms / 28.8 ms | 40 MiB | 9 MiB |
+
+With the watcher every cell is under 50 ms but two p99s, each one run
+of sixty or a hundred: a cold status at 74.2 ms and a warm commit at
+55.2 ms, both a single object or cache file write stalling on the VM's
+disk (traced to the write itself, not speedrun's work).
+
 ## Whole-repository commands
 
 Ten runs each (five for the imports), so p98 and p99 are the slowest run.
@@ -67,7 +106,8 @@ and the imports (1.4 GiB each).
 
     BENCH_HIST=/path/to/full/clone BENCH_OUT=/tmp/hf ./bench-hyperfine.sh /usr/bin/speedrun
 
-`BENCH_ONLY="log diff"` runs only the named rows; `BENCH_RUNS`,
+`BENCH_ONLY="log diff"` runs only the named rows, `BENCH_WATCH=1` runs
+speedrun with its watcher on; `BENCH_RUNS`,
 `BENCH_COLD_RUNS`, `BENCH_MID_RUNS` and `BENCH_SLOW_RUNS` set the run counts.
 Cold rows need root. A p99 over 100 cold runs is the slowest run or two, so a
 single stall of the VM's disk can decide it: rerun with more cold runs

@@ -66,6 +66,9 @@ impl Cli {
             Cmd::Cache { cmd } => cmd.run(),
             Cmd::Verify => Repo::run_open(Repo::verify),
             Cmd::Gc => Repo::run_open(Repo::gc),
+            Cmd::Watch { background, stop } => {
+                Repo::run_open(|repo, _| repo.watch(background, stop))
+            }
         }
     }
 }

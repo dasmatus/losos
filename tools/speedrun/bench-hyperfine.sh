@@ -14,6 +14,7 @@
 #   BENCH_RUNS=100 BENCH_COLD_RUNS=50 BENCH_MID_RUNS=10 BENCH_SLOW_RUNS=5
 #   BENCH_HIST=/path/to/full/clone BENCH_OUT=/path/to/keep/json
 #   BENCH_ONLY="log diff" runs only the named rows.
+#   BENCH_WATCH=1 runs speedrun with its watcher on in both worktrees.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -68,6 +69,11 @@ git -C "$g" push -q "$gb" HEAD:refs/heads/main
 # Second copies that pull what the first ones push.
 git clone -q "$gb" "$w/g2"
 "$sr" clone "$sb" "$w/r2" >/dev/null 2>&1
+if [ "${BENCH_WATCH:-0}" = 1 ]; then
+	(cd "$r" && "$sr" watch --background >/dev/null)
+	(cd "$w/r2" && "$sr" watch --background >/dev/null)
+	trap '(cd "$r" && "$sr" watch --stop) >/dev/null 2>&1; (cd "$w/r2" && "$sr" watch --stop) >/dev/null 2>&1; if [ -n "$out" ]; then mkdir -p "$out" && cp "$w"/*.json "$w/order" "$out"/ 2>/dev/null; fi; rm -rf "$w"' EXIT
+fi
 single=$w/single.git
 git init -q --bare "$single"
 # The source repository's own git hooks are not part of the benchmark.

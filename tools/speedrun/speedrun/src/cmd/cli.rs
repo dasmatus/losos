@@ -96,6 +96,16 @@ pub(crate) enum Cmd {
     Verify,
     /// Delete objects no workspace snapshot reaches.
     Gc,
+    /// Watch this worktree for changes (opt-in), so a command on a cold
+    /// disk stats only what changed. Runs until stopped.
+    Watch {
+        /// Start the watcher detached and return.
+        #[arg(long)]
+        background: bool,
+        /// Stop the watcher that runs for this worktree.
+        #[arg(long, conflicts_with = "background")]
+        stop: bool,
+    },
 }
 
 #[derive(Subcommand)]

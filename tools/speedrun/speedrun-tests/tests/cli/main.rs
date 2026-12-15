@@ -13,4 +13,5 @@ mod pulls;
 mod push_git;
 mod snapshots;
 mod sync;
+mod watch;
 mod workspaces;

@@ -52,6 +52,7 @@ mod git;
 mod prelude;
 mod repo;
 mod sync;
+mod watch;
 
 use clap::Parser;
 use tracing_subscriber::EnvFilter;

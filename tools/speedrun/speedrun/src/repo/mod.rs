@@ -30,6 +30,7 @@ mod store_read;
 mod store_write;
 mod walk;
 mod walk_level;
+mod watch_scan;
 
 pub(crate) use cache_state::*;
 pub(crate) use clock::*;

@@ -37,9 +37,20 @@ worktree (status, snapshot, merge, sync) snapshots whatever changed
 since its head; `log` and `diff` only read the history already recorded,
 the way `git log` and `git show` do.
 There is no staging area, no branch bookkeeping, and no watcher daemon
-burning cycles for the laziness: a stat-cache makes the unchanged check
-a parallel `stat` walk, and it keeps the tree it last recorded, so an
-unchanged worktree is never rehashed.
+by default: a stat-cache makes the unchanged check a parallel `stat`
+walk, and it keeps the tree it last recorded, so an unchanged worktree
+is never rehashed.
+
+**The watcher** is opt-in. `speedrun watch --background` watches the
+worktree with inotify, and each command asks it over a socket which
+paths changed since that command's last run, so it reads only the
+folders around them instead of every file's inode; on a cold disk that
+is most of a command's time. Each answer is ordered after the asking
+command's own writes by a cookie file the watcher writes and sees come
+back. A watcher that is stopped, restarted, too slow, or lost events
+(a queue overflow) makes the next command walk everything, as without
+one. `speedrun watch --stop` stops it, and `SPEEDRUN_WATCH=off` skips it
+for one command.
 
 **Merges** are three-way at path, chunk and line granularity. Disjoint
 edits merge by construction, identical edits merge once, and only
@@ -142,6 +153,7 @@ speedrun log [-n N]           speedrun check [--all] [--force]
 speedrun workspace list|new|switch|remove
 speedrun import-git <repo>    speedrun verify
 speedrun export-git <target>  speedrun gc
+speedrun watch [--background|--stop]
 speedrun cache key|put|get|list|stats|prune
 ```
 

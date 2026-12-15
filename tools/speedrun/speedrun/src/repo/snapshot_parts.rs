@@ -2,9 +2,10 @@
 
 use super::{
     CacheState, FlattenTree, FsStore, Mode, Repo, Scan, StatCache, StatCacheFile, StatEntry,
-    Tracked, WalkCtx, WorkTree,
+    Tracked, WalkCtx, Walked, WorkTree,
 };
 use crate::error::Result;
+use crate::watch::{Token, WatchAnswer};
 use speedrun_core::glob::IgnoreSet;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::tree::FileMap;
@@ -93,6 +94,8 @@ pub(crate) struct Prepared {
     pub(crate) has_gitmodules: bool,
     pub(crate) head_files: Option<FileMap>,
     pub(crate) scan: Scan,
+    /// The watcher's token, kept once the stat cache is saved.
+    pub(crate) watch_token: Option<Token>,
 }
 
 impl Repo {
@@ -112,22 +115,32 @@ impl Repo {
             patterns: &patterns,
             track_gitlinks: has_gitmodules,
         };
-        // The stat cache is read on a thread of its own while the walk
-        // runs: neither needs the other until the walk is done.
-        let (walked, cache) = std::thread::scope(|s| {
-            let loading = s.spawn(|| cache_path.load_stat_cache());
-            // A walker mostly waits on the kernel: twice the workers when
-            // warm. A cold disk wants many reads in flight whatever the
-            // core count: sixteen measured fastest on two CPUs too.
-            let walkers = match (jobs, cache_state) {
-                (0 | 1, _) => 1,
-                (_, CacheState::Warm) => (jobs * 2).min(16),
-                (_, CacheState::Cold) => 16,
-            };
-            let walked = self.root.walk_tree("", &ctx, walkers);
-            (walked, loading.join().unwrap_or_default())
-        });
-        let walked = walked?;
+        // A walker mostly waits on the kernel: twice the workers when
+        // warm. A cold disk wants many reads in flight whatever the
+        // core count: sixteen measured fastest on two CPUs too.
+        let walkers = match (jobs, cache_state) {
+            (0 | 1, _) => 1,
+            (_, CacheState::Warm) => (jobs * 2).min(16),
+            (_, CacheState::Cold) => 16,
+        };
+        let (watch_token, changed) = match self.ask_watcher() {
+            Some(WatchAnswer::Changes(t, paths)) if !has_gitmodules => (Some(t), Some(paths)),
+            Some(WatchAnswer::Changes(t, _) | WatchAnswer::Full(t)) => (Some(t), None),
+            None => (None, None),
+        };
+        let (walked, cache) = match changed {
+            Some(paths) => {
+                let cache = cache_path.load_stat_cache();
+                match cache.walk_changed(&ctx, &paths, walkers)? {
+                    Some(walked) => {
+                        tracing::debug!(paths = paths.len(), "walked the watcher's changes");
+                        (walked, cache)
+                    }
+                    None => (self.root.walk_tree("", &ctx, walkers)?, cache),
+                }
+            }
+            None => self.walk_beside_cache(&ctx, &cache_path, walkers)?,
+        };
         // A cache written for the head's tree lists exactly the head's
         // files, so it stands in for reading the head tree.
         let cache_is_head = cache.tree.is_some() && cache.tree == head_tree;
@@ -159,6 +172,25 @@ impl Repo {
             has_gitmodules,
             head_files,
             scan,
+            watch_token,
         })
+    }
+}
+
+impl Repo {
+    /// The full walk, with the stat cache read on a thread of its own
+    /// meanwhile: neither needs the other until the walk is done.
+    fn walk_beside_cache(
+        &self,
+        ctx: &WalkCtx,
+        cache_path: &std::path::Path,
+        walkers: usize,
+    ) -> Result<(Walked, StatCache)> {
+        let (walked, cache) = std::thread::scope(|s| {
+            let loading = s.spawn(|| cache_path.load_stat_cache());
+            let walked = self.root.walk_tree("", ctx, walkers);
+            (walked, loading.join().unwrap_or_default())
+        });
+        Ok((walked?, cache))
     }
 }
