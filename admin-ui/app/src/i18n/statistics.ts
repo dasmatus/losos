@@ -26,7 +26,7 @@ export default defineMessages({
     sk: "{rate} chýb",
     de: "{rate} Fehler",
   },
-  "statistics.summary": {
+  "statistics.lastHour": {
     en: { one: "request in the last hour, {bytes} sent", other: "requests in the last hour, {bytes} sent" },
     sk: {
       one: "požiadavka za poslednú hodinu, odoslané {bytes}",

@@ -42,7 +42,7 @@ pub enum Command {
         id: CallId,
         creator: UserId,
         room: String,
-        invited: Vec<String>,
+        invited: std::collections::BTreeSet<UserId>,
         video: bool,
         /// The room's call, and whether this made it.
         reply: Reply<(CallId, bool)>,
@@ -276,7 +276,7 @@ impl Sfu {
                 video,
                 reply,
             } => {
-                let r = self.calls.create(id, creator, &room, &invited, video, now);
+                let r = self.calls.create(id, creator, &room, invited, video, now);
                 let _ = reply.send(r);
             }
             Command::Join {

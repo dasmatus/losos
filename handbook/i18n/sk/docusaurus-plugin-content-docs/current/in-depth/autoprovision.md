@@ -45,6 +45,50 @@ V LosOS Repose meshe boxu je to ďalší súkromný klon repozitára: vytvorte h
 tam pre zrkadlo, alebo ukazačte na ľubovoľný git vzdialený repozitár, ktorý
 mesh dosiahne.
 
+## Podpisy
+
+Žiadne slovo na zrkadle sa neprevezme bez kontroly, takže prenosu netreba
+dôverovať: obyčajný `git://` alebo `http://` je rovnako bezpečný ako ssh.
+Každé zariadenie so zapnutou synchronizáciou má vlastný kľúč Ed25519
+(prihlasovací údaj `mesh-config-key`, v časti Prihlasovacie údaje) a každá
+konfigurácia, ktorú pošle, nesie vedľa seba podpis,
+`modules/overrides.nix.sig`, nad textom, menom zariadenia a chvíľou, keď ju
+poslalo.
+
+Zariadenie prevezme konfiguráciu zo zrkadla, len keď platí všetko toto:
+
+* podpis je kľúčom z `losos.autoprovision.trustedKeys` alebo vlastným
+  kľúčom zariadenia;
+* nie je datovaný o viac než päť minút dopredu oproti hodinám zariadenia
+  ani skôr než konfigurácia, ktorú už zariadenie má (starší podpísaný
+  text vrátený na zrkadlo sa odmietne, nevráti sa k nemu);
+* nechá nastavenia, ktoré rozhodujú, čomu zariadenie dôveruje, tak, ako
+  sú na tomto zariadení: `upgradeFlakeUri`, `cache.*`, `autoprovision.*`
+  (okrem `trustedKeys`), `configRepo.*`, `admin.*`, `backend.*`,
+  `hardening.*`, `installer.*`, `access.*`, `proxy.*`, `edge.*`, `keyring`,
+  edge, ktorý zariadenie volá (`edgeGateway.registrarUrl`,
+  `tunnelEndpoint`, `tunnelPinFile`, `tokenFile`, `bansFile`) a servery
+  modelov LosOS Tag (`tag.url`, `tag.meshUrl`). Tie nastavte na každom
+  zariadení sami;
+* a potom brány, ktorými prechádza každý Apply.
+
+Všetko ostatné ostane odmietnuté, s dôvodom (a pri neznámom kľúči so
+zariadením a kľúčom, ktoré podpísali) na mesh riadku v paneli História.
+
+Ak chcete zariadenia zaregistrovať, prečítajte kľúč každého z nich
+(`mesh.key` v `GET /api/config`) a pridajte všetky na jednom zariadení,
+ktorému ostatné už dôverujú:
+
+```sh
+losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'
+```
+
+`trustedKeys` je jediné nastavenie autoprovision, ktoré prevzatie prenesie,
+takže ostatné zariadenia sa zoznam naučia z ďalšieho pushu toho
+zariadenia. Na prvý raz dôveruje každé zariadenie len sebe: nastavte teda
+zoznam raz na každom zariadení, alebo ostatné provisionujte zo zrkadla,
+ktoré ho už má.
+
 ## Provisioning netbootovaného stroja
 
 Nabootujte stroj s `boot.ipxe` z netboot image, alebo spustite príkaz
@@ -60,7 +104,10 @@ nix build .#nixosConfigurations.netboot.config.system.build.netbootImage
 
 1. Prečíta zrkadlo (`git ls-remote`, potom plytký fetch vetvy `provision`)
    a vezme jeho `modules/overrides.nix`. Zrkadlo bez vetvy, vetva bez
-   konfigurácie, alebo konfigurácia, ktorá neprejde tým istým tvarovým
+   konfigurácie, konfigurácia nepodpísaná kľúčom, ktorý médium dostalo
+   (`--mesh-key ed25519:…` alebo `LOSOS_MESH_KEYS` v prostredí buildu
+   média), konfigurácia, ktorej vlastné `trustedKeys` podpisujúci kľúč
+   neuvádzajú, alebo konfigurácia, ktorá neprejde tým istým tvarovým
    testom, čím Apply na boxi, sa zastaví tu, pred diskami.
 2. Ponuka firmwaru nezmenená zo sticku: vyráta 30 sekúnd a ukáže, čo
    urobí.
@@ -105,11 +152,12 @@ Rekonziliátor konfigurácie lososd — to isté vlákno, ktoré vedie repozitá
 konfigurácie na vlastnom LosOS Repose boxu — pozrie tiež každú pol minútu do
 zrkadla a rozhodne z dvoch skutočností: text boxu a text hlavičky zrkadla
 proti tomu, čo si napravec z oboch naposledy zapísal. Keď sa obe pohnú →
-víťazí najnovší pisateľ (commit čas hlavičky zrkadla proti chvíli, keď
-tento box naposledy pushoval). Pohla sa len jedna strana → tá strana je
+víťazí najnovší pisateľ (čas v podpise hlavičky proti chvíli, keď tento
+box naposledy pushoval; hlavička, ktorej podpis nesedí, prehráva). Pohla sa len jedna strana → tá strana je
 pravda; box pushne alebo vezme.
 
-Vezma prejde bránami, ktorými prechádza každý Apply — tvarový test,
+Vezma prejde kontrolami z časti [Podpisy](#podpisy) a potom bránami,
+ktorými prechádza každý Apply — tvarový test,
 options dokument a edge brána — a keď sa jej niečo odmietne, ostatné
 ostáva odmietnuté s dôvodom na mesh riadku v History panely (`GET /api/config`,
 pole `mesh`). Žiadny box nikdy nepushuje silou. Keď zrkadlo nemá ešte vetvu,
@@ -135,4 +183,5 @@ jeden state lock, takže neumožnia si písať v rovnakom čase:
 Publikovať do zrkadla meshe, verejného pre cudzích, je presne tak
 úmyselné ako požičať úložisko: `losos.autoprovision.enable` je predvolene
 zapnuté, keď je nastavený `losos.autoprovision.mirror`, a inak vypnuté;
-vziať konfiguráciu meshe znamená pustiť si to, čo mesh commituje.
+vziať konfiguráciu meshe znamená pustiť si to, čo podpíšu zariadenia,
+ktorým dôverujete.
