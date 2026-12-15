@@ -90,6 +90,9 @@ pub fn chat_body(
     let mut body = json!({
         "model": config.model,
         "stream": false,
+        // A review comment or an issue breakdown is short; thinking first
+        // only spent the answer's token budget.
+        "think": false,
         "messages": [
             { "role": "system", "content": system },
             { "role": "user", "content": user },
@@ -224,6 +227,8 @@ mod tests {
         assert_eq!(body["options"]["num_predict"], 3);
         assert_eq!(body["options"]["temperature"], 0);
         assert_eq!(body["stream"], false);
+        // Three tokens of thinking would be no verdict at all.
+        assert_eq!(body["think"], false);
         assert_eq!(body["logprobs"], true);
         assert_eq!(body["messages"][1]["content"], "user");
         let plain = chat_body(&config(), "sys", "user", 3, false);

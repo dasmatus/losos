@@ -1790,8 +1790,8 @@ in
         Kokoro, both in WebAssembly there, and asks the box's LosOS Tag
         only for what was said to it. This option serves the two models
         and their engines at /voice/ (about 160 MB of the box's store);
-        the box itself does no speech work. Needs calls, and the master
-        switch off (`ai.disable`).
+        the box itself does no speech work. Turns LosOS Tag on with it.
+        Needs calls, and the master switch off (`ai.disable`).
       '';
     };
 
@@ -5383,6 +5383,18 @@ in
       && config.losos.admin.enable
       && config.losos.admin.ui != null;
     description = "LosOS Chat runs: losos.chat.enable and LosOS Login with the admin pages.";
+  };
+
+  # Whether LosOS Tag runs: its own switch, or the call agent, which asks
+  # nothing but Tag and failed every question while Tag was off. Both need
+  # the AI master switch off. modules/tag.nix, builder.nix (the model) and
+  # ai.nix read this one value. Read-only.
+  options.lososInternal.tag = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = !config.losos.ai.disable && (config.losos.tag.enable || config.losos.calls.agent.enable);
+    description = "LosOS Tag runs: tag.enable or calls.agent.enable, with the AI master switch off.";
   };
 
   # ── Mesh CI, as it actually runs ────────────────────────────────────────
