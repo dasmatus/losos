@@ -20,7 +20,7 @@
 
 import assert from '../../assert.ts';
 import { launch } from '../../harness.ts';
-import { startFront } from '../calls/front.ts';
+import { matrixToken, startFront } from '../calls/front.ts';
 
 /* Paths as tests/ has them. */
 const here = (p) => `${import.meta.dir}/../../${p}`;
@@ -97,7 +97,7 @@ const pages = Bun.serve({
   },
 });
 
-const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP });
+const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP, rooms: { '!room:calls.test': ['jan', 'eva'] } });
 const api = (name) => `http://${front}/as/${name}/calls/api`;
 
 const browser = await launch({
@@ -141,7 +141,7 @@ const created = await (
   await fetch(`${api('jan')}/calls`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: '!room:calls.test', invited: ['@eva:calls.test'], video: false }),
+    body: JSON.stringify({ room: '!room:calls.test', token: matrixToken('jan'), video: false }),
   })
 ).json();
 const call = created.call;

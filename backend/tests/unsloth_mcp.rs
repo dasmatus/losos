@@ -324,6 +324,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let mut registry = Registry::default();
@@ -421,6 +422,7 @@ fn tool_rounds_are_bounded() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let seen: Arc<Mutex<Vec<usize>>> = Arc::new(Mutex::new(Vec::new()));
@@ -473,6 +475,7 @@ fn a_no_go_tool_is_refused_before_any_dispatch() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let seen: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
