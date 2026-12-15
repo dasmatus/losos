@@ -2,14 +2,14 @@
 # box LosOS runs on: 4 GiB of memory and two processor cores, with lososd,
 # LosOS Login and LosOS Cloud running beside it.
 #
-# Every AI feature asks the same model (`ai.model`, Qwen 3.5 0.8B by
-# default) through the same Ollama with the same window. This boots the
+# Every AI feature asks the same model (`ai.model`; on `auto` the box picks
+# Qwen 3.5 0.8B under 8 GiB) through the same Ollama with the same window. This boots the
 # real Ollama of modules/builder.nix with that default model, seeded from
 # the store because the VM has no network (the blobs are fetched by digest
 # from Ollama's registry, so a hash pins each one), and checks that
 #
 #   * the assistant plugin, the builder and LosOS Tag are handed the one
-#     model and the one window, and the loader would pull it once;
+#     model and the one window, picked by memory, and a 4 GiB box gets 0.8B;
 #   * Ollama keeps it loaded and reports the tool calling Tag relies on;
 #   * a question through /api/assistant is answered by it without
 #     thinking first, within the time a person waits on a two-core box;
@@ -160,7 +160,8 @@ pkgs.testers.nixosTest {
       ai.disable = false;
       builder.enable = true;
       tag.enable = true;
-      # ai.model and ai.contextTokens stay at their defaults.
+      # ai.model and ai.contextTokens stay at their defaults: on 4 GiB,
+      # `auto` picks the small model, the one seeded here.
     };
 
     services.ollama.modelsDir = modelsDir;
@@ -170,7 +171,7 @@ pkgs.testers.nixosTest {
     ]
     ++ seed;
     # No network to pull from: the models are seeded above.
-    systemd.services.ollama-model-loader.wantedBy = lib.mkForce [ ];
+    systemd.services.losos-ai-model-pull.wantedBy = lib.mkForce [ ];
     systemd.services.ollama.environment.OLLAMA_NOPRUNE = "1";
 
     systemd.services.memory-sampler.serviceConfig.ExecStart = sampler;
@@ -193,7 +194,6 @@ pkgs.testers.nixosTest {
     ''
       MODEL = "${model}"
       CONTEXT = "${toString nodes.box.losos.ai.contextTokens}"
-      LOAD = ${builtins.toJSON nodes.box.services.ollama.loadModels}
     ''
     + builtins.readFile ./assistant-models.py;
 }

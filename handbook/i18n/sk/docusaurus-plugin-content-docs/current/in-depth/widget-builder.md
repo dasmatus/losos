@@ -50,7 +50,8 @@ a kroky uvedú, že aplikácia nebola vyskúšaná.
 
 ## Beží na zariadení {#it-runs-on-the-box}
 
-Model je jeden model zariadenia, predvolene Qwen 3.5 0.8B (`ai.model`)
+Model je jeden model zariadenia (`ai.model`): Qwen 3.5 0.8B pod 8 GiB
+pamäte a Qwen 3.5 2B od 8 GiB, ak vlastník nezvolí iný,
 od tímu Qwen v Alibaba Cloud, a poskytuje ho [Ollama](https://ollama.com)
 priamo na zariadení. Píše hneď, bez premýšľania vopred: druhým pohľadom sú
 kontroly zariadenia. To, čo
@@ -106,7 +107,7 @@ karta oznámi, že tvorba je vypnutá.
 
 ## Podmienky Qwenu {#qwens-terms}
 
-Qwen 3.5 0.8B je licencovaný pod
+Qwen 3.5 0.8B a 2B sú licencované pod
 [Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 Karta uvádza model pod tlačidlom Vytvoriť a odkazuje na jeho licenciu a
 stránku. Kódovací model, ktorý nastavíte namiesto neho, napríklad

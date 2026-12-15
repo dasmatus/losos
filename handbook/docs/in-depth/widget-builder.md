@@ -51,7 +51,8 @@ and the steps say the app was not tried.
 
 ## It runs on the box
 
-The model is the box's one model, Qwen 3.5 0.8B by default (`ai.model`),
+The model is the box's one model (`ai.model`): Qwen 3.5 0.8B under 8 GiB
+of memory and Qwen 3.5 2B from 8 GiB, unless the owner names another,
 from the Qwen team at Alibaba Cloud, served by [Ollama](https://ollama.com)
 on the box itself. It writes straight away, without thinking first: the
 box's own checks are the second look. What you
@@ -111,7 +112,7 @@ the tab says the builder is off.
 
 ## Qwen's terms
 
-Qwen 3.5 0.8B is licensed under the
+Qwen 3.5 0.8B and 2B are licensed under the
 [Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 The tab names the model under the Build button and links its licence and
 its page. A coder override such as Qwen2.5-Coder keeps its own licence

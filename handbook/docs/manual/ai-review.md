@@ -70,8 +70,8 @@ piece, two things happen:
   and quotes the code on that line, and drops everything else.
 
 How much the model adds depends on its size. The default is the box's
-one model, Qwen 3.5 0.8B (`losos.ai.model`), about 1.3 GB, which fits a
-box with 4 GiB of memory. A larger model such as Qwen 3.5 4B finds more
+one model (`losos.ai.model`): Qwen 3.5 0.8B on a box under 8 GiB of
+memory, Qwen 3.5 2B from 8 GiB. A larger model such as Qwen 3.5 4B finds more
 bugs of its own and needs about 8 GiB. To use it, set `losos.ai.model` to
 `qwen3.5:4b` on the Advanced pane. Every other AI feature then uses it
 too.

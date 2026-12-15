@@ -69,8 +69,8 @@ Každý zmenený súbor sa číta po častiach s najviac 80 riadkami. Pri každe
   na tomto riadku. Všetko ostatné, čo povie, sa zahodí.
 
 Koľko model pridá, závisí od jeho veľkosti. Predvolený je jeden model
-zariadenia, Qwen 3.5 0.8B (`losos.ai.model`), asi 1,3 GB, ktorý sa zmestí
-do zariadenia so 4 GiB pamäte. Väčší model, napríklad Qwen 3.5 4B, nájde
+zariadenia, (`losos.ai.model`): Qwen 3.5 0.8B na zariadení pod 8 GiB
+pamäte, Qwen 3.5 2B od 8 GiB. Väčší model, napríklad Qwen 3.5 4B, nájde
 viac vlastných chýb a potrebuje asi 8 GiB. Ak ho chcete použiť, nastavte
 `losos.ai.model` na `qwen3.5:4b` v paneli Rozšírené. Potom ho použije aj
 každá iná funkcia AI.

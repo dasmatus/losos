@@ -54,16 +54,23 @@ losos options set builder.enable true   # experimental
 
 ## One model for every feature
 
-Every AI feature on the box asks the same model: Qwen 3.5 0.8B
-(`qwen3.5:0.8b`, Apache License 2.0) by default, set in `losos.ai.model`.
-It fits a box with 4 GiB of memory beside LosOS Cloud and LosOS Repos,
-reads pictures and calls tools. The box downloads it once, about 1.3 GB,
-and once loaded it stays in memory, so no feature waits for another's
-model to load. A box with 8 GiB or more can use `qwen3.5:2b` or
-`qwen3.5:4b`. The context window, `losos.ai.contextTokens`, is shared too.
+Every AI feature on the box asks the same model, set in `losos.ai.model`.
+By default (`auto`) the box picks it by its memory each time it starts:
+
+| Memory | Model | In memory |
+| --- | --- | --- |
+| Under 8 GiB | Qwen 3.5 0.8B (`qwen3.5:0.8b`) | about 0.9 GB |
+| 8 GiB or more | Qwen 3.5 2B in 4 bits (`qwen3.5:2b-q4_K_M`) | about 2.1 GB |
+
+Both are Apache License 2.0, read pictures and call tools. The small one
+fits a box with 4 GiB beside LosOS Cloud and LosOS Repos, but it gets
+more wrong; the 2B model answers right far more often. The box downloads
+its model once, and once loaded it stays in memory, so no feature waits
+for another's model to load. Name a model to pin it, on any box. The
+context window, `losos.ai.contextTokens`, is shared too.
 
 ```sh
-losos options set ai.model qwen3.5:2b
+losos options set ai.model qwen3.5:4b
 ```
 
 ## On this device

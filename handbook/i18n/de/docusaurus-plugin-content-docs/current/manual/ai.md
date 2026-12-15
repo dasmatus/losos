@@ -58,16 +58,23 @@ losos options set builder.enable true   # experimentell
 
 ## Ein Modell für jede Funktion \{#one-model-for-every-feature}
 
-Jede KI-Funktion der Box fragt dasselbe Modell: standardmäßig Qwen 3.5
-0.8B (`qwen3.5:0.8b`, Apache License 2.0), eingestellt in
-`losos.ai.model`. Es passt auf eine Box mit 4 GiB Speicher neben LosOS
-Cloud und LosOS Repos, liest Bilder und ruft Werkzeuge auf. Die Box lädt
-es einmal herunter, etwa 1,3 GB, und einmal geladen bleibt es im
-Speicher, sodass keine Funktion darauf wartet, dass das Modell einer
-anderen lädt. Hast du eine Box mit 8 GiB oder mehr, kannst du
-`qwen3.5:2b` oder `qwen3.5:4b` nehmen. Auch das Kontextfenster,
-`losos.ai.contextTokens`, ist gemeinsam.
+Jede KI-Funktion der Box fragt dasselbe Modell, eingestellt in
+`losos.ai.model`. Standardmäßig (`auto`) wählt die Box es bei jedem Start
+nach ihrem Speicher:
+
+| Speicher | Modell | Im Speicher |
+| --- | --- | --- |
+| Unter 8 GiB | Qwen 3.5 0.8B (`qwen3.5:0.8b`) | etwa 0,9 GB |
+| 8 GiB oder mehr | Qwen 3.5 2B in 4 Bit (`qwen3.5:2b-q4_K_M`) | etwa 2,1 GB |
+
+Beide stehen unter der Apache License 2.0, lesen Bilder und rufen
+Werkzeuge auf. Das kleine passt auf eine Box mit 4 GiB neben LosOS Cloud
+und LosOS Repos, liegt aber öfter falsch; das 2B-Modell antwortet weit
+öfter richtig. Die Box lädt ihr Modell einmal herunter, und einmal geladen
+bleibt es im Speicher, sodass keine Funktion darauf wartet, dass das Modell
+einer anderen lädt. Nennst du ein Modell, bleibt es auf jeder Box fest.
+Auch das Kontextfenster, `losos.ai.contextTokens`, ist gemeinsam.
 
 ```sh
-losos options set ai.model qwen3.5:2b
+losos options set ai.model qwen3.5:4b
 ```

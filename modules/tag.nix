@@ -7,7 +7,7 @@
 # (`lososInternal.tag`). Every ask runs on the box's own model:
 # the OpenAI-compatible endpoint at `tag.url`, by default the Ollama that
 # `modules/builder.nix` starts on loopback whenever the tag is on, and
-# which pulls the box's one model (`ai.model`, Qwen 3.5 0.8B by default,
+# which pulls the box's one model (`ai.model`, picked by memory by default,
 # the same model every AI feature asks) the first time the box is online.
 # A model an assistant names of its own is pulled on its first ask. When the box
 # cannot answer and the network has a model group, the mesh's llama.cpp
@@ -36,8 +36,6 @@ in
       environment = {
         # The tag's own flag: set only when the box carries it.
         LOSOS_TAG = "1";
-        # The box-wide model an assistant without its own falls back to.
-        LOSOS_TAG_MODEL = model;
         # The OpenAI-compatible endpoint on loopback, keyless.
         LOSOS_TAG_URL = cfg.url;
         # The spillover pair rides the environment always: the queue
@@ -45,6 +43,11 @@ in
         # when the words carry nothing.
         LOSOS_TAG_SPILL_START = toString cfg.spilloverStart;
         LOSOS_TAG_SPILL_PRESSURED = toString cfg.spilloverPressured;
+      }
+      // lib.optionalAttrs (model != "auto") {
+        # The box-wide model an assistant without its own falls back to;
+        # on "auto" the box's pick in /run/losos/ai-model.env, which wins.
+        LOSOS_TAG_MODEL = model;
       }
       // lib.optionalAttrs (cfg.meshUrl != "") {
         # The network's own endpoint: in a mesh, the llama.cpp head the

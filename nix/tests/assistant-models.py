@@ -1,6 +1,6 @@
-# The script of nix/tests/assistant-models.nix. The Nix file prepends MODEL,
-# CONTEXT and LOAD (the box's one model, its window and Ollama's load list)
-# and the imports below; everything else is here.
+# The script of nix/tests/assistant-models.nix. The Nix file prepends MODEL
+# and CONTEXT (the model a 4 GiB box picks, and its window) and the imports
+# below; everything else is here.
 import json
 import os
 import time
@@ -37,14 +37,22 @@ def samples(since):
 
 KVM = os.path.exists("/dev/kvm")
 
-with subtest("every feature gets the one model and the one window"):
-    env = box.succeed("systemctl show lososd -p Environment --value")
+with subtest("the box picks its model by memory, and a pinned name wins"):
+    picked = box.succeed("cat /run/losos/ai-model.env")
+    for name in ("AI", "ASSISTANT", "BUILDER", "TAG", "REVIEWER"):
+        assert f"LOSOS_{name}_MODEL={MODEL}\n" in picked, (name, picked)
+    for kib, want in ((3_900_000, "qwen3.5:0.8b"), (7_600_000, "qwen3.5:2b-q4_K_M"), (16_000_000, "qwen3.5:2b-q4_K_M")):
+        box.succeed(f"echo 'MemTotal: {kib} kB' > /tmp/meminfo && losos-ai-model /tmp/meminfo /tmp/model.env")
+        assert f"LOSOS_AI_MODEL={want}\n" in box.succeed("cat /tmp/model.env"), kib
+    env = box.succeed("tr '\\0' '\\n' < /proc/$(systemctl show lososd -p MainPID --value)/environ")
     for name in ("ASSISTANT", "BUILDER", "TAG"):
         assert f"LOSOS_{name}_MODEL={MODEL}" in env, (name, env)
+
+with subtest("every feature gets the one model and the one window"):
+    env = box.succeed("systemctl show lososd -p Environment --value")
     for name in ("ASSISTANT", "BUILDER"):
         assert f"LOSOS_{name}_CONTEXT={CONTEXT}" in env, (name, env)
     assert "LOSOS_ASSISTANT_URL=http://127.0.0.1:11434" in env, env
-    assert LOAD == [MODEL], LOAD
     env = box.succeed("systemctl show ollama -p Environment --value")
     assert "OLLAMA_MAX_LOADED_MODELS=1" in env, env
     assert "OLLAMA_KEEP_ALIVE=-1" in env, env

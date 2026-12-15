@@ -2027,17 +2027,19 @@ in
 
     ai.model = lib.mkOption {
       type = lib.types.str;
-      default = "qwen3.5:0.8b";
+      default = "auto";
       description = ''
         The one language model every AI feature on this box asks: Ask AI,
         Build with AI, LosOS Tag and the assistants, LosOS Reviewer and
         issue breakdown. It runs in the box's own Ollama on loopback, is
         pulled once the first time the box is online, and stays loaded, so
-        no feature waits for another's model to load. The default, Qwen 3.5
-        0.8B (`qwen3.5:0.8b`, about 1 GB, Apache License 2.0), fits a box
-        with 4 GiB beside everything else, reads pictures and calls tools.
-        A box with 8 GiB or more can name `qwen3.5:2b` or `qwen3.5:4b`. An
-        assistant can still name a model of its own.
+        no feature waits for another's model to load. `auto` (the default)
+        picks by the box's memory at boot: Qwen 3.5 0.8B (`qwen3.5:0.8b`,
+        about 0.9 GB loaded) under 8 GiB, Qwen 3.5 2B in 4 bits
+        (`qwen3.5:2b-q4_K_M`, about 2.1 GB loaded, and right far more
+        often) from 8 GiB. Both are Apache License 2.0, read pictures and
+        call tools. Name any Ollama model to pin it. An assistant can still
+        name a model of its own.
       '';
     };
 

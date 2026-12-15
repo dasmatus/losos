@@ -1,7 +1,7 @@
 # The box's language model: one Ollama on loopback, one model.
 #
-# Every AI feature asks the same model, `ai.model` (lososInternal.ai.model,
-# Qwen 3.5 0.8B by default), with the same context window, so Ollama loads
+# Every AI feature asks the same model, `ai.model` (lososInternal.ai.model;
+# on `auto` picked by memory at boot), with the same context window, so Ollama loads
 # it once and never swaps it for another or reloads it for a different
 # window. Build with AI and LosOS Reviewer write code with it, Ask AI and
 # the apps' assistants answer with it (backend/plugins/assistant, anchor),
@@ -12,20 +12,57 @@
 # changed and the material shown to the AI never leave the box, and nothing
 # costs anything. Ollama listens on 127.0.0.1 only; nginx does not forward it.
 #
-# The model is not in the store or on the installer medium. `ollama-model-
-# loader` pulls it once, in the background, the first time the box is
-# online, into /var/lib (on /persist), so it is pulled once per box. Until
-# then the pages say the model is still downloading.
+# The model is not in the store or on the installer medium.
+# `losos-ai-model` writes the name to /run/losos/ai-model.env and
+# `losos-ai-model-pull` pulls it once, the first time the box is online,
+# into /var/lib (on /persist). Until then the pages say it is downloading.
 #
-# Once loaded it stays loaded (`OLLAMA_KEEP_ALIVE=-1`): about 1 GB for the
-# default model, and only while an AI feature is on. Loading it again for
+# Once loaded it stays loaded (`OLLAMA_KEEP_ALIVE=-1`): 0.9 or 2.1 GB for
+# the two `auto` picks, and only while an AI feature is on. Loading it again for
 # each ask cost several seconds on a two-core box, and the first ask after
 # a quiet hour should not be the slow one.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   ai = config.losos.ai;
   model = config.lososInternal.ai.model;
+  # `ai.model = "auto"` (the default) picks by the memory the box has, at
+  # boot: an 8 GiB box reports a little under 8 GiB once firmware and the
+  # kernel keep theirs, so 7 GiB is the line. Set a name to pin one.
+  sizes = {
+    small = "qwen3.5:0.8b";
+    large = "qwen3.5:2b-q4_K_M";
+    largeFromKiB = 7 * 1024 * 1024;
+  };
+  # Every unit that asks the model reads it from here.
+  modelFile = "/run/losos/ai-model.env";
+  pick = pkgs.writeShellScript "losos-ai-model" ''
+    set -eu
+    meminfo=''${1:-/proc/meminfo}
+    out=''${2:-${modelFile}}
+    want=${lib.escapeShellArg model}
+    if [ "$want" = auto ]; then
+      kib=$(${pkgs.gawk}/bin/awk '/^MemTotal:/ { print $2 }' "$meminfo")
+      if [ "$kib" -ge ${toString sizes.largeFromKiB} ]; then
+        want=${sizes.large}
+      else
+        want=${sizes.small}
+      fi
+    fi
+    mkdir -p "$(dirname "$out")"
+    {
+      echo "LOSOS_AI_MODEL=$want"
+      for feature in BUILDER ASSISTANT TAG REVIEWER; do
+        echo "LOSOS_''${feature}_MODEL=$want"
+      done
+    } > "$out.tmp"
+    mv "$out.tmp" "$out"
+  '';
   context = config.lososInternal.ai.contextTokens;
   tag = config.losos.tag;
   masterOff = !ai.disable;
@@ -54,7 +91,6 @@ in
       enable = true;
       host = "127.0.0.1";
       inherit port;
-      loadModels = [ model ];
       environmentVariables = {
         # One answer at a time, one model in memory: a mini PC shares its
         # memory with LosOS Cloud, the apps and the mesh.
@@ -72,16 +108,71 @@ in
       };
     };
 
-    systemd.services.lososd.environment =
-      lib.optionalAttrs builderOn {
-        LOSOS_BUILDER_URL = url;
-        LOSOS_BUILDER_MODEL = model;
-        LOSOS_BUILDER_CONTEXT = toString context;
-      }
-      // lib.optionalAttrs needsAssistant {
-        LOSOS_ASSISTANT_URL = url;
-        LOSOS_ASSISTANT_MODEL = model;
-        LOSOS_ASSISTANT_CONTEXT = toString context;
+    # Which model this box runs, written before anything asks it.
+    systemd.services.losos-ai-model = {
+      description = "Pick the box's language model";
+      wantedBy = [ "multi-user.target" ];
+      before = [
+        "ollama.service"
+        "lososd.service"
+        "losos-repos.service"
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = pick;
       };
+    };
+
+    # Pulls the picked model once, the first time the box is online, in
+    # place of nixpkgs' loader, which needs the name at build time.
+    systemd.services.losos-ai-model-pull = {
+      description = "Pull the box's language model";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [
+        "ollama.service"
+        "losos-ai-model.service"
+        "network-online.target"
+      ];
+      requires = [
+        "ollama.service"
+        "losos-ai-model.service"
+      ];
+      environment.OLLAMA_HOST = "127.0.0.1:${toString port}";
+      serviceConfig = {
+        Type = "oneshot";
+        EnvironmentFile = modelFile;
+        ExecStart = "${config.services.ollama.package}/bin/ollama pull \${LOSOS_AI_MODEL}";
+        Restart = "on-failure";
+        RestartSec = 60;
+      };
+    };
+
+    systemd.services.lososd = {
+      after = [ "losos-ai-model.service" ];
+      requires = [ "losos-ai-model.service" ];
+      serviceConfig.EnvironmentFile = modelFile;
+      environment =
+        lib.optionalAttrs builderOn {
+          LOSOS_BUILDER_URL = url;
+          LOSOS_BUILDER_CONTEXT = toString context;
+        }
+        // lib.optionalAttrs needsAssistant {
+          LOSOS_ASSISTANT_URL = url;
+          LOSOS_ASSISTANT_CONTEXT = toString context;
+        };
+    };
+
+    systemd.services.losos-repos = lib.mkIf config.losos.git.enable {
+      after = [ "losos-ai-model.service" ];
+      requires = [ "losos-ai-model.service" ];
+      serviceConfig.EnvironmentFile = modelFile;
+    };
+
+    # The picker, for nix/tests/assistant-models.nix to try on any memory.
+    environment.systemPackages = [
+      (pkgs.runCommand "losos-ai-model" { } "mkdir -p $out/bin; ln -s ${pick} $out/bin/losos-ai-model")
+    ];
   };
 }

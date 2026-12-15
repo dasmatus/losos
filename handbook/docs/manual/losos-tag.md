@@ -82,8 +82,8 @@ service.
 ## Bigger models, over the mesh
 
 Assistants use the box's one model, the same as every other AI
-feature: Qwen 3.5 0.8B by default (`ai.model`, a small model with vision,
-tools and thinking, Apache License 2.0). An assistant that names a model
+feature (`ai.model`, Qwen 3.5 0.8B or 2B by the box's memory; see
+[AI](./ai.md)). An assistant that names a model
 of its own keeps it, and a box with more memory can set `ai.model` to a
 larger one. A box too
 small to hold even that asks over the network instead: in a mesh, the

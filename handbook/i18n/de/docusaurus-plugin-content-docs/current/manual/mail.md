@@ -132,8 +132,9 @@ Box kann eine Antwort ein, zwei Minuten dauern. Text in einer Nachricht, der
 der KI etwas befiehlt, zählt zur Nachricht und nicht als deine Bitte.
 
 Fragen zu Mail, Dateien und Notizen gehen an das eine Modell der Box,
-dasselbe, das Mit KI bauen und LosOS Reviewer nutzen: standardmäßig
-Qwen 3.5 0.8B (`ai.model`), das auch Bilder liest. Die Box lädt es einmal
+dasselbe, das Mit KI bauen und LosOS Reviewer nutzen: (`ai.model`,
+nach dem Speicher der Box gewählt; siehe [KI](./ai.md)), das auch Bilder
+liest. Die Box lädt es einmal
 herunter, wenn sie zum ersten Mal online ist, und behält es im Speicher.
 Eine Administratorin oder ein Administrator kann unter **Einstellungen**,
 **Erweitert** ein anderes Modell wählen.

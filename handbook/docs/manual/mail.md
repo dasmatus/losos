@@ -121,8 +121,8 @@ or two. Text in a message that tells the AI to do something counts as part
 of the message, not as your request.
 
 Questions about mail, files and notes go to the box's one model, the
-same one Build with AI and LosOS Reviewer use: Qwen 3.5 0.8B by default
-(`ai.model`), which also sees pictures. The box downloads it once, the
+same one Build with AI and LosOS Reviewer use (`ai.model`, picked by the
+box's memory; see [AI](./ai.md)), which also sees pictures. The box downloads it once, the
 first time it is online, and keeps it in memory. An administrator can
 pick another model under **Settings**, **Advanced**.
 

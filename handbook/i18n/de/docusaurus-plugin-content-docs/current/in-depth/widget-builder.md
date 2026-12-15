@@ -55,8 +55,9 @@ Bau weiter, und die Schritte sagen, dass die App nicht ausprobiert wurde.
 
 ## Es läuft auf der Box {#it-runs-on-the-box}
 
-Das Modell ist das eine Modell der Box, standardmäßig Qwen 3.5 0.8B
-(`ai.model`) vom Qwen-Team bei Alibaba Cloud, bereitgestellt von
+Das Modell ist das eine Modell der Box (`ai.model`): Qwen 3.5 0.8B unter
+8 GiB Speicher und Qwen 3.5 2B ab 8 GiB, sofern der Besitzer kein anderes
+nennt, vom Qwen-Team bei Alibaba Cloud, bereitgestellt von
 [Ollama](https://ollama.com) auf der Box selbst. Es schreibt sofort, ohne
 vorher nachzudenken: Den zweiten Blick übernehmen die Prüfungen der Box.
 Was du eintippst, und das Widget oder die
@@ -117,7 +118,7 @@ nicht, und der Tab sagt, dass das Bauen mit KI aus ist.
 
 ## Bedingungen von Qwen {#qwens-terms}
 
-Qwen 3.5 0.8B steht unter der
+Qwen 3.5 0.8B und 2B stehen unter der
 [Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 Der Tab nennt das Modell unter der Schaltfläche Bauen und verlinkt seine
 Lizenz und seine Seite. Ein Coder, den du stattdessen setzt, etwa

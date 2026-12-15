@@ -75,8 +75,8 @@ jedes Stück passieren zwei Dinge:
   was es sagt, wird verworfen.
 
 Wie viel das Modell beiträgt, hängt von seiner Größe ab. Standard ist
-das eine Modell der Box, Qwen 3.5 0.8B (`losos.ai.model`), etwa 1,3 GB,
-das auf eine Box mit 4 GiB Arbeitsspeicher passt. Ein größeres Modell wie
+das eine Modell der Box, (`losos.ai.model`): Qwen 3.5 0.8B auf einer Box unter
+8 GiB Arbeitsspeicher, Qwen 3.5 2B ab 8 GiB. Ein größeres Modell wie
 Qwen 3.5 4B findet mehr eigene Fehler und braucht etwa 8 GiB. Um es zu
 nutzen, setze `losos.ai.model` im Bereich Erweitert auf `qwen3.5:4b`.
 Jede andere KI-Funktion nutzt es dann auch.

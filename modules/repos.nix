@@ -375,9 +375,13 @@ in
           (!config.losos.ai.disable && (config.losos.ai.review.enable || config.losos.ai.issues.enable))
           {
             LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";
-            LOSOS_REVIEWER_MODEL = config.lososInternal.ai.model;
             LOSOS_REVIEWER_CONTEXT = toString config.lososInternal.ai.contextTokens;
           }
+      # A named model; on "auto" the box's pick in /run/losos/ai-model.env
+      # (modules/builder.nix), which wins over this either way.
+      // lib.optionalAttrs (config.lososInternal.ai.model != "auto") {
+        LOSOS_REVIEWER_MODEL = config.lososInternal.ai.model;
+      }
       // {
         LOSOS_AI_DISABLE = if config.losos.ai.disable then "1" else "0";
         LOSOS_AI_REVIEW = if (!config.losos.ai.disable && config.losos.ai.review.enable) then "1" else "0";

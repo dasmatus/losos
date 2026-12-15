@@ -59,15 +59,23 @@ losos options set builder.enable true   # experimentálne
 
 ## Jeden model pre každú funkciu \{#one-model-for-every-feature}
 
-Každá AI funkcia na zariadení sa pýta toho istého modelu: predvolene
-Qwen 3.5 0.8B (`qwen3.5:0.8b`, Apache License 2.0), nastavený v
-`losos.ai.model`. Zmestí sa na zariadenie so 4 GiB pamäte popri LosOS
-Cloud a LosOS Repos, číta obrázky a volá nástroje. Zariadenie si ho
-stiahne raz, asi 1,3 GB, a po načítaní zostane v pamäti, takže žiadna
-funkcia nečaká, kým sa načíta model inej. Zariadenie s 8 GiB a viac môže
-použiť `qwen3.5:2b` alebo `qwen3.5:4b`. Spoločné je aj kontextové okno,
+Každá AI funkcia na zariadení sa pýta toho istého modelu, nastaveného v
+`losos.ai.model`. Predvolene (`auto`) si ho zariadenie vyberie podľa svojej
+pamäte pri každom štarte:
+
+| Pamäť | Model | V pamäti |
+| --- | --- | --- |
+| Menej ako 8 GiB | Qwen 3.5 0.8B (`qwen3.5:0.8b`) | asi 0,9 GB |
+| 8 GiB a viac | Qwen 3.5 2B v 4 bitoch (`qwen3.5:2b-q4_K_M`) | asi 2,1 GB |
+
+Oba majú licenciu Apache License 2.0, čítajú obrázky a volajú nástroje.
+Malý sa zmestí na zariadenie so 4 GiB popri LosOS Cloud a LosOS Repos,
+ale viac sa mýli; model 2B odpovedá správne oveľa častejšie. Zariadenie si
+svoj model stiahne raz a po načítaní zostane v pamäti, takže žiadna
+funkcia nečaká, kým sa načíta model inej. Keď model pomenujete, zostane
+pevný na akomkoľvek zariadení. Spoločné je aj kontextové okno,
 `losos.ai.contextTokens`.
 
 ```sh
-losos options set ai.model qwen3.5:2b
+losos options set ai.model qwen3.5:4b
 ```

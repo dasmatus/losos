@@ -126,8 +126,9 @@ Odpovedá na jednu otázku naraz, na malom zariadení môže odpoveď trvať min
 správy, nie ako vaša požiadavka.
 
 Otázky na poštu, súbory a poznámky idú jednému modelu zariadenia, tomu
-istému, ktorý používa Vytvoriť s AI a LosOS Reviewer: predvolene Qwen 3.5
-0.8B (`ai.model`), ktorý vie aj čítať obrázky. Zariadenie si ho stiahne
+istému, ktorý používa Vytvoriť s AI a LosOS Reviewer: (`ai.model`,
+vybraný podľa pamäte zariadenia; pozri [AI](./ai.md)), ktorý vie aj
+čítať obrázky. Zariadenie si ho stiahne
 raz, keď je prvýkrát online, a drží ho v pamäti. Správca môže zvoliť iný
 model v **Nastavenia**, **Rozšírené**.
 

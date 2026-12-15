@@ -83,8 +83,8 @@ neodchádza k hostovanej službe.
 ## Väčšie modely, cez mesh
 
 Asistenti používajú jeden model zariadenia, ten istý ako každá iná
-funkcia AI: predvolene Qwen 3.5 0.8B (`ai.model`, malý model s videním,
-nástrojmi a premýšľaním, licencia Apache 2.0). Asistent, ktorý má vlastný
+funkcia AI: (`ai.model`, Qwen 3.5 0.8B alebo 2B podľa pamäte
+zariadenia; pozri [AI](./ai.md)). Asistent, ktorý má vlastný
 model, si ho nechá, a box s väčšou pamäťou môže nastaviť `ai.model` na
 väčší. Box, ktorý
 neudrží ani tento, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
