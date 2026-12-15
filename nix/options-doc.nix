@@ -138,6 +138,8 @@ let
     "edgeGateway.tokenFile"
     "edgeGateway.tunnelPinFile"
     "cache"
+    # Whose signed word this box takes from the mesh's mirror.
+    "autoprovision.trustedKeys"
   ];
 
   isDangerous = name: lib.any (p: name == p || lib.hasPrefix "${p}." name) dangerous;
@@ -151,6 +153,8 @@ let
     "inference.lend.enable" = "edgeGateway.tunnel.enable";
     # The Order button buys from the official edge's catalogue.
     "lab.ordering.enable" = "edgeGateway.tunnel.enable";
+    # Super duper secure messaging mode rides on LosOS Chat.
+    "superDuperSecureMessaging.enable" = "chat.enable";
   };
 
   # The two integer bounds a NixOS int type carries only in its description.

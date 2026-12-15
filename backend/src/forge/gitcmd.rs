@@ -169,11 +169,11 @@ impl Git {
         self.configure(path)
     }
 
-    /// What every repository here is set up with: partial clones may ask
-    /// for what they are missing, and pushes may rewrite a branch (the
-    /// owner's call; protected branches are checked before git runs).
+    /// Every repository's setup: partial clones, branch rewrites (protected ones are checked
+    /// first), and no pushed tree with a name a checkout would leave the folder by (`..`, `/`).
     pub fn configure(&self, path: &Path) -> anyhow::Result<()> {
         for (k, v) in [
+            ("receive.fsckObjects", "true"),
             ("uploadpack.allowFilter", "true"),
             ("uploadpack.allowAnySHA1InWant", "true"),
             ("receive.denyNonFastForwards", "false"),

@@ -25,6 +25,7 @@ import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
 import { useModeration, type HoldKind, type ModerationData } from "./use-moderation";
 import { Alert as AlertIcon, Flag, ListTodo } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* Moderation: what people on this box reported, who is muted or suspended,
  * and the log of what moderators did (backend/src/moderation.rs).
@@ -436,9 +437,11 @@ function HoldDialog({
               </div>
             </Row>
             <StackRow last className="gap-1.5">
-              <label htmlFor={reasonId} className="text-sm text-ink">
-                {t("moderation.reason")}
-              </label>
+              <Hint text={t("moderation.reasonDetail")} focusable={false}>
+                <label htmlFor={reasonId} className="w-fit text-sm text-ink">
+                  {t("moderation.reason")}
+                </label>
+              </Hint>
               <Input
                 id={reasonId}
                 data-testid="moderation-reason"
@@ -447,7 +450,6 @@ function HoldDialog({
                 placeholder={t("moderation.reasonPlaceholder")}
                 onChange={(event) => setReason(event.target.value)}
               />
-              <p className="text-[12.5px] leading-snug text-muted">{t("moderation.reasonDetail")}</p>
             </StackRow>
           </Group>
         </DialogBody>

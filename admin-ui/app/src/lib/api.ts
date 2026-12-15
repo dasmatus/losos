@@ -3322,7 +3322,15 @@ export function createStatusPoller(handlers: StatusPollerHandlers): StatusPoller
  * a value exempted because today's validator happens to run first is how that
  * property gets quietly lost. */
 export function nixString(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$\{/g, "\\${")}"`;
+  const escaped = value
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\$\{/g, "\\${")
+    .replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r")
+    .replace(/\t/g, "\\t");
+  /* One line per value: lososd refuses an assignment that spans lines. */
+  return `"${escaped}"`;
 }
 
 function nixBool(value: boolean): string {

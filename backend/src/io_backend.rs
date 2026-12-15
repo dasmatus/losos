@@ -3112,6 +3112,30 @@ impl Losos for IoLosos {
         anyhow::bail!("git show {spec}: {why}");
     }
 
+    fn config_changed_paths(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let out = git(
+            &self.paths,
+            false,
+            &[
+                "diff",
+                "--raw",
+                "--no-renames",
+                "--no-abbrev",
+                "-z",
+                from,
+                to,
+            ],
+        )?;
+        if !out.status.success() {
+            anyhow::bail!("git diff {from} {to}: {}", first_line(&out.stderr));
+        }
+        crate::config_repo::Changes::from_raw_z(&String::from_utf8_lossy(&out.stdout))
+    }
+
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
         let count = format!("-n{n}");
         let out = git(
@@ -3362,17 +3386,15 @@ impl Losos for IoLosos {
         )?))
     }
 
-    fn mesh_head_time(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
-        // A shallow fetch keeps the commit itself, so its time is here.
-        let out = git(
-            &self.paths,
-            false,
-            &["log", "-1", "--no-walk", "--format=%ct", sha],
-        )?;
-        if !out.status.success() {
+    fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
+        let Some(path) = std::env::var_os("LOSOS_MESH_KEY_FILE") else {
             return Ok(None);
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => crate::mesh_sign::MeshKey::from_hex(&text).map(Some),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(anyhow::Error::new(e).context("reading the mesh signing key")),
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().parse().ok())
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {
@@ -3401,14 +3423,12 @@ impl Losos for IoLosos {
         url: &str,
         branch: &str,
         base: Option<&str>,
-        text: &str,
-        subject: &str,
-        body: &str,
+        commit: &crate::autoprovision::MeshCommit,
     ) -> anyhow::Result<String> {
         // One commit the box makes in its own object store and pushes: the
         // tree is the mirror head's (or nothing, seeding), with only
-        // modules/overrides.nix replaced — a registration record untouched,
-        // the branch fast-forward only.
+        // modules/overrides.nix and its signature replaced — a registration
+        // record untouched, the branch fast-forward only.
         let empty = EMPTY_TREE;
         let base_tree = match base {
             Some(b) => format!("{b}^{{tree}}"),
@@ -3419,30 +3439,37 @@ impl Losos for IoLosos {
         let index = self.paths.state_dir.join("mesh.push.index");
         let _ = std::fs::remove_file(&index);
         let staging = self.paths.state_dir.join("mesh-push-overrides.nix");
-        atomic_write_secret(&staging, text.as_bytes())?;
+        let files = [
+            (crate::autoprovision::OVERRIDES_PATH, commit.text.as_str()),
+            (crate::mesh_sign::Seal::path(), commit.seal.as_str()),
+        ];
         let tree = (|| -> anyhow::Result<String> {
             git_scratch(&self.paths, &index, &["read-tree", &base_tree])?;
-            let blob = git_ok(
-                &self.paths,
-                false,
-                &["hash-object", "-w", "--", &staging.to_string_lossy()],
-            )?;
-            git_scratch(
-                &self.paths,
-                &index,
-                &[
-                    "update-index",
-                    "--add",
-                    "--cacheinfo",
-                    &format!("100644,{blob},{}", crate::autoprovision::OVERRIDES_PATH),
-                ],
-            )?;
+            for (path, text) in files {
+                atomic_write_secret(&staging, text.as_bytes())?;
+                let blob = git_ok(
+                    &self.paths,
+                    false,
+                    &["hash-object", "-w", "--", &staging.to_string_lossy()],
+                )?;
+                git_scratch(
+                    &self.paths,
+                    &index,
+                    &[
+                        "update-index",
+                        "--add",
+                        "--cacheinfo",
+                        &format!("100644,{blob},{path}"),
+                    ],
+                )?;
+            }
             git_scratch(&self.paths, &index, &["write-tree"])
         })();
         let _ = std::fs::remove_file(&index);
         let _ = std::fs::remove_file(&staging);
         let tree = tree?;
-        let commit = match base {
+        let (subject, body) = (commit.subject.as_str(), commit.body.as_str());
+        let sha = match base {
             Some(b) => git_ok(
                 &self.paths,
                 false,
@@ -3454,10 +3481,10 @@ impl Losos for IoLosos {
                 &["commit-tree", &tree, "-m", subject, "-m", body],
             )?,
         };
-        let refspec = format!("{commit}:refs/heads/{branch}");
+        let refspec = format!("{sha}:refs/heads/{branch}");
         git_ok(&self.paths, false, &["push", "-q", url, &refspec])?;
-        tracing::info!(sha = %commit, branch, "pushed to the mesh mirror");
-        Ok(commit)
+        tracing::info!(sha = %sha, branch, "pushed to the mesh mirror");
+        Ok(sha)
     }
 
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {

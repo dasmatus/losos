@@ -4,12 +4,12 @@ use std::io::{BufRead, BufReader, BufWriter, Write};
 
 use speedrun_core::hash::ObjectId;
 use speedrun_core::store::Store;
-use speedrun_core::sync::is_ancestor;
 use tracing::info;
 
 use crate::error::{Area, Result};
 use crate::mirror::Mirror;
-use crate::repo::{valid_workspace_name, write_ref, FsStore};
+use crate::prelude::*;
+use crate::repo::FsStore;
 
 use super::heads::Heads;
 use super::pack::Pack;
@@ -29,7 +29,7 @@ impl Update {
             return Err(Area::Http.fail(format!("not an update: {line}")));
         };
         if ws != "main" {
-            valid_workspace_name(ws)?;
+            ws.valid_workspace_name()?;
         }
         let old = if old == "-" {
             None
@@ -52,7 +52,7 @@ impl Update {
             return Ok(Some("the pushed snapshot did not arrive"));
         }
         match now.filter(|o| *o != self.new) {
-            Some(o) if !matches!(is_ancestor(store, o, self.new), Ok(true)) => {
+            Some(o) if !matches!(store.is_ancestor(o, self.new), Ok(true)) => {
                 Ok(Some("not a fast-forward: pull first"))
             }
             _ => Ok(None),
@@ -87,7 +87,7 @@ impl Server<'_> {
             let ws = &update.workspace;
             match update.refusal(&mut store, current.0.get(ws).copied())? {
                 None => {
-                    write_ref(&dir.join(ws), update.new)?;
+                    dir.join(ws).write_ref(update.new)?;
                     writeln!(out, "ok {ws}")?;
                 }
                 Some(reason) => writeln!(out, "ng {ws} {reason}")?,
