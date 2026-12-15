@@ -18,7 +18,7 @@ import { Bookmark, CircleUser, Folder, Inbox, ListTodo, Plus, Search } from "@ke
 interface Item {
   id: string;
   label: string;
-  hint?: string;
+  tag?: string;
   icon?: IconComponent;
   issue?: Issue;
   run: () => void;
@@ -66,15 +66,15 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
   const words = q.trim().toLowerCase();
   const matches = (s: string) => words === "" || s.toLowerCase().includes(words);
   const items: Item[] = [
-    ...found.map((i) => ({ id: `i${i.key}`, label: i.title, hint: i.key, issue: i, run: () => onOpenIssue(i.key) })),
+    ...found.map((i) => ({ id: `i${i.key}`, label: i.title, tag: i.key, issue: i, run: () => onOpenIssue(i.key) })),
     ...[
-      { id: "new", label: t("tracker.new"), hint: "C", icon: Plus, run: onCreate },
+      { id: "new", label: t("tracker.new"), tag: "C", icon: Plus, run: onCreate },
       { id: "inbox", label: t("tracker.nav.inbox"), icon: Inbox, run: go("/issues/inbox") },
       { id: "mine", label: t("tracker.nav.mine"), icon: CircleUser, run: go("/issues") },
       { id: "all", label: t("tracker.nav.all"), icon: ListTodo, run: go("/issues/all") },
-      ...(home?.projects ?? []).map((p) => ({ id: `p${p.key}`, label: p.name, hint: p.key, icon: Folder, run: go(`/issues/p/${p.key}`) })),
+      ...(home?.projects ?? []).map((p) => ({ id: `p${p.key}`, label: p.name, tag: p.key, icon: Folder, run: go(`/issues/p/${p.key}`) })),
       ...(home?.views ?? []).map((v) => ({ id: `v${v.id}`, label: v.name, icon: Bookmark, run: go(`/issues/views/${v.id}`) })),
-    ].filter((it) => matches(it.label) || matches(it.hint ?? "")),
+    ].filter((it) => matches(it.label) || matches(it.tag ?? "")),
   ];
   const current = Math.min(active, Math.max(0, items.length - 1));
 
@@ -130,7 +130,7 @@ export function Palette({ open, onClose, onOpenIssue, onCreate }: { open: boolea
                 <KeylineIcon icon={it.icon} size={16} strokeWidth={1.5} color="currentColor" className="text-muted" aria-hidden="true" />
               ) : null}
               <span className="min-w-0 flex-1 truncate">{it.label}</span>
-              {it.hint !== undefined && <span className="font-mono text-[12px] text-muted">{it.hint}</span>}
+              {it.tag !== undefined && <span className="font-mono text-[12px] text-muted">{it.tag}</span>}
             </li>
           ))}
           {items.length === 0 && <li className="px-2.5 py-6 text-center text-[13px] text-muted">{t("tracker.palette.nothing")}</li>}

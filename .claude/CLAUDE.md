@@ -518,9 +518,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   the squashfs's SHA-256 on the signed cmdline and a stage-1 unit that
   checks it. `losos-sign-iso` (`nix/sign-iso.ts`) signs the finished
   ISO in place via the El Torito EFI image; CI and the release job run it
-  with the secret, `nix/tests/secure-boot.nix` under OVMF with a throwaway key.
-  The certificate is `nix/keys/secure-boot-db.pem` (comment-only until the
-  ceremony).
+  with the secret from the `secure-boot` environment (main and `v*` tags only),
+  `nix/tests/secure-boot.nix` under OVMF with a throwaway key. The
+  certificate is `nix/keys/secure-boot-db.pem`.
 - `branding.nix` (both systems) and `live-branding.nix` (iso only): LosOS
   and the release tag from `nix/version.nix` on the boot menus, the boot
   pictures (`brand-art.nix`, drawn from the salmon), os-release, the console

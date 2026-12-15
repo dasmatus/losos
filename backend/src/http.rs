@@ -38,6 +38,7 @@ use std::path::Path;
 use std::time::Instant;
 
 mod chat_sso;
+mod super_duper_secure;
 
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
@@ -89,6 +90,11 @@ struct Api {
     share: crate::cloud_share::Share,
     /// LosOS Chat's homeserver, as far as lososd runs it (`crate::chat`).
     chat: crate::chat::Chat,
+    /// Super duper secure messaging mode: per-person SimpleX profiles
+    /// (`crate::super_duper_secure`); `None` when the mode is off.
+    super_duper_secure: Option<
+        std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
+    >,
     /// The chat rooms lososd made for LosOS Repos repositories
     /// (`crate::repos_rooms`).
     repos_rooms: crate::repos_rooms::Rooms,
@@ -1346,6 +1352,11 @@ async fn post_person_remove(
                 }
                 if let Err(e) = api.profiles.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's profile stayed");
+                }
+                if let Some(secure) = &api.super_duper_secure {
+                    if let Err(e) = secure.forget(&name) {
+                        tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
+                    }
                 }
                 // Every chat device they had, signed out (`crate::chat`).
                 match api.chat.close(&name) {
@@ -4050,9 +4061,35 @@ fn tag_remember(api: &Api, room: &str, sender: &str, text: &str, direct: Option<
     });
     let state = api.tag.state();
     let named: Vec<String> = direct.into_iter().collect();
-    for assistant in state.reached(text, &named) {
-        tag_ask_from(api, room, person, assistant, text);
+    let reached = state.reached(text, &named);
+    if reached.is_empty() {
+        return;
     }
+    // Only a person of this box asks from the box's data: a sender from
+    // another server, or a name LosOS Login does not know, is heard and
+    // never answered.
+    let Some(asker) = tag_local_person(api, sender, person) else {
+        tracing::info!(sender = %sender, "a mention from outside the box's people went unanswered");
+        return;
+    };
+    let reader = tag_reader_of(api, &asker);
+    for assistant in reached {
+        tag_ask_from(api, room, &reader, assistant, text);
+    }
+}
+
+/// The person of this box behind a Matrix sender, when it is one: on this
+/// box's own server, and a name LosOS Login knows.
+fn tag_local_person(api: &Api, sender: &str, name: &str) -> Option<crate::people::Person> {
+    let server = api.chat.server_name()?;
+    let on_this_server = sender
+        .strip_prefix('@')
+        .and_then(|s| s.split_once(':'))
+        .is_some_and(|(_, theirs)| theirs == server);
+    if !on_this_server {
+        return None;
+    }
+    api.people.get(name).ok().flatten()
 }
 
 /// One ask into the queue, from the room's mention: the material gathered
@@ -4061,7 +4098,7 @@ fn tag_remember(api: &Api, room: &str, sender: &str, text: &str, direct: Option<
 fn tag_ask_from(
     api: &Api,
     room: &str,
-    person: &str,
+    reader: &crate::tag::Reader,
     assistant: &crate::tag::Assistant,
     text: &str,
 ) {
@@ -4070,14 +4107,15 @@ fn tag_ask_from(
         .filter(|line| !line.trim_start().starts_with('@'))
         .collect::<Vec<_>>()
         .join("\n");
-    let material = tag_material(api, person, assistant.clearance, &question).ok();
+    let material = tag_material(api, reader, assistant.clearance, &question).ok();
     let mut job = crate::tag::queue::Job::queued(
-        person,
+        &reader.name,
         &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
         crate::tag::queue::Origin::Mention,
         &question,
     );
     job.room = Some(room.to_string());
+    job.rooms = reader.rooms.iter().cloned().collect();
     job.material = material;
     if let Err(e) = api.tag.enqueue(job) {
         tracing::warn!(error = %e, "the tag took no ask");
@@ -4090,7 +4128,7 @@ fn tag_ask_from(
 /// has the person's sessions (`get_search`).
 fn tag_material(
     api: &Api,
-    person: &str,
+    reader: &crate::tag::Reader,
     clearance: crate::tag::Visibility,
     question: &str,
 ) -> Result<serde_json::Value, String> {
@@ -4103,7 +4141,7 @@ fn tag_material(
     let chat = api.tag.events().find(&terms, 8);
     Ok(serde_json::to_value(
         api.tag
-            .search(person, clearance, cloud, git, Vec::new(), chat),
+            .search(reader, clearance, cloud, git, Vec::new(), chat),
     )
     .unwrap_or_else(|_| serde_json::json!([])))
 }
@@ -5516,12 +5554,39 @@ fn text_answer<T: serde::de::DeserializeOwned + serde::Serialize>(
 // The rules live in `crate::tag`; these only check who called and shape
 // the wire.
 
-/// Who a tag call is: the person's own name, or "admin" with the admin
-/// bit set, the spare key included.
+/// Who a tag call is: the person's own name and admin bit (the companion
+/// in their AI tools is them), "admin" for the spare key, and anyone else
+/// by their own name with no admin rights.
 fn tag_who(who: &Principal) -> (String, bool) {
     match who {
-        Principal::Person(p) => (p.name.clone(), p.is_admin()),
-        _ => ("admin".into(), true),
+        Principal::Person(p) | Principal::Companion(p) => (p.name.clone(), p.is_admin()),
+        Principal::Spare => ("admin".into(), true),
+        other => (other.audit_name().to_string(), false),
+    }
+}
+
+/// What a tag call may read ([`crate::tag::Reader`]): the spare key the
+/// owner's, a person their own, anyone else nothing.
+fn tag_reader(api: &Api, who: &Principal) -> crate::tag::Reader {
+    match who {
+        Principal::Spare => crate::tag::Reader::spare(),
+        Principal::Person(p) | Principal::Companion(p) => tag_reader_of(api, p),
+        other => crate::tag::Reader {
+            name: other.audit_name().to_string(),
+            ..crate::tag::Reader::default()
+        },
+    }
+}
+
+/// What a person may read: their own repositories (any, as an
+/// administrator), the owner's files only as the owner, and the rooms the
+/// homeserver says they joined (none when it does not answer).
+fn tag_reader_of(api: &Api, person: &crate::people::Person) -> crate::tag::Reader {
+    crate::tag::Reader {
+        name: person.name.clone(),
+        admin: person.is_admin(),
+        owner: person.groups.iter().any(|g| g == crate::people::OWNER),
+        rooms: api.chat.joined_rooms(&person.name).unwrap_or_default(),
     }
 }
 
@@ -5688,6 +5753,7 @@ async fn post_tag_clearance(
 async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/search", false, |who| {
         let (person, _) = tag_who(who);
+        let reader = tag_reader(&api, who);
         let q = query_of(&req, "q").unwrap_or_default();
         if let Err(e) = crate::textsearch::validate_query(&q) {
             return err(StatusCode::BAD_REQUEST, &e);
@@ -5726,7 +5792,7 @@ async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             }
         }
         let chat = api.tag.events().find(&terms, 8);
-        let hits = api.tag.search(&person, clearance, cloud, git, mail, chat);
+        let hits = api.tag.search(&reader, clearance, cloud, git, mail, chat);
         let _ = q;
         HttpResponse::Ok().json(serde_json::json!({ "hits": hits }))
     })
@@ -5750,6 +5816,7 @@ async fn post_tag_ask(
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/ask", true, |who| {
         let (person, _admin) = tag_who(who);
+        let reader = tag_reader(&api, who);
         let body = body.into_inner();
         let question = body
             .get("question")
@@ -5793,7 +5860,7 @@ async fn post_tag_ask(
         let material = if voice && !grounded {
             None
         } else {
-            tag_material(&api, &person, clearance, &question)
+            tag_material(&api, &reader, clearance, &question)
                 .map(|hits| serde_json::json!({ "hits": hits, "skills": skills }))
                 .map_err(|e| err(StatusCode::BAD_REQUEST, &e))
                 .ok()
@@ -5814,6 +5881,16 @@ async fn post_tag_ask(
             .and_then(serde_json::Value::as_str)
             .filter(|_| !voice)
             .map(str::to_string);
+        // The answer posts into the room and reads its recent messages:
+        // only a room the asker is in.
+        if job
+            .room
+            .as_deref()
+            .is_some_and(|room| !reader.reads_room(room))
+        {
+            return err(StatusCode::FORBIDDEN, "you are not in that room");
+        }
+        job.rooms = reader.rooms.iter().cloned().collect();
         // The web step is the ask's own opt-in: the composer's pill and
         // the MCP's schema send it, and the query still carries the
         // subject alone.
@@ -5878,10 +5955,12 @@ async fn delete_tag_ask(
 /// questions a person asked and no assistant answered.
 async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/suggest", false, |who| {
-        let _ = tag_who(who);
         let Some(room) = query_of(&req, "room") else {
             return err(StatusCode::BAD_REQUEST, "which room?");
         };
+        if !tag_reader(&api, who).reads_room(&room) {
+            return err(StatusCode::FORBIDDEN, "you are not in that room");
+        }
         let tail = api.tag.events().room(&room, 20);
         let questions = tail
             .iter()
@@ -8436,6 +8515,8 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             login,
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
+            super_duper_secure: crate::super_duper_secure::Bridge::from_env()
+                .map(std::sync::Arc::new),
             repos_rooms: crate::repos_rooms::Rooms::from_env(),
             office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
@@ -8777,6 +8858,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // (crate::cloud_share, modules/identity.nix).
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
+                .configure(super_duper_secure::SecureChat::routes)
                 .route("/api/chat/session", web::post().to(post_chat_session))
                 .route(
                     "/api/chat/sso",

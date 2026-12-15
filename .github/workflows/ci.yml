@@ -1303,6 +1303,14 @@ jobs:
     if: >-
       ${{ !cancelled() && !failure() && !inputs.release_tags
         && needs.changes.outputs.iso == 'true' }}
+    # The db key lives in the `secure-boot` environment, whose deployment
+    # rules admit main and `v*` tags only. Other runs take no environment
+    # (an empty name), so a pull request neither waits on it nor sees the key.
+    environment: >-
+      ${{ (github.event_name == 'push' || github.event_name == 'schedule'
+          || github.event_name == 'workflow_dispatch')
+        && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        && 'secure-boot' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
@@ -1363,7 +1371,7 @@ jobs:
         with:
           target: .#nixosConfigurations.iso.config.system.build.isoImage
       # Sign the medium's UEFI loader (modules/secure-boot.nix). The db key
-      # is a repository secret, so this happens after the build, on a copy
+      # is a secret of the `secure-boot` environment, so this happens after the build, on a copy
       # outside the store, and only on trusted refs: main and release tags.
       # The step runs the checked-out tree's own `losos-sign-iso`, so a pull
       # request, a merge queue run or a branch dispatch never gets the key,
@@ -1858,6 +1866,11 @@ jobs:
             && needs.clippy.result == 'success'
             && needs.clippy-wasm.result == 'success')) }}
     needs: [release-plan, iso, losos-ctl, registrar-and-ui, test, clippy, clippy-wasm]
+    # Signs with the db key from the `secure-boot` environment, as the iso
+    # job does, and only on main or a `v*` tag.
+    environment: >-
+      ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        && 'secure-boot' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 2
