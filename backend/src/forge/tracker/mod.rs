@@ -25,6 +25,7 @@ pub mod api;
 pub mod boards;
 pub mod hooks;
 pub mod ics;
+pub mod pull_issue;
 pub mod query;
 pub mod refs;
 pub mod store;

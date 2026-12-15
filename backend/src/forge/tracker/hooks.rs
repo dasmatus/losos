@@ -205,10 +205,12 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                     }
                 }
             }
+            let mut linked = false;
             for Reference { target, closes } in refs {
                 let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
                     continue;
                 };
+                linked = true;
                 let closes = closes && p >= Permission::Write;
                 state.store.add_link(
                     t.id,
@@ -241,6 +243,18 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                         )?;
                     }
                 }
+            }
+            if action == "opened" && !linked {
+                let pull = &pr;
+                let (caller, actor) = (&caller, &actor);
+                super::pull_issue::PullIssue {
+                    state,
+                    repo,
+                    pull,
+                    caller,
+                    actor,
+                }
+                .open()?;
             }
         }
         "merged" => {
