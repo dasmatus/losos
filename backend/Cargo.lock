@@ -3299,6 +3299,7 @@ dependencies = [
  "rand 0.8.8",
  "regex",
  "ring",
+ "rsa",
  "rusqlite",
  "rustix",
  "rustls",

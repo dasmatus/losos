@@ -89,6 +89,12 @@ let
       ];
     }
     {
+      id = "forum";
+      units = [
+        "losos-forum.service"
+      ];
+    }
+    {
       id = "mail";
       units = [
         "losos-mail.service"
