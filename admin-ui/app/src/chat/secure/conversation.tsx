@@ -88,7 +88,6 @@ export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDupe
       setDraft("");
       if (sent !== null) {
         setMessages((current) => mergeMessages(current, [sent]));
-        lastId.current = Math.max(lastId.current ?? -1, sent.id);
       }
     } catch {
       setFailed(true);

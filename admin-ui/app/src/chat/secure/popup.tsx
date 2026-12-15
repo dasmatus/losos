@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
+import type { MatrixClient, Room } from "matrix-js-sdk";
 import { RoomEvent } from "matrix-js-sdk";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -7,38 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { combinedDetector, reasonKey, type Category } from "../sensitive/detector";
+import { reasonKey, type Category } from "../sensitive/detector";
 import { plainBody, roomName, sendContent, useEmitted } from "../model";
 import { directPartner, directRooms } from "../model";
 import { superDuperSecureApi, useSuperDuperSecure, type SuperDuperSwitched } from "./api";
 import { openSuperDuperConversation, superDuperJoinUrl } from "./route";
-import { flagRoom, readFlagged, readSwitched, setSwitched } from "./storage";
+import { flagRoom, forgetUnscoped, readFlagged, readSwitched, setSwitched } from "./storage";
+import { incomingTextEvents, modelAllowed, SharedDetector } from "./watch";
+import { copyText } from "@/lib/context-menu";
 import { ShieldLock } from "@keyline-icons/react";
-
-async function modelAllowed(): Promise<boolean> {
-  try {
-    const response = await fetch("/api/ai", { cache: "no-store", credentials: "same-origin" });
-    if (response.status === 404) return true;
-    if (!response.ok) return true;
-    const answer = (await response.json()) as { disable?: unknown; sensitive?: unknown };
-    return answer.disable !== true && answer.sensitive !== false;
-  } catch {
-    return true;
-  }
-}
-
-function incomingTextEvents(room: Room, me: string): MatrixEvent[] {
-  return room
-    .getLiveTimeline()
-    .getEvents()
-    .filter((ev) => {
-      if (ev.getType() !== "m.room.message") return false;
-      if (ev.isRedacted()) return false;
-      if (ev.getContent()["msgtype"] !== "m.text") return false;
-      if (ev.getSender() === me) return false;
-      return ev.getId() !== undefined;
-    });
-}
 
 export function SensitivePopup({ client, room, draft = "" }: { client: MatrixClient; room: Room; draft?: string }) {
   const t = useT();
@@ -46,20 +23,21 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
   const suggestionsOn = suggestions?.suggestions === true;
   const roomId = room.roomId;
   const me = client.getSafeUserId();
+  const scope = `${me}|${roomId}`;
   const [version, setVersion] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [modelAllowedChecked, setModelAllowedChecked] = React.useState(false);
   const seen = React.useRef<Set<string>>(new Set());
-  const flagged = readFlagged(roomId);
-  const switched = readSwitched(roomId);
+  const flagged = readFlagged(scope);
+  const switched = readSwitched(scope);
   void version;
   const active = suggestionsOn && flagged !== null && switched === null;
   const replaced = suggestionsOn && switched !== null;
   const tick = useEmitted(room, [RoomEvent.Timeline, RoomEvent.TimelineReset, RoomEvent.Redaction, RoomEvent.LocalEchoUpdated]);
 
-  const modelAllowedNow = React.useRef(false);
-  const detector = React.useMemo(() => combinedDetector({ modelAllowed: () => modelAllowedNow.current }), []);
+  const [copied, setCopied] = React.useState(false);
+  const detector = SharedDetector.get();
 
   React.useEffect(() => {
     seen.current = new Set();
@@ -67,9 +45,10 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
 
   React.useEffect(() => {
     let live = true;
+    forgetUnscoped();
     void modelAllowed().then((allowed) => {
       if (!live) return;
-      modelAllowedNow.current = allowed;
+      SharedDetector.allow(allowed);
       setModelAllowedChecked(true);
     });
     return () => {
@@ -80,7 +59,7 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
   const classify = React.useCallback(
     async (text: string): Promise<void> => {
       if (text.trim() === "") return;
-      if (readSwitched(roomId) !== null) return;
+      if (readSwitched(scope) !== null) return;
       let category: Category | null = null;
       try {
         category = await detector.detect(text);
@@ -88,10 +67,10 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
         return;
       }
       if (category === null) return;
-      flagRoom(roomId, category);
+      flagRoom(scope, category);
       setVersion((n) => n + 1);
     },
-    [detector, roomId],
+    [detector, scope],
   );
 
   React.useEffect(() => {
@@ -113,17 +92,9 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
     }
   }, [classify, me, modelAllowedChecked, room, suggestionsOn, switched, tick]);
 
-  const switchedOpen = (ref: SuperDuperSwitched): void => {
-    if (ref.kind === "invitation") {
-      window.location.hash = `#/super-duper-secure/join?link=${encodeURIComponent(ref.link)}`;
-    } else {
-      openSuperDuperConversation(ref);
-    }
-  };
-
   const switchRoom = async (): Promise<void> => {
     if (busy) return;
-    const category = readFlagged(roomId);
+    const category = readFlagged(scope);
     if (category === null) return;
     setBusy(true);
     setFailed(false);
@@ -148,9 +119,9 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
         join: superDuperJoinUrl(link),
       });
       await sendContent(client, roomId, { msgtype: "m.text", body: message });
-      setSwitched(roomId, ref);
+      setSwitched(scope, ref);
       setVersion((n) => n + 1);
-      if (ref.kind !== "invitation") switchedOpen(ref);
+      if (ref.kind !== "invitation") openSuperDuperConversation(ref);
     } catch {
       setFailed(true);
     } finally {
@@ -163,10 +134,16 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
       <Alert className="mx-3 mt-2 mb-1.5 shrink-0 border-accent-wash bg-accent-wash/40 px-3.5 py-2" data-super-duper-secure-suggestion>
         <KeylineIcon icon={ShieldLock} className="size-4 text-accent" aria-hidden="true" />
         <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="min-w-0 flex-1">{t("superDuperSecureMessaging.switched")}</span>
-          <Button size="sm" variant="secondary" onClick={() => switchedOpen(switched)}>
-            {t("superDuperSecureMessaging.openSwitched")}
-          </Button>
+          <span className="min-w-0 flex-1">{t(switched.kind === "invitation" ? "superDuperSecureMessaging.switchedWaiting" : "superDuperSecureMessaging.switched")}</span>
+          {switched.kind === "invitation" ? (
+            <Button size="sm" variant="secondary" onClick={() => void copyText(switched.link).then(setCopied)}>
+              {copied ? t("superDuperSecureMessaging.copied") : t("superDuperSecureMessaging.copyInvitation")}
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={() => openSuperDuperConversation(switched)}>
+              {t("superDuperSecureMessaging.openSwitched")}
+            </Button>
+          )}
         </AlertDescription>
       </Alert>
     );

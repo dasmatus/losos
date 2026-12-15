@@ -1,20 +1,24 @@
 /* Which Matrix rooms looked sensitive, and which ones a person moved to the
- * mode: kept in this browser's localStorage only, never sent to the box. */
+ * mode: kept in this browser's localStorage only, never sent to the box.
+ * Each entry is scoped to the signed-in person and the room, so two people
+ * on one browser never see each other's switches. */
 
 import { CATEGORY_NAMES, type Category } from "../sensitive/detector";
 import type { SuperDuperSwitched } from "./api";
-import { openSuperDuperConversation, openSuperDuperJoin } from "./route";
 
 /** Where the page keeps what it remembers per room. */
 export enum StoredKey {
-  Flagged = "losos.sssm.flagged.",
-  Switched = "losos.sssm.switched.",
+  Flagged = "losos.sdsmm.flagged.",
+  Switched = "losos.sdsmm.switched.",
+  Unscoped = "losos.sssm.",
 }
 
 export interface SuperDuperStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  key(index: number): string | null;
+  readonly length: number;
 }
 
 function localStorageOrNull(): SuperDuperStorage | null {
@@ -26,30 +30,30 @@ function localStorageOrNull(): SuperDuperStorage | null {
   }
 }
 
-export function flaggedKey(roomId: string): string {
-  return `${StoredKey.Flagged}${roomId}`;
+export function flaggedKey(scope: string): string {
+  return `${StoredKey.Flagged}${scope}`;
 }
 
-export function switchedKey(roomId: string): string {
-  return `${StoredKey.Switched}${roomId}`;
+export function switchedKey(scope: string): string {
+  return `${StoredKey.Switched}${scope}`;
 }
 
 export function isSuperDuperCategory(value: unknown): value is Category {
   return typeof value === "string" && (CATEGORY_NAMES as readonly string[]).includes(value);
 }
 
-export function readFlagged(roomId: string, storage: SuperDuperStorage | null = localStorageOrNull()): Category | null {
+export function readFlagged(scope: string, storage: SuperDuperStorage | null = localStorageOrNull()): Category | null {
   try {
-    const raw = storage?.getItem(flaggedKey(roomId)) ?? null;
+    const raw = storage?.getItem(flaggedKey(scope)) ?? null;
     return isSuperDuperCategory(raw) ? raw : null;
   } catch {
     return null;
   }
 }
 
-export function readSwitched(roomId: string, storage: SuperDuperStorage | null = localStorageOrNull()): SuperDuperSwitched | null {
+export function readSwitched(scope: string, storage: SuperDuperStorage | null = localStorageOrNull()): SuperDuperSwitched | null {
   try {
-    const raw = storage?.getItem(switchedKey(roomId)) ?? null;
+    const raw = storage?.getItem(switchedKey(scope)) ?? null;
     if (raw === null || raw === "") return null;
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object") return null;
@@ -64,29 +68,35 @@ export function readSwitched(roomId: string, storage: SuperDuperStorage | null =
   }
 }
 
-export function flagRoom(roomId: string, category: Category, storage: SuperDuperStorage | null = localStorageOrNull()): void {
+export function flagRoom(scope: string, category: Category, storage: SuperDuperStorage | null = localStorageOrNull()): void {
   try {
     if (!isSuperDuperCategory(category)) return;
     if (storage === null) return;
-    if (storage.getItem(switchedKey(roomId)) !== null) return;
-    if (storage.getItem(flaggedKey(roomId)) !== null) return;
-    storage.setItem(flaggedKey(roomId), category);
+    if (storage.getItem(switchedKey(scope)) !== null) return;
+    if (storage.getItem(flaggedKey(scope)) !== null) return;
+    storage.setItem(flaggedKey(scope), category);
   } catch {
   }
 }
 
-export function setSwitched(roomId: string, ref: SuperDuperSwitched, storage: SuperDuperStorage | null = localStorageOrNull()): void {
+export function setSwitched(scope: string, ref: SuperDuperSwitched, storage: SuperDuperStorage | null = localStorageOrNull()): void {
   try {
-    storage?.setItem(switchedKey(roomId), JSON.stringify(ref));
-    storage?.removeItem(flaggedKey(roomId));
+    storage?.setItem(switchedKey(scope), JSON.stringify(ref));
+    storage?.removeItem(flaggedKey(scope));
   } catch {
   }
 }
 
-/** Opens the conversation or invitation a room was switched to. */
-export function openSwitched(roomId: string, storage: SuperDuperStorage | null = localStorageOrNull()): void {
-  const ref = readSwitched(roomId, storage);
-  if (ref === null) return;
-  if (ref.kind === "invitation") openSuperDuperJoin(ref.link);
-  else openSuperDuperConversation(ref);
+/** Drops entries an older page kept per room alone, readable by anyone on this browser. */
+export function forgetUnscoped(storage: SuperDuperStorage | null = localStorageOrNull()): void {
+  try {
+    if (storage === null) return;
+    const old: string[] = [];
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key?.startsWith(StoredKey.Unscoped)) old.push(key);
+    }
+    for (const key of old) storage.removeItem(key);
+  } catch {
+  }
 }

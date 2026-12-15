@@ -131,6 +131,7 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
           setDialogOpen(false);
           setReloadKey((n) => n + 1);
         }}
+        onRefresh={() => setReloadKey((n) => n + 1)}
       />
     </>
   );

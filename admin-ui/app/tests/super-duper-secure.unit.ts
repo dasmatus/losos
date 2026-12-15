@@ -17,6 +17,12 @@ class MemoryStorage implements storageModule.SuperDuperStorage {
   removeItem(key: string): void {
     this.values.delete(key);
   }
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+  get length(): number {
+    return this.values.size;
+  }
 }
 
 assert.equal(parseSuperDuperHash(''), null);
@@ -42,7 +48,7 @@ assert.deepEqual(parseSuperDuperHash(`#/super-duper-secure/join?link=${encodeURI
   link: 'simplex:/invitation#x&y=z',
 });
 
-const room = '!room:mattbox.local';
+const room = '@matus:mattbox.local|!room:mattbox.local';
 const storage = new MemoryStorage();
 assert.equal(readFlagged(room, storage), null);
 assert.equal(readSwitched(room, storage), null);
@@ -65,6 +71,14 @@ assert.deepEqual(readSwitched(room, storage), { kind: 'group', id: 43 });
 
 flagRoom(room, 'health', storage);
 assert.equal(readFlagged(room, storage), null);
+
+// Another person on the same browser sees none of it.
+assert.equal(readSwitched('@eva:mattbox.local|!room:mattbox.local', storage), null);
+const old = new MemoryStorage();
+old.setItem('losos.sssm.switched.!room:mattbox.local', '{"kind":"group","id":1}');
+old.setItem('unrelated', 'kept');
+storageModule.forgetUnscoped(old);
+assert.deepEqual([...old.values.keys()], ['unrelated']);
 
 const persisted = new MemoryStorage();
 flagRoom('!other:mattbox.local', 'credentials', persisted);

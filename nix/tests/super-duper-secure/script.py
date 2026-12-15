@@ -5,6 +5,7 @@ API = "http://127.0.0.1:8082"
 BASE = "/api/chat/super-duper-secure"
 SECRET = "the quarterly tax figures are 4711"
 GROUP_SECRET = "group only: the NDA draft is in the safe"
+PRIVATE_SECRET = "only Matus may read: the salary review is on Friday"
 
 start_all()
 relay.wait_for_unit("smp-server.service")
@@ -114,8 +115,18 @@ with subtest("a group made by Matus, joined by Eva from its link"):
     assert found[0]["from"], found
 
 with subtest("each person sees only their own conversations"):
-    code, body = call(f"{BASE}/messages?kind=group&id=999", "eva", token=spare)
-    assert code != 200 or GROUP_SECRET not in body, body
+    private = ok(f"{BASE}/group", "matus", method="POST", data={"name": "Matus only"})
+    ok(f"{BASE}/send", "matus", method="POST",
+       data={"kind": "group", "id": private["id"], "text": PRIVATE_SECRET})
+    code, body = call(f"{BASE}/messages?kind=group&id={private['id']}", "eva", token=spare)
+    assert code != 200 and PRIVATE_SECRET not in body, (code, body)
+    code, body = call(f"{BASE}/send", "eva", token=spare, method="POST",
+                      data={"kind": "group", "id": private["id"], "text": "eva was here"})
+    assert code != 200, (code, body)
+    mine = ok(f"{BASE}/messages?kind=group&id={private['id']}", "matus")["messages"]
+    texts = [m["text"] for m in mine]
+    assert PRIVATE_SECRET in texts and "eva was here" not in texts, mine
+    assert all(c["id"] != private["id"] for c in ok(f"{BASE}/chats", "eva")["chats"] if c["kind"] == "group")
 
 with subtest("simplex-chat starts again after the people have used it"):
     box.systemctl("restart losos-super-duper-secure-messaging.service")

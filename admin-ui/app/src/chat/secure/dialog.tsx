@@ -16,6 +16,7 @@ export function SuperDuperDialog({
   onTabChange,
   initialLink,
   onConnected,
+  onRefresh,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,6 +24,7 @@ export function SuperDuperDialog({
   onTabChange: (tab: DialogTab) => void;
   initialLink: string;
   onConnected: () => void;
+  onRefresh: () => void;
 }) {
   const t = useT();
   const id = React.useId();
@@ -52,7 +54,7 @@ export function SuperDuperDialog({
             <UseInvitation active={open && tab === "use"} initialLink={initialLink} onConnected={onConnected} />
           </TabsContent>
           <TabsContent value="group">
-            <NewGroup active={open && tab === "group"} onMade={onConnected} />
+            <NewGroup active={open && tab === "group"} onMade={onRefresh} />
           </TabsContent>
         </Tabs>
       </DialogBody>

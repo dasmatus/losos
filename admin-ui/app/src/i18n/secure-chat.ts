@@ -87,6 +87,12 @@ export default defineMessages({
     de: "Diese Unterhaltung geht in SDSMM weiter",
   },
   "superDuperSecureMessaging.openSwitched": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
+  "superDuperSecureMessaging.switchedWaiting": {
+    en: "The invitation is in this conversation. The chat appears under SDSMM once the other person accepts it",
+    sk: "Pozvánka je v tejto konverzácii. Chat sa objaví v SDSMM, keď ju druhá osoba prijme",
+    de: "Die Einladung steht in dieser Unterhaltung. Der Chat erscheint unter SDSMM, sobald die andere Person sie annimmt",
+  },
+  "superDuperSecureMessaging.copyInvitation": { en: "Copy invitation", sk: "Kopírovať pozvánku", de: "Einladung kopieren" },
   "superDuperSecureMessaging.matrixInvitation": {
     en: "{name} invites you to SDSMM (super duper secure messaging mode). Open Chat > SDSMM > Use an invitation and paste: {link}\n{join}",
     sk: "{name} vás pozýva do SDSMM (super duper bezpečný režim správ). Otvorte Chat > SDSMM > Použiť pozvánku a vložte: {link}\n{join}",

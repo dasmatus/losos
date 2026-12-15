@@ -3,7 +3,7 @@
  *   bun tests/sensitive-detector.unit.ts */
 
 import assert from './assert.ts';
-import { combinedDetector, reasonKey, type Detector } from '../src/chat/sensitive/detector.ts';
+import { combinedDetector, reasonKey, type Category, type Detector } from '../src/chat/sensitive/detector.ts';
 import { CATEGORIES, ruleMatch } from '../src/chat/sensitive/rules.ts';
 
 const CATEGORY_LIST = CATEGORIES;
