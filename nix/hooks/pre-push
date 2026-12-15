@@ -323,10 +323,13 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
       if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
       // --cwd, not process.chdir: the checks after this one (the VM
       // tests' flake.nix read among them) resolve paths from the root.
+      // It goes after the subcommand: bun 1.4 reads `bun --cwd <dir>
+      // install` as a script named `install`, and `bun --cwd <dir> run
+      // typecheck` as a bare `run` that lists the scripts and exits 0.
       if (!existsSync(path.join(dir, "node_modules"))) {
-        if ((await hookBun(["--cwd", dir, "install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
+        if ((await hookBun(["install", "--cwd", dir, "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
       }
-      return hookBun(["--cwd", dir, "run", "typecheck"]);
+      return hookBun(["run", "--cwd", dir, "typecheck"]);
     };
     await run(`typecheck:${pkg}`, typecheck, pkg);
   }
