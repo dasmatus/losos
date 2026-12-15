@@ -542,7 +542,7 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
               </Button>
             </CodeBlockActions>
           </CodeBlockHeader>
-          <CodeBlockContent ref={tokenRef} wrap data-testid="access-created-token">
+          <CodeBlockContent ref={tokenRef} wrap data-private="" data-testid="access-created-token">
             {token}
           </CodeBlockContent>
         </CodeBlock>
@@ -553,7 +553,7 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
               <CodeBlockCopyButton value={command} className="size-5 [&_svg]:size-3.5" />
             </CodeBlockActions>
           </CodeBlockHeader>
-          <CodeBlockContent data-testid="access-created-command">{command}</CodeBlockContent>
+          <CodeBlockContent data-private="" data-testid="access-created-command">{command}</CodeBlockContent>
         </CodeBlock>
         <div className="flex justify-end">
           <Button size="sm" onClick={onDone}>

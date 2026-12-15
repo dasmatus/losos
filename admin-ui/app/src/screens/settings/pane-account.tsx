@@ -490,6 +490,7 @@ function DetailsSection({
             <Input
               id={ids.email}
               data-testid="account-email"
+              data-private=""
               type="email"
               value={email}
               maxLength={254}

@@ -827,6 +827,9 @@
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
+        # Presentation mode: Alt+Shift+H paints Your account's secrets as
+        # bars; the output holds the pull request's pictures.
+        losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
         # The admin pages with JavaScript off, from sign-in to a rebuild, with
         # the pull request's pictures (nix/tests/no-js.nix).
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };

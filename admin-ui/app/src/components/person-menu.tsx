@@ -3,6 +3,7 @@ import { Menu } from "@base-ui/react/menu";
 import { KeylineIcon } from "@/lib/icon";
 
 import { PersonAvatar } from "@/components/person";
+import { PresentingMenuItem } from "@/components/presenting";
 import { DisplayMenu, menuItemClass, PreferenceItems } from "@/components/preferences-menu";
 import { KbdGroup } from "@/components/ui/kbd";
 import { popupMotion } from "@/components/ui/motion";
@@ -27,7 +28,8 @@ import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
  * up from the foot of the sidebar, down from a bar.
  *
  * Sign out is also Alt+Shift+Q (lib/shortcuts.ts) on every page that draws
- * this menu. */
+ * this menu. Presentation mode (components/presenting.tsx) is Alt+Shift+H
+ * on every page, menu or not. */
 
 export interface PersonMenuPerson {
   /** What the menu shows: the person's name, or "Spare admin key". */
@@ -157,6 +159,7 @@ export function PersonMenu({
             </div>
             <Menu.Separator className="my-1 h-px bg-hair" />
             <PreferenceItems />
+            <PresentingMenuItem />
             <Menu.Separator className="my-1 h-px bg-hair" />
             {person.accountLink !== undefined && (
               <Menu.LinkItem render={person.accountLink} className={menuItemClass}>

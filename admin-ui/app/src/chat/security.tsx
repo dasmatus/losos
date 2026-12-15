@@ -118,7 +118,7 @@ function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void })
     <>
       <DialogBody className="flex flex-col gap-3 text-[13.5px]">
         <p>{t("chat.security.keyLead")}</p>
-        <p className="rounded-control border border-line bg-sunk p-3 font-mono text-[14px] leading-relaxed tracking-wide break-words select-all" data-testid="recovery-key">
+        <p className="rounded-control border border-line bg-sunk p-3 font-mono text-[14px] leading-relaxed tracking-wide break-words select-all" data-private="" data-testid="recovery-key">
           {key}
         </p>
         <div className="flex gap-2">

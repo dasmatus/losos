@@ -39,6 +39,7 @@ import menu from "./menu";
 import moderation from "./moderation";
 import notes from "./notes";
 import notifications from "./notifications";
+import privacy from "./privacy";
 import office from "./office";
 import paper from "./paper";
 import pages from "./pages";
@@ -91,6 +92,7 @@ export const MESSAGES = {
   ...collab,
   ...notes,
   ...notifications,
+  ...privacy,
   ...git,
   ...tracker,
   ...gitReview,

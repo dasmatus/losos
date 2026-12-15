@@ -15,6 +15,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./basic.css";
+@import "./presenting.css";
 /* Text an administrator writes on a page (src/pages/), and the document
  * components it may use: in the main sheet, so the pages without a script
  * (backend/plugins/basic) draw it too. */

@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n-react";
 import { usePictureSettings } from "@/lib/pictures";
+import { PresentingText } from "@/components/presenting-text";
+import { usePresenting } from "@/lib/use-presenting";
 import { detailSpans, findDetails, type Detail, type DetailKind } from "@/lib/sensitive";
 
 /* Private details in Chat and Mail (lib/sensitive.ts): card, IBAN,
@@ -10,7 +12,9 @@ import { detailSpans, findDetails, type Detail, type DetailKind } from "@/lib/se
  * is drawn they are black bars until pressed, and before one goes out the
  * person is asked. Both follow the person's `detailsCheck` (on unless they
  * turn it off; always on for a child's account). Everything happens in
- * this page; the box never sees what was found. */
+ * this page; the box never sees what was found. While presenting
+ * (lib/presenting.ts) a preview is hidden whole and a message loses its
+ * addresses, numbers and keys too (components/presenting-text.tsx). */
 
 /** Whether private details are blacked out and asked about. On while the
  *  settings are still loading. */
@@ -60,7 +64,9 @@ function StillBar({ value }: { value: string }) {
  *  show it; `still` for a bar that cannot be pressed. */
 export function Masked({ text, still = false }: { text: string; still?: boolean }) {
   const on = useDetailsOn();
+  const presenting = usePresenting().length > 0;
   const spans = React.useMemo(() => (on ? detailSpans(text) : []), [on, text]);
+  if (presenting) return <PresentingText text={text} whole={still} />;
   if (spans.length === 0) return <>{text}</>;
   const parts: React.ReactNode[] = [];
   let last = 0;
