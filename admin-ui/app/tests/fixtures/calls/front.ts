@@ -15,7 +15,50 @@ interface SocketData {
   queue?: (string | ArrayBuffer)[];
 }
 
-export async function startFront({ bin: BIN, address: ADDRESS, serverName: SERVER, tmp: TMP, registrar }: { bin: string; address: string; serverName: string; tmp: string; registrar?: string }) {
+/* The Matrix access token a check's page holds for `name`: the stand-in
+ * homeserver below knows each as that person's. */
+export const matrixToken = (name: string): string => `token-${name}`;
+
+/* The box's homeserver as the SFU asks it before a call starts: whose token
+ * this is, and who has joined the room, for a member only. `rooms` maps a
+ * room to the names joined to it. */
+function startHomeserver(server: string, rooms: Record<string, string[]>) {
+  return Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      const name = /^Bearer token-([a-z0-9._-]+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
+      if (name === undefined) return Response.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 });
+      const me = `@${name}:${server}`;
+      const path = new URL(req.url).pathname;
+      if (path === '/_matrix/client/v3/account/whoami') return Response.json({ user_id: me });
+      const room = /^\/_matrix\/client\/v3\/rooms\/([^/]+)\/joined_members$/.exec(path)?.[1];
+      const joined = room === undefined ? undefined : rooms[decodeURIComponent(room)];
+      if (joined === undefined || !joined.includes(name)) return Response.json({ errcode: 'M_FORBIDDEN' }, { status: 403 });
+      return Response.json({ joined: Object.fromEntries(joined.map((n) => [`@${n}:${server}`, {}])) });
+    },
+  });
+}
+
+export async function startFront({
+  bin: BIN,
+  address: ADDRESS,
+  serverName: SERVER,
+  tmp: TMP,
+  registrar,
+  rooms = {},
+}: {
+  bin: string;
+  address: string;
+  serverName: string;
+  tmp: string;
+  registrar?: string;
+  rooms?: Record<string, string[]>;
+}) {
+  const homeserver = startHomeserver(SERVER, rooms);
+  // The checks stop the SFU and nginx by hand; this one never holds the
+  // run open after them.
+  homeserver.unref();
   // The SFU, on a free port of its own.
   const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
   const sfuPort = probe.port;
@@ -26,7 +69,7 @@ export async function startFront({ bin: BIN, address: ADDRESS, serverName: SERVE
   const relayToken = `${TMP}/losos-calls-edge-${crypto.randomUUID()}/token`;
   await Bun.write(relayToken, 'box-token\n');
   const sfu = Bun.spawn(
-    [BIN, '--listen', `127.0.0.1:${sfuPort}`, '--udp-port', String(udpPort), '--address', ADDRESS, '--server-name', SERVER, '--tap', tap, '--ffmpeg', Bun.env.LOSOS_FFMPEG ?? 'ffmpeg', ...(registrar ? ['--registrar', registrar, '--relay-id', 'box-1', '--relay-token-file', relayToken] : [])],
+    [BIN, '--listen', `127.0.0.1:${sfuPort}`, '--udp-port', String(udpPort), '--address', ADDRESS, '--server-name', SERVER, '--homeserver', `127.0.0.1:${homeserver.port}`, '--tap', tap, '--ffmpeg', Bun.env.LOSOS_FFMPEG ?? 'ffmpeg', ...(registrar ? ['--registrar', registrar, '--relay-id', 'box-1', '--relay-token-file', relayToken] : [])],
     { stdio: ['ignore', 'inherit', 'inherit'] },
   );
   for (let i = 0; ; i++) {
@@ -114,6 +157,7 @@ export async function startFront({ bin: BIN, address: ADDRESS, serverName: SERVE
     stop() {
       sfu.kill();
       nginx.stop(true);
+      homeserver.stop(true);
     },
   };
 }

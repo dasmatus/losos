@@ -169,7 +169,7 @@ pub fn alert(tone: &str, glyph: Option<&str>, title: Option<&str>, body: impl In
         .child(
             el("div")
                 .attr("data-slot", "alert-description")
-                .class("col-start-2 grid min-w-0 gap-1 text-[13px] text-muted [&_p]:leading-snug [&>*]:min-w-0")
+                .class("col-start-2 grid min-w-0 gap-1 text-[13px] text-ink [&_p]:leading-snug [&>*]:min-w-0")
                 .child(body),
         )
 }
@@ -201,18 +201,12 @@ pub fn card_footer() -> El {
 
 #[must_use]
 pub fn pane_header(title: &str, summary: &str) -> Html {
+    let heading = el("h1")
+        .class("text-[19px] leading-tight font-semibold tracking-tight")
+        .text(title);
     el("header")
         .class("mb-4")
-        .child(
-            el("h1")
-                .class("text-[19px] leading-tight font-semibold tracking-tight")
-                .text(title),
-        )
-        .child(
-            el("p")
-                .class("mt-1 max-w-prose text-[13px] leading-snug text-muted")
-                .text(summary),
-        )
+        .child(hint(heading, summary, "pane-summary"))
         .into()
 }
 
@@ -238,7 +232,7 @@ pub fn group() -> El {
 #[must_use]
 pub fn group_caption(text: impl Into<Html>) -> Html {
     el("p")
-        .class("px-1.5 pt-2 text-[12.5px] leading-snug text-muted")
+        .class("px-1.5 pt-2 text-[12.5px] leading-snug text-ink")
         .child(text)
         .into()
 }
@@ -259,8 +253,63 @@ pub fn stack_row() -> El {
         .class(ROW_RULE)
 }
 
+/// An explanation on the element it explains, for the pages without a
+/// script: the words sit beside the trigger as a tooltip that basic.css
+/// shows under it on hover and keyboard focus, with the salmon cursor, where the
+/// script pages open it at the pointer (components/hint.tsx). There is no
+/// grey helper text; `id` names the tooltip for `aria-describedby`.
+#[must_use]
+pub fn hint(trigger: El, text: &str, id: &str) -> Html {
+    el("span")
+        .attr("data-basic-hint-wrap", "")
+        .class("relative block w-fit")
+        .child(
+            trigger
+                .attr("data-basic-hint", "")
+                .attr("tabindex", "0")
+                .attr("aria-describedby", id)
+                .class("rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent/40"),
+        )
+        .child(
+            el("span")
+                .attr("role", "tooltip")
+                .attr("id", id)
+                .class("rounded-control bg-ink px-2.5 py-1.5 text-left text-[12.5px] leading-snug font-normal text-surface shadow-md")
+                .text(text),
+        )
+        .into()
+}
+
+/// The left side of a row whose title carries an explanation as a hint.
+#[must_use]
+pub fn row_text_hint(title: &str, explanation: &str, for_id: Option<&str>) -> Html {
+    let (title_el, id) = match for_id {
+        Some(id) => (
+            el("label")
+                .attr("for", id)
+                .class("text-sm leading-snug text-ink select-none")
+                .text(title),
+            format!("{id}-hint"),
+        ),
+        None => (
+            el("p").class("text-sm leading-snug text-ink").text(title),
+            format!(
+                "hint-{:x}",
+                title
+                    .bytes()
+                    .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
+            ),
+        ),
+    };
+    el("div")
+        .class("min-w-0 flex-1")
+        .child(hint(title_el, explanation, &id))
+        .into()
+}
+
 /// The left side of a row: its title, a `<label>` when `for_id` is given,
-/// and a detail line under it.
+/// and a detail line under it: a value, never an explanation (that is
+/// `row_text_hint`).
 #[must_use]
 pub fn row_text(title: &str, detail: Option<&str>, for_id: Option<&str>) -> Html {
     let title_el = match for_id {
@@ -354,19 +403,13 @@ pub fn switch_row(
                     el("div")
                         .attr("data-slot", "field-content")
                         .class("group/field-content flex flex-1 flex-col gap-1 leading-snug min-w-0")
-                        .child(
-                            el("label")
-                                .attr("data-slot", "field-label")
-                                .attr("for", id)
-                                .class("text-sm text-ink select-none group/field-label peer/field-label flex gap-2 leading-snug group-data-[disabled=true]/field:text-faint w-auto font-normal")
-                                .text(title),
-                        )
+                        .child(switch_label(id, title, description))
                         .child(description.map(|d| {
                             Html::from(
                                 el("p")
                                     .attr("data-slot", "field-description")
                                     .attr_opt("id", described.as_deref())
-                                    .class("text-[12.5px] leading-snug font-normal text-muted group-has-[[data-orientation=horizontal]]/field:text-balance")
+                                    .class("sr-only")
                                     .text(d),
                             )
                         })),
@@ -374,6 +417,19 @@ pub fn switch_row(
                 .child(switch(id, name, checked, disabled, described.as_deref())),
         )
         .into()
+}
+
+/// A switch row's title, with its explanation as a hint when it has one.
+fn switch_label(id: &str, title: &str, description: Option<&str>) -> Html {
+    let label = el("label")
+        .attr("data-slot", "field-label")
+        .attr("for", id)
+        .class("text-sm text-ink select-none group/field-label peer/field-label flex gap-2 leading-snug group-data-[disabled=true]/field:text-faint w-auto font-normal")
+        .text(title);
+    match description {
+        Some(d) => hint(label, d, &format!("{id}-hint")),
+        None => label.into(),
+    }
 }
 
 /// components/ui/input.tsx's Input.
@@ -441,7 +497,7 @@ pub fn field() -> El {
 pub fn field_description(text: &str) -> Html {
     el("p")
         .attr("data-slot", "field-description")
-        .class("text-[12.5px] leading-snug font-normal text-muted nth-last-2:-mt-1 [&>a]:text-accent [&>a]:underline-offset-4 [&>a:hover]:underline")
+        .class("text-[12.5px] leading-snug font-normal text-ink nth-last-2:-mt-1 [&>a]:text-accent [&>a]:underline-offset-4 [&>a:hover]:underline")
         .text(text)
         .into()
 }
@@ -475,18 +531,14 @@ pub fn empty(glyph: &str, title: &str, description: &str) -> El {
                         .class("flex shrink-0 items-center justify-center mb-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 size-10 rounded-control bg-accent-wash text-accent [&_svg:not([class*='size-'])]:size-[22px]")
                         .child(icon(glyph, 24, "")),
                 )
-                .child(
+                .child(hint(
                     el("h2")
                         .attr("data-slot", "empty-title")
                         .class("text-[15px] leading-tight font-semibold tracking-tight text-ink")
                         .text(title),
-                )
-                .child(
-                    el("p")
-                        .attr("data-slot", "empty-description")
-                        .class("text-[13px] leading-relaxed text-muted [&>a]:text-accent [&>a]:underline [&>a]:underline-offset-4")
-                        .text(description),
-                ),
+                    description,
+                    "empty-hint",
+                )),
         )
 }
 
@@ -538,7 +590,7 @@ pub fn dialog_header(title_id: &str, title: &str, description: &str) -> Html {
         )
         .child(
             el("p")
-                .class("text-[13px] leading-snug text-muted")
+                .class("text-[13px] leading-snug text-ink")
                 .text(description),
         )
         .into()
@@ -635,7 +687,7 @@ pub fn toasts(dismiss: &str, label: &str, list: &[Toast]) -> Html {
                         .class("min-w-0 flex-1 py-px")
                         .child(el("p").class("text-[13.5px] leading-[1.35] font-medium text-ink").text(&t.title))
                         .when(!t.body.is_empty(), |d| {
-                            d.child(el("p").class("mt-0.5 text-[12.5px] leading-[1.35] text-muted [overflow-wrap:anywhere]").text(&t.body))
+                            d.child(el("p").class("mt-0.5 text-[12.5px] leading-[1.35] text-ink [overflow-wrap:anywhere]").text(&t.body))
                         }),
                 )
                 .child(

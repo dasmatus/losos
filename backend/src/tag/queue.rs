@@ -125,6 +125,10 @@ pub struct Job {
     /// The material the ask's search gathered, JSON, ready for the turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<Value>,
+    /// The rooms the asker had joined when they asked: the only rooms a
+    /// search the turn makes may read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<String>,
 }
 
 /// How many handoffs one room may take per minute, so two assistants
@@ -151,6 +155,7 @@ impl Job {
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0),
             material: None,
+            rooms: Vec::new(),
         }
     }
 
@@ -577,6 +582,7 @@ fn handoff(tag: &Arc<crate::tag::Tag>, job: &Job, answer: &str) {
         }
         let mut follow = Job::queued(&job.person, &localpart, Origin::Mention, answer);
         follow.room = Some(room.to_string());
+        follow.rooms.clone_from(&job.rooms);
         follow.handoffs = job.handoffs + 1;
         let _ = tag.enqueue(follow);
         break;
@@ -714,6 +720,7 @@ pub fn turn(
         tag: tag.as_ref(),
         assistant: assistant.as_ref(),
         person: &job.person,
+        rooms: &job.rooms,
         clearance,
     };
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
@@ -874,6 +881,8 @@ pub struct Dispatch<'a> {
     pub tag: &'a crate::tag::Tag,
     pub assistant: Option<&'a Assistant>,
     pub person: &'a str,
+    /// The rooms the asker had joined ([`Job::rooms`]).
+    pub rooms: &'a [String],
     pub clearance: Visibility,
 }
 
@@ -1083,9 +1092,14 @@ fn dispatch_search(args: &Value, ctx: &Dispatch<'_>) -> Result<String, String> {
         .map(|word| bounded(word, 128))
         .collect();
     let hits = ctx.tag.events().find(&terms, crate::textsearch::MAX_HITS);
+    let reader = crate::tag::Reader {
+        name: ctx.person.to_string(),
+        rooms: ctx.rooms.iter().cloned().collect(),
+        ..crate::tag::Reader::default()
+    };
     let found = ctx
         .tag
-        .search(ctx.person, ctx.clearance, vec![], vec![], vec![], hits);
+        .search(&reader, ctx.clearance, vec![], vec![], vec![], hits);
     serde_json::to_string(&json!({ "hits": found })).map_err(|e| format!("the search answer: {e}"))
 }
 
@@ -1158,6 +1172,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
+                rooms: Vec::new(),
             })
             .unwrap();
         let post: Arc<dyn Post> = Arc::new(Record::default());
@@ -1247,6 +1262,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: None,
+                rooms: Vec::new(),
             })
             .unwrap();
         let trace = Arc::new(Trace::default());
@@ -1284,6 +1300,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: None,
+                rooms: Vec::new(),
             })
             .unwrap();
         let said = std::sync::Mutex::new(Vec::new());

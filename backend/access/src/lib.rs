@@ -20,6 +20,7 @@ mod client;
 mod envelope;
 pub mod gateway;
 mod keys;
+mod post_quantum;
 mod tokens;
 
 pub use client::{open_call, seal_call, AnswerError, Unlocked, UserKey, UserKeyError};

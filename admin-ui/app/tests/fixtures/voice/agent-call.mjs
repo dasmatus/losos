@@ -20,7 +20,8 @@
 
 import assert from '../../assert.ts';
 import { launch } from '../../harness.ts';
-import { startFront } from '../calls/front.ts';
+import { losos } from '../../../bundler.ts';
+import { matrixToken, startFront } from '../calls/front.ts';
 
 /* Paths as tests/ has them. */
 const here = (p) => `${import.meta.dir}/../../${p}`;
@@ -32,12 +33,20 @@ const TMP = Bun.env.TMPDIR ?? '/tmp';
 const QUESTION = 'Hey LosOS, what is the capital of Slovakia?';
 const ANSWER = 'The capital of Slovakia is Bratislava. It sits on the Danube.';
 
+const WORKERS = new Map([
+  [Bun.resolveSync('../../../src/calls/e2ee-worker.ts', import.meta.dir), '/workers/e2ee-worker.js'],
+  [Bun.resolveSync('../../../src/voice/whisper-worker.ts', import.meta.dir), '/workers/whisper-worker.js'],
+  [Bun.resolveSync('../../../src/voice/tts-worker.ts', import.meta.dir), '/workers/tts-worker.js'],
+]);
 const bundle = async (entry) => {
   const built = await Bun.build({
     entrypoints: [entry],
     target: 'browser',
     format: 'esm',
     define: { 'import.meta.env.BASE_URL': '"/"' },
+    // The page's workers, where `files` below serves them, the way
+    // build.ts points each `new URL(..., import.meta.url)` at its bundle.
+    plugins: [losos({ publicPath: '/', workers: WORKERS })],
   });
   if (!built.success) throw new AggregateError(built.logs, `bundling ${entry} failed`);
   return built.outputs[0].text();
@@ -48,10 +57,9 @@ const e2ee = await bundle(here('../src/calls/e2ee-worker.ts'));
 const files = {
   // Started by name from the harness: `new Worker('/e2ee-worker.js')`.
   '/e2ee-worker.js': e2ee,
-  // The workers the page starts by path, at the place the build puts them
-  // (scripts/build.ts, dist/workers/): the mouth (src/voice/mouth.ts), the
-  // ears (src/voice/ears.ts) and the agent's own session, which takes
-  // src/calls/session.ts's default.
+  // The workers the page starts by `new URL` (WORKERS above): the mouth
+  // (src/voice/mouth.ts), the ears (src/voice/ears.ts) and the agent's own
+  // session, which takes src/calls/session.ts's default.
   '/workers/e2ee-worker.js': e2ee,
   '/workers/whisper-worker.js': await bundle(here('../src/voice/whisper-worker.ts')),
   '/workers/tts-worker.js': await bundle(here('../src/voice/tts-worker.ts')),
@@ -97,7 +105,7 @@ const pages = Bun.serve({
   },
 });
 
-const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP });
+const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP, rooms: { '!room:calls.test': ['jan', 'eva'] } });
 const api = (name) => `http://${front}/as/${name}/calls/api`;
 
 const browser = await launch({
@@ -141,7 +149,7 @@ const created = await (
   await fetch(`${api('jan')}/calls`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: '!room:calls.test', invited: ['@eva:calls.test'], video: false }),
+    body: JSON.stringify({ room: '!room:calls.test', token: matrixToken('jan'), video: false }),
   })
 ).json();
 const call = created.call;

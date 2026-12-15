@@ -48,7 +48,14 @@ it survives the nightly reboot). `scope` is `read` (GET only) or `full`.
 
 Each box makes its own OpenPGP key on first start
 (`/var/lib/losos/access/host-key.asc`, mode 0600): an Ed25519 primary that
-signs and a Curve25519 subkey that decrypts. A box needs no GPG key for
+signs and two subkeys that decrypt, Curve25519 and ML-KEM-768+X25519
+(RFC 9980). A client that knows the second seals every call to it alone,
+since a copy of the session key under Curve25519 beside it would be the
+way a recording made today is opened by a quantum computer later; one that
+does not (GnuPG 2.4, OpenPGP.js 6) skips it and seals to Curve25519. A key
+made before the second subkey gains it on the next start, under the same
+fingerprint. Answers go back to the client's own key the same way: to its
+ML-KEM-768+X25519 subkeys when it has any. A box needs no GPG key for
 the terminal: `losos login` only probes the address and pins the
 certificate, while an edge device still uses its GPG host key. Its public
 half is served without authentication for callers using the sealed

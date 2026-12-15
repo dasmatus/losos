@@ -34,6 +34,13 @@ tag and the companion in your AI tools read as you) uses the same three
 words and is yours to set on the same pane. A tag is a reader, never a
 publisher: it never pushes, clones or publishes anything.
 
+Whatever its visibility, a bot never reads past what you could open
+yourself: the files in LosOS Cloud only for the box's owner, whose files
+they are; your own repositories, or every repository for an
+administrator; your own mail; and only the rooms you have joined. A
+private area someone else graded stays theirs. A mention from another
+server is never answered from the box's data.
+
 ## Bots
 
 Every bot is a real chat participant — `@LosOS` is the built-in one —
