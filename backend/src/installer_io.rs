@@ -1082,8 +1082,19 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
 /// (`crate::overrides::validate_apply`); the option-document and edge gates
 /// run on the running box, before a take from the mirror ever lands.
 ///
+/// The text must carry a signature ([`crate::mesh_sign::Seal`]) by one of
+/// `trusted` (`--mesh-key`, or the medium's `LOSOS_MESH_TRUSTED_KEYS`), and
+/// list that key in its own `losos.autoprovision.trustedKeys`, so the box it
+/// installs goes on taking that box's word. An unsigned mirror, on any
+/// transport, provisions nothing.
+///
 /// Returns the stage root, the directory the install plan lays from.
-pub fn stage_provision(mirror: &str, name: &str, stage: &Path) -> anyhow::Result<PathBuf> {
+pub fn stage_provision(
+    mirror: &str,
+    name: &str,
+    stage: &Path,
+    trusted: &[String],
+) -> anyhow::Result<PathBuf> {
     use crate::autoprovision::{remote_heads, BRANCH, OVERRIDES_PATH};
     let _ = std::fs::remove_dir_all(stage);
     std::fs::create_dir_all(stage).with_context(|| format!("creating {}", stage.display()))?;
@@ -1134,6 +1145,40 @@ pub fn stage_provision(mirror: &str, name: &str, stage: &Path) -> anyhow::Result
             "the mirror's {BRANCH} has no {OVERRIDES_PATH}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
         ),
     };
+    if trusted.is_empty() {
+        bail!(
+            "no mesh key to check the mirror's signature with: pass --mesh-key ed25519:<key> (the `key` of a mesh box's GET /api/config mesh), or build the medium with LOSOS_MESH_KEYS"
+        );
+    }
+    let seal = git_in(
+        &scratch,
+        &[
+            "show",
+            &format!("FETCH_HEAD:{}", crate::mesh_sign::Seal::path()),
+        ],
+        None,
+    )
+    .ok();
+    let signed =
+        crate::mesh_sign::Seal::verify(seal.as_deref(), &text, trusted).map_err(|fault| {
+            anyhow::anyhow!("the mesh's shared configuration was not provisioned: {fault}")
+        })?;
+    let listed = crate::overrides::assignments(&text)
+        .into_iter()
+        .any(|(k, v)| {
+            k == "autoprovision.trustedKeys" && v.contains(&format!("\"{}\"", signed.key))
+        });
+    if !listed {
+        bail!(
+            "the mesh's configuration is signed by {} with {}, which its own losos.autoprovision.trustedKeys does not list: the box would refuse every later change from it. Add the key on that box and provision again",
+            signed.box_name,
+            signed.key
+        );
+    }
+    log_line(&format!(
+        "autoprovision: the mesh's configuration is signed by {} ({})",
+        signed.box_name, signed.key
+    ));
     if let Err(why) = crate::overrides::validate_apply(&text) {
         bail!(
             "the mesh's shared configuration does not pass the Apply gate ({why}); fix it in a mesh box clone, push, and provision again"

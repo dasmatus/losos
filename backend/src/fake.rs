@@ -145,6 +145,9 @@ pub struct FakeLosos {
     pub remote_commits: Vec<String>,
     /// What `git show <remote head>:modules/overrides.nix` prints.
     pub remote_overrides: Option<String>,
+    /// Paths a pushed commit changes besides `modules/overrides.nix`, which
+    /// counts as changed whenever `remote_overrides` is set.
+    pub remote_changes: Vec<crate::config_repo::ChangedPath>,
     /// Model a remote that cannot be reached.
     pub fetch_fails: bool,
     /// Model a configuration repository that has stopped being one
@@ -182,8 +185,10 @@ pub struct FakeLosos {
     pub mesh_head: Option<String>,
     /// What `git show <head>:modules/overrides.nix` prints on the mirror.
     pub mesh_text: Option<String>,
-    /// The mirror's head committer time, by sha.
-    pub mesh_times: std::collections::BTreeMap<String, i64>,
+    /// What `git show <head>:modules/overrides.nix.sig` prints on the mirror.
+    pub mesh_seal: Option<String>,
+    /// This box's mesh signing key, as the credential holds it (hex seed).
+    pub mesh_key_hex: Option<String>,
     /// Model a mirror that cannot be reached.
     pub mesh_down: bool,
     /// Every push the fake made to the mirror — base, text, order.
@@ -400,6 +405,7 @@ impl FakeLosos {
             dirty: false,
             remote_commits: Vec::new(),
             remote_overrides: None,
+            remote_changes: Vec::new(),
             fetch_fails: false,
             broken: false,
             pushed: Vec::new(),
@@ -417,7 +423,8 @@ impl FakeLosos {
             mesh: None,
             mesh_head: None,
             mesh_text: None,
-            mesh_times: std::collections::BTreeMap::new(),
+            mesh_seal: None,
+            mesh_key_hex: None,
             mesh_down: false,
             mesh_pushes: Vec::new(),
             mesh_mark: None,
@@ -524,13 +531,27 @@ impl FakeLosos {
         self
     }
 
+    /// The signing key of the peer box `with_mesh` trusts.
+    pub fn peer_key() -> crate::mesh_sign::MeshKey {
+        crate::mesh_sign::MeshKey::from_hex(&"22".repeat(32)).expect("a 32-byte seed")
+    }
+
+    /// Put `text` on the mirror at `head`, signed by the trusted peer at `at`.
+    pub fn mesh_signed(&mut self, head: &str, text: &str, at: i64) {
+        self.mesh_head = Some(head.to_string());
+        self.mesh_text = Some(text.to_string());
+        self.mesh_seal = Some(Self::peer_key().seal(text, "peer", at));
+    }
+
     /// A box with a mesh configuration mirror; the mirror has no branch
     /// until a test puts `mesh_head`/`mesh_text` there.
     pub fn with_mesh(mut self) -> Self {
         self.mesh = Some(crate::autoprovision::Mesh {
             url: "/srv/mesh.git".to_string(),
             box_name: "mattbox".to_string(),
+            trusted: vec![Self::peer_key().public()],
         });
+        self.mesh_key_hex = Some("11".repeat(32));
         self
     }
 }
@@ -1033,6 +1054,9 @@ impl Losos for FakeLosos {
     }
 
     fn config_show(&mut self, rev: &str, path: &str) -> anyhow::Result<Option<String>> {
+        if path == crate::mesh_sign::Seal::path() && self.mesh_head.as_deref() == Some(rev) {
+            return Ok(self.mesh_seal.clone());
+        }
         if path != "modules/overrides.nix" {
             return Ok(None);
         }
@@ -1045,6 +1069,27 @@ impl Losos for FakeLosos {
             return Ok(self.remote_overrides.clone());
         }
         Ok(None)
+    }
+
+    fn config_changed_paths(
+        &mut self,
+        _from: &str,
+        _to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let taken = crate::config_repo::Taken::Overrides;
+        let overrides = self
+            .remote_overrides
+            .as_ref()
+            .map(|_| crate::config_repo::ChangedPath {
+                path: taken.path().to_string(),
+                mode: taken.mode().to_string(),
+            });
+        Ok(crate::config_repo::Changes(
+            overrides
+                .into_iter()
+                .chain(self.remote_changes.iter().cloned())
+                .collect(),
+        ))
     }
 
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
@@ -1147,8 +1192,11 @@ impl Losos for FakeLosos {
         Ok(self.mesh_head.clone())
     }
 
-    fn mesh_head_time(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
-        Ok(self.mesh_times.get(sha).copied())
+    fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
+        self.mesh_key_hex
+            .as_deref()
+            .map(crate::mesh_sign::MeshKey::from_hex)
+            .transpose()
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {
@@ -1165,16 +1213,14 @@ impl Losos for FakeLosos {
         _url: &str,
         _branch: &str,
         base: Option<&str>,
-        text: &str,
-        _subject: &str,
-        _body: &str,
+        commit: &crate::autoprovision::MeshCommit,
     ) -> anyhow::Result<String> {
         let sha = format!("{:040x}", 0xb000_0000_u64 + self.mesh_pushes.len() as u64);
         self.mesh_pushes
-            .push((base.map(str::to_string), text.to_string()));
+            .push((base.map(str::to_string), commit.text.clone()));
         self.mesh_head = Some(sha.clone());
-        self.mesh_text = Some(text.to_string());
-        self.mesh_times.insert(sha.clone(), self.clock as i64);
+        self.mesh_text = Some(commit.text.clone());
+        self.mesh_seal = Some(commit.seal.clone());
         Ok(sha)
     }
 

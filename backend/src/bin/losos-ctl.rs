@@ -239,6 +239,11 @@ struct ProvisionArgs {
     /// `box-<first 8 hex of the machine id>`.
     #[arg(long)]
     name: Option<String>,
+    /// A key the mirror's configuration must be signed with
+    /// (`ed25519:<base64>`, a mesh box's `key` in GET /api/config). Repeat
+    /// for more. Default: the medium's (LOSOS_MESH_TRUSTED_KEYS).
+    #[arg(long = "mesh-key", value_name = "KEY")]
+    mesh_keys: Vec<String>,
     #[command(flatten)]
     install: InstallArgs,
 }
@@ -896,7 +901,8 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
 /// (backend/src/installer.rs) and records the box on the mirror.
 fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
     use losos_ctl::autoprovision::{
-        check_box_name, default_box_name, MIRROR_BOX_ENV, MIRROR_URL_ENV, STAGE_ENV,
+        check_box_name, default_box_name, Mesh, MIRROR_BOX_ENV, MIRROR_KEYS_ENV, MIRROR_URL_ENV,
+        STAGE_ENV,
     };
 
     let url = provision
@@ -939,7 +945,12 @@ fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
     // them the same way a plain install gets its work dir: the environment
     // the driver owns.
     let stage = std::path::PathBuf::from(losos_ctl::autoprovision::STAGE_DIR);
-    match losos_ctl::installer_io::stage_provision(&url, &name, &stage) {
+    let keys = if provision.mesh_keys.is_empty() {
+        Mesh::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref())
+    } else {
+        Mesh::keys_from(Some(&provision.mesh_keys.join(" ")))
+    };
+    match losos_ctl::installer_io::stage_provision(&url, &name, &stage, &keys) {
         Ok(stage) => {
             std::env::set_var(MIRROR_URL_ENV, &url);
             std::env::set_var(MIRROR_BOX_ENV, &name);
