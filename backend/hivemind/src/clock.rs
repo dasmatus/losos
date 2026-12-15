@@ -32,6 +32,13 @@ impl VersionVector {
         *count = count.saturating_add(1);
     }
 
+    /// Only `writer`'s own counter: the clock of a conflict copy, which
+    /// is then the same whichever merge made it.
+    #[must_use]
+    pub fn only(&self, writer: u64) -> Self {
+        Self(BTreeMap::from([(writer, self.count(writer))]))
+    }
+
     /// The counter of `writer`, zero when it never wrote.
     #[must_use]
     pub fn count(&self, writer: u64) -> u64 {
