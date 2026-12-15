@@ -137,6 +137,8 @@ let
     "edgeGateway.tokenFile"
     "edgeGateway.tunnelPinFile"
     "cache"
+    # Whose signed word this box takes from the mesh's mirror.
+    "autoprovision.trustedKeys"
   ];
 
   isDangerous = name: lib.any (p: name == p || lib.hasPrefix "${p}." name) dangerous;
