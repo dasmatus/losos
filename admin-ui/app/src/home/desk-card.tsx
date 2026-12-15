@@ -1,8 +1,11 @@
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Hint } from "@/components/hint";
+import { openInNewTab, usePinItems } from "@/components/pin-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { contextMenu } from "@/lib/context-menu";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import type { Pin } from "@/lib/pins";
 import { useT } from "@/lib/i18n-react";
 import { ArrowRight } from "@keyline-icons/react";
 
@@ -83,16 +86,23 @@ export function DeskRow({
   lead,
   title,
   side,
+  pin,
+  name,
 }: {
   href: string;
   lead: React.ReactNode;
   title: React.ReactNode;
   side?: React.ReactNode;
+  /** What its right-click menu pins to the sidebar, under `name`. */
+  pin: Pin;
+  name: string;
 }) {
+  const items = usePinItems();
   return (
     <li>
       <a
         href={href}
+        ref={contextMenu(() => ({ label: name, sections: [[items.newTab(() => openInNewTab(href))], [items.pin(pin, pin.kind === "issue" ? name : undefined)]] }))}
         className="flex min-w-0 items-center gap-3 rounded-control px-3 py-2 text-ink no-underline transition-colors duration-150 hover:bg-sunk focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
       >
         <span className="flex size-5 shrink-0 items-center justify-center text-muted">{lead}</span>

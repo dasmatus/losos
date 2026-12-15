@@ -48,6 +48,10 @@ async function open({ path = '/', viewport = { width: 1280, height: 900 }, touch
   await page.route('**/api/**', (route) => json(route, 200, {}));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/pins', (route) => json(route, 200, { pins: [], limit: 24 }));
+  // One recent file on the Overview, a link the menu can pin.
+  await page.route('**/cloud/api/files/recent', (route) =>
+    json(route, 200, { entries: [{ id: 7, path: 'Plans.md', name: 'Plans.md', dir: false, size: 10, mtime: 1765800000, etag: 'a', mime: 'text/markdown', favorite: false }] }),
+  );
   await page.route('**/nextcloud/status.php', (route) => json(route, 200, { installed: true }));
   await page.route('**/forgejo/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
@@ -182,13 +186,13 @@ await check('a link offers a new tab and its address, before the page', async ()
 
 await check('Shift+F10 opens the menu under what has the focus, on its first item, and Escape gives the focus back', async () => {
   const { page, done } = await open();
-  const tile = page.getByRole('main').getByRole('listitem').getByRole('link').first();
+  const tile = page.locator('[data-desk="files"]').getByRole('link', { name: /Plans\.md/ });
   await tile.waitFor();
   await tile.focus();
   // The page behind a modal menu is hidden from the accessibility tree, so
-  // the tile is measured first.
+  // the row is measured first.
   const at = (await tile.boundingBox())!;
-  const name = (await tile.innerText()).split('\n')[0]!.trim();
+  const name = 'Plans.md';
   await page.keyboard.press('Shift+F10');
   await menu(page).waitFor();
   assert.equal(await menu(page).getAttribute('aria-label'), name);
@@ -217,7 +221,7 @@ await check('at the window’s edge the menu turns back into the window', async 
 
 await check('a long press on a touch screen opens it once, and lifting the finger, however late, does not follow the link', async () => {
   const { page, done } = await open({ viewport: { width: 390, height: 844 }, touch: true });
-  const tile = page.getByRole('main').getByRole('listitem').getByRole('link').first();
+  const tile = page.locator('[data-desk="files"]').getByRole('link', { name: /Plans\.md/ });
   await tile.waitFor();
   const before = page.url();
   const b = (await tile.boundingBox())!;

@@ -43,6 +43,8 @@ export function MyRepos({ count }: { count: number }) {
                 </>
               }
               side={t("home.desk.repos.open", { count: pulls.length })}
+              pin={{ kind: "repo", owner: repo.owner.login, name: repo.name }}
+              name={repo.name}
             />
           ))}
         </ul>

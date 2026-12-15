@@ -48,6 +48,8 @@ export function MyBoards({ count }: { count: number }) {
                     href={gp(`/issues/${encodeURIComponent(issue.key)}`)}
                     lead={<Dot colour={issue.state.color} />}
                     title={issue.title}
+                    pin={{ kind: "issue", key: issue.key }}
+                    name={issue.title}
                     side={issue.state.name}
                   />
                 ))}
