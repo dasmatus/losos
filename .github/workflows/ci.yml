@@ -1358,16 +1358,23 @@ jobs:
           target: .#nixosConfigurations.iso.config.system.build.isoImage
       # Sign the medium's UEFI loader (modules/secure-boot.nix). The db key
       # is a repository secret, so this happens after the build, on a copy
-      # outside the store, and only where the secret reaches: pushes to main
-      # and tags. A fork's pull request has no key and boots unsigned, which
-      # the legs below allow for. With no certificate committed yet there is
-      # nothing to sign with either, and the ISO ships as `nix build` made
-      # it. A failed sign or verify is a warning, not a red job: the boot
+      # outside the store, and only on trusted refs: main and release tags.
+      # The step runs the checked-out tree's own `losos-sign-iso`, so a pull
+      # request, a merge queue run or a branch dispatch never gets the key,
+      # not even from a branch of this repository: GitHub hands repository
+      # secrets to those, and the code they run is not reviewed yet. Those
+      # runs boot unsigned, which the legs below allow for. With no
+      # certificate committed yet there is nothing to sign with either, and
+      # the ISO ships as `nix build` made it. A failed sign or verify is a warning, not a red job: the boot
       # legs then run on the unsigned image and skip the enrolled leg.
       - name: sign the ISO's UEFI loader
         id: sign
         env:
-          SECURE_BOOT_DB_KEY: ${{ secrets.SECURE_BOOT_DB_KEY }}
+          SECURE_BOOT_DB_KEY: >-
+            ${{ (github.event_name == 'push' || github.event_name == 'schedule'
+                || github.event_name == 'workflow_dispatch')
+              && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+              && secrets.SECURE_BOOT_DB_KEY || '' }}
         run: |
           set -euo pipefail
           cp -L result/iso/*.iso installer.iso
@@ -1378,7 +1385,7 @@ jobs:
             exit 0
           fi
           if [ -z "$SECURE_BOOT_DB_KEY" ]; then
-            echo "::notice::SECURE_BOOT_DB_KEY is not available here (fork or missing secret): the ISO stays unsigned"
+            echo "::notice::SECURE_BOOT_DB_KEY is not available here (not main or a release tag, or the secret is missing): the ISO stays unsigned"
             echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -1936,11 +1943,15 @@ jobs:
       # then split the resulting archive below GitHub's per-asset size limit.
       # Newer appliance generations fetch the parts through the local signed
       # sysupdate proxy and reassemble the logical .tar.xz on persistent /persist.
+      # The db key reaches this job only on main and release tags, like the iso
+      # job's: a dispatch from another branch has none and stops here.
       - name: build and sign the sysupdate bundle
         id: sysupdate
         env:
           TAG: ${{ matrix.tag }}
-          SECURE_BOOT_DB_KEY: ${{ secrets.SECURE_BOOT_DB_KEY }}
+          SECURE_BOOT_DB_KEY: >-
+            ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+              && secrets.SECURE_BOOT_DB_KEY || '' }}
         run: |
           set -euo pipefail
           if [ ! -f modules/sysupdate.nix ]; then
@@ -2077,7 +2088,9 @@ jobs:
       - name: sign the ISO's UEFI loader and the checksum list
         id: sign
         env:
-          SECURE_BOOT_DB_KEY: ${{ secrets.SECURE_BOOT_DB_KEY }}
+          SECURE_BOOT_DB_KEY: >-
+            ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+              && secrets.SECURE_BOOT_DB_KEY || '' }}
           TAG: ${{ matrix.tag }}
         run: |
           set -euo pipefail
