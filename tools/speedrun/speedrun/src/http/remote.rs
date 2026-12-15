@@ -122,7 +122,7 @@ impl Remote {
     pub(super) fn heads(&mut self) -> Result<Heads> {
         let out = Scratch::new("refs");
         self.call(Method::Get, "refs", None, out.path())?;
-        Ok(Heads::parse(&out.text()))
+        Heads::parse(&out.text())
     }
 
     /// Fetch what `wants` reach and `haves` do not into `store`.
