@@ -29,6 +29,15 @@
     # ref-following input would rebuild the package (and drag a fetch) on
     # every eval.
 
+    # Code LosOS shares with LosOS Desktop: the brand (the salmon, the
+    # palette, the boot pictures, the boot screen and the start-up sound),
+    # the kernel hardening that modules/hardening.nix sets, and the problem
+    # report core (crates/report, a Cargo git dependency of the backend).
+    common = {
+      url = "git+https://github.com/losos-project/common?shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
     # mode). Wiring it through the flake instead — devenv.lib.mkShell — fails
@@ -74,6 +83,7 @@
       impermanence,
       disko,
       pm,
+      common,
     }:
     let
       system = "x86_64-linux";
@@ -322,6 +332,7 @@
             # LosOS and its release tag, not NixOS, on everything the medium
             # shows: boot menu, splash, volume label, console banner, host
             # name, os-release.
+            common.nixosModules.branding
             ./modules/branding.nix
             ./modules/live-branding.nix
             # The boot screen, which hosts the installer: its menu, its
@@ -499,6 +510,7 @@
             ./modules/cache.nix
             ./modules/disko.nix
             ./modules/installer.nix
+            common.nixosModules.branding
             ./modules/branding.nix
             ./modules/splash.nix
           ];
@@ -512,6 +524,8 @@
           modules = [
             impermanence.nixosModules.impermanence
             disko.nixosModules.disko
+            # The kernel hardening modules/hardening.nix sets.
+            common.nixosModules.hardening
             ./modules/options.nix
             ./modules/configuration.nix
             ./modules/cache.nix
@@ -541,6 +555,7 @@
             ./modules/network-unlock.nix
             # LosOS and its release tag in the boot menu, os-release and the
             # console banners.
+            common.nixosModules.branding
             ./modules/branding.nix
             # The banner on tty1 that tells whoever is standing at the box
             # which address to open in a browser.
@@ -801,7 +816,10 @@
         losos-front-vhost = import ./nix/tests/front-vhost.nix { inherit pkgs; };
         losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs impermanence; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
-        losos-hardening = import ./nix/tests/hardening.nix { inherit pkgs; };
+        losos-hardening = import ./nix/tests/hardening.nix {
+          inherit pkgs;
+          commonHardening = common.nixosModules.hardening;
+        };
         losos-resize = import ./nix/tests/resize.nix { inherit pkgs; };
         losos-tls = import ./nix/tests/tls.nix { inherit pkgs; };
         losos-setup = import ./nix/tests/setup.nix { inherit pkgs; };
@@ -981,7 +999,7 @@
         # LAN. The Longhorn chart and real volume replication are out of scope
         # (nix/tests/mesh-storage.nix).
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
-        losos-console = import ./nix/tests/console.nix { inherit pkgs; };
+        losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
         # The text search behind the admin palette: the cloud index pass in
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
@@ -1031,8 +1049,8 @@
         # Two of three keys move an escrowed payment: an edge, the buyer's
         # box and the seller's box on a local chain (nix/tests/market-escrow.nix).
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
-        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko; };
-        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko; };
+        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko common; };
+        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko common; };
         # LosOS Repos: Forgejo's repositories moved in, the configuration
         # repository's round trip through lososd, clone and push through
         # nginx, and who it believes (nix/tests/repos.nix).
