@@ -71,6 +71,7 @@ fn gateway_gen() -> Gen<Gateway> {
             owner: "o".to_string(),
             fingerprint: "f".to_string(),
             image: "i".to_string(),
+            tls_key: String::new(),
         },
         Gateway::Refused {
             code: "c".to_string(),
