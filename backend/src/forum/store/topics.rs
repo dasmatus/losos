@@ -5,13 +5,17 @@ impl Store {
     /// answered. `page` counts from 0.
     pub fn topics(&self, category: &str, page: usize) -> Result<Vec<Topic>> {
         let db = self.db();
-        let mut stmt = db.prepare(&format!(
-            "SELECT {TOPIC_COLUMNS} FROM topics t JOIN categories c ON t.category_id = c.id
-             WHERE c.slug = ?1 ORDER BY t.pinned DESC, t.bumped DESC, t.id DESC LIMIT ?2 OFFSET ?3"
+        let mut stmt = db.prepare(&Columns::Topic.select(
+            "FROM topics t JOIN categories c ON t.category_id = c.id
+             WHERE c.slug = ?1 ORDER BY t.pinned DESC, t.bumped DESC, t.id DESC LIMIT ?2 OFFSET ?3",
         ))?;
         let rows = stmt
             .query_map(
-                params![category, PAGE as i64, (page * PAGE) as i64],
+                params![
+                    category,
+                    Limit::Page.size() as i64,
+                    (page * Limit::Page.size()) as i64
+                ],
                 topic_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
@@ -22,12 +26,16 @@ impl Store {
     /// Latest lists them. Channels are not topics and stay out.
     pub fn latest(&self, page: usize) -> Result<Vec<Topic>> {
         let db = self.db();
-        let mut stmt = db.prepare(&format!(
-            "SELECT {TOPIC_COLUMNS} FROM topics t JOIN categories c ON t.category_id = c.id
-             WHERE c.kind = 'topics' AND c.hidden = 0 ORDER BY t.bumped DESC, t.id DESC LIMIT ?1 OFFSET ?2"
-        ))?;
+        let mut stmt = db.prepare(&Columns::Topic.select("FROM topics t JOIN categories c ON t.category_id = c.id
+             WHERE c.kind = 'topics' AND c.hidden = 0 ORDER BY t.bumped DESC, t.id DESC LIMIT ?1 OFFSET ?2"))?;
         let rows = stmt
-            .query_map(params![PAGE as i64, (page * PAGE) as i64], topic_row)?
+            .query_map(
+                params![
+                    Limit::Page.size() as i64,
+                    (page * Limit::Page.size()) as i64
+                ],
+                topic_row,
+            )?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
@@ -35,8 +43,8 @@ impl Store {
     pub fn topic(&self, id: i64) -> Result<Topic> {
         self.db()
             .query_row(
-                &format!(
-                    "SELECT {TOPIC_COLUMNS} FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.id = ?1"
+                &Columns::Topic.select(
+                    "FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.id = ?1",
                 ),
                 [id],
                 topic_row,
@@ -49,8 +57,8 @@ impl Store {
         Ok(self
             .db()
             .query_row(
-                &format!(
-                    "SELECT {TOPIC_COLUMNS} FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.ref = ?1"
+                &Columns::Topic.select(
+                    "FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.ref = ?1",
                 ),
                 [reference],
                 topic_row,
@@ -81,7 +89,7 @@ impl Store {
         url: Option<&str>,
     ) -> Result<Topic> {
         let title = title_ok(title)?;
-        let body = body_ok(body, MAX_BODY)?;
+        let body = body_ok(body, Limit::Body.size())?;
         let html = render(body, Flavour::Md)?;
         let id = {
             let mut db = self.db();

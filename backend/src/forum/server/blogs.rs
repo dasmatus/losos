@@ -29,7 +29,7 @@ pub(super) async fn blogs(f: web::Data<Forum>, req: HttpRequest) -> HttpResponse
 
 pub(super) fn activity_json(v: &Value) -> HttpResponse {
     HttpResponse::Ok()
-        .content_type(ap::ACTIVITY_JSON)
+        .content_type(ap::Vocabulary::ActivityJson.text())
         .insert_header((header::VARY, "Accept"))
         .insert_header(("access-control-allow-origin", "*"))
         .body(v.to_string())
@@ -108,7 +108,7 @@ pub(super) async fn blog(
         &views,
         handle.as_deref(),
         page_n,
-        articles.len() == store::PAGE,
+        articles.len() == store::Limit::Page.size(),
     );
     render(&f, &req, &c, &shown, "blog", StatusCode::OK, main).await
 }

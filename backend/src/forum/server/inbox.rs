@@ -69,7 +69,7 @@ pub(super) async fn inbox(
         return HttpResponse::ServiceUnavailable().finish();
     };
     let name = path.into_inner();
-    if body.len() > ap::MAX_DOCUMENT {
+    if body.len() > ap::Document::Largest.bytes() {
         return HttpResponse::PayloadTooLarge().finish();
     }
     let Some(sig) = ap::parse_signature(header(&req, "signature")) else {

@@ -76,9 +76,9 @@ macro_rules! app {
 }
 
 fn as_person(req: test::TestRequest, name: &str) -> test::TestRequest {
-    req.insert_header((USER, name))
-        .insert_header((NAME, "Ana Nová"))
-        .insert_header((GROUPS, "losos-people"))
+    req.insert_header((Header::User.name(), name))
+        .insert_header((Header::Name.name(), "Ana Nová"))
+        .insert_header((Header::Groups.name(), "losos-people"))
         .insert_header(("host", "box.local"))
 }
 

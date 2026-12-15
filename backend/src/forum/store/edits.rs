@@ -12,7 +12,7 @@ impl Store {
                 "a reply from another server cannot be edited here".into(),
             ));
         }
-        let body = body_ok(body, MAX_BODY)?;
+        let body = body_ok(body, Limit::Body.size())?;
         let html = render(body, Flavour::Md)?;
         self.db().execute(
             "UPDATE posts SET body = ?2, html = ?3, edited = ?4 WHERE id = ?1",
@@ -102,7 +102,7 @@ impl Store {
             None => {
                 let t = self.start_topic_with(
                     who,
-                    BLOG_COMMENTS,
+                    Builtin::BlogComments.slug(),
                     title,
                     body,
                     Some(reference),

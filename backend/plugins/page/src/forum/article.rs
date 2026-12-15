@@ -10,7 +10,7 @@ pub fn article(
     topic: Option<i64>,
 ) -> Html {
     let mut out = crumbs(&[
-        (&t(m, "blog.title"), Some(format!("{BLOG}/"))),
+        (&t(m, "blog.title"), Some(format!("{}/", Site::Blog))),
         (&a.author_label, Some(blog_href(&a.author))),
         (&a.title, None),
     ]);

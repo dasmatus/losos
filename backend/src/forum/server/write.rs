@@ -97,7 +97,8 @@ pub(super) async fn reply(
     .await
     {
         Ok((p, count)) => {
-            let last = (usize::try_from(count).unwrap_or(1).saturating_sub(1)) / store::PAGE;
+            let last =
+                (usize::try_from(count).unwrap_or(1).saturating_sub(1)) / store::Limit::Page.size();
             let page_q = if last == 0 {
                 String::new()
             } else {

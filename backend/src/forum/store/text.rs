@@ -74,9 +74,10 @@ pub(super) fn title_ok(title: &str) -> Result<String> {
     if title.is_empty() {
         return Err(Error::Invalid("a title is needed".into()));
     }
-    if title.chars().count() > MAX_TITLE {
+    let most = Limit::Title.size();
+    if title.chars().count() > most {
         return Err(Error::Invalid(format!(
-            "a title is at most {MAX_TITLE} characters"
+            "a title is at most {most} characters"
         )));
     }
     if title.chars().any(char::is_control) {
@@ -112,10 +113,6 @@ pub(super) fn topic_row(r: &Row<'_>) -> rusqlite::Result<Topic> {
     })
 }
 
-pub(super) const TOPIC_COLUMNS: &str =
-    "t.id, c.slug, t.title, t.author, t.created, t.bumped, t.pinned, t.locked,
-     (SELECT COUNT(*) FROM posts p WHERE p.topic_id = t.id), t.ref, t.url";
-
 pub(super) fn post_row(r: &Row<'_>) -> rusqlite::Result<Post> {
     Ok(Post {
         id: r.get(0)?,
@@ -128,8 +125,6 @@ pub(super) fn post_row(r: &Row<'_>) -> rusqlite::Result<Post> {
         remote: r.get(7)?,
     })
 }
-
-pub(super) const POST_COLUMNS: &str = "id, topic_id, author, body, html, created, edited, remote";
 
 pub(super) fn article_row(r: &Row<'_>) -> rusqlite::Result<Article> {
     Ok(Article {
@@ -145,5 +140,28 @@ pub(super) fn article_row(r: &Row<'_>) -> rusqlite::Result<Article> {
     })
 }
 
-pub(super) const ARTICLE_COLUMNS: &str =
-    "id, author, slug, title, summary, body, html, published, updated";
+/// The columns each row reader above expects, in its order.
+#[derive(Clone, Copy)]
+pub(super) enum Columns {
+    Topic,
+    Post,
+    Article,
+}
+
+impl Columns {
+    fn list(self) -> &'static str {
+        match self {
+            Columns::Topic => {
+                "t.id, c.slug, t.title, t.author, t.created, t.bumped, t.pinned, t.locked,
+     (SELECT COUNT(*) FROM posts p WHERE p.topic_id = t.id), t.ref, t.url"
+            }
+            Columns::Post => "id, topic_id, author, body, html, created, edited, remote",
+            Columns::Article => "id, author, slug, title, summary, body, html, published, updated",
+        }
+    }
+
+    /// `SELECT <these columns> <rest>`.
+    pub(super) fn select(self, rest: &str) -> String {
+        format!("SELECT {} {rest}", self.list())
+    }
+}

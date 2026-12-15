@@ -30,7 +30,11 @@ pub(super) async fn comments_open_a_topic_once_and_keep_their_author() {
     )
     .await;
     let v: Value = test::read_body_json(res).await;
-    assert_eq!(v["topic"]["category"], store::BLOG_COMMENTS, "{v}");
+    assert_eq!(
+        v["topic"]["category"],
+        store::Builtin::BlogComments.slug(),
+        "{v}"
+    );
     let posts = v["posts"].as_array().unwrap();
     assert_eq!(posts.len(), 2);
     assert_eq!(posts[0]["author"], "ben");
@@ -96,7 +100,7 @@ pub(super) async fn a_blog_post_is_published_and_found_on_the_fediverse() {
         &app,
         test::TestRequest::get()
             .uri("/blog/ana")
-            .insert_header(("accept", ap::ACTIVITY_JSON))
+            .insert_header(("accept", ap::Vocabulary::ActivityJson.text()))
             .to_request(),
     )
     .await;

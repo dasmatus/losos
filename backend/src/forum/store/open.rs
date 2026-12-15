@@ -18,9 +18,9 @@ impl Store {
         )?;
         let have: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         let have = usize::try_from(have).unwrap_or(0);
-        for (n, sql) in MIGRATIONS.iter().enumerate().skip(have) {
+        for (n, step) in Migration::all().into_iter().enumerate().skip(have) {
             let tx = conn.transaction()?;
-            tx.execute_batch(sql)?;
+            tx.execute_batch(step.sql())?;
             tx.pragma_update(None, "user_version", i64::try_from(n + 1).unwrap_or(0))?;
             tx.commit()?;
         }

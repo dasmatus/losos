@@ -15,12 +15,16 @@ impl Store {
 
     pub fn articles(&self, author: &str, page: usize) -> Result<Vec<Article>> {
         let db = self.db();
-        let mut stmt = db.prepare(&format!(
-            "SELECT {ARTICLE_COLUMNS} FROM articles WHERE author = ?1 ORDER BY published DESC, id DESC LIMIT ?2 OFFSET ?3"
+        let mut stmt = db.prepare(&Columns::Article.select(
+            "FROM articles WHERE author = ?1 ORDER BY published DESC, id DESC LIMIT ?2 OFFSET ?3",
         ))?;
         let rows = stmt
             .query_map(
-                params![author, PAGE as i64, (page * PAGE) as i64],
+                params![
+                    author,
+                    Limit::Page.size() as i64,
+                    (page * Limit::Page.size()) as i64
+                ],
                 article_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
@@ -38,7 +42,7 @@ impl Store {
     pub fn article(&self, author: &str, slug: &str) -> Result<Article> {
         self.db()
             .query_row(
-                &format!("SELECT {ARTICLE_COLUMNS} FROM articles WHERE author = ?1 AND slug = ?2"),
+                &Columns::Article.select("FROM articles WHERE author = ?1 AND slug = ?2"),
                 params![author, slug],
                 article_row,
             )
@@ -57,7 +61,7 @@ impl Store {
         body: &str,
     ) -> Result<(Article, bool)> {
         let title = title_ok(title)?;
-        let body = body_ok(body, MAX_ARTICLE)?;
+        let body = body_ok(body, Limit::Article.size())?;
         let summary = summary.trim();
         if summary.chars().count() > 500 || summary.chars().any(|c| c.is_control() && c != '\n') {
             return Err(Error::Invalid("a summary is at most 500 characters".into()));

@@ -78,7 +78,7 @@ impl Curl {
             "--max-time".into(),
             self.timeout.as_secs().max(1).to_string(),
             "--max-filesize".into(),
-            MAX_DOCUMENT.to_string(),
+            Document::Largest.bytes().to_string(),
             "--proto".into(),
             if self.allow_private {
                 "=https,http".into()
@@ -99,7 +99,11 @@ impl Net for Curl {
         let (url, mut args) = self.target(url)?;
         args.extend([
             "--header".into(),
-            format!("Accept: {ACTIVITY_JSON}, {LD_JSON}"),
+            format!(
+                "Accept: {}, {}",
+                Vocabulary::ActivityJson.text(),
+                Vocabulary::LdJson.text()
+            ),
             "--header".into(),
             "User-Agent: LosOS".into(),
             "--".into(),
@@ -116,7 +120,7 @@ impl Net for Curl {
                 String::from_utf8_lossy(&out.stderr).trim()
             )));
         }
-        if out.stdout.len() > MAX_DOCUMENT {
+        if out.stdout.len() > Document::Largest.bytes() {
             return Err(Error::Invalid(format!("{url} sent too much")));
         }
         serde_json::from_slice(&out.stdout)
@@ -134,7 +138,7 @@ impl Net for Curl {
         }
         args.extend([
             "--header".into(),
-            format!("Content-Type: {ACTIVITY_JSON}"),
+            format!("Content-Type: {}", Vocabulary::ActivityJson.text()),
             "--header".into(),
             "User-Agent: LosOS".into(),
             "--output".into(),

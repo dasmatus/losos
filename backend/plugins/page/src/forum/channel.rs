@@ -41,7 +41,7 @@ pub fn message(c: &Context<'_>, p: &PostView, channel: &str) -> Html {
 pub fn channel(m: &Messages, c: &Context<'_>, cat: &CategoryView, messages: &[PostView]) -> Html {
     let base = category_href(&cat.slug);
     let mut out = crumbs(&[
-        (&t(m, "forum.title"), Some(format!("{FORUM}/"))),
+        (&t(m, "forum.title"), Some(format!("{}/", Site::Forum))),
         (&cat.name, None),
     ]);
     out.push(ui::pane_header(
@@ -86,7 +86,7 @@ pub fn channel(m: &Messages, c: &Context<'_>, cat: &CategoryView, messages: &[Po
     // Newer messages without a reload, where scripts run.
     out.push(
         el("script")
-            .attr("src", &format!("{FORUM}/live.js"))
+            .attr("src", &format!("{}/live.js", Site::Forum))
             .attr("defer", ""),
     );
     el("div").attr("data-forum", "channel").child(out).into()

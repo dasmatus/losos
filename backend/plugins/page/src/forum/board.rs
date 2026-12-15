@@ -57,7 +57,7 @@ pub fn index(m: &Messages, c: &Context<'_>, categories: &[CategoryView]) -> Html
         );
     }
     let mut out = ui::pane_header(&t(m, "forum.title"), &t(m, "forum.summary"));
-    out.push(tabs(m, c, &format!("{FORUM}/")));
+    out.push(tabs(m, c, &format!("{}/", Site::Forum)));
     out.push(notices(m, c));
     out.push(rows);
     if c.viewer.admin && c.closed.is_none() {
@@ -79,7 +79,7 @@ pub(super) fn new_category(m: &Messages) -> Html {
                 .text(&t(m, "forum.newCategory")),
         )
         .child(
-            form(&format!("{FORUM}/categories"))
+            form(&format!("{}/categories", Site::Forum))
                 .class("mt-3")
                 .child(
                     ui::field()

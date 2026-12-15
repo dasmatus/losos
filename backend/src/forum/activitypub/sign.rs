@@ -16,7 +16,7 @@ pub fn webfinger(origin: &str, host: &str, name: &str) -> Value {
         "subject": format!("acct:{name}@{host}"),
         "aliases": [actor.id()],
         "links": [
-            { "rel": "self", "type": ACTIVITY_JSON, "href": actor.id() },
+            { "rel": "self", "type": Vocabulary::ActivityJson.text(), "href": actor.id() },
             { "rel": "http://webfinger.net/rel/profile-page", "type": "text/html", "href": actor.id() },
         ],
     })

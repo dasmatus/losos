@@ -26,7 +26,7 @@ pub(super) fn signed(private: &str, key_id: &str, path: &str, body: &Value) -> t
     for (k, v) in headers {
         req = req.insert_header((k, v));
     }
-    req.insert_header(("content-type", ap::ACTIVITY_JSON))
+    req.insert_header(("content-type", ap::Vocabulary::ActivityJson.text()))
 }
 
 #[actix_web::test]

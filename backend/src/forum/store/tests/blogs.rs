@@ -13,7 +13,7 @@ pub(super) fn comments_open_one_topic_per_reference() {
             None,
         )
         .unwrap();
-    assert_eq!(t.category, BLOG_COMMENTS);
+    assert_eq!(t.category, Builtin::BlogComments.slug());
     let (t2, second) = s
         .comment(&owner(), "blog:matus/hello", "ignored", "", "Thanks", None)
         .unwrap();

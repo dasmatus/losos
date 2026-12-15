@@ -32,16 +32,38 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// LosOS Login's administrators (crate::people::ADMINS).
-const ADMINS: &str = crate::people::ADMINS;
-
 /// The headers nginx sets on every request it sends here.
-pub const USER: &str = "x-losos-forum-user";
-pub const NAME: &str = "x-losos-forum-name";
-pub const GROUPS: &str = "x-losos-forum-groups";
+#[derive(Clone, Copy)]
+pub enum Header {
+    User,
+    Name,
+    Groups,
+}
+
+impl Header {
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Header::User => "x-losos-forum-user",
+            Header::Name => "x-losos-forum-name",
+            Header::Groups => "x-losos-forum-groups",
+        }
+    }
+}
 
 /// The live channel's script: asks for newer messages and adds them.
-const LIVE_JS: &str = include_str!("../live.js");
+#[derive(Clone, Copy)]
+enum Script {
+    Live,
+}
+
+impl Script {
+    fn text(self) -> &'static str {
+        match self {
+            Script::Live => include_str!("../live.js"),
+        }
+    }
+}
 
 pub type GateFn = Box<dyn Fn() -> Gate + Send + Sync>;
 
@@ -81,15 +103,17 @@ fn name_ok(name: &str) -> bool {
 impl Forum {
     /// The person nginx named, remembered with the name they go by.
     fn person(&self, req: &HttpRequest) -> Option<Person> {
-        let name = header(req, USER);
+        let name = header(req, Header::User.name());
         if !name_ok(name) {
             return None;
         }
-        let display = header(req, NAME);
+        let display = header(req, Header::Name.name());
         let _ = self.store.saw(name, display);
         Some(Person {
             name: name.to_string(),
-            admin: header(req, GROUPS).split(',').any(|g| g.trim() == ADMINS),
+            admin: header(req, Header::Groups.name())
+                .split(',')
+                .any(|g| g.trim() == crate::people::ADMINS),
         })
     }
 

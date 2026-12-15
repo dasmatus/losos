@@ -93,7 +93,7 @@ pub fn latest(
     page: usize,
     more: bool,
 ) -> Html {
-    let base = format!("{FORUM}/latest");
+    let base = format!("{}/latest", Site::Forum);
     let mut out = ui::pane_header(&t(m, "forum.latest"), &t(m, "forum.latestSummary"));
     out.push(tabs(m, c, &base));
     out.push(notices(m, c));
@@ -113,7 +113,7 @@ pub fn category(
 ) -> Html {
     let base = category_href(&cat.slug);
     let mut out = crumbs(&[
-        (&t(m, "forum.title"), Some(format!("{FORUM}/"))),
+        (&t(m, "forum.title"), Some(format!("{}/", Site::Forum))),
         (&cat.name, None),
     ]);
     out.push(ui::pane_header(&cat.name, &cat.description));

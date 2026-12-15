@@ -33,7 +33,7 @@ pub(super) async fn latest(f: web::Data<Forum>, req: HttpRequest) -> HttpRespons
     else {
         return no_store(HttpResponse::InternalServerError()).finish();
     };
-    let more = topics.len() == store::PAGE;
+    let more = topics.len() == store::Limit::Page.size();
     let views: Vec<TopicView> = topics.iter().map(|t| topic_view(&f, t, &cats)).collect();
     let closed = closed_text(&c);
     let mut cx = c.context();
@@ -82,7 +82,14 @@ pub(super) async fn category(
     } else {
         let all = [cat.clone()];
         let ts: Vec<TopicView> = topics.iter().map(|t| topic_view(&f, t, &all)).collect();
-        page::category(&c.m, &cx, &view, &ts, page_n, topics.len() == store::PAGE)
+        page::category(
+            &c.m,
+            &cx,
+            &view,
+            &ts,
+            page_n,
+            topics.len() == store::Limit::Page.size(),
+        )
     };
     render(&f, &req, &c, &cat.name, "forum", StatusCode::OK, main).await
 }
@@ -140,7 +147,7 @@ pub(super) async fn topic(
     let closed = closed_text(&c);
     let mut cx = c.context();
     cx.closed = closed.as_deref();
-    let more = posts.len() == store::PAGE;
+    let more = posts.len() == store::Limit::Page.size();
     let views: Vec<PostView> = posts.iter().map(|p| post_view(&f, p)).collect();
     let main = page::topic(&c.m, &cx, &topic_view(&f, &t, &cats), &views, page_n, more);
     render(&f, &req, &c, &t.title, "forum", StatusCode::OK, main).await

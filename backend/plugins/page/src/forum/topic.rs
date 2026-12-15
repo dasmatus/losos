@@ -87,7 +87,7 @@ pub fn topic(
 ) -> Html {
     let base = topic_href(topic.id);
     let mut out = crumbs(&[
-        (&t(m, "forum.title"), Some(format!("{FORUM}/"))),
+        (&t(m, "forum.title"), Some(format!("{}/", Site::Forum))),
         (&topic.category_name, Some(category_href(&topic.category))),
         (&topic.title, None),
     ]);

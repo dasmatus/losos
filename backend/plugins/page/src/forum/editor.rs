@@ -14,7 +14,7 @@ pub fn editor(m: &Messages, c: &Context<'_>, name: &str, a: Option<&ArticleView>
         "blog.write"
     };
     let mut out = crumbs(&[
-        (&t(m, "blog.title"), Some(format!("{BLOG}/"))),
+        (&t(m, "blog.title"), Some(format!("{}/", Site::Blog))),
         (name, Some(base.clone())),
         (&t(m, title_key), None),
     ]);
@@ -102,7 +102,7 @@ pub fn missing(m: &Messages, c: &Context<'_>) -> Html {
     ));
     out.push(
         el("p").class("mt-4 text-center").child(
-            ui::link_button(&format!("{FORUM}/"), Variant::Secondary, Size::Sm)
+            ui::link_button(&format!("{}/", Site::Forum), Variant::Secondary, Size::Sm)
                 .text(&t(m, "forum.title")),
         ),
     );

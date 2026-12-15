@@ -69,7 +69,7 @@ impl Actor<'_> {
             "mediaType": "text/html",
             "url": self.post(&a.slug),
             "published": rfc3339(a.published),
-            "to": [PUBLIC],
+            "to": [Vocabulary::Public.text()],
             "cc": [self.followers()],
         });
         if let Some(updated) = a.updated {
@@ -88,7 +88,7 @@ impl Actor<'_> {
             "type": kind,
             "actor": self.id(),
             "published": rfc3339(at),
-            "to": [PUBLIC],
+            "to": [Vocabulary::Public.text()],
             "cc": [self.followers()],
             "object": self.article(a),
         })
@@ -102,7 +102,7 @@ impl Actor<'_> {
             "id": format!("{}#delete-{}", self.post(slug), crate::forum::store::now()),
             "type": "Delete",
             "actor": self.id(),
-            "to": [PUBLIC],
+            "to": [Vocabulary::Public.text()],
             "object": { "id": self.post(slug), "type": "Tombstone" },
         })
     }

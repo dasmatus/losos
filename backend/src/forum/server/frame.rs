@@ -87,7 +87,10 @@ pub(super) async fn render(
         (Some(p), Some(lososd)) => {
             let headers = [
                 ("Remote-User", p.name.clone()),
-                ("Remote-Groups", header(req, GROUPS).to_string()),
+                (
+                    "Remote-Groups",
+                    header(req, Header::Groups.name()).to_string(),
+                ),
                 ("X-Real-IP", header(req, "x-real-ip").to_string()),
             ];
             let asked = web::block(move || {

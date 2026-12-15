@@ -55,5 +55,5 @@ pub(super) async fn live_js() -> HttpResponse {
     HttpResponse::Ok()
         .content_type("text/javascript; charset=utf-8")
         .insert_header((header::CACHE_CONTROL, "public, max-age=3600"))
-        .body(LIVE_JS)
+        .body(Script::Live.text())
 }

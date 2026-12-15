@@ -30,11 +30,44 @@ use std::net::{IpAddr, ToSocketAddrs};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-pub const ACTIVITY_JSON: &str = "application/activity+json";
-pub const LD_JSON: &str = "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"";
-const PUBLIC: &str = "https://www.w3.org/ns/activitystreams#Public";
+/// The names ActivityPub gives to things, spelled as servers expect them.
+#[derive(Clone, Copy)]
+pub enum Vocabulary {
+    /// The media type of every activity and actor.
+    ActivityJson,
+    /// The JSON-LD media type some servers send instead.
+    LdJson,
+    /// The audience that means everyone.
+    Public,
+}
+
+impl Vocabulary {
+    #[must_use]
+    pub fn text(self) -> &'static str {
+        match self {
+            Vocabulary::ActivityJson => "application/activity+json",
+            Vocabulary::LdJson => {
+                "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\""
+            }
+            Vocabulary::Public => "https://www.w3.org/ns/activitystreams#Public",
+        }
+    }
+}
+
 /// The largest document read from another server.
-pub const MAX_DOCUMENT: usize = 256 * 1024;
+#[derive(Clone, Copy)]
+pub enum Document {
+    Largest,
+}
+
+impl Document {
+    #[must_use]
+    pub fn bytes(self) -> usize {
+        match self {
+            Document::Largest => 256 * 1024,
+        }
+    }
+}
 
 /// Whether an `Accept` header asks for ActivityPub rather than a page.
 #[must_use]

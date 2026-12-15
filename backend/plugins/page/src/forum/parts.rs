@@ -18,22 +18,22 @@ pub(super) fn count(m: &Messages, key: &str, n: i64) -> String {
 
 #[must_use]
 pub fn topic_href(id: i64) -> String {
-    format!("{FORUM}/t/{id}")
+    format!("{}/t/{id}", Site::Forum)
 }
 
 #[must_use]
 pub fn category_href(slug: &str) -> String {
-    format!("{FORUM}/c/{slug}")
+    format!("{}/c/{slug}", Site::Forum)
 }
 
 #[must_use]
 pub fn blog_href(name: &str) -> String {
-    format!("{BLOG}/{name}")
+    format!("{}/{name}", Site::Blog)
 }
 
 #[must_use]
 pub fn article_href(name: &str, slug: &str) -> String {
-    format!("{BLOG}/{name}/{slug}")
+    format!("{}/{name}/{slug}", Site::Blog)
 }
 
 /// components/ui/textarea.tsx's Textarea.
@@ -151,8 +151,8 @@ pub(super) fn tabs(m: &Messages, c: &Context<'_>, here: &str) -> Html {
     };
     el("nav")
         .class("mb-4 flex flex-wrap gap-1")
-        .child(tab(&format!("{FORUM}/"), "forum.tab.categories"))
-        .child(tab(&format!("{FORUM}/latest"), "forum.tab.latest"))
-        .child(tab(&format!("{BLOG}/"), "forum.tab.blogs"))
+        .child(tab(&format!("{}/", Site::Forum), "forum.tab.categories"))
+        .child(tab(&format!("{}/latest", Site::Forum), "forum.tab.latest"))
+        .child(tab(&format!("{}/", Site::Blog), "forum.tab.blogs"))
         .into()
 }
