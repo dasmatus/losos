@@ -28,10 +28,12 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-# Blocking HTTPS with rustls on ring; the certificate check is ours
-# (src/http.rs), so a box's self-signed certificate can be pinned.
+# Blocking HTTPS with rustls; the certificate check is ours (src/http.rs),
+# so a box's self-signed certificate can be pinned. The provider is chosen
+# per target below: aws-lc-rs where it builds, for its post-quantum key
+# exchange, and ring in the browser build.
 ureq = { version = "2", default-features = false, features = ["tls"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
 webpki-roots = "0.26"
 url = "2"
 # The versions losos-access and rPGP already use.
@@ -52,6 +54,9 @@ unicode-width = "0.2"
 # is #[cfg(not(target_arch = "wasm32"))].
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ratatui = "0.30"
+# aws-lc-rs offers the X25519MLKEM768 hybrid first, so a recorded session
+# with a box stays closed to a later quantum computer. ring has no ML-KEM.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 
 # The browser build (nix/packages.nix, losos-tui-wasm). getrandom — drawn
 # from by rand and rustls' ring — refuses to compile on wasm32 without the
@@ -64,6 +69,7 @@ ratatui = "0.30"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
 ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 ratatui = { version = "0.30", default-features = false, features = [] }
 rustls-pki-types = { version = "1", default-features = false, features = ["web", "alloc"] }
 
