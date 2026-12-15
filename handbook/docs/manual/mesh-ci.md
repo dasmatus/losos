@@ -8,11 +8,14 @@ slug: /manual/mesh-ci
 
 ![Mesh CI: this box's runner and when it takes other boxes' jobs, then the runs, one running, one cancelled and two passed, with Run workflow at the top.](../img/mesh-ci.png)
 
-Mesh CI runs the GitHub Actions workflows in your
-[LosOS Repos](losos-repos) repositories. A push or a pull request starts the
-workflows in the commit's `.github/workflows/` folder, the boxes of your
-mesh share out the jobs, and each job's result shows on the commit and in
-the pull request's checks. **Mesh CI** in the sidebar opens it at `/ci`.
+Mesh CI is the mesh's build service. It builds what you push to your
+[LosOS Repos](losos-repos) repositories, following the GitHub Actions
+workflows in the commit's `.github/workflows/` folder, and the boxes of your
+mesh share out the jobs. **Mesh CI** in the sidebar opens it at `/ci`.
+
+Checks are not its job. LosOS Repos checks every push itself, so Mesh CI
+writes nothing on the commit or in a pull request's checks, and it does not
+run `pull_request` workflows.
 
 ## When Mesh CI is there
 
@@ -24,7 +27,7 @@ runs. The runs already made stay on the disk and come back with it.
 ## Runs
 
 The page lists the newest runs first: the workflow, its number, what
-started it (a push, a pull request, or **Run workflow**), the repository,
+started it (a push or **Run workflow**), the repository,
 the commit and how long it took. Open a run to see its jobs. Each job says
 where it ran: **This box**, or **Mesh** with the name of the box that took
 it. Pick a job to read its log, step by step, with each step's exit code
@@ -113,8 +116,8 @@ priority, so the box's own work comes first.
 Workflows are read as GitHub Actions workflows, so most of them run as they
 are:
 
-- `on: push`, `pull_request` and `workflow_dispatch`, with branch and tag
-  filters;
+- `on: push` and `workflow_dispatch`, with branch and tag filters. A
+  `pull_request` trigger starts nothing;
 - jobs with `needs`, `if`, `strategy.matrix`, `outputs`, `env`, `defaults`
   and `timeout-minutes`, and the `${{ }}` expressions;
 - steps with `run`, and actions from `uses`: JavaScript, composite and

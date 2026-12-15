@@ -73,7 +73,10 @@ let
   signInPage = {
     selector = "#username";
   };
-  overview = heading hostName;
+  # The overview greets the person; the box's name is the line under it.
+  overview = {
+    selector = ''[data-testid=overview-box-name]:text-is("${hostName}")'';
+  };
   # The sign-in form, as a person fills it: Enter in the password sends it.
   signIn = [
     {
@@ -130,56 +133,66 @@ let
   gpuSwitch = {
     selector = "label[data-slot=switch]:has(#f-gpuEnable)";
   };
+  # The person sits at the sidebar's foot and again in the phone's More
+  # sheet; only one of the two is on screen.
   personMenu = {
-    selector = "details:has([data-slot=person-menu]) > summary";
+    selector = "details:has([data-slot=person-menu]) > summary >> visible=true";
+  };
+  # The phone's bottom bar has no person: it is in the More sheet.
+  openMore = {
+    click = {
+      selector = "label[data-more]";
+    };
   };
 
   # JavaScript off: from the first address to signing out.
-  withoutScript = [
-    {
-      name = "sign-in";
-      path = "/";
-      waitFor = signInPage;
-    }
-    {
-      name = "signed-in";
-      path = "/";
-      waitFor = signInPage;
-      steps = signIn;
-    }
-  ]
-  ++ pages
-  ++ [
-    {
-      name = "apply-bar";
-      path = "/settings/hardware";
-      waitFor = gpu;
-      steps = [
-        { click = gpuSwitch; }
-        # The count is the stylesheet's own text (a counter), which
-        # no locator reads; the bar showing is what the change did.
-        {
-          waitFor = {
-            selector = "[data-basic-apply]";
-          };
-        }
-      ];
-    }
-    {
-      name = "menu";
-      path = "/";
-      waitFor = overview;
-      steps = [
-        { click = personMenu; }
-        {
-          waitFor = {
-            role = "menuitem";
-            name = "Sign out";
-          };
-        }
-      ];
-    }
-  ];
+  withoutScript =
+    onPhone:
+    [
+      {
+        name = "sign-in";
+        path = "/";
+        waitFor = signInPage;
+      }
+      {
+        name = "signed-in";
+        path = "/";
+        waitFor = signInPage;
+        steps = signIn;
+      }
+    ]
+    ++ pages
+    ++ [
+      {
+        name = "apply-bar";
+        path = "/settings/hardware";
+        waitFor = gpu;
+        steps = [
+          { click = gpuSwitch; }
+          # The count is the stylesheet's own text (a counter), which
+          # no locator reads; the bar showing is what the change did.
+          {
+            waitFor = {
+              selector = "[data-basic-apply]";
+            };
+          }
+        ];
+      }
+      {
+        name = "menu";
+        path = "/";
+        waitFor = overview;
+        steps = lib.optional onPhone openMore ++ [
+          { click = personMenu; }
+          {
+            waitFor = {
+              role = "menuitem";
+              name = "Sign out";
+            };
+          }
+        ];
+      }
+    ];
 
   # Applying a change, its rebuild and its end, then signing out.
   applying = [
@@ -253,13 +266,13 @@ let
       {
         off-desktop = plan "off-desktop" {
           script = false;
-          shots = withoutScript;
+          shots = withoutScript false;
         };
         off-phone = plan "off-phone" (
           phone
           // {
             script = false;
-            shots = withoutScript;
+            shots = withoutScript true;
           }
         );
         off-apply = plan "off-apply" {

@@ -7,11 +7,11 @@ export default defineMessages({
   "mention.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "mention.files": { en: "Files", sk: "Súbory", de: "Dateien" },
   "mention.issues": { en: "Issues", sk: "Úlohy", de: "Issues" },
-  "mention.git": { en: "Git", sk: "Git", de: "Git" },
+  "mention.git": { en: "Repos", sk: "Repos", de: "Repos" },
   "mention.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
   "mention.chat": { en: "Chat", sk: "Chat", de: "Chat" },
   "mention.source.cloud": { en: "Cloud", sk: "Cloud", de: "Cloud" },
-  "mention.source.git": { en: "Git", sk: "Git", de: "Git" },
+  "mention.source.git": { en: "Repos", sk: "Repos", de: "Repos" },
   "mention.source.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
   "mention.source.chat": { en: "Chat", sk: "Chat", de: "Chat" },
   "mention.start": {

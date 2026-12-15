@@ -115,7 +115,7 @@ function Code({ repo, path, file }: { repo: Repo; path: string; file: boolean })
           ) : entry.data.type === "dir" ? (
             <>
               <Entries dir={entry.data} link={link} />
-              {readme.data !== null && readme.data.text !== null && (
+              {readme.data !== null && typeof readme.data.text === "string" && (
                 <section className="rounded-card border border-line bg-surface" data-readme>
                   <header className="border-b border-line px-4 py-2.5 text-[13px] font-medium">{readme.data.name}</header>
                   <Markdown source={readme.data.text} className="px-5 py-4" />
