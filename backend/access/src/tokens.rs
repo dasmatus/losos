@@ -289,12 +289,18 @@ impl Tokens {
 /// Is `path` one a token may reach? It must be under one of `allowed`
 /// (`/api/` on a box), carry no `..`, no fragment and no whitespace, and not
 /// be under one of `forbidden` (`/api/access`, the token routes themselves).
+/// The route is judged as the router sees it, percent-decoded once.
 pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
-    let route = path.split('?').next().unwrap_or(path);
-    if path.contains("..")
-        || path.contains('#')
-        || path.contains('\\')
-        || path.chars().any(|c| c.is_whitespace() || c.is_control())
+    let raw = path.split('?').next().unwrap_or(path);
+    if path.contains('#') || path.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let Some(route) = RawRoute(raw).decoded() else {
+        return false;
+    };
+    if [path, route.as_str()]
+        .iter()
+        .any(|p| p.contains("..") || p.contains('\\'))
         || route.contains("//")
     {
         return false;
@@ -304,6 +310,30 @@ pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
         route == p || route.starts_with(&format!("{p}/")) || route.starts_with(&format!("{p}?"))
     };
     allowed.iter().any(|a| under(a)) && !forbidden.iter().any(|f| under(f))
+}
+
+/// A route as a token sent it, before the router decodes it.
+struct RawRoute<'a>(&'a str);
+
+impl RawRoute<'_> {
+    /// The route with each `%XX` decoded once, as actix decodes it before
+    /// routing. `None` for a broken escape, for text that is not UTF-8, and
+    /// for a `%` left after decoding, which a second decoder would act on.
+    fn decoded(&self) -> Option<String> {
+        let (bytes, mut out) = (self.0.as_bytes(), Vec::with_capacity(self.0.len()));
+        let mut at = 0;
+        while let Some(&b) = bytes.get(at) {
+            if b == b'%' {
+                let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
+                out.push(u8::from_str_radix(hex, 16).ok()?);
+                at += 3;
+            } else {
+                out.push(b);
+                at += 1;
+            }
+        }
+        String::from_utf8(out).ok().filter(|s| !s.contains('%'))
+    }
 }
 
 /// The OAuth client the LosOS companion signs in as (`losos agents
@@ -511,5 +541,25 @@ mod tests {
         assert!(!ok("/api//access"));
         assert!(!ok("/api/state #"));
         assert!(ok("/api/accessibility"));
+    }
+
+    #[test]
+    fn a_percent_escape_does_not_hide_a_forbidden_route() {
+        let allowed = ["/api/"];
+        let forbidden = ["/api/access", "/api/setup"];
+        let ok = |p| path_allowed(p, &allowed, &forbidden);
+        assert!(!ok("/api/%61ccess/tokens"));
+        assert!(!ok("/api/%61%63%63%65%73%73"));
+        assert!(!ok("/api/acc%65ss?x=1"));
+        assert!(!ok("/api/%73etup/claim"));
+        assert!(!ok("%2Fapi/access"));
+        assert!(!ok("/api/%2e%2e/handbook"));
+        assert!(!ok("/api/x%2F%2Faccess"));
+        assert!(!ok("/api/%2561ccess/tokens"));
+        assert!(!ok("/api/%zzccess"));
+        assert!(!ok("/api/%6"));
+        assert!(!ok("/api/%ff"));
+        assert!(ok("/api/mail/messages/m%2D1"));
+        assert!(ok("/api/cloud/files?path=%2FDocuments%2F%C3%81+b"));
     }
 }

@@ -2987,6 +2987,9 @@ export type WindowsShare =
       on: true;
       /** Windows takes the caller's LosOS password now. */
       ready: boolean;
+      /** Closed to the caller however often the box sees their password:
+       *  they sign in with a second step, or a rule holds their account. */
+      held: boolean;
       /** The share's name under `\\<host>\`. */
       share: string;
       host: string;

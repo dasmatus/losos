@@ -731,10 +731,13 @@ impl crate::edge::Wire for CurlWire {
         }
     }
 
-    fn attest(&self, url: &str, body: &str) -> Result<String, String> {
+    fn attest(&self, url: &str, body: &str, tls_key: &str) -> Result<String, String> {
         let target = format!("{url}/passport/attest");
+        let pin = format!("sha256//{tls_key}");
         match Self::run(
             &[
+                "--pinnedpubkey",
+                &pin,
                 "--max-time",
                 "60",
                 "--header",
@@ -1334,6 +1337,7 @@ pub fn start_erase_driver(backend: &IoLosos) {
 fn curl_market(
     config: &crate::market::Config,
     op: &crate::market::Op,
+    tls_key: &str,
 ) -> anyhow::Result<(u16, String)> {
     // A listing page is small, and most routes answer in seconds; an answer
     // from an AI model is longer and slower (`Op::max_reply_bytes`,
@@ -1355,6 +1359,7 @@ fn curl_market(
             "--max-redirs",
             "0",
         ])
+        .args(["--pinnedpubkey", &format!("sha256//{tls_key}")])
         .args(["--max-time", &op.timeout_secs().to_string()])
         .args(["--max-filesize", &max_bytes.to_string()])
         .args(["--header", "Accept: application/json"])
@@ -2469,6 +2474,10 @@ impl Losos for IoLosos {
         Ok(hex(&random_bytes::<24>()?))
     }
 
+    fn connection_gate(&mut self) -> losos_gate::Gate {
+        crate::store::GateFile::read_gate()
+    }
+
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
         if !self.paths.app_repo_dir(id).exists() {
             return Ok(None);
@@ -2967,7 +2976,11 @@ impl Losos for IoLosos {
         let Some(config) = crate::market::Config::from_env() else {
             return Ok(crate::market::Outcome::Unavailable);
         };
-        let (status, body) = curl_market(&config, op)?;
+        // Only the edge that proved itself, over the TLS key it signed.
+        let Some(pin) = crate::edge::market_pin(&self.edge_cached(), &config.registrar_url) else {
+            return Ok(crate::market::Outcome::Unavailable);
+        };
+        let (status, body) = curl_market(&config, op, &pin)?;
         op.classify(status, &body)
     }
 

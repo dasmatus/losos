@@ -236,6 +236,7 @@ async function on() {
     // and above the messages; the send below takes it away.
     if (i === 0) {
       await eva.waitForFunction(() => document.body.innerText.includes("Matus is typing…"), null, { timeout: 15_000 });
+      await shot(eva, "typing-eva");
     }
     await film(owner, `typing-${i + 1}`, `${HOST}/chat/`, `typing: ${typed}`, "type", { composer });
   }
@@ -279,6 +280,9 @@ async function on() {
   if ((await heart.getAttribute("aria-pressed")) !== "true") throw new Error("the pill does not light a reaction of yours");
   await heart.click();
   await eva.getByRole("log").getByRole("button", { name: /^❤️\s*1$/ }).waitFor({ state: "detached" });
+  // Press again only once Matus's own page has the reaction gone, as a
+  // person would: a press while the pill is still lit takes it back again.
+  await owner.waitForFunction((el) => el?.getAttribute("aria-pressed") === "false", await heart.elementHandle());
   await heart.click();
   await eva.getByRole("log").getByRole("button", { name: /^❤️\s*1$/ }).waitFor();
   await evaRow.getByText("Nice. Can we plan the holiday here?").hover();
@@ -359,7 +363,8 @@ async function on() {
   await shot(owner, "share-from-cloud");
   await sendTo.getByRole("button", { name: /Eva/ }).first().click();
   const draft = owner.getByRole("textbox", { name: "Message Eva" });
-  await owner.waitForFunction(() => document.querySelector('textarea[aria-label="Message Eva"]')?.value === "The plan is in the file.");
+  // The composer is an editor, not a textarea: its text is in data-value.
+  await owner.locator('[aria-label="Message Eva"][data-value="The plan is in the file."]').waitFor();
   if (new URL(owner.url()).searchParams.has("share")) throw new Error(`the share link stayed: ${owner.url()}`);
   await draft.press("Enter");
   await eva.getByRole("log").getByText(PLAN).first().waitFor();

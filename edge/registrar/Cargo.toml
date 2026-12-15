@@ -74,7 +74,7 @@ rand = "0.8"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
-if-addrs = "0.15"
+if-addrs = "0.16"
 # The tunnel's fallback where UDP does not get through (`tunnel`): TLS over
 # TCP carrying HTTP/2 streams. All four are already in the lock tree through
 # reqwest and hyper.

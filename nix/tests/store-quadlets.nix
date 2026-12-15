@@ -1,23 +1,11 @@
-# A unit test for modules/quadlets.nix's store half: the exact sync script
-# the appliance runs, driven against fixtures on disk. No VM, no KVM, no
-# image pulls — what is under test is the translation of store records into
-# quadlet units and the refusal of records that would escalate.
-#
-# It proves, with the real generator and the real rootless stub:
-#
-#   1. one installed MCP produces exactly one .container unit;
-#   2. one installed Docker Hub service produces a SEPARATE unit, whose
-#      image is the service's and whose LAN route goes through Traefik's
-#      lan-only middleware;
-#   3. every unit carries the app invariants: host network, keep-id, the
-#      unprivileged uid, no new privileges, no capabilities, and volumes
-#      only under the user's data directory;
-#   4. secrets from `values` are in a 0600 credential file loaded with
-#      LoadCredential, never in the unit;
-#   5. a group-writable record and a record that asks for root, a
-#      capability, a host path or cluster credentials are both refused, and
-#      neither produces a unit;
-#   6. adding and removing a record adds and removes exactly one unit.
+# A unit test for modules/quadlets.nix's store half: the sync script the
+# appliance runs, against fixtures on disk (no VM, no pulls). It proves: one
+# MCP gives one .container unit; a Docker Hub service gives a separate unit
+# routed through Traefik's lan-only middleware; every unit keeps the app
+# invariants (host network, keep-id, unprivileged uid, no new privileges or
+# capabilities, volumes under the data dir); secrets sit in a 0600
+# LoadCredential file; group-writable or escalating records are refused; and
+# adding or removing a record adds or removes exactly one unit.
 { pkgs }:
 
 let
@@ -37,6 +25,7 @@ let
   };
   cfg = machine.config;
   sync = cfg.lososInternal.store.syncScript;
+  lososd = import ./store-quadlets-lososd.nix { inherit cfg; };
 in
 
 pkgs.runCommand "losos-store-quadlets-test"
@@ -61,6 +50,7 @@ pkgs.runCommand "losos-store-quadlets-test"
     export LOSOS_STORE_DATA_DIR="$work/data"
     export LOSOS_STORE_TRAEFIK_DIR="$work/traefik"
     export LOSOS_STORE_DRY_RUN=1
+    export LOSOS_STORE_SOCKET_DIR="$work/run"
     # A build runs as a build user, not uid 0; make the ownership check use
     # that uid so the fixtures are trusted. The refusal cases below test the
     # mode and the contents instead.
@@ -71,7 +61,9 @@ pkgs.runCommand "losos-store-quadlets-test"
         { "id": "mcp-search" },
         { "id": "svc-notes" },
         { "id": "evil-install" },
-        { "id": "evil-escalate" }
+        { "id": "evil-escalate" },
+        { "id": "ins-0000000000000001" },
+        { "id": "ins-0000000000000002" }
       ],
       "shares": [] }
     JSON
@@ -116,10 +108,12 @@ pkgs.runCommand "losos-store-quadlets-test"
     JSON
     chmod 0644 "$state/installed/evil-escalate.json"
 
-    echo '=== sync 1: one MCP, one service, two refusals ==='
+    ${lososd.records}
+    echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
     count() { find "$qdir" -maxdepth 1 -name '*.container' | wc -l; }
-    [[ "$(count)" == 2 ]] || { echo "FAIL: expected 2 units, got $(count)"; exit 1; }
+    [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
+    ${lososd.checks}
     [[ -e "$qdir/losos-store-mcp-mcp-search.container" ]] || { echo "FAIL: MCP unit missing"; exit 1; }
     [[ -e "$qdir/losos-store-service-svc-notes.container" ]] || { echo "FAIL: service unit missing"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-install.container" ]] || { echo "FAIL: writable record got a unit"; exit 1; }
@@ -142,7 +136,7 @@ pkgs.runCommand "losos-store-quadlets-test"
       grep -Fq "Volume=$work/data/" "$f" || { echo "FAIL: $f has no data volume"; exit 1; }
     done
     grep -Fq 'ContainerName=losos-store-mcp-mcp-search' "$mcp" || { echo "FAIL: MCP container name"; exit 1; }
-    grep -Fq 'Image=docker.io/node:22-alpine' "$mcp" || { echo "FAIL: MCP runtime image"; exit 1; }
+    grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$mcp" || { echo "FAIL: MCP runtime image"; exit 1; }
     grep -Fq 'ContainerName=losos-store-service-svc-notes' "$svc" || { echo "FAIL: service container name"; exit 1; }
     grep -Fq 'Image=docker.io/library/nginx:1.27-alpine' "$svc" || { echo "FAIL: service image"; exit 1; }
     [[ "$(grep -c '^\[Container\]' "$mcp")" == 1 ]] || { echo "FAIL: MCP is not one container"; exit 1; }
@@ -161,7 +155,8 @@ pkgs.runCommand "losos-store-quadlets-test"
 
     echo '=== sync 2: add one MCP, get one more unit ==='
     cat > "$state/store.json" <<'JSON'
-    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }, { "id": "mcp-echo" }], "shares": [] }
+    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }, { "id": "mcp-echo" },
+        { "id": "ins-0000000000000001" }, { "id": "ins-0000000000000002" }], "shares": [] }
     JSON
     cat > "$state/installed/mcp-echo.json" <<'JSON'
     { "id": "mcp-echo", "kind": "mcp", "name": "Echo", "source": "oci",
@@ -169,18 +164,19 @@ pkgs.runCommand "losos-store-quadlets-test"
       "values": { "transport": "http", "port": 30101 } }
     JSON
     ${sync}/bin/losos-store-sync
-    [[ "$(count)" == 3 ]] || { echo "FAIL: expected 3 units, got $(count)"; exit 1; }
+    [[ "$(count)" == 5 ]] || { echo "FAIL: expected 5 units, got $(count)"; exit 1; }
     [[ -e "$qdir/losos-store-mcp-mcp-echo.container" ]] || { echo "FAIL: added MCP has no unit"; exit 1; }
     grep -Fq 'Image=ghcr.io/losos/mcp-echo:1' "$qdir/losos-store-mcp-mcp-echo.container" \
       || { echo "FAIL: OCI MCP image"; exit 1; }
 
     echo '=== sync 3: remove it again ==='
     cat > "$state/store.json" <<'JSON'
-    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" }], "shares": [] }
+    { "installed": [{ "id": "mcp-search" }, { "id": "svc-notes" },
+        { "id": "ins-0000000000000001" }, { "id": "ins-0000000000000002" }], "shares": [] }
     JSON
     rm "$state/installed/mcp-echo.json"
     ${sync}/bin/losos-store-sync
-    [[ "$(count)" == 2 ]] || { echo "FAIL: expected 2 units after removal, got $(count)"; exit 1; }
+    [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units after removal, got $(count)"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-mcp-echo.container" ]] || { echo "FAIL: removed unit still there"; exit 1; }
 
     {
