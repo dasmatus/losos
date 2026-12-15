@@ -8,6 +8,7 @@
 //! dialogs open from a checkbox's label, and what moves, moves in CSS.
 
 pub mod custom;
+pub mod desk;
 pub mod format;
 pub mod host;
 pub mod pages;
@@ -531,6 +532,7 @@ fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Resp
         ("/", _) => {
             let browser = web::forwarded(req).host;
             let o = pages::Overview::read(host, &browser, &ctx.m);
+            let desk = desk::Desk::read(host, &ctx);
             if o.status.building() {
                 ctx.refresh = Some(5);
             }
@@ -541,6 +543,7 @@ fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Resp
                 pages::overview(
                     &ctx,
                     &o,
+                    &desk,
                     custom::changed(changed.as_ref(), "overview").as_deref(),
                 ),
             )

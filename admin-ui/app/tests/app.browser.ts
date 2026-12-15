@@ -100,6 +100,7 @@ interface OpenOptions {
   viewport?: ViewportSize;
   locale?: string;
   market?: unknown;
+  desk?: boolean;
   llm?: unknown;
   quote?: unknown;
   // [script, arg] run in the page before the app, such as a browser wallet.
@@ -189,6 +190,9 @@ async function open({
   onboardUrl = 'https://connect.stripe.com/setup/e/acct_test/abc',
   now = null,
   cloud = null,
+  // The Overview's desk: recent files, chat people, repositories and the
+  // tracker, answered as LosOS Cloud, lososd and LosOS Repos answer them.
+  desk = false,
   // A person signed in through the box's sign-in page (Authelia's cookie),
   // as GET /api/me describes them; null for none.
   person = null,
@@ -447,6 +451,7 @@ async function open({
   if (init !== null) await page.addInitScript(...init);
   // The apps the homepage probes, when a check wants them answering the way
   // a set-up box does: LosOS Cloud's status document and LosOS Repos's page.
+  if (desk) await routeDesk(page);
   if (cloud !== null) {
     await page.route('**/status.php', (route) => json(route, 200, { installed: true, productname: 'LosOS Cloud' }));
     await page.route('**/repos/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
@@ -1260,7 +1265,7 @@ await check('the sidebar names the box and whether it is answering, from the sam
   assert.equal(await status.getByText(/192\.168/).count(), 0, 'an address is drawn as the name');
   const home = page.getByTestId('overview-box-name');
   await home.getByText('mattbox', { exact: true }).waitFor();
-  const homeHealth = home.locator('xpath=following-sibling::p').first();
+  const homeHealth = home.locator('xpath=..');
   assert.match(await homeHealth.innerText(), /Answering/);
   assert.deepEqual(errors, []);
   await page.close();
@@ -1589,21 +1594,63 @@ await check('About leads with the address this browser is using and names the .l
   await page.close();
 });
 
-const tiles = (page: Page) =>
-  page.getByRole('list', { name: 'Apps on this box' }).getByRole('link').evaluateAll((links) =>
-    links.map((a) => [a.textContent!.trim(), a.getAttribute('href')] as [string, string | null]),
+/* The Overview's desk, as the apps answer: two recent files, Eva to write
+ * to, one repository of the person's with a pull request open (and one
+ * without, left out), and two issues assigned to them on one board. */
+async function routeDesk(page: Page) {
+  const stamp = Math.floor(Date.now() / 1000) - 120;
+  await page.route('**/cloud/api/files/recent', (route) =>
+    json(route, 200, { entries: [
+      { id: 7, path: 'Plans.md', name: 'Plans.md', dir: false, size: 10, mtime: stamp, etag: 'a', mime: 'text/markdown', favorite: false },
+      { id: 8, path: 'Budget.sheetx', name: 'Budget.sheetx', dir: false, size: 10, mtime: stamp - 3600, etag: 'b', mime: 'application/octet-stream', favorite: false },
+    ] }),
   );
+  await page.route('**/api/chat/people', (route) =>
+    json(route, 200, { people: [{ userId: '@matus:box', displayName: 'Matus' }, { userId: '@eva:box', displayName: 'Eva' }] }),
+  );
+  const repo = (name: string, id: number) => ({ id, owner: { login: 'notshared' }, name, full_name: `notshared/${name}`, empty: false, permissions: { admin: true, push: true, pull: true } });
+  await page.route('**/repos/api/v1/user', (route) => json(route, 200, { id: 1, login: 'notshared' }));
+  await page.route('**/repos/api/v1/user/repos', (route) => json(route, 200, [repo('losos', 1), repo('quiet', 2)]));
+  await page.route('**/repos/api/v1/repos/*/*/pulls?state=open', (route) =>
+    json(route, 200, route.request().url().includes('/losos/') ? [{ number: 4, title: 'Greet the owner', state: 'open', updated_at: '2026-12-15T07:00:00Z', created_at: '2026-12-15T07:00:00Z' }] : []),
+  );
+  const state = { id: 1, projectId: 3, name: 'In progress', category: 'started', color: '#c2410c', position: 1 };
+  const issue = (n: number, title: string) => ({ id: n, projectId: 3, key: `HOME-${n}`, number: n, title, state, priority: 2, assignee: 'notshared' });
+  await page.route('**/repos/api/v1/tracker', (route) =>
+    json(route, 200, { me: 'notshared', projects: [{ id: 3, key: 'HOME', name: 'Home', color: '#2563eb' }], views: [], unread: 0, assigned: 2, people: [], ai: false, today: '2026-12-15' }),
+  );
+  await page.route('**/repos/api/v1/tracker/issues?*', (route) => json(route, 200, { issues: [issue(1, 'Fix the gate'), issue(2, 'Paint the fence')] }));
+}
 
-await check('the homepage has a tile for each page of LosOS Cloud, LosOS Repos and Settings', async () => {
-  const { page, errors } = await open({ stored: true, cloud: {} });
-  await page.getByRole('link', { name: 'Photos' }).waitFor();
-  assert.deepEqual(await tiles(page), [
-    ['Files', '/cloud/files'],
-    ['Photos', '/cloud/photos'],
-    ['Code', '/repos/'],
-    ['Issues', '/repos/issues'],
-    ['Settings', '/settings'],
-  ]);
+await check('the homepage greets the person and shows their files, a quick message, pull requests and boards', async () => {
+  const { page, errors } = await open({
+    desk: true,
+    person: { name: 'matus', displayName: 'Matus', groups: ['losos-admins'], admin: true, spareKey: false, sections: [], shared: ['chat'] },
+  });
+  await page.getByTestId('overview-greeting').getByText(/, Matus$/).waitFor();
+  const files = page.locator('[data-desk="files"]');
+  await files.getByRole('link', { name: /Plans\.md/ }).waitFor();
+  assert.equal(await files.getByRole('link', { name: /Plans\.md/ }).getAttribute('href'), '/cloud/open/7');
+  const repos = page.locator('[data-desk="repos"]');
+  await repos.getByText('Greet the owner', { exact: false }).waitFor();
+  assert.equal(await repos.getByText('quiet').count(), 0, 'a repository with no pull request open is listed');
+  assert.equal(await repos.getByRole('link', { name: /losos/ }).getAttribute('href'), '/repos/notshared/losos/pulls');
+  const boards = page.locator('[data-desk="boards"]');
+  await boards.getByRole('link', { name: /Fix the gate/ }).waitFor();
+  assert.equal(await boards.getByRole('link', { name: /Paint the fence/ }).getAttribute('href'), '/repos/issues/HOME-2');
+  await boards.getByRole('link', { name: 'Home', exact: true }).waitFor();
+  const message = page.locator('[data-desk="message"]');
+  assert.deepEqual(await message.locator('option').allInnerTexts(), ['Eva'], 'the person can write to themselves');
+  // Widgets come after the desk.
+  const order = await page.locator('.losos-overview > *').evaluateAll((els) => els.map((e) => e.getAttribute('data-desk') ?? e.tagName.toLowerCase()));
+  assert.deepEqual(order.filter((x) => x !== 'div'), ['header', 'files', 'message', 'repos', 'boards', 'section']);
+  await page.route('**/chat/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>chat</title>' }));
+  await message.getByRole('textbox', { name: 'Message' }).fill('Lunch at one?');
+  await message.getByRole('button', { name: 'Send' }).click();
+  await page.waitForURL(/\/chat\//);
+  const sent = new URL(page.url());
+  assert.equal(sent.searchParams.get('with'), '@eva:box');
+  assert.equal(sent.searchParams.get('text'), 'Lunch at one?');
   assert.deepEqual(errors, []);
   await page.close();
 });

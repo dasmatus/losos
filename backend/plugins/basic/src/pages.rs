@@ -3,6 +3,7 @@
 //! the panes of switches and the name (screens/settings/pane-*.tsx), the
 //! search, and a page that says what is not here yet.
 
+use crate::desk::Desk;
 use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
@@ -116,12 +117,13 @@ fn bytes(v: &Value, key: &str) -> Option<u64> {
 type Tile<'a> = (&'a str, &'a str, &'a str, String, Option<(&'a str, String)>);
 
 /// The Overview, or the administrator's page in its place when they changed
-/// it (`custom`, crate::custom): its blocks are the header, the change being
-/// applied and the card of apps. Glance, the widgets, needs a script.
-pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
+/// it (`custom`, crate::custom): the greeting, the change being applied,
+/// the desk's cards (crate::desk) and, when a page places them, the box's
+/// name and the card of apps. Glance, the widgets, needs a script.
+pub fn overview(ctx: &Ctx, o: &Overview, desk: &Desk, custom: Option<&str>) -> Html {
     let m = &ctx.m;
     let header = el("header")
-        .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in")
+        .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in lg:col-span-2")
         .child(
             el("div")
                 .class("min-w-0 flex-1")
@@ -270,7 +272,7 @@ pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
     let apps = Html::from(apps);
     let card = |hide_storage: bool| -> Html {
         let card = ui::card()
-            .class("overflow-hidden")
+            .class("overflow-hidden lg:col-span-2")
             .child(ui::card_content().class("pt-5").child(apps.clone()));
         if hide_storage {
             return card.into();
@@ -289,16 +291,34 @@ pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
         Html::new()
     };
 
+    let greeting = Desk::greeting(ctx, &o.host_name);
+    let setup = if o.files {
+        Html::new()
+    } else {
+        el("div")
+            .class("lg:col-span-2")
+            .child(setup_prompt(m))
+            .into()
+    };
     let body = match custom {
-        None => header.with(applying).with(card(false)),
+        None => ["RecentFiles", "QuickMessage", "Repos", "Boards"]
+            .iter()
+            .fold(greeting.with(applying).with(setup), |page, name| {
+                page.with(desk.card(ctx, name))
+            }),
         Some(html) => crate::custom::splice(html, |name, props| match name {
+            "Greeting" => greeting.clone(),
             "BoxName" => header.clone(),
             "Applying" => applying.clone(),
+            "Setup" => setup.clone(),
             "Apps" => card(props.get("hideStorage") == Some(&Value::Bool(true))),
-            _ => Html::new(),
+            _ => desk.card(ctx, name),
         }),
     };
-    el("div").class("flex flex-col gap-4").child(body).into()
+    el("div")
+        .class("losos-overview grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
+        .child(body)
+        .into()
 }
 
 /// AppGrid.tsx's SetupPrompt. The first-run wizard is a script page, so

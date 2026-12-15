@@ -31,6 +31,7 @@ import { chatDocument } from "./document";
 import { Composer } from "./composer";
 import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
 import { readShare, ShareDialog } from "./cloud";
+import { quickText, useQuickSend } from "./quick-send";
 import { linkedCall, linkedRoom, withoutCall, withoutLink, withUserId } from "./links";
 import { useDetailsOn } from "@/components/details";
 import { blackOut } from "@/lib/sensitive";
@@ -332,12 +333,14 @@ function ChatHome({ signed }: { signed: Signed }) {
   const linked = React.useRef(false);
   const ring = React.useRef<{ room: string; video: boolean; onlyJoin?: boolean } | null>(null);
   const [share, setShare] = React.useState<{ paths: string[]; text: string } | null>(null);
+  const quickSend = useQuickSend(client, (error) => failed(t, error));
   React.useEffect(() => {
     if (linked.current) return;
     linked.current = true;
     const search = new URLSearchParams(window.location.search);
     const raw = search.get("with") ?? search.get("dm");
-    const shared = readShare(search);
+    const quick = quickText(search);
+    const shared = quick === null ? readShare(search) : null;
     // `?join=<room>` from a LosOS Repos repository: that room, joined first.
     // With `&call=voice|video`, from the notice a call leaves for other
     // Matrix apps, the call going on there too.
@@ -369,10 +372,11 @@ function ChatHome({ signed }: { signed: Signed }) {
     openDirect(client, userId)
       .then((roomId) => {
         if (video !== null) ring.current = { room: roomId, video };
+        if (quick !== null) quickSend(roomId, quick);
         setCurrent(roomId);
       })
       .catch((error: unknown) => failed(t, error));
-  }, [client, me, navigate, setCurrent, t]);
+  }, [client, me, navigate, quickSend, setCurrent, t]);
   // Every render: a room just made reaches the client a sync later, and
   // calls are available once their session is up.
   React.useEffect(() => {

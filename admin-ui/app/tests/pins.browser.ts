@@ -153,6 +153,14 @@ async function open({
   await page.route('**/api/apps', (route) =>
     authed(route) ? json(route, 200, APPS) : json(route, 401, { error: 'unauthorized' }),
   );
+  // The tiles pin their apps. They are a block an administrator places
+  // on the Overview, not the default, so this box's Overview places them.
+  await page.route('**/api/pages', (route) =>
+    json(route, 200, {
+      pages: { overview: { html: '<losos-block data-block="Apps" data-props="{}"></losos-block>', at: '2026-12-15T08:00:00Z', by: 'matus' } },
+      style: null,
+    }),
+  );
   await page.route('**/api/pins', (route) => {
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     if (route.request().method() === 'PUT') {

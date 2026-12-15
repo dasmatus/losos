@@ -31,14 +31,11 @@ let
       name = "admin-home";
       path = "/";
       settle = 1500;
-      # The tiles, once the box has found its apps: both columns in the
-      # same state, not one of them still loading.
+      # The greeting, once the person is known: every variant in the same
+      # state.
       steps = [
         {
-          waitFor = {
-            role = "link";
-            name = "Files";
-          };
+          waitFor.selector = "[data-testid=overview-greeting]";
           timeout = 120000;
         }
       ];
@@ -243,10 +240,7 @@ let
           settle = 1500;
           steps = [
             {
-              waitFor = {
-                role = "link";
-                name = "Files";
-              };
+              waitFor.selector = "[data-testid=overview-greeting]";
               timeout = 120000;
             }
           ];

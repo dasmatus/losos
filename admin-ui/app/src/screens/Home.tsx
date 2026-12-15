@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AppGrid } from "@/components/AppGrid";
+import { AppGrid, SetupPrompt } from "@/components/AppGrid";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { HelpLink } from "@/components/ui/help-link";
@@ -26,6 +26,7 @@ import {
   deriveApps,
   formatBytes,
   CODE_BASE,
+  SETUP_ROUTE,
   formatUptime,
   probeApps,
   recallAvailability,
@@ -39,9 +40,15 @@ import { t as translate } from "@/lib/i18n";
 import { Rich, useT } from "@/lib/i18n-react";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
+import { Greeting } from "@/home/greeting";
+import { MyBoards } from "@/home/my-boards";
+import { MyRepos } from "@/home/my-repos";
+import { QuickMessage } from "@/home/quick-message";
+import { RecentFiles } from "@/home/recent-files";
 
-/* The homepage — the grid of apps, and the two facts worth a glance above and
- * below it.
+/* The homepage: a greeting, the person's own things (recent files, a quick
+ * message, repositories with pull requests open, issues assigned to them;
+ * src/home/), and the widgets at the foot.
  *
  * This is the page a browser opens at the box's name, so the order it does
  * things matters more than on any other screen:
@@ -139,7 +146,7 @@ export function Home({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="losos-overview grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <OverviewContext.Provider value={overview}>
         <Page id="overview" blocks={OVERVIEW_BLOCKS} />
       </OverviewContext.Provider>
@@ -171,7 +178,35 @@ function useOverview(): OverviewFacts {
   return facts;
 }
 
+/* The blocks are a two-column grid on a wide screen: the desk's cards
+ * (RecentFiles, QuickMessage, Repos, Boards) take one column each, and
+ * every other block the whole row. */
 const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
+  Greeting() {
+    const o = useOverview();
+    return <Greeting hostName={o.hostName} health={o.health} showThemeSwitch={o.showThemeSwitch} />;
+  },
+  Setup() {
+    const o = useOverview();
+    if (!o.model.offerSetup) return null;
+    return (
+      <div className="lg:col-span-2">
+        <SetupPrompt setupRoute={SETUP_ROUTE} />
+      </div>
+    );
+  },
+  RecentFiles({ props }) {
+    return <RecentFiles count={desk(props["count"])} />;
+  },
+  QuickMessage() {
+    return <QuickMessage />;
+  },
+  Repos({ props }) {
+    return <MyRepos count={desk(props["count"])} />;
+  },
+  Boards({ props }) {
+    return <MyBoards count={desk(props["count"])} />;
+  },
   BoxName() {
     const o = useOverview();
     return (
@@ -186,16 +221,16 @@ const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
   Applying() {
     const o = useOverview();
     return (
-      <>
+      <div className="flex flex-col gap-4 empty:hidden lg:col-span-2">
         {o.status !== null && <ApplyingChange status={o.status} offer={o.game.offer} />}
         {o.game.panel}
-      </>
+      </div>
     );
   },
   Apps({ props }) {
     const o = useOverview();
     return (
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden lg:col-span-2">
         <CardContent className="pt-5">
           <AppGrid model={o.model} />
         </CardContent>
@@ -213,12 +248,18 @@ const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
     const o = useOverview();
     if (o.widgets === undefined) return null;
     return (
-      <section aria-label={t("home.glance.label")} className="flex flex-col gap-3">
+      <section aria-label={t("home.glance.label")} className="flex flex-col gap-3 lg:col-span-2">
         {o.widgets}
       </section>
     );
   },
 };
+
+/** A card's `count` prop: how many rows, six unless the page says. */
+function desk(count: unknown): number {
+  const n = typeof count === "string" ? Number.parseInt(count, 10) : count;
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(20, Math.max(1, Math.round(n))) : 6;
+}
 
 export default Home;
 
@@ -239,7 +280,7 @@ function HomeHeader({
 }) {
   const t = useT();
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in lg:col-span-2">
       <div className="min-w-0 flex-1">
         <h1
           data-testid="overview-box-name"

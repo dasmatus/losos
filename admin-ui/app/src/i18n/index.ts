@@ -26,6 +26,7 @@ import git from "./repos";
 import tracker from "./tracker";
 import gitReview from "./repos-review";
 import home from "./home";
+import homeDesk from "./home-desk";
 import inference from "./inference";
 import install from "./install";
 import diagrams from "./diagrams";
@@ -77,6 +78,7 @@ export const MESSAGES = {
   ...shell,
   ...tv,
   ...home,
+  ...homeDesk,
   ...offline,
   ...wizard,
   ...settings,

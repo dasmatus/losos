@@ -200,13 +200,42 @@ fn the_overview_draws_without_a_script() {
     assert_eq!(r.status, 200);
     let page = html(&r);
     no_script(&page);
-    assert!(page.contains(">losos</h1>"));
-    assert!(page.contains("data-app=\"files\""));
-    assert!(!page.contains("data-app=\"code\""));
-    assert!(page.contains("w-[25%]"));
+    assert!(page.contains("data-testid=\"overview-greeting\""));
+    assert!(page.contains(">losos</span>"));
+    assert!(page.contains("data-desk=\"files\""));
+    assert!(page.contains("href=\"/cloud/recent\""));
+    assert!(page.contains("data-desk=\"repos\""));
+    assert!(page.contains("data-desk=\"boards\""));
+    // Chat is not on this box for them: no quick message.
+    assert!(!page.contains("data-desk=\"message\""));
+    // The tiles are a block a page may place, not the default.
+    assert!(!page.contains("data-app=\"files\""));
     assert!(page.contains("href=\"/assets/index-AB.css\""));
     assert!(page.contains("href=\"/basic/counts.css?lang=en\""));
     assert!(page.contains("data-notice=\"mesh\""));
+}
+
+#[test]
+fn the_quick_message_opens_chat_with_the_text() {
+    let mut f = Fake::owner();
+    f.set("/api/me", json!({"name": "matus", "displayName": "Matus", "admin": true, "standalone": true, "sections": [], "shared": ["chat"]}));
+    f.set(
+        "/api/chat/people",
+        json!({"people": [
+            {"userId": "@matus:box", "displayName": "Matus"},
+            {"userId": "@eva:box", "displayName": "Eva"}
+        ]}),
+    );
+    let page = html(&get(&mut f, "/api/basic/", "/api/basic/"));
+    no_script(&page);
+    let form = &page[page.find("data-desk=\"message\"").unwrap()..];
+    assert!(form.contains("action=\"/chat/\""));
+    assert!(form.contains("value=\"@eva:box\""));
+    assert!(
+        !form.contains("value=\"@matus:box\""),
+        "the person can write to themselves"
+    );
+    assert!(form.contains("name=\"text\""));
 }
 
 #[test]
