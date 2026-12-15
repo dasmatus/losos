@@ -34,6 +34,13 @@ async function open(): Promise<{ page: Page; violations: string[] }> {
     json(route, { name: 'eva', displayName: 'Eva Novak', groups: ['losos-account'], admin: false, spareKey: false, sections: ['account'], standalone: true, locked: [] }),
   );
   await page.route('**/api/status', (route) => json(route, { state: 'idle', progress: 0, message: '' }));
+  await page.route('**/api/state', (route) => json(route, { mode: 'local', sharing: false }));
+  await page.route('**/api/settings', (route) =>
+    json(route, { sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00', hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false }),
+  );
+  await page.route('**/api/profiles/eva', (route) =>
+    json(route, { name: 'eva', displayName: 'Eva Novak', pronouns: '', about: '', accent: 'violet', accentChosen: false, picture: null, banner: null }),
+  );
   await page.route('**/api/account', (route) =>
     json(route, {
       name: 'eva',
@@ -55,13 +62,16 @@ const presenting = (page: Page) => page.evaluate(() => document.documentElement.
 const painted = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-fill-color'));
 const shoot = async (page: Page, name: string) => {
-  if (shots) await page.screenshot({ path: `${shots}/presenting/${name}.png` });
+  if (!shots) return;
+  await page.getByTestId('account-email').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}/presenting/${name}.png` });
 };
 
 console.log('admin-ui presentation mode checks');
 
 await check('Alt+Shift+H hides the email field, the mark explains it, and a reload keeps it', async () => {
   const { page, violations } = await open();
+  await page.getByTestId('account-new-password').fill('Correct-Horse-Battery-9');
   await shoot(page, 'before');
   assert.equal(await presenting(page), '');
   assert.notEqual(await painted(page, 'account-email'), 'rgba(0, 0, 0, 0)');
