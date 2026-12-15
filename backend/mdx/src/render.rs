@@ -865,6 +865,8 @@ impl<'a> Writer<'a> {
                 self.math(&get("tex"), !inline);
             }
             "Chart" => self.chart(node, &props),
+            "Issue" => self.issue(node, &props, flow),
+            "Board" => self.board(node, &props),
             "Mention" => {
                 let login = get("login");
                 self.raw(&format!(
@@ -1044,6 +1046,7 @@ const INLINE: &[&str] = &[
     "Date",
     "Embed",
     "Equation",
+    "Issue",
     "Mention",
     "PageNumber",
     "Ref",

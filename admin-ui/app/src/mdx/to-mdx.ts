@@ -10,6 +10,7 @@
 import type { Mark, Node as PMNode } from "prosemirror-model";
 import { escapeText } from "./escape";
 import { sourceOf } from "./from-mdast";
+import { boardAttrNames } from "./tracker-schema";
 
 export { escapeText };
 
@@ -128,6 +129,8 @@ function leaf(node: PMNode, lineStart: boolean, ctx: InlineContext): string {
         ["href", a["href"]],
         ["title", a["title"]],
       ])} />`;
+    case "issue":
+      return `<Issue${props([["id", a["id"]]])} />`;
     case "raw_inline":
       return a["source"] ?? "";
     default:
@@ -337,6 +340,8 @@ export function block(node: PMNode): string {
       return element("Figure", props([["caption", s("caption")], ["id", s("id")], ["kind", s("kind")]]), children(node));
     case "chart":
       return `<Chart${props([["src", s("src")], ["range", s("range")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
+    case "board":
+      return `<Board${props(boardAttrNames().map((k) => [k, s(k)]))} />`;
     case "page_break":
       return "<PageBreak />";
     case "toc":

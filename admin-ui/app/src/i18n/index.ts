@@ -43,6 +43,7 @@ import notifications from "./notifications";
 import office from "./office";
 import paper from "./paper";
 import paperFigures from "./paper-figures";
+import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import palette from "./palette";
 import panes from "./panes";
@@ -124,6 +125,7 @@ export const MESSAGES = {
   ...office,
   ...paper,
   ...paperFigures,
+  ...officeEmbeds,
   ...mail,
   ...contacts,
   ...calendar,

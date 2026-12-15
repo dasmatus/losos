@@ -93,6 +93,16 @@
   text-decoration: none;
 }
 
+:where(.mdx-document, .note-body) .mdx-board {
+  margin: 0 0 1em;
+}
+:where(.mdx-document, .note-body) :is(.mdx-issue, .mdx-board-link) {
+  font-weight: 500;
+}
+:where(.mdx-document, .note-body) .mdx-board :is(h4, p) {
+  margin: 0;
+}
+
 :where(.mdx-document, .note-body) :is(.mdx-toc, .mdx-lof) {
   padding: 0.6em 1em;
   border-left: 2px solid var(--hair);

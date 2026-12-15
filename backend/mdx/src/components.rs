@@ -233,6 +233,25 @@ pub const COMPONENTS: &[Component] = &[
         ],
         required: &["value"],
     },
+    Component {
+        name: "Issue",
+        props: &[("id", Prop::Text)],
+        required: &["id"],
+    },
+    Component {
+        name: "Board",
+        props: &[
+            ("project", Prop::Text),
+            ("state", Prop::Text),
+            ("assignee", Prop::Text),
+            ("label", Prop::Text),
+            ("q", Prop::Text),
+            ("layout", Prop::Choice(&["list", "board"])),
+            ("title", Prop::Text),
+            ("limit", Prop::Number),
+        ],
+        required: &[],
+    },
 ];
 
 /// Plain HTML elements a document may write in MDX, as themselves. Only

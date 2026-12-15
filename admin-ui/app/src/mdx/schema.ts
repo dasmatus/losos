@@ -9,6 +9,7 @@
  * draw is kept as `raw`, its source untouched, never dropped. */
 
 import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosemirror-model";
+import { trackerNodes } from "./tracker-schema";
 
 export const CALLOUT_TYPES = ["note", "tip", "important", "warning", "caution"] as const;
 export const SLIDE_LAYOUTS = ["title", "content", "two-columns", "picture"] as const;
@@ -241,6 +242,7 @@ const nodes: Record<string, NodeSpec> = {
     toDOM: () => ["span", { class: "mdx-embed" }],
   },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { source: { default: "" } }, toDOM: (n) => ["code", { class: "paper-raw" }, String(n.attrs["source"])] },
+  ...trackerNodes(),
 };
 
 const simple = (tag: string, cls?: string): MarkSpec => ({

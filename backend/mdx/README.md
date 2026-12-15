@@ -96,9 +96,15 @@ autolinks), YAML front matter and `$maths$`.
 | `Chart` | `src` (required, a `.sheet`), `range`, `type` (bar, line, area, pie), `title`, `id` | `figure.mdx-chart` with `data-*` |
 | `Mention` | `login` (required) | `span.mdx-mention` |
 | `Date` | `value` (required, YYYY-MM-DD), `format` (short, long) | `time.mdx-date`, the date in words |
+| `Issue` | `id` (required, an issue key such as `LOS-12`) | `a.mdx-issue` to `/repos/issues/<key>`, with `data-issue` |
+| `Board` | `project` (keys, comma separated), `state` (open, closed, backlog, unstarted, started, done, canceled), `assignee` (logins, `me`, `none`), `label`, `q`, `layout` (list, board), `title`, `limit` | `div.mdx-board` with each prop as `data-*`, holding `a.mdx-board-link` to the issues it picks |
 
 Plain elements, as themselves: `abbr` (with `title`), `br`, `kbd`, `mark`,
 `s`, `small`, `sub`, `sup`, `u`.
+
+`Issue` and `Board` are LosOS Repos's issues. This crate fetches nothing:
+without script they are links, and LosOS Office draws them live in the
+browser, as the person reading, who sees only the issues they may.
 
 Charts, the table of contents and page numbers are filled in by whoever
 shows the page: the editor draws a chart from its sheet, and an export

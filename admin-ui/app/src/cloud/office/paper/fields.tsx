@@ -18,6 +18,7 @@ import { useT } from "@/lib/i18n-react";
 import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "@/mdx/schema";
 import { markRange } from "./commands";
 import { STEP } from "./sync";
+import { askPick } from "./tracker-insert";
 
 type Field =
   | { name: string; label: MessageKey; kind: "text" | "date" | "code" }
@@ -81,6 +82,11 @@ const NODE_FIELDS: Record<string, Field[]> = {
   table: [
     { name: "caption", label: "paper.field.caption", kind: "text" },
     { name: "id", label: "paper.field.id", kind: "text" },
+  ],
+  issue: [{ name: "id", label: "paper.field.issue", kind: "text" }],
+  board: [
+    { name: "title", label: "office.picker.title", kind: "text" },
+    { name: "layout", label: "office.picker.layout", kind: "choice", choices: ["list", "board"], words: (v) => (v === "board" ? "office.picker.columns" : "office.picker.list"), optional: true },
   ],
   raw: [{ name: "source", label: "paper.field.source", kind: "code" }],
   raw_inline: [{ name: "source", label: "paper.field.source", kind: "code" }],
@@ -170,6 +176,11 @@ export function Fields({ view, state, readOnly }: { view: EditorView | null; sta
       {target?.fields.map((f) => (
         <FieldInput key={`${name}-${f.name}`} field={f} value={(attrs as Record<string, unknown>)[f.name]} onChange={(v) => set(f.name, v)} />
       ))}
+      {target?.kind === "node" && (name === "issue" || name === "board") && (
+        <Button variant="ghost" size="sm" onClick={() => askPick(view, { kind: name, pos: target.pos })} data-action="pick">
+          {t("paper.field.change")}
+        </Button>
+      )}
       {table && (
         <span className="flex flex-wrap items-center gap-1" data-testid="paper-table-tools">
           {(

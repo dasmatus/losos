@@ -42,7 +42,7 @@ const INLINE = new Set(["text", "emphasis", "strong", "delete", "inlineCode", "l
 
 /** Components that are blocks even when written on one line inside a
  * paragraph, as losos-mdx draws them (render.rs, `only_blocks`). */
-const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
+const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures", "Board"]);
 
 /** The element's props, or null when one is an expression or a spread. */
 function propsOf(node: MdNode): Attrs | null {
@@ -268,6 +268,9 @@ class Reader {
       case "ListOfFigures":
         if (!fits(props, { kind: FIGURE_KINDS, title: "text" }) || (node.children ?? []).length > 0) break;
         return [n["lof"]!.create({ kind: props["kind"] ?? "figure", title: p("title") })];
+      case "Board":
+        if (!fits(props, { project: "text", state: "text", assignee: "text", label: "text", q: "text", layout: ["list", "board"], title: "text", limit: "number" }) || (node.children ?? []).length > 0) break;
+        return [n["board"]!.create(props)];
       case "PageBreak":
         if (!fits(props, {}) || (node.children ?? []).length > 0) break;
         return [n["page_break"]!.create()];
@@ -312,6 +315,8 @@ class Reader {
         return empty && fits(props, {}) ? atom("page_number", {}) : null;
       case "Ref":
         return empty && fits(props, { to: "text" }, ["to"]) ? atom("ref", { to: props["to"] }) : null;
+      case "Issue":
+        return empty && fits(props, { id: "text" }, ["id"]) ? atom("issue", { id: props["id"] }) : null;
       case "Embed":
         return empty && fits(props, { href: "text", title: "text" }, ["href"]) ? atom("embed", { href: props["href"], title: props["title"] ?? "" }) : null;
       case "Equation":

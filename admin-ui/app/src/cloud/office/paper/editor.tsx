@@ -76,6 +76,7 @@ import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
+import { TrackerInsert } from "./tracker-insert";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
 import { isPacked, kindOf } from "./new";
 import { Ribbon, type RibbonTab } from "./ribbon";
@@ -826,6 +827,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
+          <TrackerInsert view={view} />
         </div>
       )}
       {sync !== null && sync.broken !== null && (

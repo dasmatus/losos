@@ -19,6 +19,7 @@ import type { EditorView, NodeView } from "prosemirror-view";
 import { formatDate, mathml } from "@/mdx/wasm";
 import { lofView } from "./figures";
 import { kindOf } from "./numbering";
+import { trackerViews } from "./tracker-views";
 
 export interface ViewContext {
   /** The address of a picture the document names, or null for one that
@@ -102,7 +103,7 @@ export function slug(text: string): string {
   return out;
 }
 
-type Factory = (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView;
+export type Factory = (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView;
 
 /** A view drawn from the node alone; a changed node is drawn afresh by
  * ProseMirror, which a false from `update` asks for. */
@@ -150,6 +151,7 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
   };
 
   return {
+    ...trackerViews(),
     callout: container(
       "callout",
       "aside",

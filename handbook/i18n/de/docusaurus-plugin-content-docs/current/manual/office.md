@@ -112,6 +112,22 @@ Siehe <Ref to="ports" />.
 
 GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
 
+### Issues und Boards aus Repos
+
+Ein Dokument oder eine Präsentation kann Issues aus [LosOS Repos](issues.md) so zeigen, wie sie gerade sind. **Einfügen → Issue** öffnet eine Suche über die Issues, die du sehen darfst: Tippe ein paar Wörter oder einen Schlüssel, grenze nach Projekt, Status, Person oder Label ein und wähle eines aus. **Einfügen → Issue-Board** nimmt dieselben Filter und fügt alle passenden Issues ein, als Liste oder als eine Spalte je Status, mit einem eigenen Titel. Wähle eines auf der Seite aus, und **Ändern…** in der Leiste unter dem Menüband öffnet die Suche wieder.
+
+Beide bleiben aktuell. Die Seite liest sie jede halbe Minute neu und immer, wenn du zu ihr zurückkehrst, sodass ein in Repos geänderter Status, Titel oder ein Label ohne erneutes Öffnen erscheint. Jede Person sieht sie so, wie Repos es ihr erlaubt: Ein Issue, das du nicht sehen darfst, zeigt seinen Schlüssel und **Nicht verfügbar** und sonst nichts, und ein Board lässt solche Issues weg. Eine Kopie ohne Skript, etwa ein Ausdruck oder ein Export, enthält stattdessen einen Link auf das Issue oder die gefilterte Liste.
+
+In der Datei sind es selbstschließende Elemente:
+
+```mdx
+Wir warten auf <Issue id="LOS-12" />.
+
+<Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="Meine Bugs" />
+```
+
+`state` nimmt `open`, `closed`, `backlog`, `unstarted`, `started`, `done` und `canceled`; `assignee` nimmt Anmeldenamen, `me` und `none`; `project`, `state`, `assignee` und `label` nehmen mehrere Werte, durch Kommas getrennt. `q` behält Suchwörter, und `limit` begrenzt das Board (50, wenn nichts anderes angegeben ist).
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in

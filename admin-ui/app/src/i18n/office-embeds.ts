@@ -1,0 +1,46 @@
+import { defineMessages } from "./define";
+
+/* LosOS Repos's issues and boards in LosOS Office's documents
+ * (src/repos/tracker/embed/, src/cloud/office/paper/tracker-views.ts). */
+export default defineMessages({
+  "office.embed.issues": { en: "Issues", sk: "Úlohy", de: "Issues" },
+  "office.embed.loading": { en: "Loading…", sk: "Načítava sa…", de: "Wird geladen…" },
+  "office.embed.hidden": { en: "Not available", sk: "Nedostupné", de: "Nicht verfügbar" },
+  "office.embed.down": { en: "Repos is not answering", sk: "Repos neodpovedá", de: "Repos antwortet nicht" },
+  "office.embed.empty": { en: "No issues", sk: "Žiadne úlohy", de: "Keine Issues" },
+  "paper.insert.issue": { en: "Issue", sk: "Úloha", de: "Issue" },
+  "paper.insert.board": { en: "Issue board", sk: "Tabuľa úloh", de: "Issue-Board" },
+  "paper.field.issue": { en: "Issue", sk: "Úloha", de: "Issue" },
+  "paper.field.change": { en: "Change…", sk: "Zmeniť…", de: "Ändern…" },
+  "office.picker.issueTitle": { en: "Add an issue", sk: "Pridať úlohu", de: "Issue einfügen" },
+  "office.picker.boardTitle": { en: "Add an issue board", sk: "Pridať tabuľu úloh", de: "Issue-Board einfügen" },
+  "office.picker.search": { en: "Search issues", sk: "Hľadať úlohy", de: "Issues durchsuchen" },
+  "office.picker.project": { en: "Project", sk: "Projekt", de: "Projekt" },
+  "office.picker.state": { en: "State", sk: "Stav", de: "Status" },
+  "office.picker.assignee": { en: "Assignee", sk: "Riešiteľ", de: "Zuständig" },
+  "office.picker.label": { en: "Label", sk: "Štítok", de: "Label" },
+  "office.picker.any": { en: "Any", sk: "Akýkoľvek", de: "Alle" },
+  "office.picker.me": { en: "Me", sk: "Ja", de: "Ich" },
+  "office.picker.nobody": { en: "No one", sk: "Nikto", de: "Niemand" },
+  "office.picker.open": { en: "Open", sk: "Otvorené", de: "Offen" },
+  "office.picker.closed": { en: "Closed", sk: "Uzavreté", de: "Geschlossen" },
+  "office.picker.layout": { en: "Show as", sk: "Zobraziť ako", de: "Anzeigen als" },
+  "office.picker.list": { en: "List", sk: "Zoznam", de: "Liste" },
+  "office.picker.columns": { en: "Columns", sk: "Stĺpce", de: "Spalten" },
+  "office.picker.title": { en: "Title", sk: "Názov", de: "Titel" },
+  "office.picker.insert": { en: "Add", sk: "Pridať", de: "Einfügen" },
+  "office.picker.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
+  "office.picker.none": { en: "No issues match", sk: "Žiadna úloha nezodpovedá", de: "Keine passenden Issues" },
+  "office.picker.matches": {
+    en: { one: "{count} issue now", other: "{count} issues now" },
+    sk: { one: "Teraz {count} úloha", few: "Teraz {count} úlohy", many: "Teraz {count} úloh", other: "Teraz {count} úloh" },
+    de: { one: "Jetzt {count} Issue", other: "Jetzt {count} Issues" },
+  },
+  "office.picker.issueTab": { en: "One issue", sk: "Jedna úloha", de: "Ein Issue" },
+  "office.picker.boardTab": { en: "Board", sk: "Tabuľa", de: "Board" },
+  "office.picker.noRepos": {
+    en: "Repos is not answering, so there is nothing to pick from.",
+    sk: "Repos neodpovedá, takže niet z čoho vyberať.",
+    de: "Repos antwortet nicht, daher gibt es nichts zur Auswahl.",
+  },
+});

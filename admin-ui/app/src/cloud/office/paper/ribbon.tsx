@@ -56,6 +56,7 @@ import type { Command } from "prosemirror-state";
 import type { Kind } from "./new";
 import { insertFigureBox, insertList, insertRef } from "./figure-commands";
 import { STEP } from "./sync";
+import { askPick } from "./tracker-insert";
 import { ArrowDown, ArrowUp, Bold, Code, Copy, Delete, File, Highlighter, Italic, Keyboard, Link, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, Maximize, Minimize, Play, Plus, Printer, Quote, Redo, Search, SquareCode, Strikethrough, Subscript, Superscript, Underline, Undo } from "@keyline-icons/react";
 
 export type { Kind };
@@ -229,6 +230,8 @@ export function Ribbon({
     },
     { id: "mention", label: "paper.insert.mention", run: () => run(insertNode(nodes["mention"]!.create({ login: me }))) },
     { id: "date", label: "paper.insert.date", run: () => run(insertNode(nodes["date"]!.create({ value: today(), format: "long" }))) },
+    { id: "issue", label: "paper.insert.issue", run: () => view !== null && askPick(view, { kind: "issue" }) },
+    { id: "board", label: "paper.insert.board", run: () => view !== null && askPick(view, { kind: "board" }) },
     { id: "embed", label: "paper.insert.embed", run: () => run(insertNode(nodes["embed"]!.create({ href: "https://", title: "" }))) },
     { id: "notes", label: "paper.insert.notes", run: () => run(insertContainer("notes")), slidesOnly: true },
   ];

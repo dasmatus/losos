@@ -28,6 +28,7 @@ pub mod notes;
 pub mod page;
 mod render;
 mod sanitize;
+mod tracker;
 #[cfg(feature = "wasm")]
 mod wasm;
 

@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { block } from "@/mdx/to-mdx";
 import { renderMdx, type Resolver } from "@/mdx/wasm";
+import { useIslands } from "@/repos/tracker/embed/mount";
 
 export interface SlideShown {
   /** Where the slide starts in the page, for going to it. */
@@ -41,9 +42,14 @@ export function slidesOf(doc: PMNode, resolver: Resolver): SlideShown[] {
   return out;
 }
 
-function SlideFace({ slide, className }: { slide: SlideShown; className?: string }) {
+/** `live` draws the slide's issues and boards from LosOS Repos (the slide
+ *  being shown); the strip keeps losos-mdx's links. */
+function SlideFace({ slide, className, live = false }: { slide: SlideShown; className?: string; live?: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  useIslands(ref, slide.html, live);
   return (
     <div
+      ref={ref}
       className={cn("paper-show mdx-document", `paper-slide-${slide.layout}`, className)}
       // losos-mdx's output: sanitized by its allowlist, nothing runs.
       dangerouslySetInnerHTML={{ __html: slide.html }}
@@ -185,7 +191,7 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
       }}
       onClick={(e) => go(e.clientX > window.innerWidth / 3 ? 1 : -1)}
     >
-      {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" />}
+      {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" live />}
       <div className="paper-present-side" data-testid="paper-present-next" onClick={(e) => e.stopPropagation()}>
         <p className="paper-present-side-label">{t("paper.present.next")}</p>
         <div className="paper-thumb">
