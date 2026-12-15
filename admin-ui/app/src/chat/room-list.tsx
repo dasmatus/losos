@@ -1,7 +1,7 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
-import { KnownMembership, RoomMemberEvent, type MatrixClient, type Room } from "matrix-js-sdk";
+import { KnownMembership, type MatrixClient, type Room } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
@@ -10,6 +10,7 @@ import { Avatar } from "./avatar";
 import { isStartNotice } from "./rtc";
 import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, spaceChildren, unread, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
+import { useTypingTick } from "./use-typing";
 import { Plus, UserPlus, Users } from "@keyline-icons/react";
 
 export interface RoomListProps {
@@ -45,9 +46,8 @@ function RoomRow({ client, room, current, onOpen, invite }: { client: MatrixClie
   const t = useT();
   const counts = unread(room);
   const active = room.roomId === current;
-  // Typing is room-wide, and the SDK re-emits each member's change on the
-  // client, so one listener per row is enough to redraw the line.
-  const typing = useEmitted(client, [RoomMemberEvent.Typing]);
+  // Typing is room-wide: one listener per row is enough to redraw the line.
+  const typing = useTypingTick(client);
   const typers = React.useMemo(
     () => typingMembers(room, client.getSafeUserId()),
     // eslint-disable-next-line react-hooks/exhaustive-deps

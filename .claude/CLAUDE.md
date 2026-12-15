@@ -386,7 +386,11 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   application service over every user and the only way in
   (`/api/chat/session`), and nginx asks `/internal/chat/authz` before every
   client and media request (LosOS Login cookie plus a token of that same
-  person). The application service's user namespace is not exclusive:
+  person). Other Matrix apps (Element) sign in by single sign-on: Synapse's
+  CAS server is lososd (`/api/chat/sso` behind LosOS Login makes a one-time
+  ticket; Synapse checks it through nginx's loopback `losos.chat.ssoPort`,
+  since lososd's port refuses Synapse's uid). A token alone passes authz
+  only for a device that is not a page's (`LOSOS_CHAT_PAGE_DEVICES`). The application service's user namespace is not exclusive:
   Synapse leaves an exclusive one's users out of its directory. The client is matrix-js-sdk with its Rust
   crypto under the Lab's CSP arm. `nix/tests/chat.nix` boots it and drives
   two browsers (`chat-browser.ts`); its output holds the screenshots.

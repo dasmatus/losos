@@ -12,7 +12,6 @@ import {
   RelationType,
   type Room,
   RoomEvent,
-  RoomMemberEvent,
   RoomStickyEventsEvent,
 } from "matrix-js-sdk";
 import { Masked } from "@/components/details";
@@ -30,6 +29,7 @@ import { saveAttachment, useCloud } from "./cloud";
 import { carriesFile, fileNameOf, infoOf, MessageBody, sourceOf } from "./message-body";
 import { buildItems, continues, type Item, type Message, memberName, plainBody, shownName, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
+import { useTypingTick } from "./use-typing";
 import { canMakeIssue, issueTitleFrom, newIssueHref, quotedFrom } from "@/lib/intents";
 import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, Flag, MessageSquare, Pen } from "@keyline-icons/react";
 
@@ -586,7 +586,7 @@ export function RoomTimeline({ client, room, me, actions }: RoomTimelineProps) {
   const t = useT();
   const tick = useEmitted(room, TIMELINE_EVENTS);
   const tock = useEmitted(client, [MatrixEventEvent.Decrypted]);
-  const typing = useEmitted(client, [RoomMemberEvent.Typing]);
+  const typing = useTypingTick(client);
   const timeline = room.getLiveTimeline();
   const events = timeline.getEvents();
   const items = React.useMemo(() => buildItems(events, me), [events, events.length, me, tick, tock]);

@@ -2795,6 +2795,16 @@ in
       description = "Loopback port the homeserver listens on. nginx serves it at /_matrix/.";
     };
 
+    chat.ssoPort = lib.mkOption {
+      type = lib.types.port;
+      default = 8009;
+      description = ''
+        Loopback port where the homeserver checks a single sign-on ticket
+        when another Matrix app, such as Element, signs in through LosOS
+        Login. nginx answers it and asks lososd.
+      '';
+    };
+
     chat.maxUploadMiB = lib.mkOption {
       type = lib.types.ints.between 1 4096;
       default = 100;
