@@ -37,6 +37,8 @@ use tracing::{info, warn};
 
 use crate::error::{Fail, Result};
 
+mod raw;
+
 pub struct Repo {
     /// The current workspace's worktree root.
     pub root: PathBuf,
@@ -1500,6 +1502,7 @@ pub fn ensure_snapshot(repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<
         message,
         author: repo.author(),
         time: now_secs(),
+        git: None,
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
@@ -2035,6 +2038,7 @@ pub fn merge_into(
         message: format!("speedrun: merge {label}"),
         author: repo.author(),
         time: now_secs(),
+        git: None,
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;

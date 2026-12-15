@@ -890,14 +890,16 @@ in
               extraConfig = toGit;
             };
             # What git asks for: /git/<owner>/<repo>[.git]/info/refs and the
-            # two service calls. Regex, so it wins over the pages' prefix.
-            "~ ^/git/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack)$" = {
-              proxyPass = "http://unix:${gitSocket}";
-              extraConfig = ''
-                rewrite ^/git(/.*)$ $1 break;
-                ${toGit}
-              '';
-            };
+            # two service calls, and speedrun's three. Regex, so it wins over
+            # the pages' prefix.
+            "~ ^/git/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack|speedrun/(?:refs|upload|receive))$" =
+              {
+                proxyPass = "http://unix:${gitSocket}";
+                extraConfig = ''
+                  rewrite ^/git(/.*)$ $1 break;
+                  ${toGit}
+                '';
+              };
             # The pages: LosOS Repos is a screen of the admin SPA at /git
             # (admin-ui/app/src/repos/, one document), so every /git/*
             # address falls back to the SPA's own index.html; nginx matches
@@ -949,13 +951,14 @@ in
             };
             # What git asks for: /repos/<owner>/<repo>[.git]/info/refs and the
             # two service calls. Regex, so it wins over the pages' prefix.
-            "~ ^/repos/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack)$" = {
-              proxyPass = "http://unix:${gitSocket}";
-              extraConfig = ''
-                rewrite ^/repos(/.*)$ $1 break;
-                ${toGit}
-              '';
-            };
+            "~ ^/repos/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack|speedrun/(?:refs|upload|receive))$" =
+              {
+                proxyPass = "http://unix:${gitSocket}";
+                extraConfig = ''
+                  rewrite ^/repos(/.*)$ $1 break;
+                  ${toGit}
+                '';
+              };
             # The pages: LosOS Repos is a screen of the admin SPA at /repos
             # (admin-ui/app/src/repos/, one document), so every /git/*
             # address falls back to the SPA's own index.html; nginx matches

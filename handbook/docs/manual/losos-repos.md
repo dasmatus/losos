@@ -70,6 +70,17 @@ git asks for a name and a token. `losos repos setup`, from
 makes a token for one computer and hands it to git, so cloning and pushing
 then need no password.
 
+Every repository is also kept as a [speedrun](https://github.com/dasmatus/losos/tree/main/tools/speedrun)
+store beside its git copy, and the two hold the same history: a commit has
+the same SHA-1 whichever way it came in. speedrun clones and pushes over the
+same address, without the `.git`, and takes the same token or git's
+credential helper:
+
+```sh
+speedrun clone https://<name>.local/repos/notshared/notes
+speedrun sync push https://<name>.local/repos/notshared/notes
+```
+
 ## Issues
 
 The issue tracker at **Issues** in the sidebar keeps the bugs, tasks and

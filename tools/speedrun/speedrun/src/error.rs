@@ -56,6 +56,26 @@ impl Diagnostic for Fail {
 
 pub type Result<T> = std::result::Result<T, Fail>;
 
+/// The part of speedrun a failure comes from, named by its code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Area {
+    Mirror,
+    Http,
+}
+
+impl Area {
+    pub fn code(self) -> &'static str {
+        match self {
+            Area::Mirror => "speedrun::mirror",
+            Area::Http => "speedrun::http",
+        }
+    }
+
+    pub fn fail(self, message: impl Into<String>) -> Fail {
+        Fail::new(self.code(), message)
+    }
+}
+
 impl From<std::io::Error> for Fail {
     fn from(e: std::io::Error) -> Fail {
         Fail::new("speedrun::io", format!("{e}"))

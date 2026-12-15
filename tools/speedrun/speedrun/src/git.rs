@@ -113,7 +113,7 @@ fn adopt_head(git_dir: &Path, branch: &str) -> Result<()> {
     git_output(git_dir, &["symbolic-ref", "HEAD", &reference]).map(|_| ())
 }
 
-fn sanitize_workspace(branch: &str, used: &mut BTreeSet<String>) -> String {
+pub(crate) fn sanitize_workspace(branch: &str, used: &mut BTreeSet<String>) -> String {
     let mut base: String = branch
         .chars()
         .map(|c| {
@@ -403,6 +403,7 @@ pub fn import_git(repo: &Repo, store: &mut FsStore, jobs: usize, git_path: &Path
                     message: String::from_utf8_lossy(&message).into_owned(),
                     author: ident,
                     time,
+                    git: None,
                 };
                 let id = store.put(&Object::Commit(commit))?;
                 if let Some(m) = mark {
@@ -523,7 +524,7 @@ pub fn import_git(repo: &Repo, store: &mut FsStore, jobs: usize, git_path: &Path
     Ok(())
 }
 
-fn format_ident(author: &str, time: i64) -> String {
+pub(crate) fn format_ident(author: &str, time: i64) -> String {
     let (name, email) = match (author.find('<'), author.find('>')) {
         (Some(a), Some(b)) if a < b => (
             author[..a].trim().to_string(),

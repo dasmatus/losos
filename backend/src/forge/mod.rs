@@ -45,6 +45,7 @@ pub mod reviewer;
 pub mod seed;
 pub mod server;
 pub mod statuses;
+mod store;
 pub mod tracker;
 pub mod transport;
 pub mod wiki;
@@ -59,6 +60,9 @@ pub struct Config {
     pub state_dir: PathBuf,
     /// The `git` binary.
     pub git: PathBuf,
+    /// The `speedrun` binary. With it every repository's history lives in
+    /// a speedrun store and the `.git` is its export ([`store`]).
+    pub speedrun: Option<PathBuf>,
     /// Nobody sees anything without signing in, public repositories included.
     pub require_sign_in: bool,
     /// What a new repository is when its maker does not say.

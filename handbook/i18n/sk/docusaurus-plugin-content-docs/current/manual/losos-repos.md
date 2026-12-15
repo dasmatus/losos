@@ -68,6 +68,17 @@ git sa spýta na meno a token. `losos repos setup` z
 vytvorí token pre jeden počítač a odovzdá ho gitu, takže klonovanie a push
 potom heslo nepotrebujú.
 
+Každý repozitár je zároveň uložený ako úložisko [speedrun](https://github.com/dasmatus/losos/tree/main/tools/speedrun)
+vedľa svojej git kópie a obe držia rovnakú históriu: commit má rovnaké
+SHA-1, nech prišiel ktoroukoľvek cestou. speedrun klonuje a pushuje na tú
+istú adresu, len bez `.git`, a berie ten istý token alebo pomocníka
+prihlasovacích údajov gitu:
+
+```sh
+speedrun clone https://<name>.local/repos/notshared/notes
+speedrun sync push https://<name>.local/repos/notshared/notes
+```
+
 ## Úlohy \{#issues}
 
 Chyby, práce a nápady k repozitáru aj k práci, ktorá nie je kód, sú v

@@ -37,8 +37,9 @@
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
-#                workspace auto-commits and relevant-only checks. A
-#                developer tool, not wired into any system closure.
+#                workspace auto-commits and relevant-only checks. LosOS
+#                Repos keeps every repository in a speedrun store
+#                (losos.repos.speedrun, modules/repos.nix).
 #   losos, losos-static — the terminal client (admin-ui/tui/), a Rust crate
 #                with clap, miette, tracing and ratatui. Its build script
 #                reads the web UI's catalogue, palette, pane keywords and the
@@ -741,16 +742,16 @@ images
     doCheck = false;
   };
 
-  # speedrun: a developer's VCS, built for the operator's machine like
-  # losos-static. Its suites run via cargo test in the lint lane (crates.json
-  # lists both speedrun crates), not inside this derivation.
+  # speedrun: the VCS, LosOS Repos's store on every box (modules/repos.nix)
+  # and a developer's tool. Its suites run via cargo test in the lint lane
+  # (crates.json lists both speedrun crates), not inside this derivation.
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
     inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#speedrun` will print the new hash to paste here.
-    cargoHash = "sha256-jHzpH/oMM0zcowhQWgj/SvCl7hr35OYMfWvNefF1d4Y=";
+    cargoHash = "sha256-BSVJeG18ZGtFd6ySvSj3QjyqGx64GRpMK2IIuQRLQgU=";
     doCheck = false;
     meta.mainProgram = "speedrun";
   };

@@ -5,6 +5,7 @@ use alloc::{
 
 use crate::error::{Error, Result};
 use crate::hash::ObjectId;
+pub use crate::tag::Tag;
 
 /// One tree entry. `mode` carries the git-style type bits:
 /// `0o100644`/`0o100755` for files, `0o120000` for a symlink (whose
@@ -25,6 +26,11 @@ pub struct Commit {
     /// Seconds since the epoch. Supplied by the caller so the core
     /// stays clock-free — and so tests are reproducible.
     pub time: i64,
+    /// For a commit from git: its bytes after the `tree` and `parent`
+    /// lines, verbatim, so it exports back to the same SHA-1. Then
+    /// `message`, `author` and `time` are a readable copy of them.
+    /// An optional trailing field: a commit without it keeps its id.
+    pub git: Option<Vec<u8>>,
 }
 
 /// The four object kinds. Encoding is deterministic binary: a tag
@@ -41,6 +47,8 @@ pub enum Object {
     Tree(Vec<TreeEntry>),
     /// A snapshot (auto-committed by the CLI) or a merge commit.
     Commit(Commit),
+    /// An annotated tag imported from git.
+    Tag(Tag),
 }
 
 pub const MODE_FILE: u32 = 0o100644;
@@ -60,6 +68,7 @@ impl Object {
             Object::Blob(_) => "blob",
             Object::Tree(_) => "tree",
             Object::Commit(_) => "commit",
+            Object::Tag(_) => "tag",
         }
     }
 
@@ -102,6 +111,15 @@ impl Object {
                 out.extend_from_slice(&c.time.to_be_bytes());
                 put_len_str(out, &c.author);
                 put_len_str(out, &c.message);
+                if let Some(git) = &c.git {
+                    put_u32(out, git.len() as u32);
+                    out.extend_from_slice(git);
+                }
+            }
+            Object::Tag(t) => {
+                out.push(b'A');
+                out.extend_from_slice(&t.target.0);
+                out.extend_from_slice(&t.raw);
             }
         }
     }
@@ -153,13 +171,26 @@ impl Object {
                 );
                 let author = cur.string()?;
                 let message = cur.string()?;
+                let git = if cur.pos < rest.len() {
+                    let n = cur.u32()? as usize;
+                    Some(cur.take(n)?.to_vec())
+                } else {
+                    None
+                };
                 Object::Commit(Commit {
                     tree,
                     parents,
                     message,
                     author,
                     time,
+                    git,
                 })
+            }
+            b'A' => {
+                let target = cur.take_id()?;
+                let raw = rest[cur.pos..].to_vec();
+                cur.pos = rest.len();
+                Object::Tag(Tag { target, raw })
             }
             _ => return Err(Error::Corrupt("unknown object tag")),
         };
@@ -180,8 +211,17 @@ impl Object {
                 5 + entries.iter().map(|e| 8 + e.name.len() + 32).sum::<usize>()
             }
             Object::Commit(c) => {
-                1 + 32 + 4 + 32 * c.parents.len() + 8 + 4 + c.author.len() + 4 + c.message.len()
+                1 + 32
+                    + 4
+                    + 32 * c.parents.len()
+                    + 8
+                    + 4
+                    + c.author.len()
+                    + 4
+                    + c.message.len()
+                    + c.git.as_ref().map_or(0, |g| 4 + g.len())
             }
+            Object::Tag(t) => 1 + 32 + t.raw.len(),
         }
     }
 

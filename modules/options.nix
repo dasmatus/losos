@@ -2356,6 +2356,18 @@ in
       '';
     };
 
+    repos.speedrun = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      internal = true;
+      description = ''
+        speedrun, where LosOS Repos keeps every repository's history: a
+        speedrun store per repository, with the `.git` beside it as its
+        export, SHA-1 for SHA-1 (backend/src/forge/store.rs). Without it
+        LosOS Repos keeps plain git repositories.
+      '';
+    };
+
     # The names an older overrides.nix may still carry. Each keeps
     # evaluating, does nothing, and is off the Advanced pane; the next Apply
     # writes the file without it.

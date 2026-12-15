@@ -35,6 +35,7 @@ fn snapshot(store: &mut MemoryStore, files: &[(&str, &[u8])], parents: &[ObjectI
             message: "snap".into(),
             author: "test".into(),
             time: 1_700_000_000,
+            git: None,
         }))
         .unwrap()
 }
