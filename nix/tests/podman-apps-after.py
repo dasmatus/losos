@@ -66,6 +66,7 @@ with subtest("after a reboot every app is back"):
         box.wait_for_unit(f"losos-podman-app@{release}.service", timeout=900)
     box.wait_for_unit("losos-builtin-welcome.service", timeout=900)
     laptop.wait_until_succeeds("curl -fsS http://box/welcome/ | grep -q \"box's own app\"", timeout=300)
+    box.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health", timeout=600)
     notes_front = apps()["notes"]["frontPort"]
     laptop.wait_until_succeeds(f"curl -fsS http://box:{notes_front}/ | grep -q 'notes from an app'", timeout=300)
     box.succeed("test -s /home/notshared/data/apps/notes/data/uid")
