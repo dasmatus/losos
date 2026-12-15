@@ -1,11 +1,8 @@
 //! LosOS Forum and the blogs: one service on a Unix socket for nginx.
 //!
-//!   losos-forum serve --root /var/lib/losos-forum --socket /run/losos-forum/http.sock \
-//!     --ui-dir /nix/store/…-losos-admin-ui --lososd 127.0.0.1:8082
+//!   losos-forum serve --root /var/lib/losos-forum --socket /run/losos-forum/http.sock
 //!
-//! Writing, and the blogs' federation, follow the box's connection: the
-//! gate in `losos-gate` reads what lososd writes under `/run/losos` on each
-//! request. A thread sends the blogs' queued deliveries.
+//! Writing and federation follow the gate (`losos-gate`) on each request.
 #![forbid(unsafe_code)]
 
 use actix_web::{web, App, HttpServer};

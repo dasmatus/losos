@@ -1,18 +1,8 @@
-//! The HTTP side of LosOS Forum and the blogs, on the Unix socket only
-//! nginx's group may open (modules/forum.nix).
-//!
-//! * `/forum/…` and `/blog/…`: the pages ([`losos_page::forum`]) and the
-//!   forms they post. A form that changes something answers 303 back to a
-//!   page, so a reload never posts twice.
-//! * `/blog/<name>` and `/blog/<name>/<slug>` with an ActivityPub `Accept`,
-//!   `/blog/<name>/{inbox,outbox,followers}` and `/.well-known/webfinger`:
-//!   the blogs on the fediverse ([`super::activitypub`]).
-//! * `/api/forum/…`: the same as JSON for the admin UI and other apps, the
-//!   blogs' comment contract among it (`GET`/`POST /api/forum/comments`).
-//!
-//! Who is asking comes from nginx: `X-Losos-Forum-User`, `-Name` and
-//! `-Groups`, empty for a visitor, whatever the client sent. A form is
-//! refused when the browser says another site sent it.
+//! The HTTP side on the Unix socket only nginx's group may open: the pages
+//! under `/forum/` and `/blog/` (a changing form answers 303), ActivityPub
+//! and WebFinger for the blogs, and `/api/forum/…` as JSON, the comment
+//! contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
+//! headers; a form another site sent is refused.
 
 use super::activitypub::{self as ap, Actor, Net};
 use super::store::{self, Article, Error, Person, Post, Store, Topic};

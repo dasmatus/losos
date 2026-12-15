@@ -1,23 +1,8 @@
-//! LosOS Forum and the blogs (the `losos-forum` binary, modules/forum.nix).
-//!
-//! A forum in the shape people know from Discourse and phpBB, boards of
-//! categories with threaded topics, plus live channels in the shape of a
-//! Discord or Slack server, and beside it a blog for each person on the
-//! box that the fediverse can follow over ActivityPub. A blog post's
-//! comments are a Forum topic in the Blog comments category, whether they
-//! are written on the box or answered from Mastodon.
-//!
-//! Every page is drawn on the box ([`losos_page::forum`]) in the admin UI's
-//! markup, so it reads the same with and without JavaScript and a search
-//! engine finds each topic at its own address. Reading is open to anyone
-//! nginx lets through; writing needs a LosOS Login person, and the box's
-//! connection must pass the gate the marketplace and the Forum share
-//! (`losos-gate`): an official edge or the main cluster, never a local
-//! gateway alone and never no edge at all.
-//!
-//! Data: one SQLite file ([`store`]). The service listens on a Unix socket
-//! only nginx's group may open, which is what makes the person nginx names
-//! in `X-Losos-Forum-User` believable.
+//! LosOS Forum and the blogs (`losos-forum`, modules/forum.nix): boards of
+//! topics and live channels, and an ActivityPub blog per person whose
+//! comments are Forum topics. Reading is open; writing needs a LosOS Login
+//! person and the gate (`losos-gate`). One SQLite file ([`store`]) behind a
+//! Unix socket only nginx opens, which makes `X-Losos-Forum-User` true.
 #![forbid(unsafe_code)]
 
 pub mod activitypub;

@@ -1,14 +1,8 @@
-//! LosOS Forum and the blogs, drawn on the box (the `losos-forum` service,
-//! backend/src/forum/) in the admin UI's own markup, like the pages without
-//! JavaScript: one set of pages for every browser, script or not, for the
-//! people of the box and for whoever reads it through an edge, and for
-//! search engines, which find every topic and post at its own address.
-//!
-//! Everything a person writes arrives here already rendered and sanitized
-//! by losos-mdx (`html` fields); everything else is text and escaped.
-//! Forms post back to the same service; a channel's page also loads
-//! `/forum/live.js`, which only fetches the newer messages this module
-//! draws as a fragment, and the page works the same without it.
+//! LosOS Forum and the blogs, drawn on the box in the admin UI's markup:
+//! one set of pages for every browser, script or not, each topic at its
+//! own address. What people write arrives already sanitized by losos-mdx;
+//! everything else is escaped. A channel also loads `/forum/live.js`, which
+//! only fetches newer messages; the page works the same without it.
 
 use crate::html::{el, El, Html};
 use crate::i18n::{Messages, Var};

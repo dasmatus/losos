@@ -1,19 +1,8 @@
-//! The blogs on the fediverse: every person with a blog is an ActivityPub
-//! actor (`/blog/<name>`), found by WebFinger as `<name>@<public name>`,
-//! with an outbox of their posts and an inbox that takes follows and
-//! replies. A reply to a post lands in the Forum, in the post's topic under
-//! Blog comments, so the conversation is one thread wherever it was
-//! written.
-//!
-//! Requests both ways are signed the way Mastodon and the rest read
-//! (draft-cavage HTTP Signatures, rsa-sha256 over `(request-target) host
-//! date digest`). The other server's key is fetched from the address the
-//! signature names, only over https, and only from a public address: the
-//! box never lets a stranger make it call into its own LAN.
-//!
-//! The box speaks to other servers with curl, as lososd does for every
-//! call it makes off the box; the address is pinned to the one checked with
-//! `--resolve`, so a second DNS answer cannot move it.
+//! The blogs on the fediverse: each blog is an ActivityPub actor found by
+//! WebFinger, and a reply lands in the post's Forum topic. Requests are
+//! signed as Mastodon reads them (draft-cavage, rsa-sha256). Keys are
+//! fetched over https from public addresses only, with curl pinned by
+//! `--resolve`, so a stranger cannot make the box call into its own LAN.
 
 use super::store::{Article, Error, Result};
 use base64::Engine as _;

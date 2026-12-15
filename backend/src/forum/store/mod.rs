@@ -1,13 +1,7 @@
-//! Everything LosOS Forum and the blogs keep, in one SQLite file.
-//!
-//! One connection behind a mutex, as LosOS Repos keeps its records
-//! (`forge/db.rs`): a box serves a handful of people, every statement is a
-//! lookup by key or a short page of rows, and WAL makes the writes durable
-//! without a server. The schema grows by adding a [`Migration`].
-//!
-//! The words people write are kept as they wrote them (`body`) beside the
-//! HTML the box made of them once (`html`), so a page never renders
-//! Markdown on the way out and an edit renders it again.
+//! Everything LosOS Forum and the blogs keep, in one SQLite file behind a
+//! mutex, as LosOS Repos keeps its records. The schema grows by adding a
+//! [`Migration`]. Words are kept as written (`body`) beside the HTML made
+//! of them once (`html`), so pages never render Markdown on the way out.
 
 use losos_mdx::{Flavour, Plain};
 use rusqlite::{params, Connection, OptionalExtension, Row};
