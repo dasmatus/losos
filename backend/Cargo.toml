@@ -77,6 +77,9 @@ losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.8"
+# ActivityPub HTTP signatures (rsa-sha256) for the blogs, already in the
+# lock through pgp.
+rsa = { version = "0.9", features = ["sha2"] }
 
 # What a hand-written widget may hold, shared with the look plugin so the
 # builder and the store refuse the same things in the same words.
@@ -293,6 +296,10 @@ path = "src/bin/losos-mcp.rs"
 [[bin]]
 name = "losos-sheets"
 path = "src/bin/losos-sheets.rs"
+
+[[bin]]
+name = "losos-forum"
+path = "src/bin/losos-forum.rs"
 
 # Test builds carry line tables alone: backtraces keep their file:line for
 # the daemon tests' panics, but full debug info was making every

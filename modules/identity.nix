@@ -233,7 +233,8 @@ let
 
   signIn = import ./app-sign-in.nix { inherit lib; };
   appSignIn = config.lososInternal.appSignIn;
-  anyAppSignIn = appSignIn.repos || appSignIn.cloud;
+  # LosOS Forum (modules/forum.nix) asks the same question on every request.
+  anyAppSignIn = appSignIn.repos || appSignIn.cloud || config.lososInternal.forum.live;
 
   # Ask Authelia about the request nginx is handling, as the /api/
   # question below does.
@@ -804,7 +805,10 @@ in
               return 200;
             }
             proxy_intercept_errors on;
-            error_page 401 403 500 502 503 504 = @losos-app-nobody;
+            # 400 is LosOS Login's answer for a name it keeps no session
+            # cookie on (a request under a name it was not set up for):
+            # nobody is signed in there either.
+            error_page 400 401 403 500 502 503 504 = @losos-app-nobody;
             ${askAboutRequest}
           '';
         };
