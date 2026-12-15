@@ -410,6 +410,9 @@ pub trait Losos {
     /// A fresh opaque token for an install record or a share: 192 bits from
     /// the system random source on a box, a counter in the fake.
     fn store_token(&mut self) -> anyhow::Result<String>;
+    /// Whether agent add-ons may install and run now: the edge path files
+    /// lososd keeps on /run, read through `losos_gate`.
+    fn connection_gate(&mut self) -> losos_gate::Gate;
 }
 
 /// Message stamped on a rebuild the moment it is queued.
@@ -3370,6 +3373,9 @@ mod tests {
             }
             fn store_token(&mut self) -> anyhow::Result<String> {
                 self.0.store_token()
+            }
+            fn connection_gate(&mut self) -> losos_gate::Gate {
+                self.0.connection_gate()
             }
         }
 

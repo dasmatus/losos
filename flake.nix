@@ -755,6 +755,13 @@
         # each unit's start timed apart, which is what the conversion is
         # for.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
+        # The store's sync worker (modules/quadlets.nix), no VM: records as
+        # lososd writes them become one hardened unit each, and records that
+        # ask for a privilege become none.
+        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
+        # The add-on gate on the Apps pane, and the pull request's pictures
+        # (nix/tests/store-gate.nix).
+        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };

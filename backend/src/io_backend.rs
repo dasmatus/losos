@@ -2597,6 +2597,10 @@ impl Losos for IoLosos {
         Ok(hex(&random_bytes::<24>()?))
     }
 
+    fn connection_gate(&mut self) -> losos_gate::Gate {
+        crate::store::GateFile::read_gate()
+    }
+
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
         if !self.paths.app_repo_dir(id).exists() {
             return Ok(None);

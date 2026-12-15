@@ -229,6 +229,14 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             &r.message,
         );
     }
+    // An agent add-on with no accountable edge: 409 with the gate's reason,
+    // which the store pages and the Forum read alike.
+    if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
+        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
+            "error": closed.to_string(),
+            "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+        }));
+    }
     // Store requests the caller can fix, and ids/tokens that are not here.
     if let Some(why) = e
         .downcast_ref::<crate::store::Forbidden>()
@@ -8254,7 +8262,9 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/mcps", false, || {
         run(&api, |b| {
-            store_value(Ok(crate::store::mcps(&mut crate::store::LososWire(b))))
+            let mut list = crate::store::mcps(&mut crate::store::LososWire(b));
+            list.gate = Some(crate::losos::Losos::connection_gate(b).view());
+            store_value(Ok(list))
         })
     })
 }

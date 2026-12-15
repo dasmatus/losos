@@ -49,6 +49,24 @@ LosOS hat eines davon geprüft.
 
 ![Der Bereich Apps mit einer installierten App über Mehr finden und Suchergebnissen aus Artifact Hub, jedes mit dem Herausgeber und einer Schaltfläche Installieren oder Ändern.](@site/docs/img/apps-find-more-de.png)
 
+## Add-ons und Dienste \{#add-ons-and-services}
+
+Der Bereich Apps listet auch Add-ons für die Assistenten (MCP-Server) und,
+für Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
+selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
+Jedes läuft in einem eigenen Container als Konto `notshared`, ohne
+zusätzliche Rechte und mit einem eigenen Ordner.
+
+Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
+Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller
+Assistenten.
+
+Add-ons kommen aus der Community, deshalb werden sie nur installiert und
+ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter
+einem lokalen Edge-Gateway oder ganz ohne Edge kannst du die Liste ansehen,
+aber **Installieren** wartet, und die Assistenten rufen bereits installierte
+Add-ons nicht auf. Dienste und Skills brauchen den Edge nicht.
+
 ## Einstellungen für alle \{#settings-for-everyone}
 
 In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Apps die

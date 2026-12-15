@@ -14,7 +14,13 @@ holds the paths, ranges and allowlists.
    `backend/src/tag/mcps.rs::store_installed` reads;
 3. every `<stateDir>/installed/<id>.json`.
 
-The per-install file is authoritative for the contents. A file is honoured
+The per-install file is authoritative for the contents. lososd
+(`backend/src/store.rs`, `launch_of`) writes `runtime` (`npm`, `pip`,
+`cargo`, `oci`, `dockerhub`), `package` (the package, or the image with its
+registry and tag) and, when the package's default program is not the
+server, `command`. The sync takes `runtime` over `source` and `package` over
+`installRef`, because those two are the catalogue's display text ("MCPHub",
+"npm:@scope/pkg"). A file is honoured
 only if root owns it and it is not group/other writable. A record that names
 a privilege (`privileged`, `cap_add`, `user`, `runAs`, `uid`, `volumes`,
 `binds`, `devices`, `volumes`, `KUBECONFIG`, …) is refused in full: the
@@ -39,13 +45,13 @@ A manifest is shaped as:
   "assistantSlug": "losos", "transport": "stdio",
   "unit": "losos-store-mcp-mcp-search.service",
   "container": "losos-store-mcp-mcp-search",
-  "endpoint": "unix:/run/user/1000/losos-store/mcp-search/mcp.sock",
+  "endpoint": "unix:/run/losos-store/mcp-search/mcp.sock",
   "registry": {
     "slug": "mcp-search", "display": "…", "enabled": true, "owner": "everyone",
     "transport": {
       "type": "stdio",
       "command": "/nix/store/…-socat/bin/socat",
-      "args": ["-", "UNIX-CONNECT:/run/user/1000/losos-store/mcp-search/mcp.sock"]
+      "args": ["-", "UNIX-CONNECT:/run/losos-store/mcp-search/mcp.sock"]
     }
   }
 }
@@ -57,9 +63,11 @@ unit. A stdio MCP runs inside the container; `socat` bridges its stdio to
 the Unix socket on the host, and the registry's stdio client connects to
 that socket with literal arguments and a cleared environment. An HTTP MCP
 lists a loopback `http://127.0.0.1:<port>` endpoint. Note that
-`McpEntry::checked()` currently refuses loopback URLs, so HTTP MCPs need a
-stdio-side bridge (or an explicit registry policy change) before they can be
-registered there; the stdio path works unchanged.
+lososd reads every manifest under `mcp/` into the registry of a turn
+(`tag::mcps::load_with_store`) while the connection gate (`losos-gate`) is
+open, granted to the assistant it was installed into, or to every assistant
+for a box install. The socket lives under `/run/losos-store/<id>/`, not the
+account's `/run/user`, because lososd runs with `ProtectHome=true`.
 
 ## How lososd triggers it
 
