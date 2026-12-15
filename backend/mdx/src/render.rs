@@ -64,6 +64,7 @@ pub(crate) fn render(
     hook: Option<&dyn Hook>,
     lang: &'static str,
 ) -> Output {
+    let figures = crate::figures::Numbering::count(&parsed.tree);
     let mut w = Writer {
         out: String::new(),
         flavour: parsed.flavour,
@@ -73,7 +74,7 @@ pub(crate) fn render(
         definitions: HashMap::new(),
         footnotes: Vec::new(),
         footnote_numbers: HashMap::new(),
-        slugs: HashMap::new(),
+        slugs: figures.ids().map(|id| (id.to_string(), 1)).collect(),
         headings: Vec::new(),
         links: Vec::new(),
         problems: Vec::new(),
@@ -81,7 +82,7 @@ pub(crate) fn render(
         tight: false,
         header_row: false,
         lang,
-        figures: crate::figures::Numbering::count(&parsed.tree),
+        figures,
     };
     w.collect(&parsed.tree);
     w.node(&parsed.tree);

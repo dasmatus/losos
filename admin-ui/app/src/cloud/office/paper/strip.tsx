@@ -89,7 +89,8 @@ export function Strip(props: StripProps) {
           </React.Fragment>
         );
       })}
-      <Rule />
+      {/* Insert carries its own icon and word, so no rule: one left at the
+          start of a wrapped row would stand alone. */}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" size="sm" disabled={off} data-testid="paper-insert" onMouseDown={(e) => e.preventDefault()} />}>
           <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

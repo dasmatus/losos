@@ -206,7 +206,8 @@ const nodes: Record<string, NodeSpec> = {
   raw: {
     group: "block",
     atom: true,
-    attrs: { source: { default: "" } },
+    /** The number losos-mdx gives it, when it is a figure kept as written (raw-number.ts). */
+    attrs: { source: { default: "" }, number: { default: null } },
     toDOM: (n) => ["pre", { class: "paper-raw" }, String(n.attrs["source"])],
   },
 

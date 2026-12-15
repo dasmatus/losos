@@ -5,9 +5,9 @@
  * ProseMirror command, like commands.ts. */
 
 import { wrapIn } from "prosemirror-commands";
-import type { Command, EditorState } from "prosemirror-state";
+import { NodeSelection, type Command, type EditorState } from "prosemirror-state";
 import { schema } from "@/mdx/schema";
-import { insertBlock, insertNode } from "./commands";
+import { insertBlock } from "./commands";
 import { numberingOf, type FigureKind } from "./numbering";
 
 const N = schema.nodes;
@@ -42,12 +42,24 @@ export function insertFigureBox(caption: string): Command {
 }
 
 /** A cross-reference to the last numbered item before the cursor, or the
- * first one in the document; the bar under the strip changes which. */
-export const insertRef: Command = (state, dispatch, view) => {
+ * first one in the document; the bar under the strip changes which. A
+ * target with no id of its own is given the one it has now, in the same
+ * step, so a figure added above it later cannot take the reference. */
+export const insertRef: Command = (state, dispatch) => {
   const list = numberingOf(state.doc);
   const before = list.filter((e) => e.pos < state.selection.from);
   const target = before[before.length - 1] ?? list[0];
-  return insertNode(N["ref"]!.create({ to: target?.id ?? "" }))(state, dispatch, view);
+  if (dispatch === undefined) return true;
+  const tr = state.tr;
+  const node = target === undefined ? null : state.doc.nodeAt(target.pos);
+  // Only attributes change here, so every position, the selection's too, stays.
+  if (node !== null && "id" in node.attrs && node.attrs["id"] === "") tr.setNodeMarkup(target!.pos, undefined, { ...node.attrs, id: target!.id });
+  const ref = N["ref"]!.create({ to: target?.id ?? "" });
+  tr.replaceSelectionWith(ref);
+  const start = tr.selection.from - ref.nodeSize;
+  if (start >= 0 && tr.doc.nodeAt(start) === ref) tr.setSelection(NodeSelection.create(tr.doc, start));
+  dispatch(tr.scrollIntoView());
+  return true;
 };
 
 /** A list of every numbered item of one kind. */
