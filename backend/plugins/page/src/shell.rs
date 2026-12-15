@@ -14,6 +14,7 @@
 use crate::html::{el, El, Html};
 use crate::i18n::{Locale, Messages, Var};
 use crate::icons;
+use crate::person_menu::PersonMenu;
 use crate::ui::{self, icon};
 
 /// Where every page of this kind lives.
@@ -346,7 +347,7 @@ fn app_bar(f: &Frame<'_>) -> Html {
                 )
                 .child(el("div").class("flex-1"))
                 .child(match f.person {
-                    Some(p) => person_menu(f, p),
+                    Some(p) => PersonMenu { frame: f, person: p }.render(),
                     None => display_menu(f),
                 }),
         )
@@ -363,22 +364,22 @@ fn prefs_form(f: &Frame<'_>) -> El {
 
 /// The opening motion and the click-away of a `<details>` menu are
 /// basic.css's (`[data-basic-menu]`).
-fn menu(name: &str) -> El {
+pub(crate) fn menu(name: &str) -> El {
     el("details")
         .attr("data-basic-menu", name)
         .class("relative")
 }
 
-const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
+pub(crate) const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
 
-const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
-const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
+pub(crate) const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+pub(crate) const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
 
 /// components/preferences-menu.tsx's two rows, the appearance and the
 /// language. There each opens a submenu; here each is a disclosure that
 /// opens its choices under it, buttons of one form that changes the page's
 /// cookie and comes back.
-fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
+pub(crate) fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
     let m = f.m;
     let theme_choices = [
         (Theme::Auto, icons::COMPUTER, m.t("ui.theme.auto")),
@@ -535,92 +536,6 @@ fn display_menu(f: &Frame<'_>) -> Html {
                 .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
                 .child(theme)
                 .child(language),
-        )
-        .into()
-}
-
-/// components/person.tsx's PersonAvatar at size xs.
-#[must_use]
-pub fn avatar(person: &Person) -> Html {
-    let inner: Html = match (&person.picture, &person.initial) {
-        (Some(src), _) => el("img")
-            .attr("src", src)
-            .attr("alt", "")
-            .class("size-full object-cover")
-            .into(),
-        (None, Some(letter)) => el("span").attr("aria-hidden", "true").text(letter).into(),
-        (None, None) => return icon(icons::USER_CIRCLE, 18, ""),
-    };
-    el("span")
-        .attr("data-slot", "avatar")
-        .attr_opt("data-accent", person.accent.as_deref())
-        .class("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-person-wash font-medium text-person select-none size-6 text-[10px]")
-        .child(inner)
-        .into()
-}
-
-fn person_menu(f: &Frame<'_>, person: &Person) -> Html {
-    let m = f.m;
-    menu("person")
-        .class("group/person min-w-0 shrink")
-        .child(
-            el("summary")
-                .attr("data-testid", "signed-in-as")
-                .attr("aria-label", &format!("{}: {}", person.label, person.tip))
-                .class(SUMMARY)
-                .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
-                .child(avatar(person))
-                .child(
-                    el("span")
-                        .attr("data-testid", "signed-in-name")
-                        .class("hidden max-w-[12rem] truncate sm:inline")
-                        .text(&person.label),
-                )
-                .child(icon(
-                    icons::ARROW_DOWN_01,
-                    14,
-                    "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
-                )),
-        )
-        .child(
-            el("div")
-                .attr("role", "menu")
-                .attr("data-slot", "person-menu")
-                .class(POPUP)
-                .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
-                .child(
-                    el("div")
-                        .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
-                        .child(el("span").class("truncate text-[13.5px] font-medium").text(&person.label))
-                        .child(el("span").class("text-[12px] leading-snug text-muted").text(&person.tip)),
-                )
-                .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
-                .children(preference_rows(f))
-                .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
-                .when(person.account, |d| {
-                    d.child(
-                        el("a")
-                            .attr("role", "menuitem")
-                            .attr("href", &href("/settings/account"))
-                            .class(MENU_ITEM)
-                            .child(icon(icons::USER_CIRCLE, 14, ""))
-                            .child(el("span").class("flex-1").text(&m.t("settings.panes.account.label"))),
-                    )
-                })
-                .child(
-                    el("form")
-                        .attr("method", "post")
-                        .attr("action", &format!("{BASE}/sign-out"))
-                        .child(
-                            el("button")
-                                .attr("type", "submit")
-                                .attr("role", "menuitem")
-                                .attr("data-testid", "sign-out")
-                                .class(MENU_ITEM)
-                                .child(icon(icons::LOGOUT_01, 14, ""))
-                                .child(el("span").class("flex-1 text-left").text(&m.t("shell.signOut"))),
-                        ),
-                ),
         )
         .into()
 }

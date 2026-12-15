@@ -52,7 +52,7 @@ import { followAuth } from "@/lib/look";
 import { followPins } from "@/lib/pins";
 import { followPages, getPagesState, subscribePages } from "@/pages/store";
 import { readProgress } from "@/screens/wizard/progress";
-import { isTourOpen, startTour, subscribeTour } from "@/tour/store";
+import { startTour, useTourOpen } from "@/tour/shell";
 import { openPalette } from "@/palette/store";
 import { PaletteHost } from "@/palette/host";
 import { seededShuffle } from "@/lib/shuffle";
@@ -418,7 +418,7 @@ function Shell() {
    * says why instead of failing pane by pane. */
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
-  const tourOpen = React.useSyncExternalStore(subscribeTour, isTourOpen, () => false);
+  const tourOpen = useTourOpen(signedIn && !held && !inSetup);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
   // drawing beside the panel, so it gives the panel its room.
   const pageEditor = React.useSyncExternalStore(subscribePages, () => getPagesState().editor, () => null);

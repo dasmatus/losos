@@ -11,5 +11,6 @@ pub mod i18n;
 pub mod icons;
 pub mod logs;
 pub mod nav;
+pub mod person_menu;
 pub mod shell;
 pub mod ui;

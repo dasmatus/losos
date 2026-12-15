@@ -14,6 +14,7 @@ pub mod pages;
 pub mod problems;
 pub mod settings;
 pub mod signin;
+pub mod tour;
 pub mod view;
 pub mod web;
 
@@ -549,16 +550,15 @@ fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Resp
             let q = web::query(req, "q").unwrap_or_default();
             (200, ctx.m.t("palette.title"), pages::search(&ctx, &q))
         }
-        ("/setup", _) => (
-            200,
-            ctx.m.t("home.setup.title"),
-            pages::later(&ctx, &ctx.m.t("home.setup.title"), icons::ROCKET_01),
-        ),
-        ("/pins", _) => (
-            200,
-            ctx.m.t("pins.edit"),
-            pages::later(&ctx, &ctx.m.t("pins.edit"), icons::PIN),
-        ),
+        ("/tour", _) => (200, ctx.m.t("tour.menu.take"), tour::Tour::page(host, &ctx)),
+        // Pages the no-JS frame has no form of yet.
+        ("/setup" | "/pins", _) => {
+            let (key, glyph) = match path.as_str() {
+                "/setup" => ("home.setup.title", icons::ROCKET_01),
+                _ => ("pins.edit", icons::PIN),
+            };
+            (200, ctx.m.t(key), pages::later(&ctx, &ctx.m.t(key), glyph))
+        }
         (_, Some(p)) if !ctx.me.pane_open(p) => {
             (404, ctx.m.t("basic.notFound.title"), pages::not_found(&ctx))
         }

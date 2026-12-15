@@ -785,6 +785,7 @@
         # The local copy of the binary caches on /persist (modules/cache.nix).
         losos-nix-cache = import ./nix/tests/nix-cache.nix { inherit pkgs; };
         losos-tour = import ./nix/tests/tour.nix { inherit pkgs; };
+        losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
         # The wizard's last step: signed in by the page itself, the desktop
         # behind the card, and "Let's go" (nix/tests/setup-desktop.nix).
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };

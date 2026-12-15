@@ -205,9 +205,11 @@ again, through the spare-key route in
 
 The first time you reach these pages after setup, a short tour opens over
 the Overview: six steps on every box, and one more for each feature this
-box has ([The first run](../start/first-run) lists them). **Take the tour** under Settings, About opens it
-again. With "reduce motion" set in your system, each step shows a still
-picture instead of a moving one.
+box has ([The first run](../start/first-run) lists them). Someone you added
+gets a shorter tour of their own the first time they sign in, with only
+what they can use. **Take the tour** under Settings, About, or in the menu
+under your name, opens it again. With "reduce motion" set in your system,
+each step shows a still picture instead of a moving one.
 
 ## The mesh banner
 

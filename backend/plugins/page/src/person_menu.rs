@@ -1,0 +1,120 @@
+//! The menu under the signed-in person in the no-JS frame, as
+//! components/person-menu.tsx draws it: who they are, the appearance and
+//! language rows, Your account, Take the tour and Sign out. A `<details>`
+//! like every menu of the frame (shell.rs).
+
+use crate::html::{el, Html};
+use crate::icons;
+use crate::shell::{href, menu, preference_rows, Frame, Person, BASE, MENU_ITEM, POPUP, SUMMARY};
+use crate::ui::icon;
+
+impl Person {
+    /// components/person.tsx's PersonAvatar at size xs.
+    #[must_use]
+    pub fn avatar(&self) -> Html {
+        let inner: Html = match (&self.picture, &self.initial) {
+            (Some(src), _) => el("img")
+                .attr("src", src)
+                .attr("alt", "")
+                .class("size-full object-cover")
+                .into(),
+            (None, Some(letter)) => el("span").attr("aria-hidden", "true").text(letter).into(),
+            (None, None) => return icon(icons::USER_CIRCLE, 18, ""),
+        };
+        el("span")
+            .attr("data-slot", "avatar")
+            .attr_opt("data-accent", self.accent.as_deref())
+            .class("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-person-wash font-medium text-person select-none size-6 text-[10px]")
+            .child(inner)
+            .into()
+    }
+}
+
+/// The menu for one person on one page.
+pub struct PersonMenu<'a> {
+    pub frame: &'a Frame<'a>,
+    pub person: &'a Person,
+}
+
+impl PersonMenu<'_> {
+    /// The trigger with their picture and name, and the menu it opens.
+    #[must_use]
+    pub fn render(&self) -> Html {
+        let person = self.person;
+        menu("person")
+            .class("group/person min-w-0 shrink")
+            .child(
+                el("summary")
+                    .attr("data-testid", "signed-in-as")
+                    .attr("aria-label", &format!("{}: {}", person.label, person.tip))
+                    .class(SUMMARY)
+                    .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+                    .child(person.avatar())
+                    .child(
+                        el("span")
+                            .attr("data-testid", "signed-in-name")
+                            .class("hidden max-w-[12rem] truncate sm:inline")
+                            .text(&person.label),
+                    )
+                    .child(icon(
+                        icons::ARROW_DOWN_01,
+                        14,
+                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
+                    )),
+            )
+            .child(
+                el("div")
+                    .attr("role", "menu")
+                    .attr("data-slot", "person-menu")
+                    .class(POPUP)
+                    .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
+                    .child(
+                        el("div")
+                            .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
+                            .child(el("span").class("truncate text-[13.5px] font-medium").text(&person.label))
+                            .child(el("span").class("text-[12px] leading-snug text-muted").text(&person.tip)),
+                    )
+                    .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
+                    .children(preference_rows(self.frame))
+                    .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
+                    .when(person.account, |d| {
+                        d.child(self.link("/settings/account", icons::USER_CIRCLE, "settings.panes.account.label"))
+                    })
+                    .child(self.link("/tour", icons::COMPASS_01, "tour.menu.take"))
+                    .child(self.sign_out()),
+            )
+            .into()
+    }
+
+    /// One entry that goes to another page of the frame, named by `key`.
+    fn link(&self, path: &str, glyph: &'static str, key: &str) -> Html {
+        el("a")
+            .attr("role", "menuitem")
+            .attr("href", &href(path))
+            .class(MENU_ITEM)
+            .child(icon(glyph, 14, ""))
+            .child(el("span").class("flex-1").text(&self.frame.m.t(key)))
+            .into()
+    }
+
+    /// Sign out: a form, since it changes something.
+    fn sign_out(&self) -> Html {
+        el("form")
+            .attr("method", "post")
+            .attr("action", &format!("{BASE}/sign-out"))
+            .child(
+                el("button")
+                    .attr("type", "submit")
+                    .attr("role", "menuitem")
+                    .attr("data-testid", "sign-out")
+                    .class(MENU_ITEM)
+                    .child(icon(icons::LOGOUT_01, 14, ""))
+                    .child(
+                        el("span")
+                            .class("flex-1 text-left")
+                            .text(&self.frame.m.t("shell.signOut")),
+                    ),
+            )
+            .into()
+    }
+}
