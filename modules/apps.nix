@@ -285,6 +285,7 @@ let
       then error("the platform is not os/arch") else . end
     | (if ($s.entrypoint | type) == "array" then $s.entrypoint else [] end) as $ep
     | (if ($s.command | type) == "array" then $s.command else [] end) as $cmd
+    | (if ($s.command | type) == "string" then $s.command else "" end) as $line
     | (
       [ "[Container]"
       , "Image=\($s.image)"
@@ -302,9 +303,10 @@ let
       + (if ($ep | length) > 0 then [ "Entrypoint=\($ep[0] | tostring)" ]
          elif ($s.entrypoint | type) == "string" and $s.entrypoint != "" then [ "Entrypoint=\($s.entrypoint)" ]
          else [] end)
-      + (if (($ep[1:] + $cmd) | length) > 0 then [ "Exec=\($ep[1:] + $cmd | words)" ]
-         elif ($s.command | type) == "string" and $s.command != "" then [ "Exec=\($s.command)" ]
-         else [] end)
+      # The entrypoint's other words, then the command: an array as quoted
+      # words, a string as the line it is.
+      + ([ (($ep[1:] + $cmd) | select(length > 0) | words), $line | select(. != "") ]
+         | if length > 0 then [ "Exec=\(join(" "))" ] else [] end)
       + (if $s.working_dir then [ "WorkingDir=\($s.working_dir)" ] else [] end)
       + (if ($s.read_only // false) == true then [ "ReadOnly=true" ] else [] end)
       + (if ($s.init // false) == true then [ "RunInit=true" ] else [] end)
@@ -930,7 +932,11 @@ let
             set_phase failed "The app did not stop. Try again."
             exit 1
           fi
-          rm -rf "$project" "${heldDir}/$release"
+          # The project folder is the app user's, and so is every folder
+          # above it up to their Podman home: only they delete it, so a link
+          # laid there cannot point root's delete elsewhere.
+          runuser -u "$run_as" -- rm -rf "$project" || true
+          rm -rf "${heldDir}/$release"
           if [[ -d ${appsRepo}/$release ]]; then
             as_owner rm -rf "${appsRepo}/$release"
             repo_commit "Remove $release" || true

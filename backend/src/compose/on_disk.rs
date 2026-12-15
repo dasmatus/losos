@@ -2,15 +2,15 @@
 //!
 //! The project directory and the app's data folders belong to the app's
 //! user, who can swap any part of them for a symlink at any moment. So the
-//! project is made in root's own [`super::held_dir`] and renamed into place,
-//! and every data folder is opened one level at a time without following
-//! links.
+//! project is made in root's own [`super::held_dir`] and renamed into place
+//! through a handle on its folder, and every data folder is opened one level
+//! at a time without following links.
 
 use super::tree::Tree;
 use super::{held_dir, project_dir, Project, COMPOSE_FILE, FILES_DIR, IMAGES_FILE};
 use crate::apps::RunAs;
 use rustix::fd::OwnedFd;
-use rustix::fs::{fchmod, fchown, mkdirat, openat, Gid, Mode, OFlags, Uid, CWD};
+use rustix::fs::{fchmod, fchown, mkdirat, openat, renameat, Gid, Mode, OFlags, Uid, CWD};
 use rustix::io::Errno;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
@@ -47,11 +47,8 @@ impl<'a> OnDisk<'a> {
             .map_err(|e| io("keeping root's copy", e))?;
         Tree::own_tree(&staged, self.run_as.uid())
             .map_err(|e| io("handing the project to its user", e))?;
-        let dir = PathBuf::from(project_dir(self.run_as, self.release));
-        if std::fs::symlink_metadata(&dir).is_ok() {
-            std::fs::remove_dir_all(&dir).map_err(|e| io("clearing the old project", e))?;
-        }
-        std::fs::rename(&staged, &dir).map_err(|e| io("putting the project in place", e))?;
+        self.swap_in(&root)
+            .map_err(|e| io("putting the project in place", e))?;
         let apps_root = PathBuf::from(self.run_as.apps_root());
         for d in &project.dirs {
             Self::make_owned(&apps_root, Path::new(d), self.run_as.uid()).map_err(|e| {
@@ -115,6 +112,29 @@ impl<'a> OnDisk<'a> {
             std::fs::remove_dir_all(held)?;
         }
         std::fs::rename(&next, held)
+    }
+
+    /// Move the old project out to root's folder and the staged one in,
+    /// through a no-follow handle on the user's `projects` folder.
+    fn swap_in(&self, root: &Path) -> std::io::Result<()> {
+        let dir = PathBuf::from(project_dir(self.run_as, self.release));
+        let (Some(projects), Some(name)) = (dir.parent(), dir.file_name()) else {
+            return Err(std::io::Error::other("the project has no folder"));
+        };
+        let mut at = Self::open_dir(CWD, Path::new("/"))?;
+        for part in projects.components().skip(1) {
+            at = Self::open_dir(&at, Path::new(part.as_os_str()))?;
+        }
+        let ours = Self::open_dir(CWD, root)?;
+        let old = format!(".old-{}", self.release);
+        let _ = std::fs::remove_dir_all(root.join(&old));
+        match renameat(&at, name, &ours, &old) {
+            Ok(()) => std::fs::remove_dir_all(root.join(&old))?,
+            Err(Errno::NOENT) => {}
+            Err(e) => return Err(e.into()),
+        }
+        renameat(&ours, format!(".stage-{}", self.release), &at, name)?;
+        Ok(())
     }
 
     fn unit_text(project: &Project) -> (Vec<u8>, String) {
