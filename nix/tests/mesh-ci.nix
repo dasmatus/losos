@@ -75,10 +75,8 @@ let
         {
           name = "overview";
           path = "/";
-          waitFor = {
-            role = "heading";
-            name = "mattbox";
-          };
+          # The unified sidebar dropped the box-name heading the Overview had.
+          waitFor.selector = "main";
         }
         {
           name = "ci";
