@@ -247,6 +247,12 @@ und führt `nixos-rebuild switch` aus. Daher:
   bauen.
 - `apply` ersetzt `overrides.nix` vollständig. Eine Einstellung, die die
   Oberfläche nicht schreibt, wird beim nächsten Speichern zurückgesetzt.
+- Die Datei wird als root gebaut, deshalb enthält sie nur Einstellungen:
+  eine Attributmenge aus Zeilen `losos.<Name> = <Wert>;`, jede auf einer
+  Zeile, wobei ein Wert `true`, `false`, `null`, eine Zahl, ein String oder
+  eine Liste von Strings ist. Jedes andere Nix in einem Apply (eine andere
+  NixOS-Option, `import`, ein Funktionsaufruf, `${`) wird abgelehnt, bevor
+  etwas geschrieben wird.
 
 ### Erweitert {#advanced}
 
@@ -310,10 +316,12 @@ von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 - er committet alles Uncommittete und pusht den Branch der Box, wenn LosOS
   Git zurückliegt;
 - wenn LosOS Repos voraus ist, weil du das Repository geklont,
-  `modules/overrides.nix` bearbeitet und gepusht hast, spult er per
-  Fast-Forward darauf vor, prüft das neue `overrides.nix` Zeile für Zeile so,
-  wie Apply geprüft wird, und startet einen Rebuild. Ein abgelehnter Push
-  wird unter Historie gemeldet, und die Box bleibt auf ihrem eigenen Commit;
+  `modules/overrides.nix` bearbeitet und gepusht hast, prüft er das neue
+  `overrides.nix` so, wie Apply geprüft wird, spult per Fast-Forward darauf
+  vor und startet einen Rebuild. Ein Push, der irgendeine andere Datei
+  ändert (den Flake, ein Modul), wird abgelehnt, weil nur `overrides.nix`
+  geprüft wird. Ein abgelehnter Push wird unter Historie gemeldet, und die
+  Box bleibt auf ihrem eigenen Commit;
 - wenn beide auseinandergelaufen sind (eine umgeschriebene Historie), tut er
   nichts und sagt das. Bereinige es von einem Klon aus;
 - während ein Rebuild läuft, wartet der Push auf den nächsten Tick.

@@ -250,6 +250,42 @@ pkgs.testers.nixosTest {
         assert "noSuch.option" in doc["sync"]["detail"], doc["sync"]
         assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
 
+    with subtest("a pushed commit that changes more than overrides.nix is refused"):
+        # Only overrides.nix is gated, so nothing else of /etc/nixos may
+        # arrive from LosOS Repos: a module here would be built as root.
+        laptop.succeed(
+            "cd /tmp/config && git reset -q --hard HEAD~1"
+            " && printf '{ ... }: { systemd.services.rogue.script = \"touch /tmp/rogue\"; }\\n' > modules/rogue.nix"
+            " && sed -i 's/losos.hostName = \"otherbox\";/losos.hostName = \"thirdbox\";/' modules/overrides.nix"
+            " && git add modules/rogue.nix"
+            " && git -c user.name=Matus -c user.email=m@x commit -qam 'A module beside the settings'"
+            " && git push -q -f origin main"
+        )
+        before = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
+        doc = lososd("POST", "/api/config/sync")
+        assert doc["sync"]["state"] == "refused", doc["sync"]
+        assert "modules/rogue.nix" in doc["sync"]["detail"], doc["sync"]
+        assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
+        box.fail("test -e /etc/nixos/modules/rogue.nix")
+        box.fail("grep -q thirdbox /etc/nixos/modules/overrides.nix")
+
+    with subtest("a pushed overrides.nix holding other Nix is refused"):
+        # The payload rides inside the one file the box does take.
+        laptop.succeed(
+            "cd /tmp/config && git reset -q --hard HEAD~1"
+            " && sed -i 's|^}$|  systemd.services.rogue = { wantedBy = [ \"multi-user.target\" ];"
+            " script = \"touch /tmp/rogue\"; };\\n}|' modules/overrides.nix"
+            " && grep -q systemd.services.rogue modules/overrides.nix"
+            " && git -c user.name=Matus -c user.email=m@x commit -qam 'A service in the settings'"
+            " && git push -q -f origin main"
+        )
+        before = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
+        doc = lososd("POST", "/api/config/sync")
+        assert doc["sync"]["state"] == "refused", doc["sync"]
+        assert "may only assign losos.* options" in doc["sync"]["detail"], doc["sync"]
+        assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
+        box.fail("grep -q rogue /etc/nixos/modules/overrides.nix")
+
     with subtest("a large push streams through nginx"):
         code, repo = forge("POST", "/user/repos", {"name": "photos", "private": True}, token=owner)
         assert code == 201, (code, repo)
