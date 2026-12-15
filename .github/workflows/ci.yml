@@ -733,11 +733,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
       # Compiles only; the registrar's tests run in the test job.
-      # losos-admin-ui is node_modules from the committed bun.lock
+      # losos-admin-ui is node_modules from the committed root bun.lock
       # (nix/bun-deps.nix), then `tsc --noEmit` twice and `bun build.ts`
       # (Bun's bundler). So this step is also the typecheck gate for admin-ui/app, and the one place in
       # CI that proves the dependency fetch still resolves. losos-handbook is
-      # the same shape: its bun.lock, then `docusaurus build` of handbook/, rooted at
+      # the same shape: the same bun.lock, then `docusaurus build` of handbook/, rooted at
       # /handbook/ for the box (the public site is handbook.yml's build of the
       # same source), and it fails on a broken link. LosOS Diagrams is a
       # screen of the admin UI, so losos-admin-ui builds its Rust core for

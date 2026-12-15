@@ -15,7 +15,7 @@ async function measure(dir: string): Promise<void> {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.proxy = false;
   // The wasm build works under Bun; point it at the package's own files.
-  ort.env.wasm.wasmPaths = `${import.meta.dir}/../node_modules/onnxruntime-web/dist/`;
+  ort.env.wasm.wasmPaths = Bun.resolveSync("onnxruntime-web/package.json", import.meta.dir).replace(/package\.json$/, "dist/");
 
   const readModelFile: ModelFileLoader = async (url) => {
     const name = url.endsWith("model.onnx") ? "model.onnx" : "tokenizer.json";

@@ -6,10 +6,9 @@
 //   bun .github/scripts/ci-changes.ts --pr < changed-files
 //       pull-request mode: heavy advisory lanes are narrowed (prLanePatterns)
 //
-// Prints `<lane>=true|false` for every lane, plus `full=` and `reason=`.
-// With GITHUB_STEP_SUMMARY set it also writes a table. Callers depend on
-// that output: the pick step of .github/workflows/ci.yml and
-// nix/hooks/lib.ts's hookLanes.
+// Prints `<lane>=true|false` for every lane, plus `full=` and `reason=`. With
+// GITHUB_STEP_SUMMARY set it also writes a table. Callers depend on that
+// output: the pick step of .github/workflows/ci.yml and nix/hooks/lib.ts's hookLanes.
 
 import { appendFileSync } from "node:fs";
 
@@ -43,7 +42,8 @@ const fullPatterns = [
   "nix/fast-build.nix",
 ];
 
-const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix"];
+const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
+const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix", ...bunWorkspace];
 
 const tuiReads = [
   "admin-ui/app/src/i18n/*",
@@ -89,7 +89,7 @@ const lanePatterns: Record<Lane, string[]> = {
   ],
   wasm: ["backend/plugins/*", "backend/mdx/*", "backend/sheets-core/*", "admin-ui/lab/*", "admin-ui/tui/*"],
   solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*"],
-  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*"],
+  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", ...bunWorkspace],
   eval: [
     "*",
     "!*.md",
