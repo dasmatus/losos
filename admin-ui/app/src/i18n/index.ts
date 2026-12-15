@@ -41,6 +41,7 @@ import notes from "./notes";
 import notifications from "./notifications";
 import office from "./office";
 import paper from "./paper";
+import paperFigures from "./paper-figures";
 import pages from "./pages";
 import palette from "./palette";
 import panes from "./panes";
@@ -121,6 +122,7 @@ export const MESSAGES = {
   ...chatTags,
   ...office,
   ...paper,
+  ...paperFigures,
   ...mail,
   ...contacts,
   ...calendar,

@@ -344,6 +344,9 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
       before = [ "nginx.service" ];
+      # Packed Office documents (.paperx, .slidesx, .tmpltx) are tar.xz,
+      # compressed by the xz binary (backend/src/sheets/archive.rs).
+      path = [ pkgs.xz ];
       serviceConfig = {
         ExecStart =
           lib.concatStringsSep " " [
