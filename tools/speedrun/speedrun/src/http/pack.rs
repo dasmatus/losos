@@ -3,6 +3,7 @@
 use std::io::{Read, Write};
 
 use speedrun_core::hash::ObjectId;
+use speedrun_core::object::Object;
 
 use crate::error::{Area, Result};
 use crate::repo::FsStore;
@@ -69,8 +70,65 @@ impl Pack {
             input.read_exact(&mut len).map_err(bad)?;
             buf.resize(u32::from_be_bytes(len) as usize, 0);
             input.read_exact(&mut buf).map_err(bad)?;
+            Self::check_names(&buf)?;
             carried.bytes += store.put_raw(&ObjectId(id), &buf)?;
             carried.objects += 1;
+        }
+    }
+
+    /// Refuse a tree whose entry names a checkout would follow out of its
+    /// folder or into git's (`..`, `a/b`, `.git`), or that names one entry twice.
+    fn check_names(raw: &[u8]) -> Result<()> {
+        if raw.first() != Some(&b'T') {
+            return Ok(());
+        }
+        let Ok(Object::Tree(entries)) = Object::decode(raw) else {
+            return Err(Area::Http.fail("a tree in the pack is malformed"));
+        };
+        let mut seen = std::collections::HashSet::with_capacity(entries.len());
+        for entry in &entries {
+            let name = entry.name.as_str();
+            let unsafe_name = name.is_empty()
+                || name == "."
+                || name == ".."
+                || name.contains(['/', '\0'])
+                || name.eq_ignore_ascii_case(".git");
+            if unsafe_name || !seen.insert(name) {
+                return Err(Area::Http.fail(format!("a tree in the pack names {name:?}")));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Pack;
+    use speedrun_core::hash::ObjectId;
+    use speedrun_core::object::{Object, TreeEntry};
+
+    fn tree(names: &[&str]) -> Vec<u8> {
+        let entry = |name: &&str| TreeEntry {
+            name: (*name).to_string(),
+            mode: 0o100_644,
+            id: ObjectId([7; 32]),
+        };
+        Object::Tree(names.iter().map(entry).collect()).encode()
+    }
+
+    #[test]
+    fn a_tree_may_not_lead_a_checkout_out_of_its_folder() {
+        assert!(Pack::check_names(&tree(&["README.md", "src", ".gitignore"])).is_ok());
+        for bad in [
+            &[".."][..],
+            &["."],
+            &[""],
+            &["a/b"],
+            &[".git"],
+            &[".GIT"],
+            &["x", "x"],
+        ] {
+            assert!(Pack::check_names(&tree(bad)).is_err(), "{bad:?}");
         }
     }
 }
