@@ -4,10 +4,10 @@
 #
 # Two services:
 #
-#   losos-ci          as `losos-ci`. Takes LosOS Repos's pushes and pull
-#                     requests, plans the runs, hands jobs to the edge's
-#                     queue or keeps them on the box, follows them and
-#                     writes each job's check on the commit. It alone holds
+#   losos-ci          as `losos-ci`. Takes LosOS Repos's pushes, plans
+#                     the builds, hands jobs to the edge's queue or keeps
+#                     them on the box and follows them. It posts no check:
+#                     that is LosOS Repos' own. It alone holds
 #                     the edge token (a credential) and reads commits
 #                     (LosOS Repos's internal socket, group losos-repos-peers).
 #   losos-ci-runner   as `shared`, the mesh user. Asks the daemon for one

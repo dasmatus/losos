@@ -446,8 +446,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
-  GitHub Actions workflows of LosOS Repos's repositories, only on a box that
-  shares and is in a mesh. `losos-ci serve` (user `losos-ci`) plans runs
+  mesh's build service: the GitHub Actions workflows of LosOS Repos's
+  repositories on push and Run workflow, only on a box that shares and is
+  in a mesh. No `pull_request` runs and no commit statuses: checks are
+  `speedrun check` in LosOS Repos. `losos-ci serve` (user `losos-ci`) plans runs
   and hands jobs to the edge's `/ci/*` queue; `losos-ci runner` (as
   `shared`) takes them and starts each job's containers through pm
   (`nix/pm.nix`, flake input `pm`, never patched) with Mesh CI's signed pm

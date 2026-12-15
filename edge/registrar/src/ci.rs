@@ -7,15 +7,16 @@
 //! box of the mesh that lends CI time asks for work (`claim`, a long poll),
 //! runs the job as its `shared` user in rootless Podman, and streams the log
 //! back (`update`). The box that sent the job reads the log and the result
-//! (`jobs`) and posts them to LosOS Repos as checks on the commit. A job is
-//! one job of a GitHub Actions workflow, planned by the box that sent it.
+//! (`jobs`) and shows them on its Mesh CI page. Mesh CI builds; checks on
+//! the commit are LosOS Repos' own. A job is one job of a GitHub Actions
+//! workflow, planned by the box that sent it.
 //!
 //! The edge is the meeting point because it is the one machine every box of
 //! the mesh already reaches: boxes sit behind home routers and dial out, and
 //! none of them can be dialled. Nothing runs here: the edge keeps the queue,
 //! the archives and the logs, in memory and in one directory, and forgets
 //! them a few hours after a job ends. A restart forgets everything; the
-//! boxes see their jobs as `lost` and say so on the commit.
+//! boxes see their jobs as `lost` and say so on the run.
 //!
 //! Who may: every route takes the appliance token, and the tenant must have
 //! the operator's `cluster` bit (`losos.edgeGateway.tenants.<id>.cluster`), the
@@ -73,7 +74,7 @@ pub const MAX_PAYLOAD_BYTES: usize = 256 * 1024;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JobSpec {
-    /// The check's name on the commit, `CI / test (ubuntu, 20)`.
+    /// The job's name on the run, `CI / build (x86_64)`.
     pub name: String,
     pub payload: serde_json::Value,
     pub timeout_secs: u32,

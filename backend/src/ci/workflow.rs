@@ -20,15 +20,6 @@ pub enum Event {
         after: String,
         pusher: String,
     },
-    PullRequest {
-        action: String,
-        number: i64,
-        title: String,
-        head_ref: String,
-        head_sha: String,
-        base_ref: String,
-        author: String,
-    },
     /// The Run button: `workflow_dispatch`.
     Dispatch {
         r#ref: String,
@@ -42,7 +33,6 @@ impl Event {
     pub fn name(&self) -> &'static str {
         match self {
             Event::Push { .. } => "push",
-            Event::PullRequest { .. } => "pull_request",
             Event::Dispatch { .. } => "workflow_dispatch",
         }
     }
@@ -51,34 +41,28 @@ impl Event {
     pub fn sha(&self) -> &str {
         match self {
             Event::Push { after, .. } => after,
-            Event::PullRequest { head_sha, .. } => head_sha,
             Event::Dispatch { sha, .. } => sha,
         }
     }
 
-    /// `github.ref`. A pull request's jobs run on its head commit, so the
-    /// ref names the head (`refs/pull/7/head`); LosOS makes no merge
-    /// commit to test.
+    /// `github.ref`.
     pub fn git_ref(&self) -> String {
         match self {
             Event::Push { r#ref, .. } | Event::Dispatch { r#ref, .. } => r#ref.clone(),
-            Event::PullRequest { number, .. } => format!("refs/pull/{number}/head"),
         }
     }
 
     pub fn actor(&self) -> &str {
         match self {
             Event::Push { pusher, .. } => pusher,
-            Event::PullRequest { author, .. } => author,
             Event::Dispatch { actor, .. } => actor,
         }
     }
 
-    /// One line for the run's list: the commit's ref or the PR's title.
+    /// One line for the run's list: the commit's ref.
     pub fn title(&self) -> String {
         match self {
             Event::Push { r#ref, .. } | Event::Dispatch { r#ref, .. } => short_ref(r#ref).into(),
-            Event::PullRequest { number, title, .. } => format!("#{number} {title}"),
         }
     }
 }
@@ -98,7 +82,6 @@ pub struct Trigger {
     pub branches_ignore: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
     pub tags_ignore: Option<Vec<String>>,
-    pub types: Option<Vec<String>>,
 }
 
 /// A parsed workflow file.
@@ -177,7 +160,6 @@ fn triggers(on: &Value) -> Result<Vec<Trigger>, String> {
                     branches_ignore: get("branches-ignore"),
                     tags: get("tags"),
                     tags_ignore: get("tags-ignore"),
-                    types: get("types"),
                 }
             })
             .collect(),
@@ -305,21 +287,6 @@ impl Workflow {
     pub fn started_by(&self, event: &Event) -> bool {
         self.on.iter().any(|t| match event {
             Event::Push { r#ref, .. } => t.event == "push" && branch_or_tag(t, r#ref),
-            Event::PullRequest {
-                action, base_ref, ..
-            } => {
-                let pr = t.event == "pull_request" || t.event == "pull_request_target";
-                let types = t.types.clone().unwrap_or_else(|| {
-                    vec!["opened".into(), "synchronize".into(), "reopened".into()]
-                });
-                let base = short_ref(base_ref);
-                let branch_ok = match (&t.branches, &t.branches_ignore) {
-                    (Some(w), _) => glob::filter(w, base),
-                    (None, Some(i)) => !i.iter().any(|p| glob::matches(p, base)),
-                    (None, None) => true,
-                };
-                pr && types.iter().any(|ty| ty == action) && branch_ok
-            }
             Event::Dispatch { .. } => t.event == "workflow_dispatch",
         })
     }
@@ -361,62 +328,29 @@ pub fn github_context(r: &RunInfo<'_>) -> Value {
         "clone_url": format!("{}/{full}.git", r.server_url),
     });
     let git_ref = r.event.git_ref();
-    let (payload, head_ref, base_ref) = match r.event {
+    let payload = match r.event {
         Event::Push {
             r#ref,
             before,
             after,
             pusher,
-        } => (
-            json!({
-                "ref": r#ref, "before": before, "after": after,
-                "pusher": { "name": pusher },
-                "head_commit": { "id": after },
-                "repository": repository,
-                "sender": { "login": pusher },
-            }),
-            String::new(),
-            String::new(),
-        ),
-        Event::PullRequest {
-            action,
-            number,
-            title,
-            head_ref,
-            head_sha,
-            base_ref,
-            author,
-        } => (
-            json!({
-                "action": action,
-                "number": number,
-                "pull_request": {
-                    "number": number, "title": title,
-                    "head": { "ref": short_ref(head_ref), "sha": head_sha },
-                    "base": { "ref": short_ref(base_ref) },
-                    "user": { "login": author },
-                },
-                "repository": repository,
-                "sender": { "login": author },
-            }),
-            short_ref(head_ref).to_string(),
-            short_ref(base_ref).to_string(),
-        ),
-        Event::Dispatch { r#ref, actor, .. } => (
-            json!({ "ref": r#ref, "inputs": {}, "repository": repository, "sender": { "login": actor } }),
-            String::new(),
-            String::new(),
-        ),
+        } => json!({
+            "ref": r#ref, "before": before, "after": after,
+            "pusher": { "name": pusher },
+            "head_commit": { "id": after },
+            "repository": repository,
+            "sender": { "login": pusher },
+        }),
+        Event::Dispatch { r#ref, actor, .. } => {
+            json!({ "ref": r#ref, "inputs": {}, "repository": repository, "sender": { "login": actor } })
+        }
     };
     let ref_type = if git_ref.starts_with("refs/tags/") {
         "tag"
     } else {
         "branch"
     };
-    let ref_name = match r.event {
-        Event::PullRequest { number, .. } => format!("{number}/merge"),
-        _ => short_ref(&git_ref).to_string(),
-    };
+    let ref_name = short_ref(&git_ref).to_string();
     json!({
         "event_name": r.event.name(),
         "event": payload,
@@ -425,8 +359,8 @@ pub fn github_context(r: &RunInfo<'_>) -> Value {
         "ref_name": ref_name,
         "ref_type": ref_type,
         "ref_protected": false,
-        "head_ref": head_ref,
-        "base_ref": base_ref,
+        "head_ref": "",
+        "base_ref": "",
         "repository": full,
         "repository_owner": r.owner,
         "repositoryUrl": format!("{}/{full}.git", r.server_url),
@@ -914,18 +848,6 @@ jobs:
         }
     }
 
-    fn pr(action: &str, base: &str) -> Event {
-        Event::PullRequest {
-            action: action.into(),
-            number: 7,
-            title: "Fix".into(),
-            head_ref: "refs/heads/fix".into(),
-            head_sha: "b".repeat(40),
-            base_ref: base.into(),
-            author: "matus".into(),
-        }
-    }
-
     #[test]
     fn triggers_and_filters() {
         let wf = parse(".github/workflows/ci.yml", CI).unwrap();
@@ -935,8 +857,6 @@ jobs:
         assert!(wf.started_by(&push("refs/heads/release/1.0")));
         assert!(!wf.started_by(&push("refs/heads/dev")));
         assert!(!wf.started_by(&push("refs/tags/v1")));
-        assert!(wf.started_by(&pr("opened", "refs/heads/dev")));
-        assert!(!wf.started_by(&pr("closed", "refs/heads/main")));
         assert!(wf.dispatchable());
 
         let tags = parse(

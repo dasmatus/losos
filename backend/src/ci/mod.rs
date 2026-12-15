@@ -1,17 +1,18 @@
 //! Mesh CI: GitHub Actions workflows run on the boxes of a mesh.
 //!
-//! LosOS Repos tells `losos-ci` about pushes and pull requests. It reads the
-//! commit's `.github/workflows/*.yml`, plans the jobs an event starts and
-//! hands each one to the edge's queue, where any box of the mesh that
-//! lends its runner may take it. Results come back as commit statuses, the
-//! Checks box of a pull request. The service exists only on a box that
-//! shares and has joined a mesh (`lososInternal.sharedSide`).
+//! A build service: LosOS Repos tells `losos-ci` about pushes. It reads the
+//! commit's `.github/workflows/*.yml`, plans the jobs a push or the Run
+//! button starts and hands each one to the edge's queue, where any box of
+//! the mesh that lends its runner may take it. Checks are not its job:
+//! `speedrun check` gates a push in LosOS Repos, so Mesh CI posts no
+//! commit statuses. The service exists only on a box that shares and has
+//! joined a mesh (`lososInternal.sharedSide`).
 //!
 //! * [`expr`]: the `${{ }}` expression language.
 //! * [`glob`]: the branch and tag filters.
 //! * [`workflow`]: parsing, triggers, the matrix and job planning.
 //! * [`db`]: runs and jobs. [`net`]: the edge and LosOS Repos.
-//! * [`dispatch`]: from an event to runs, jobs and statuses.
+//! * [`dispatch`]: from an event to runs and jobs.
 
 pub mod api;
 pub mod db;

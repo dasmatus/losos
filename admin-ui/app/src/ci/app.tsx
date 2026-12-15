@@ -122,14 +122,14 @@ function StateBadge({ state }: { state: CiState }) {
 }
 
 function eventName(event: string, t: ReturnType<typeof useT>): string {
-  if (event === "push" || event === "pull_request" || event === "workflow_dispatch") {
+  if (event === "push" || event === "workflow_dispatch") {
     return t(`ci.event.${event}` as MessageKey);
   }
   return event;
 }
 
 function refName(ref: string): string {
-  return ref.replace(/^refs\/(heads|tags)\//, "").replace(/^refs\/pull\/(\d+)\/merge$/, "#$1");
+  return ref.replace(/^refs\/(heads|tags)\//, "");
 }
 
 function duration(seconds: number, t: ReturnType<typeof useT>): string {

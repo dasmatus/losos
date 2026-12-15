@@ -7,9 +7,9 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "ci.title": { en: "Mesh CI", sk: "Mesh CI", de: "Mesh CI" },
   "ci.summary": {
-    en: "The workflows in .github/workflows of your LosOS Repos repositories run here on every push and pull request, spread over the boxes of your mesh.",
-    sk: "Workflowy v .github/workflows vašich repozitárov v LosOS Repos tu bežia pri každom pushi a pull requeste, rozdelené medzi boxy vašej siete.",
-    de: "Die Workflows in .github/workflows deiner Repositorys in LosOS Repos laufen hier bei jedem Push und Pull Request, verteilt auf die Boxen deines Mesh.",
+    en: "The boxes of your mesh build what you push to LosOS Repos, from the workflows in .github/workflows. Checks are LosOS Repos' own.",
+    sk: "Boxy vašej siete zostavia, čo pushnete do LosOS Repos, podľa workflowov v .github/workflows. Kontroly robí samotné LosOS Repos.",
+    de: "Die Boxen deines Mesh bauen, was du nach LosOS Repos pushst, nach den Workflows in .github/workflows. Prüfungen macht LosOS Repos selbst.",
   },
   "ci.missing": {
     en: "Mesh CI runs only while this box shares its storage with a mesh it has joined, and runs LosOS Repos.",
@@ -85,7 +85,6 @@ export default defineMessages({
 
   // ── events ──
   "ci.event.push": { en: "Push", sk: "Push", de: "Push" },
-  "ci.event.pull_request": { en: "Pull request", sk: "Pull request", de: "Pull Request" },
   "ci.event.workflow_dispatch": { en: "Started by hand", sk: "Spustené ručne", de: "Von Hand gestartet" },
 
   // ── states ──

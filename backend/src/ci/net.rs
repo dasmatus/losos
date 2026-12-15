@@ -109,7 +109,6 @@ pub trait Forge: Send + Sync {
     /// `user` may be empty (nobody); `git_ref` empty is the default branch.
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo>;
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>>;
-    fn status(&self, owner: &str, repo: &str, sha: &str, status: &Value) -> anyhow::Result<()>;
 }
 
 mod b64 {
@@ -459,31 +458,6 @@ impl Forge for Git {
             anyhow::bail!("LosOS Repos answered {code} for the commit's files");
         }
         Ok(body)
-    }
-
-    fn status(&self, owner: &str, repo: &str, sha: &str, status: &Value) -> anyhow::Result<()> {
-        let path = format!(
-            "/internal/repos/{}/{}/statuses/{}",
-            segment(owner),
-            segment(repo),
-            segment(sha)
-        );
-        let (code, body) = unix_http(
-            &self.socket,
-            "POST",
-            &path,
-            Some("application/json"),
-            &serde_json::to_vec(status)?,
-            64 * 1024,
-            Duration::from_secs(30),
-        )?;
-        if !(200..300).contains(&code) {
-            anyhow::bail!(
-                "LosOS Repos answered {code} to a status: {}",
-                String::from_utf8_lossy(&body)
-            );
-        }
-        Ok(())
     }
 }
 

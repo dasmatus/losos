@@ -8,11 +8,14 @@ slug: /manual/mesh-ci
 
 ![Mesh CI: runner tohto boxu a kedy berie úlohy iných boxov, potom behy, jeden beží, jeden zrušený a dva prešli, a hore Spustiť workflow.](@site/docs/img/mesh-ci-sk.png)
 
-Mesh CI spúšťa workflowy GitHub Actions vo vašich repozitároch v
-[LosOS Repos](losos-repos). Push alebo pull request spustí workflowy z
-priečinka `.github/workflows/` v danom commite, boxy vašej siete si úlohy
-rozdelia a výsledok každej úlohy sa ukáže pri commite a v kontrolách pull
-requestu. **Mesh CI** v bočnom paneli ho otvorí na `/ci`.
+Mesh CI je služba siete na zostavovanie. Zostaví, čo pushnete do svojich
+repozitárov v [LosOS Repos](losos-repos), podľa workflowov GitHub Actions v
+priečinku `.github/workflows/` daného commitu, a boxy vašej siete si úlohy
+rozdelia. **Mesh CI** v bočnom paneli ho otvorí na `/ci`.
+
+Kontroly nie sú jeho úlohou. LosOS Repos kontroluje každý push samo, takže
+Mesh CI nič nezapisuje pri commite ani do kontrol pull requestu a workflowy
+`pull_request` nespúšťa.
 
 ## Kedy je Mesh CI k dispozícii \{#when-mesh-ci-is-there}
 
@@ -25,7 +28,7 @@ vrátia sa s ním.
 ## Behy \{#runs}
 
 Stránka ukazuje najnovšie behy ako prvé: workflow, jeho číslo, čo ho
-spustilo (push, pull request alebo **Spustiť workflow**), repozitár, commit a
+spustilo (push alebo **Spustiť workflow**), repozitár, commit a
 ako dlho trval. Otvorte beh a uvidíte jeho úlohy. Pri každej úlohe je
 napísané, kde bežala: **Tento box**, alebo **Sieť** s menom boxu, ktorý ju
 prevzal. Vyberte úlohu a prečítate si jej log krok po kroku, s návratovým
@@ -115,8 +118,8 @@ takže vlastná práca boxu má prednosť.
 Workflowy sa čítajú ako workflowy GitHub Actions, takže väčšina z nich
 beží bez úprav:
 
-- `on: push`, `pull_request` a `workflow_dispatch`, s filtrami vetiev a
-  značiek;
+- `on: push` a `workflow_dispatch`, s filtrami vetiev a značiek.
+  Spúšťač `pull_request` nespustí nič;
 - úlohy s `needs`, `if`, `strategy.matrix`, `outputs`, `env`, `defaults`
   a `timeout-minutes` a výrazy `${{ }}`;
 - kroky s `run` a akcie z `uses`: akcie v JavaScripte, zložené a Docker
