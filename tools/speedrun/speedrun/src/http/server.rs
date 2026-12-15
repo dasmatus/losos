@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
+use crate::prelude::*;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::store::Store;
-use speedrun_core::sync::{plan_transfer_multi, reachable_multi};
 use tracing::info;
 
 use crate::error::{Area, Result};
@@ -74,9 +74,9 @@ impl<'a> Server<'a> {
         let exclude = if haves.is_empty() {
             BTreeSet::new()
         } else {
-            reachable_multi(&mut store, &haves)?
+            store.reachable_multi(&haves)?
         };
-        let plan = plan_transfer_multi(&mut store, &wants, &exclude)?;
+        let plan = store.plan_transfer_multi(&wants, &exclude)?;
         let mut out = BufWriter::with_capacity(1 << 16, std::io::stdout().lock());
         let bytes = Pack::write(&store, &plan, &mut out)?;
         out.flush()?;
