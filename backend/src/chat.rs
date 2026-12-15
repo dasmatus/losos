@@ -37,6 +37,8 @@
 //! is never chunked), behind the two traits below so the logic is tested
 //! without either server.
 
+mod joined;
+
 use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -1766,6 +1768,16 @@ mod tests {
                     s.tokens.retain(|_, (u, _)| *u != user);
                     ok(json!({}))
                 }
+                ("GET", "/_matrix/client/v3/joined_rooms") => {
+                    assert_eq!(token, AS);
+                    if path.ends_with("user_id=%40matus%3Amattbox.local") {
+                        ok(
+                            json!({ "joined_rooms": ["!owners:mattbox.local", "!lobby:mattbox.local"] }),
+                        )
+                    } else {
+                        ok(json!({ "joined_rooms": ["!lobby:mattbox.local"] }))
+                    }
+                }
                 ("GET", "/_matrix/client/v3/account/whoami") => match s.tokens.get(token) {
                     Some((user, device)) => ok(json!({ "user_id": user, "device_id": device })),
                     None => no(401, "M_UNKNOWN_TOKEN"),
@@ -1876,6 +1888,20 @@ mod tests {
         other.cookie = Some("authelia_session=b".into());
         flights.ask(&gate, &other).unwrap();
         assert_eq!(gate.0.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn joined_rooms_are_asked_as_the_person() {
+        let rig = rig();
+        let rooms = rig.chat.joined_rooms("eva").unwrap();
+        assert_eq!(
+            rooms.into_iter().collect::<Vec<_>>(),
+            ["!lobby:mattbox.local"]
+        );
+        assert_eq!(rig.chat.joined_rooms("matus").unwrap().len(), 2);
+        rig.hs.state.lock().unwrap().down = true;
+        assert!(rig.chat.joined_rooms("eva").is_err());
+        assert!(Chat::off().joined_rooms("eva").is_err());
     }
 
     struct Rig {

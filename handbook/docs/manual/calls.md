@@ -37,6 +37,10 @@ Open a room or a direct message. The header has two buttons, **Voice call**
 and **Video call**. Your browser asks once for the microphone, and for the
 camera when you start with video.
 
+Only people in the room can start its call or join it. Before the box
+opens a call it asks its homeserver who has joined the room, and a call's
+key that comes from anyone else is ignored.
+
 A call does not need a camera. If the browser opens none, because there is
 none or because you did not allow it, you join with your camera off and a
 message says so; the others hear you as usual. Without a microphone you
