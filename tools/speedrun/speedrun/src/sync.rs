@@ -5,7 +5,7 @@
 //! edit a handful of small objects. Every sync prints its object
 //! and byte counts so the cheapness is checkable, not asserted.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -15,10 +15,12 @@ use speedrun_core::store::Store;
 use speedrun_core::sync::{is_ancestor, plan_transfer};
 use tracing::info;
 
+mod checkout;
+pub use checkout::FreshClone;
+
 use crate::error::{Fail, Result};
 use crate::repo::{
-    checkout_tree, commit_of, ensure_snapshot, init_common, merge_into, resolve_remote,
-    tree_of_commit, FsStore, MergeKind, Repo,
+    commit_of, ensure_snapshot, init_common, merge_into, resolve_remote, FsStore, MergeKind, Repo,
 };
 
 fn ref_in(common: &Path, workspace: &str) -> Option<ObjectId> {
@@ -225,49 +227,7 @@ pub fn clone(src_path: &Path, dst: &Path, jobs: usize) -> Result<()> {
         set_ref_in(&dst.join(".speedrun"), name, *head)?;
     }
 
-    let repo = Repo {
-        root: dst.to_path_buf(),
-        main_root: dst.to_path_buf(),
-        common: dst.join(".speedrun"),
-        workspace: "main".to_string(),
-        is_main: true,
-    };
-    let main_head = heads
-        .iter()
-        .find(|(n, _)| n == "main")
-        .or_else(|| heads.first())
-        .map(|(_, h)| *h);
-    let mut reflink: BTreeMap<ObjectId, std::path::PathBuf> = BTreeMap::new();
-    if let Some(head) = main_head {
-        if !heads.iter().any(|(n, _)| n == "main") {
-            repo.set_workspace_head("main", head)?;
-        }
-        let tree = tree_of_commit(&mut local, head)?;
-        checkout_tree(&repo, &mut local, tree, None, jobs)?;
-        reflink = crate::repo::reflink_registry(&mut local, &repo.root, tree)?;
-    }
-    for (name, head) in &heads {
-        if name == "main" {
-            continue;
-        }
-        let root = repo.worktree_root(name);
-        fs::create_dir_all(&root)?;
-        let pointer = format!(
-            "speedrun-dir: {}\nworkspace: {}\n",
-            repo.common.display(),
-            name
-        );
-        fs::write(root.join(".speedrun"), pointer)?;
-        let view = Repo {
-            root: root.clone(),
-            main_root: repo.main_root.clone(),
-            common: repo.common.clone(),
-            workspace: name.clone(),
-            is_main: false,
-        };
-        let tree = tree_of_commit(&mut local, *head)?;
-        crate::repo::checkout_tree_ex(&view, &mut local, tree, None, true, jobs, Some(&reflink))?;
-    }
+    FreshClone { dst, jobs }.check_out(&mut local, &heads)?;
 
     info!(objects = total_objects, bytes = total_bytes, "clone");
     out!(

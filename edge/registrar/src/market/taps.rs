@@ -23,6 +23,8 @@ use crate::inference::{chat_ask, chat_body, GroupState, Inference};
 use crate::meter::{self, ChainTap, EndReason, MeterState, Payee, Refusal, WalletView, E6};
 use crate::stablecoin::{Family, UsdcChain, UsdcOpts};
 
+mod holds;
+
 pub type ChainFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, MarketError>> + Send + 'a>>;
 
 /// What the market needs of the escrow for taps. [`EscrowChain`] talks to
@@ -428,6 +430,8 @@ pub(super) struct TapsLive {
     busy: std::sync::Mutex<BTreeSet<String>>,
     /// When each open tap was last read back.
     checked: std::sync::Mutex<BTreeMap<String, u64>>,
+    /// What running requests may still cost, by wallet.
+    holds: holds::Holds,
 }
 
 fn payout_of(state: &MarketState, seller: &str, family: Family) -> Option<String> {
@@ -899,9 +903,18 @@ impl Market {
             ));
         }
         let reserve = meter::cost_e6(prompt, ask.max_tokens, model.price_in, model.price_out);
-        let room = {
+        // Checked and held under the ledger's lock, so requests on the
+        // wallet's other meters see this one's reserve as spent.
+        let (room, hold) = {
             let state = self.state.lock().await;
-            meter::headroom(&state.taps, meter_id, &view, now_secs())
+            let held = self.taps_live.holds.held(&m.network, &wallet);
+            let room = meter::headroom_beside(&state.taps, meter_id, &view, held, now_secs());
+            let hold = matches!(room, Ok(r) if r >= reserve).then(|| {
+                self.taps_live
+                    .holds
+                    .take(meter_id, &m.network, &wallet, reserve)
+            });
+            (room, hold)
         };
         match room {
             Err(Refusal::Closed) => return Err(MarketError::Conflict(Refusal::Closed.message())),
@@ -927,6 +940,7 @@ impl Market {
         meter::bill(&mut next.taps, meter_id, cost, tokens_in, tokens_out);
         let billed = next.taps.meters[meter_id].billed_e6;
         self.commit(&mut state, next).await?;
+        drop(hold);
         Ok(json!({
             "content": answer.content,
             "finishReason": answer.finish_reason,
@@ -2077,6 +2091,49 @@ mod tests {
         assert_eq!(w.chain.balance(WALLET), 5_000_000 - paid);
         // Whole units per tap; the fractions stay owed.
         assert!((2 * 6005 - 1..=2 * 6005).contains(&paid), "{paid}");
+    }
+
+    #[tokio::test]
+    async fn meters_on_one_wallet_cannot_spend_its_balance_twice() {
+        let w = Arc::new(world().await);
+        let first = w.open(1_000_000, 300).await;
+        // A second box of the same buyer pays from the same wallet.
+        let q = w
+            .market
+            .tap_quote(
+                &w.inference,
+                &w.lenders,
+                "buyer-two",
+                "big",
+                None,
+                1_000_000,
+            )
+            .await
+            .unwrap();
+        w.chain.open(WALLET, &q, |_, _| {});
+        w.market
+            .tap_confirm("buyer-two", &q.meter, WALLET)
+            .await
+            .unwrap();
+        w.groups_pass().await;
+        w.heads.set(|s| s.delay = Duration::from_millis(300));
+        // Each could cost 210 of the 300: one runs, the other waits its turn.
+        let ask_two = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            w.market
+                .tap_chat(
+                    &w.inference,
+                    "buyer-two",
+                    &q.meter,
+                    &json!({"messages": [{"role": "user", "content": "a story"}], "maxTokens": 100}),
+                )
+                .await
+        };
+        let (a, b) = tokio::join!(w.ask(&first, "a story", 100), ask_two);
+        assert!(a.is_ok(), "{a:?}");
+        assert!(matches!(b, Err(MarketError::PaymentRequired(_))), "{b:?}");
+        let billed: u64 = w.taps().await.meters.values().map(|m| m.billed_e6).sum();
+        assert!(billed <= 300 * E6, "{billed}");
     }
 
     #[tokio::test]

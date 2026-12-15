@@ -602,6 +602,8 @@
             ./modules/office.nix
             # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
             ./modules/sheets.nix
+            # LosOS Forum and everyone's blog, at /forum/ and /blog/.
+            ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
             # LosOS Repos, the box's Git server (backend/src/forge/).
@@ -751,6 +753,13 @@
         # each unit's start timed apart, which is what the conversion is
         # for.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
+        # The store's sync worker (modules/quadlets.nix), no VM: records as
+        # lososd writes them become one hardened unit each, and records that
+        # ask for a privilege become none.
+        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
+        # The add-on gate on the Apps pane, and the pull request's pictures
+        # (nix/tests/store-gate.nix).
+        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
@@ -906,6 +915,12 @@
         # box's own, one in the LosOS app format and a chart from the
         # search (nix/tests/podman-apps.nix).
         losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
+        # What an app may write into the units root makes of it: a line
+        # break, a quote or a flag stays inside its value, and root makes
+        # them from its own copy of the shaped project.
+        losos-app-unit-text = import ./nix/tests/app-unit-text.nix { inherit pkgs; };
+        # Not a VM: the same generator and Podman's quadlet in dry-run mode.
+        losos-app-quadlet-text = import ./nix/tests/app-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
           # The real option document, so the Advanced pane is drawn from
@@ -952,6 +967,9 @@
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        # LosOS Forum and the blogs, with a fediverse server of the test's
+        # own (nix/tests/forum.nix).
+        losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {

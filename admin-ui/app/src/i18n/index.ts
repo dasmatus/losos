@@ -21,6 +21,7 @@ import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
 import contacts from "./contacts";
+import forum from "./forum";
 import games from "./games";
 import git from "./repos";
 import tracker from "./tracker";
@@ -44,6 +45,7 @@ import notes from "./notes";
 import notifications from "./notifications";
 import office from "./office";
 import paper from "./paper";
+import paperFigures from "./paper-figures";
 import pages from "./pages";
 import palette from "./palette";
 import panes from "./panes";
@@ -127,11 +129,13 @@ export const MESSAGES = {
   ...chatTags,
   ...office,
   ...paper,
+  ...paperFigures,
   ...mail,
   ...contacts,
   ...calendar,
   ...menu,
   ...ci,
+  ...forum,
   ...mention,
   ...games,
   ...together,

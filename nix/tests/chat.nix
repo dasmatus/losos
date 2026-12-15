@@ -473,6 +473,7 @@ pkgs.testers.nixosTest {
                           token=et, data={"msgtype": "m.text", "body": "Sorry about that."})
         assert code == 200, (code, body)
 
+    ${builtins.readFile ./chat-sso.py}
     with subtest("signing out of LosOS Login ends chat at the next request"):
         gone = sign_in("matus", PASSWORD)
         g = session(gone)

@@ -307,7 +307,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Two listeners: the
+  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
+  `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
+  the `.git` an export of it with the same SHA-1s; git pushes are taken in
+  by a `reference-transaction` hook, speedrun clients talk to
+  `/<owner>/<name>/speedrun/{refs,upload,receive}`. Two listeners: the
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
@@ -379,7 +384,11 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   application service over every user and the only way in
   (`/api/chat/session`), and nginx asks `/internal/chat/authz` before every
   client and media request (LosOS Login cookie plus a token of that same
-  person). The application service's user namespace is not exclusive:
+  person). Other Matrix apps (Element) sign in by single sign-on: Synapse's
+  CAS server is lososd (`/api/chat/sso` behind LosOS Login makes a one-time
+  ticket; Synapse checks it through nginx's loopback `losos.chat.ssoPort`,
+  since lososd's port refuses Synapse's uid). A token alone passes authz
+  only for a device that is not a page's (`LOSOS_CHAT_PAGE_DEVICES`). The application service's user namespace is not exclusive:
   Synapse leaves an exclusive one's users out of its directory. The client is matrix-js-sdk with its Rust
   crypto under the Lab's CSP arm. `nix/tests/chat.nix` boots it and drives
   two browsers (`chat-browser.ts`); its output holds the screenshots.
@@ -430,8 +439,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
-  GitHub Actions workflows of LosOS Repos's repositories, only on a box that
-  shares and is in a mesh. `losos-ci serve` (user `losos-ci`) plans runs
+  mesh's build service: the GitHub Actions workflows of LosOS Repos's
+  repositories on push and Run workflow, only on a box that shares and is
+  in a mesh. No `pull_request` runs and no commit statuses: checks are
+  `speedrun check` in LosOS Repos. `losos-ci serve` (user `losos-ci`) plans runs
   and hands jobs to the edge's `/ci/*` queue; `losos-ci runner` (as
   `shared`) takes them and starts each job's containers through pm
   (`nix/pm.nix`, flake input `pm`, never patched) with Mesh CI's signed pm

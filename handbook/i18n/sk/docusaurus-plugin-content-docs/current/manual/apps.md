@@ -46,6 +46,22 @@ chart zverejnil. Nikto na strane LosOS žiadny z nich neskontroloval.
 
 ![Panel Aplikácie s jednou nainštalovanou aplikáciou nad Nájsť ďalšie a výsledkami vyhľadávania v Artifact Hub, každý s tým, kto ho zverejnil, a tlačidlom Inštalovať alebo Zmeniť.](@site/docs/img/apps-find-more-sk.png)
 
+## Doplnky a služby \{#add-ons-and-services}
+
+Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
+správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
+sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
+kontajneri ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
+priečinkom.
+
+Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
+Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.
+
+Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
+sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
+si zoznam môžete prezrieť, ale **Inštalovať** počká a asistenti už
+nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
+
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
 V sekciách LosOS Cloud a LosOS Repos má panel Aplikácie nastavenia, ktoré

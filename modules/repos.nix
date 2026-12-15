@@ -402,6 +402,15 @@ in
             "127.0.0.1:${toString port}"
             "--git"
             "${git}/bin/git"
+          ]
+          # Every repository's history in a speedrun store, the `.git` its
+          # export (backend/src/forge/store.rs). The first start after the
+          # switch imports each repository; the `.git` stays.
+          ++ lib.optionals (cfg.speedrun != null) [
+            "--speedrun"
+            (lib.getExe cfg.speedrun)
+          ]
+          ++ [
             # Services on the box (Mesh CI) read commits and write checks
             # here; the directory, made below, is the gate.
             "--internal-socket"

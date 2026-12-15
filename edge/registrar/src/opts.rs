@@ -503,6 +503,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
                     tcti: arg(&rest, "--gateway-tcti")
                         .unwrap_or("device:/dev/tpm0")
                         .to_string(),
+                    front_addr: arg(&rest, "--gateway-front-addr").map(str::to_string),
                 }),
                 github_api_url: arg(&rest, "--github-api-url")
                     .unwrap_or(GITHUB_API_URL)

@@ -155,8 +155,13 @@ pkgs.testers.nixosTest {
         };
 
         networking.hostName = "mattbox";
-        # The feeds' server is on the LAN, by name.
+        # The feeds' server is on the LAN, by name. The fetcher keeps off
+        # private networks, so the test's stand-in for a public server is
+        # let through, that one address and no other.
         networking.extraHosts = "${nodes.laptop.networking.primaryIPAddress} feeds.example";
+        systemd.services."losos-webcal@".serviceConfig.IPAddressAllow = [
+          nodes.laptop.networking.primaryIPAddress
+        ];
         users.users.shared = {
           isNormalUser = true;
           uid = 1001;
@@ -494,11 +499,23 @@ pkgs.testers.nixosTest {
             code, _ = dav(OWNER, "DELETE", "notshared/personal/phone.ics")
             assert code == 204, code
 
-        with subtest("the fetcher refuses the box itself, and a feed that is not a calendar"):
-            for url in ("http://127.0.0.1:8082/api/health", "http://localhost/", "ftp://feeds.example/tax.ics"):
+        with subtest("the fetcher refuses the box itself, its network, and a feed that is not a calendar"):
+            box_ip = box.succeed("ip -4 -o addr show dev eth1 | awk '{print $4}' | cut -d/ -f1").strip()
+            for url in ("http://127.0.0.1:8082/api/health", "http://localhost/", "ftp://feeds.example/tax.ics",
+                        # The box's own LAN address passes the admin pages'
+                        # LAN guard; anything else on the LAN is as private.
+                        f"http://{box_ip}/api/health", "http://mattbox.local/", "http://192.168.1.254/",
+                        "http://10.0.2.2/", "http://[fd00::1]/"):
                 code, body = call(f"{A}/subscriptions", matus, method="POST", data={"url": url})
                 assert code in (400, 422, 502), (url, code, body)
                 assert json.loads(body).get("error"), body
+            # nginx answers on the box's own LAN address, so a connection
+            # that does not get through there is the address filter's work.
+            code, body = call(f"{A}/subscriptions", matus, method="POST", data={"url": f"http://{box_ip}/"})
+            assert json.loads(body)["error"] in (
+                "the box does not read calendars from that address",
+                "nothing answered at that address",
+            ), body
             feed("notes.txt", "just some text\n")
             code, body = call(f"{A}/subscriptions", matus, method="POST",
                               data={"url": "http://feeds.example/notes.txt"})
