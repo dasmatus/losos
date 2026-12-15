@@ -25,7 +25,7 @@ type Config = {
   baseline: Record<string, number>;
 };
 
-const root = new URL("..", import.meta.url).pathname;
+const root = `${import.meta.dir}/../`;
 const configPath = `${root}nix/line-limit.json`;
 const config = (await Bun.file(configPath).json()) as Config;
 const excluded = config.exclude.map((p) => new RegExp(p));
