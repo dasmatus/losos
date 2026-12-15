@@ -38,7 +38,7 @@ pub const OWNER_BPS: u32 = 200;
 /// The PCRs quoted, in index order.
 pub const PCRS: [u8; 3] = [4, 11, 15];
 const SETTINGS_VERSION: u32 = 1;
-const NONCE_PREFIX: &str = "losos-gateway-nonce-v1";
+const NONCE_PREFIX: &str = "losos-gateway-nonce-v2";
 const QUOTE_PREFIX: &str = "losos-gateway-quote-v1";
 
 /// The gateway's settings file, measured into PCR 15 before anything else
@@ -180,6 +180,9 @@ pub struct Fees {
 pub struct Hello {
     /// The settings file's text, byte for byte.
     pub settings: String,
+    /// The pin of the TLS key the gateway's front door presents
+    /// ([`super::pin`]), which the nonce signature covers.
+    pub tls_key: String,
     /// The Ed25519 signature over [`nonce_message`], hex.
     pub nonce_signature: String,
     pub tpm: TpmIdentity,
@@ -356,10 +359,11 @@ fn malformed(what: impl std::fmt::Display) -> Refusal {
     Refusal::Malformed(what.to_string())
 }
 
-/// What the gateway signs with its Ed25519 key to show it holds it.
+/// What the gateway signs with its Ed25519 key to show it holds it, and
+/// which TLS key its front door presents.
 #[must_use]
-pub fn nonce_message(nonce: &str) -> String {
-    format!("{NONCE_PREFIX}\n{nonce}\n")
+pub fn nonce_message(nonce: &str, tls_key: &str) -> String {
+    format!("{NONCE_PREFIX}\n{nonce}\n{tls_key}\n")
 }
 
 /// The qualifying data of the quote: binds it to this box's nonce and to
@@ -386,6 +390,9 @@ pub struct Introduced {
     /// The endorsement key's SHA-256 name in hex: the TPM's identity, which
     /// a disabled gateway is remembered by.
     pub ek_id: String,
+    /// The pin of the gateway's TLS key: the box's later requests to it
+    /// are made with that key pinned.
+    pub tls_key: String,
     ek: Public,
     ak_name: Vec<u8>,
 }
@@ -474,8 +481,11 @@ pub fn introduce(
     let sig_bytes: [u8; 64] = unhex("the nonce signature", &hello.nonce_signature)?
         .try_into()
         .map_err(|_| Refusal::NonceSignature)?;
+    if !super::pin::pin_ok(&hello.tls_key) {
+        return Err(malformed("the TLS key is not a SHA-256 pin"));
+    }
     key.verify_strict(
-        nonce_message(nonce).as_bytes(),
+        nonce_message(nonce, &hello.tls_key).as_bytes(),
         &ed25519_dalek::Signature::from_bytes(&sig_bytes),
     )
     .map_err(|_| Refusal::NonceSignature)?;
@@ -510,6 +520,7 @@ pub fn introduce(
         statement,
         owner,
         settings: hello.settings.clone(),
+        tls_key: hello.tls_key.clone(),
         ek,
     })
 }
@@ -640,6 +651,7 @@ mod tests {
 
     const URL: &str = "http://gw.local:8080";
     const NONCE: &str = "00112233445566778899aabbccddeeff";
+    const TLS_KEY: &str = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
     const BASE: &str = "0x52908400098527886E0F7030069857D2E4169EE7";
 
     fn ours() -> BTreeMap<String, String> {
@@ -677,7 +689,11 @@ mod tests {
         };
         Hello {
             settings: serde_json::to_string(&settings).unwrap(),
-            nonce_signature: hex::encode(edge.sign(nonce_message(NONCE).as_bytes()).to_bytes()),
+            tls_key: TLS_KEY.into(),
+            nonce_signature: hex::encode(
+                edge.sign(nonce_message(NONCE, TLS_KEY).as_bytes())
+                    .to_bytes(),
+            ),
             tpm: TpmIdentity {
                 ek_public: vectors::EK_PUB.into(),
                 ek_cert: base64::engine::general_purpose::STANDARD
@@ -760,6 +776,25 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(r, Refusal::NoPayouts);
+    }
+
+    #[test]
+    fn the_tls_key_is_signed_and_another_in_its_place_is_refused() {
+        let edge = edge_key();
+        let intro =
+            introduce(URL, NONCE, &hello(&edge, ours()), &anchors(), 1_800_000_000).unwrap();
+        assert_eq!(intro.tls_key, TLS_KEY);
+
+        // A machine in between that ends TLS itself names its own key.
+        let mut swapped = hello(&edge, ours());
+        swapped.tls_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into();
+        let r = introduce(URL, NONCE, &swapped, &anchors(), 1_800_000_000).unwrap_err();
+        assert_eq!(r, Refusal::NonceSignature);
+
+        let mut garbled = hello(&edge, ours());
+        garbled.tls_key = "not a pin".into();
+        let r = introduce(URL, NONCE, &garbled, &anchors(), 1_800_000_000).unwrap_err();
+        assert_eq!(r.code(), "malformed");
     }
 
     #[test]

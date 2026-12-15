@@ -14,6 +14,7 @@
 use crate::html::{el, El, Html};
 use crate::i18n::{Locale, Messages, Var};
 use crate::icons;
+use crate::sidebar::Sidebar;
 use crate::ui::{self, icon};
 
 /// Where every page of this kind lives.
@@ -174,6 +175,8 @@ pub struct Person {
     pub picture: Option<String>,
     /// Whether "Your account" is in their menu.
     pub account: bool,
+    /// The second line under the name in the sidebar's foot: the sign-in name.
+    pub subtitle: Option<String>,
 }
 
 /// One place in the sidebar.
@@ -219,23 +222,27 @@ pub struct Frame<'a> {
     /// The page's name on `<html data-page>`, as the script page sets it,
     /// so an administrator's stylesheet can pick one page out.
     pub page: Option<&'a str>,
+    /// The box's name at the sidebar's head; `None` says "this box".
+    pub box_name: Option<&'a str>,
 }
 
-/// A whole page: the frame around `main`. With no `nav`, only the top bar
-/// is drawn (sign-in, and the pages a person a rule holds may see).
+/// A whole page: the frame around `main`, the full-height sidebar beside
+/// it. With no `nav`, a top bar instead (sign-in, and the pages a person a
+/// rule holds may see).
 #[must_use]
 pub fn page(f: &Frame<'_>, main: Html) -> Html {
     let body = el("div")
         .class("losos-shell min-h-dvh text-ink")
-        .child(app_bar(f))
         .child(if f.nav.is_empty() {
-            Html::from(
+            let mut alone = app_bar(f);
+            alone.push(
                 el("div")
                     .class("mx-auto w-full max-w-6xl px-4 pt-5 pb-12 sm:px-6")
                     .child(el("main").class("min-w-0 flex-1").child(main)),
-            )
+            );
+            alone
         } else {
-            sidebar_and_main(f, main)
+            Sidebar { frame: f }.beside(main)
         })
         .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)));
     document(
@@ -346,7 +353,7 @@ fn app_bar(f: &Frame<'_>) -> Html {
                 )
                 .child(el("div").class("flex-1"))
                 .child(match f.person {
-                    Some(p) => person_menu(f, p),
+                    Some(p) => person_menu(f, p, false),
                     None => display_menu(f),
                 }),
         )
@@ -354,7 +361,7 @@ fn app_bar(f: &Frame<'_>) -> Html {
 }
 
 /// A form that changes the page's cookie and comes back here.
-fn prefs_form(f: &Frame<'_>) -> El {
+pub(crate) fn prefs_form(f: &Frame<'_>) -> El {
     el("form")
         .attr("method", "post")
         .attr("action", &format!("{BASE}/prefs"))
@@ -372,6 +379,7 @@ fn menu(name: &str) -> El {
 const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
 
 const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+const POPUP_UP: &str = "absolute bottom-full z-50 mb-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
 const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
 
 /// components/preferences-menu.tsx's two rows, the appearance and the
@@ -514,7 +522,7 @@ fn choice(
 
 /// components/preferences-menu.tsx's DisplayMenu: the two rows behind one
 /// button, for a page nobody is signed in to.
-fn display_menu(f: &Frame<'_>) -> Html {
+pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
     let m = f.m;
     let [theme, language] = preference_rows(f);
     menu("display")
@@ -559,35 +567,55 @@ pub fn avatar(person: &Person) -> Html {
         .into()
 }
 
-fn person_menu(f: &Frame<'_>, person: &Person) -> Html {
+/// components/person-menu.tsx; `full` is the sidebar foot's row, whose
+/// menu opens upwards.
+pub(crate) fn person_menu(f: &Frame<'_>, person: &Person, full: bool) -> Html {
     let m = f.m;
     menu("person")
         .class("group/person min-w-0 shrink")
+        .when(full, |d| d.class("flex-1"))
         .child(
             el("summary")
                 .attr("data-testid", "signed-in-as")
                 .attr("aria-label", &format!("{}: {}", person.label, person.tip))
                 .class(SUMMARY)
                 .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+                .when(full, |s| s.class("w-full hover:bg-surface group-open/person:bg-surface group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0"))
                 .child(avatar(person))
-                .child(
+                .child(if full {
+                    el("span")
+                        .class("flex min-w-0 flex-1 flex-col text-left group-data-[collapsible=icon]/sidebar:hidden")
+                        .child(
+                            el("span")
+                                .attr("data-testid", "signed-in-name")
+                                .class("truncate text-[13px] leading-tight font-medium")
+                                .text(&person.label),
+                        )
+                        .child(person.subtitle.as_deref().map(|s| {
+                            Html::from(el("span").class("truncate text-[11.5px] leading-tight text-muted").text(s))
+                        }))
+                } else {
                     el("span")
                         .attr("data-testid", "signed-in-name")
                         .class("hidden max-w-[12rem] truncate sm:inline")
-                        .text(&person.label),
-                )
+                        .text(&person.label)
+                })
                 .child(icon(
                     icons::ARROW_DOWN_01,
                     14,
-                    "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
+                    if full {
+                        "text-faint rotate-180 transition-[rotate] duration-150 ease-snap group-open/person:rotate-0 group-data-[collapsible=icon]/sidebar:hidden"
+                    } else {
+                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden"
+                    },
                 )),
         )
         .child(
             el("div")
                 .attr("role", "menu")
                 .attr("data-slot", "person-menu")
-                .class(POPUP)
-                .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
+                .class(if full { POPUP_UP } else { POPUP })
+                .class(if full { "left-0 w-64 max-w-[calc(100vw-2rem)]" } else { "right-0 w-64 max-w-[calc(100vw-2rem)]" })
                 .child(
                     el("div")
                         .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
@@ -627,65 +655,7 @@ fn person_menu(f: &Frame<'_>, person: &Person) -> Html {
 
 // ── The sidebar ─────────────────────────────────────────────────────────
 
-const SIDEBAR_ICON_BUTTON: &str = "flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
-
-fn sidebar_and_main(f: &Frame<'_>, main: Html) -> Html {
-    let rail = f.prefs.rail;
-    el("div")
-        .attr("data-slot", "sidebar-wrapper")
-        .class("group/sidebar-wrapper mx-auto flex w-full px-4 pt-5 pb-12 sm:px-6 max-w-6xl max-md:flex-col max-md:gap-3 md:gap-6")
-        .child(
-            el("nav")
-                .attr("data-slot", "sidebar")
-                .attr("data-state", if rail { "collapsed" } else { "expanded" })
-                .attr("data-collapsible", if rail { "icon" } else { "" })
-                .attr_opt("data-moved", f.rail_moved.then_some(if rail { "in" } else { "out" }))
-                .attr("aria-label", &f.m.t("shell.nav.label"))
-                .class("group/sidebar flex shrink-0 flex-col rounded-card border border-line bg-sunk p-2 sticky top-20 max-h-[calc(100dvh-6rem)] self-start overflow-x-hidden overflow-y-auto w-(--sidebar-width) transition-[width] duration-200 ease-out data-[collapsible=icon]:w-(--sidebar-width-icon) max-md:hidden")
-                .child(sidebar_header(f))
-                .child(menu_list(f, "d", rail)),
-        )
-        .child(el("main").class("min-w-0 flex-1").child(main))
-        .into()
-}
-
-fn sidebar_header(f: &Frame<'_>) -> Html {
-    let m = f.m;
-    let rail = f.prefs.rail;
-    let label = m.t(if rail {
-        "shell.nav.expand"
-    } else {
-        "shell.nav.collapse"
-    });
-    let search = m.t("palette.open").replace(" ({shortcut})", "");
-    el("div")
-        .attr("data-slot", "sidebar-header")
-        .class("flex items-center gap-1.5 group-data-[collapsible=icon]/sidebar:flex-col")
-        .child(
-            prefs_form(f).class("contents").child(
-                el("button")
-                    .attr("type", "submit")
-                    .attr("name", "rail")
-                    .attr("value", if rail { "0" } else { "1" })
-                    .attr("data-slot", "sidebar-trigger")
-                    .attr("aria-label", &label)
-                    .attr("title", &label)
-                    .attr("aria-expanded", if rail { "false" } else { "true" })
-                    .class(SIDEBAR_ICON_BUTTON)
-                    .child(icon(icons::SIDEBAR_LEFT, 17, "")),
-            ),
-        )
-        .child(
-            el("a")
-                .attr("href", &format!("{BASE}/search"))
-                .attr("aria-label", &search)
-                .attr("title", &search)
-                .class(SIDEBAR_ICON_BUTTON)
-                .class("ml-auto group-data-[collapsible=icon]/sidebar:ml-0")
-                .child(icon(icons::SEARCH_01, 16, "")),
-        )
-        .into()
-}
+pub(crate) const SIDEBAR_ICON_BUTTON: &str = "flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none";
 
 const MENU_BUTTON: &str = "peer/menu-button flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-control px-2 py-1.5 text-left text-[13px] whitespace-nowrap outline-none transition-[background-color,color,width,padding] duration-150 focus-visible:ring-2 focus-visible:ring-accent/40 [&>span:last-child]:truncate group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0 group-has-data-[slot=sidebar-menu-action]/menu-item:pr-8";
 const ON: &str = "bg-accent font-medium text-surface";
@@ -705,10 +675,10 @@ fn glyph(name: &str, on: bool) -> Html {
 
 /// The menu, drawn twice on a page: `d` beside the page and `p` in the
 /// phone's sheet, so the checkboxes of their folds need ids of their own.
-fn menu_list(f: &Frame<'_>, side: &str, rail: bool) -> Html {
+pub(crate) fn menu_list(f: &Frame<'_>, side: &str, rail: bool) -> Html {
     el("div")
         .attr("data-slot", "sidebar-content")
-        .class("mt-2 flex min-h-0 flex-col gap-2")
+        .class("flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2 py-2")
         .child(
             el("ul")
                 .attr("data-slot", "sidebar-menu")
@@ -1030,7 +1000,8 @@ fn sheet(f: &Frame<'_>) -> Html {
                         .attr("data-collapsible", "")
                         .attr("aria-label", &m.t("shell.nav.label"))
                         .class("group/sidebar flex min-h-0 flex-1 flex-col")
-                        .child(menu_list(f, "p", false)),
+                        .child(menu_list(f, "p", false))
+                        .child(Sidebar { frame: f }.footer(true)),
                 )
                 .child(
                     el("label")
@@ -1154,6 +1125,7 @@ mod tests {
             refresh: None,
             pins: None,
             page: None,
+            box_name: None,
         }
     }
 

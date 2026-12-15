@@ -17,6 +17,7 @@ import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
 import { GroupTitle, PaneSection } from "@/screens/settings/rows";
 import { StoreMcpInstallDialog } from "./mcps-section";
+import { GateNotice, GateReading, type StoreGate } from "./gate";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
@@ -71,6 +72,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const [installed, setInstalled] = React.useState<Listed<StoreInstalled>>({ state: "loading" });
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [installingMcp, setInstallingMcp] = React.useState<StoreItem | null>(null);
+  const [gate, setGate] = React.useState<StoreGate | undefined>(undefined);
   const [installingService, setInstallingService] = React.useState<StoreItem | null>(null);
 
   const loadMcps = React.useCallback(async (): Promise<void> => {
@@ -78,6 +80,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
       const list = await listStoreMcps();
       const items = excludeImplementedMcpTools(Array.isArray(list.items) ? list.items : []);
       setMcps({ state: "ready", items });
+      setGate(list.gate);
     } catch {
       setMcps({ state: "failed" });
     }
@@ -152,6 +155,13 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const loading = [mcps, skills, installed].some((listed) => listed.state === "loading") || (admin && services.state === "loading");
 
   const recommended = recommend(mcpItems, serviceItems, installedItems);
+  const installMcp = (item: StoreItem): void => {
+    if (GateReading.closed(gate)) {
+      toast.error(t("storeMcps.gate.title"), t(GateReading.reasonKey(gate?.reason)), { help: "apps" });
+      return;
+    }
+    setInstallingMcp(item);
+  };
 
   return (
     <PaneSection data-testid="store-shelf" data-store-view={view}>
@@ -209,6 +219,8 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
         </Alert>
       )}
 
+      {(view === "all" || view === "mcp") && <GateNotice gate={gate} className="mt-3" />}
+
       {loading && (
         <div className="mt-6 grid min-h-24 place-items-center" data-testid="store-shelf-loading">
           <Spinner label={t("storeMcps.loading")} />
@@ -232,7 +244,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
                 testId="store-recommended"
                 installTestId="store-recommended-install"
                 removeTestId="store-recommended-remove"
-                onInstall={(item) => (item.kind === "mcp" ? setInstallingMcp(item) : setInstallingService(item))}
+                onInstall={(item) => (item.kind === "mcp" ? installMcp(item) : setInstallingService(item))}
               />
             </StoreSection>
           )}
@@ -251,7 +263,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
             scope="user"
             emptyTestId="store-mcps-no-matches"
             onViewAll={() => go(storeHref("mcp"))}
-            onInstall={(item) => setInstallingMcp(item)}
+            onInstall={installMcp}
             onRemove={(record) => void remove(record)}
           />
           {admin && (
@@ -328,7 +340,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
           sectionId="store-mcps-section"
           scope="user"
           emptyTestId="store-mcps-no-matches"
-          onInstall={(item) => setInstallingMcp(item)}
+          onInstall={installMcp}
           onRemove={(record) => void remove(record)}
         />
       )}

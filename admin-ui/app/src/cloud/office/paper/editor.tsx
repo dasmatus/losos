@@ -82,10 +82,13 @@ import { isPacked, kindOf } from "./new";
 import { Ribbon, type RibbonTab } from "./ribbon";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
+import { figuresPlugin } from "./figures";
+import { autolinks, taskBoxes } from "./gfm";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
+import "./figures.css";
 import "../template.css";
 import "./letter.css";
 import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
@@ -481,6 +484,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         gapCursor(),
         tableEditing(),
         tocPlugin(ctx),
+        figuresPlugin(ctx),
+        autolinks(),
+        taskBoxes(),
         commentTargetPlugin(),
       ],
     });

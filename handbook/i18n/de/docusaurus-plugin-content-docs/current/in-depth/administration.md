@@ -467,11 +467,17 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
    hinterlässt lososd eine Markierung auf `/persist` und startet neu;
 5. `losos-factory-wipe.service` läuft früh im nächsten Bootvorgang, vor
    `sysinit.target` und vor jedem Dienst, dem die Daten gehören, und löscht
-   die App-Daten, die Datenbanken, den Zustand beider Kubernetes-Instanzen,
-   die Personendatei und den Zustand von LosOS Login, die Geheimnisse, das
-   Journal und die fscrypt-Metadaten. Er leert beide Daten-Homes. Die
-   Markierung wird zuletzt entfernt, sodass ein
-   unterbrochenes Löschen erneut läuft.
+   alles unter `/var` auf `/persist`: die Daten und Datenbanken jeder App,
+   den Zustand beider Kubernetes-Instanzen, die Personendatei, die
+   Passwort-Hashes der Windows-Freigaben, die Onion-Schlüssel, die
+   Geheimnisse, die Logs und die Caches. Er behält nur, was nichts vom
+   Besitzer enthält: die UIDs der Konten, den Bericht des Löschens, welcher
+   Schlüsselplatz der Festplatte den Wiederherstellungscode hält (damit der
+   alte Code entfernt wird, wenn der neue dazukommt) und heruntergeladene
+   Modellgewichte. Er löscht die fscrypt-Metadaten, leert die Daten-Homes
+   und den Credential-Speicher und beginnt die Historie von `/etc/nixos`
+   mit einem Commit neu, wie der Installer sie hinterlässt. Die Markierung
+   wird zuletzt entfernt, sodass ein unterbrochenes Löschen erneut läuft.
 
 :::danger[Abbrechen nur in den ersten zwei Schritten]
 Abbrechen ist nur in den Schritten 1 und 2 möglich. `/nix`, `/etc/nixos`

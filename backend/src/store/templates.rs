@@ -131,6 +131,7 @@ impl Template {
         StoreList {
             kind: Some(StoreKind::Template),
             total: items.len(),
+            gate: None,
             items,
         }
     }

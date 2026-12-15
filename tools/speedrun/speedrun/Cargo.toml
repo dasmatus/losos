@@ -23,6 +23,8 @@ clap = { version = "4.5", features = ["derive", "string", "wrap_help"] }
 miette = { version = "7", features = ["fancy"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi", "std"] }
+sha1_smol = "1.0.1"
+miniz_oxide = "0.9.1"
 
 [profile.release]
 opt-level = 3

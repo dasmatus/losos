@@ -34,7 +34,8 @@ same as in LosOS Office's documents:
 | `<Details summary="…">` | A part that opens when clicked |
 | `<Tabs>` with `<Tab label="…">` | Parts read one after the other, each under its label |
 | `<Columns>` with `<Column>` | Parts side by side, one under the other on a phone |
-| `<Figure src="…" caption="…">` | A picture with a caption |
+| `<Figure src="…" caption="…">` | A picture with a numbered caption; without `src`, a caption around a table or code |
+| `<Ref to="…" />`, `<ListOfFigures />` | A figure's number as a link, and a list of them |
 | `<TableOfContents />` | The note's headings, as links |
 | `<Table>`, `<Row>`, `<Cell>` | A table with merged cells and a caption |
 | `<Mention login="…" />`, `<Date value="2026-08-14" />` | A person and a date |

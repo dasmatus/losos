@@ -361,6 +361,7 @@ fn local_tool_call(tool: &Tool, args: &Value, token: &str) -> Result<Value, Stri
                 transport,
                 enabled: args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
                 owner,
+                granted: Vec::new(),
             };
             mcps::install(who, admin, entry)?;
             let kept = mcps::load().find(&slug).cloned();

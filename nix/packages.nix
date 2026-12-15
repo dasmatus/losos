@@ -37,8 +37,9 @@
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
-#                workspace auto-commits and relevant-only checks. A
-#                developer tool, not wired into any system closure.
+#                workspace auto-commits and relevant-only checks. LosOS
+#                Repos keeps every repository in a speedrun store
+#                (losos.repos.speedrun, modules/repos.nix).
 #   losos, losos-static — the terminal client (admin-ui/tui/), a Rust crate
 #                with clap, miette, tracing and ratatui. Its build script
 #                reads the web UI's catalogue, palette, pane keywords and the
@@ -535,17 +536,20 @@ images
       ${finalAttrs.passthru.nodeModules.install}
       runHook postConfigure
     '';
-    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
-    # for guests on the relay path, the libvirt client.
-    preConfigure = mdxPkg + sheetsPkg;
-    preBuild =
-      labCorePkg
-      + labVirtPkg
-      + labRenderPkg
+    # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
+    # before the build in preConfigure too: the VM tests' UI without the Lab
+    # replaces preBuild, and with the copy there its stylesheet lost every
+    # class only those pages use.
+    preConfigure =
+      mdxPkg
+      + sheetsPkg
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
       '';
+    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
+    # for guests on the relay path, the libvirt client.
+    preBuild = labCorePkg + labVirtPkg + labRenderPkg;
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
     # below) the typecheck IS part of building the shipping artefact. It
@@ -582,7 +586,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-sqlV+/p+ykfGmmurUUfOyomkx79dxQwTfb/cpr0jHZc=";
+        hash = "sha256-FYQLLgrZCfnCBkcJQXFRJSOzxvqUsQfVtfpHCPV0H24=";
       };
     };
   });
@@ -684,7 +688,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-u15yY6bmTGxoIVeaQSESu72LMqtExxXABkB5p2K+zJ8=";
+    cargoHash = "sha256-Htsu+k6sXXchtxvrBmlY32yfGboW0z3QuycebhZLD5E=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -710,7 +714,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
+    cargoHash = "sha256-QuoLEGYgEry3AKwpUVZ+66aEWUqDKzPQMTEMtHqYzDc=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -737,20 +741,20 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
+    cargoHash = "sha256-QuoLEGYgEry3AKwpUVZ+66aEWUqDKzPQMTEMtHqYzDc=";
     doCheck = false;
   };
 
-  # speedrun: a developer's VCS, built for the operator's machine like
-  # losos-static. Its suites run via cargo test in the lint lane (crates.json
-  # lists both speedrun crates), not inside this derivation.
+  # speedrun: the VCS, LosOS Repos's store on every box (modules/repos.nix)
+  # and a developer's tool. Its suites run via cargo test in the lint lane
+  # (crates.json lists both speedrun crates), not inside this derivation.
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
     inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#speedrun` will print the new hash to paste here.
-    cargoHash = "sha256-jHzpH/oMM0zcowhQWgj/SvCl7hr35OYMfWvNefF1d4Y=";
+    cargoHash = "sha256-BSVJeG18ZGtFd6ySvSj3QjyqGx64GRpMK2IIuQRLQgU=";
     doCheck = false;
     meta.mainProgram = "speedrun";
   };
@@ -761,7 +765,7 @@ images
     pname = "losos";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -780,7 +784,7 @@ images
     pname = "losos-static";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -801,7 +805,7 @@ images
     dir = ./../admin-ui/tui;
     wasm = "losos";
     uiSrc = lososUiSrc;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

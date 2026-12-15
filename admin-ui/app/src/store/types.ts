@@ -58,6 +58,8 @@ export interface StoreList {
   items: StoreItem[];
   /** Total matches before paging; items.length when nothing pages. */
   total: number;
+  /** On the MCP list: the connection gate add-ons need. */
+  gate?: import("./gate").StoreGate;
 }
 
 // ── Installing ─────────────────────────────────────────────────────────────

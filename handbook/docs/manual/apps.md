@@ -43,6 +43,23 @@ published the chart. Nobody on the LosOS side has checked any of them.
 
 ![The Apps pane with one installed app above Find more, and search results from Artifact Hub, each with who published it and an Install or Change button.](../img/apps-find-more.png)
 
+## Add-ons and services
+
+The Apps pane also lists add-ons for the assistants (MCP servers) and, for
+an administrator, services from Docker Hub. Only entries the box can run
+itself are listed: a package from npm, PyPI or crates.io, or an image. Each
+one runs in a container of its own as the `notshared` account, with no
+extra privileges and one folder of its own.
+
+An add-on installed into one assistant is that assistant's tool. One
+installed on the whole box is a tool of every assistant.
+
+Add-ons come from the community, so they install and run only while the box
+reaches an official edge directly. Behind a local edge gateway, or with no
+edge at all, you can look through the list, but **Install** waits and the
+assistants do not call the add-ons already installed. Services and skills do
+not need the edge.
+
 ## Settings for everyone
 
 In the LosOS Cloud and LosOS Repos folds, the Store pane has the settings that

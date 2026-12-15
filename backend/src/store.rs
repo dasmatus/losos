@@ -26,7 +26,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::losos::Losos;
 
+mod connection;
+mod curated_mcps;
+mod launch;
 pub mod templates;
+pub use connection::GateFile;
+use curated_mcps::CuratedMcp;
+pub use launch::{Launch, Runtime};
 
 // ── Wire contract ──────────────────────────────────────────────────────────
 
@@ -79,6 +85,10 @@ pub struct StoreList {
     pub kind: Option<StoreKind>,
     pub items: Vec<StoreItem>,
     pub total: usize,
+    /// On the MCP list only: whether add-ons may be installed and run on
+    /// this box now (`losos_gate`). Browsing stays open either way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<losos_gate::View>,
 }
 
 /// Where an install lands. Mirrors the UI's `StoreInstallTarget`.
@@ -108,6 +118,12 @@ pub struct Invalid(pub String);
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct Forbidden(pub String);
+
+/// The connection gate is closed: an agent add-on needs a primary or
+/// tertiary connection (`losos_gate`). 409 with the gate's `reason`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{}", .0.sentence().unwrap_or("the connection gate is closed"))]
+pub struct Closed(pub losos_gate::Gate);
 
 /// An id or token that is not on this box: 404.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -179,6 +195,18 @@ pub struct StoreInstalled {
     /// one person's, the rest of the store is the box's.
     #[serde(default, rename = "cloudUser", skip_serializing_if = "Option::is_none")]
     pub cloud_user: Option<String>,
+    /// How the sync worker (modules/quadlets.nix) starts it: `npm`, `pip`,
+    /// `cargo`, `oci` or `dockerhub`. Absent on a skill or a config, which
+    /// run nothing, and on records an older build wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    /// The package or the fully qualified image the runtime takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// The program and its arguments, when the package's own default is not
+    /// the server (a folder to serve, a database path).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command: Vec<String>,
 }
 
 /// Answer of `GET /api/store/installed`.
@@ -598,70 +626,6 @@ fn id_for(prefix: &str, raw: &str) -> String {
     format!("{prefix}:{slug}")
 }
 
-/// A checked-in subset, used when an upstream body cannot be had or parsed.
-/// The rows carry the same ids as the live sources, so an install made while
-/// upstream was down keeps working from the fallback.
-fn curated_mcps() -> Vec<StoreItem> {
-    let rows = [
-        (
-            "filesystem",
-            "Read and write files under a folder you choose.",
-            "npm:@modelcontextprotocol/server-filesystem",
-            "Model Context Protocol",
-            "files",
-        ),
-        (
-            "github",
-            "Search repositories, read issues and open pull requests.",
-            "npm:@modelcontextprotocol/server-github",
-            "Model Context Protocol",
-            "development",
-        ),
-        (
-            "memory",
-            "A knowledge graph the assistant keeps between sessions.",
-            "npm:@modelcontextprotocol/server-memory",
-            "Model Context Protocol",
-            "memory",
-        ),
-        (
-            "playwright",
-            "Drive a browser and take snapshots of pages.",
-            "npm:@modelcontextprotocol/server-playwright",
-            "Model Context Protocol",
-            "browser",
-        ),
-        (
-            "fetch",
-            "Turn a web page into text an assistant can read.",
-            "npm:mcp-server-fetch",
-            "Model Context Protocol",
-            "web",
-        ),
-        (
-            "sqlite",
-            "Query and change a local SQLite database.",
-            "npm:mcp-server-sqlite",
-            "Model Context Protocol",
-            "data",
-        ),
-    ];
-    rows.into_iter()
-        .map(|(name, summary, install, publisher, category)| StoreItem {
-            id: id_for("mcp:curated", name),
-            kind: StoreKind::Mcp,
-            name: name.into(),
-            summary: summary.into(),
-            source: "MCPHub".into(),
-            publisher: publisher.into(),
-            verified: Some(true),
-            category: Some(category.into()),
-            install_ref: install.into(),
-            icon_url: None,
-        })
-        .collect()
-}
-
 fn curated_services() -> Vec<StoreItem> {
     let rows = [
         (
@@ -691,13 +655,6 @@ fn curated_services() -> Vec<StoreItem> {
             "mariadb",
             "Docker Official Images",
             "databases",
-        ),
-        (
-            "nextcloud",
-            "A home for your files, calendar and contacts.",
-            "nextcloud",
-            "Docker Official Images",
-            "productivity",
         ),
         (
             "jellyfin/jellyfin",
@@ -1188,14 +1145,14 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
         Ok(body) => {
             let rows = parse_mcphub(&body);
             if rows.is_empty() {
-                items.extend(curated_mcps());
+                items.extend(CuratedMcp::items());
             } else {
                 items.extend(rows);
             }
         }
         Err(e) => {
             tracing::info!(error = %e, "MCPHub did not answer; using the checked-in subset");
-            items.extend(curated_mcps());
+            items.extend(CuratedMcp::items());
         }
     }
     match wire.get(
@@ -1210,24 +1167,31 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
                 .unwrap_or_default();
             let rows = parse_openchamber(&body, &descriptions);
             if rows.is_empty() {
-                items.extend(curated_mcps());
+                items.extend(CuratedMcp::items());
             } else {
                 items.extend(rows);
             }
         }
         Err(e) => {
             tracing::info!(error = %e, "the integration registry did not answer; using the checked-in subset");
-            items.extend(curated_mcps());
+            items.extend(CuratedMcp::items());
         }
     }
     // The local-only rule is applied to every source, including the checked-in
     // subset, before dedupe and before this list is served.
-    let items: Vec<StoreItem> = items.into_iter().filter(is_local_mcp).collect();
+    // Only what the box can start is listed: an entry whose install
+    // reference names no package a runtime here takes (a repository page,
+    // a free-form command) would install a record nothing ever runs.
+    let items: Vec<StoreItem> = items
+        .into_iter()
+        .filter(|item| is_local_mcp(item) && Launch::of(item).is_some())
+        .collect();
     let items = dedupe_and_cap(items, MAX_MCPS);
     StoreList {
         kind: Some(StoreKind::Mcp),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1242,7 +1206,6 @@ const SERVICE_QUERIES: &[&str] = &[
     "redis",
     "nginx",
     "mariadb",
-    "nextcloud",
     "jellyfin",
     "minio",
     "grafana",
@@ -1338,6 +1301,7 @@ pub fn services(wire: &mut dyn Wire) -> StoreList {
         kind: Some(StoreKind::Service),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1591,6 +1555,7 @@ pub fn skills(wire: &mut dyn Wire, custom_sources_raw: &str) -> StoreList {
         kind: Some(StoreKind::Skill),
         total: items.len(),
         items,
+        gate: None,
     }
 }
 
@@ -1634,7 +1599,7 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
     // A curated id stays installable after the live catalogue answers again:
     // it is what a box installed while upstream was down recorded.
     let fallback = if id.starts_with("mcp:curated:") {
-        curated_mcps()
+        CuratedMcp::items()
     } else if id.starts_with("skill:curated:") {
         curated_skills()
     } else {
@@ -1676,6 +1641,20 @@ pub fn cmd_install_for<L: Losos + ?Sized>(
             Invalid("a service is installed on the box, not in one assistant".into()).into(),
         );
     }
+    // An MCP is an agent add-on: community code, run only while the box
+    // reaches an accountable edge. Services and skills stay open.
+    if item.kind == StoreKind::Mcp {
+        let gate = l.connection_gate();
+        if !gate.open {
+            return Err(Closed(gate).into());
+        }
+    }
+    let launch = match item.kind {
+        StoreKind::Mcp | StoreKind::Service => Some(Launch::of(&item).ok_or_else(|| {
+            Invalid("this box cannot run that entry: it names no package or image".into())
+        })?),
+        StoreKind::Skill | StoreKind::Config | StoreKind::Template => None,
+    };
     let mut state = l.load_store()?;
     let id = loop {
         let candidate = format!("ins-{}", &l.store_token()?[..16]);
@@ -1696,6 +1675,9 @@ pub fn cmd_install_for<L: Losos + ?Sized>(
         values: request.values.clone(),
         installed_at: iso_time(l.now()),
         cloud_user: cloud_user.map(str::to_string),
+        runtime: launch.as_ref().map(|l| l.runtime.as_str().to_string()),
+        package: launch.as_ref().map(|l| l.package.clone()),
+        command: launch.map(|l| l.command).unwrap_or_default(),
     };
     state.installed.push(record.clone());
     l.save_store(&state)?;

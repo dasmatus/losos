@@ -49,8 +49,10 @@ pub struct Writer<'a> {
     tight: bool,
     /// Inside `<Row header>`, cells are `<th>`.
     header_row: bool,
-    /// What a `<Date>` is written in: `en`, `sk` or `de`.
-    lang: &'static str,
+    /// What a `<Date>` or a caption's label is written in: `en`, `sk` or `de`.
+    pub(crate) lang: &'static str,
+    /// The numbered figures, tables and listings, counted before writing.
+    pub(crate) figures: crate::figures::Numbering,
 }
 
 /// Where `<TableOfContents>` puts the headings, once they are all known.
@@ -79,6 +81,7 @@ pub(crate) fn render(
         tight: false,
         header_row: false,
         lang,
+        figures: crate::figures::Numbering::count(&parsed.tree),
     };
     w.collect(&parsed.tree);
     w.node(&parsed.tree);
@@ -266,7 +269,7 @@ impl<'a> Writer<'a> {
     }
 
     /// Opens a tag with the attributes a pass added for `node`.
-    fn open(&mut self, tag: &str, node: &Node, attrs: &[(&str, String)]) {
+    pub(crate) fn open(&mut self, tag: &str, node: &Node, attrs: &[(&str, String)]) {
         self.out.push('<');
         self.out.push_str(tag);
         let mut class: Vec<String> = Vec::new();
@@ -298,7 +301,7 @@ impl<'a> Writer<'a> {
         self.out.push('>');
     }
 
-    fn close(&mut self, tag: &str) {
+    pub(crate) fn close(&mut self, tag: &str) {
         self.out.push_str(&format!("</{tag}>"));
     }
 
@@ -328,7 +331,7 @@ impl<'a> Writer<'a> {
     /// Where a link goes: a scheme or `#` as written, a note through the
     /// resolver, anything else as a file. A scheme other than http, https
     /// or mailto is a problem; the allowlist drops the URL either way.
-    fn href(&mut self, node: &Node, url: &str, embed: bool) -> String {
+    pub(crate) fn href(&mut self, node: &Node, url: &str, embed: bool) -> String {
         self.link_found(url, embed);
         if has_scheme(url.trim()) && !external(url.trim()) {
             self.problem(node, format!("{url} is not a link a page may follow"));
@@ -612,14 +615,14 @@ impl<'a> Writer<'a> {
     }
 
     /// A container's block children, never tight.
-    fn blocks(&mut self, node: &'a Node) {
+    pub(crate) fn blocks(&mut self, node: &'a Node) {
         let was = self.tight;
         self.tight = false;
         self.children(node);
         self.tight = was;
     }
 
-    fn image(&mut self, src: &str, alt: &str, title: Option<&str>) {
+    pub(crate) fn image(&mut self, src: &str, alt: &str, title: Option<&str>) {
         let mut s = format!("<img src=\"{}\" alt=\"{}\"", escape(src), escape(alt));
         if let Some(t) = title {
             s.push_str(&format!(" title=\"{}\"", escape(t)));
@@ -724,22 +727,7 @@ impl<'a> Writer<'a> {
                 self.blocks(node);
                 self.close("section");
             }
-            "Figure" => {
-                let src = get("src");
-                let src = self.href(node, &src, true);
-                self.open("figure", node, &[("class", "mdx-figure".into())]);
-                self.image(&src, &get("alt"), None);
-                let has_children = node.children().is_some_and(|c| !c.is_empty());
-                if props.contains_key("caption") || has_children {
-                    self.raw("<figcaption>");
-                    if let Some(c) = props.get("caption") {
-                        self.text(c);
-                    }
-                    self.blocks(node);
-                    self.raw("</figcaption>");
-                }
-                self.close("figure");
-            }
+            "Figure" => self.figure(node, &props),
             "Embed" => {
                 let target = get("href");
                 let href = self.href(node, &target, false);
@@ -842,18 +830,9 @@ impl<'a> Writer<'a> {
                 self.blocks(node);
                 self.close("div");
             }
-            "Table" => {
-                self.open("table", node, &[("class", "mdx-table".into())]);
-                if let Some(c) = props.get("caption") {
-                    self.raw("<caption>");
-                    self.text(c);
-                    self.raw("</caption>");
-                }
-                self.raw("<tbody>");
-                self.children(node);
-                self.raw("</tbody>");
-                self.close("table");
-            }
+            "Table" => self.component_table(node, &props),
+            "Ref" => self.reference(node, &props),
+            "ListOfFigures" => self.figure_list(node, &props),
             "Row" => {
                 let was = self.header_row;
                 self.header_row = props.contains_key("header");
@@ -901,28 +880,7 @@ impl<'a> Writer<'a> {
                 let inline = props.contains_key("inline") || !flow;
                 self.math(&get("tex"), !inline);
             }
-            "Chart" => {
-                let src = get("src");
-                let href = self.href(node, &src, true);
-                let mut attrs = vec![
-                    ("class", "mdx-chart".to_string()),
-                    ("data-src", href),
-                    (
-                        "data-type",
-                        props.get("type").cloned().unwrap_or_else(|| "bar".into()),
-                    ),
-                ];
-                if let Some(r) = props.get("range") {
-                    attrs.push(("data-range", r.clone()));
-                }
-                self.open("figure", node, &attrs);
-                if let Some(t) = props.get("title") {
-                    self.raw("<figcaption>");
-                    self.text(t);
-                    self.raw("</figcaption>");
-                }
-                self.close("figure");
-            }
+            "Chart" => self.chart(node, &props),
             "Mention" => {
                 let login = get("login");
                 self.raw(&format!(
@@ -1104,6 +1062,7 @@ const INLINE: &[&str] = &[
     "Equation",
     "Mention",
     "PageNumber",
+    "Ref",
 ];
 
 /// A paragraph that holds nothing but block elements (`<Row>` lines in a
@@ -1126,7 +1085,7 @@ fn only_blocks(node: &Node) -> bool {
     any
 }
 
-fn jsx_name(node: &Node) -> Option<&str> {
+pub(crate) fn jsx_name(node: &Node) -> Option<&str> {
     match node {
         Node::MdxJsxFlowElement(e) => e.name.as_deref(),
         Node::MdxJsxTextElement(e) => e.name.as_deref(),

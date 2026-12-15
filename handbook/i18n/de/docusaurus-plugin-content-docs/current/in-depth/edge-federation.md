@@ -229,6 +229,12 @@ an und entfernt sie; eine Box, die noch Heartbeats sendet, schreibt sich mit
 dem Token, den sie hält, neu ein, daher ist das Vergessen für eine Box
 gedacht, die gegangen ist. Der Hub behält die geschlossene Einschreibung.
 
+Ein Hostname gehört einer Box. Eine Box kann sich nicht unter einem Namen
+einschreiben oder sich in einen umbenennen, den die Whitelist nennt oder
+den eine andere Box hält (409), und ein Name, den noch zwei Boxen
+beanspruchen, wird zu keiner geleitet. So kann keine Box im LAN den
+Verkehr einer anderen übernehmen.
+
 ## Die Box: welche Edge, und wenn keine {#the-box-which-edge-and-when-none}
 
 `lososd` findet bereits jede erreichbare Edge (im LAN per DNS-SD, die

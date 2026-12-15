@@ -12,7 +12,7 @@
  * document always opens and nothing in it is lost. */
 
 import type { Mark, Node as PMNode } from "prosemirror-model";
-import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, SLIDE_LAYOUTS, schema } from "./schema";
+import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "./schema";
 import type { MdNode } from "./wasm";
 
 const sources = new WeakMap<PMNode, string>();
@@ -42,7 +42,7 @@ const INLINE = new Set(["text", "emphasis", "strong", "delete", "inlineCode", "l
 
 /** Components that are blocks even when written on one line inside a
  * paragraph, as losos-mdx draws them (render.rs, `only_blocks`). */
-const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "LetterPart", "Table", "Figure", "Chart", "PageBreak", "TableOfContents"]);
+const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "LetterPart", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
 
 /** The element's props, or null when one is an expression or a spread. */
 function propsOf(node: MdNode): Attrs | null {
@@ -179,7 +179,7 @@ class Reader {
 
   /** `<Table>` with `<Row>` and `<Cell>`, whether the rows were read as
    * flow or as text inside a paragraph. */
-  componentTable(node: MdNode, caption: string): PMNode | null {
+  componentTable(node: MdNode, caption: string, id: string): PMNode | null {
     const n = schema.nodes;
     const rows: MdNode[] = [];
     for (const c of node.children ?? []) {
@@ -216,7 +216,7 @@ class Reader {
       }
       out.push(n["table_row"]!.create(null, cells));
     }
-    return n["table"]!.create({ caption }, out);
+    return n["table"]!.create({ caption, id }, out);
   }
 
   flowElement(node: MdNode): PMNode[] {
@@ -259,11 +259,18 @@ class Reader {
         if (!fits(props, { part: ["return", "address", "info", "reference", "date", "head", "signature"] }, ["part"])) break;
         return container("letter_part", { part: props["part"] });
       case "Figure":
-        if (!fits(props, { src: "text", alt: "text", caption: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
-        return [n["figure"]!.create({ src: p("src"), alt: p("alt"), caption: p("caption") })];
+        if ("src" in props) {
+          if (!fits(props, { src: "text", alt: "text", caption: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
+          return [n["figure"]!.create({ src: p("src"), alt: p("alt"), caption: p("caption"), id: p("id") })];
+        }
+        if (!fits(props, { caption: "text", id: "text", kind: FIGURE_KINDS }) || (node.children ?? []).length === 0) break;
+        return container("figure_box", { caption: p("caption"), id: p("id"), kind: p("kind") });
       case "Chart":
-        if (!fits(props, { src: "text", range: "text", type: CHART_TYPES, title: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
-        return [n["chart"]!.create({ src: p("src"), range: p("range"), type: props["type"] ?? "bar", title: p("title") })];
+        if (!fits(props, { src: "text", range: "text", type: CHART_TYPES, title: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
+        return [n["chart"]!.create({ src: p("src"), range: p("range"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
+      case "ListOfFigures":
+        if (!fits(props, { kind: FIGURE_KINDS, title: "text" }) || (node.children ?? []).length > 0) break;
+        return [n["lof"]!.create({ kind: props["kind"] ?? "figure", title: p("title") })];
       case "PageBreak":
         if (!fits(props, {}) || (node.children ?? []).length > 0) break;
         return [n["page_break"]!.create()];
@@ -274,8 +281,8 @@ class Reader {
         if (!fits(props, { tex: "text", inline: "flag" }, ["tex"]) || "inline" in props) break;
         return [n["equation"]!.create({ tex: p("tex"), form: "component" })];
       case "Table": {
-        if (!fits(props, { caption: "text" })) break;
-        const table = this.componentTable(node, p("caption"));
+        if (!fits(props, { caption: "text", id: "text" })) break;
+        const table = this.componentTable(node, p("caption"), p("id"));
         if (table !== null) return [table];
         break;
       }
@@ -306,6 +313,8 @@ class Reader {
         return empty && fits(props, { value: "date", format: DATE_FORMATS }, ["value"]) ? atom("date", { value: props["value"], format: props["format"] ?? null }) : null;
       case "PageNumber":
         return empty && fits(props, {}) ? atom("page_number", {}) : null;
+      case "Ref":
+        return empty && fits(props, { to: "text" }, ["to"]) ? atom("ref", { to: props["to"] }) : null;
       case "Embed":
         return empty && fits(props, { href: "text", title: "text" }, ["href"]) ? atom("embed", { href: props["href"], title: props["title"] ?? "" }) : null;
       case "Equation":

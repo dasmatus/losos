@@ -257,6 +257,14 @@ samo, pri každom skenovaní, a edge, ktorý neprejde, dostane všetko okrem trh
   nedá vynulovať, takže quote ukazuje nastavenia, s ktorými tento štart
   začal.
 
+Edge navyše kľúčom, ku ktorému je viazaná quote, podpíše aj TLS kľúč, ktorý
+jeho vstupná brána podáva pre jeho URL. Zariadenie posiela atestáciu aj
+každú požiadavku na market s týmto kľúčom pripnutým, takže stroj medzi nimi,
+ktorý ukončí TLS s iným kľúčom a kontroly pošle ďalej skutočnej bráne,
+nedostane odpoveď, a market ide len na edge na nastavenej URL zariadenia.
+Obnovený certifikát s novým kľúčom pozdrží market do ďalšieho skenovania,
+ktoré edge overí znova.
+
 Prenesú to dve výmeny: `GET /passport?nonce=<hex>` a `POST /passport/attest`.
 Polovica zariadenia je `backend/access/src/gateway/check.rs`, polovica edge
 `edge/registrar/src/gateway.rs`.

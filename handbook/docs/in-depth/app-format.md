@@ -93,6 +93,13 @@ The box refuses, with a sentence naming the service and the key:
 volume with a driver or one marked `external`, a port below 1024 or one the
 box keeps, and a port another app uses.
 
+It also refuses text that could reach past its own value in the unit the
+box writes for each service: a line break or other control character
+anywhere but in a `command` word, an `entrypoint` word after the first or
+an `environment` value, an `image` that is not an image reference, a
+`platform` that is not `os/arch`, and a `depends_on` that names no service
+of the app. A script over several lines in `command` is fine.
+
 ## Installing one
 
 `POST /api/apps/compose` takes the file and the files beside it:
