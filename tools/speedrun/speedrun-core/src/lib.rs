@@ -1,17 +1,11 @@
-//! speedrun-core: the pure logic of speedrun, with no std, no
-//! filesystem and no processes.
-//!
-//! Files are split into content-defined chunks (see `chunk`), chunks
-//! are addressed by their BLAKE3 hash, blobs are chunk lists, trees
-//! are nested sorted entries and a snapshot is a commit over a tree
-//! whose parents are the previous snapshot of the same workspace (or
-//! two parents for a merge). The CLI crate owns every effect: disk,
-//! threads, subprocesses. Everything here is a function over a
-//! [`store::Store`], which is what makes the merge and sync rules
-//! testable against an in-memory store and portable to a no_std or
-//! wasm client later.
+//! speedrun-core: speedrun's logic without std, files or processes. Files
+//! are content-defined chunks addressed by BLAKE3; blobs list chunks, trees
+//! nest sorted entries and a snapshot is a commit over a tree. Everything is
+//! a method over a [`store::Store`], so merge and sync are tested in memory.
+//! Design notes: `tools/speedrun/DESIGN.md`.
 
 #![no_std]
+#![forbid(unsafe_code)]
 
 #[macro_use]
 extern crate alloc;
@@ -30,6 +24,10 @@ pub mod store;
 pub mod sync;
 pub mod tag;
 pub mod tree;
+
+pub mod names;
+pub mod payload;
+pub mod prelude;
 
 pub use error::{Error, Result};
 pub use hash::ObjectId;

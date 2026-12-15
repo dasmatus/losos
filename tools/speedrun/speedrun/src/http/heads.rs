@@ -8,7 +8,7 @@ use std::path::Path;
 use speedrun_core::hash::ObjectId;
 
 use crate::error::Result;
-use crate::repo::valid_workspace_name;
+use crate::prelude::WorkspaceName;
 
 /// Workspace name to the snapshot it points at.
 #[derive(Default)]
@@ -35,7 +35,7 @@ impl Heads {
         let mut heads = BTreeMap::new();
         for (name, hex) in text.lines().filter_map(|l| l.split_once(' ')) {
             if name != "main" {
-                valid_workspace_name(name)?;
+                name.valid_workspace_name()?;
             }
             if let Ok(id) = ObjectId::from_hex(hex) {
                 heads.insert(name.to_string(), id);

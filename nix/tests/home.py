@@ -97,6 +97,10 @@ with subtest("Matus's files, repositories and issues"):
              data={"project": "GAR", "title": title, "assignee": "notshared"})
 
 with subtest("the Overview greets Matus with his things, with and without a script"):
+    # Synapse's first directory search is slow under TCG; the no-JS page
+    # reads the same list inside the plugin's 30 s budget, so warm it first.
+    laptop.wait_until_succeeds(
+        f"curl -sfk -m 10 -H 'Cookie: {matus}' {BASE}/api/chat/people | jq -e .people", timeout=900)
     capture("@overview@", "after")
     capture("@noScript@", "after-no-js")
     if BEFORE:
