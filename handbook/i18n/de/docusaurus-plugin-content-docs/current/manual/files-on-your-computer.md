@@ -86,6 +86,13 @@ klicke auf **Erlauben**.
 
 ![Dein Konto: Deine Dateien unter Windows, Mac und Linux, mit der Adresse für den Explorer und Bereit, sobald die Box dein Passwort gesehen hat.](@site/docs/img/settings-account-windows-de.png)
 
+Meldest du dich mit einer Authenticator-App oder einem Passkey an, oder
+hält eine Regel dein Konto fest, bis du es fertig eingerichtet hast, bleibt
+die Netzwerkfreigabe für dich geschlossen. Windows kann nur ein Passwort
+prüfen, und ein Passwort allein reicht für dein Konto nicht. Die Seite
+**Dein Konto** zeigt dann **Geschlossen**. Nimm stattdessen die
+[WebDAV-Adresse](#the-webdav-address) mit einem App-Passwort.
+
 ### Was die Freigabe anders macht \{#what-the-share-does-differently}
 
 Dateien, die du in der Freigabe änderst, ändern sich sofort auch in LosOS
@@ -121,6 +128,11 @@ dort nach einem App-Passwort: dem, das eine App für Computer oder Telefon
 bei der Anmeldung bekommen hat, oder dem, das `losos cloud setup` erstellt
 hat (unten). Ein App-Passwort funktioniert auch im Netz der Box, und
 **Geräte** in LosOS Cloud meldet es einzeln ab.
+
+Ein Passwort allein öffnet die Freigabe nicht für ein Konto, das sich mit
+einer Authenticator-App oder einem Passkey anmeldet oder das eine Regel
+festhält, bis es fertig eingerichtet ist. Nimm dort ein App-Passwort, auch
+im Netz der Box.
 
 ### Linux \{#webdav-linux}
 

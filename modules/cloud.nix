@@ -69,6 +69,33 @@ let
   webcalSocket = "/run/losos-webcal/fetch.sock";
   upstream = "http://unix:${socket}";
 
+  # The box itself and its link, for systemd's address filter, which
+  # judges each packet by where it really goes.
+  thisBox = [
+    "localhost"
+    "link-local"
+    "multicast"
+  ];
+  # The networks a box sits on: RFC 1918, carrier-grade NAT and IPv6
+  # unique local addresses.
+  privateNetworks = [
+    "10.0.0.0/8"
+    "100.64.0.0/10"
+    "172.16.0.0/12"
+    "192.168.0.0/16"
+    "fc00::/7"
+  ];
+
+  # Every header the service takes a person from, empty, so none a client
+  # sent goes on (modules/app-sign-in.nix).
+  clearSignIn = ''
+    proxy_set_header ${signIn.header.user} "";
+    proxy_set_header ${signIn.header.name} "";
+    proxy_set_header ${signIn.header.email} "";
+    proxy_set_header X-Losos-Cloud-Login "";
+    proxy_set_header X-Losos-Cloud-Prefix "";
+  '';
+
   passSignIn = authz: ''
     auth_request ${authz};
     auth_request_set $losos_user $upstream_http_remote_user;
@@ -357,11 +384,9 @@ in
           "AF_INET6"
           "AF_NETLINK"
         ];
-        IPAddressDeny = lib.mkIf mesh.enable [
-          "localhost"
-          "link-local"
-          "multicast"
-        ];
+        # Other boxes of the mesh are on the LAN too, so only the box
+        # itself is out of reach.
+        IPAddressDeny = lib.mkIf mesh.enable thisBox;
         PrivateTmp = true;
         PrivateDevices = true;
         ProtectSystem = "strict";
@@ -498,11 +523,12 @@ in
           "AF_INET"
           "AF_INET6"
         ];
-        IPAddressDeny = [
-          "localhost"
-          "link-local"
-          "multicast"
-        ];
+        # A feed is a public address. Nothing on the box, and nothing on
+        # its own networks: from here a request leaves with the box's LAN
+        # address, which the admin pages' LAN guard lets in, and the
+        # router and printers next to it answer it too. Names still
+        # resolve, mDNS's included, through systemd-resolved's socket.
+        IPAddressDeny = thisBox ++ privateNetworks;
         PrivateTmp = true;
         PrivateDevices = true;
         ProtectSystem = "strict";
@@ -583,10 +609,7 @@ in
           limit_except GET {
             deny all;
           }
-          proxy_set_header ${signIn.header.user} "";
-          proxy_set_header ${signIn.header.name} "";
-          proxy_set_header ${signIn.header.email} "";
-          proxy_set_header X-Losos-Cloud-Login "";
+          ${clearSignIn}
         '';
       };
       "= /nextcloud".return = "301 /cloud/";
@@ -612,11 +635,16 @@ in
         '';
       };
       # Other boxes. No person and no LAN guard: the handshake signs both
-      # ends with the boxes' keys before anything else is read.
-      "/mesh/v1/" = lib.mkIf mesh.enable {
-        proxyPass = upstream;
+      # ends with the boxes' keys before anything else is read. The one
+      # address the service answers there (backend/src/cloud/mesh/routes.rs),
+      # sent on as that address rather than as the client wrote it, so a
+      # path with `..` in it cannot reach another route of the service from
+      # here; and no sign-in header the client made up goes with it.
+      "= /mesh/v1/link" = lib.mkIf mesh.enable {
+        proxyPass = "${upstream}:/mesh/v1/link";
         proxyWebsockets = true;
         extraConfig = ''
+          ${clearSignIn}
           proxy_read_timeout 86400s;
           proxy_send_timeout 86400s;
         '';

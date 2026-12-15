@@ -79,6 +79,12 @@ under **Let Windows take your password**, and click **Allow**.
 
 ![Your account: Your files on Windows, Mac and Linux, with the address for File Explorer and Ready once the box has seen your password.](../img/settings-account-windows.png)
 
+If you sign in with an authenticator app or a passkey, or a rule holds
+your account until you finish it, the network share stays closed to you.
+Windows can only check a password, and a password alone is not enough for
+your account. Your **Account** page then says **Closed**. Use the
+[WebDAV address](#the-webdav-address) with an app password instead.
+
 ### What the share does differently
 
 Files you change on the share change in LosOS Cloud at once, in the
@@ -112,6 +118,10 @@ Through the internet, LosOS Login does not answer, so the share asks for an
 app password instead: one a desktop or phone app got when you signed it in,
 or one `losos cloud setup` made (below). An app password works on the box's
 network too, and **Devices** in LosOS Cloud signs it out on its own.
+
+A password alone does not open the share for an account that signs in with
+an authenticator app or a passkey, or that a rule holds until it is
+finished. Use an app password there, on the box's network too.
 
 ### Linux \{#webdav-linux}
 
