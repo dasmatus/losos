@@ -1211,5 +1211,6 @@ pub fn claimed_gateway(dir: &Path) -> GatewayOpts {
         measured_file: measured.to_string_lossy().into_owned(),
         tpm_dir: dir.join("tpm").to_string_lossy().into_owned(),
         tcti: "device:/dev/null".to_string(),
+        front_addr: None,
     }
 }

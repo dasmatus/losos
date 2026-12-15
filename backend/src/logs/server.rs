@@ -523,6 +523,7 @@ fn sign_in_page(c: &PageCtx, login: bool, wrong: bool) -> HttpResponse {
         refresh: None,
         pins: None,
         page: None,
+        box_name: None,
     };
     html(
         401,
@@ -562,6 +563,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
             refresh: None,
             pins: asked.pins.as_deref(),
             page: None,
+            box_name: None,
         };
         return html(403, shell::page(&frame, header.with(pane::denied(&c.m))));
     }
@@ -608,6 +610,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         refresh: p.filter.follow.then_some(5),
         pins: asked.pins.as_deref(),
         page: None,
+        box_name: None,
     };
     let main = Html::from(
         el("div")

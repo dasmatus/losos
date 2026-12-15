@@ -182,6 +182,8 @@ pub struct Cert {
     pub pem: String,
     pub key: String,
     pub der: Vec<u8>,
+    /// The private key, PKCS#8 DER.
+    pub key_der: Vec<u8>,
     /// The key pair's subjectPublicKeyInfo, DER.
     pub spki: Vec<u8>,
 }
@@ -194,6 +196,7 @@ impl Cert {
             pem: made.cert.pem(),
             key: made.key_pair.serialize_pem(),
             der: made.cert.der().to_vec(),
+            key_der: made.key_pair.serialize_der(),
             spki: made.key_pair.public_key_der(),
         }
     }

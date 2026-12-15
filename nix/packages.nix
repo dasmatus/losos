@@ -536,17 +536,20 @@ images
       ${finalAttrs.passthru.nodeModules.install}
       runHook postConfigure
     '';
-    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
-    # for guests on the relay path, the libvirt client.
-    preConfigure = mdxPkg + sheetsPkg;
-    preBuild =
-      labCorePkg
-      + labVirtPkg
-      + labRenderPkg
+    # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
+    # before the build in preConfigure too: the VM tests' UI without the Lab
+    # replaces preBuild, and with the copy there its stylesheet lost every
+    # class only those pages use.
+    preConfigure =
+      mdxPkg
+      + sheetsPkg
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
       '';
+    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
+    # for guests on the relay path, the libvirt client.
+    preBuild = labCorePkg + labVirtPkg + labRenderPkg;
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
     # below) the typecheck IS part of building the shipping artefact. It
@@ -685,7 +688,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-u15yY6bmTGxoIVeaQSESu72LMqtExxXABkB5p2K+zJ8=";
+    cargoHash = "sha256-3hY414L9Xa3XqacocI18pESajrsLs72/BZbU9OAQ0Nc=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -762,7 +765,7 @@ images
     pname = "losos";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -781,7 +784,7 @@ images
     pname = "losos-static";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -802,7 +805,7 @@ images
     dir = ./../admin-ui/tui;
     wasm = "losos";
     uiSrc = lososUiSrc;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

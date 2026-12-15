@@ -82,6 +82,30 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
 
+### Číslované obrázky a krížové odkazy
+
+Obrázok, graf alebo tabuľka s popisom dostane číslo: **Obr. 1**, **Tabuľka 1** a pri kóde **Výpis 1**. Čísla idú v poradí na strane a zmenia sa samy, keď sa niečo presunie. V anglickom dokumente sú to **Figure 1** a **Table 1**, v nemeckom **Abbildung 1** a **Tabelle 1** (jazyk dokumentu je `lang` v jeho vlastnostiach).
+
+**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod pásom mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
+
+V súbore sú to komponenty:
+
+```mdx
+Pozri <Ref to="ports" />.
+
+<Figure caption="Porty, ktoré box otvára" id="ports">
+
+| Port | Služba |
+| --- | --- |
+| 443 | nginx |
+
+</Figure>
+
+<ListOfFigures kind="table" title="Tabuľky" />
+```
+
+Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (políčko sa zaškrtne kliknutím), ~~prečiarknutie~~, poznámky pod čiarou, bloky kódu a adresy ako `https://…` alebo `meno@server`, z ktorých sa pri písaní stanú odkazy.
+
 ## Spoločná práca \{#working-together}
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.
