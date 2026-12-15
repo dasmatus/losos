@@ -20,7 +20,7 @@ let
     office = on cfg.office.enable;
     assistant = on config.losos.assistant.enable;
     builder = on config.losos.builder.enable;
-    tag = on config.losos.tag.enable;
+    tag = config.lososInternal.tag;
     review = on cfg.review.enable;
     issues = on cfg.issues.enable;
     lend = on config.losos.inference.lend.enable;

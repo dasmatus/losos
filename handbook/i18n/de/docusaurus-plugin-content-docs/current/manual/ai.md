@@ -35,7 +35,7 @@ eigenen Schalter:
 | LosOS Tag | `losos.tag.enable` | Der Assistent `@LosOS` im Chat |
 | LosOS Reviewer | `losos.ai.review.enable` | Kommentare zu Pull Requests in LosOS Repos |
 | Issue-Aufteilung | `losos.ai.issues.enable` | Issues in LosOS Repos aufteilen und zusammenfassen |
-| Sprachagent in Anrufen | `losos.calls.agent.enable` | LosOS in einem Anruf im Browser hinzufügen |
+| Sprachagent in Anrufen | `losos.calls.agent.enable` | LosOS in einem Anruf im Browser hinzufügen; schaltet LosOS Tag mit ein |
 | Gesichter in Fotos gruppieren | `losos.cloud.photos.faces` | Gesichter in den Fotos von LosOS Cloud gruppieren |
 
 Das Verleihen des Speichers dieser Box an aufgeteilte Modelle liegt unter

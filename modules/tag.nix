@@ -2,7 +2,9 @@
 # and the custom assistants ask.
 #
 # `tag.enable` turns the tag on: the ask queue and the rooms' listener in
-# lososd (`backend/src/tag.rs`). Every ask runs on the box's own model:
+# lososd (`backend/src/tag.rs`). The call agent (`calls.agent.enable`)
+# turns it on too, since every question said in a call is a Tag ask
+# (`lososInternal.tag`). Every ask runs on the box's own model:
 # the OpenAI-compatible endpoint at `tag.url`, by default the Ollama that
 # `modules/builder.nix` starts on loopback whenever the tag is on, and
 # which pulls `tag.model` (Qwen 3.5 0.8B, `qwen3.5:0.8b`, the same model
@@ -26,7 +28,7 @@ let
   inherit (cfg) model;
 in
 {
-  config = lib.mkIf (cfg.enable && !config.losos.ai.disable) {
+  config = lib.mkIf config.lososInternal.tag {
     systemd.services.lososd = {
       # The model lives in the box's Ollama when `tag.url` is its default.
       wants = [ "ollama.service" ];

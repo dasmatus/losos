@@ -31,7 +31,7 @@ on, and they may not work. Each one has its own switch on the same pane:
 | LosOS Tag | `losos.tag.enable` | The `@LosOS` assistant in chat |
 | LosOS Reviewer | `losos.ai.review.enable` | Comments on pull requests in LosOS Repos |
 | Issue breakdown | `losos.ai.issues.enable` | Break down and summarise issues in LosOS Repos |
-| Voice agent in calls | `losos.calls.agent.enable` | Add LosOS to a call in the browser |
+| Voice agent in calls | `losos.calls.agent.enable` | Add LosOS to a call in the browser; turns LosOS Tag on too |
 | Face grouping in photos | `losos.cloud.photos.faces` | Group faces in LosOS Cloud's photos |
 
 Lending this box's memory to split models is on **Settings → Market**
