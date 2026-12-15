@@ -910,6 +910,12 @@
         # box's own, one in the LosOS app format and a chart from the
         # search (nix/tests/podman-apps.nix).
         losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
+        # What an app may write into the units root makes of it: a line
+        # break, a quote or a flag stays inside its value, and root makes
+        # them from its own copy of the shaped project.
+        losos-app-unit-text = import ./nix/tests/app-unit-text.nix { inherit pkgs; };
+        # Not a VM: the same generator and Podman's quadlet in dry-run mode.
+        losos-app-quadlet-text = import ./nix/tests/app-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
           # The real option document, so the Advanced pane is drawn from
