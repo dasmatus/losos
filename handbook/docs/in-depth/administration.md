@@ -432,7 +432,9 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
    code is removed when the new one is added) and downloaded model weights.
    It deletes the fscrypt metadata, empties the data homes and the
    credential store, and starts the history of `/etc/nixos` again with one
-   commit, as the installer leaves it. The marker goes last, so an
+   commit, as the installer leaves it. Then it fills the disk's free space
+   once, so the deleted files cannot be read back out of free blocks. This
+   can take some minutes on a large disk. The marker goes last, so an
    interrupted wipe runs again.
 
 :::danger[Only the first two steps can be cancelled]
