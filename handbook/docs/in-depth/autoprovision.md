@@ -44,6 +44,46 @@ machine id>` unless an operator asks for a name (`losos-autoprovision
 repository clone: create a repository there for the mirror, or point at any
 git remote the mesh reaches.
 
+## Signatures
+
+Nobody's word on the mirror is taken unchecked, so the transport does not
+have to be trusted: plain `git://` or `http://` is as safe as ssh. Every box
+with the sync on has its own Ed25519 key (the `mesh-config-key` credential,
+on the Credentials pane), and every configuration it pushes carries a
+signature beside it, `modules/overrides.nix.sig`, over the text, the box's
+name and the moment it pushed.
+
+A box takes the mirror's configuration only when all of these hold:
+
+* the signature is by a key in `losos.autoprovision.trustedKeys`, or the
+  box's own;
+* it is not dated more than five minutes ahead of the box's clock, nor
+  before the configuration the box already has (an older signed text put
+  back on the mirror is refused, not rolled back to);
+* it leaves the settings that decide what the box trusts as they are on
+  this box: `upgradeFlakeUri`, `cache.*`, `autoprovision.*` (except
+  `trustedKeys`), `configRepo.*`, `admin.*`, `backend.*`, `hardening.*`,
+  `installer.*`, `access.*`, `proxy.*`, `edge.*`, `keyring`, the edge the
+  box dials (`edgeGateway.registrarUrl`, `tunnelEndpoint`, `tunnelPinFile`,
+  `tokenFile`, `bansFile`) and LosOS Tag's model servers (`tag.url`,
+  `tag.meshUrl`). Set those on each box yourself;
+* and then the gates every Apply goes through.
+
+Anything else stays refused, with the reason (and, for an unknown key, the
+box and key that signed) in the History pane's mesh line.
+
+To enrol the boxes, read each box's key (`mesh.key` in `GET /api/config`)
+and add all of them on one box that the others already trust:
+
+```sh
+losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'
+```
+
+`trustedKeys` is the one autoprovision setting a take carries, so the
+other boxes learn the list from that box's next push. The first time, each
+box trusts only itself, so set the list on every box once, or provision the
+others from a mirror that already lists it.
+
 ## Provisioning a netbooted machine
 
 Boot the machine with the netboot image's `boot.ipxe`, or run the command by
@@ -59,8 +99,11 @@ What one provision does, in order:
 
 1. Read the mirror (`git ls-remote`, then a shallow fetch of the `provision`
    branch) and take its `modules/overrides.nix`. A mirror with no branch, a
-   branch with no configuration, or a configuration that does not pass the
-   same shape check an Apply runs on the box stops here, before disks.
+   branch with no configuration, a configuration not signed by a key the
+   medium was given (`--mesh-key ed25519:…`, or `LOSOS_MESH_KEYS` in the
+   environment of the medium's build), one whose own `trustedKeys` does not
+   list the key that signed it, or one that does not pass the same shape
+   check an Apply runs on the box stops here, before disks.
 2. The firmware menu, unchanged from the stick: it waits out its 30 seconds
    and shows what it will do.
 3. The normal installer plan, with one extra step: the mesh's
@@ -103,14 +146,14 @@ lososd's configuration reconciler — the same thread that keeps the
 configuration repository on the box's own LosOS Repos — then also looks at the
 mirror every half minute, and decides with two facts: the box's text and the
 mirror head's text, against what it last recorded of both. Both moved → the
-newest writer wins (the mirror head's commit time against the moment this
-box last pushed). Only one side moved → that side is the truth; the box
-pushes or takes.
+newest writer wins (the time in the head's signature against the moment
+this box last pushed; a head whose signature does not verify loses). Only
+one side moved → that side is the truth; the box pushes or takes.
 
-A take goes through the gates every Apply does — the shape check, the option
-document, and the edge gate — and if anything is refused it stays refused
-with the reason in the History pane's mesh line (`GET /api/config`, field
-`mesh`). No box ever force-pushes. When the mirror has no branch yet, the
+A take goes through the checks under [Signatures](#signatures) and then the
+gates every Apply does — the shape check, the option document, and the edge
+gate — and if anything is refused it stays refused with the reason in the
+History pane's mesh line (`GET /api/config`, field `mesh`). No box ever force-pushes. When the mirror has no branch yet, the
 first box to check pushes its own configuration to seed it. And when a
 provisioned box installs a configuration that later moves on, the next sync
 pushes it back and every box rebuilds with it; that is precisely the point.
@@ -132,4 +175,4 @@ state lock, so they cannot write at the same time:
 Publishing to a mesh mirror that is public to strangers is exactly as
 deliberate as lending storage: `losos.autoprovision.enable` is on by default
 once `losos.autoprovision.mirror` is configured, and off while it is not;
-taking a mesh's configuration means running what the mesh commits.
+taking a mesh's configuration means running what the boxes you trust sign.

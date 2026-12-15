@@ -77,7 +77,7 @@ function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
 }
 
 function DrawerDescription({ className, ...props }: DrawerPrimitive.Description.Props) {
-  return <DrawerPrimitive.Description data-slot="drawer-description" className={cn("text-[12.5px] text-muted", className)} {...props} />;
+  return <DrawerPrimitive.Description data-slot="drawer-description" className={cn("text-[12.5px] text-ink", className)} {...props} />;
 }
 
 export { Drawer, DrawerContent, DrawerTitle, DrawerDescription };

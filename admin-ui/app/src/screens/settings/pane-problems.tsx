@@ -96,7 +96,7 @@ export function ProblemsPane({ locked }: { locked: boolean }) {
                   ? t("problems.reports.off")
                   : t("problems.reports.on", { repository: view.reporting.repository })
               }
-              detail={t(view.reporting === null ? "problems.reports.offDetail" : "problems.reports.onDetail")}
+              hint={t(view.reporting === null ? "problems.reports.offDetail" : "problems.reports.onDetail")}
             />
             <Badge variant={view.reporting === null ? "neutral" : "local"} className="shrink-0">
               {t(view.reporting === null ? "problems.badge.localOnly" : "problems.badge.askFirst")}
@@ -114,7 +114,7 @@ export function ProblemsPane({ locked }: { locked: boolean }) {
         <Group>
           {open.length === 0 ? (
             <Row last>
-              <RowText title={t("problems.none")} detail={t("problems.noneDetail")} />
+              <RowText title={t("problems.none")} hint={t("problems.noneDetail")} />
             </Row>
           ) : (
             open.map((p, i) => (
@@ -327,7 +327,7 @@ function ReportDialog({
             </CodeBlockContent>
           </CodeBlock>
           {canSend && sending.state === "idle" && report.report.problem.sent === null && (
-            <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+            <label className="flex flex-col gap-1.5 text-[12.5px] text-ink">
               {t("problems.report.note")}
               <Textarea
                 value={note}

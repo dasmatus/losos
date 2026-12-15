@@ -41,6 +41,7 @@ import { paneById } from "./panes";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert as AlertIcon, Info, X } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 /* Every option this box declares, as rows with a typed editor each.
  *
@@ -586,7 +587,7 @@ function TextEditor({
           }
         }}
       />
-      {hint !== undefined && <span className="text-[11.5px] text-faint">{hint}</span>}
+      {hint !== undefined && <HintMark text={hint} />}
     </>
   );
 }
@@ -627,7 +628,7 @@ function ListEditor({ id, name, raw, defaultRaw, disabled, invalid, errorId, onC
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
       />
-      <span className="text-[11.5px] text-faint">{t("advanced.list.hint")}</span>
+      <HintMark text={t("advanced.list.hint")} />
     </>
   );
 }

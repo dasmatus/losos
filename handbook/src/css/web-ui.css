@@ -18,9 +18,12 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import '../../../admin-ui/app/src/styles/tokens.css';
 @import '../../../admin-ui/app/src/styles/theme.css';
+/* The salmon cursor while a hint is open, as on the box. */
+@import '../../../admin-ui/app/src/styles/hint-cursor.css';
 
 @source '../../../admin-ui/app/src/components/ui';
 @source '../../../admin-ui/app/src/components/hint.tsx';
+@source '../../../admin-ui/app/src/components/hint-tip.tsx';
 @source '../theme';
 @source '../shell';
 @source '../components';
