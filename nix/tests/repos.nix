@@ -220,7 +220,7 @@ pkgs.testers.nixosTest {
     with subtest("a commit pushed from a clone comes back to the box"):
         laptop.succeed(
             f"git clone -q {url(owner, 'notshared/losos-config.git')} /tmp/config",
-            "cd /tmp/config && sed -i 's/losos.hostName = \"mattbox\";/losos.hostName = \"otherbox\";/'"
+            "cd /tmp/config && sed -i 's/losos.hostName = \"[^\"]*\";/losos.hostName = \"otherbox\";/'"
             " modules/overrides.nix && grep -q otherbox modules/overrides.nix",
             "cd /tmp/config && git -c user.name=Matus -c user.email=m@x commit -qam 'Rename the box'"
             " && git push -q origin main",
