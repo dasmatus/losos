@@ -8,6 +8,7 @@ mod checks;
 mod common;
 mod git;
 mod hints;
+mod hostile_trees;
 mod pulls;
 mod push_git;
 mod snapshots;

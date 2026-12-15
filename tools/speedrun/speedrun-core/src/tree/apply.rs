@@ -1,6 +1,7 @@
 //! Editing a stored tree in place: only the spines a change touches
 //! are rebuilt.
 
+use super::build::TreePath;
 use crate::error::Result;
 use crate::object::{Mode, Object, TreeEntry};
 use crate::prelude::*;
@@ -18,12 +19,15 @@ pub trait ApplyChanges: Store + Sized {
     /// Applies leaf changes to a base tree, rebuilding only the folders on
     /// changed paths; returns the new root (the empty tree when nothing is left).
     /// # Errors
-    /// Fails when the store cannot read or write an object.
+    /// Fails on a path no tree may hold, or when the store fails.
     fn apply_changes(
         &mut self,
         base: Option<ObjectId>,
         changes: &[(String, Option<(Mode, ObjectId)>)],
     ) -> Result<ObjectId> {
+        for (path, _) in changes {
+            path.valid_path()?;
+        }
         let mut ops: Vec<ChangeOp> = changes
             .iter()
             .map(|(p, op)| (p.split('/').map(ToString::to_string).collect(), *op))

@@ -1,13 +1,15 @@
 //! The four object kinds (chunk, blob, tree, commit) and file modes.
 //!
 //! Files: `codec` encodes, decodes and names objects, `cursor` reads
-//! encoded bytes.
+//! encoded bytes, `entry_name` checks the names a tree holds.
 
 mod codec;
 mod cursor;
+mod entry_name;
 
 use alloc::{string::String, vec::Vec};
 use cursor::Cursor;
+pub use entry_name::{EntryName, EntryNames};
 
 use crate::hash::ObjectId;
 

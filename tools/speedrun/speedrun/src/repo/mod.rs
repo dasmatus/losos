@@ -18,6 +18,7 @@ mod merge;
 mod merge_conflict;
 mod pending;
 mod read_hint;
+mod safe_path;
 mod scan;
 mod scan_hash;
 mod snapshot;

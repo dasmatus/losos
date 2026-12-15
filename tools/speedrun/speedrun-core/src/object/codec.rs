@@ -1,6 +1,6 @@
 //! The byte encoding of objects, and their ids.
 
-use super::{Commit, Cursor, Mode, Object, TreeEntry};
+use super::{Commit, Cursor, EntryNames, Mode, Object, TreeEntry};
 use crate::chunk::Chunking;
 use crate::error::{Error, Result};
 use crate::hash::ObjectId;
@@ -91,6 +91,7 @@ impl Object {
                         id: ObjectId(raw),
                     });
                 }
+                entries.check_entry_names()?;
                 Object::Tree(entries)
             }
             b'M' => {

@@ -1,9 +1,11 @@
 //! A fast-forward checkout that touches only the files that changed.
 
+use super::safe_path::CheckoutPath;
 use super::{ChangedPaths, FsStore, Repo, StatCacheFile, StatEntry, StatOf};
 use crate::error::Result;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::tree::ChangeKind;
+use std::collections::BTreeSet;
 use std::fs;
 
 impl Repo {
@@ -26,9 +28,13 @@ impl Repo {
         if changes.iter().any(|c| c.new_mode == Some(Mode::Gitlink)) {
             return Ok(false);
         }
+        for c in &changes {
+            c.path.plain_checkout_path()?;
+        }
         // Removals first, so a file that becomes a directory is gone
         // before anything is written under its name.
-        for c in changes.iter().filter(|c| c.kind == ChangeKind::Deleted) {
+        let gone = changes.iter().filter(|c| c.kind == ChangeKind::Deleted);
+        for c in gone.filter(|c| self.inside_real_dirs(&c.path)) {
             let dest = self.root.join(&c.path);
             if fs::symlink_metadata(&dest).is_ok_and(|md| !md.is_dir()) {
                 fs::remove_file(&dest)?;
@@ -41,13 +47,12 @@ impl Repo {
                 dir = d.parent();
             }
         }
+        let mut checked = BTreeSet::new();
         for c in &changes {
             let (Some(blob), Some(mode)) = (c.new, c.new_mode) else {
                 continue;
             };
-            if let Some(parent) = self.root.join(&c.path).parent() {
-                fs::create_dir_all(parent)?;
-            }
+            self.real_dirs_to(&c.path, &mut checked)?;
             self.write_checkout_file(store, &c.path, mode, blob, None)?;
         }
         let cache_path = self.meta_dir(&self.workspace).join("stat-cache");

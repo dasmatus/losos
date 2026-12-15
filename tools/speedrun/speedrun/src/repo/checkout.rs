@@ -1,5 +1,6 @@
 //! Checking a tree out into the worktree, skipping files already right.
 
+use super::safe_path::CheckoutPath;
 use super::{FlattenTree, FsStore, Repo, StatCacheFile, StatEntry, StatOf};
 use crate::error::Result;
 use speedrun_core::hash::ObjectId;
@@ -36,6 +37,9 @@ impl Repo {
     ) -> Result<()> {
         let target = store.flatten_root(&tree)?;
         if let Some(prev) = previous {
+            for path in target.keys() {
+                path.plain_checkout_path()?;
+            }
             self.remove_dropped(prev, &target);
         }
         let cache_path = self.meta_dir(&self.workspace).join("stat-cache");
@@ -63,7 +67,7 @@ impl Repo {
     pub(crate) fn remove_dropped(&self, prev: &FileMap, target: &FileMap) {
         let mut dead: BTreeSet<PathBuf> = BTreeSet::new();
         for path in prev.keys() {
-            if target.contains_key(path) {
+            if target.contains_key(path) || !self.inside_real_dirs(path) {
                 continue;
             }
             let dest = self.root.join(path);
@@ -114,18 +118,12 @@ impl Repo {
         Ok(todo)
     }
 
-    /// Parent directories once, serially, before any worker writes.
+    /// Parent directories once, serially, before any worker writes; each
+    /// path is checked to stay inside the worktree through real folders.
     pub(crate) fn make_parents(&self, todo: &[(String, Mode, ObjectId)]) -> Result<()> {
-        let mut parents: BTreeSet<PathBuf> = BTreeSet::new();
+        let mut checked: BTreeSet<PathBuf> = BTreeSet::new();
         for (path, _, _) in todo {
-            if let Some(parent) = Path::new(path).parent() {
-                if !parent.as_os_str().is_empty() {
-                    parents.insert(parent.to_path_buf());
-                }
-            }
-        }
-        for parent in parents {
-            fs::create_dir_all(self.root.join(parent))?;
+            self.real_dirs_to(path, &mut checked)?;
         }
         Ok(())
     }

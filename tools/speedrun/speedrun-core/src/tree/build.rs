@@ -2,7 +2,7 @@
 
 use super::FileMap;
 use crate::error::{Error, Result};
-use crate::object::{Mode, Object, TreeEntry};
+use crate::object::{EntryName, Mode, Object, TreeEntry};
 use crate::store::Store;
 use crate::ObjectId;
 use alloc::{string::ToString, vec::Vec};
@@ -17,7 +17,7 @@ impl TreePath for str {
             return Err(Error::InvalidPath(self.to_string()));
         }
         for part in self.split('/') {
-            if part.is_empty() || part == "." || part == ".." {
+            if part.check_entry_name().is_err() {
                 return Err(Error::InvalidPath(self.to_string()));
             }
         }
