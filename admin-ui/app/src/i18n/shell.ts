@@ -234,6 +234,8 @@ export default defineMessages({
   "ui.bottomNav.label": { en: "Main places", sk: "Hlavné miesta", de: "Wichtigste Orte" },
   "ui.bottomNav.more": { en: "More", sk: "Viac", de: "Mehr" },
   "ui.whatToDo": { en: "What to do", sk: "Čo robiť", de: "Was tun" },
+  // The mark a hint hangs on where there is no title to hold it (components/hint.tsx).
+  "ui.hint.more": { en: "More about this", sk: "Viac o tomto", de: "Mehr dazu" },
   // The warning a box installed without a TPM shows (components/no-tpm-notice.tsx).
   "ui.noTpm.title": {
     en: "This box has no TPM chip",
