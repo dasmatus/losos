@@ -1,8 +1,8 @@
 //! Taking git objects into the store, each once.
 
+use crate::prelude::*;
 use speedrun_core::hash::ObjectId;
-use speedrun_core::object::{Commit, Object, Tag, TreeEntry, MODE_GITLINK};
-use speedrun_core::store::{blob_from_data, Store};
+use speedrun_core::object::{Commit, Mode, Object, Tag, TreeEntry};
 
 use crate::error::{Area, Result};
 use crate::repo::FsStore;
@@ -32,7 +32,7 @@ impl Pending {
     fn children(&self) -> Vec<GitSha> {
         match self {
             Pending::Tree(tree, _) => {
-                let links = tree.0.iter().filter(|e| e.mode != MODE_GITLINK);
+                let links = tree.0.iter().filter(|e| e.mode != Mode::Gitlink.bits());
                 links.map(|e| e.sha).collect()
             }
             Pending::Commit(c) => c.parents.iter().copied().chain([c.tree]).collect(),
@@ -78,7 +78,7 @@ impl Importer {
         })?;
         Ok(Some(match kind {
             Kind::Blob => {
-                let id = blob_from_data(&mut self.store, &raw)?;
+                let id = self.store.blob_from_data(&raw)?;
                 self.keep(sha, &id)?;
                 return Ok(None);
             }
@@ -129,16 +129,16 @@ impl Importer {
             let name = String::from_utf8(e.name).map_err(|_| {
                 Area::Mirror.fail(format!("tree {sha} has a file name that is not UTF-8"))
             })?;
-            let id = if e.mode == MODE_GITLINK {
+            let mode = Mode::from_bits(e.mode)
+                .ok()
+                .filter(|m| m.bits() == e.mode)
+                .ok_or_else(|| Area::Mirror.fail(format!("tree {sha} has mode {:o}", e.mode)))?;
+            let id = if mode == Mode::Gitlink {
                 ObjectId::gitlink_id(&e.sha.0)
             } else {
                 self.mapped(e.sha)?
             };
-            out.push(TreeEntry {
-                name,
-                mode: e.mode,
-                id,
-            });
+            out.push(TreeEntry { name, mode, id });
         }
         out.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(Object::Tree(out))
