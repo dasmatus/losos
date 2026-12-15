@@ -438,6 +438,15 @@
                     raw = builtins.getEnv "LOSOS_TANG";
                   in
                   lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
+                # The mesh boxes' keys the mirror's configuration must be
+                # signed with (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma
+                # separated), baked like LOSOS_TANG; `--mesh-key` typed later
+                # outranks them. Without any, a provision stops before disks.
+                losos.autoprovision.trustedKeys =
+                  let
+                    raw = builtins.getEnv "LOSOS_MESH_KEYS";
+                  in
+                  lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
                 # Like the ISO: the payload the target would otherwise fetch.
                 netboot.storeContents = [
                   lososPkgs.losos-admin-ui
@@ -813,6 +822,9 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
+        # The mesh's configuration mirror, signed: two boxes and a mirror
+        # anyone may push to (nix/tests/mesh-config.nix).
+        losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
         # Problem reports: the box's list and a report sent to a stand-in GitHub.
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };

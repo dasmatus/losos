@@ -75,6 +75,7 @@ pub mod mail;
 pub mod mail_pgp;
 pub mod mail_setup;
 pub mod market;
+pub mod mesh_sign;
 pub mod model;
 pub mod moderation;
 pub mod monero_key;
