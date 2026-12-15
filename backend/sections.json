@@ -33,6 +33,7 @@
     "POST /api/setup/claim": "public",
     "GET /internal/cloud-share": "internal",
     "GET /internal/chat/authz": "internal",
+    "GET /internal/chat/cas/proxyValidate": "internal",
 
     "GET /api/me": "signed-in",
     "GET /api/state": "signed-in",
@@ -52,6 +53,7 @@
     "POST /api/set-password": "signed-in",
     "GET /api/chat": "signed-in",
     "POST /api/chat/session": "signed-in",
+    "GET /api/chat/sso": "signed-in",
     "GET /api/chat/people": "signed-in",
     "POST /api/chat/openid": "signed-in",
     "POST /api/chat/git-room": "signed-in",
