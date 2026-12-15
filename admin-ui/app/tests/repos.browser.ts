@@ -499,10 +499,10 @@ await check('a phone gets no sideways scroll on the pull request', async () => {
   await page.close();
 });
 
-await check('Git lives in the main sidebar; the repository keeps in-page tabs, not a second top bar', async () => {
+await check('Repos lives in the main sidebar; the repository keeps in-page tabs, not a second top bar', async () => {
   const { page, settle } = await open('/notshared/notes');
   const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
-  await sections.getByRole('link', { name: 'Git', exact: true }).waitFor();
+  await sections.getByRole('link', { name: 'Repos', exact: true }).waitFor();
   await sections.getByRole('link', { name: 'Repositories' }).waitFor();
   await sections.getByRole('link', { name: 'Issues', exact: true }).waitFor();
   assert.equal(await page.locator('header').filter({ hasText: 'LosOS Repos' }).count(), 0);
@@ -512,10 +512,10 @@ await check('Git lives in the main sidebar; the repository keeps in-page tabs, n
   await page.close();
 });
 
-await check('on a repository only Repositories is the filled current item, not Git as well', async () => {
+await check('on a repository only Repositories is the filled current item, not Repos as well', async () => {
   const { page, settle } = await open('/notshared/notes');
   const sections = page.getByRole('navigation', { name: 'Sections', exact: true });
-  const git = sections.getByRole('link', { name: 'Git', exact: true });
+  const git = sections.getByRole('link', { name: 'Repos', exact: true });
   const repos = sections.getByRole('link', { name: 'Repositories' });
   await repos.waitFor();
   assert.equal(await git.getAttribute('aria-current'), null, 'Git parent is not the current page');
@@ -526,7 +526,7 @@ await check('on a repository only Repositories is the filled current item, not G
   await page.close();
 });
 
-await check('compact rail: Git opens a flyout of Repositories and Issues', async () => {
+await check('compact rail: Repos opens a flyout of Repositories and Issues', async () => {
   const { page, settle } = await open('/notshared/notes');
   await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
   const git = page.getByTestId('sidebar-flyout-git');
@@ -540,10 +540,10 @@ await check('compact rail: Git opens a flyout of Repositories and Issues', async
   await page.close();
 });
 
-await check('German Git chrome uses the main sidebar, without a second LosOS Repos bar', async () => {
+await check('German Repos chrome uses the main sidebar, without a second LosOS Repos bar', async () => {
   const { page, settle } = await open('/notshared/notes', { locale: 'de-DE' });
   const sections = page.getByRole('navigation', { name: 'Bereiche', exact: true });
-  await sections.getByRole('link', { name: 'Git', exact: true }).waitFor();
+  await sections.getByRole('link', { name: 'Repos', exact: true }).waitFor();
   await sections.getByRole('link', { name: 'Repositorys' }).waitFor();
   assert.equal(await page.locator('header').filter({ hasText: 'LosOS Repos' }).count(), 0);
   await page.getByTestId('git-repo-nav').waitFor();
@@ -563,7 +563,7 @@ await check('German Git chrome uses the main sidebar, without a second LosOS Rep
   await page.close();
 });
 
-await check('on a phone LosOS Repos is inside the shell: the app bar along the bottom, Git\'s own places in More', async () => {
+await check('on a phone LosOS Repos is inside the shell: the app bar along the bottom, Repos\'s own places in More', async () => {
   const { page, settle } = await open('/notshared/notes/pulls/3', { viewport: { width: 390, height: 844 } });
   // Folded into the main shell (src/App.tsx): the phone bar is the app's,
   // not a second LosOS Repos bar; Git's own places live in the app sidebar.

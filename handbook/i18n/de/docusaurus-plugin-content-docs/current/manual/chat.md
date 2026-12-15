@@ -166,10 +166,28 @@ gelesen hat.
 
 ## Andere Matrix-Apps
 
-Andere Matrix-Apps wie Element können sich nicht beim Chat des Geräts
-anmelden, denn Chat hat keine Passwörter und meldet nur über LosOS Login an.
-Verwende die Chat-Seite in einem Browser auf einem beliebigen Gerät im
-Netzwerk des Geräts.
+Andere Matrix-Apps wie Element auf dem Handy oder dem Computer melden sich
+über LosOS Login beim Chat des Geräts an:
+
+1. Wähle in der App die Anmeldung bei einem anderen Server und gib die
+   Adresse des Geräts ein, zum Beispiel `https://mattbox.local`.
+2. Wähle **Continue with LosOS Login**. Die App öffnet LosOS Login in einem
+   Browser; melde dich dort an wie auf den Verwaltungsseiten.
+3. Zurück in der App bist du im Chat als du selbst, mit deinen Räumen und
+   Leuten.
+
+Die App muss dem Zertifikat des Geräts vertrauen: Installiere zuerst das
+Zertifikat des Geräts auf diesem Gerät (der Einrichtungsassistent bietet es
+an), oder erreiche das Gerät über einen Edge, dessen Namen Zertifikate
+haben, denen jedes Gerät vertraut. Wie die Chat-Seite erreichen auch andere
+Apps das Gerät aus seinem Netzwerk oder über einen Edge.
+
+So eine App bleibt angemeldet, bis du dich in der App abmeldest oder dich
+jemand vom Gerät entfernt, was alle deine Chat-Geräte abmeldet. Das Abmelden
+bei LosOS Login im Browser meldet die App nicht ab. Wer auf das eigene Konto
+beschränkt oder stummgeschaltet ist, ist es auch in der App.
+
+In LosOS Chat gestartete Anrufe klingeln nur in LosOS Chat.
 
 ## Andere LosOS-Boxen \{#other-losos-boxes}
 

@@ -24,6 +24,9 @@ mod cache;
 mod checkrun;
 mod error;
 mod git;
+mod http;
+mod mirror;
+mod mirror_cmd;
 mod repo;
 mod sync;
 
@@ -38,6 +41,7 @@ use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 use error::{Fail, Result};
+use mirror_cmd::{MirrorCmd, ServeCmd};
 use repo::{
     change_word, checkout_tree, commit_of, ensure_snapshot, format_time, init_at, merge_into,
     snapshot_changes, tree_of_commit, valid_workspace_name, FsStore, MergeKind, Repo,
@@ -107,6 +111,19 @@ enum Cmd {
     /// Import a git repository: branches become workspaces, the
     /// checked-out branch becomes main. Needs git on PATH.
     ImportGit { repo: PathBuf },
+    /// A bare store kept as a lossless mirror of a git repository
+    /// (the LosOS Repos server side): every object exports back to
+    /// the same SHA-1.
+    Mirror {
+        #[command(subcommand)]
+        cmd: MirrorCmd,
+    },
+    /// The server half of sync over HTTP, stdin to stdout, for a web
+    /// server (LosOS Repos) to pipe requests through.
+    Serve {
+        #[command(subcommand)]
+        cmd: ServeCmd,
+    },
     /// Export every workspace to a git repository (created bare if
     /// PATH does not exist): workspaces become branches.
     ExportGit { target: PathBuf },
@@ -550,6 +567,7 @@ fn cmd_restore(jobs: usize, prefix: String) -> Result<()> {
         message: format!("speedrun: restore snapshot {}", target.short()),
         author: repo.author(),
         time: repo::now_secs(),
+        git: None,
     };
     let id = store.put(&Object::Commit(commit))?;
     repo.set_head(id)?;
@@ -591,6 +609,8 @@ fn cmd_verify() -> Result<()> {
     for (_, _, tree) in cache::artifact_trees(&repo) {
         roots.push(tree);
     }
+    // A store that mirrors git keeps every git ref (tags included).
+    roots.extend(mirror::Mirror::new(&repo.common).roots()?);
     // A merge stopped on conflicts still needs the other side.
     for name in repo.workspace_names()? {
         if let Some(pending) = repo::pending_merge(&repo, &name)? {
@@ -633,6 +653,8 @@ fn cmd_gc() -> Result<()> {
     for (_, _, tree) in cache::artifact_trees(&repo) {
         roots.push(tree);
     }
+    // A store that mirrors git keeps every git ref (tags included).
+    roots.extend(mirror::Mirror::new(&repo.common).roots()?);
     let keep = speedrun_core::sync::reachable_multi(&mut store, &roots)?;
     // Grace period: an unreachable object younger than a day might
     // belong to a put/checkout on another machine whose ref has not
@@ -688,10 +710,11 @@ fn run(cli: Cli) -> Result<()> {
                         .filter(|s| !s.is_empty() && s != ".")
                         .unwrap_or_else(|| "speedrun-clone".to_string());
                     let base = base.strip_suffix(".speedrun").unwrap_or(&base).to_string();
+                    let base = base.strip_suffix(".git").unwrap_or(&base).to_string();
                     PathBuf::from(base)
                 }
             };
-            sync::clone(&src, &dst, jobs)
+            http::Target::parse(&src.to_string_lossy()).clone_into(&dst, jobs)
         }
         Cmd::Status => cmd_status(jobs),
         Cmd::Diff => cmd_diff(jobs),
@@ -710,16 +733,16 @@ fn run(cli: Cli) -> Result<()> {
             let (repo, mut store) = open()?;
             match cmd {
                 SyncCmd::Push { remote } => {
-                    let target = repo.resolve_target(&remote);
-                    sync::push(&repo, &mut store, jobs, &PathBuf::from(target))
+                    http::Target::parse(&repo.resolve_target(&remote)).push(&repo, &mut store, jobs)
                 }
                 SyncCmd::Pull { remote } => {
-                    let target = repo.resolve_target(&remote);
-                    sync::pull(&repo, &mut store, jobs, &PathBuf::from(target))
+                    http::Target::parse(&repo.resolve_target(&remote)).pull(&repo, &mut store, jobs)
                 }
                 SyncCmd::PushGit { remote } => git::push_git(&repo, &mut store, jobs, &remote),
             }
         }
+        Cmd::Serve { cmd } => cmd.run(),
+        Cmd::Mirror { cmd } => cmd.run(),
         Cmd::ImportGit { repo: path } => {
             let cwd = std::env::current_dir()?;
             let (repo, mut store) = match Repo::discover(&cwd) {

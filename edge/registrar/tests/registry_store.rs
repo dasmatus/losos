@@ -104,7 +104,10 @@ async fn racing_writers_never_leave_a_torn_registry() {
         let second = Arc::clone(&second);
         writers.push(tokio::spawn(async move {
             first
-                .register(&format!("a{}", round % 8), "a.losos.cfd")
+                .register(
+                    &format!("a{}", round % 8),
+                    &format!("a{}-{round}.losos.cfd", round % 8),
+                )
                 .await
                 .expect("first writer");
         }));
@@ -340,4 +343,46 @@ async fn import_drops_what_load_would_drop() {
         ("fine", 50007)
     );
     assert!(registry.compute_windows().await.is_empty());
+}
+
+/// A hostname belongs to one tenant: another id asking for it, in any case,
+/// is refused and nothing changes; the holder may register it again.
+#[tokio::test]
+async fn a_hostname_held_by_one_tenant_is_refused_to_another() {
+    let dir = TempDir::new("registry-hostnames");
+    let registry = Registry::new(dir.join("registry.json"), RANGE);
+    let port = registry
+        .register("victim", "victim.losos.cfd")
+        .await
+        .unwrap();
+    for name in ["victim.losos.cfd", "VICTIM.losos.cfd"] {
+        assert!(matches!(
+            registry.register("thief", name).await,
+            Err(losos_registrar::RegistryError::HostnameTaken { ref holder, .. }) if holder == "victim"
+        ));
+    }
+    assert_eq!(
+        registry
+            .holder("victim.losos.cfd", "thief")
+            .await
+            .as_deref(),
+        Some("victim")
+    );
+    assert_eq!(
+        registry
+            .register("victim", "victim.losos.cfd")
+            .await
+            .unwrap(),
+        port
+    );
+    // A spoke cannot relay a box under the name either.
+    let relayed = registry
+        .relay(
+            "spoke",
+            None,
+            &[("thief".into(), "victim.losos.cfd".into())],
+        )
+        .await
+        .unwrap();
+    assert!(relayed.is_empty());
 }

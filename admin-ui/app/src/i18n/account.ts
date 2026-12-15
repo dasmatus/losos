@@ -187,6 +187,16 @@ export default defineMessages({
     sk: "Ešte nie",
     de: "Noch nicht",
   },
+  "account.windows.held": {
+    en: "Closed",
+    sk: "Zatvorené",
+    de: "Geschlossen",
+  },
+  "account.windows.heldDetail": {
+    en: "Windows can only check a password, so the share stays closed while your sign-in asks for a second step or a rule holds your account. Use the WebDAV address with an app password from Devices in LosOS Cloud.",
+    sk: "Windows vie overiť iba heslo, preto zdieľanie zostane zatvorené, kým prihlásenie vyžaduje druhý krok alebo pravidlo drží váš účet. Použite adresu WebDAV s heslom aplikácie zo Zariadení v LosOS Cloud.",
+    de: "Windows kann nur ein Passwort prüfen, darum bleibt die Freigabe geschlossen, solange deine Anmeldung einen zweiten Schritt verlangt oder eine Regel dein Konto festhält. Nimm die WebDAV-Adresse mit einem App-Passwort aus Geräte in LosOS Cloud.",
+  },
   "account.windows.allow": {
     en: "Let Windows take your password",
     sk: "Povoliť Windows vaše heslo",
