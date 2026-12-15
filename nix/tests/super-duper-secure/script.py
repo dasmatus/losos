@@ -72,6 +72,12 @@ with subtest("only root and the service's user may open simplex-chat's API"):
     probe = "timeout 5 bash -c '</dev/tcp/127.0.0.1/5225'"
     box.succeed(probe)
     box.fail(f"runuser -u nobody -- {probe}")
+    # Listening on loopback alone (0100007F:1469 is 127.0.0.1:5225), and the
+    # box's own LAN address is refused even to root.
+    listening = box.succeed("awk '$4 == \"0A\" && $2 ~ /:1469$/ {print $2}' /proc/net/tcp /proc/net/tcp6")
+    assert listening.split() == ["0100007F:1469"], listening
+    lan = box.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip()
+    box.fail(f"timeout 5 bash -c '</dev/tcp/{lan}/5225'")
 
 with subtest("Eva uses Matus's one-time invitation and they talk both ways"):
     link = ok(f"{BASE}/invite", "matus", method="POST", data={})["link"]
@@ -134,3 +140,12 @@ with subtest("simplex-chat starts again after the people have used it"):
     box.wait_for_open_port(5225)
     until("Matus's chats after the restart", lambda: len(ok(f"{BASE}/chats", "matus")["chats"]) >= 2)
     box.succeed("test $(systemctl show -P NRestarts losos-super-duper-secure-messaging.service) = 0")
+
+with subtest("a removed person's profile goes with them"):
+    assert ok(f"{BASE}/chats", "eva")["chats"], "Eva had chats before"
+    ok("/api/people/remove", "matus", method="POST", data={"name": "eva"})
+    ok("/api/people", "matus", method="POST",
+       data={"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local",
+             "password": "Eva-Long-Password-4", "groups": []})
+    assert ok(f"{BASE}/chats", "eva")["chats"] == [], "a new Eva inherited the old one's chats"
+    assert len(ok(f"{BASE}/chats", "matus")["chats"]) >= 2

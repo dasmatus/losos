@@ -1338,6 +1338,11 @@ async fn post_person_remove(
                 if let Err(e) = api.profiles.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's profile stayed");
                 }
+                if let Some(secure) = &api.super_duper_secure {
+                    if let Err(e) = secure.forget(&name) {
+                        tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
+                    }
+                }
                 // Every chat device they had, signed out (`crate::chat`).
                 match api.chat.close(&name) {
                     Ok(()) | Err(crate::chat::ChatError::Off) => {}

@@ -29,17 +29,30 @@ let
     ])
   ]
   ++ lib.optional cfg.tor.enable (rule cfg.tor.socksPort [ "losos-super-duper-secure" ]);
+  # The API has no sign-in: whatever address simplex-chat binds, nothing
+  # reaches the port except over 127.0.0.1, from the box or the LAN.
+  inbound = "INPUT -p tcp ! -d 127.0.0.1 --dport ${toString cfg.port} -j REJECT --reject-with tcp-reset";
+  inbound6 = "INPUT -p tcp --dport ${toString cfg.port} -j REJECT --reject-with tcp-reset";
 in
 {
   config = lib.mkMerge [
     (lib.mkIf (live && config.networking.firewall.enable) {
-      networking.firewall.extraCommands = lib.concatMapStrings (r: ''
-        iptables -w -D ${r} 2>/dev/null || true
-        iptables -w -I ${r}
-      '') rules;
-      networking.firewall.extraStopCommands = lib.concatMapStrings (r: ''
-        iptables -w -D ${r} 2>/dev/null || true
-      '') rules;
+      networking.firewall.extraCommands =
+        lib.concatMapStrings (r: ''
+          iptables -w -D ${r} 2>/dev/null || true
+          iptables -w -I ${r}
+        '') (rules ++ [ inbound ])
+        + ''
+          ip6tables -w -D ${inbound6} 2>/dev/null || true
+          ip6tables -w -I ${inbound6} 2>/dev/null || true
+        '';
+      networking.firewall.extraStopCommands =
+        lib.concatMapStrings (r: ''
+          iptables -w -D ${r} 2>/dev/null || true
+        '') (rules ++ [ inbound ])
+        + ''
+          ip6tables -w -D ${inbound6} 2>/dev/null || true
+        '';
     })
 
     (lib.mkIf (live && cfg.tor.enable) {

@@ -9,6 +9,7 @@
 mod bridge;
 mod chat_ops;
 mod check;
+mod forget;
 mod parse;
 #[cfg(test)]
 mod tests;
