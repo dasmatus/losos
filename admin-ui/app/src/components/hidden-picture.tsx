@@ -103,7 +103,7 @@ export function NudityGuard({ src, children }: { src: string | null; children: R
           <>
             <span className="max-w-64 rounded-card bg-surface/90 px-3.5 py-2 text-[13px] text-ink shadow-sm">
               <span className="block font-medium">{t("pictures.nudity.title")}</span>
-              <span className="block text-[12px] text-muted">
+              <span className="block text-[12px] text-ink">
                 {settings?.child === true ? t("pictures.nudity.childBody") : t("pictures.nudity.body")}
               </span>
             </span>

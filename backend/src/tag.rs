@@ -80,6 +80,7 @@
 pub mod grant;
 pub mod mcps;
 pub mod queue;
+pub mod reader;
 pub mod store_mcps;
 pub mod unsloth;
 
@@ -93,6 +94,7 @@ use serde_json::{json, Value};
 
 pub use crate::forge::db::Visibility;
 use crate::textsearch::{CloudHit, GitHit};
+pub use reader::Reader;
 
 /// How the state file writes itself, beside `state.json` and
 /// `pictures.json`.
@@ -818,7 +820,7 @@ impl Tag {
     pub fn put_area(&self, who: &str, admin: bool, next: Area) -> Result<(), String> {
         next.checked(&self.locked())?;
         let mut state = self.locked();
-        let owner = if admin || who == "admin" {
+        let owner = if admin {
             next.owner.clone()
         } else {
             who.to_string()
@@ -1020,13 +1022,14 @@ impl Tag {
 
     // ── The search the tag grounds its answers in ─────────────────────────
 
-    /// One query, every source the caller reached, each hit graded by the
-    /// areas and cut to the tag's budget. `mail` and `chat` carry the hits
-    /// a route had already fetched (the person's JMAP, their rooms), so a
-    /// test puts those in without an Ollama server.
+    /// One query, every source the caller reached, cut to what `reader`
+    /// may read themselves, each hit graded by the areas and cut to the
+    /// tag's budget. `mail` and `chat` carry the hits a route had already
+    /// fetched (the person's JMAP, the rooms' cache), so a test puts those
+    /// in without an Ollama server.
     pub fn search(
         &self,
-        _person: &str,
+        reader: &Reader,
         clearance: Visibility,
         cloud: Vec<CloudHit>,
         git: Vec<GitHit>,
@@ -1035,12 +1038,12 @@ impl Tag {
     ) -> Vec<SearchHit> {
         let state = self.locked();
         let mut hits: Vec<SearchHit> = Vec::new();
-        for hit in &cloud {
+        for hit in cloud.iter().filter(|_| reader.reads_cloud()) {
             let mut hit = SearchHit::from(hit);
             hit.area = state.area_of("cloud", &hit.path).cloned();
             hits.push(hit);
         }
-        for hit in &git {
+        for hit in git.iter().filter(|hit| reader.reads_repo(&hit.owner)) {
             // A repo's own `owner/repo` grades it; the hit's line lands
             // inside.
             let repo = format!("{}/{}", hit.owner, hit.repo);
@@ -1053,12 +1056,14 @@ impl Tag {
             hit.area = state.area_of("mail", &hit.path).cloned();
             hits.push(hit);
         }
-        for (path, snippet) in chat {
+        for (path, snippet) in chat.into_iter().filter(|(room, _)| reader.reads_room(room)) {
             let mut hit = SearchHit::chat("chat", path, snippet);
             hit.area = state.area_of("chat", &hit.path).cloned();
             hits.push(hit);
         }
-        hits.retain(|hit| state.allowed(clearance, hit.area.as_ref()));
+        hits.retain(|hit| {
+            reader.reads_area(hit.area.as_ref()) && state.allowed(clearance, hit.area.as_ref())
+        });
         hits.truncate(crate::textsearch::MAX_HITS);
         hits
     }
@@ -1645,7 +1650,7 @@ mod tests {
         tag.put_area("eva", true, area("git", "eva/wallet", Visibility::Private))
             .unwrap();
         let hits = tag.search(
-            "eva",
+            &owner_eva(),
             Visibility::Internal,
             s_cloud("garden/plan.md"),
             s_git("eva", "wallet", "spend.rs"),
@@ -1656,7 +1661,7 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].source, "cloud");
         let hits = tag.search(
-            "eva",
+            &owner_eva(),
             Visibility::Private,
             s_cloud("garden/plan.md"),
             s_git("eva", "wallet", "spend.rs"),
@@ -1667,7 +1672,7 @@ mod tests {
         // An ask's mail and rooms' hits grade the same way, when they are
         // in an area at all.
         let hits = tag.search(
-            "eva",
+            &owner_eva(),
             Visibility::Public,
             vec![],
             vec![],
@@ -1682,6 +1687,66 @@ mod tests {
             path: path.into(),
             snippet: Vec::new(),
         }]
+    }
+
+    /// Eva as the box's owner and an administrator: everything of hers
+    /// reads, so only the grades cut.
+    fn owner_eva() -> Reader {
+        Reader {
+            name: "eva".into(),
+            admin: true,
+            owner: true,
+            rooms: std::collections::BTreeSet::new(),
+        }
+    }
+
+    #[test]
+    fn unified_search_reads_only_what_the_person_could_open() {
+        let tag = tag();
+        let guest = Reader {
+            name: "jan".into(),
+            rooms: std::collections::BTreeSet::from(["!lobby:b".to_string()]),
+            ..Reader::default()
+        };
+        let mut git = s_git("matus", "wallet", "spend.rs");
+        git.extend(s_git("jan", "notes", "todo.md"));
+        let chat = vec![
+            ("!owners:b".to_string(), vec!["pin 1234".to_string()]),
+            ("!lobby:b".to_string(), vec!["hello".to_string()]),
+        ];
+        let hits = tag.search(
+            &guest,
+            Visibility::Private,
+            s_cloud("tax.pdf"),
+            git,
+            vec![],
+            chat,
+        );
+        let paths: Vec<&str> = hits.iter().map(|h| h.path.as_str()).collect();
+        // Not the owner's files, not another person's repository, not a
+        // room Jan never joined.
+        assert_eq!(paths, ["jan/notes:todo.md", "!lobby:b"]);
+    }
+
+    #[test]
+    fn a_private_clearance_never_opens_another_persons_private_area() {
+        let tag = tag();
+        // Matus grades his own repository private; Jan, an administrator
+        // who set his own clearance to private, still does not read it.
+        let wallet = Area {
+            owner: "matus".into(),
+            ..area("git", "matus/wallet", Visibility::Private)
+        };
+        tag.put_area("matus", false, wallet).unwrap();
+        tag.put_clearance("jan", Visibility::Private).unwrap();
+        let jan = Reader {
+            name: "jan".into(),
+            admin: true,
+            ..Reader::default()
+        };
+        let git = s_git("matus", "wallet", "spend.rs");
+        let hits = tag.search(&jan, Visibility::Private, vec![], git, vec![], vec![]);
+        assert!(hits.is_empty());
     }
 
     fn s_git(owner: &str, repo: &str, path: &str) -> Vec<GitHit> {
