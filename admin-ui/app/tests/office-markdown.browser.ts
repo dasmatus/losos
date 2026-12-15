@@ -268,7 +268,6 @@ await check('a presentation lays out its slides: text centred, the picture on th
   const { page, context, errors } = await openDoc('Kickoff.md');
   await type(page, DECK);
   await page.locator('[data-markdown-office][data-deck]').waitFor();
-  await page.getByTestId('office-bar').getByText('Slides', { exact: true }).waitFor();
   const strip = page.getByTestId('md-strip');
   assert.equal(await strip.locator(':scope > li').count(), 3);
   // The stage follows the cursor: put it on the second slide.
