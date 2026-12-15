@@ -4,7 +4,7 @@ use alloc::{
 };
 
 use crate::error::Result;
-use crate::object::{Object, MODE_DIR};
+use crate::object::{Object, MODE_DIR, MODE_GITLINK};
 use crate::store::{commit_of, Shallow, Store};
 use crate::ObjectId;
 
@@ -83,6 +83,11 @@ fn walk<S: Store>(
             }
             Shallow::Full(Object::Tree(entries)) => {
                 for e in entries.iter().rev() {
+                    // A gitlink names a commit of another repository,
+                    // not an object of this store.
+                    if e.mode == MODE_GITLINK {
+                        continue;
+                    }
                     let h = if e.mode == MODE_DIR {
                         Hint::Tree
                     } else {
@@ -95,6 +100,9 @@ fn walk<S: Store>(
                 for c in chunks.iter().rev() {
                     stack.push((*c, Hint::Chunk));
                 }
+            }
+            Shallow::Full(Object::Tag(t)) => {
+                stack.push((t.target, Hint::Unknown));
             }
             Shallow::Full(_) => {}
         }
