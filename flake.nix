@@ -602,6 +602,8 @@
             ./modules/office.nix
             # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
             ./modules/sheets.nix
+            # LosOS Forum and everyone's blog, at /forum/ and /blog/.
+            ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
             # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
@@ -969,6 +971,9 @@
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        # LosOS Forum and the blogs, with a fediverse server of the test's
+        # own (nix/tests/forum.nix).
+        losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {

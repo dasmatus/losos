@@ -78,6 +78,7 @@ let
     "/var/lib/losos-cloud"
     "/var/lib/losos-repos"
     "/var/lib/losos-sheets"
+    "/var/lib/losos-forum"
   ];
   # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
   # file is copied with SQLite's own backup into the staging folder, and the
@@ -85,6 +86,8 @@ let
   cloudDb = "/var/lib/losos-cloud/cloud.db";
   # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
+  # LosOS Forum's boards, blogs and their keys (modules/forum.nix).
+  forumDb = "/var/lib/losos-forum/forum.sqlite";
   proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
   # beside the shared folder, not inside it, so the folder's copy misses
@@ -280,6 +283,13 @@ let
         done
       fi
 
+      # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
+      if [ -f ${forumDb} ]; then
+        echo "backup: copying LosOS Forum and the blogs"
+        mkdir -p "$stage/forum"
+        sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
+      fi
+
       if [ -f /etc/nixos/modules/overrides.nix ]; then
         cp /etc/nixos/modules/overrides.nix "$stage/settings/overrides.nix"
       fi
@@ -330,6 +340,7 @@ let
         --exclude '/var/lib/losos-cloud/.previews' --exclude '/var/lib/losos-cloud/*/uploads' \
         --exclude '/var/lib/losos-sheets/*.db' --exclude '/var/lib/losos-sheets/*.db-wal' \
         --exclude '/var/lib/losos-sheets/*.db-shm' \
+        --exclude '${forumDb}' --exclude '${forumDb}-wal' --exclude '${forumDb}-shm' \
         "''${paths[@]}" | jq -c 'select(.message_type == "summary")')
       close_domains
       rm -rf "$stage"
@@ -390,7 +401,7 @@ let
       staged="$out$dir/stage"
 
       echo "restore: stopping the apps"
-      for unit in losos-cloud.service losos-repos.service losos-sheets.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
+      for unit in losos-cloud.service losos-repos.service losos-sheets.service losos-forum.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
         if systemctl is-active --quiet "$unit"; then
           systemctl stop "$unit" || true
           stopped+=("$unit")
@@ -441,6 +452,14 @@ let
           install -m 0600 "$db" "/var/lib/losos-sheets/$name"
           chown --reference=/var/lib/losos-sheets "/var/lib/losos-sheets/$name"
         done
+      fi
+
+      if [ -s "$staged/forum/forum.sqlite" ]; then
+        echo "restore: putting back LosOS Forum and the blogs"
+        mkdir -p /var/lib/losos-forum
+        rm -f ${forumDb}-wal ${forumDb}-shm
+        install -m 0600 "$staged/forum/forum.sqlite" ${forumDb}
+        chown --reference=/var/lib/losos-forum ${forumDb}
       fi
 
       # A backup from before LosOS Repos holds Forgejo's folder and database
