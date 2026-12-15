@@ -45,9 +45,12 @@ impl<'a> Server<'a> {
         Ok(())
     }
 
-    /// Send what the "want" lines reach and the "have" lines do not.
+    /// Send what the "want" lines reach and the "have" lines do not. Only
+    /// a workspace's head may be wanted, as git's upload-pack does, so a
+    /// history a force push dropped is not fetchable by its id.
     pub fn upload(&self) -> Result<()> {
         self.catch_up()?;
+        let heads = Heads::of_store(self.common);
         let mut store = FsStore::new(self.common);
         let mut wants = Vec::new();
         let mut haves = Vec::new();
@@ -55,8 +58,8 @@ impl<'a> Server<'a> {
             let line = line?;
             if let Some(hex) = line.strip_prefix("want ") {
                 let id = ObjectId::from_hex(hex)?;
-                if !store.has(&id)? {
-                    return Err(Area::Http.fail(format!("no object {} here", id.short())));
+                if !heads.holds(&id) || !store.has(&id)? {
+                    return Err(Area::Http.fail(format!("no workspace head {} here", id.short())));
                 }
                 wants.push(id);
             } else if let Some(hex) = line.strip_prefix("have ") {

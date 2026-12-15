@@ -8,6 +8,7 @@ use std::path::Path;
 use speedrun_core::hash::ObjectId;
 
 use crate::error::Result;
+use crate::repo::valid_workspace_name;
 
 /// Workspace name to the snapshot it points at.
 #[derive(Default)]
@@ -28,11 +29,24 @@ impl Heads {
         Heads(heads.collect())
     }
 
-    /// Parse "<workspace> <id>" lines.
-    pub(super) fn parse(text: &str) -> Heads {
-        let pairs = text.lines().filter_map(|l| l.split_once(' '));
-        let heads = pairs.filter_map(|(w, h)| Some((w.to_string(), ObjectId::from_hex(h).ok()?)));
-        Heads(heads.collect())
+    /// Parse "<workspace> <id>" lines, refusing a name that would lead
+    /// a clone's refs or worktrees out of their folders (`../x`, `a/b`).
+    pub(super) fn parse(text: &str) -> Result<Heads> {
+        let mut heads = BTreeMap::new();
+        for (name, hex) in text.lines().filter_map(|l| l.split_once(' ')) {
+            if name != "main" {
+                valid_workspace_name(name)?;
+            }
+            if let Ok(id) = ObjectId::from_hex(hex) {
+                heads.insert(name.to_string(), id);
+            }
+        }
+        Ok(Heads(heads))
+    }
+
+    /// Whether one of these heads is `id`.
+    pub(super) fn holds(&self, id: &ObjectId) -> bool {
+        self.0.values().any(|head| head == id)
     }
 
     pub(super) fn write<W: Write>(&self, out: &mut W) -> Result<()> {
@@ -40,5 +54,19 @@ impl Heads {
             writeln!(out, "{ws} {}", id.to_hex())?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Heads;
+
+    #[test]
+    fn a_server_may_not_name_a_workspace_outside_the_clone() {
+        let id = "0".repeat(64);
+        assert!(Heads::parse(&format!("main {id}\nfeature-1 {id}\n")).is_ok());
+        for name in ["../../.ssh", "a/b", "..", "."] {
+            assert!(Heads::parse(&format!("{name} {id}\n")).is_err(), "{name}");
+        }
     }
 }
