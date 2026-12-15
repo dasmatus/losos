@@ -14,7 +14,8 @@
 #   losos-factory-wipe.service
 #                    runs early in the boot after an erase, when lososd has
 #                    left a marker on /persist, and deletes the owner's data
-#                    before any service that owns it has started.
+#                    before any service that owns it has started
+#                    (modules/factory-wipe.nix).
 #
 # WHY TRANSIENT UNITS AND NOT lososd ITSELF. lososd runs with ProtectHome=true
 # (modules/daemon.nix) so a compromised request handler cannot read either
@@ -62,10 +63,10 @@ let
   # staging directories. The wipe deletes it with the rest, since a staging
   # copy of the databases is the owner's data.
   workDir = "/var/lib/losos-backup";
-  # What an erase gave up outside the box, as counts. The one directory the
-  # wipe keeps, so the next owner (or the same one) can see it happened.
+  # What an erase gave up outside the box, as counts. The wipe keeps it
+  # (modules/factory-wipe.nix), so the next owner (or the same one) can see
+  # it happened.
   eraseDir = "/var/lib/losos-erase";
-  marker = "/persist/.losos-factory-wipe";
 
   # The local cluster's containerd (modules/cluster.nix, `localCriSocket`),
   # not rke2's: the box's own pods are the ones holding the app data.
@@ -535,87 +536,13 @@ let
     '';
   };
 
-  # The owner's data, as /persist paths: what impermanence bind-mounts back
-  # (modules/impermanence.nix). Everything the apps, the clusters and lososd
-  # made, and the secrets they minted; not /nix, not /etc/nixos (the flake
-  # the box builds from), not /etc/keys (what unlocks the disk).
-  wipeDirs = [
-    "/persist/var/lib/losos-cloud"
-    # What a box's Nextcloud left behind once LosOS Cloud took its files in.
-    "/persist/var/lib/nextcloud"
-    "/persist/var/lib/losos-repos"
-    # LosOS Git's name for the same state, until every box has moved
-    # (modules/repos.nix's migrate unit); a reset must not leave the
-    # stranded original behind.
-    "/persist/var/lib/losos-git"
-    # LosOS Sheets' workbooks (modules/sheets.nix).
-    "/persist/var/lib/losos-sheets"
-    # What LosOS Repos's import leaves of Forgejo on an upgraded box
-    # (modules/repos.nix keeps it). Without it the old owner's database and
-    # attachments outlive the reset, and the import runs again next boot.
-    "/persist/var/lib/forgejo"
-    "/persist/var/lib/postgresql"
-    "/persist/var/lib/redis-nextcloud"
-    "/persist/var/lib/losos"
-    # The text of the owner's cloud files, for the palette (modules/search.nix).
-    "/persist/var/lib/losos-search"
-    "/persist/var/lib/losos-backup"
-    "/persist/var/lib/losos-public-names"
-    # Who can sign in, and Authelia's sessions (modules/identity.nix).
-    "/persist/var/lib/losos-identity"
-    "/persist/var/lib/authelia-losos"
-    "/persist/var/lib/redis-losos-login"
-    "/persist/var/lib/rancher"
-    "/persist/var/lib/kubelet"
-    "/persist/var/lib/longhorn"
-    "/persist/var/secrets"
-    "/persist/var/log/journal"
-    # fscrypt's protector metadata: the old protector's key is in
-    # /var/secrets and goes with it, so losos-fscrypt-setup makes new ones.
-    "/persist/.fscrypt"
-  ];
-  # Emptied, not removed. impermanence bind-mounts each of these on its own
-  # (modules/impermanence.nix), and a source deleted under a live bind
-  # mount leaves the mount on a directory nothing can create files in: the
-  # credential store came back like that, the admin token could not be
-  # sealed, and lososd stopped on every start. The three data domains'
-  # modes are the isolation model too.
-  emptyDirs = [
-    "/persist/home/notshared/data"
-    "/persist/home/shared/data"
-    "/persist/home/kindashared/data"
-    # Every credential the box sealed (modules/credentials.nix).
-    "/persist/etc/credstore.encrypted"
-    "/persist/etc/rancher"
-  ];
-
-  wipeScript = pkgs.writeShellApplication {
-    name = "losos-factory-wipe";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.findutils
-    ];
-    text = ''
-      echo "erase: deleting the owner's data"
-      for d in ${lib.escapeShellArgs wipeDirs}; do
-        rm -rf --one-file-system "$d"
-      done
-      for d in ${lib.escapeShellArgs emptyDirs}; do
-        if [ -d "$d" ]; then
-          find "$d" -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system {} +
-        fi
-      done
-      # Last, so an interrupted wipe runs again on the next boot.
-      sync
-      rm -f ${marker}
-      sync
-      echo "erase: done; the box starts as on its first boot"
-    '';
-  };
 in
 {
-  # The credential store every secret here lives in.
-  imports = [ ./credentials.nix ];
+  # The credential store every secret here lives in, and the wipe.
+  imports = [
+    ./credentials.nix
+    ./factory-wipe.nix
+  ];
 
   config = lib.mkIf enabled {
     systemd.services.lososd.environment = {
@@ -624,7 +551,6 @@ in
       LOSOS_BACKUP_DIR = workDir;
       LOSOS_ERASE_GRACE_SECS = toString (config.losos.reset.graceMinutes * 60);
       LOSOS_ERASE_REPORT = "${eraseDir}/report.json";
-      LOSOS_WIPE_MARKER = marker;
     };
 
     # The bucket's keys, set by the owner on the Backups pane and sealed by
@@ -640,25 +566,5 @@ in
       "d ${workDir} 0700 root root -"
       "d ${eraseDir} 0700 root root -"
     ];
-
-    systemd.services.losos-factory-wipe = {
-      description = "Delete the owner's data after an erase";
-      wantedBy = [ "sysinit.target" ];
-      before = [
-        "sysinit.target"
-        "systemd-tmpfiles-setup.service"
-        "systemd-journal-flush.service"
-      ];
-      after = [ "local-fs.target" ];
-      unitConfig = {
-        DefaultDependencies = false;
-        ConditionPathExists = marker;
-        RequiresMountsFor = [ "/persist" ];
-      };
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = lib.getExe wipeScript;
-      };
-    };
   };
 }

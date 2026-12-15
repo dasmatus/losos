@@ -418,10 +418,16 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
    marker on `/persist` and reboots;
 5. `losos-factory-wipe.service` runs early in the next boot, before
    `sysinit.target` and before any service that owns the data, and deletes
-   the app data, the databases, both Kubernetes instances' state, the
-   people file and LosOS Login's state, the secrets, the journal and the
-   fscrypt metadata. It empties both data
-   homes. The marker goes last, so an interrupted wipe runs again.
+   everything under `/var` on `/persist`: every app's data and database,
+   both Kubernetes instances' state, the people file, the Windows shares'
+   password hashes, the onion keys, the secrets, the logs and the caches.
+   It keeps only what holds nothing of the owner's: the accounts' uids, the
+   erase report, which disk key slot holds the recovery code (so the old
+   code is removed when the new one is added) and downloaded model weights.
+   It deletes the fscrypt metadata, empties the data homes and the
+   credential store, and starts the history of `/etc/nixos` again with one
+   commit, as the installer leaves it. The marker goes last, so an
+   interrupted wipe runs again.
 
 :::danger[Only the first two steps can be cancelled]
 Cancelling is possible in steps 1 and 2 only. `/nix`, `/etc/nixos` and the
