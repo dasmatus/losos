@@ -8,6 +8,7 @@ import { SETUP_ROUTE } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Rocket } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* The grid of app tiles.
  *
@@ -96,8 +97,9 @@ function SetupPrompt({ setupRoute }: { setupRoute: string }) {
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] font-medium text-ink">{t("home.setup.title")}</p>
-        <p className="text-[12.5px] text-muted">{t("home.setup.body")}</p>
+        <Hint text={t("home.setup.body")}>
+          <p className="w-fit text-[13.5px] font-medium text-ink">{t("home.setup.title")}</p>
+        </Hint>
       </div>
 
       {/* A link, not a button: it navigates. The button primitive renders a

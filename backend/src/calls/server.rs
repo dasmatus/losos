@@ -4,8 +4,9 @@
 //! nginx can open, and names the person it signed in as `Remote-User`
 //! ([`super::person`]).
 //!
-//! * `POST /calls/api/calls` `{room, invited, video}` → `{call, created}`: the
-//!   room's call, made when it has none (a room holds one call at a time).
+//! * `POST /calls/api/calls` `{room, token, video}` → `{call, created}`: the
+//!   room's call, made when it has none (a room holds one call at a time),
+//!   for a person the homeserver says is in the room ([`super::rooms`]).
 //! * `GET /calls/api/ws`, a websocket speaking [`super::wire`].
 //! * `GET /calls/api/stream`, podcast mode's websocket ([`super::stream`]).
 //! * `POST /calls/api/invites` `{call, pid}` → `{url}`: a guest
@@ -33,6 +34,8 @@ const JOIN_WITHIN: Duration = Duration::from_secs(15);
 pub struct State {
     pub commands: mpsc::Sender<Command>,
     pub resolve: Arc<dyn Resolve>,
+    /// Who is in a room, asked of the homeserver with the person's token.
+    pub rooms: Arc<dyn super::rooms::Rooms>,
     /// The ffmpeg podcast mode streams through; none turns streaming off.
     pub ffmpeg: Option<std::path::PathBuf>,
     /// The edge that makes guest links; none, and there are no guests.
@@ -132,12 +135,25 @@ async fn create(
     let Some(id) = new_call_id() else {
         return HttpResponse::InternalServerError().finish();
     };
+    // The room's members, as the homeserver names them to this person:
+    // someone signed in to the box but not in the room gets no call.
+    let (rooms, room, person, token) = (
+        state.rooms.clone(),
+        body.room.clone(),
+        creator.clone(),
+        body.token,
+    );
+    let invited = match web::block(move || rooms.joined(&room, &person, &token)).await {
+        Ok(Ok(members)) => members,
+        Ok(Err(r)) => return refused(r),
+        Err(_) => return refused(Refusal::HomeserverDown),
+    };
     let (reply, answer) = oneshot::channel();
     let cmd = Command::Create {
         id: id.clone(),
         creator: creator.clone(),
         room: body.room,
-        invited: body.invited,
+        invited,
         video: body.video,
         reply,
     };

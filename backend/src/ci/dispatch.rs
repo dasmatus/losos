@@ -144,6 +144,11 @@ fn event_from_json(v: &Value) -> Option<Event> {
     })
 }
 
+/// A run saved before the upgrade that left pull requests to LosOS Repos.
+fn retired_pull_request(v: &Value) -> bool {
+    v.get("kind").and_then(Value::as_str) == Some("pull_request")
+}
+
 /// The words a new run is made of, borrowed while it is written.
 struct Texts<'a> {
     file: &'a str,
@@ -449,6 +454,9 @@ impl Ci {
             .run(id)?
             .ok_or_else(|| anyhow::anyhow!("there is no run {id}"))?;
         let event: Value = serde_json::from_str(&run.event_json)?;
+        if retired_pull_request(&event) {
+            anyhow::bail!("run {id} built a pull request, and LosOS Repos checks those now");
+        }
         let mut event = event_from_json(&event)
             .ok_or_else(|| anyhow::anyhow!("run {id}'s event cannot be read"))?;
         if let Event::Dispatch { actor: a, .. } = &mut event {
@@ -587,6 +595,10 @@ impl Ci {
         let wf = workflow::parse(&run.workflow_file, &run.workflow_text)
             .map_err(|e| anyhow::anyhow!(e))?;
         let event: Value = serde_json::from_str(&run.event_json)?;
+        if retired_pull_request(&event) {
+            // Saved before Mesh CI left pull requests to LosOS Repos' checks.
+            return self.cancel_run(run_id, "the upgrade: LosOS Repos checks pull requests now");
+        }
         let event = event_from_json(&event).ok_or_else(|| anyhow::anyhow!("unreadable event"))?;
         let github = self.github(&run, &wf, &event);
 
@@ -1554,6 +1566,40 @@ jobs:
         let run = ci.on_event(&push()).unwrap()[0];
         let run = ci.store.run(run).unwrap().unwrap();
         assert_eq!(run.state, "error");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
+        let (ci, _mesh, _forge, dir) = setup(true);
+        let event = json!({ "kind": "pull_request", "number": 3, "headSha": "b".repeat(40) });
+        let run = ci
+            .store
+            .create_run(
+                &NewRun {
+                    owner: "matus",
+                    repo: "site",
+                    private: false,
+                    workflow_file: ".github/workflows/ci.yml",
+                    workflow_name: "ci",
+                    workflow_text: WF,
+                    event: "pull_request",
+                    event_json: &event.to_string(),
+                    sha: &"b".repeat(40),
+                    git_ref: "refs/pull/3/head",
+                    title: "old",
+                    actor: "eva",
+                },
+                "queued",
+                "",
+            )
+            .unwrap();
+        ci.advance(run).unwrap();
+        let saved = ci.store.run(run).unwrap().unwrap();
+        assert_eq!(saved.state, "cancelled");
+        assert!(saved.message.contains("LosOS Repos checks pull requests"));
+        let again = ci.rerun(run, "matus").unwrap_err().to_string();
+        assert!(again.contains("pull request"), "{again}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

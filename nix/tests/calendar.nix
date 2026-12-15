@@ -138,6 +138,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/identity.nix
           ../../modules/chat.nix
+          ../../modules/super-duper-secure-messaging.nix
           ../../modules/mail.nix
           ../../modules/cloud.nix
         ];

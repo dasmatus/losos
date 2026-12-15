@@ -104,6 +104,7 @@ export default defineMessages({
   "credentials.app.mail": { en: "LosOS Mail", sk: "LosOS Mail", de: "LosOS Mail" },
   "credentials.app.backup": { en: "Backups", sk: "Zálohy", de: "Sicherungen" },
   "credentials.app.market": { en: "Market", sk: "Trh", de: "Markt" },
+  "credentials.app.mesh": { en: "Mesh", sk: "Mesh", de: "Mesh" },
 
   // ── Each credential ─────────────────────────────────────────────────────
   "credentials.name.adminToken.title": { en: "Spare key", sk: "Náhradný kľúč", de: "Ersatzschlüssel" },
@@ -183,6 +184,21 @@ export default defineMessages({
     en: "Payments still held keep waiting on the old key.",
     sk: "Platby, ktoré sú ešte držané, ďalej čakajú na starý kľúč.",
     de: "Noch gehaltene Zahlungen warten weiter auf den alten Schlüssel.",
+  },
+  "credentials.name.meshConfigKey.title": {
+    en: "Mesh signing key",
+    sk: "Podpisový kľúč siete",
+    de: "Signaturschlüssel des Mesh",
+  },
+  "credentials.name.meshConfigKey.detail": {
+    en: "Signs every configuration this box pushes to the mesh's mirror. The other boxes take a configuration only when a key they trust signed it.",
+    sk: "Podpisuje každú konfiguráciu, ktorú zariadenie pošle do zrkadla siete. Ostatné zariadenia prevezmú konfiguráciu, len keď ju podpísal kľúč, ktorému dôverujú.",
+    de: "Signiert jede Konfiguration, die diese Box an den Spiegel des Mesh schickt. Die anderen Boxen übernehmen eine Konfiguration nur, wenn ein Schlüssel sie signiert hat, dem sie vertrauen.",
+  },
+  "credentials.name.meshConfigKey.rotate": {
+    en: "The other boxes refuse this box's configuration until you enrol its new key.",
+    sk: "Ostatné zariadenia odmietajú konfiguráciu tohto zariadenia, kým nezaregistrujete jeho nový kľúč.",
+    de: "Die anderen Boxen lehnen die Konfiguration dieser Box ab, bis du ihren neuen Schlüssel einträgst.",
   },
   "credentials.name.backupBucket.title": {
     en: "Bucket keys",

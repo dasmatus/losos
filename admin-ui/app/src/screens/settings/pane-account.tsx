@@ -561,7 +561,7 @@ function PasswordSection({
           <FieldRow
             id={id}
             title={t("account.password.new")}
-            detail={t("account.password.detail", { count: MIN_PASSWORD_CHARS })}
+            hint={t("account.password.detail", { count: MIN_PASSWORD_CHARS })}
             last
           >
             <Input
@@ -678,7 +678,7 @@ function CodeRow({ disabled }: { disabled: boolean }) {
 
   return (
     <StackRow last data-testid="account-code">
-      <RowText title={t("account.code.title")} detail={t("account.code.detail")} />
+      <RowText title={t("account.code.title")} hint={t("account.code.detail")} />
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
@@ -797,7 +797,7 @@ function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string })
         </Row>
         {share.ready || share.held ? null : (
           <StackRow last data-testid="account-windows-allow">
-            <RowText title={t("account.windows.allow")} detail={t("account.windows.allowDetail")} />
+            <RowText title={t("account.windows.allow")} hint={t("account.windows.allowDetail")} />
             <form
               className="flex flex-wrap items-center gap-2"
               onSubmit={(event) => {
@@ -843,18 +843,20 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   last,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   last?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Row last={last}>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );
