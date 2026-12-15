@@ -685,6 +685,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   days that no open PR uses as head or base, never `channel/*`.
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
+  `branch-update.yml` merges `main` (or the branch below, in a stack)
+  into each open PR that is behind, once its checks have finished, with
+  a subject the scrub keeps; it needs the `BRANCH_UPDATE_TOKEN` secret.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
