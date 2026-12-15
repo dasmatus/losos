@@ -1221,6 +1221,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             let mut clock = crate::edge::OutageClock::default();
             // Sharing as kindashared counts only the local edge gateways.
             let mut local_clock = crate::edge::OutageClock::default();
+            let mut look = crate::host_name::look::Look::from_env();
             loop {
                 let status = backend.scan_edge();
                 let now = std::time::SystemTime::now()
@@ -1255,6 +1256,20 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     Err(e) => {
                         tracing::warn!(error = ?e, "could not pause or resume sharing with this network");
                     }
+                }
+                let seen = look.sight();
+                match backend.serialized(|l| seen.settle(l)) {
+                    Ok(Some(next)) => {
+                        tracing::warn!(
+                            running = %seen.running,
+                            next = %next.0,
+                            "another box holds this name: the box is renamed and rebuilt"
+                        );
+                        look.forget_refusal();
+                    }
+                    Ok(None) if seen.refused.is_some() && !seen.clashes() => look.forget_refusal(),
+                    Ok(None) => {}
+                    Err(e) => tracing::warn!(error = ?e, "could not draw a new name for the box"),
                 }
                 std::thread::sleep(crate::edge::SCAN_INTERVAL);
             }
@@ -4110,6 +4125,7 @@ mod tests {
             sharing_edge_seen: true,
             local_sharing_paused_at: Some(1_700_000_100),
             local_sharing_edge_seen: true,
+            host_name_chosen: true,
         };
         write_state(&p, &s).unwrap();
         assert_eq!(read_state(&p), s);

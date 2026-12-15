@@ -279,6 +279,14 @@ impl Install for IoInstall {
         atomic_write(path, text.as_bytes())
     }
 
+    fn name_box(&mut self, work: &Path, name: &str) -> anyhow::Result<()> {
+        let file = work.join(crate::autoprovision::OVERRIDES_PATH);
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("reading {}", file.display()))?;
+        let named = crate::host_name::HostName(name.to_string()).write_into(&text);
+        atomic_write(&file, named.as_bytes())
+    }
+
     fn lay_provision(&mut self, stage: &Path, work: &Path) -> anyhow::Result<()> {
         let src = stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE);
         let dst = work.join(crate::autoprovision::OVERRIDES_PATH);
@@ -945,6 +953,8 @@ pub fn options_from_env(
             .filter(|s| !s.is_empty()),
         // Set by the CLI from --edgeless.
         edgeless: false,
+        // Set by the CLI from --host-name, or drawn there.
+        host_name: String::new(),
     }
 }
 

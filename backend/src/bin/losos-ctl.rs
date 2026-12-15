@@ -208,6 +208,22 @@ struct InstallArgs {
     /// seeds keys; the running box cannot add one.
     #[arg(long = "gpg-key", value_name = "FILE")]
     gpg_keys: Vec<PathBuf>,
+    /// The box's name on the network (losos.hostName, NAME.local). Default:
+    /// a fresh <adjective>-losos. An admin can rename it in Settings.
+    #[arg(long, value_name = "NAME", value_parser = parse_host_name)]
+    host_name: Option<String>,
+}
+
+/// `--host-name`: one DNS label, as an Apply would take it.
+fn parse_host_name(name: &str) -> Result<String, String> {
+    if losos_ctl::overrides::valid_host_name(name) {
+        Ok(name.to_string())
+    } else {
+        Err(
+            "a host name is 1-63 letters, digits and dashes, not starting or ending with a dash"
+                .to_string(),
+        )
+    }
 }
 
 /// Flags for autoprovision: where the mesh's modified box configuration is
@@ -806,6 +822,10 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         gpg_keys,
     );
     opts.edgeless = args.edgeless;
+    opts.host_name = args
+        .host_name
+        .clone()
+        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::thread_rng()).0);
     if let Some(edge) = &want_tang_edge {
         if !opts.tpm {
             return install_failed(
