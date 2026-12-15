@@ -46,10 +46,11 @@ let
     "error"
   ];
 
-  # The key is read into an argument at exec time and never echoed;
-  # ProtectProc=invisible keeps argv from other users. The first user's name
-  # goes only to a new database: later the active user is a person's, and
-  # simplex-chat refuses to start when the two names differ.
+  # simplex-chat 7.1.7 takes the key only as -k (no file, stdin or env option),
+  # so it sits in /proc/<pid>/cmdline for any process that can see this one;
+  # ProtectProc only hides other processes from this unit, not this from them.
+  # The first user's name goes only to a new database: simplex-chat refuses to
+  # start when it differs from the active user's, which is a person's later.
   wrapper = pkgs.writeShellScript name ''
     first=()
     [ -e "$STATE_DIRECTORY/simplex_chat.db" ] || first=(--user-display-name LosOS)
