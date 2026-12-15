@@ -39,6 +39,7 @@ import {
   type Path,
 } from "./values-form";
 import { Alert as AlertIcon } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 /* Installing an app the search found, or changing one already installed.
  *
@@ -241,7 +242,11 @@ export function InstallDialog({
                 </Field>
 
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="mb-2 text-sm font-medium text-ink">{t("install.runAs")}</legend>
+                  <legend className="mb-2 text-sm font-medium text-ink">
+                    <Hint text={t("install.runAsCaption", { path: `/home/${runAs}/data/apps/${releaseValid ? release : "…"}` })}>
+                      <span>{t("install.runAs")}</span>
+                    </Hint>
+                  </legend>
                   <div className="grid gap-2 sm:grid-cols-3">
                     <RunAsChoice
                       value="notshared"
@@ -270,9 +275,6 @@ export function InstallDialog({
                       detail={kindasharedAvailable ? t("install.kindasharedDetail") : t("install.kindasharedLocked")}
                     />
                   </div>
-                  <p className="text-[12px] leading-snug text-muted">
-                    {t("install.runAsCaption", { path: `/home/${runAs}/data/apps/${releaseValid ? release : "…"}` })}
-                  </p>
                 </fieldset>
 
                 <Tabs value={tab} onValueChange={setTab} className="gap-3">
@@ -308,7 +310,7 @@ export function InstallDialog({
                       disabled={sending}
                       onChange={(event) => setYaml(event.target.value)}
                     />
-                    <p className="text-[12px] leading-snug text-muted">{t("install.textCaption")}</p>
+                    <HintMark text={t("install.textCaption")} />
                     {yamlEdited && (
                       <Button size="xs" variant="ghost" className="self-start" onClick={() => setYaml(chart.valuesYaml)}>
                         {t("install.textReset")}
@@ -404,6 +406,7 @@ function RunAsChoice({
   const id = React.useId();
   const checked = current === value;
   return (
+    <>
     <label
       htmlFor={id}
       className={cn(
@@ -420,12 +423,16 @@ function RunAsChoice({
         checked={checked}
         disabled={disabled}
         onChange={() => onPick(value)}
+        aria-describedby={`${id}-hint`}
         className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
       />
-      <span className="flex flex-col gap-0.5">
+      <Hint text={detail} id={`${id}-hint`} silent focusable={false}>
         <span className="font-mono text-[13px] text-ink">{title}</span>
-        <span className="text-[12px] leading-snug text-muted">{detail}</span>
-      </span>
+      </Hint>
     </label>
+    <span id={`${id}-hint`} className="sr-only">
+      {detail}
+    </span>
+    </>
   );
 }

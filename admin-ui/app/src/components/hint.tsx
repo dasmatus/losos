@@ -1,28 +1,67 @@
 import * as React from "react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { type TipHandlers, useHintTip } from "@/components/hint-tip";
+import { useT } from "@/lib/i18n-react";
+import { KeylineIcon } from "@/lib/icon";
 import { cn } from "@/lib/utils";
+import { CircleQuestion } from "@keyline-icons/react";
 
-/* A description that used to sit as grey helper text under a title. It now
- * lives in a hover/focus tooltip, and is named to the control with
- * aria-describedby (a visually hidden copy stays in the tree so a screen
- * reader still hears it when the popup is closed). The trigger is a tab
- * stop when `focusable` is set, so a keyboard can reach it.
+/* The one way to explain something in the LosOS pages. There is no grey
+ * helper text: an explanation is a tooltip on the thing it explains, opened
+ * at the pointer (the cursor turns into the coho salmon while it is open),
+ * by a tap on a touch screen, or under the trigger on keyboard focus. A
+ * visually hidden copy stays in the tree and is named to the trigger with
+ * aria-describedby, so a screen reader hears it whether or not the popup is
+ * open. `nix/check-hints.ts` refuses new grey paragraphs.
  *
  *   <Hint text={t("profile.picture.detail")}>
  *     <p>{t("profile.picture.title")}</p>
  *   </Hint>
  */
 
+type HintChild = React.ReactElement<
+  Partial<TipHandlers> & {
+    "aria-describedby"?: string;
+    "data-hint-open"?: string;
+    tabIndex?: number;
+    className?: string;
+  }
+>;
+
+/** Runs the child's own handler first, then the hint's. */
+function joinHandlers(own: Partial<TipHandlers>, tip: TipHandlers): TipHandlers {
+  const joined = { ...tip };
+  for (const name of Object.keys(tip) as Array<keyof TipHandlers>) {
+    const first = own[name] as ((event: never) => void) | undefined;
+    const second = tip[name] as (event: never) => void;
+    if (first !== undefined) {
+      (joined[name] as (event: never) => void) = (event: never) => {
+        first(event);
+        second(event);
+      };
+    }
+  }
+  return joined;
+}
+
+/** What a parent can do with a hint it does not render the trigger of. */
+export interface HintControl {
+  showUnder: (element: HTMLElement) => void;
+  close: () => void;
+}
+
 export function Hint({
   text,
   children,
-  side = "top",
   focusable = true,
   id: givenId,
   silent = false,
+  forward = false,
+  control,
 }: {
   text: React.ReactNode;
-  children: React.ReactElement<{ "aria-describedby"?: string; tabIndex?: number; className?: string }>;
+  children: HintChild;
+  /** Kept for callers written against the Base UI tooltip; the popup now
+   *  goes where the pointer is. */
   side?: "top" | "bottom" | "left" | "right";
   focusable?: boolean;
   /** Use this id for the hidden description (and aria-describedby) so a
@@ -31,21 +70,41 @@ export function Hint({
   /** Tooltip only: the description already lives elsewhere (e.g. a
    *  FieldDescription the control points at with aria-describedby). */
   silent?: boolean;
+  /** The child is a component that spreads its props onto its own element
+   *  (Label, ItemTitle), so the hint can sit on it without a wrapper. */
+  forward?: boolean;
+  /** Lets a parent open this hint under a control that has focus. */
+  control?: React.Ref<HintControl>;
 }) {
   const autoId = React.useId();
   const id = givenId ?? autoId;
+  const { open, handlers, render, showUnder, close } = useHintTip();
+  React.useImperativeHandle(control, () => ({ showUnder, close }), [showUnder, close]);
   const described = children.props["aria-describedby"];
   const joined = described === undefined || described === "" ? id : `${described} ${id}`;
-  const host = typeof children.type === "string";
-  const child = React.cloneElement(children, {
-    "aria-describedby": silent ? described : joined,
-    tabIndex: host && focusable ? (children.props.tabIndex ?? 0) : children.props.tabIndex,
-    className: cn(
-      children.props.className,
-      host && "rounded-control outline-none",
-      host && focusable && "focus-visible:ring-2 focus-visible:ring-accent/40",
-    ),
-  });
+  const host = forward || typeof children.type === "string";
+  const ring = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+  const cursor = open === "pointer" ? "" : undefined;
+  const trigger = host
+    ? React.cloneElement(children, {
+        ...joinHandlers(children.props, handlers),
+        "aria-describedby": silent ? described : joined,
+        "data-hint-open": cursor,
+        ...(focusable && children.props.tabIndex === undefined ? { tabIndex: 0 } : {}),
+        className: cn(children.props.className, focusable ? ring : "rounded-control outline-none"),
+      })
+    : (
+        <span
+          {...handlers}
+          data-slot="hint-trigger"
+          data-hint-open={cursor}
+          aria-describedby={silent ? undefined : id}
+          tabIndex={focusable ? 0 : undefined}
+          className={cn("inline-flex", ring)}
+        >
+          {children}
+        </span>
+      );
   return (
     <>
       {!silent && (
@@ -53,30 +112,27 @@ export function Hint({
           {text}
         </span>
       )}
-      <TooltipProvider delay={200}>
-        <Tooltip>
-          {host ? (
-            <TooltipTrigger render={child} />
-          ) : (
-            <TooltipTrigger
-              render={
-                <span
-                  tabIndex={focusable ? 0 : undefined}
-                  className={cn(
-                    "inline-flex rounded-control outline-none",
-                    focusable && "focus-visible:ring-2 focus-visible:ring-accent/40",
-                  )}
-                />
-              }
-            >
-              {child}
-            </TooltipTrigger>
-          )}
-          <TooltipContent side={side} className="max-w-[22rem] text-left">
-            {text}
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      {trigger}
+      {render(text)}
     </>
+  );
+}
+
+/** A hint with nothing else to hang on: a small mark in the accent colour
+ *  whose tooltip is the explanation. Prefer a Hint on the title it
+ *  explains; use this where there is no title, such as beside a sentence. */
+export function HintMark({ text, id, className }: { text: React.ReactNode; id?: string; className?: string }) {
+  const t = useT();
+  return (
+    <Hint text={text} id={id}>
+      <span
+        role="img"
+        aria-label={t("ui.hint.more")}
+        data-slot="hint-mark"
+        className={cn("inline-flex size-4 shrink-0 items-center justify-center align-middle text-accent", className)}
+      >
+        <KeylineIcon icon={CircleQuestion} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      </span>
+    </Hint>
   );
 }

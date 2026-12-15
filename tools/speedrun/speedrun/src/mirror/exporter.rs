@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 
+use crate::prelude::*;
 use speedrun_core::hash::ObjectId;
-use speedrun_core::object::{Object, MODE_GITLINK};
-use speedrun_core::store::{blob_bytes, get_or_err};
+use speedrun_core::object::{Mode, Object};
 
 use crate::error::{Area, Result};
 use crate::repo::FsStore;
@@ -41,7 +41,7 @@ impl Exporter {
     fn children(object: &Object) -> Vec<ObjectId> {
         match object {
             Object::Tree(entries) => {
-                let links = entries.iter().filter(|e| e.mode != MODE_GITLINK);
+                let links = entries.iter().filter(|e| e.mode != Mode::Gitlink);
                 links.map(|e| e.id).collect()
             }
             Object::Commit(c) => c.parents.iter().copied().chain([c.tree]).collect(),
@@ -69,7 +69,7 @@ impl Exporter {
             }
             let Some(object) = loaded else {
                 if self.present(&id)?.is_none() {
-                    let object = get_or_err(&mut self.store, &id)?;
+                    let object = self.store.object(&id)?;
                     let children = Self::children(&object);
                     stack.push((id, Some(object)));
                     stack.extend(children.into_iter().map(|c| (c, None)));
@@ -87,11 +87,11 @@ impl Exporter {
 
     fn git_bytes(&mut self, id: &ObjectId, object: &Object) -> Result<(Kind, Vec<u8>)> {
         Ok(match object {
-            Object::Blob(_) => (Kind::Blob, blob_bytes(&mut self.store, id)?),
+            Object::Blob(_) => (Kind::Blob, self.store.blob_bytes(id)?),
             Object::Tree(entries) => {
                 let mut tree = GitTree(Vec::with_capacity(entries.len()));
                 for e in entries {
-                    let sha = if e.mode == MODE_GITLINK {
+                    let sha = if e.mode == Mode::Gitlink {
                         let bad = || Area::Mirror.fail(format!("bad gitlink in {}", id.short()));
                         GitSha(e.id.as_gitlink().ok_or_else(bad)?)
                     } else {
@@ -99,7 +99,7 @@ impl Exporter {
                     };
                     let name = e.name.as_bytes().to_vec();
                     tree.0.push(GitEntry {
-                        mode: e.mode,
+                        mode: e.mode.bits(),
                         name,
                         sha,
                     });

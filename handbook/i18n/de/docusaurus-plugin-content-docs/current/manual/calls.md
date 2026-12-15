@@ -36,6 +36,11 @@ ein, sind die Anrufe nach dem nächsten Anwenden zurück.
 **Sprachanruf** und **Videoanruf**. Dein Browser fragt einmal nach dem
 Mikrofon, und nach der Kamera, wenn du mit Video startest.
 
+Nur wer im Raum ist, kann seinen Anruf starten oder ihm beitreten. Bevor
+die Box einen Anruf öffnet, fragt sie ihren Homeserver, wer dem Raum
+beigetreten ist, und einen Schlüssel des Anrufs von jemand anderem
+ignoriert sie.
+
 Ein Anruf braucht keine Kamera. Öffnet der Browser keine, weil keine da ist
 oder du sie nicht erlaubt hast, bist du mit ausgeschalteter Kamera dabei,
 und eine Meldung sagt das; die anderen hören dich wie gewohnt. Ohne

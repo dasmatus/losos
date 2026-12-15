@@ -36,6 +36,7 @@ import { cloudSource, notes, readText, writeText } from "./api";
 import { onText, wikilinkCompletion } from "./editing";
 import { EditorQuickActions, ReaderQuickActions } from "../quick-text";
 import { ArrowLeft, PanelLeft, Plus, Search, Tag, Workflow } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 /* /cloud/notes: a folder of Markdown as Obsidian opens it, a vault.
  *
@@ -913,7 +914,7 @@ function NoteEditor({
           <StatusDot state={dot} />
           <span role="status">{t(connection === "live" ? "collab.status.live" : connection === "offline" ? "collab.status.offline" : "collab.status.connecting")}</span>
         </Badge>
-        <span className="text-[12.5px] text-muted">{t("notes.edit.hint")}</span>
+        <HintMark text={t("notes.edit.hint")} />
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <CollabEditor

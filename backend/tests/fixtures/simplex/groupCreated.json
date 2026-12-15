@@ -1,0 +1,149 @@
+{
+ "corrId": "15225-g2",
+ "resp": {
+  "type": "groupCreated",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "alice",
+   "profile": {
+    "profileId": 1,
+    "displayName": "alice",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 5,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "groupInfo": {
+   "groupId": 2,
+   "useRelays": false,
+   "localDisplayName": "tax talk_1",
+   "groupProfile": {
+    "displayName": "tax talk",
+    "fullName": ""
+   },
+   "localAlias": "",
+   "fullGroupPreferences": {
+    "timedMessages": {
+     "enable": "off",
+     "ttl": 86400
+    },
+    "directMessages": {
+     "enable": "off"
+    },
+    "fullDelete": {
+     "enable": "off"
+    },
+    "reactions": {
+     "enable": "on"
+    },
+    "voice": {
+     "enable": "on"
+    },
+    "files": {
+     "enable": "on"
+    },
+    "simplexLinks": {
+     "enable": "on"
+    },
+    "reports": {
+     "enable": "on"
+    },
+    "history": {
+     "enable": "off"
+    },
+    "support": {
+     "enable": "on"
+    },
+    "sessions": {
+     "enable": "off"
+    },
+    "comments": {
+     "enable": "off"
+    },
+    "signMessages": {
+     "enable": "off"
+    },
+    "commands": []
+   },
+   "membership": {
+    "groupMemberId": 3,
+    "groupId": 2,
+    "indexInGroup": 0,
+    "memberId": "NEFXRjlrRnhCd0NpZmF0SA==",
+    "memberRole": "owner",
+    "memberCategory": "user",
+    "memberStatus": "creator",
+    "memberSettings": {
+     "showMessages": true
+    },
+    "blockedByAdmin": false,
+    "invitedBy": {
+     "type": "user"
+    },
+    "localDisplayName": "alice",
+    "memberProfile": {
+     "profileId": 1,
+     "displayName": "alice",
+     "fullName": "",
+     "localAlias": ""
+    },
+    "memberContactId": 1,
+    "memberContactProfileId": 1,
+    "memberChatVRange": {
+     "minVersion": 9,
+     "maxVersion": 22
+    },
+    "createdAt": "2026-12-11T10:23:03.043213311Z",
+    "updatedAt": "2026-12-11T10:23:03.043213311Z",
+    "memberPubKey": "MCowBQYDK2VwAyEA4IFcsjp6hz4CNyq1ex53wAfWjjIb8fJis7u-qgYyd-M="
+   },
+   "chatSettings": {
+    "enableNtfs": "all",
+    "favorite": false
+   },
+   "createdAt": "2026-12-11T10:23:03.043213311Z",
+   "updatedAt": "2026-12-11T10:23:03.043213311Z",
+   "chatTs": "2026-12-11T10:23:03.043213311Z",
+   "userMemberProfileSentAt": "2026-12-11T10:23:03.043213311Z",
+   "chatTags": [],
+   "groupSummary": {
+    "currentMembers": 1
+   },
+   "membersRequireAttention": 0
+  }
+ }
+}
