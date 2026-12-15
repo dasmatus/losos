@@ -209,7 +209,11 @@ let
       ~^/git/ /git/;
       default $request_uri;
     }
+    # A person a rule holds to their own account is named to no app,
+    # whatever path the question was about: the apps' locations are the
+    # only places this is read, so the hold cannot be walked round.
     map "$losos_groups|$losos_user" $losos_app_user {
+      "~(^|,)\s*losos-locked\s*(,|\|)" "";
       "~(^|,)\s*${signIn.ownerGroup}\s*(,|\|)" ${signIn.ownerAccount};
       "~\|(?<losos_named>[a-z][a-z0-9._-]*)$" $losos_named;
       default "";
@@ -421,15 +425,18 @@ in
         # Everyone with an account may pass; lososd decides what each person
         # may do (backend/sections.json). Two marks lososd keeps in the people
         # file come first (backend/src/login.rs): a person a rule holds to
-        # their own account gets no LosOS Cloud or LosOS Repos, and a person
-        # with an authenticator app or a passkey is asked for it.
+        # their own account gets no LosOS Cloud, LosOS Repos, wiki or
+        # knowledge base, and a person with an authenticator app or a passkey
+        # is asked for it. The apps are the same list as losos-login's
+        # (backend/src/signon/rules.rs, `AppPath`). Authelia cleans the path
+        # before it matches, and `/+` holds any repeated slash besides.
         access_control = {
           default_policy = "deny";
           rules = [
             {
               domain_regex = ".*";
               subject = [ "group:losos-locked" ];
-              resources = [ "^/(nextcloud|git|cloud)([/?].*)?$" ];
+              resources = [ "^/+(nextcloud|git|cloud|repos|wiki|kb)([/?].*)?$" ];
               policy = "deny";
             }
             {
