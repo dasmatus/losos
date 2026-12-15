@@ -484,8 +484,11 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
    alte Code entfernt wird, wenn der neue dazukommt) und heruntergeladene
    Modellgewichte. Er löscht die fscrypt-Metadaten, leert die Daten-Homes
    und den Credential-Speicher und beginnt die Historie von `/etc/nixos`
-   mit einem Commit neu, wie der Installer sie hinterlässt. Die Markierung
-   wird zuletzt entfernt, sodass ein unterbrochenes Löschen erneut läuft.
+   mit einem Commit neu, wie der Installer sie hinterlässt. Danach füllt
+   er einmal den freien Platz der Festplatte, damit sich gelöschte Dateien
+   nicht aus freien Blöcken zurückholen lassen. Auf einer großen Festplatte
+   kann das einige Minuten dauern. Die Markierung wird zuletzt entfernt,
+   sodass ein unterbrochenes Löschen erneut läuft.
 
 :::danger[Abbrechen nur in den ersten zwei Schritten]
 Abbrechen ist nur in den Schritten 1 und 2 möglich. `/nix`, `/etc/nixos`

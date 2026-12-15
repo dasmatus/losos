@@ -132,7 +132,19 @@ mod tests {
 
     #[test]
     fn every_route_lososd_serves_is_in_the_table_and_nothing_else_is() {
-        let source = include_str!("http.rs");
+        // http.rs and every route module split out of it under src/http/.
+        let mut source = include_str!("http.rs").to_string();
+        let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http")];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    source.push_str(&std::fs::read_to_string(&path).unwrap());
+                }
+            }
+        }
         let mut served = std::collections::BTreeSet::new();
         // `.route("/api/x", web::get()...` across line breaks.
         let flat: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
