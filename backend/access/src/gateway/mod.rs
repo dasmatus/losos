@@ -16,5 +16,6 @@ pub mod ekcert;
 pub mod eventlog;
 pub mod passport;
 pub mod pe;
+pub mod pin;
 pub mod tpm;
 pub mod uki;
