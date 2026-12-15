@@ -24,7 +24,11 @@ losos.edgeGateway.tenants.alice.exit = true;
 ## Ako sa počítač pripojí
 
 Nájomca zaregistruje kľúč WireGuard cez `POST /exit`, pošle svoje id,
-token a kľúč. Edge odpovie:
+token a kľúč, a voliteľne `preshared_key`: 32 náhodných bajtov v
+štandardnom base64, ktoré edge dá na peer ako predzdieľaný kľúč
+WireGuard. Kľúč sa primiešava do každého handshake, takže záznam tunela
+zostane zatvorený aj pre toho, kto neskôr prelomí X25519; putuje cez TLS
+edge, ktorého výmena kľúčov je hybrid X25519MLKEM768. Edge odpovie:
 
 | Pole | Čo to je |
 | --- | --- |
@@ -33,6 +37,7 @@ token a kľúč. Edge odpovie:
 | `allowed_ips` | `0.0.0.0/0` a `::/0`: všetko ide do tunela |
 | `onion`, `onion_port` | vlastná onion adresa edge pre dvere SOCKS nižšie, ak ju má |
 | `socks_username`, `socks_password` | prihlasovacie údaje pre tie dvere; heslo je pri každej registrácii nové |
+| `preshared` | `true`, keď edge dal predzdieľaný kľúč na peer; staršia edge ho vynechá a počítač potom nesmie nastaviť žiadny, inak sa handshake nedokončí |
 
 `POST /exit/leave` počítač zase odhlási. Nájomca bez `exit` dostane 403,
 kľúč už zaregistrovaný pre iné id 400 a plná podsieť 503.
@@ -40,7 +45,9 @@ kľúč už zaregistrovaný pre iné id 400 a plná podsieť 503.
 Registrátor drží zaregistrované počítače v `/var/lib/losos-exit/peers.json`.
 `losos-exit-sync` ich pri každej zmene súboru dá na rozhranie a odoberie
 tie, ktoré odišli. Súkromný kľúč WireGuard edge zostáva v
-`/var/lib/losos-exit-key`, ktorý číta len root.
+`/var/lib/losos-exit-key`, ktorý číta len root, a predzdieľané kľúče v
+`/var/lib/losos-exit/preshared/`, tiež len pre roota. Nová registrácia bez
+predzdieľaného kľúča alebo odhlásenie starý kľúč zahodí.
 
 ## Čo pustí von
 

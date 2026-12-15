@@ -5,7 +5,7 @@ use std::os::unix::ffi::OsStrExt;
 
 use speedrun_core::hash::ObjectId;
 
-use super::{hex_buf, FsStore};
+use super::{FsStore, HexBuf};
 use crate::error::{Fail, Result};
 
 impl FsStore {
@@ -21,11 +21,11 @@ impl FsStore {
         if self.path_for(id).exists() {
             return Ok(bytes.len() as u64);
         }
-        let hex = hex_buf(id);
+        let hex = id.hex_buf();
         let parent = self.fanout_dir(id, &hex);
         let path = parent.join(OsStr::from_bytes(&hex[2..]));
         let tmp = self.write_tmp(&parent, &[bytes])?;
-        self.publish(&path, *id, tmp)?;
+        self.publish(&path, *id, &tmp)?;
         Ok(bytes.len() as u64)
     }
 }
