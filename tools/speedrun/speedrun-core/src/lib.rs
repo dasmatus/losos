@@ -28,6 +28,7 @@ pub mod object;
 pub mod smallvec;
 pub mod store;
 pub mod sync;
+pub mod tag;
 pub mod tree;
 
 pub use error::{Error, Result};
