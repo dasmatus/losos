@@ -280,7 +280,6 @@ interface EdgeFormState {
   coin_fee_limit_bps: string;
   offline_refund_after_secs: string;
   currency: string;
-  return_url: string;
   direct_pay: "" | "true" | "false";
 }
 
@@ -310,7 +309,6 @@ function formFrom(measured: EdgeSettings): EdgeFormState {
     coin_fee_limit_bps: strNum(m.coin_fee_limit_bps),
     offline_refund_after_secs: strNum(m.offline_refund_after_secs),
     currency: m.currency ?? "",
-    return_url: m.return_url ?? "",
     direct_pay: m.direct_pay === true ? "true" : m.direct_pay === false ? "false" : "",
   };
 }
@@ -329,7 +327,6 @@ function payloadFrom(form: EdgeFormState): EdgeSettings {
   const offlineRefund = numOrUndefined(form.offline_refund_after_secs);
   if (offlineRefund !== undefined) market.offline_refund_after_secs = offlineRefund;
   if (form.currency.trim() !== "") market.currency = form.currency.trim();
-  if (form.return_url.trim() !== "") market.return_url = form.return_url.trim();
   if (form.direct_pay === "true") market.direct_pay = true;
   if (form.direct_pay === "false") market.direct_pay = false;
   if (Object.keys(market).length > 0) edge.market = market;
@@ -401,7 +398,7 @@ function EdgeSettingsGroup({
     </div>
   );
 
-  const textField = (key: "currency" | "return_url", label: string, imageDefault: string | null, placeholder?: string) => (
+  const textField = (key: "currency", label: string, imageDefault: string | null, placeholder?: string) => (
     <div>
       <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
         {label}
@@ -458,8 +455,7 @@ function EdgeSettingsGroup({
                     min: 3_600,
                     max: 30 * 86_400,
                   })}
-                  {textField("currency", t("manage.edge.currency"), marketDefaults.currency, "eur")}
-                  {textField("return_url", t("manage.edge.returnUrl"), marketDefaults.return_url, "https://shop.example/m")}
+                  {textField("currency", t("manage.edge.currency"), marketDefaults.currency, "usd")}
                   <div>
                     <label htmlFor={`${base}-direct_pay`} className="mb-1.5 block text-[13px] font-medium">
                       {t("manage.edge.directPay")}

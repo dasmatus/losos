@@ -381,7 +381,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
         coin_fee_limit_bps: 1000,
         offline_refund_after_secs: 86400,
         currency: 'eur',
-        return_url: 'https://example.test/market',
         direct_pay: false,
       },
     },
@@ -400,7 +399,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   const currency = section.getByLabel('Currency (three lower-case letters)');
   const coinFeeLimit = section.getByLabel('Coin fee limit (basis points)');
   const offlineRefund = section.getByLabel('Refund an offline buyer after (seconds)');
-  const returnUrl = section.getByLabel('Return address after checkout (https://…)');
   const directPay = section.getByLabel('Pay sellers directly');
 
   assert.equal(await heartbeat.inputValue(), '300');
@@ -409,7 +407,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   assert.equal(await currency.inputValue(), 'eur');
   assert.equal(await coinFeeLimit.inputValue(), '');
   assert.equal(await offlineRefund.inputValue(), '');
-  assert.equal(await returnUrl.inputValue(), '');
   assert.equal(await directPay.inputValue(), '');
 
   await heartbeat.fill('600');
@@ -418,7 +415,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   await currency.fill('usd');
   await coinFeeLimit.fill('2500');
   await offlineRefund.fill('7200');
-  await returnUrl.fill('https://shop.example/m');
   await directPay.selectOption('true');
   await section.getByRole('button', { name: 'Draft the settings' }).click();
   const draft = page.getByTestId('edge-settings-draft');
@@ -435,7 +431,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
         coin_fee_limit_bps: 2500,
         offline_refund_after_secs: 7200,
         currency: 'usd',
-        return_url: 'https://shop.example/m',
         direct_pay: true,
       },
     },

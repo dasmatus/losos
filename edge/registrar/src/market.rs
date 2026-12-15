@@ -1,45 +1,38 @@
-//! The optional storage / compute market, settled through Stripe Connect.
+//! The optional storage / compute market, settled in USDC and coins.
 //!
 //! Boxes that share disk or CPU with the mesh (see
 //! `handbook/docs/in-depth/mesh.md`) can *sell* it, and any other box can *buy*
-//! it. The edge is the marketplace: it keeps the listings and the orders, and
-//! it is the Stripe **platform** account. Money never touches a losos box. A
-//! buyer pays through a Stripe Checkout Session created as a *destination
-//! charge*: the full amount is charged on the platform,
-//! `transfer_data[destination]` forwards it to the seller's connected Express
-//! account, and `application_fee_amount` — the platform's cut, 4% (400 basis
-//! points) by default — stays behind to cover the edge's running costs.
+//! it. The edge is the marketplace: it keeps the listings and the orders.
+//! Money never touches a losos box or the edge's own keys. A buyer pays in
+//! USDC into an escrow contract (`LososEscrow` on EVM networks, the
+//! `losos-escrow` program on Solana) that holds it until the slot is over
+//! (`crate::slots`), or, on an edge with direct pay, straight to the seller's
+//! wallet in USDC on Solana, Bitcoin, Monero or Zcash. The platform's cut,
+//! 4% (400 basis points) by default, goes to the treasury.
 //!
 //! Everything here is **opt-in at three levels**, and each is closed by
 //! default:
 //!   * the edge only serves the routes when it is started with
-//!     `--market-gate-socket` (`losos.edgeGateway.market.enable`); otherwise every
+//!     `--market-usdc` (`losos.edgeGateway.market.enable`); otherwise every
 //!     market route answers 503, exactly like `/cluster/join` on a proxy-only
 //!     edge;
 //!   * a tenant may only buy or sell when the operator set
 //!     `losos.edgeGateway.tenants.<id>.market`, the same second-whitelist shape as
 //!     `cluster`;
-//!   * a seller can list only after Stripe reports its connected account able
-//!     to receive transfers — a listing that cannot be paid out is never shown.
+//!   * a seller's listings are shown only once it can be paid: a payout
+//!     address its wallet signed, or a watch-only key for a coin this edge
+//!     takes.
 //!
 //! The module splits like the rest of the crate: the pricing, the capacity
-//! accounting, the webhook signature check and the order state machine are
-//! pure functions over [`MarketState`] and are unit-tested below; [`Market`]
-//! adds the persisted store. Every Connect call (accounts, onboarding,
-//! destination charges, webhook checks) goes through [`crate::connect::Connect`],
-//! which on an edge is [`crate::stripe_gate::GateClient`], the client of the
-//! separate process that holds the key. `tests/connect.rs` runs the market on
-//! the in-memory platform, and the integration tests drive the real routes
-//! against a Stripe stub.
+//! accounting and the order state machine are pure functions over
+//! [`MarketState`] and are unit-tested below; [`Market`] adds the persisted
+//! store, and the integration tests drive the real routes against local
+//! chains.
 //!
-//! What a *paid* order means: the order record is the entitlement. Nothing
-//! here provisions a Longhorn volume or schedules a pod yet — fulfilment reads
-//! `paid` orders and is deliberately a separate step, so that the money path
-//! can be run and audited before anything is handed out against it.
-//!
-//! Refunds and disputes are handled in the Stripe dashboard. A destination
-//! charge refunded there should use `reverse_transfer` and
-//! `refund_application_fee`; this module does not model either.
+//! What a *paid* order means: the order record is the entitlement.
+//! Fulfilment reads `paid` orders and is deliberately a separate step, so
+//! that the money path can be run and audited before anything is handed out
+//! against it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -47,21 +40,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ring::hmac;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::sync::Mutex;
 
 use crate::action::Action;
-use crate::connect::{ChargeSpec, Connect, DestinationCharge, Split};
 use crate::fsutil::atomic_write;
-use crate::hardware::{total, Catalogue, Line};
-use crate::stripe_gate::{GateClient, HardwareRequest};
-use crate::stripe_mode::StripeMode;
-use crate::sync::{Delivery, Event, SyncLog};
+use crate::hardware::Catalogue;
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
+mod mode;
 mod taps;
+pub use mode::Mode;
 pub use taps::{
     ChainFuture, EscrowChain, LendingView, MeterView, QuotedTap, TapChain, TapQuote, WalletReport,
     WARN_RUNWAY_SECS,
@@ -96,24 +85,22 @@ const NO_ESCROW_KEYS: &str =
     "the buyer's or the seller's box has not registered its escrow key with this edge yet; try again in a few minutes";
 const COINS_PAUSED: &str = "the seller owes platform fees on earlier coin sales, so this order cannot be paid in coins until they are settled; pay in USDC where the seller takes it";
 
-/// Smallest charge, in minor units. Stripe refuses anything below roughly 50
-/// cents, so rejecting it here gives the caller a precise 400 rather than an
-/// opaque 502.
+/// Smallest order total, in minor units: 50 cents. Below it the network fee
+/// of a USDC payment outweighs the order.
 const MIN_CHARGE_MINOR: u64 = 50;
 /// Upper bounds. Generous, but they make every `price * quantity` product fit
 /// `u64` with room to spare and keep one typo from minting a six-figure
-/// Checkout Session.
+/// invoice.
 const MAX_UNIT_PRICE_MINOR: u64 = 1_000_000;
 const MAX_QUANTITY: u64 = 1_000_000;
 const MAX_CAPACITY: u64 = 1_000_000_000;
 /// Active listings one seller may hold at once.
 const MAX_LISTINGS_PER_SELLER: usize = 20;
 /// Unpaid checkouts one buyer may hold at once. Every order reserves its
-/// units the moment it is written and keeps them until Stripe says the
-/// session expired (31 minutes) or, if that webhook is lost, for three days
-/// more. With no cap a buyer could order every listing's whole stock, never
-/// pay, and reorder each half hour, so nothing on the market could ever be
-/// bought; each order is also a row `market.json` keeps for a month.
+/// units the moment it is written and keeps them until its invoice lapses.
+/// With no cap a buyer could order every listing's whole stock, never pay,
+/// and reorder each time the hold ran out, so nothing on the market could
+/// ever be bought; each order is also a row `market.json` keeps for a month.
 const MAX_PENDING_PER_BUYER: usize = 3;
 /// Two-decimal currencies only. The admin UI converts prices with a fixed
 /// factor of 100 (`toMinorUnits` and `formatMoney` in
@@ -122,21 +109,6 @@ const MAX_PENDING_PER_BUYER: usize = 3;
 /// charged and shown 100x or 10x off until both learn its exponent.
 pub const SUPPORTED_CURRENCIES: &[&str] = &["aud", "cad", "chf", "eur", "gbp", "nzd", "usd"];
 
-/// Lifetime requested for a Checkout Session. Stripe requires at least 30 minutes
-/// from receipt, so include one minute for persistence and network transit.
-const CHECKOUT_TTL_SECS: u64 = 31 * 60;
-/// How long past the session's expiry a pending order keeps its capacity when
-/// no terminal event (`checkout.session.completed` or `.expired`) has arrived.
-///
-/// The reservation is released by the event, not by the clock: Stripe sends
-/// `checkout.session.expired` as the session lapses, so an abandoned checkout
-/// frees its units at about the 31 minute mark. The clock is only the backstop
-/// for an event that never comes, and it is Stripe's own retry horizon (three
-/// days in live mode) on purpose. A shorter one released the units while a
-/// `completed` event for them could still be on its way, held up by an edge or
-/// gate outage, and the late event then marked the order paid over units
-/// another buyer had already reserved.
-const PENDING_HOLD_SECS: u64 = 3 * 24 * 3600;
 /// How long a paid order's entitlement lasts. Storage is priced per GiB-month
 /// and compute per vCPU-hour, but both are sold as a one-month rental: the
 /// units are the size of the grant, the 30 days its lifetime.
@@ -153,8 +125,6 @@ const EXPIRED_RETENTION_SECS: u64 = 30 * 24 * 3600;
 /// view would outgrow lososd's 1 MiB relay limit and the pane would stop
 /// loading. Live orders sort first, so a cut only ever drops old history.
 const ACCOUNT_HISTORY: usize = 100;
-/// Stripe's recommended replay window for webhook timestamps.
-const WEBHOOK_TOLERANCE_SECS: u64 = 5 * 60;
 
 const STORE_FILE_MODE: u32 = 0o600;
 
@@ -240,21 +210,15 @@ impl Sharing {
     }
 }
 
-/// A seller's Stripe connected account.
+/// Where a seller is paid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seller {
-    /// `acct_...`.
-    pub account_id: String,
-    /// Stripe reports details submitted, payouts enabled and the `transfers`
-    /// capability active. Only a ready seller's listings are shown or bought.
-    pub ready: bool,
-    /// The box's UUID, as it was written onto the Stripe account's metadata.
-    /// `None` for an account created before the box sent one.
+    /// The box's public UUID (`backend/src/boxid.rs`), sent with its payout
+    /// address or coin key. [`crate::domains`] names the box after it.
     #[serde(default)]
     pub box_uuid: Option<String>,
     /// Where USDC is paid on an EVM chain, `0x` + 40 hex. Set when the
     /// wallet that controls it signs [`crate::stablecoin::payout_message`].
-    /// `None` on a Stripe-only seller.
     #[serde(default)]
     pub payout: Option<String>,
     /// Where USDC is paid on Solana, a base58 owner. Set the same way, with
@@ -282,23 +246,12 @@ pub struct Listing {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OrderStatus {
-    /// A Checkout Session exists; capacity remains reserved until Stripe sends
-    /// a terminal event.
+    /// An invoice is out; capacity stays reserved until it is paid or lapses.
     Pending,
-    /// Stripe confirmed payment. This is the entitlement.
+    /// The payment was seen on its chain. This is the entitlement.
     Paid,
-    /// The session lapsed or could not be created; capacity is released.
+    /// The invoice lapsed unpaid; capacity is released.
     Expired,
-}
-
-/// How an order is paid. Absent on a ledger written before USDC, which is
-/// read as Stripe.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum Rail {
-    #[default]
-    Stripe,
-    Usdc,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -316,7 +269,6 @@ pub struct Order {
     pub fee: u64,
     pub currency: String,
     pub status: OrderStatus,
-    pub session_id: Option<String>,
     pub created_at: u64,
     pub paid_at: Option<u64>,
     /// When the entitlement lapses: `paid_at` plus [`ENTITLEMENT_SECS`].
@@ -340,16 +292,13 @@ pub struct Order {
     /// `None` on every other kind.
     #[serde(default)]
     pub vm: Option<VmOrder>,
-    /// Stripe unless the edge settles this order in USDC.
-    #[serde(default)]
-    pub rail: Rail,
     /// The transaction that paid a USDC order. Unique across the ledger.
     #[serde(default)]
     pub tx_hash: Option<String>,
     /// The seller's payout address when the order was made, which is the
     /// address the buyer's invoice names. A later change of payout address
     /// must not turn a payment made to the invoice into a refused one.
-    /// `None` on Stripe orders and on USDC orders made before it was kept.
+    /// `None` on orders made before it was kept.
     #[serde(default)]
     pub pay_to: Option<String>,
     /// The seller's Solana payout owner when the order was made, for the
@@ -363,7 +312,7 @@ pub struct Order {
     /// Set once the buyer chose to pay in a coin other than USDC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coin: Option<CoinPayment>,
-    /// Where an EVM payment held in `LososEscrow` is going. `None` on Stripe
+    /// Where an EVM payment held in `LososEscrow` is going. `None` on coin
     /// and Solana orders, and on orders paid before the escrow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub escrow: Option<Escrow>,
@@ -377,11 +326,6 @@ pub struct Order {
     /// Whether `fee_offset` has been taken off what the seller owes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub offset_collected: bool,
-    /// Where a card payment held on the platform is going. `None` on every
-    /// other rail, and on card orders paid before the platform held them
-    /// (a destination charge, already with the seller).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub card: Option<Card>,
     /// The seller's [`crate::slots::Presence::offline`] when the order was
     /// paid, so the offline time that counts against it is only its own.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -390,26 +334,6 @@ pub struct Order {
     /// (`crate::escrow_boxes`). An escrowed payment must name the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boxes: Option<crate::escrow_boxes::OrderBoxes>,
-}
-
-/// A card payment the platform holds until the slot it bought is over
-/// (`crate::slots`). Stripe charged the platform; the seller's share is
-/// transferred to their connected account only at the end, and the gate
-/// refunds from the platform's balance before that. One step at a time, the
-/// same steps as an [`Escrow`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Card {
-    /// `pi_...`, from the paid Checkout Session.
-    pub payment_intent: String,
-    pub step: EscrowStep,
-    /// When the last settle of this step failed, so the next waits.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tried_at: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<RefundReason>,
-    /// On [`EscrowStep::Split`], what goes back to the buyer, minor units.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refund: Option<u64>,
 }
 
 /// What the edge does with one deposit in `LososEscrow` or `losos-escrow`,
@@ -641,7 +565,7 @@ pub struct StrayPayment {
     pub escrow: Escrow,
 }
 
-/// Everything the market persists for one Stripe mode: `market.json` for
+/// Everything the market persists for one mode: `market.json` for
 /// live, `market-test.json` for test (see [`ledger_path`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MarketState {
@@ -649,7 +573,7 @@ pub struct MarketState {
     /// the edge kept the two apart; such a file is taken as the ledger of
     /// the mode it is opened for, and stamped on its next write.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<StripeMode>,
+    pub mode: Option<Mode>,
     #[serde(default)]
     pub sellers: BTreeMap<String, Seller>,
     #[serde(default)]
@@ -659,10 +583,6 @@ pub struct MarketState {
     /// Buyers' own machine images, kept on the edge (`crate::vms`).
     #[serde(default)]
     pub uploads: BTreeMap<String, Upload>,
-    /// Which webhook events were applied, and how new each account's state
-    /// is (`crate::sync`).
-    #[serde(default, skip_serializing_if = "SyncLog::is_empty")]
-    pub sync: SyncLog,
     /// Escrowed payments the edge is sending back, by paying transaction.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub strays: BTreeMap<String, StrayPayment>,
@@ -876,8 +796,7 @@ pub struct CoinPayment {
 
 /// Market failures, mapped onto HTTP statuses by
 /// [`crate::error::ApiError`]. Client-fault variants carry text that is safe
-/// to return; `Stripe` and `Store` carry server detail that only reaches the
-/// log.
+/// to return; `Store` carries server detail that only reaches the log.
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum MarketError {
     #[error("market not configured on this edge")]
@@ -890,10 +809,6 @@ pub enum MarketError {
     NotFound,
     #[error("{0}")]
     Conflict(&'static str),
-    #[error("stripe: {0}")]
-    Stripe(String),
-    #[error("invalid webhook signature")]
-    BadSignature,
     #[error("market store: {0}")]
     Store(String),
     /// The buyer's balance or allowance cannot cover the request (402).
@@ -992,9 +907,8 @@ pub(crate) fn usdc_deadline(order: &Order) -> u64 {
     crate::stablecoin::refund_deadline(order.created_at.saturating_add(USDC_HOLD_SECS))
 }
 
-/// How long a pending order keeps its units. Stripe's window is the session
-/// lifetime plus the three-day retry horizon of a webhook that may still be
-/// in flight; USDC's is [`USDC_HOLD_SECS`].
+/// How long a pending order keeps its units: a coin order's quote plus its
+/// confirmations, a USDC order [`USDC_HOLD_SECS`].
 fn pending_window(order: &Order) -> u64 {
     if let Some(coin) = &order.coin {
         return coin
@@ -1003,10 +917,7 @@ fn pending_window(order: &Order) -> u64 {
             .saturating_sub(order.created_at)
             .saturating_add(COIN_CONFIRM_SECS);
     }
-    match order.rail {
-        Rail::Usdc => USDC_HOLD_SECS,
-        Rail::Stripe => CHECKOUT_TTL_SECS + PENDING_HOLD_SECS,
-    }
+    USDC_HOLD_SECS
 }
 
 /// Whether a pending order still holds its units at `now`.
@@ -1021,7 +932,6 @@ fn pending_live(order: &Order, now: u64) -> bool {
 fn offset_in_flight(order: &Order, now: u64) -> bool {
     order.fee_offset > 0
         && !order.offset_collected
-        && order.rail == Rail::Usdc
         && (pending_live(order, now)
             || (order.status == OrderStatus::Paid
                 && order.escrow.as_ref().is_some_and(|e| {
@@ -1143,22 +1053,6 @@ fn history<'a>(
             OrderView::of(o, now, vm_domain, volume_ok)
         })
         .collect()
-}
-
-/// Release an order whose Checkout Session could not be created. Only a
-/// still-pending order is released: an error from the gate does not prove
-/// Stripe made no session (a timeout after Stripe answered looks the same),
-/// and a signed `completed` event for that session may already have marked
-/// the order paid while the call was in flight. Expiring it then would hand
-/// the buyer's paid units back to the shelf.
-fn release_failed_checkout(state: &mut MarketState, order_id: &str) -> bool {
-    match state.orders.get_mut(order_id) {
-        Some(o) if o.status == OrderStatus::Pending => {
-            o.status = OrderStatus::Expired;
-            true
-        }
-        _ => false,
-    }
 }
 
 /// Mark every pending order whose hold has run out as `Expired`, drop expired
@@ -1524,300 +1418,14 @@ pub fn available(state: &MarketState, listing: &Listing, now: u64) -> u64 {
         .saturating_sub(reserved(state, &listing.id, now))
 }
 
-/// Check a Stripe webhook's `Stripe-Signature` header.
-///
-/// The header is `t=<unix>,v1=<hex>[,v1=<hex>...]` and each `v1` is
-/// HMAC-SHA256 of `"<t>.<raw body>"` under the endpoint secret. More than one
-/// `v1` appears while a secret is being rolled. The comparison is
-/// [`ring::hmac::verify`], which is constant time, and a timestamp outside
-/// [`WEBHOOK_TOLERANCE_SECS`] is refused so a captured request cannot be
-/// replayed later.
-pub fn verify_signature(
-    secret: &str,
-    header: &str,
-    body: &[u8],
-    now: u64,
-) -> Result<(), MarketError> {
-    let mut timestamp: Option<u64> = None;
-    let mut candidates: Vec<Vec<u8>> = Vec::new();
-    for part in header.split(',') {
-        match part.trim().split_once('=') {
-            Some(("t", v)) => timestamp = v.parse().ok(),
-            Some(("v1", v)) => {
-                if let Some(bytes) = crate::identity::from_hex(v) {
-                    candidates.push(bytes);
-                }
-            }
-            _ => {}
-        }
-    }
-    let t = timestamp.ok_or(MarketError::BadSignature)?;
-    if now.abs_diff(t) > WEBHOOK_TOLERANCE_SECS {
-        return Err(MarketError::BadSignature);
-    }
-    let mut signed = format!("{t}.").into_bytes();
-    signed.extend_from_slice(body);
-    let key = hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes());
-    if candidates
-        .iter()
-        .any(|sig| hmac::verify(&key, &signed, sig).is_ok())
-    {
-        Ok(())
-    } else {
-        Err(MarketError::BadSignature)
-    }
-}
-
-/// The header a sender would produce; exposed for tests and tooling.
-#[must_use]
-pub fn sign_webhook(secret: &str, body: &[u8], timestamp: u64) -> String {
-    let mut signed = format!("{timestamp}.").into_bytes();
-    signed.extend_from_slice(body);
-    let key = hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes());
-    let tag = hmac::sign(&key, &signed);
-    format!("t={timestamp},v1={}", crate::identity::to_hex(tag.as_ref()))
-}
-
-/// Apply one verified Stripe event to the state. Returns whether anything
-/// changed (and so whether to persist).
-///
-/// Unknown event types and events about objects this edge never created are
-/// ignored, not errors: Stripe delivers every event type the endpoint
-/// subscribed to, and answering non-2xx only makes it retry for days.
-///
-/// A payment only counts if the session's id, amount and currency all equal
-/// what this edge recorded when it created the order. The webhook is the one
-/// place a buyer's money becomes an entitlement, so it trusts the order, not
-/// the event.
-pub fn apply_event(state: &mut MarketState, event: &Value, now: u64) -> bool {
-    let delivery = Delivery::parse(event);
-    if let Some(id) = &delivery.id {
-        if state.sync.applied(id) {
-            return false;
-        }
-    }
-    let changed = match delivery.event {
-        Event::CheckoutCompleted {
-            session,
-            order,
-            paid,
-            amount,
-            currency,
-            payment_intent,
-        } => {
-            paid && order.is_some_and(|order| {
-                complete_checkout(
-                    state,
-                    &order,
-                    session,
-                    amount,
-                    currency.as_deref(),
-                    payment_intent,
-                    now,
-                )
-            })
-        }
-        Event::CheckoutExpired { session, order } => {
-            order.is_some_and(|order| expire_checkout(state, &order, session.as_deref()))
-        }
-        Event::AccountUpdated { account, ready } => {
-            update_account(state, &account, ready, delivery.created)
-        }
-        Event::Other(_) => false,
-    };
-    if changed {
-        if let Some(id) = &delivery.id {
-            state.sync.record(id);
-        }
-    }
-    changed
-}
-
-/// Whether `id` has the shape of a Stripe payment intent id.
-pub(crate) fn payment_intent_ok(id: &str) -> bool {
-    id.len() <= 64
-        && id.strip_prefix("pi_").is_some_and(|rest| {
-            !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        })
-}
-
-/// `checkout.session.completed`, paid, for `order_id`. The platform holds
-/// the payment ([`Card`]) until the slot is over.
-fn complete_checkout(
-    state: &mut MarketState,
-    order_id: &str,
-    session: Option<String>,
-    amount: Option<u64>,
-    currency: Option<&str>,
-    payment_intent: Option<String>,
-    now: u64,
-) -> bool {
-    let card = |step, reason| {
-        payment_intent
-            .clone()
-            .filter(|pi| payment_intent_ok(pi))
-            .map(|payment_intent| Card {
-                payment_intent,
-                step,
-                reason,
-                refund: None,
-                tried_at: None,
-            })
-    };
-    let Some(order) = state.orders.get(order_id) else {
-        return false;
-    };
-    // A missing `session_id` means the edge stopped between Stripe
-    // creating the session and the id being written. The event is
-    // signed and names this order, which only this edge's gate can
-    // have put in `client_reference_id`, so its id is adopted.
-    let matches = session.as_deref().is_some_and(|s| s.starts_with("cs_"))
-        && order
-            .session_id
-            .as_deref()
-            .is_none_or(|s| Some(s) == session.as_deref())
-        && amount == Some(order.amount)
-        && currency.is_some_and(|c| c.eq_ignore_ascii_case(&order.currency));
-    if !matches {
-        tracing::error!(
-            target: Action::Market.target(),
-            "paid session for order {} does not match the recorded order; not fulfilling",
-            order.id,
-        );
-        return false;
-    }
-    match order.status {
-        OrderStatus::Paid => return false,
-        OrderStatus::Pending => {}
-        // Paid after its reservation was released: Stripe retried for
-        // longer than the hold. Honour it if the units are still free;
-        // otherwise they belong to someone else now and the payment goes
-        // back to the buyer.
-        OrderStatus::Expired => {
-            let room = state
-                .listings
-                .get(&order.listing_id)
-                .map_or(0, |l| available(state, l, now));
-            if order.quantity > room {
-                let refund = card(EscrowStep::Refund, Some(RefundReason::Lapsed));
-                if refund.is_none() {
-                    tracing::error!(
-                        target: Action::Market.target(),
-                        "order {} was paid after its reservation lapsed and its units are sold, but the event names no payment to refund; refund session {} in the Stripe dashboard",
-                        order.id,
-                        session.unwrap_or_default(),
-                    );
-                    return false;
-                }
-                tracing::warn!(
-                    target: Action::Market.target(),
-                    "order {} was paid after its reservation lapsed and its units are sold; refunding it",
-                    order.id,
-                );
-                let Some(order) = state.orders.get_mut(order_id) else {
-                    return false;
-                };
-                if order.card.is_some() {
-                    return false;
-                }
-                order.session_id = session;
-                order.card = refund;
-                return true;
-            }
-            tracing::warn!(
-                target: Action::Market.target(),
-                "order {} was paid after its reservation lapsed; its units are still free, so it is fulfilled",
-                order.id,
-            );
-        }
-    }
-    let held = card(EscrowStep::Held, None);
-    if held.is_none() {
-        tracing::error!(
-            target: Action::Market.target(),
-            "paid session for order {} names no payment intent; the seller's share must be transferred by hand",
-            order.id,
-        );
-    }
-    let offline_base = state.presence.get(&order.seller).map_or(0, |p| p.offline);
-    let Some(order) = state.orders.get_mut(order_id) else {
-        return false;
-    };
-    order.session_id = session;
-    order.status = OrderStatus::Paid;
-    order.paid_at = Some(now);
-    order.expires_at = Some(crate::plans::plan(order.kind).expiry(now));
-    order.card = held;
-    order.offline_base = offline_base;
-    true
-}
-
-/// `checkout.session.expired` for `order_id`.
-fn expire_checkout(state: &mut MarketState, order_id: &str, session: Option<&str>) -> bool {
-    let Some(order) = state.orders.get_mut(order_id) else {
-        return false;
-    };
-    // Only the session the order is waiting on can release it. A
-    // retried order gets a new session, and the old one's `expired`
-    // event names the same order; without this it would free units
-    // the live session still holds. An order with no recorded
-    // session is left to `expire_stale`.
-    let current = order.session_id.is_some() && order.session_id.as_deref() == session;
-    if order.status == OrderStatus::Pending && current {
-        order.status = OrderStatus::Expired;
-        true
-    } else {
-        false
-    }
-}
-
-/// `account.updated`: the account as Stripe had it at `created`. A state
-/// older than the one the ledger holds is dropped ([`crate::sync`]).
-fn update_account(
-    state: &mut MarketState,
-    account: &str,
-    ready: bool,
-    created: Option<u64>,
-) -> bool {
-    if !state.sellers.values().any(|s| s.account_id == account) {
-        return false;
-    }
-    if created.is_some_and(|c| state.sync.stale(account, c)) {
-        tracing::info!(
-            target: Action::Market.target(),
-            "ignoring an account.updated for {account} older than the state already held",
-        );
-        return false;
-    }
-    let mut changed = created.is_some_and(|c| state.sync.saw_account(account, c));
-    for seller in state
-        .sellers
-        .values_mut()
-        .filter(|s| s.account_id == account)
-    {
-        if seller.ready != ready {
-            seller.ready = ready;
-            changed = true;
-        }
-    }
-    changed
-}
-
-/// Whether a Stripe account object can receive destination-charge transfers.
-pub(crate) fn account_ready(account: &Value) -> bool {
-    account["details_submitted"].as_bool() == Some(true)
-        && account["payouts_enabled"].as_bool() == Some(true)
-        && account["capabilities"]["transfers"].as_str() == Some("active")
-}
-
 // ── wire views ───────────────────────────────────────────────────────────
 
 /// What `GET /market/listings` shows anyone. No seller identity.
 #[derive(Debug, Serialize)]
 pub struct PublicListing {
-    /// `test` while the edge runs on a test key: ordering takes test cards
-    /// and buys nothing real.
-    pub mode: StripeMode,
+    /// `test` while the edge settles on test networks: ordering pays test
+    /// USDC and buys nothing real.
+    pub mode: Mode,
     pub id: String,
     pub kind: Kind,
     pub unit: &'static str,
@@ -1840,17 +1448,6 @@ pub struct OwnListing {
     /// selling it before this time (`crate::slots::locked_until`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locked_until: Option<u64>,
-}
-
-/// A card payment's progress as either party sees it. The payment intent
-/// stays on the edge.
-#[derive(Debug, Serialize)]
-pub struct CardView {
-    pub step: EscrowStep,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<RefundReason>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub refund: Option<u64>,
 }
 
 /// An order as either party sees it: the counterparty is not named.
@@ -1894,9 +1491,6 @@ pub struct OrderView {
     /// The coin payment, when the buyer chose one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coin: Option<CoinView>,
-    /// Where the card payment is going, on a card order.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub card: Option<CardView>,
     /// While the payment is held: when the edge pays the seller by itself if
     /// the seller has not asked sooner.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2015,11 +1609,6 @@ impl OrderView {
             network: o.paid_network.clone(),
             coin: o.coin.as_ref().map(|c| CoinView::of(&o.id, c)),
             escrow: o.escrow.clone(),
-            card: o.card.as_ref().map(|c| CardView {
-                step: c.step,
-                reason: c.reason,
-                refund: c.refund,
-            }),
             payout_at: crate::slots::payout_at(o),
         }
     }
@@ -2027,12 +1616,12 @@ impl OrderView {
 
 #[derive(Debug, Serialize)]
 pub struct AccountView {
-    /// The Stripe mode the edge's market runs in, and so which ledger this
-    /// view was read from.
-    pub mode: StripeMode,
+    /// The mode the edge's market runs in, and so which ledger this view was
+    /// read from.
+    pub mode: Mode,
     pub fee_bps: u32,
     pub currency: String,
-    pub seller_onboarded: bool,
+    /// Whether buyers can pay this seller: a payout address or a coin key.
     pub seller_ready: bool,
     /// Whether the seller's node is enrolled in the mesh, which is what lets
     /// it list storage.
@@ -2114,38 +1703,15 @@ pub struct FeePaymentView {
 }
 
 #[derive(Debug, Serialize)]
-pub struct OnboardView {
-    pub mode: StripeMode,
-    pub ready: bool,
-    /// Stripe-hosted onboarding link, absent once the account is ready.
-    pub url: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
 pub struct CheckoutView {
-    pub mode: StripeMode,
+    pub mode: Mode,
     pub order_id: String,
-    /// Stripe's hosted page. Absent when the order is paid in USDC: the
-    /// wallet pays [`stablecoin`] on the box, and there is no hosted page.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub checkout_url: Option<String>,
     pub amount: u64,
     pub fee: u64,
     pub currency: String,
-    /// Set on a USDC order. The wallet approves `usdc` for `pay` and calls
-    /// `pay(order_id_hash, seller, gross, fee)`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stablecoin: Option<crate::stablecoin::StablecoinInvoice>,
-}
-
-/// A hardware Checkout, as the box that asked for it sees it.
-#[derive(Debug, Serialize)]
-pub struct HardwareCheckoutView {
-    pub mode: StripeMode,
-    pub order_id: String,
-    pub checkout_url: String,
-    pub amount: u64,
-    pub currency: String,
+    /// The invoice. The wallet approves `usdc` for `pay` and calls
+    /// `pay(order_id_hash, seller, gross, fee)`, or pays one of `coins`.
+    pub stablecoin: crate::stablecoin::StablecoinInvoice,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2177,12 +1743,6 @@ pub struct NewOrder {
 pub struct MarketOpts {
     /// `market.json`: sellers, listings and orders. 0600.
     pub state_file: String,
-    /// The Unix socket of the Stripe gate (`losos-registrar stripe-gate`), the
-    /// only way this process reaches Stripe. The key never comes here.
-    pub gate_socket: String,
-    /// Where Stripe sends a buyer or seller back to after Checkout or
-    /// onboarding.
-    pub return_url: String,
     /// ISO 4217, lowercase. One currency per edge: mixed-currency listings
     /// cannot be compared.
     pub currency: String,
@@ -2198,17 +1758,13 @@ pub struct MarketOpts {
     /// Virtual machines (`crate::vms`), when the edge's mesh runs KubeVirt.
     /// Unset, nobody can list or order a machine.
     pub vms: Option<crate::vms::VmOpts>,
-    /// USDC settlement. `None` keeps the Stripe rail. Hardware checkouts stay
-    /// on Stripe either way.
-    pub usdc: Option<crate::stablecoin::UsdcOpts>,
+    /// USDC settlement: the networks, the escrows and the treasury. Every
+    /// order is invoiced in USDC, and the networks decide the [`Mode`].
+    pub usdc: crate::stablecoin::UsdcOpts,
     /// The edge's Bitcoin node, for orders paid in BTC.
     pub btc: Option<crate::bitcoin::BtcOpts>,
     /// Monero orders, through the edge's own wallet service and node.
     pub xmr: Option<crate::monero::XmrOpts>,
-    /// Whether buyers may pay by card, through the Stripe gate. Off, the
-    /// edge takes coins only and needs no Stripe account: its mode is the
-    /// chains' ([`crate::connect::NoCards`]) and `gate_socket` is unused.
-    pub cards: bool,
     /// Shielded Zcash orders, watched through public lightwalletd servers.
     pub zec: Option<crate::zcash::ZecOpts>,
     /// What a seller may owe in platform fees on coin sales, in the minor
@@ -2263,9 +1819,10 @@ struct HeldAt {
 
 pub struct Market {
     opts: MarketOpts,
+    /// Test or live, from the USDC networks; fixed for the life of the
+    /// process.
+    mode: Mode,
     state: Mutex<Ledger>,
-    /// The Connect platform: the gate on an edge.
-    connect: Arc<dyn Connect>,
     /// The ENS endpoint answered with this mode's chain once.
     ens_checked: std::sync::atomic::AtomicBool,
     /// ETH and SOL prices for comparing USDC network fees, refreshed in the
@@ -2283,8 +1840,6 @@ pub struct Market {
     /// When the volume pass last wrote what it probed to disk
     /// ([`Market::volumes_pass`]).
     volume_saved: std::sync::atomic::AtomicU64,
-    /// One card settle pass at a time.
-    card_lock: Mutex<()>,
     /// The escrows taps are read from and settled in.
     tap_chain: Arc<dyn TapChain>,
     taps_live: taps::TapsLive,
@@ -2295,22 +1850,13 @@ pub struct Market {
 /// the seller's favour.
 const PRESENCE_SAVE_SECS: u64 = 5 * 60;
 
-/// How long a card settle that failed waits before it is tried again.
-const CARD_RETRY_SECS: u64 = 10 * 60;
-
-/// The ledger of the mode the gate's key is in, and where it is kept. The
-/// edge reads the mode off the key on every market request
-/// ([`Market::check_mode`]) and opens the other ledger when it changes,
-/// so going live is sealing a live key and restarting the gate: test sellers,
-/// listings and orders stay in the test ledger, and a test payment never
-/// becomes a live entitlement.
+/// The ledger of the market's mode, and where it is kept. Going live is
+/// moving the edge to live networks: test sellers, listings and orders stay
+/// in the test ledger, and a test payment never becomes a live entitlement.
 ///
 /// Derefs to the state, so code that only reads or writes the market sees a
 /// [`MarketState`] as before.
 struct Ledger {
-    /// `None` until the gate has said which mode its key is in. Nothing is
-    /// written then.
-    mode: Option<StripeMode>,
     path: PathBuf,
     state: MarketState,
 }
@@ -2331,10 +1877,10 @@ impl std::ops::DerefMut for Ledger {
 /// Where the ledger of `mode` is kept: `state_file` itself for live, and a
 /// `-test` sibling for test (`market.json` and `market-test.json`).
 #[must_use]
-pub fn ledger_path(state_file: &Path, mode: StripeMode) -> PathBuf {
+pub fn ledger_path(state_file: &Path, mode: Mode) -> PathBuf {
     match mode {
-        StripeMode::Live => state_file.to_path_buf(),
-        StripeMode::Test => {
+        Mode::Live => state_file.to_path_buf(),
+        Mode::Test => {
             let stem = state_file
                 .file_stem()
                 .map_or_else(|| "market".into(), |s| s.to_string_lossy().into_owned());
@@ -2350,7 +1896,7 @@ pub fn ledger_path(state_file: &Path, mode: StripeMode) -> PathBuf {
 /// Read the ledger of `mode`. A missing file is an empty ledger; one that does
 /// not parse, or that says it belongs to the other mode, is an error, because
 /// starting empty would forget who has paid for what.
-async fn read_ledger(path: &Path, mode: StripeMode) -> Result<MarketState, MarketError> {
+async fn read_ledger(path: &Path, mode: Mode) -> Result<MarketState, MarketError> {
     let mut state: MarketState = match tokio::fs::read(path).await {
         Ok(bytes) => serde_json::from_slice(&bytes)?,
         Err(e) if e.kind() == io::ErrorKind::NotFound => MarketState::default(),
@@ -2370,7 +1916,7 @@ async fn read_ledger(path: &Path, mode: StripeMode) -> Result<MarketState, Marke
 }
 
 /// A canonical lowercase hyphenated UUID, the shape `losos-ctl` derives the
-/// box's id in. Checked here so the Stripe metadata never carries free text.
+/// box's id in. Checked here so a seller record never carries free text.
 #[must_use]
 pub fn valid_box_uuid(s: &str) -> bool {
     s.len() == 36
@@ -2378,6 +1924,35 @@ pub fn valid_box_uuid(s: &str) -> bool {
             8 | 13 | 18 | 23 => b == b'-',
             _ => b.is_ascii_digit() || (b'a'..=b'f').contains(&b),
         })
+}
+
+/// Refuse a `box_uuid` that is not [`valid_box_uuid`].
+fn check_box_uuid(box_uuid: Option<&str>) -> Result<(), MarketError> {
+    if box_uuid.is_some_and(|u| !valid_box_uuid(u)) {
+        return Err(MarketError::Invalid("box_uuid is not a canonical UUID"));
+    }
+    Ok(())
+}
+
+/// The seller record of `id`, made on first use, with `box_uuid` written
+/// onto it when the box sent one.
+fn seller_entry<'a>(
+    state: &'a mut MarketState,
+    id: &str,
+    box_uuid: Option<&str>,
+) -> &'a mut Seller {
+    let seller = state
+        .sellers
+        .entry(id.to_string())
+        .or_insert_with(|| Seller {
+            box_uuid: None,
+            payout: None,
+            payout_solana: None,
+        });
+    if let Some(uuid) = box_uuid {
+        seller.box_uuid = Some(uuid.to_string());
+    }
+    seller
 }
 
 /// 32 random bytes as 64 hex characters: an upload's ticket or fetch token.
@@ -2406,65 +1981,34 @@ fn random_id(prefix: &str) -> Result<String, MarketError> {
 }
 
 impl Market {
-    /// Open the store. Which ledger is read depends on the mode of the gate's
-    /// key, so nothing is read until the first market request asks the gate
-    /// ([`Market::check_mode`]). Both ledgers are checked here so a
-    /// file that does not parse fails the start rather than the first buyer.
+    /// Open the store: the ledger of the mode `opts.usdc`'s networks are in.
+    /// A ledger that does not parse fails the start rather than the first
+    /// buyer.
     pub async fn open(opts: MarketOpts) -> Result<Self, MarketError> {
-        if opts.cards {
-            let gate = Arc::new(GateClient::new(&opts.gate_socket));
-            return Self::open_with(opts, gate).await;
-        }
-        // Coins only. The parser refuses this without USDC, whose networks
-        // are all test or all live; that is the mode.
-        let mode = match &opts.usdc {
-            Some(usdc) if usdc.test() => StripeMode::Test,
-            Some(_) => StripeMode::Live,
-            None => return Err(MarketError::Unconfigured),
-        };
-        Self::open_with(opts, Arc::new(crate::connect::NoCards { mode })).await
-    }
-
-    /// As [`Market::open`], settling through `connect` rather than the gate
-    /// at `opts.gate_socket`. Hardware checkouts still go to the gate: they
-    /// pay no seller.
-    pub async fn open_with(
-        opts: MarketOpts,
-        connect: Arc<dyn Connect>,
-    ) -> Result<Self, MarketError> {
-        let path = PathBuf::from(&opts.state_file);
-        for mode in [StripeMode::Live, StripeMode::Test] {
-            read_ledger(&ledger_path(&path, mode), mode).await?;
-        }
+        let mode = Mode::of(&opts.usdc);
+        let path = ledger_path(Path::new(&opts.state_file), mode);
+        let state = read_ledger(&path, mode).await?;
         let prices = Arc::new(crate::coins::PriceBook::new(
-            opts.usdc.as_ref().map_or_else(
-                || {
-                    [
-                        crate::coins::PriceSource::kraken(),
-                        crate::coins::PriceSource::coingecko(),
-                    ]
-                },
-                |u| u.price_sources.clone(),
-            ),
+            opts.usdc.price_sources.clone(),
         ));
         let zec = opts.zec.clone().map(crate::zcash::Scanner::new);
-        let opts_usdc = opts.usdc.clone();
+        let tap_chain = Arc::new(EscrowChain::new(Some(opts.usdc.clone())));
+        tracing::info!(
+            target: Action::Market.target(),
+            "the market runs in {mode} mode from {}",
+            path.display(),
+        );
         Ok(Self {
             opts,
+            mode,
             zec,
-            state: Mutex::new(Ledger {
-                mode: None,
-                path,
-                state: MarketState::default(),
-            }),
-            connect,
+            state: Mutex::new(Ledger { path, state }),
             ens_checked: std::sync::atomic::AtomicBool::new(false),
             prices,
             escrow_lock: Mutex::new(()),
             presence_saved: std::sync::atomic::AtomicU64::new(0),
             volume_saved: std::sync::atomic::AtomicU64::new(0),
-            card_lock: Mutex::new(()),
-            tap_chain: Arc::new(EscrowChain::new(opts_usdc)),
+            tap_chain,
             taps_live: taps::TapsLive::default(),
         })
     }
@@ -2474,59 +2018,10 @@ impl Market {
         self.opts.fee_bps
     }
 
-    /// Check the gate has its secrets, and switch to the ledger of its key's
-    /// mode. Every market route calls this first.
-    pub async fn check_mode(&self) -> Result<StripeMode, MarketError> {
-        let mode = self.connect.mode().await?;
-        if let Some(usdc) = &self.opts.usdc {
-            // The chain is the mode, the same way the key's prefix is. A
-            // Sepolia contract must not settle an order the live ledger
-            // would treat as paid, or the other way around.
-            if usdc.test() != (mode == StripeMode::Test) {
-                tracing::error!(
-                    target: Action::Market.target(),
-                    "USDC networks are {} but the Stripe key is in {mode} mode",
-                    if usdc.test() { "test" } else { "live" },
-                );
-                return Err(MarketError::Unconfigured);
-            }
-        }
-        self.use_mode(mode).await?;
-        Ok(mode)
-    }
-
-    /// The mode last learned from the gate, if any request has asked yet.
-    pub async fn mode(&self) -> Option<StripeMode> {
-        self.state.lock().await.mode
-    }
-
-    /// Make `mode`'s ledger the live one. Every write has already reached the
-    /// disk, so the other ledger is simply dropped from memory.
-    async fn use_mode(&self, mode: StripeMode) -> Result<(), MarketError> {
-        let mut ledger = self.state.lock().await;
-        if ledger.mode == Some(mode) {
-            return Ok(());
-        }
-        let path = ledger_path(Path::new(&self.opts.state_file), mode);
-        let state = read_ledger(&path, mode).await?;
-        match ledger.mode {
-            Some(was) => tracing::warn!(
-                target: Action::Market.target(),
-                "the Stripe key changed from {was} to {mode} mode; the market now reads {}",
-                path.display(),
-            ),
-            None => tracing::info!(
-                target: Action::Market.target(),
-                "the market runs in {mode} mode from {}",
-                path.display(),
-            ),
-        }
-        *ledger = Ledger {
-            mode: Some(mode),
-            path,
-            state,
-        };
-        Ok(())
+    /// Whether the market moves test money or real money.
+    #[must_use]
+    pub fn mode(&self) -> Mode {
+        self.mode
     }
 
     async fn persist(&self, path: &Path, state: &MarketState) -> Result<(), MarketError> {
@@ -2540,11 +2035,8 @@ impl Market {
     /// made to the live state first would outlive a failed write (a full
     /// disk): the caller is told it failed, yet the change stands in memory,
     /// is acted on, and the next successful write commits it silently.
-    ///
-    /// Refused while no mode is known: a write then could land in the wrong
-    /// ledger.
     async fn commit(&self, live: &mut Ledger, next: MarketState) -> Result<(), MarketError> {
-        if live.mode.is_none() || next.mode != live.mode {
+        if next.mode != Some(self.mode) {
             return Err(MarketError::Unconfigured);
         }
         self.persist(&live.path, &next).await?;
@@ -2552,53 +2044,28 @@ impl Market {
         Ok(())
     }
 
-    /// The mode of the ledger behind `ledger`, for a view built from it.
-    fn mode_of(ledger: &Ledger) -> Result<StripeMode, MarketError> {
-        ledger.mode.ok_or(MarketError::Unconfigured)
-    }
-
-    fn stripe(&self) -> GateClient {
-        GateClient::new(&self.opts.gate_socket)
-    }
-
-    /// The tenant's Stripe connected account as last recorded, if it has one.
-    /// Read by [`crate::domains`]: a box's public names hang off it.
+    /// The tenant as a seller, if buyers can pay it. Read by
+    /// [`crate::domains`]: a box's public names hang off it.
     pub async fn seller(&self, id: &str) -> Option<Seller> {
-        self.vouching_sellers().await.remove(id)
+        self.sellers().await.remove(id)
     }
 
-    /// Every recorded seller, for the reconciler's zone pass.
+    /// Every seller buyers can pay, for the reconciler's zone pass.
     pub async fn sellers(&self) -> BTreeMap<String, Seller> {
-        self.vouching_sellers().await
-    }
-
-    /// The sellers of the mode the gate's key is in. A box's public names
-    /// hang off these, so they must not vanish while the gate cannot be
-    /// asked (a registrar that starts before it): until a mode is known they
-    /// are read from the live ledger on disk, which holds the accounts that
-    /// moved real money.
-    async fn vouching_sellers(&self) -> BTreeMap<String, Seller> {
-        if self.mode().await.is_none() {
-            // The fault, if any, is the gate's to report; the routes do.
-            let _ = self.check_mode().await;
-        }
-        let ledger = self.state.lock().await;
-        if ledger.mode.is_some() {
-            return ledger.sellers.clone();
-        }
-        drop(ledger);
-        let live = ledger_path(Path::new(&self.opts.state_file), StripeMode::Live);
-        read_ledger(&live, StripeMode::Live)
-            .await
-            .map(|s| s.sellers)
-            .unwrap_or_default()
+        let state = self.state.lock().await;
+        state
+            .sellers
+            .iter()
+            .filter(|(id, _)| self.accepts(&state, id))
+            .map(|(id, s)| (id.clone(), s.clone()))
+            .collect()
     }
 
     /// Everything one appliance may see about its own market activity.
     pub async fn account(&self, id: &str, sharing: &Sharing) -> Result<AccountView, MarketError> {
         let now = now_secs();
         let state = self.state.lock().await;
-        let mode = Self::mode_of(&state)?;
+        let mode = self.mode;
         let seller = state.sellers.get(id);
         let coin_seller = state.coin_sellers.get(id);
         let takes_coins = !self.coins().is_empty();
@@ -2606,7 +2073,6 @@ impl Market {
             mode,
             fee_bps: self.opts.fee_bps,
             currency: self.opts.currency.clone(),
-            seller_onboarded: seller.is_some(),
             seller_ready: self.accepts(&state, id),
             can_sell_storage: sharing.allows(id, Kind::Storage),
             can_sell_compute: sharing.allows(id, Kind::Compute),
@@ -2651,7 +2117,7 @@ impl Market {
             offline_refund_secs: self.opts.offline_refund_secs,
             payout: seller.and_then(|s| s.payout.clone()),
             payout_solana: seller.and_then(|s| s.payout_solana.clone()),
-            usdc: self.opts.usdc.as_ref().and_then(|usdc| {
+            usdc: Some(&self.opts.usdc).and_then(|usdc| {
                 let mut public = usdc.public();
                 // Solana without the escrow program pays the seller at once,
                 // so without direct pay it is neither a way to pay nor a
@@ -2695,11 +2161,8 @@ impl Market {
         })
     }
 
-    /// Whether `seller` can be paid for a listing. USDC wants a signed payout
-    /// address. Stripe wants the connected account ready. Hardware checkouts
-    /// do not come through here.
-    /// Whether `id` can be paid for a listing: a payout address or a ready
-    /// Stripe account, or a key for a coin this edge takes.
+    /// Whether `id` can be paid for a listing: a USDC payout address its
+    /// wallet signed, or a key for a coin this edge takes.
     fn accepts(&self, state: &MarketState, id: &str) -> bool {
         state
             .sellers
@@ -2711,12 +2174,7 @@ impl Market {
     /// Whether orders may be paid in USDC on Solana: held in the escrow
     /// program, or straight to the seller on a direct-pay edge.
     fn solana_takes_orders(&self) -> bool {
-        self.opts.direct_pay
-            || self
-                .opts
-                .usdc
-                .as_ref()
-                .is_some_and(crate::stablecoin::UsdcOpts::solana_escrowed)
+        self.opts.direct_pay || self.opts.usdc.solana_escrowed()
     }
 
     /// Coins this edge takes for orders, in the order the buyer sees them.
@@ -2750,26 +2208,23 @@ impl Market {
             .collect()
     }
 
-    /// Whether a buyer can pay `seller` in USDC or by card. Solana USDC
+    /// Whether a buyer can pay `seller` in USDC. Solana USDC
     /// counts when the escrow program holds it, or with
     /// [`MarketOpts::direct_pay`]: without the program it goes straight to
     /// the seller, so the slot has nothing held to refund from.
     fn accepts_payouts(&self, seller: &Seller) -> bool {
-        if let Some(usdc) = &self.opts.usdc {
-            (seller.payout.is_some() && usdc.has(crate::stablecoin::Family::Evm))
-                || (self.solana_takes_orders()
-                    && seller.payout_solana.is_some()
-                    && usdc.has(crate::stablecoin::Family::Solana))
-        } else {
-            seller.ready
-        }
+        let usdc = &self.opts.usdc;
+        (seller.payout.is_some() && usdc.has(crate::stablecoin::Family::Evm))
+            || (self.solana_takes_orders()
+                && seller.payout_solana.is_some()
+                && usdc.has(crate::stablecoin::Family::Solana))
     }
 
     /// Every listing a buyer could order right now. Anonymous.
     pub async fn browse(&self, sharing: &Sharing) -> Result<Vec<PublicListing>, MarketError> {
         let now = now_secs();
         let state = self.state.lock().await;
-        let mode = Self::mode_of(&state)?;
+        let mode = self.mode;
         Ok(state
             .listings
             .values()
@@ -2788,122 +2243,6 @@ impl Market {
                 })
             })
             .collect())
-    }
-
-    /// Start (or resume) Stripe Connect onboarding for `id`.
-    ///
-    /// `box_uuid`, when the box sent one, is written onto the Stripe account's
-    /// metadata so the account can be traced back to the box that owns it. It
-    /// is also written onto an account that already exists without it.
-    pub async fn onboard(
-        &self,
-        id: &str,
-        box_uuid: Option<&str>,
-    ) -> Result<OnboardView, MarketError> {
-        if box_uuid.is_some_and(|u| !valid_box_uuid(u)) {
-            return Err(MarketError::Invalid("box_uuid is not a canonical UUID"));
-        }
-        let connect = &self.connect;
-        let (mode, existing) = {
-            let state = self.state.lock().await;
-            (Self::mode_of(&state)?, state.sellers.get(id).cloned())
-        };
-        let account_id = match existing {
-            Some(seller) if !seller.account_id.is_empty() => {
-                if let Some(uuid) = box_uuid {
-                    if seller.box_uuid.as_deref() != Some(uuid) {
-                        connect.tag_account(&seller.account_id, uuid).await?;
-                        self.set_box_uuid(id, uuid).await?;
-                    }
-                }
-                // Refresh a stale flag: the `account.updated` webhook may
-                // have been missed. What Stripe answers now is newer than any
-                // event still on its way, so the sync is told when it read.
-                let read_at = now_secs();
-                if seller.ready || connect.account_ready(&seller.account_id).await? {
-                    self.set_ready(id, true, (!seller.ready).then_some(read_at))
-                        .await?;
-                    return Ok(OnboardView {
-                        mode,
-                        ready: true,
-                        url: None,
-                    });
-                }
-                seller.account_id
-            }
-            _ => {
-                let (account_id, made_in) = connect.create_account(id, box_uuid).await?;
-                let mut state = self.state.lock().await;
-                // The gate was restarted on a key of the other mode while
-                // the account was being made: it belongs in the other ledger.
-                if state.mode != Some(made_in) || made_in != mode {
-                    return Err(MarketError::Conflict(
-                        "the edge's Stripe mode changed; try again",
-                    ));
-                }
-                let mut next = state.clone();
-                let previous = next.sellers.get(id);
-                let payout = previous.and_then(|s| s.payout.clone());
-                let payout_solana = previous.and_then(|s| s.payout_solana.clone());
-                let box_uuid = box_uuid
-                    .map(str::to_string)
-                    .or_else(|| previous.and_then(|s| s.box_uuid.clone()));
-                next.sellers.insert(
-                    id.to_string(),
-                    Seller {
-                        account_id: account_id.clone(),
-                        ready: false,
-                        box_uuid,
-                        payout,
-                        payout_solana,
-                    },
-                );
-                self.commit(&mut state, next).await?;
-                account_id
-            }
-        };
-        let url = connect
-            .onboarding_link(&account_id, &self.opts.return_url)
-            .await?;
-        Ok(OnboardView {
-            mode,
-            ready: false,
-            url: Some(url),
-        })
-    }
-
-    async fn set_box_uuid(&self, id: &str, uuid: &str) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        if let Some(seller) = next.sellers.get_mut(id) {
-            seller.box_uuid = Some(uuid.to_string());
-            self.commit(&mut state, next).await?;
-        }
-        Ok(())
-    }
-
-    /// Set the seller's readiness. `read_at` is when Stripe was asked, if it
-    /// was: an `account.updated` created before then is older news.
-    async fn set_ready(
-        &self,
-        id: &str,
-        ready: bool,
-        read_at: Option<u64>,
-    ) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        if let Some(seller) = next.sellers.get_mut(id) {
-            let mut changed = seller.ready != ready;
-            seller.ready = ready;
-            let account = seller.account_id.clone();
-            if let Some(at) = read_at {
-                changed |= next.sync.saw_account(&account, at);
-            }
-            if changed {
-                self.commit(&mut state, next).await?;
-            }
-        }
-        Ok(())
     }
 
     pub async fn create_listing(
@@ -2949,11 +2288,9 @@ impl Market {
         }
         let mut state = self.state.lock().await;
         if !self.accepts(&state, seller) {
-            return Err(MarketError::Conflict(if self.opts.usdc.is_some() {
-                "set a USDC payout address before listing"
-            } else {
-                "finish Stripe onboarding before listing"
-            }));
+            return Err(MarketError::Conflict(
+                "set a USDC payout address or a coin key before listing",
+            ));
         }
         let active = state
             .listings
@@ -3008,10 +2345,6 @@ impl Market {
         Ok(())
     }
 
-    /// Reserve the units, then ask Stripe for a Checkout Session. The
-    /// reservation is written first and under the lock, so two buyers racing
-    /// for the last units cannot both get a session; a Stripe failure releases
-    /// it again.
     /// The hardware catalogue, read per call so the operator's next rebuild
     /// needs no restart.
     ///
@@ -3040,45 +2373,6 @@ impl Market {
         Ok(catalogue)
     }
 
-    /// Start a Checkout for hardware the platform sells. Nothing is stored:
-    /// the session's metadata names the box, and the operator ships from the
-    /// Stripe dashboard.
-    ///
-    /// # Errors
-    /// [`MarketError::Invalid`] for a cart the catalogue refuses; the gate's
-    /// and Stripe's faults otherwise.
-    pub async fn hardware_checkout(
-        &self,
-        buyer: &str,
-        lines: Vec<Line>,
-    ) -> Result<HardwareCheckoutView, MarketError> {
-        let catalogue = self.hardware()?;
-        let amount = total(&catalogue.price(&lines).map_err(MarketError::Invalid)?);
-        let order_id = random_id("hw")?;
-        let (_, checkout_url, mode) = self
-            .stripe()
-            .hardware_checkout(HardwareRequest {
-                order_id: order_id.clone(),
-                appliance_id: buyer.to_string(),
-                lines,
-                return_url: self.opts.return_url.clone(),
-                expires_at: now_secs() + CHECKOUT_TTL_SECS,
-            })
-            .await?;
-        tracing::info!(
-            target: Action::Market.target(),
-            "hardware checkout {order_id} for {buyer}: {amount} {}",
-            catalogue.currency,
-        );
-        Ok(HardwareCheckoutView {
-            mode,
-            order_id,
-            checkout_url,
-            amount,
-            currency: catalogue.currency,
-        })
-    }
-
     pub async fn create_order(
         &self,
         buyer: &str,
@@ -3086,9 +2380,8 @@ impl Market {
         sharing: &Sharing,
     ) -> Result<CheckoutView, MarketError> {
         let now = now_secs();
-        let (order, destination, mode, coins) = {
+        let (order, coins) = {
             let mut state = self.state.lock().await;
-            let mode = Self::mode_of(&state)?;
             let listing = state
                 .listings
                 .get(&new.listing_id)
@@ -3132,19 +2425,14 @@ impl Market {
             if new.quantity > available(&state, &listing, now) {
                 return Err(MarketError::Conflict("not enough units available"));
             }
-            let rail = if self.opts.usdc.is_some() {
-                Rail::Usdc
-            } else {
-                Rail::Stripe
-            };
-            let usdc_payable = rail == Rail::Usdc && self.accepts_payouts(&seller);
+            let usdc_payable = self.accepts_payouts(&seller);
             // A seller behind on coin fees is paid in USDC only, which
             // collects them; one who takes nothing else cannot be paid.
             let coins_paused = state
                 .coin_sellers
                 .get(&listing.seller)
                 .is_some_and(|s| s.coins_paused(self.opts.coin_fee_limit, now));
-            if rail == Rail::Usdc && !usdc_payable && coins_paused {
+            if !usdc_payable && coins_paused {
                 return Err(MarketError::Conflict(COINS_PAUSED));
             }
             let fee_offset = if usdc_payable {
@@ -3156,7 +2444,7 @@ impl Market {
                 state.escrow_keys.get(buyer),
                 state.escrow_keys.get(&listing.seller),
             ) {
-                (Some(b), Some(s)) if rail == Rail::Usdc => Some(crate::escrow_boxes::OrderBoxes {
+                (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes {
                     buyer: b.clone(),
                     seller: s.clone(),
                 }),
@@ -3174,21 +2462,15 @@ impl Market {
                 fee: q.fee,
                 currency: self.opts.currency.clone(),
                 status: OrderStatus::Pending,
-                session_id: None,
                 created_at: now,
                 paid_at: None,
                 expires_at: None,
                 volume: None,
                 claim: None,
                 vm,
-                rail,
                 tx_hash: None,
-                pay_to: if rail == Rail::Usdc {
-                    seller.payout.clone()
-                } else {
-                    None
-                },
-                pay_to_solana: if rail == Rail::Usdc && self.solana_takes_orders() {
+                pay_to: seller.payout.clone(),
+                pay_to_solana: if self.solana_takes_orders() {
                     seller.payout_solana.clone()
                 } else {
                     None
@@ -3198,7 +2480,6 @@ impl Market {
                 escrow: None,
                 fee_offset,
                 offset_collected: false,
-                card: None,
                 offline_base: 0,
                 boxes,
             };
@@ -3211,107 +2492,39 @@ impl Market {
             } else {
                 self.coins_of(&state, &order.seller)
             };
-            (order, seller.account_id, mode, coins)
+            (order, coins)
         };
 
-        if order.rail == Rail::Usdc {
-            let opts = self.opts.usdc.clone().ok_or(MarketError::Unconfigured)?;
-            let mut invoice = crate::stablecoin::invoice(
-                &opts,
-                &order.id,
-                crate::stablecoin::PayTo {
-                    evm: order.pay_to.as_deref(),
-                    solana: order.pay_to_solana.as_deref(),
-                },
-                order.boxes.as_ref(),
-                order.amount,
-                order.fee + order.fee_offset,
-                order.created_at.saturating_add(USDC_HOLD_SECS),
-            );
-            invoice.fee_offset = (order.fee_offset > 0)
-                .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string());
-            if invoice.chains.is_empty() && coins.is_empty() {
-                if order.boxes.is_none()
-                    && (order.pay_to.is_some() || order.pay_to_solana.is_some())
-                {
-                    return Err(MarketError::Conflict(NO_ESCROW_KEYS));
-                }
-                return Err(MarketError::Conflict("the seller has no payout address"));
+        let opts = self.opts.usdc.clone();
+        let mut invoice = crate::stablecoin::invoice(
+            &opts,
+            &order.id,
+            crate::stablecoin::PayTo {
+                evm: order.pay_to.as_deref(),
+                solana: order.pay_to_solana.as_deref(),
+            },
+            order.boxes.as_ref(),
+            order.amount,
+            order.fee + order.fee_offset,
+            order.created_at.saturating_add(USDC_HOLD_SECS),
+        );
+        invoice.fee_offset = (order.fee_offset > 0)
+            .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string());
+        if invoice.chains.is_empty() && coins.is_empty() {
+            if order.boxes.is_none() && (order.pay_to.is_some() || order.pay_to_solana.is_some()) {
+                return Err(MarketError::Conflict(NO_ESCROW_KEYS));
             }
-            invoice.coins = coins.iter().map(|c| c.key()).collect();
-            return Ok(CheckoutView {
-                mode,
-                order_id: order.id.clone(),
-                checkout_url: None,
-                amount: order.amount,
-                fee: order.fee,
-                currency: order.currency.clone(),
-                stablecoin: Some(invoice),
-            });
+            return Err(MarketError::Conflict("the seller has no payout address"));
         }
-
-        let session = match Split::new(order.amount, order.fee).and_then(|split| {
-            DestinationCharge::new(ChargeSpec {
-                order_id: &order.id,
-                kind: order.kind,
-                quantity: order.quantity,
-                unit_price: order.unit_price,
-                currency: &order.currency,
-                split,
-                destination: &destination,
-                return_url: &self.opts.return_url,
-                expires_at: now + CHECKOUT_TTL_SECS,
-            })
-        }) {
-            Ok(charge) => self
-                .connect
-                .destination_charge(&charge)
-                .await
-                .map(|s| (s.id, s.url, s.mode)),
-            Err(e) => Err(e),
-        };
-        let mut state = self.state.lock().await;
-        if state.mode != Some(mode) {
-            // The gate came back on a key of the other mode while the session
-            // was being made. The order sits in a ledger that is no longer
-            // read; its hold lapses there on its own.
-            return Err(MarketError::Conflict(
-                "the edge's Stripe mode changed; order again",
-            ));
-        }
-        let mut next = state.clone();
-        let session = session.and_then(|(id, url, made_in)| {
-            if made_in == mode {
-                Ok((id, url))
-            } else {
-                Err(MarketError::Conflict(
-                    "the edge's Stripe mode changed; order again",
-                ))
-            }
-        });
-        match session {
-            Ok((session_id, url)) => {
-                if let Some(o) = next.orders.get_mut(&order.id) {
-                    o.session_id = Some(session_id);
-                }
-                self.commit(&mut state, next).await?;
-                Ok(CheckoutView {
-                    mode,
-                    order_id: order.id,
-                    checkout_url: Some(url),
-                    amount: order.amount,
-                    fee: order.fee,
-                    currency: order.currency,
-                    stablecoin: None,
-                })
-            }
-            Err(e) => {
-                if release_failed_checkout(&mut next, &order.id) {
-                    self.commit(&mut state, next).await?;
-                }
-                Err(e)
-            }
-        }
+        invoice.coins = coins.iter().map(|c| c.key()).collect();
+        Ok(CheckoutView {
+            mode: self.mode,
+            order_id: order.id.clone(),
+            amount: order.amount,
+            fee: order.fee,
+            currency: order.currency.clone(),
+            stablecoin: invoice,
+        })
     }
 
     /// Persist the release of every pending order whose hold has run out.
@@ -3809,9 +3022,11 @@ impl Market {
         address: &str,
         signature: &str,
         family: crate::stablecoin::Family,
+        box_uuid: Option<&str>,
     ) -> Result<(), MarketError> {
         use crate::stablecoin::Family;
-        let usdc = self.opts.usdc.clone().ok_or(MarketError::Unconfigured)?;
+        check_box_uuid(box_uuid)?;
+        let usdc = self.opts.usdc.clone();
         let address = match family {
             Family::Evm => {
                 let chain_id = usdc.payout_chain_id().ok_or(MarketError::Conflict(
@@ -3849,16 +3064,7 @@ impl Market {
         };
         let mut state = self.state.lock().await;
         let mut next = state.clone();
-        let seller = next
-            .sellers
-            .entry(id.to_string())
-            .or_insert_with(|| Seller {
-                account_id: String::new(),
-                ready: false,
-                box_uuid: None,
-                payout: None,
-                payout_solana: None,
-            });
+        let seller = seller_entry(&mut next, id, box_uuid);
         match family {
             Family::Evm => seller.payout = Some(address),
             Family::Solana => seller.payout_solana = Some(address),
@@ -3880,14 +3086,13 @@ impl Market {
         coin: &str,
         key: &str,
         view_key: Option<&str>,
+        box_uuid: Option<&str>,
     ) -> Result<(), MarketError> {
+        check_box_uuid(box_uuid)?;
         let coin = crate::coins::Coin::parse(coin)
             .filter(|c| self.coins().contains(c))
             .ok_or(MarketError::Invalid("this edge does not take that coin"))?;
-        let test = {
-            let state = self.state.lock().await;
-            Self::mode_of(&state)? == StripeMode::Test
-        };
+        let test = self.mode == Mode::Test;
         let (descriptor, view_key, from_height) = match coin {
             crate::coins::Coin::Btc => {
                 let btc = self.opts.btc.as_ref().ok_or(MarketError::Unconfigured)?;
@@ -3947,15 +3152,7 @@ impl Market {
         };
         let mut state = self.state.lock().await;
         let mut next = state.clone();
-        next.sellers
-            .entry(id.to_string())
-            .or_insert_with(|| Seller {
-                account_id: String::new(),
-                ready: false,
-                box_uuid: None,
-                payout: None,
-                payout_solana: None,
-            });
+        seller_entry(&mut next, id, box_uuid);
         let keys = &mut next.coin_sellers.entry(id.to_string()).or_default().keys;
         // Monero's subaddress 0 is the primary address, which the seller
         // uses elsewhere; orders start at 1.
@@ -4149,7 +3346,7 @@ impl Market {
                     .ok_or(MarketError::Conflict("the seller does not take that coin"))?;
                 let parsed = crate::monero::parse_address(watch.address)
                     .map_err(|_| MarketError::Conflict("the seller does not take that coin"))?;
-                let test = self.mode().await == Some(StripeMode::Test);
+                let test = self.mode == Mode::Test;
                 let height = Self::xmr_net_fits(&node, &parsed, test).await?;
                 let used = self.coin_addresses().await;
                 let mut index = key.next.max(1);
@@ -4169,7 +3366,7 @@ impl Market {
                 let vk = key
                     .zec_key()
                     .ok_or(MarketError::Conflict("the seller does not take that coin"))?;
-                let test = self.mode().await == Some(StripeMode::Test);
+                let test = self.mode == Mode::Test;
                 let tip = Self::zec_net_fits(zec, &vk, test).await?;
                 let used = self.coin_addresses().await;
                 let mut index = key.next;
@@ -4191,7 +3388,7 @@ impl Market {
                 let used = self.coin_addresses().await;
                 let btc = self.opts.btc.as_ref().ok_or(MarketError::Unconfigured)?;
                 let node = crate::bitcoin::Node::new(btc);
-                let test = self.mode().await == Some(StripeMode::Test);
+                let test = self.mode == Mode::Test;
                 Self::btc_chain_fits(&node, test).await?;
                 let mut index = key.next;
                 let address = loop {
@@ -4548,7 +3745,7 @@ impl Market {
         network: Option<&str>,
     ) -> Result<(), MarketError> {
         use crate::stablecoin::Family;
-        let usdc = self.opts.usdc.clone().ok_or(MarketError::Unconfigured)?;
+        let usdc = self.opts.usdc.clone();
         let chain = Self::usdc_chain(&usdc, network)?;
         let tx = match chain.network.family {
             Family::Evm => crate::stablecoin::normalize_tx(tx),
@@ -4797,7 +3994,7 @@ impl Market {
         network: Option<&str>,
     ) -> Result<FeePaymentView, MarketError> {
         use crate::stablecoin::{address_bytes, Family};
-        let usdc = self.opts.usdc.clone().ok_or(MarketError::Unconfigured)?;
+        let usdc = self.opts.usdc.clone();
         let chain = Self::usdc_chain(&usdc, network)?;
         if chain.network.family != Family::Evm {
             return Err(MarketError::Invalid(
@@ -4895,26 +4092,20 @@ impl Market {
     /// Whether this edge settles on an EVM network, so it needs a releaser.
     #[must_use]
     pub fn wants_releaser(&self) -> bool {
-        self.opts
-            .usdc
-            .as_ref()
-            .is_some_and(|u| u.releaser_file.is_some())
+        self.opts.usdc.releaser_file.is_some()
     }
 
     /// Whether a Solana network holds payments in the escrow program, so the
     /// releaser key has a Solana address too.
     pub fn solana_escrowed(&self) -> bool {
-        self.opts
-            .usdc
-            .as_ref()
-            .is_some_and(crate::stablecoin::UsdcOpts::solana_escrowed)
+        self.opts.usdc.solana_escrowed()
     }
 
     /// The releaser key as the operator needs to see it: its addresses, and
     /// on each network with an escrow the gas it holds and whether the
     /// escrow there takes orders from it. The key itself never leaves this process.
     pub async fn releaser_report(&self) -> Result<ReleaserReport, MarketError> {
-        let usdc = self.opts.usdc.as_ref().ok_or(MarketError::Unconfigured)?;
+        let usdc = &self.opts.usdc;
         let file = usdc
             .releaser_file
             .as_deref()
@@ -5007,9 +4198,7 @@ impl Market {
             next.escrow_keys.insert(appliance.to_string(), keys.clone());
             self.commit(&mut state, next).await?;
         }
-        let Some(usdc) = self.opts.usdc.as_ref() else {
-            return Ok(Vec::new());
-        };
+        let usdc = &self.opts.usdc;
         let orders = state.orders.values().filter_map(|o| {
             let e = o.escrow.as_ref()?;
             (e.step != EscrowStep::Release || delivered(o)).then_some((Some(o.id.clone()), e))
@@ -5057,7 +4246,7 @@ impl Market {
     ) -> Result<(), MarketError> {
         use crate::escrow_boxes::Side;
         use crate::stablecoin::Family;
-        let usdc = self.opts.usdc.as_ref().ok_or(MarketError::Unconfigured)?;
+        let usdc = &self.opts.usdc;
         let chain = Self::usdc_chain(usdc, Some(&signed.network))?;
         let mut state = self.state.lock().await;
         let mine = state
@@ -5145,9 +4334,7 @@ impl Market {
     /// again only while the deposit is still held. A failure on one deposit
     /// is logged and retried on the next pass.
     pub async fn settle_escrow(&self) {
-        let Some(usdc) = self.opts.usdc.as_ref() else {
-            return;
-        };
+        let usdc = &self.opts.usdc;
         let jobs: Vec<(EscrowJob, Escrow)> = {
             let state = self.state.lock().await;
             // A release waits until what was bought exists. One already sent
@@ -5269,7 +4456,7 @@ impl Market {
     /// offline too long, refund slots never set up, and pay out the slots
     /// that are over. `can_tell` is false when the edge could not have heard
     /// the boxes; such a pass counts no offline time. Money moves in the
-    /// escrow and card passes that follow.
+    /// escrow pass that follows.
     pub async fn slots_pass(&self, online: &BTreeSet<String>, can_tell: bool, max_gap: u64) {
         use std::sync::atomic::Ordering;
         let now = now_secs();
@@ -5385,71 +4572,6 @@ impl Market {
         }
         self.commit(&mut state, next).await?;
         Ok(crate::slots::payout_view(&state, seller, now))
-    }
-
-    /// Settle the card payments the slot rules moved on: pay the seller,
-    /// refund the buyer, or split it ([`Connect::settle`]). A failure waits
-    /// [`CARD_RETRY_SECS`] before it is tried again.
-    pub async fn settle_cards(&self) {
-        let now = now_secs();
-        let jobs: Vec<(String, Card, u64)> = {
-            let state = self.state.lock().await;
-            state
-                .orders
-                .values()
-                .filter_map(|o| {
-                    let c = o.card.as_ref()?;
-                    let refund = match c.step {
-                        EscrowStep::Release => 0,
-                        EscrowStep::Refund => o.amount,
-                        EscrowStep::Split => c.refund?,
-                        _ => return None,
-                    };
-                    let waiting = c
-                        .tried_at
-                        .is_some_and(|t| now < t.saturating_add(CARD_RETRY_SECS));
-                    (!waiting).then(|| (o.id.clone(), c.clone(), refund))
-                })
-                .collect()
-        };
-        if jobs.is_empty() {
-            return;
-        }
-        let _one_pass = self.card_lock.lock().await;
-        let mut outcomes = Vec::new();
-        for (id, card, refund) in jobs {
-            let result = self.connect.settle(&card.payment_intent, refund).await;
-            if let Err(e) = &result {
-                tracing::warn!(target: Action::Market.target(), "order {id}: card settle: {e}");
-            }
-            outcomes.push((id, card, result.is_ok()));
-        }
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        for (id, before, ok) in outcomes {
-            let Some(order) = next.orders.get_mut(&id) else {
-                continue;
-            };
-            let Some(card) = order.card.as_mut().filter(|c| **c == before) else {
-                continue;
-            };
-            if ok {
-                card.step = match card.step {
-                    EscrowStep::Release => EscrowStep::Released,
-                    EscrowStep::Refund => EscrowStep::Refunded,
-                    _ => EscrowStep::Settled,
-                };
-                card.tried_at = None;
-            } else {
-                card.tried_at = Some(now);
-            }
-        }
-        if let Err(e) = self.commit(&mut state, next).await {
-            tracing::error!(
-                target: Action::Market.target(),
-                "could not record card settlements: {e}",
-            );
-        }
     }
 
     /// One deposit's next move: `Some` with its new record, `None` while
@@ -5653,7 +4775,7 @@ impl Market {
         id: &serde_json::Value,
     ) -> Result<serde_json::Value, MarketError> {
         use crate::stablecoin::{Family, Relay};
-        let usdc = self.opts.usdc.as_ref().ok_or(MarketError::Unconfigured)?;
+        let usdc = &self.opts.usdc;
         if network == Some("ens") {
             let file = usdc
                 .ens_rpc_file
@@ -5730,9 +4852,6 @@ impl Market {
             .get(order_id)
             .filter(|o| o.buyer == buyer)
             .ok_or(MarketError::NotFound)?;
-        if order.rail != Rail::Usdc {
-            return Err(MarketError::Conflict("this order is not a USDC order"));
-        }
         let escrowed = chain.pay.is_some();
         let now = now_secs();
         let mut stray = None;
@@ -5740,8 +4859,8 @@ impl Market {
             OrderStatus::Pending if pending_live(order, now) => {}
             // The buyer's transaction can land after the hold: the wallet was
             // slow, the box went offline before it reported the hash. The
-            // order is honoured while its units are still free, the same rule
-            // a late Stripe webhook gets. A refunded order stays refunded.
+            // order is honoured while its units are still free. A refunded
+            // order stays refunded.
             OrderStatus::Pending | OrderStatus::Expired => {
                 let room = state
                     .listings
@@ -5849,26 +4968,6 @@ impl Market {
             }
         }
     }
-
-    /// Handle a Stripe webhook delivery. `signature` is the raw header.
-    pub async fn webhook(&self, signature: &str, body: &[u8]) -> Result<(), MarketError> {
-        // The gate holds the signing secrets, so it does the check.
-        // It also refuses an event from the other mode, so `mode` is the
-        // event's own when it says one.
-        let mode = self.connect.verify_webhook(signature, body).await?;
-        let event: Value = serde_json::from_slice(body)
-            .map_err(|_| MarketError::Invalid("webhook body is not JSON"))?;
-        self.use_mode(mode).await?;
-        let mut state = self.state.lock().await;
-        if state.mode != Some(mode) {
-            return Err(MarketError::Conflict("the edge's Stripe mode changed"));
-        }
-        let mut next = state.clone();
-        if apply_event(&mut next, &event, now_secs()) {
-            self.commit(&mut state, next).await?;
-        }
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -5888,39 +4987,23 @@ mod tests {
             fee: fee_for(qty * 100, DEFAULT_FEE_BPS),
             currency: "eur".to_string(),
             status,
-            session_id: Some(format!("cs_{id}")),
             created_at,
             paid_at: None,
             expires_at: None,
             volume: None,
             claim: None,
             vm: None,
-            rail: Rail::Stripe,
             tx_hash: None,
             pay_to: None,
             pay_to_solana: None,
             paid_network: None,
             coin: None,
             escrow: None,
-            card: None,
             fee_offset: 0,
             offset_collected: false,
             offline_base: 0,
             boxes: None,
         }
-    }
-
-    fn completed(order: &Order) -> Value {
-        serde_json::json!({
-            "type": "checkout.session.completed",
-            "data": { "object": {
-                "id": order.session_id,
-                "client_reference_id": order.id,
-                "payment_status": "paid",
-                "amount_total": order.amount,
-                "currency": "EUR",
-            }}
-        })
     }
 
     fn paid(id: &str, kind: Kind, qty: u64, buyer: &str, expires_at: Option<u64>) -> Order {
@@ -5938,80 +5021,6 @@ mod tests {
             st.orders.insert(o.id.clone(), o);
         }
         st
-    }
-
-    #[test]
-    fn a_payment_starts_a_thirty_day_entitlement() {
-        let mut st = state_of(vec![order("ord_a", OrderStatus::Pending, 4, 0)]);
-        let o = st.orders["ord_a"].clone();
-        assert!(apply_event(&mut st, &completed(&o), 1_000));
-        assert_eq!(
-            st.orders["ord_a"].expires_at,
-            Some(1_000 + ENTITLEMENT_SECS)
-        );
-    }
-
-    #[test]
-    fn a_redelivered_event_is_applied_once() {
-        let mut st = MarketState::default();
-        st.sellers.insert(
-            "s".into(),
-            Seller {
-                account_id: "acct_x".into(),
-                ready: false,
-                box_uuid: None,
-                payout: None,
-                payout_solana: None,
-            },
-        );
-        let event = serde_json::json!({
-            "id": "evt_1",
-            "type": "account.updated",
-            "data": { "object": {
-                "id": "acct_x",
-                "details_submitted": true,
-                "payouts_enabled": true,
-                "capabilities": { "transfers": "active" },
-            }},
-        });
-        assert!(apply_event(&mut st, &event, 1_000));
-        assert!(st.sync.applied("evt_1"));
-        // Something else took the seller off the shelf since; a second
-        // delivery of the old event must not put it back.
-        st.sellers.get_mut("s").unwrap().ready = false;
-        assert!(!apply_event(&mut st, &event, 2_000));
-        assert!(!st.sellers["s"].ready);
-    }
-
-    #[test]
-    fn an_event_that_changes_nothing_is_not_remembered() {
-        let mut st = MarketState::default();
-        let event = serde_json::json!({ "id": "evt_9", "type": "charge.refunded" });
-        assert!(!apply_event(&mut st, &event, 1_000));
-        assert!(st.sync.is_empty());
-    }
-
-    #[test]
-    fn an_account_event_for_no_seller_is_not_tracked() {
-        let mut st = MarketState::default();
-        let event = serde_json::json!({
-            "id": "evt_2",
-            "created": 5,
-            "type": "account.updated",
-            "data": { "object": { "id": "acct_stranger" }},
-        });
-        assert!(!apply_event(&mut st, &event, 1_000));
-        assert!(st.sync.is_empty());
-    }
-
-    #[test]
-    fn delayed_payment_events_do_not_fulfil_orders() {
-        let mut st = state_of(vec![order("ord_a", OrderStatus::Pending, 4, 0)]);
-        let o = st.orders["ord_a"].clone();
-        let mut event = completed(&o);
-        event["type"] = "checkout.session.async_payment_succeeded".into();
-        assert!(!apply_event(&mut st, &event, 1_000));
-        assert_eq!(st.orders["ord_a"].status, OrderStatus::Pending);
     }
 
     #[test]
@@ -6354,21 +5363,14 @@ mod tests {
     }
 
     #[test]
-    fn capacity_counts_paid_and_pending_until_terminal_event() {
+    fn capacity_counts_paid_and_pending_until_the_hold_runs_out() {
         let mut state = MarketState::default();
         let now = 1_000_000;
         for o in [
             order("paid", OrderStatus::Paid, 3, 0),
             order("live", OrderStatus::Pending, 2, now - 60),
-            // Past its session with no terminal event yet: a `completed` for
-            // it may still arrive, so its units stay held.
-            order("late", OrderStatus::Pending, 7, now - 40 * 60),
-            order(
-                "lapsed",
-                OrderStatus::Pending,
-                4,
-                now - CHECKOUT_TTL_SECS - PENDING_HOLD_SECS - 1,
-            ),
+            order("late", OrderStatus::Pending, 7, now - USDC_HOLD_SECS + 1),
+            order("lapsed", OrderStatus::Pending, 4, now - USDC_HOLD_SECS),
             order("expired", OrderStatus::Expired, 5, now - 60),
         ] {
             state.orders.insert(o.id.clone(), o);
@@ -6378,139 +5380,8 @@ mod tests {
     }
 
     #[test]
-    fn webhook_signature_roundtrip_and_failures() {
-        let secret = "whsec_test";
-        let body = br#"{"type":"x"}"#;
-        let header = sign_webhook(secret, body, 1_000);
-        assert!(verify_signature(secret, &header, body, 1_000).is_ok());
-        assert!(verify_signature(secret, &header, body, 1_000 + 299).is_ok());
-        assert!(
-            verify_signature(secret, &header, body, 1_000 + 301).is_err(),
-            "stale timestamp"
-        );
-        assert!(
-            verify_signature(secret, &header, b"{}", 1_000).is_err(),
-            "tampered body"
-        );
-        assert!(
-            verify_signature("whsec_other", &header, body, 1_000).is_err(),
-            "wrong secret"
-        );
-        assert!(verify_signature(secret, "", body, 1_000).is_err());
-        assert!(verify_signature(secret, "t=1000", body, 1_000).is_err());
-        assert!(verify_signature(secret, "t=1000,v1=zz", body, 1_000).is_err());
-    }
-
-    #[test]
-    fn signature_accepts_any_matching_v1_during_secret_rotation() {
-        let secret = "whsec_new";
-        let body = b"{}";
-        let good = sign_webhook(secret, body, 5);
-        let good_v1 = good.split("v1=").nth(1).unwrap();
-        let header = format!("t=5,v1=00ff,v1={good_v1}");
-        assert!(verify_signature(secret, &header, body, 5).is_ok());
-    }
-
-    #[test]
-    fn paid_event_marks_the_order_paid_once() {
-        let mut state = MarketState::default();
-        let o = order("o1", OrderStatus::Pending, 2, 0);
-        state.orders.insert(o.id.clone(), o.clone());
-        assert!(apply_event(&mut state, &completed(&o), 77));
-        assert_eq!(state.orders["o1"].status, OrderStatus::Paid);
-        assert_eq!(state.orders["o1"].paid_at, Some(77));
-        assert!(
-            !apply_event(&mut state, &completed(&o), 99),
-            "redelivery is a no-op"
-        );
-        assert_eq!(state.orders["o1"].paid_at, Some(77));
-    }
-
-    #[test]
-    fn paid_event_must_match_the_recorded_order() {
-        let o = order("o1", OrderStatus::Pending, 2, 0);
-        let mut event = completed(&o);
-
-        for (field, value) in [
-            ("amount_total", serde_json::json!(1)),
-            ("currency", serde_json::json!("usd")),
-            ("id", serde_json::json!("cs_forged")),
-            ("payment_status", serde_json::json!("unpaid")),
-        ] {
-            let mut state = MarketState::default();
-            state.orders.insert(o.id.clone(), o.clone());
-            event["data"]["object"][field] = value;
-            assert!(!apply_event(&mut state, &event, 1), "{field}");
-            assert_eq!(state.orders["o1"].status, OrderStatus::Pending, "{field}");
-            event = completed(&o);
-        }
-    }
-
-    #[test]
-    fn expired_session_releases_only_a_pending_order() {
-        let mut state = MarketState::default();
-        let pending = order("p", OrderStatus::Pending, 1, 0);
-        let paid = order("d", OrderStatus::Paid, 1, 0);
-        state.orders.insert("p".into(), pending);
-        state.orders.insert("d".into(), paid);
-        assert_eq!(reserved(&state, "lst_1", CHECKOUT_TTL_SECS + 900), 2);
-        let event = |id: &str| {
-            serde_json::json!({
-                "type": "checkout.session.expired",
-                "data": { "object": { "id": format!("cs_{id}"), "client_reference_id": id } }
-            })
-        };
-        assert!(apply_event(&mut state, &event("p"), 1));
-        assert!(!apply_event(&mut state, &event("d"), 1));
-        assert_eq!(state.orders["p"].status, OrderStatus::Expired);
-        assert_eq!(state.orders["d"].status, OrderStatus::Paid);
-        assert_eq!(reserved(&state, "lst_1", CHECKOUT_TTL_SECS + 900), 1);
-    }
-
-    #[test]
-    fn a_failed_checkout_does_not_expire_an_order_already_paid() {
-        let mut state = state_of(vec![
-            order("p", OrderStatus::Pending, 1, 0),
-            order("d", OrderStatus::Paid, 1, 0),
-        ]);
-        assert!(release_failed_checkout(&mut state, "p"));
-        assert!(!release_failed_checkout(&mut state, "d"));
-        assert!(!release_failed_checkout(&mut state, "missing"));
-        assert_eq!(state.orders["p"].status, OrderStatus::Expired);
-        assert_eq!(state.orders["d"].status, OrderStatus::Paid);
-    }
-
-    #[test]
-    fn only_the_recorded_session_expiring_releases_an_order() {
-        let mut state = MarketState::default();
-        state
-            .orders
-            .insert("p".into(), order("p", OrderStatus::Pending, 1, 0));
-        let mut lost = order("lost", OrderStatus::Pending, 1, 0);
-        lost.session_id = None;
-        state.orders.insert("lost".into(), lost);
-        let event = |session: Option<&str>, id: &str| {
-            serde_json::json!({
-                "type": "checkout.session.expired",
-                "data": { "object": { "id": session, "client_reference_id": id } }
-            })
-        };
-        // An older session for the same order, and one with no id at all.
-        assert!(!apply_event(&mut state, &event(Some("cs_older"), "p"), 1));
-        assert!(!apply_event(&mut state, &event(None, "p"), 1));
-        assert_eq!(state.orders["p"].status, OrderStatus::Pending);
-        // With nothing recorded there is nothing to bind to, so the sweep
-        // decides, not an event.
-        assert!(!apply_event(&mut state, &event(Some("cs_any"), "lost"), 1));
-        assert!(!apply_event(&mut state, &event(None, "lost"), 1));
-        assert_eq!(state.orders["lost"].status, OrderStatus::Pending);
-        assert!(apply_event(&mut state, &event(Some("cs_p"), "p"), 1));
-        assert_eq!(state.orders["p"].status, OrderStatus::Expired);
-    }
-
-    #[test]
     fn a_stale_pending_order_is_recorded_as_expired_and_old_ones_are_dropped() {
-        let hold = CHECKOUT_TTL_SECS + PENDING_HOLD_SECS;
+        let hold = USDC_HOLD_SECS;
         let now = EXPIRED_RETENTION_SECS + hold + 10;
         let mut st = state_of(vec![
             order("fresh", OrderStatus::Pending, 1, now - 60),
@@ -6552,63 +5423,40 @@ mod tests {
         st.sellers.insert(
             "s".into(),
             Seller {
-                account_id: "acct_1".into(),
-                ready: false,
                 box_uuid: None,
                 payout: None,
                 payout_solana: None,
             },
         );
+        st.mode = Some(Mode::Test);
         let file = dir.join("market.json");
-        std::fs::write(&file, serde_json::to_vec(&st).unwrap()).unwrap();
-        let market = Market::open(MarketOpts {
-            state_file: file.to_string_lossy().into_owned(),
-            gate_socket: "/nonexistent".into(),
-            return_url: "https://example.test/market".into(),
-            currency: "eur".into(),
-            fee_bps: DEFAULT_FEE_BPS,
-            storage_class: DEFAULT_STORAGE_CLASS.into(),
-            storage_image: None,
-            hardware_catalogue: None,
-            vms: None,
-            usdc: None,
-            btc: None,
-            xmr: None,
-            cards: true,
-            zec: None,
-            coin_fee_limit: DEFAULT_COIN_FEE_LIMIT,
-            offline_refund_secs: crate::slots::DEFAULT_OFFLINE_SECS,
-            direct_pay: true,
-        })
-        .await
+        std::fs::write(
+            ledger_path(&file, Mode::Test),
+            serde_json::to_vec(&st).unwrap(),
+        )
         .unwrap();
-        market.use_mode(StripeMode::Live).await.unwrap();
+        let market = Market::open(opts_at(&file)).await.unwrap();
         // Every write now fails: the directory it renames into is gone.
         std::fs::remove_dir_all(&dir).unwrap();
 
         assert!(market.close_listing("s", "lst_1").await.is_err());
-        assert!(market.set_ready("s", true, None).await.is_err());
         assert!(market.mark_claimed("p", "market-b", "p").await.is_err());
         assert!(market.mark_provisioned("p", "market-b", "p").await.is_err());
-        st.mode = Some(StripeMode::Live);
         assert_eq!(market.state.lock().await.state, st);
     }
 
     fn opts_at(file: &Path) -> MarketOpts {
         MarketOpts {
             state_file: file.to_string_lossy().into_owned(),
-            gate_socket: "/nonexistent".into(),
-            return_url: "https://example.test/market".into(),
             currency: "eur".into(),
             fee_bps: DEFAULT_FEE_BPS,
             storage_class: DEFAULT_STORAGE_CLASS.into(),
             storage_image: None,
             hardware_catalogue: None,
             vms: None,
-            usdc: None,
+            usdc: crate::stablecoin::sepolia_opts(),
             btc: None,
             xmr: None,
-            cards: true,
             zec: None,
             coin_fee_limit: DEFAULT_COIN_FEE_LIMIT,
             offline_refund_secs: crate::slots::DEFAULT_OFFLINE_SECS,
@@ -6619,68 +5467,15 @@ mod tests {
     #[test]
     fn each_mode_has_its_own_ledger_file() {
         let file = Path::new("/var/lib/losos-registrar/market.json");
-        assert_eq!(ledger_path(file, StripeMode::Live), file);
+        assert_eq!(ledger_path(file, Mode::Live), file);
         assert_eq!(
-            ledger_path(file, StripeMode::Test),
+            ledger_path(file, Mode::Test),
             Path::new("/var/lib/losos-registrar/market-test.json")
         );
         assert_eq!(
-            ledger_path(Path::new("/m/market"), StripeMode::Test),
+            ledger_path(Path::new("/m/market"), Mode::Test),
             Path::new("/m/market-test")
         );
-    }
-
-    /// Nothing is written before the gate has said which mode its key is in,
-    /// so a write can never land in the wrong ledger.
-    #[tokio::test]
-    async fn nothing_is_written_before_the_mode_is_known() {
-        let dir = std::env::temp_dir().join(format!("market-nomode-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("market.json");
-        let market = Market::open(opts_at(&file)).await.unwrap();
-        assert_eq!(market.mode().await, None);
-        assert!(matches!(
-            market.expire_stale().await,
-            Ok(ref v) if v.is_empty()
-        ));
-        assert!(matches!(
-            market.browse(&Sharing::default()).await,
-            Err(MarketError::Unconfigured)
-        ));
-        assert!(!file.exists());
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    /// Going live opens the live ledger and leaves the test one on disk;
-    /// coming back to test finds it as it was.
-    #[tokio::test]
-    async fn switching_the_mode_switches_the_ledger() {
-        let dir = std::env::temp_dir().join(format!("market-switch-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("market.json");
-        let mut test = MarketState {
-            mode: Some(StripeMode::Test),
-            ..MarketState::default()
-        };
-        test.listings.insert("lst_1".into(), listing("lst_1", true));
-        std::fs::write(
-            ledger_path(&file, StripeMode::Test),
-            serde_json::to_vec(&test).unwrap(),
-        )
-        .unwrap();
-        let market = Market::open(opts_at(&file)).await.unwrap();
-
-        market.use_mode(StripeMode::Test).await.unwrap();
-        assert_eq!(market.mode().await, Some(StripeMode::Test));
-        assert!(market.state.lock().await.listings.contains_key("lst_1"));
-
-        market.use_mode(StripeMode::Live).await.unwrap();
-        assert_eq!(market.mode().await, Some(StripeMode::Live));
-        assert!(market.state.lock().await.listings.is_empty());
-
-        market.use_mode(StripeMode::Test).await.unwrap();
-        assert!(market.state.lock().await.listings.contains_key("lst_1"));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Only the buyer sets a door's key, only on its own bound storage, and
@@ -6695,14 +5490,13 @@ mod tests {
         let mut todo = paid("ord_t", Kind::Storage, 1, "b", Some(u64::MAX));
         todo.volume = None;
         let mut test = state_of(vec![bound, todo]);
-        test.mode = Some(StripeMode::Test);
+        test.mode = Some(Mode::Test);
         std::fs::write(
-            ledger_path(&file, StripeMode::Test),
+            ledger_path(&file, Mode::Test),
             serde_json::to_vec(&test).unwrap(),
         )
         .unwrap();
         let market = Market::open(opts_at(&file)).await.unwrap();
-        market.use_mode(StripeMode::Test).await.unwrap();
         let key = "0f".repeat(32);
 
         assert!(matches!(
@@ -6723,7 +5517,6 @@ mod tests {
         assert_ne!(upstream, key);
 
         let again = Market::open(opts_at(&file)).await.unwrap();
-        again.use_mode(StripeMode::Test).await.unwrap();
         assert!(again.door_volume("ord_a", &key).await.is_some());
         let other = "1e".repeat(32);
         again.set_door("ord_a", "b", &other).await.unwrap();
@@ -6739,16 +5532,14 @@ mod tests {
     async fn market_at(file: &Path, image: Option<&str>) -> Market {
         let mut opts = opts_at(file);
         opts.storage_image = image.map(str::to_string);
-        let market = Market::open(opts).await.unwrap();
-        market.use_mode(StripeMode::Test).await.unwrap();
-        market
+        Market::open(opts).await.unwrap()
     }
 
     /// Write `state` as the test ledger behind `file` and open it.
     async fn market_with(file: &Path, state: &MarketState, image: Option<&str>) -> Market {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(
-            ledger_path(file, StripeMode::Test),
+            ledger_path(file, Mode::Test),
             serde_json::to_vec(state).unwrap(),
         )
         .unwrap();
@@ -6819,11 +5610,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("market-stamp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("market.json");
-        let test = MarketState {
-            mode: Some(StripeMode::Test),
+        let live = MarketState {
+            mode: Some(Mode::Live),
             ..MarketState::default()
         };
-        std::fs::write(&file, serde_json::to_vec(&test).unwrap()).unwrap();
+        std::fs::write(
+            ledger_path(&file, Mode::Test),
+            serde_json::to_vec(&live).unwrap(),
+        )
+        .unwrap();
         assert!(matches!(
             Market::open(opts_at(&file)).await,
             Err(MarketError::Store(_))
@@ -6873,42 +5668,6 @@ mod tests {
     }
 
     #[test]
-    fn a_payment_for_an_order_whose_session_id_was_lost_is_still_fulfilled() {
-        let mut lost = order("o1", OrderStatus::Pending, 2, 0);
-        lost.session_id = None;
-        let mut st = state_of(vec![lost.clone()]);
-        let mut event = completed(&lost);
-        event["data"]["object"]["id"] = "cs_recovered".into();
-        assert!(apply_event(&mut st, &event, 10));
-        assert_eq!(st.orders["o1"].status, OrderStatus::Paid);
-        assert_eq!(st.orders["o1"].session_id.as_deref(), Some("cs_recovered"));
-        // Only something shaped like a Checkout Session id is adopted.
-        let mut st = state_of(vec![lost.clone()]);
-        event["data"]["object"]["id"] = "pi_not_a_session".into();
-        assert!(!apply_event(&mut st, &event, 10));
-        assert_eq!(st.orders["o1"].status, OrderStatus::Pending);
-    }
-
-    #[test]
-    fn a_payment_after_the_hold_is_honoured_only_while_the_units_are_free() {
-        let listing = Listing {
-            capacity: 5,
-            ..listing("lst_1", true)
-        };
-        let late = order("late", OrderStatus::Expired, 3, 0);
-        let mut st = state_of(vec![late.clone()]);
-        st.listings.insert(listing.id.clone(), listing);
-        assert!(apply_event(&mut st, &completed(&late), 10));
-        assert_eq!(st.orders["late"].status, OrderStatus::Paid);
-
-        // The same payment when someone else has bought the units since.
-        let mut st2 = state_of(vec![late.clone(), order("other", OrderStatus::Paid, 4, 0)]);
-        st2.listings = st.listings.clone();
-        assert!(!apply_event(&mut st2, &completed(&late), 10));
-        assert_eq!(st2.orders["late"].status, OrderStatus::Expired);
-    }
-
-    #[test]
     fn the_account_history_is_bounded_and_keeps_live_orders() {
         let now = 10 * ENTITLEMENT_SECS;
         let mut orders: Vec<Order> = (0..ACCOUNT_HISTORY as u64 + 50)
@@ -6923,53 +5682,6 @@ mod tests {
         assert_eq!(view[1].id, format!("old{:03}", ACCOUNT_HISTORY + 49));
     }
 
-    #[test]
-    fn account_updated_flips_readiness_both_ways() {
-        let mut state = MarketState::default();
-        state.sellers.insert(
-            "box".into(),
-            Seller {
-                account_id: "acct_1".into(),
-                ready: false,
-                box_uuid: None,
-                payout: None,
-                payout_solana: None,
-            },
-        );
-        let event = |ready: bool| {
-            serde_json::json!({
-                "type": "account.updated",
-                "data": { "object": {
-                    "id": "acct_1",
-                    "details_submitted": ready,
-                    "payouts_enabled": ready,
-                    "capabilities": { "transfers": if ready { "active" } else { "pending" } },
-                }}
-            })
-        };
-        assert!(apply_event(&mut state, &event(true), 1));
-        assert!(state.sellers["box"].ready);
-        assert!(!apply_event(&mut state, &event(true), 1));
-        assert!(apply_event(&mut state, &event(false), 1));
-        assert!(!state.sellers["box"].ready);
-    }
-
-    #[test]
-    fn unknown_events_and_objects_are_ignored() {
-        let mut state = MarketState::default();
-        let before = state.clone();
-        for event in [
-            serde_json::json!({ "type": "charge.refunded" }),
-            serde_json::json!({ "type": "checkout.session.completed", "data": { "object": {
-                "client_reference_id": "nope", "payment_status": "paid" }}}),
-            serde_json::json!({ "type": "account.updated", "data": { "object": { "id": "acct_x" }}}),
-            serde_json::json!({}),
-        ] {
-            assert!(!apply_event(&mut state, &event, 1));
-        }
-        assert_eq!(state, before);
-    }
-
     fn owing(fees_owed: u64, owed_since: Option<u64>) -> CoinSeller {
         CoinSeller {
             fees_owed,
@@ -6980,7 +5692,6 @@ mod tests {
 
     fn usdc_order(id: &str, amount: u64, fee_offset: u64, created_at: u64) -> Order {
         let mut o = order(id, OrderStatus::Pending, 1, created_at);
-        o.rail = Rail::Usdc;
         o.amount = amount;
         o.fee = fee_for(amount, DEFAULT_FEE_BPS);
         o.fee_offset = fee_offset;

@@ -78,10 +78,10 @@ use crate::config::{
 use crate::domains::{self, Doh, DomainError, Domains, DomainsView, Vouched};
 use crate::error::ApiError;
 use crate::gateway::Gateway;
-use crate::hardware::{Catalogue, Line};
+use crate::hardware::Catalogue;
 use crate::market::{
-    AccountView, CheckoutView, HardwareCheckoutView, Market, MarketError, NewListing, NewOrder,
-    OnboardView, Provision, PublicListing, Sharing,
+    AccountView, CheckoutView, Market, MarketError, NewListing, NewOrder, Provision, PublicListing,
+    Sharing,
 };
 use crate::official;
 use crate::onramp::{Onramp, OnrampError, OrderView};
@@ -92,7 +92,6 @@ use crate::relay::{
 };
 use crate::routes::{self, Bindings, PassKey, PlanInput, RouteRow, TableFile};
 use crate::secondary::{self, ClusterFile, Peers, SyncMsg};
-use crate::stripe_gate::{GATE_TIMEOUT, MAX_GATE_CALLS_PER_REQUEST};
 use crate::window::{self, valid_hhmm, valid_tz, ComputeWindow};
 use crate::zone::{self, ZoneNames};
 
@@ -130,36 +129,20 @@ const MAX_BODY_BYTES: usize = 16 * 1024;
 /// able to authenticate a tenant on an internet-facing route.
 const MIN_TOKEN_LEN: usize = 32;
 
-/// Stripe events (`account.updated` especially) outgrow the 16 KiB every other
-/// route is held to. Still bounded: the body is buffered before it is verified.
+/// Onramp webhooks outgrow the 16 KiB every other route is held to. Still bounded: the body is buffered before it is verified.
 const MAX_WEBHOOK_BYTES: usize = 256 * 1024;
 
 /// Wall-clock budget for one request, end to end. Without it a slow-loris
 /// client holds a connection (and a concurrency permit) indefinitely.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Budget for the two market routes that wait on Stripe through the gate:
-/// onboarding (up to [`MAX_GATE_CALLS_PER_REQUEST`] sequential round trips) and
-/// ordering (two). Held to [`REQUEST_TIMEOUT`] they returned 504 on a slow but
-/// healthy Stripe after the account or session had already been made, and no
-/// link came back. Two seconds on top cover the store writes between calls.
-/// Still bounded, and still under the same in-flight cap.
-const STRIPE_ROUTE_TIMEOUT: Duration =
-    Duration::from_secs(GATE_TIMEOUT.as_secs() * MAX_GATE_CALLS_PER_REQUEST as u64 + 2);
-
-/// The routes [`STRIPE_ROUTE_TIMEOUT`] applies to.
-const STRIPE_ROUTES: [&str; 3] = [
-    "/market/seller/onboard",
-    "/market/orders",
-    "/market/hardware/checkout",
-];
-
 /// The coin routes ask the edge's own node several things in a row (the
 /// chain, a descriptor, an import) and may wait on both price sources, so
 /// they get more than [`REQUEST_TIMEOUT`] and still stay under the box's
-/// 25 s relay.
+/// 25 s relay. An order's invoice compares the networks' fees.
 const COIN_ROUTE_TIMEOUT: Duration = Duration::from_secs(20);
-const COIN_ROUTES: [&str; 3] = [
+const COIN_ROUTES: [&str; 4] = [
+    "/market/orders",
     "/market/coins/key",
     "/market/coins/pay",
     // Reads every tap of a meter back from the chain.
@@ -237,7 +220,7 @@ struct AppState {
     /// within one `heartbeat_ttl`, [`reconcile_once`] does not prune: see
     /// there.
     last_shed: Arc<std::sync::Mutex<Option<std::time::Instant>>>,
-    /// `None` unless `--market-gate-socket` was given.
+    /// `None` unless `--market-usdc` was given.
     market: Option<Arc<Market>>,
     /// Binance's on-ramp (`crate::onramp`); `None` without
     /// `--onramp-binance-api`.
@@ -642,9 +625,9 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
     let inference = match &opts.inference {
         None => None,
         Some(i) => {
-            if opts.market.as_ref().and_then(|m| m.usdc.as_ref()).is_none() {
+            if opts.market.is_none() {
                 return Err(miette!(
-                    "--inference-models needs the market with USDC (--market-usdc): models are paid for through it"
+                    "--inference-models needs the market (--market-usdc): models are paid for through it"
                 ));
             }
             let state_file = Path::new(&opts.registry_path).with_file_name("inference.json");
@@ -876,14 +859,12 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         // which tier its link to this edge is, and the gateways' sync.
         .route("/cluster/secondary", get(secondary_info))
         .route(secondary::SYNC_ROUTE, post(secondary_sync))
-        // The optional Stripe Connect market. Every route answers 503 unless
-        // the edge was started with `--market-gate-socket`. Browsing is
+        // The optional market, settled in USDC and coins. Every route answers
+        // 503 unless the edge was started with `--market-usdc`. Browsing is
         // anonymous and shows no seller identity; everything else takes the
-        // appliance token like the routes above; the webhook is authenticated
-        // by Stripe's signature instead and needs a larger body than the rest.
+        // appliance token like the routes above.
         .route("/market/listings", get(market_browse).post(market_list))
         .route("/market/listings/close", post(market_close))
-        .route("/market/seller/onboard", post(market_onboard))
         .route("/market/orders", post(market_order))
         .route("/market/payout", post(market_payout))
         .route("/market/sales/release", post(market_release))
@@ -904,7 +885,6 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         .route("/market/taps/confirm", post(llm::confirm))
         .route("/market/taps/stop", post(llm::stop))
         .route("/market/hardware", get(market_hardware))
-        .route("/market/hardware/checkout", post(market_hardware_checkout))
         // Virtual machines (crate::vms): the catalogue is anonymous like the
         // shelf, the rest take the appliance token. The two file transfers
         // are merged below, outside the body cap and the timeout.
@@ -912,10 +892,6 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         .route("/market/vm-images/ticket", post(vm::ticket))
         .route("/market/vm-images/remove", post(vm::remove))
         .route("/market/vms/status", post(vm::status))
-        .route(
-            "/market/webhook",
-            post(market_webhook).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BYTES)),
-        )
         // Euros to USDC at Binance (crate::onramp): 503 unless the edge has
         // a Binance partner. The two box routes take the appliance token;
         // the webhook is authenticated by Binance's signature.
@@ -994,8 +970,8 @@ pub(crate) async fn shutdown_signal() {
 }
 
 /// Outermost middleware: shed load past [`MAX_INFLIGHT`], then bound whatever
-/// runs inside by [`REQUEST_TIMEOUT`], or [`STRIPE_ROUTE_TIMEOUT`] on the
-/// routes that wait on Stripe.
+/// runs inside by [`REQUEST_TIMEOUT`], or a longer budget on the routes that
+/// wait on a chain, GitHub or a TPM.
 async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Response {
     let Ok(_permit) = Arc::clone(&st.limiter).try_acquire_owned() else {
         tracing::warn!(target: Action::Serve.target(), "shedding request: {MAX_INFLIGHT} in flight");
@@ -1004,9 +980,7 @@ async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Response
         }
         return (StatusCode::SERVICE_UNAVAILABLE, "busy; retry later").into_response();
     };
-    let budget = if STRIPE_ROUTES.contains(&req.uri().path()) {
-        STRIPE_ROUTE_TIMEOUT
-    } else if COIN_ROUTES.contains(&req.uri().path()) {
+    let budget = if COIN_ROUTES.contains(&req.uri().path()) {
         COIN_ROUTE_TIMEOUT
     } else if req.uri().path().starts_with("/operator/tokens") {
         GITHUB_ROUTE_TIMEOUT
@@ -1909,7 +1883,6 @@ async fn market_of(st: &AppState) -> Result<&Arc<Market>, ApiError> {
         .market
         .as_ref()
         .ok_or(ApiError::Market(MarketError::Unconfigured))?;
-    market.check_mode().await?;
     Ok(market)
 }
 
@@ -2040,28 +2013,6 @@ async fn onramp_webhook(
     })))
 }
 
-/// `box_uuid` is the box's own UUID, written onto its Stripe account. Optional
-/// so a box that predates it still onboards.
-#[derive(Debug, Deserialize)]
-struct MarketOnboardReq {
-    #[serde(flatten)]
-    auth: MarketAuth,
-    #[serde(default)]
-    box_uuid: Option<String>,
-}
-
-async fn market_onboard(
-    State(st): State<AppState>,
-    Json(req): Json<MarketOnboardReq>,
-) -> Result<Json<OnboardView>, ApiError> {
-    let market = market_tenant(&st, &req.auth).await?;
-    Ok(Json(
-        market
-            .onboard(&req.auth.appliance_id, req.box_uuid.as_deref())
-            .await?,
-    ))
-}
-
 async fn market_list(
     State(st): State<AppState>,
     Json(req): Json<MarketListReq>,
@@ -2117,6 +2068,10 @@ struct MarketPayoutReq {
     /// `evm` when absent, which is what a box built before Solana sends.
     #[serde(default)]
     family: Option<String>,
+    /// The box's public UUID (`backend/src/boxid.rs`), which names it in the
+    /// edge's zone (`crate::domains`).
+    #[serde(default)]
+    box_uuid: Option<String>,
 }
 
 /// `POST /market/payout`: the seller's wallet signs the payout address.
@@ -2131,7 +2086,13 @@ async fn market_payout(
         Some(_) => return Err(MarketError::Invalid("family is evm or solana").into()),
     };
     market
-        .set_payout(&req.auth.appliance_id, &req.address, &req.signature, family)
+        .set_payout(
+            &req.auth.appliance_id,
+            &req.address,
+            &req.signature,
+            family,
+            req.box_uuid.as_deref(),
+        )
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -2228,6 +2189,9 @@ struct MarketCoinKeyReq {
     /// Monero: the wallet's private view key. Zcash takes none.
     #[serde(default)]
     view_key: Option<String>,
+    /// The box's public UUID, as on `/market/payout`.
+    #[serde(default)]
+    box_uuid: Option<String>,
 }
 
 /// `POST /market/coins/key`: the watch-only key this seller is paid to in a
@@ -2243,6 +2207,7 @@ async fn market_coin_key(
             &req.coin,
             &req.key,
             req.view_key.as_deref(),
+            req.box_uuid.as_deref(),
         )
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -2518,28 +2483,6 @@ async fn market_hardware(State(st): State<AppState>) -> Result<Json<Catalogue>, 
     Ok(Json(market.hardware()?))
 }
 
-#[derive(Debug, Deserialize)]
-struct HardwareCheckoutReq {
-    #[serde(flatten)]
-    auth: MarketAuth,
-    items: Vec<Line>,
-}
-
-/// `POST /market/hardware/checkout`: a Stripe Checkout for boxes and
-/// gateways. Any tenant may buy; the `market` bit is about trading with
-/// other tenants, and this is a sale by the operator.
-async fn market_hardware_checkout(
-    State(st): State<AppState>,
-    Json(req): Json<HardwareCheckoutReq>,
-) -> Result<(StatusCode, Json<HardwareCheckoutView>), ApiError> {
-    authenticate(&st, &req.auth.appliance_id, &req.auth.token).await?;
-    let market = market_of(&st).await?;
-    let checkout = market
-        .hardware_checkout(&req.auth.appliance_id, req.items)
-        .await?;
-    Ok((StatusCode::CREATED, Json(checkout)))
-}
-
 /// Body of the domain routes that name one domain.
 #[derive(Debug, Deserialize)]
 struct DomainReq {
@@ -2563,12 +2506,11 @@ fn domains_of(st: &AppState) -> Result<&Arc<Domains>, ApiError> {
     Ok(domains)
 }
 
-/// The tenant's Stripe data as the domain module reads it: `None` on an edge
-/// with no market, for a box with no account, and for one Stripe has not
-/// finished checking.
+/// The tenant as the domain module reads it: `None` on an edge with no
+/// market, and for a box buyers cannot pay (no payout address or coin key).
 async fn vouched_for(st: &AppState, tenant: &str) -> Option<Vouched> {
     let market = st.market.as_ref()?;
-    Vouched::from_seller(market.seller(tenant).await.as_ref())
+    Vouched::from_seller(tenant, market.seller(tenant).await.as_ref())
 }
 
 /// Authenticate first, so a caller without a token learns nothing about
@@ -2635,7 +2577,7 @@ async fn domains_add(
     let store = &tenant.store;
     if tenant.vouched.is_none() {
         return Err(ApiError::Domains(DomainError::Conflict(
-            "a custom domain needs this box's Stripe account, checked by Stripe; finish it on the Market pane first",
+            "a custom domain needs a USDC payout address or a coin key; set one on the Market pane first",
         )));
     }
     let domain = domains::normalize_domain(&req.domain, &store.opts)?;
@@ -2787,7 +2729,7 @@ async fn check_claims(st: &AppState, store: &domains::Domains, doh: &domains::Do
             .wallets
             .get(&claim.tenant)
             .map(|w| w.address.clone());
-        // No Stripe data: nothing to look up, the answer is already known.
+        // Not payable: nothing to look up, the answer is already known.
         let observed = if vouched.is_some() {
             doh.observe(&claim.domain, wallet.is_some()).await
         } else {
@@ -2927,24 +2869,6 @@ async fn check_published(
     }
 }
 
-/// Stripe's event delivery. No appliance token: the signature over the raw body
-/// is the credential, so the body is taken as bytes and never re-serialised.
-async fn market_webhook(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<StatusCode, ApiError> {
-    let market = market_of(&st).await?;
-    let signature = headers
-        .get("stripe-signature")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(ApiError::Market(MarketError::BadSignature))?;
-    market.webhook(signature, &body).await?;
-    // A payment may just have become a volume to provision.
-    st.notify.notify_one();
-    Ok(StatusCode::OK)
-}
-
 /// Expire pending orders whose hold has run out, free the units of lapsed
 /// storage orders whose claim an operator has deleted, then provision the
 /// volume for every paid storage order that lacks one.
@@ -3043,12 +2967,6 @@ async fn fulfil_market(st: &AppState) {
     let Some(market) = &st.market else {
         return;
     };
-    // Which ledger to work on follows the gate's key. Once a request has
-    // told, the pass keeps to that ledger: its orders are still owed their
-    // volumes even if the key changes before the next request notices.
-    if market.mode().await.is_none() && market.check_mode().await.is_err() {
-        return;
-    }
     // A coin payment seen in time completes its order even after the hold
     // ran out, so read the payments before expiring anything.
     market.settle_coins().await;
@@ -3093,7 +3011,6 @@ async fn fulfil_market(st: &AppState) {
         }
     }
     market.taps_pass().await;
-    market.settle_cards().await;
     vm::fulfil(st, market).await;
     let pending = market.pending_provisions().await;
     let lapsed = market.lapsed_volumes().await;
@@ -3967,8 +3884,8 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
         }
     }
 
-    // The domain half: a name in the edge's zone for each box Stripe vouches
-    // for, every proved custom domain, and the zone file itself. Computed
+    // The domain half: a name in the edge's zone for each box buyers can
+    // pay, every proved custom domain, and the zone file itself. Computed
     // before the Traefik routes so both describe the same moment.
     let (extra_hosts, mut zone_names) = domain_hosts(st, &enriched, &tenants).await;
     // On a spoke, the names the hub routes to a box behind it: the box needs
@@ -4149,7 +4066,7 @@ async fn domain_hosts(
             if !tenants.contains_key(&tenant) {
                 continue;
             }
-            if let Some(v) = Vouched::from_seller(Some(&seller)) {
+            if let Some(v) = Vouched::from_seller(&tenant, Some(&seller)) {
                 let target = store.opts.target_for(&v.box_uuid);
                 names.add_fqdn(&target, zone);
                 if let Some(r) = record(&tenant) {

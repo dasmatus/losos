@@ -291,7 +291,6 @@ pkgs.testers.nixosTest {
           market = {
             enable = true;
             currency = "usd";
-            cards.enable = false;
             usdc = {
               enable = true;
               networks.base = {

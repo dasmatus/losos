@@ -3853,10 +3853,8 @@ export interface EdgeMarketSettings {
   coin_fee_limit_bps?: number;
   /** How long a box may be offline before its buyers are refunded, in seconds. */
   offline_refund_after_secs?: number;
-  /** The card currency, lower-case ISO 4217. */
+  /** The market's currency, lower-case ISO 4217. */
   currency?: string;
-  /** Where Stripe sends a buyer back to, https only. */
-  return_url?: string;
   /** Pay sellers directly instead of through the platform. */
   direct_pay?: boolean;
 }
@@ -3870,7 +3868,6 @@ export interface EdgeDefaults {
     coin_fee_limit_bps: number | null;
     offline_refund_after_secs: number | null;
     currency: string | null;
-    return_url: string | null;
     direct_pay: boolean | null;
   };
 }
