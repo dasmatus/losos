@@ -104,7 +104,7 @@ export function AccountPane({ locked }: { locked: boolean }) {
       <PasswordSection account={state.account} data={account} disabled={disabled} />
       <FactorsSection account={state.account} disabled={disabled} />
       <PicturesSection disabled={disabled} />
-      <WindowsSection disabled={disabled} />
+      <WindowsSection disabled={disabled} gate={shareGate(state.account)} />
     </>
   );
 }
@@ -731,7 +731,14 @@ function CodeRow({ disabled }: { disabled: boolean }) {
  * of the password the box only makes while it sees the password itself: a
  * password set or checked since the share came on is enough, and otherwise
  * the person types it here once. Nothing to show while the share is off. */
-function WindowsSection({ disabled }: { disabled: boolean }) {
+/* What closes the Windows share: a second step or a hold. The account is
+ * asked again when the tab gets the focus back, so a factor removed on
+ * LosOS Login's page changes this and the share's state is asked again. */
+function shareGate(account: Account): string {
+  return [account.factors.app, account.factors.passkeys.length, ...account.locked].join("|");
+}
+
+function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string }) {
   const t = useT();
   const id = React.useId();
   const [share, setShare] = React.useState<WindowsShare | null>(null);
@@ -745,7 +752,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
       .then(setShare)
       .catch(() => setShare(null));
     return () => controller.abort();
-  }, []);
+  }, [gate]);
 
   if (share === null || !share.on) return null;
   const address = `\\\\${share.host}\\${share.share}`;
@@ -778,7 +785,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
         <Row last={share.ready || share.held}>
           <RowText
             title={t("account.windows.signIn")}
-            detail={share.held ? t("account.windows.heldDetail") : undefined}
+            hint={share.held ? t("account.windows.heldDetail") : undefined}
           />
           <Badge variant={share.ready ? "ok" : "neutral"} data-testid="account-windows-ready">
             {share.ready
