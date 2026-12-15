@@ -53,7 +53,7 @@ enum Commands {
         #[arg(long)]
         allow_private_net: bool,
         /// Where lososd writes the edge path; the VM tests point it elsewhere.
-        #[arg(long, default_value = losos_gate::RUN_DIR)]
+        #[arg(long, default_value = losos_gate::RunFile::Dir.path())]
         run_dir: PathBuf,
     },
 }
@@ -134,12 +134,14 @@ struct GateFiles;
 impl GateFiles {
     /// The gate as it stands now, from the two files lososd keeps.
     fn gate_now(run_dir: &Path) -> Gate {
-        let path_env =
-            fs::read_to_string(run_dir.join(GateFiles::file_name(losos_gate::PATH_FILE))).ok();
+        let path_env = fs::read_to_string(
+            run_dir.join(GateFiles::file_name(losos_gate::RunFile::EdgePath.path())),
+        )
+        .ok();
         let none = run_dir
-            .join(GateFiles::file_name(losos_gate::NONE_FILE))
+            .join(GateFiles::file_name(losos_gate::RunFile::NoEdge.path()))
             .exists();
-        let g = losos_gate::gate(path_env.as_deref(), none);
+        let g = losos_gate::Gate::decide(path_env.as_deref(), none);
         if g.open {
             Gate::open()
         } else {
