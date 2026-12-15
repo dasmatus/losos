@@ -1,17 +1,10 @@
 # The mesh configuration mirror, signed (modules/autoprovision.nix,
-# backend/src/mesh_sign.rs, backend/src/losos/mesh.rs).
-#
-# Two boxes with the real lososd keep their modules/overrides.nix in step
-# through a git mirror a third machine serves over plain git:// with pushes
-# open to anyone, which is the worst transport a mesh can pick. The test
-# asserts what only booted boxes show:
-#
-#   * a box seeds the mirror with its text and its own signature;
-#   * a box refuses a text signed by a box it does not trust, and names it;
-#   * once the key is trusted, it takes the signed text and commits it;
-#   * whoever writes to the mirror cannot get a text taken by editing a
-#     signed one, dropping the signature, or replaying an older signed text;
-#   * a trusted box cannot move a setting only the owner sets on each box.
+# backend/src/mesh_sign.rs, backend/src/losos/mesh.rs). Two boxes with the
+# real lososd keep modules/overrides.nix in step through a git:// mirror that
+# anyone may push to, the worst transport a mesh can pick. A box seeds it
+# signed; a box refuses a text from a key it does not trust and names it, then
+# takes it once trusted; edits, a dropped signature and a replayed older text
+# are refused; a trusted box cannot move a setting only the owner sets.
 { pkgs }:
 
 let
@@ -120,9 +113,6 @@ pkgs.testers.nixosTest {
             "cd /tmp/work && git -c user.name=mallory -c user.email=m@example.org " + args
         ).strip()
 
-    def head():
-        return mirror.succeed("git -C /srv/git/mesh.git rev-parse provision").strip()
-
     def seal_at(text):
         return int(next(l for l in text.splitlines() if l.startswith("at "))[3:])
 
@@ -172,7 +162,6 @@ pkgs.testers.nixosTest {
 
     with subtest("whoever writes to the mirror cannot get a text taken"):
         mirror.succeed("git clone -q git://localhost/mesh.git /tmp/work")
-        signed_head = head()
         # Edited after signing.
         mirror_git("checkout -q provision")
         mirror.succeed("sed -i 's/repos.enable = false/repos.enable = true/' /tmp/work/modules/overrides.nix")
@@ -193,7 +182,6 @@ pkgs.testers.nixosTest {
         assert seal_at(mirror.succeed("cat /tmp/work/modules/overrides.nix.sig")) == first_seal_at
         wait_for(beta, "refused", "older than the configuration this box already has")
         assert "losos.repos.enable = false;" in overrides(beta), overrides(beta)
-        print("signed head before the writes:", signed_head)
 
     with subtest("a trusted box cannot move a setting only the owner sets"):
         # alpha's own next word is signed and fast-forwards over the writes.
