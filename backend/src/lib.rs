@@ -97,6 +97,7 @@ pub mod sections;
 pub mod setup;
 pub mod sheets;
 pub mod signin;
+pub mod signon;
 pub mod site;
 pub mod store;
 pub mod supervisor;
