@@ -25,9 +25,11 @@ impl VersionVector {
         vv
     }
 
-    /// Count one more write by `writer`.
+    /// Count one more write by `writer`. A counter at `u64::MAX` stays
+    /// there rather than wrapping back below its peers.
     pub fn bump(&mut self, writer: u64) {
-        *self.0.entry(writer).or_insert(0) += 1;
+        let count = self.0.entry(writer).or_insert(0);
+        *count = count.saturating_add(1);
     }
 
     /// The counter of `writer`, zero when it never wrote.
@@ -40,7 +42,7 @@ impl VersionVector {
     /// versions together with the writer's id.
     #[must_use]
     pub fn total(&self) -> u64 {
-        self.0.values().sum()
+        self.0.values().fold(0, |sum, n| sum.saturating_add(*n))
     }
 
     /// How `self` relates to `other`.
