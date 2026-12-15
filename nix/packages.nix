@@ -761,7 +761,7 @@ images
     pname = "losos";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -780,7 +780,7 @@ images
     pname = "losos-static";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -801,7 +801,7 @@ images
     dir = ./../admin-ui/tui;
     wasm = "losos";
     uiSrc = lososUiSrc;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

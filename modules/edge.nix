@@ -1110,10 +1110,20 @@ let
     "--ech-public-name"
     echPublicName
   ];
-  # The `default` TLS option is the one a handshake to the public name
-  # meets, so it carries the key; Traefik reads the file when it loads this.
-  echYml = (pkgs.formats.yaml { }).generate "losos-ech.yml" {
-    tls.options.default.echKeys = [ echKeyFile ];
+  # The `default` TLS option is the one every handshake Traefik ends meets
+  # (the edge's own names, boxes it terminates for, HTTP/3). The X25519MLKEM768
+  # hybrid first, as modules/tls-groups.nix puts it on the box; with ECH the
+  # option also carries the key, which Traefik reads when it loads this.
+  tlsOptionsYml = (pkgs.formats.yaml { }).generate "losos-tls-options.yml" {
+    tls.options.default = {
+      curvePreferences = [
+        "X25519MLKEM768"
+        "X25519"
+        "CurveP256"
+        "CurveP384"
+      ];
+    }
+    // lib.optionalAttrs echOn { echKeys = [ echKeyFile ]; };
   };
 
   # Credentials the registrar decrypts. The list is empty on an edge that
@@ -1604,16 +1614,11 @@ in
       "r /etc/traefik/dynamic/losos.yml - - - - -"
       "r /etc/traefik/dynamic/losos-vms.yml - - - - -"
       "r /etc/traefik/dynamic/hidden.yml - - - - -"
+      # An older edge's ECH-only file; tls-options.yml holds the key now.
+      "r /etc/traefik/dynamic/ech.yml - - - - -"
+      "L+ /etc/traefik/dynamic/tls-options.yml - - - - ${tlsOptionsYml}"
     ]
-    ++ (
-      if echOn then
-        [
-          "d /var/lib/losos-ech 2750 root traefik - -"
-          "L+ /etc/traefik/dynamic/ech.yml - - - - ${echYml}"
-        ]
-      else
-        [ "r /etc/traefik/dynamic/ech.yml - - - - -" ]
-    )
+    ++ lib.optionals echOn [ "d /var/lib/losos-ech 2750 root traefik - -" ]
     ++ lib.optionals cfg.vms.enable [
       "L+ /etc/traefik/dynamic/register-vm-transfer.yml - - - - ${toString vmTransferYml}"
     ]
@@ -1776,7 +1781,7 @@ in
       };
     };
 
-    # The ECH key exists before Traefik reads ech.yml, which inlines the file
+    # The ECH key exists before Traefik reads tls-options.yml, which inlines the file
     # once at load, and before the registrar renders the zone. The registrar
     # reads the same file with the same public name, so it never makes a
     # second key; a changed publicName makes a new one here, and Traefik

@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::WebPkiServerVerifier;
-use rustls::crypto::{ring, verify_tls12_signature, verify_tls13_signature, CryptoProvider};
+use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvider};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{DigitallySignedStruct, RootCertStore, SignatureScheme};
 use sha2::{Digest, Sha256};
@@ -155,8 +155,21 @@ pub struct Http {
 const MAX_BODY: u64 = 4 << 20;
 
 impl Http {
+    /// aws-lc-rs, whose default key exchanges put the X25519MLKEM768
+    /// hybrid first; ring, which has no ML-KEM, only where aws-lc-rs does
+    /// not build (the browser).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn provider() -> CryptoProvider {
+        rustls::crypto::aws_lc_rs::default_provider()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn provider() -> CryptoProvider {
+        rustls::crypto::ring::default_provider()
+    }
+
     pub fn new(trust: Trust) -> Http {
-        let provider = Arc::new(ring::default_provider());
+        let provider = Arc::new(Http::provider());
         let mut roots = RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let web = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
@@ -172,7 +185,7 @@ impl Http {
         });
         let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
-            .expect("ring supports the default versions")
+            .expect("the provider supports the default versions")
             .dangerous()
             .with_custom_certificate_verifier(verifier.clone())
             .with_no_client_auth();

@@ -115,6 +115,21 @@ pkgs.testers.nixosTest {
         )
         assert "losos" in out, f"HTTPS did not serve the vhost: {out!r}"
 
+    with subtest("the handshake is post-quantum, and classical clients still get in"):
+        # modules/tls-groups.nix: a client that offers the X25519MLKEM768
+        # hybrid gets it, and one that offers only X25519 or P-256 is still
+        # served, on TLS 1.3 and 1.2 alike.
+        hello = "openssl s_client -connect 127.0.0.1:443 -servername mattbox.local -brief"
+        pq = machine.succeed(f"{hello} -groups X25519MLKEM768:X25519 </dev/null 2>&1")
+        assert "Negotiated TLS1.3 group: X25519MLKEM768" in pq, pq
+        for group, key in [("X25519", "X25519"), ("P-256", "prime256v1")]:
+            old = machine.succeed(f"{hello} -groups {group} </dev/null 2>&1")
+            assert "Peer Temp Key:" in old and key in old, old
+        tls12 = machine.succeed(f"{hello} -tls1_2 </dev/null 2>&1")
+        assert "Protocol version: TLSv1.2" in tls12, tls12
+        conf = machine.succeed("cat $(systemctl cat nginx | grep -o '/nix/store/[^ ]*nginx.conf' | head -1)")
+        assert conf.count("ssl_ecdh_curve X25519MLKEM768:") == 2, conf
+
     with subtest("plain HTTP still serves"):
         # :443 is useless until the owner has trusted the certificate, and the
         # page that hands it to them is served over :80. Closing :80 would make

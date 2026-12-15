@@ -1,0 +1,29 @@
+// CI's Android builds read Maven Central through Google's mirror of it.
+// repo.maven.apache.org answers 429 Too Many Requests to busy GitHub
+// runners, and the plugin portal redirects Kotlin's artifacts there too.
+// Copied into ~/.gradle/init.d by native-app.yml and mobile-release.yml.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def central = 'https://repo.maven.apache.org/maven2'
+
+def useMirror = { RepositoryHandler repositories ->
+    repositories.configureEach { repository ->
+        if (repository instanceof MavenArtifactRepository
+                && repository.url.toString().startsWith(central)) {
+            repository.url = mirror
+        }
+    }
+}
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}
