@@ -47,7 +47,7 @@ impl Articles {
         let mut cx = c.context();
         cx.closed = closed.as_deref();
         let views: Vec<PostView> = comments.iter().map(|p| Views::post_view(&f, p)).collect();
-        let main = page::article(&c.m, &cx, &Views::article_view(&f, &a), &views, topic_id);
+        let main = page::Views::article(&c.m, &cx, &Views::article_view(&f, &a), &views, topic_id);
         Frames::render(&f, &req, &c, &a.title, "blog", StatusCode::OK, main).await
     }
 
@@ -64,7 +64,7 @@ impl Articles {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::editor(&c.m, &cx, &name, None);
+        let main = page::Views::editor(&c.m, &cx, &name, None);
         Frames::render(
             &f,
             &req,
@@ -94,7 +94,7 @@ impl Articles {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::editor(&c.m, &cx, &name, Some(&Views::article_view(&f, &a)));
+        let main = page::Views::editor(&c.m, &cx, &name, Some(&Views::article_view(&f, &a)));
         Frames::render(
             &f,
             &req,

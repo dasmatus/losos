@@ -18,7 +18,7 @@ impl Blogs {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::blogs(&c.m, &cx, &rows);
+        let main = page::Views::blogs(&c.m, &cx, &rows);
         Frames::render(
             &f,
             &req,
@@ -107,7 +107,7 @@ impl Blogs {
         let mut cx = c.context();
         cx.closed = closed.as_deref();
         let shown = Views::label(&f, &name);
-        let main = page::blog(
+        let main = page::Views::blog(
             &c.m,
             &cx,
             &name,
@@ -143,7 +143,7 @@ impl Blogs {
         let mut xml = String::from(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">",
         );
-        let home = format!("{base}{}", page::blog_href(&name));
+        let home = format!("{base}{}", page::Links::blog(&name));
         xml.push_str(&format!(
             "<title>{}</title><id>{}</id><link href=\"{}\"/><link rel=\"self\" href=\"{}/feed.xml\"/><updated>{}</updated>",
             esc(&display),
@@ -153,7 +153,7 @@ impl Blogs {
             ap::Signatures::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0))
         ));
         for a in &articles {
-            let url = format!("{base}{}", page::article_href(&name, &a.slug));
+            let url = format!("{base}{}", page::Links::article(&name, &a.slug));
             xml.push_str(&format!(
                 "<entry><title>{}</title><id>{}</id><link href=\"{}\"/><published>{}</published><updated>{}</updated><author><name>{}</name></author><summary>{}</summary><content type=\"html\">{}</content></entry>",
                 esc(&a.title),

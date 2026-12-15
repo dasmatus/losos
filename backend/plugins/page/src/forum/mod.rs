@@ -117,6 +117,9 @@ pub struct ArticleView {
     pub updated: Option<String>,
 }
 
+/// Every Forum and blog page, one method each.
+pub struct Views;
+
 mod article;
 mod blogs;
 mod board;
@@ -125,14 +128,7 @@ mod editor;
 mod lists;
 mod parts;
 mod topic;
-pub use article::*;
-pub use blogs::*;
-pub use board::*;
-pub use channel::*;
-pub use editor::*;
-pub use lists::*;
 pub use parts::*;
-pub use topic::*;
 
 #[cfg(test)]
 mod tests;

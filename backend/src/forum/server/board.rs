@@ -16,7 +16,7 @@ impl Board {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::index(&c.m, &cx, &views);
+        let main = page::Views::index(&c.m, &cx, &views);
         Frames::render(
             &f,
             &req,
@@ -47,7 +47,7 @@ impl Board {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::latest(&c.m, &cx, &views, page_n, more);
+        let main = page::Views::latest(&c.m, &cx, &views, page_n, more);
         Frames::render(
             &f,
             &req,
@@ -87,14 +87,14 @@ impl Board {
         let view = Views::category_view(&cat);
         let main = if cat.kind == "channel" {
             let msgs: Vec<PostView> = messages.iter().map(|p| Views::post_view(&f, p)).collect();
-            page::channel(&c.m, &cx, &view, &msgs)
+            page::Views::channel(&c.m, &cx, &view, &msgs)
         } else {
             let all = [cat.clone()];
             let ts: Vec<TopicView> = topics
                 .iter()
                 .map(|t| Views::topic_view(&f, t, &all))
                 .collect();
-            page::category(
+            page::Views::category(
                 &c.m,
                 &cx,
                 &view,
@@ -127,7 +127,7 @@ impl Board {
         cx.closed = closed.as_deref();
         let mut out = Html::new();
         for p in &msgs {
-            out.push(page::message(&cx, &Views::post_view(&f, p), &slug));
+            out.push(page::Views::message(&cx, &Views::post_view(&f, p), &slug));
         }
         Frames::no_store(HttpResponse::Ok())
             .content_type("text/html; charset=utf-8")
@@ -161,7 +161,7 @@ impl Board {
         cx.closed = closed.as_deref();
         let more = posts.len() == store::Limit::Page.size();
         let views: Vec<PostView> = posts.iter().map(|p| Views::post_view(&f, p)).collect();
-        let main = page::topic(
+        let main = page::Views::topic(
             &c.m,
             &cx,
             &Views::topic_view(&f, &t, &cats),

@@ -96,7 +96,7 @@ impl Views {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let main = page::missing(&c.m, &cx);
+        let main = page::Views::missing(&c.m, &cx);
         Frames::render(
             &f,
             &req,

@@ -25,7 +25,7 @@ pub(super) fn visitors_read_but_get_no_forms() {
         html: "<p>x</p>".into(),
         ..PostView::default()
     }];
-    let html = topic(&m(), &c, &t, &posts, 0, false).into_string();
+    let html = Views::topic(&m(), &c, &t, &posts, 0, false).into_string();
     assert!(html.contains("Hi &lt;b&gt;"), "titles are text");
     assert!(html.contains("<p>x</p>"), "bodies are the sanitized HTML");
     assert!(!html.contains("<form"), "{html}");
@@ -50,7 +50,7 @@ pub(super) fn the_author_and_admins_get_their_tools() {
         },
         ..Context::default()
     };
-    let html = topic(&m(), &eva, &t, &posts, 0, false).into_string();
+    let html = Views::topic(&m(), &eva, &t, &posts, 0, false).into_string();
     assert!(html.contains("/forum/t/3/posts/9/edit") && html.contains("/forum/t/3/replies"));
     assert!(!html.contains("data-forum-moderate"));
     let admin = Context {
@@ -60,7 +60,7 @@ pub(super) fn the_author_and_admins_get_their_tools() {
         },
         ..Context::default()
     };
-    let html = topic(&m(), &admin, &t, &posts, 0, false).into_string();
+    let html = Views::topic(&m(), &admin, &t, &posts, 0, false).into_string();
     assert!(html.contains("data-forum-moderate") && html.contains("/forum/t/3/posts/9/delete"));
     assert!(
         !html.contains("/posts/9/edit"),
@@ -83,7 +83,7 @@ pub(super) fn a_closed_gate_takes_the_forms_away() {
         kind: "channel".into(),
         ..CategoryView::default()
     };
-    let html = channel(&m(), &c, &cat, &[]).into_string();
+    let html = Views::channel(&m(), &c, &cat, &[]).into_string();
     assert!(
         html.contains("needs an edge") && !html.contains("<form"),
         "{html}"

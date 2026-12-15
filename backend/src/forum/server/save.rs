@@ -19,8 +19,8 @@ impl Saving {
             return Frames::no_store(HttpResponse::Forbidden()).body("only your own blog");
         }
         let back_to = match &slug {
-            Some(s) => format!("{}/edit", page::article_href(&name, s)),
-            None => format!("{}/new", page::blog_href(&name)),
+            Some(s) => format!("{}/edit", page::Links::article(&name, s)),
+            None => format!("{}/new", page::Links::blog(&name)),
         };
         let result = Forms::blocking(&f, move |f| {
             let wanted =
@@ -40,7 +40,7 @@ impl Saving {
         })
         .await;
         match result {
-            Ok(a) => Forms::back(&page::article_href(&name, &a.slug), Ok("saved")),
+            Ok(a) => Forms::back(&page::Links::article(&name, &a.slug), Ok("saved")),
             Err(e) => Forms::back(&back_to, Err(e)),
         }
     }
@@ -65,8 +65,8 @@ impl Saving {
         })
         .await;
         match result {
-            Ok(()) => Forms::back(&page::blog_href(&name), Ok("removed")),
-            Err(e) => Forms::back(&page::article_href(&name, &slug), Err(e)),
+            Ok(()) => Forms::back(&page::Links::blog(&name), Ok("removed")),
+            Err(e) => Forms::back(&page::Links::article(&name, &slug), Err(e)),
         }
     }
 
@@ -84,7 +84,7 @@ impl Saving {
         let url = format!(
             "{}{}",
             f.federating().unwrap_or_else(|| Blogs::origin(&req)),
-            page::article_href(&name, &slug)
+            page::Links::article(&name, &slug)
         );
         let (n, s) = (name.clone(), slug.clone());
         let body = form.into_inner().body;
@@ -100,7 +100,7 @@ impl Saving {
             )
         })
         .await;
-        let here = page::article_href(&name, &slug);
+        let here = page::Links::article(&name, &slug);
         match result {
             Ok((_, p)) => Forms::see_other(&format!("{here}#p{}", p.id)),
             Err(e) => Forms::back(&format!("{here}#comments"), Err(e)),

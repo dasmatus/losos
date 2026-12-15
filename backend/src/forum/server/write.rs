@@ -20,7 +20,7 @@ impl Writing {
         })
         .await
         {
-            Ok(cat) => Forms::see_other(&page::category_href(&cat.slug)),
+            Ok(cat) => Forms::see_other(&page::Links::category(&cat.slug)),
             Err(e) => Forms::back("/forum/", Err(e)),
         }
     }
@@ -43,8 +43,8 @@ impl Writing {
         })
         .await
         {
-            Ok(t) => Forms::see_other(&page::topic_href(t.id)),
-            Err(e) => Forms::back(&page::category_href(&slug), Err(e)),
+            Ok(t) => Forms::see_other(&page::Links::topic(t.id)),
+            Err(e) => Forms::back(&page::Links::category(&slug), Err(e)),
         }
     }
 
@@ -62,8 +62,8 @@ impl Writing {
         let s = slug.clone();
         let body = form.into_inner().body;
         match Forms::blocking(&f, move |f| f.store.say(&who, &s, &body)).await {
-            Ok(p) => Forms::see_other(&format!("{}#p{}", page::category_href(&slug), p.id)),
-            Err(e) => Forms::back(&page::category_href(&slug), Err(e)),
+            Ok(p) => Forms::see_other(&format!("{}#p{}", page::Links::category(&slug), p.id)),
+            Err(e) => Forms::back(&page::Links::category(&slug), Err(e)),
         }
     }
 
@@ -78,7 +78,7 @@ impl Writing {
         };
         let (slug, post) = path.into_inner();
         let result = Forms::blocking(&f, move |f| f.store.delete_post(&who, post)).await;
-        Forms::back(&page::category_href(&slug), result.map(|_| "removed"))
+        Forms::back(&page::Links::category(&slug), result.map(|_| "removed"))
     }
 
     pub(super) async fn reply(
@@ -108,9 +108,9 @@ impl Writing {
                 } else {
                     format!("?page={last}")
                 };
-                Forms::see_other(&format!("{}{page_q}#p{}", page::topic_href(id), p.id))
+                Forms::see_other(&format!("{}{page_q}#p{}", page::Links::topic(id), p.id))
             }
-            Err(e) => Forms::back(&page::topic_href(id), Err(e)),
+            Err(e) => Forms::back(&page::Links::topic(id), Err(e)),
         }
     }
 
@@ -132,7 +132,7 @@ impl Writing {
                 .moderate(&who, id, flag(form.pinned), flag(form.locked))
         })
         .await;
-        Forms::back(&page::topic_href(id), result.map(|_| "saved"))
+        Forms::back(&page::Links::topic(id), result.map(|_| "saved"))
     }
 
     pub(super) async fn edit_post(
@@ -149,7 +149,7 @@ impl Writing {
         let body = form.into_inner().body;
         let result = Forms::blocking(&f, move |f| f.store.edit(&who, post, &body)).await;
         Forms::back(
-            &format!("{}#p{post}", page::topic_href(id)),
+            &format!("{}#p{post}", page::Links::topic(id)),
             result.map(|_| "saved"),
         )
     }
@@ -170,9 +170,9 @@ impl Writing {
         })
         .await;
         match result {
-            Ok(true) => Forms::back(&page::topic_href(id), Ok("removed")),
+            Ok(true) => Forms::back(&page::Links::topic(id), Ok("removed")),
             Ok(false) => Forms::back("/forum/", Ok("removed")),
-            Err(e) => Forms::back(&page::topic_href(id), Err(e)),
+            Err(e) => Forms::back(&page::Links::topic(id), Err(e)),
         }
     }
 }
