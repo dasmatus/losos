@@ -279,7 +279,7 @@ struct Inner {
     owners: Mutex<HashMap<[u8; 32], (Owner, Instant)>>,
     /// `user\ndevice` of every device a LosOS Chat page holds
     /// ([`Chat::session`]); `None` until read from `config.page_devices`.
-    page_devices: Mutex<Option<BTreeSet<String>>>,
+    page_devices: Mutex<Option<page_devices::PageDevices>>,
     /// Single sign-on tickets not yet checked: ticket to who and where.
     tickets: Mutex<HashMap<String, Ticket>>,
     /// Sign-in names whose account is made, with the display name it has.
@@ -583,7 +583,7 @@ impl Chat {
                 device_id: session.device_id.clone(),
             },
         );
-        inner.keep_page_device(&session.user_id, &session.device_id);
+        inner.keep_page_device(&session.user_id, &session.device_id)?;
         Ok(session)
     }
 
@@ -1662,6 +1662,7 @@ impl LoginGate for Authelia {
 #[cfg(test)]
 mod tests {
     mod sso;
+    mod tickets;
     mod token;
 
     use super::*;
@@ -1751,6 +1752,24 @@ mod tests {
                     };
                     s.tokens.retain(|_, (u, _)| *u != user);
                     ok(json!({}))
+                }
+                ("GET", "/_matrix/client/v3/devices") => {
+                    assert_eq!(token, AS);
+                    let user = path
+                        .split("user_id=")
+                        .nth(1)
+                        .unwrap()
+                        .replace("%40", "@")
+                        .replace("%3A", ":");
+                    let devices: BTreeSet<&String> = s
+                        .tokens
+                        .values()
+                        .filter(|(u, _)| *u == user)
+                        .map(|(_, d)| d)
+                        .collect();
+                    let listed: Vec<Value> =
+                        devices.iter().map(|d| json!({ "device_id": d })).collect();
+                    ok(json!({ "devices": listed }))
                 }
                 ("GET", "/_matrix/client/v3/account/whoami") => match s.tokens.get(token) {
                     Some((user, device)) => ok(json!({ "user_id": user, "device_id": device })),

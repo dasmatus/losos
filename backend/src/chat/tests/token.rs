@@ -50,6 +50,10 @@ fn two_tokens_in_one_request_are_ambiguous() {
 fn an_encoded_page_token_is_judged_as_the_page_token_it_is() {
     let r = rig();
     add(&r.people, "eva");
+    let eva = person("eva", "Eva", &[]);
+    r.chat
+        .sso_ticket(&r.people, &eva, "http://element.test/")
+        .unwrap();
     let page = r
         .chat
         .session(&person("eva", "Eva", &[]), None, None)

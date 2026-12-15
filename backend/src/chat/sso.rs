@@ -24,6 +24,8 @@ enum TicketLimit {
     LifetimeSecs = 60,
     /// Tickets that may wait at once.
     Waiting = 256,
+    /// Tickets one person may have waiting, so nobody holds them all.
+    WaitingEach = 4,
 }
 
 impl TicketLimit {
@@ -100,6 +102,7 @@ impl Chat {
     /// and sends the app its login token.
     pub fn sso_ticket(
         &self,
+        people: &crate::people::People,
         person: &crate::people::Person,
         redirect: &str,
     ) -> Result<String, ChatError> {
@@ -112,6 +115,8 @@ impl Chat {
         if redirect.is_empty() || redirect.len() > 2048 {
             return Err(ChatError::NotForYou("no app to sign in to".to_string()));
         }
+        // Before the first app device exists, so it is never taken for a page's.
+        inner.list_page_devices(people)?;
         let token = inner.as_token()?;
         self.account(&token, &person.name, &person.display_name)?;
         let mut bytes = [0u8; 24];
@@ -124,6 +129,12 @@ impl Chat {
             tickets.retain(|_, t| !t.has_expired());
             if tickets.len() >= usize::from(TicketLimit::Waiting.value()) {
                 return Err(ChatError::NotUp);
+            }
+            let theirs = tickets.values().filter(|t| t.name == person.name).count();
+            if theirs >= usize::from(TicketLimit::WaitingEach.value()) {
+                return Err(ChatError::NotForYou(
+                    "finish the sign-ins already started first".to_string(),
+                ));
             }
             tickets.insert(
                 ticket.clone(),
