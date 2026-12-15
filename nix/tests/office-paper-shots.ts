@@ -144,7 +144,8 @@ async function opened(p, press: () => Promise<void>) {
 /** Waits for the editor, live with the box and drawn. */
 async function waitPaper(p, name: string) {
   await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
+  // The editor shows the name without its extension.
+  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
   await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
