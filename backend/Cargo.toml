@@ -246,6 +246,10 @@ name = "losos-app-shape"
 path = "src/bin/losos-app-shape.rs"
 
 [[bin]]
+name = "losos-login"
+path = "src/bin/losos-login.rs"
+
+[[bin]]
 name = "losos-cloud"
 path = "src/bin/losos-cloud.rs"
 
