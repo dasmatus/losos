@@ -108,8 +108,10 @@ pub const COMPONENTS: &[Component] = &[
             ("src", Prop::File),
             ("alt", Prop::Text),
             ("caption", Prop::Text),
+            ("id", Prop::Text),
+            ("kind", Prop::Choice(&["figure", "table", "listing"])),
         ],
-        required: &["src"],
+        required: &[],
     },
     Component {
         name: "Embed",
@@ -146,6 +148,19 @@ pub const COMPONENTS: &[Component] = &[
         required: &[],
     },
     Component {
+        name: "ListOfFigures",
+        props: &[
+            ("kind", Prop::Choice(&["figure", "table", "listing"])),
+            ("title", Prop::Text),
+        ],
+        required: &[],
+    },
+    Component {
+        name: "Ref",
+        props: &[("to", Prop::Text)],
+        required: &["to"],
+    },
+    Component {
         name: "Header",
         props: &[],
         required: &[],
@@ -162,7 +177,7 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Table",
-        props: &[("caption", Prop::Text)],
+        props: &[("caption", Prop::Text), ("id", Prop::Text)],
         required: &[],
     },
     Component {
@@ -201,6 +216,7 @@ pub const COMPONENTS: &[Component] = &[
             ("range", Prop::Text),
             ("type", Prop::Choice(CHART_TYPES)),
             ("title", Prop::Text),
+            ("id", Prop::Text),
         ],
         required: &["src"],
     },

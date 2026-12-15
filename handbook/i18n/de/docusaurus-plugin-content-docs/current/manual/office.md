@@ -88,6 +88,30 @@ Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, 
 
 In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
 
+### Nummerierte Abbildungen und Querverweise
+
+Ein Bild, Diagramm oder eine Tabelle mit Beschriftung bekommt eine Nummer: **Abbildung 1**, **Tabelle 1** und bei Code **Listing 1**. Die Nummern folgen der Reihenfolge auf der Seite und ändern sich von selbst, wenn etwas verschoben wird. In einem englischen Dokument heißen sie **Figure 1** und **Table 1**, in einem slowakischen **Obr. 1** und **Tabuľka 1** (die Sprache des Dokuments ist `lang` in seinen Eigenschaften).
+
+**Einfügen → Nummerierte Abbildung** legt eine Beschriftung um die Tabelle oder den Codeblock, in dem der Cursor steht, oder um die markierten Absätze. Die Beschriftung steht unter einem Bild und über einer Tabelle oder Code. Geben Sie ihr in der Leiste unter dem Menüband einen **Namen für Verweise**, und **Einfügen → Querverweis** schreibt ihre Nummer als Link in den Text, immer aktuell. **Einfügen → Abbildungsverzeichnis** und **Tabellenverzeichnis** listen alle nummerierten Einträge mit Beschriftung.
+
+In der Datei sind es Komponenten:
+
+```mdx
+Siehe <Ref to="ports" />.
+
+<Figure caption="Ports, die die Box öffnet" id="ports">
+
+| Port | Dienst |
+| --- | --- |
+| 443 | nginx |
+
+</Figure>
+
+<ListOfFigures kind="table" title="Tabellen" />
+```
+
+GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in

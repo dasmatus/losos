@@ -17,6 +17,8 @@ import type { Node as PMNode } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { formatDate, mathml } from "@/mdx/wasm";
+import { lofView } from "./figures";
+import { kindOf } from "./numbering";
 
 export interface ViewContext {
   /** The address of a picture the document names, or null for one that
@@ -47,7 +49,14 @@ export type ViewLabel =
   | "layout.content"
   | "layout.two-columns"
   | "layout.picture"
-  | "noPicture";
+  | "noPicture"
+  | "caption"
+  | "lof.figure"
+  | "lof.table"
+  | "lof.listing"
+  | "lof.empty.figure"
+  | "lof.empty.table"
+  | "lof.empty.listing";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -64,8 +73,8 @@ function chrome(cls: string, text: string): HTMLElement {
 }
 
 /** The document's own language, from its front matter, if it names one. */
-function docLang(view: EditorView): string | null {
-  const first = view.state.doc.firstChild;
+export function docLang(doc: PMNode): string | null {
+  const first = doc.firstChild;
   if (first?.type.name !== "front_matter") return null;
   return /^lang:\s*["']?([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)/m.exec(String(first.attrs["yaml"]))?.[1] ?? null;
 }
@@ -162,6 +171,13 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
     ),
     page_header: container("page_header", "header", () => "mdx-page-header", () => chrome("paper-chrome", ctx.label("header"))),
     page_footer: container("page_footer", "footer", () => "mdx-page-footer", () => chrome("paper-chrome", ctx.label("footer"))),
+    figure_box: container(
+      "figure_box",
+      "figure",
+      (n) => `mdx-figure paper-figure-box is-${kindOf(n)}`,
+      (n) => chrome("paper-figure-caption", String(n.attrs["caption"]) || ctx.label("caption")),
+    ),
+    lof: lofView(ctx),
     footnote_definition: container("footnote_definition", "div", () => "paper-footnote", (n) => chrome("paper-footnote-label", `${String(n.attrs["label"])}.`)),
 
     figure: drawn("figure", (n) => {
@@ -192,7 +208,7 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
     math: drawn("math", (n) => equation("paper-math", "span", String(n.attrs["tex"]), false, ctx.label("equation"))),
     date: (first, view) => {
       const value = String(first.attrs["value"]);
-      const t = el("time", "mdx-date", formatDate(value, first.attrs["format"] === "long", docLang(view) ?? ctx.locale));
+      const t = el("time", "mdx-date", formatDate(value, first.attrs["format"] === "long", docLang(view.state.doc) ?? ctx.locale));
       t.dateTime = value;
       return { dom: t, update: (next) => next.type.name === "date" && next.eq(first) };
     },

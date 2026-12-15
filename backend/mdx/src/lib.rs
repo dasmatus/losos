@@ -19,8 +19,10 @@
 //! and `{` are plain text and raw HTML is allowed through the same
 //! allowlist.
 
+mod autolink_notes;
 mod components;
 mod date;
+mod figures;
 mod math;
 pub mod notes;
 pub mod page;
@@ -286,6 +288,7 @@ pub fn parse(source: &str, flavour: Flavour) -> Result<Parsed, Error> {
         return Err(Error::TooDeep { place });
     }
     let mut tree = tree;
+    autolink_notes::AutolinkNotes::split(&mut tree);
     let mut problems = Vec::new();
     render::refuse_reserved(&mut tree, &mut problems);
     Ok(Parsed {
