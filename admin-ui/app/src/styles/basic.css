@@ -211,3 +211,31 @@
     opacity: 1;
   }
 }
+
+/* A hint without a script (page/src/ui.rs `hint`): the explanation sits
+ * beside its trigger, outside any label, and shows under it on hover or
+ * keyboard focus, with the salmon cursor, as the script pages' hint does at
+ * the pointer (components/hint.tsx). */
+:root[data-basic] [data-basic-hint-wrap] > [role="tooltip"] {
+  /* Fixed with no offsets stays where it would sit in the flow, under the
+   * trigger, but no card's overflow clips it. */
+  display: none;
+  position: fixed;
+  margin-top: 6px;
+  z-index: 60;
+  width: max-content;
+  max-width: min(22rem, 80vw);
+  pointer-events: none;
+}
+:root[data-basic] [data-basic-hint]:hover + [role="tooltip"],
+:root[data-basic] [data-basic-hint]:focus-visible + [role="tooltip"] {
+  display: block;
+}
+:root[data-basic] [data-basic-hint]:hover {
+  cursor:
+    url("../../assets/images/cursor-salmon.png") 2 3,
+    help;
+  cursor:
+    image-set(url("../../assets/images/cursor-salmon.png") 1x, url("../../assets/images/cursor-salmon@2x.png") 2x) 2 3,
+    help;
+}

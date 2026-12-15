@@ -138,6 +138,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/identity.nix
           ../../modules/chat.nix
+          ../../modules/super-duper-secure-messaging.nix
           ../../modules/mail.nix
           ../../modules/cloud.nix
         ];
@@ -512,10 +513,14 @@ pkgs.testers.nixosTest {
                 assert json.loads(body).get("error"), body
             # nginx answers on the box's own LAN address, so a connection
             # that does not get through there is the address filter's work.
+            # The filter drops the packets: TCP retries until curl's connect
+            # timeout, so the refusal may read as a slow server.
+            box.succeed(f"curl -s -o /dev/null http://{box_ip}/")
             code, body = call(f"{A}/subscriptions", matus, method="POST", data={"url": f"http://{box_ip}/"})
             assert json.loads(body)["error"] in (
                 "the box does not read calendars from that address",
                 "nothing answered at that address",
+                "the server took too long to answer",
             ), body
             feed("notes.txt", "just some text\n")
             code, body = call(f"{A}/subscriptions", matus, method="POST",

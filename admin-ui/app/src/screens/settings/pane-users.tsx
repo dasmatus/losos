@@ -36,6 +36,7 @@ import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* Users: the people who may sign in to this box's own LosOS Login.
  *
@@ -1002,9 +1003,11 @@ function PasswordDialog({
           <DialogDescription id={bodyId}>{t("users.passwordDialog.body")}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-2">
-          <label htmlFor={fieldId} className="text-sm text-ink">
-            {t("users.form.password")}
-          </label>
+          <Hint text={t("users.form.passwordDetail", { count: MIN_PASSWORD_CHARS })} focusable={false}>
+            <label htmlFor={fieldId} className="w-fit text-sm text-ink">
+              {t("users.form.password")}
+            </label>
+          </Hint>
           <Input
             id={fieldId}
             type="password"
@@ -1014,9 +1017,6 @@ function PasswordDialog({
             aria-invalid={error !== null ? true : undefined}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <p className="text-[12.5px] leading-snug text-muted">
-            {t("users.form.passwordDetail", { count: MIN_PASSWORD_CHARS })}
-          </p>
           {error !== null && <FieldError>{error}</FieldError>}
         </DialogBody>
         <DialogFooter>
@@ -1109,7 +1109,7 @@ function RulesSection({
             <FieldRow
               id={ids.days}
               title={t("users.rules.days")}
-              detail={t("users.rules.daysDetail", { max: String(MAX_PASSWORD_DAYS) })}
+              hint={t("users.rules.daysDetail", { max: String(MAX_PASSWORD_DAYS) })}
               last
             >
               <Input
@@ -1210,7 +1210,7 @@ function NewPersonSection({
         }}
       >
         <Group>
-          <FieldRow id={ids.name} title={t("users.form.name")} detail={t("users.form.nameDetail")}>
+          <FieldRow id={ids.name} title={t("users.form.name")} hint={t("users.form.nameDetail")}>
             <Input
               id={ids.name}
               data-testid="users-name"
@@ -1240,7 +1240,7 @@ function NewPersonSection({
           <FieldRow
             id={ids.password}
             title={t("users.form.password")}
-            detail={t("users.form.passwordDetail", { count: MIN_PASSWORD_CHARS })}
+            hint={t("users.form.passwordDetail", { count: MIN_PASSWORD_CHARS })}
           >
             <Input
               id={ids.password}
@@ -1280,18 +1280,20 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   last,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   last?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Row last={last}>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );
@@ -1324,12 +1326,13 @@ function AgeDialog({ person, people, onClose }: { person: PersonEntry | null; pe
           data-testid="users-age-choice"
         >
           {AGES.map((a) => (
-            <ToggleGroupItem key={a} value={a} className="px-3">
-              {t(`pictures.age.choice.${a}`)}
-            </ToggleGroupItem>
+            <Hint key={a} text={t(`pictures.age.choice.${a}.detail`)} focusable={false} forward>
+              <ToggleGroupItem value={a} className="px-3">
+                {t(`pictures.age.choice.${a}`)}
+              </ToggleGroupItem>
+            </Hint>
           ))}
         </ToggleGroup>
-        <p className="text-[12.5px] leading-snug text-muted">{t(`pictures.age.choice.${age}.detail`)}</p>
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>

@@ -13,6 +13,7 @@ import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
 import chatTags from "./chat-tags";
+import secureChat from "./secure-chat";
 import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
@@ -120,6 +121,7 @@ export const MESSAGES = {
   ...calls,
   ...manage,
   ...chat,
+  ...secureChat,
   ...chatTags,
   ...office,
   ...paper,
