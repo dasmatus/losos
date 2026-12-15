@@ -2872,6 +2872,7 @@ fn windows_answer(api: &Api, name: &str) -> HttpResponse {
         Ok(Some(status)) => HttpResponse::Ok().json(serde_json::json!({
             "on": true,
             "ready": status.ready,
+            "held": status.held,
             "share": status.share,
             "host": host.trim(),
         })),

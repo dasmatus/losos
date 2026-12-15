@@ -66,6 +66,9 @@ pkgs.testers.nixosTest {
           backend.package = lososPkgs.losos-ctl;
           admin.ui = stubUi;
           git.enable = true;
+          # The pages behind LosOS Login, so the sign-in and held pages
+          # below have something to guard.
+          repos.site.requireSignIn = true;
         };
         systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
         # The script asks for more one-time codes from one address than
@@ -608,6 +611,25 @@ pkgs.testers.nixosTest {
     def as_spare(path, method="GET", data=None):
         return api(path, method=method, data=data, extra=f"-H 'Authorization: Bearer {spare}'")
 
+    def share_names(name, password):
+        """Whom lososd names for a LosOS Cloud WebDAV request from the LAN
+        that carries `name` and `password` (backend/src/cloud_share.rs), as
+        nginx asks it; None when the request goes on as it came."""
+        head = box.succeed(
+            f"curl -s -D - -o /dev/null -u '{name}:{password}' http://127.0.0.1:8082/internal/cloud-share"
+        )
+        m = re.search(r"(?im)^remote-user: (\S+)", head)
+        return m.group(1) if m else None
+
+    def repos_by_every_spelling(cookie):
+        """Who LosOS Repos hears for each way of writing /repos/ that nginx
+        still routes there."""
+        return {
+            path: git(answer=app(path, cookie, extra="--path-as-is"))
+            for path in ("/repos/api/v1/user", "//repos/api/v1/user",
+                         "/./repos/api/v1/user", "/%72epos/api/v1/user")
+        }
+
     with subtest("a person with Own account sets their own name and address"):
         mark = journal_mark()
         for name, pw, access in [("oma", "Oma-Long-Password-6", ["losos-account"]),
@@ -620,6 +642,9 @@ pkgs.testers.nixosTest {
         reloaded_since(mark)
         oma = sign_in("oma", "Oma-Long-Password-6")
         ivo = sign_in("ivo", "Ivo-Long-Password-8")
+        # A password alone opens the LAN WebDAV share for someone with no
+        # second step and no hold.
+        assert share_names("oma", "Oma-Long-Password-6") == "oma"
         code, body = api("/api/account", oma)
         assert code == 200, (code, body)
         mine = json.loads(body)
@@ -712,7 +737,17 @@ pkgs.testers.nixosTest {
         # LosOS Login names them to no app, and the apps' sign-in pages say
         # why.
         eventually(lambda: git(oma) == (None, None, None))
+        nobody = (None, None, None)
+        assert all(v == nobody for v in repos_by_every_spelling(oma).values()), repos_by_every_spelling(oma)
+        assert all(v[0] == "notshared" for v in repos_by_every_spelling(cookie).values())
         assert app("/repos/", oma)[0] == 403
+        assert app("//repos/", oma, extra="--path-as-is")[0] == 403
+        assert app("/wiki/notshared/x/", oma)[0] == 403
+        # Nor does a password alone open the WebDAV share past a hold or a
+        # second step (matus has an authenticator app by now).
+        assert share_names("oma", "Oma-Long-Password-6") is None
+        assert share_names("ivo", "Ivo-Long-Password-8") is None
+        assert share_names("matus", PASSWORD) is None
         assert "Finish your account first" in laptop.succeed("cat /tmp/app")
         assert git(cookie)[0] == "notshared"
         listed = json.loads(api("/api/people", cookie)[1])
