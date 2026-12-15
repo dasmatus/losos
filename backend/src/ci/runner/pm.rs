@@ -410,8 +410,10 @@ impl Pm {
         ];
         if self.node.is_some() {
             // JavaScript actions run with the box's own node, whatever the
-            // image has: the store is read-only and holds no secret.
-            v.push(json!("/nix/store:/nix/store:ro"));
+            // image has: the store holds no secret. It is an overlay, so
+            // Nix in the job can write its builds above it, into a layer
+            // Podman drops with the container, and never into the box's.
+            v.push(json!("/nix/store:/nix/store:O"));
         }
         v
     }
