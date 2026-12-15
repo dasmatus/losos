@@ -35,6 +35,12 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too. Its own workspace for the same reason as the envelope."
     },
     {
+      "path": "backend/hivemind",
+      "fmt": true,
+      "test": true,
+      "why": "hivemind's core: encrypted content-addressed objects, the lazy walk, the delta push and the folder merge that let a standby box serve a busy box's people. no_std + alloc; depends on speedrun-core's chunker by path."
+    },
+    {
       "path": "backend/mdx",
       "fmt": true,
       "test": true,
