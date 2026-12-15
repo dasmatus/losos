@@ -5,15 +5,16 @@
 
 let
   desk = "[data-desk=boards] li";
-  shot =
-    name: extra:
+  shotOn =
+    ready: name: extra:
     {
       inherit name;
       path = "/";
       settle = 1500;
-      waitFor.selector = desk;
+      waitFor.selector = ready;
     }
     // extra;
+  shot = shotOn desk;
   plan =
     variants: shots:
     builtins.toJSON {
@@ -40,25 +41,34 @@ let
       hideCaret = true;
     }
   ];
-  overview = pkgs.writeText "home-plan.json" (plan looks [ (shot "home" { }) ]);
-  noScript = pkgs.writeText "home-nojs-plan.json" (
-    plan
-      [
-        {
-          suffix = "no-js";
-          colorScheme = "light";
-          script = false;
-        }
-      ]
-      [
-        {
-          name = "home";
-          path = "/";
-          settle = 800;
-          waitFor.selector = "[data-desk=files]";
-        }
-      ]
-  );
+  overviewOn =
+    ready: settle:
+    pkgs.writeText "home-plan.json" (plan looks [ (shotOn ready "home" { inherit settle; }) ]);
+  # main's Overview has no desk cards: wait for its box name and let the tiles settle.
+  overview = overviewOn desk 1500;
+  overviewBefore = overviewOn "[data-testid=overview-box-name]" 5000;
+  noScriptOn =
+    ready:
+    pkgs.writeText "home-nojs-plan.json" (
+      plan
+        [
+          {
+            suffix = "no-js";
+            colorScheme = "light";
+            script = false;
+          }
+        ]
+        [
+          {
+            name = "home";
+            path = "/";
+            settle = 800;
+            waitFor.selector = ready;
+          }
+        ]
+    );
+  noScript = noScriptOn "[data-desk=files]";
+  noScriptBefore = noScriptOn "h1";
   message = pkgs.writeText "home-message-plan.json" (
     plan
       [
@@ -70,6 +80,8 @@ let
       ]
       [
         (shot "message" {
+          # Chat keeps its sync request open, so the network never goes quiet.
+          live = true;
           steps = [
             {
               fill = {
@@ -94,5 +106,11 @@ let
   );
 in
 {
-  inherit overview noScript message;
+  inherit
+    overview
+    overviewBefore
+    noScript
+    noScriptBefore
+    message
+    ;
 }

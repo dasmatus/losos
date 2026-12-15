@@ -23,7 +23,13 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
-  inherit (import ./home-plans.nix { inherit pkgs; }) overview noScript message;
+  inherit (import ./home-plans.nix { inherit pkgs; })
+    overview
+    overviewBefore
+    noScript
+    noScriptBefore
+    message
+    ;
 in
 pkgs.testers.nixosTest {
   name = "losos-home";
@@ -106,8 +112,18 @@ pkgs.testers.nixosTest {
 
   testScript =
     builtins.replaceStrings
-      [ "@overview@" "@noScript@" "@message@" "@capture@" "@before@" ]
       [
+        "@overviewBefore@"
+        "@noScriptBefore@"
+        "@overview@"
+        "@noScript@"
+        "@message@"
+        "@capture@"
+        "@before@"
+      ]
+      [
+        "${overviewBefore}"
+        "${noScriptBefore}"
         "${overview}"
         "${noScript}"
         "${message}"

@@ -74,6 +74,7 @@ impl Desk {
                 el("div")
                     .class("min-w-0 flex-1")
                     .child(el("h1").attr("data-testid", "overview-greeting").class("text-[26px] leading-tight font-semibold tracking-tight text-ink").text(&hello))
+                    .child(el("p").attr("data-testid", "overview-question").class("mt-1 text-[17px] leading-snug text-ink").text(&m.t("home.greeting.question")))
                     .child(
                         el("p")
                             .class("mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted")

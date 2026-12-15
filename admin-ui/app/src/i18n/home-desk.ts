@@ -13,6 +13,7 @@ export default defineMessages({
   "home.greeting.afternoon.named": { en: "Good afternoon, {name}", sk: "Dobrý deň, {name}", de: "Guten Tag, {name}" },
   "home.greeting.evening.named": { en: "Good evening, {name}", sk: "Dobrý večer, {name}", de: "Guten Abend, {name}" },
   "home.greeting.hello.named": { en: "Hello, {name}", sk: "Ahoj, {name}", de: "Hallo, {name}" },
+  "home.greeting.question": { en: "What will you do today?", sk: "Čo budete dnes robiť?", de: "Was machst du heute?" },
 
   // ── The desk ────────────────────────────────────────────────────────────
   "home.desk.label": { en: "Your things", sk: "Vaše veci", de: "Deine Sachen" },

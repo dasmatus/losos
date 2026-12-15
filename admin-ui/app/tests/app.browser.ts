@@ -1628,6 +1628,7 @@ await check('the homepage greets the person and shows their files, a quick messa
     person: { name: 'matus', displayName: 'Matus', groups: ['losos-admins'], admin: true, spareKey: false, sections: [], shared: ['chat'] },
   });
   await page.getByTestId('overview-greeting').getByText(/, Matus$/).waitFor();
+  await page.getByTestId('overview-question').getByText('What will you do today?').waitFor();
   const files = page.locator('[data-desk="files"]');
   await files.getByRole('link', { name: /Plans\.md/ }).waitFor();
   assert.equal(await files.getByRole('link', { name: /Plans\.md/ }).getAttribute('href'), '/cloud/open/7');

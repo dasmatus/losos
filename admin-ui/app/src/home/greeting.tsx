@@ -6,7 +6,7 @@ import { healthDot, healthWord, type BoxHealth } from "@/lib/box-status";
 import { useT } from "@/lib/i18n-react";
 
 /* The top of the Overview: good morning by the person's own clock and
- * their name, and under it the box's name and whether it answers. */
+ * their name, a question about the day, and under it the box's name and whether it answers. */
 export function Greeting({
   hostName,
   health,
@@ -27,6 +27,9 @@ export function Greeting({
         <h1 data-testid="overview-greeting" className="text-[26px] leading-tight font-semibold tracking-tight text-ink">
           {name === "" ? t(`home.greeting.${part}`) : t(`home.greeting.${part}.named`, { name })}
         </h1>
+        <p data-testid="overview-question" className="mt-1 text-[17px] leading-snug text-ink">
+          {t("home.greeting.question")}
+        </p>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
           <span data-testid="overview-box-name" className="numeric font-medium text-ink">
             {hostName}

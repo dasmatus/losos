@@ -102,8 +102,8 @@ with subtest("the Overview greets Matus with his things, with and without a scri
     if BEFORE:
         box.succeed("/run/booted-system/specialisation/before/bin/switch-to-configuration test >&2")
         box.wait_for_open_port(8082)
-        capture("@overview@", "before")
-        capture("@noScript@", "before-no-js")
+        capture("@overviewBefore@", "before")
+        capture("@noScriptBefore@", "before-no-js")
         box.succeed("/run/booted-system/bin/switch-to-configuration test >&2")
         box.wait_for_open_port(8082)
 

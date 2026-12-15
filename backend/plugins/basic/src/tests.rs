@@ -201,6 +201,7 @@ fn the_overview_draws_without_a_script() {
     let page = html(&r);
     no_script(&page);
     assert!(page.contains("data-testid=\"overview-greeting\""));
+    assert!(page.contains("data-testid=\"overview-question\""));
     assert!(page.contains(">losos</span>"));
     assert!(page.contains("data-desk=\"files\""));
     assert!(page.contains("href=\"/cloud/recent\""));
