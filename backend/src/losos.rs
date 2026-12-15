@@ -270,6 +270,12 @@ pub trait Losos {
     fn config_push(&mut self, url: &str, branch: &str) -> anyhow::Result<()>;
     /// A file as it is at `rev`, or `None` when that commit has no such file.
     fn config_show(&mut self, rev: &str, path: &str) -> anyhow::Result<Option<String>>;
+    /// Every path whose content or mode differs between `from` and `to`.
+    fn config_changed_paths(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes>;
     /// The last `n` commits, newest first.
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>>;
     /// One request to LosOS Repos's API as its administrator: status and
@@ -2128,6 +2134,14 @@ fn try_sync<L: Losos>(
                     "waiting",
                     "LosOS Repos has a newer configuration; it is picked up when the running rebuild finishes.",
                 )
+            } else if let Some(why) = l.config_changed_paths(&head.sha, r)?.refusal() {
+                SyncReport::new(
+                    "refused",
+                    format!(
+                        "The pushed configuration {} was not taken: {why}. Change only that file and push again.",
+                        short(r)
+                    ),
+                )
             } else {
                 match l.config_show(r, "modules/overrides.nix")? {
                     None => SyncReport::new(
@@ -3195,6 +3209,13 @@ mod tests {
             }
             fn config_show(&mut self, r: &str, p: &str) -> anyhow::Result<Option<String>> {
                 self.0.config_show(r, p)
+            }
+            fn config_changed_paths(
+                &mut self,
+                f: &str,
+                t: &str,
+            ) -> anyhow::Result<crate::config_repo::Changes> {
+                self.0.config_changed_paths(f, t)
             }
             fn config_log(
                 &mut self,
@@ -5218,6 +5239,28 @@ mod tests {
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
         assert!(f.fast_forwarded.is_empty());
+    }
+
+    /// Only `overrides.nix` is gated, so a pushed commit that changes any
+    /// other file of `/etc/nixos` (the flake, a module) is not taken at all.
+    #[test]
+    fn sync_refuses_a_pushed_commit_that_changes_another_file() {
+        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        cmd_config_sync(&mut f).unwrap();
+        f.remote_commits.push("c".repeat(40));
+        f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
+        f.remote_changes = vec![crate::config_repo::ChangedPath {
+            path: "flake.nix".to_string(),
+            mode: "100644".to_string(),
+        }];
+        let out = cmd_config_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "refused");
+        assert!(out["sync"]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("flake.nix"));
+        assert!(f.fast_forwarded.is_empty());
+        assert!(!f.spawned);
     }
 
     #[test]

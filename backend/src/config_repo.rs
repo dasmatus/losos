@@ -30,6 +30,9 @@
 //! and computers with the tokens [`GitOp::CreateToken`] mints.
 
 use serde::{Deserialize, Serialize};
+
+mod changed;
+pub use changed::{ChangedPath, Changes, Taken};
 use serde_json::{json, Value};
 
 /// Where the flake the box rebuilds from lives.

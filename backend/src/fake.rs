@@ -145,6 +145,9 @@ pub struct FakeLosos {
     pub remote_commits: Vec<String>,
     /// What `git show <remote head>:modules/overrides.nix` prints.
     pub remote_overrides: Option<String>,
+    /// Paths a pushed commit changes besides `modules/overrides.nix`, which
+    /// counts as changed whenever `remote_overrides` is set.
+    pub remote_changes: Vec<crate::config_repo::ChangedPath>,
     /// Model a remote that cannot be reached.
     pub fetch_fails: bool,
     /// Model a configuration repository that has stopped being one
@@ -400,6 +403,7 @@ impl FakeLosos {
             dirty: false,
             remote_commits: Vec::new(),
             remote_overrides: None,
+            remote_changes: Vec::new(),
             fetch_fails: false,
             broken: false,
             pushed: Vec::new(),
@@ -1045,6 +1049,27 @@ impl Losos for FakeLosos {
             return Ok(self.remote_overrides.clone());
         }
         Ok(None)
+    }
+
+    fn config_changed_paths(
+        &mut self,
+        _from: &str,
+        _to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let taken = crate::config_repo::Taken::Overrides;
+        let overrides = self
+            .remote_overrides
+            .as_ref()
+            .map(|_| crate::config_repo::ChangedPath {
+                path: taken.path().to_string(),
+                mode: taken.mode().to_string(),
+            });
+        Ok(crate::config_repo::Changes(
+            overrides
+                .into_iter()
+                .chain(self.remote_changes.iter().cloned())
+                .collect(),
+        ))
     }
 
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
