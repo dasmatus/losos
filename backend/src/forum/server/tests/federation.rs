@@ -95,7 +95,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::SEE_OTHER);
-    let sent = deliver(&r.forum).unwrap();
+    let sent = Deliverer::deliver(&r.forum).unwrap();
     assert!(sent >= 2, "the Accept and the Create: {sent}");
     let posted = r.net.posted.lock().unwrap().clone();
     let kinds: Vec<String> = posted
@@ -153,7 +153,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::ACCEPTED);
-    let reference = comment_ref("ana", &article.slug);
+    let reference = Inbox::comment_ref("ana", &article.slug);
     let topic = r.forum.store.topic_by_ref(&reference).unwrap().unwrap();
     let posts = r.forum.store.posts(topic.id, 0).unwrap();
     assert_eq!(posts.len(), 1);

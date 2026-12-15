@@ -116,7 +116,7 @@ fn main() -> Result<()> {
             std::thread::Builder::new()
                 .name("deliveries".into())
                 .spawn(move || loop {
-                    match server::deliver(&worker) {
+                    match server::Deliverer::deliver(&worker) {
                         Ok(n) if n > 0 => tracing::info!(sent = n, "deliveries tried"),
                         Ok(_) => {}
                         Err(e) => tracing::warn!(error = %e, "deliveries failed"),
@@ -131,7 +131,7 @@ fn main() -> Result<()> {
                         .app_data(web::FormConfig::default().limit(1 << 20))
                         .app_data(web::JsonConfig::default().limit(1 << 20))
                         .app_data(web::PayloadConfig::new(1 << 20))
-                        .configure(server::routes)
+                        .configure(server::Routes::routes)
                 })
                 .workers(2)
                 .bind_uds(&socket)?;

@@ -71,7 +71,12 @@ fn rig() -> Rig {
 
 macro_rules! app {
     ($rig:expr) => {
-        test::init_service(App::new().app_data($rig.forum.clone()).configure(routes)).await
+        test::init_service(
+            App::new()
+                .app_data($rig.forum.clone())
+                .configure(Routes::routes),
+        )
+        .await
     };
 }
 
