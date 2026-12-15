@@ -1,6 +1,7 @@
 /* Making a one-time invitation, and using one someone else made. */
 
 import * as React from "react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -41,7 +42,11 @@ export function MakeInvitation({ active }: { active: boolean }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.invitationLead")}</p>
+      <p className="text-sm font-medium text-ink">
+        <Hint text={t("superDuperSecureMessaging.invitationLead")}>
+          <span>{t("superDuperSecureMessaging.makeInvitation")}</span>
+        </Hint>
+      </p>
       {link === null ? (
         failed ? (
           <>
@@ -120,7 +125,11 @@ export function UseInvitation({ active, initialLink, onConnected }: { active: bo
         void connect();
       }}
     >
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.useInvitationLead")}</p>
+      <p className="text-sm font-medium text-ink">
+        <Hint text={t("superDuperSecureMessaging.useInvitationLead")}>
+          <span>{t("superDuperSecureMessaging.useInvitation")}</span>
+        </Hint>
+      </p>
       <Input
         value={link}
         onChange={(event) => setLink(event.target.value)}

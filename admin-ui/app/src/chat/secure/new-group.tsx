@@ -2,6 +2,7 @@
  * Whoever opens the link joins as a member; the link can be used again. */
 
 import * as React from "react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -45,7 +46,11 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
   if (link !== null) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.groupLinkLead")}</p>
+        <p className="text-sm font-medium text-ink">
+          <Hint text={t("superDuperSecureMessaging.groupLinkLead")}>
+            <span>{t("superDuperSecureMessaging.newGroup")}</span>
+          </Hint>
+        </p>
         <div className="flex flex-wrap items-start gap-4">
           <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
           <div className="min-w-[12rem] flex-1 space-y-3">
@@ -67,7 +72,11 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
         void make();
       }}
     >
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.newGroupLead")}</p>
+      <p className="text-sm font-medium text-ink">
+        <Hint text={t("superDuperSecureMessaging.newGroupLead")}>
+          <span>{t("superDuperSecureMessaging.newGroup")}</span>
+        </Hint>
+      </p>
       <Input
         value={name}
         maxLength={64}
