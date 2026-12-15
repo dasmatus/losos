@@ -11,6 +11,7 @@
 //! (there is no cache or artifact store on the mesh, so they do nothing
 //! and say so).
 
+use super::beneath::Beneath;
 use super::commands::{self, Command};
 use super::sandbox::{Dirs, Exec, Exit, Sandbox};
 use crate::ci::expr::{self, Scope};
@@ -107,7 +108,7 @@ fn hash_files(workspace: &Path, patterns: &[String]) -> String {
     files.sort();
     let mut all = ring::digest::Context::new(&ring::digest::SHA256);
     for (_, path) in files {
-        if let Ok(bytes) = std::fs::read(path) {
+        if let Ok(bytes) = Beneath::new(workspace).read(&path) {
             all.update(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref());
         }
     }
@@ -119,8 +120,8 @@ fn hash_files(workspace: &Path, patterns: &[String]) -> String {
 }
 
 /// `name<<DELIMITER` pairs and plain ones, from a file command's file.
-fn read_pairs(path: &Path, log: &mut dyn FnMut(&str)) -> Vec<(String, String)> {
-    let text = std::fs::read_to_string(path).unwrap_or_default();
+fn read_pairs(jail: &Beneath, path: &Path, log: &mut dyn FnMut(&str)) -> Vec<(String, String)> {
+    let text = jail.read_to_string(path).unwrap_or_default();
     match commands::parse_pairs(&text) {
         Ok(pairs) => pairs,
         Err(e) => {
@@ -312,7 +313,11 @@ impl<'j, 'a> Engine<'j, 'a> {
         let (state_host, state_in) = self.file(&format!("_state_{n}"));
         let (sum_host, sum_in) = self.file(&format!("_summary_{n}"));
         for p in [&env_host, &out_host, &path_host, &state_host, &sum_host] {
-            std::fs::write(p, b"").map_err(|e| e.to_string())?;
+            self.job
+                .dirs
+                .beneath()
+                .write(p, b"")
+                .map_err(|e| e.to_string())?;
         }
         let mut env = env.clone();
         env.insert("GITHUB_ENV".into(), env_in);
@@ -375,24 +380,24 @@ impl<'j, 'a> Engine<'j, 'a> {
                 _ => {}
             }
         }
-        let mut log = |l: &str| (self.job.log)(l);
-        for (k, v) in read_pairs(&env_host, &mut log) {
+        let (jail, mut log) = (self.job.dirs.beneath(), |l: &str| (self.job.log)(l));
+        for (k, v) in read_pairs(&jail, &env_host, &mut log) {
             if k == "NODE_OPTIONS" && v.contains("--require") {
                 continue;
             }
             self.env.insert(k, v);
         }
-        for (k, v) in read_pairs(&out_host, &mut log) {
+        for (k, v) in read_pairs(&jail, &out_host, &mut log) {
             outputs.insert(k, json!(v));
         }
-        for (k, v) in read_pairs(&state_host, &mut log) {
+        for (k, v) in read_pairs(&jail, &state_host, &mut log) {
             state.insert(k, json!(v));
         }
-        let added = std::fs::read_to_string(&path_host).unwrap_or_default();
+        let added = jail.read_to_string(&path_host).unwrap_or_default();
         for p in added.lines().map(str::trim).filter(|p| !p.is_empty()) {
             self.path.insert(0, p.to_string());
         }
-        let summary = std::fs::read_to_string(&sum_host).unwrap_or_default();
+        let summary = jail.read_to_string(&sum_host).unwrap_or_default();
         if !summary.trim().is_empty() {
             self.log("##[group]Step summary");
             for l in summary.lines() {
@@ -585,7 +590,7 @@ impl<'j, 'a> Engine<'j, 'a> {
             self.counter += 1;
             let file = format!("_step_{}.{ext}", self.counter);
             let (host, inside) = self.file(&file);
-            if let Err(e) = std::fs::write(&host, script.as_bytes()) {
+            if let Err(e) = self.job.dirs.beneath().write(&host, script.as_bytes()) {
                 self.log(&format!("##[error]{e}"));
                 return fail("failure");
             }
@@ -800,7 +805,11 @@ impl<'j, 'a> Engine<'j, 'a> {
             let host = self.job.dirs.actions.join(&dir);
             if !host.exists() {
                 self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
-                if let Err(e) = (self.job.fetch)(&repo, &git_ref, &host) {
+                let made = self.job.dirs.beneath().create_dir_all(&host);
+                if let Err(e) = made
+                    .map_err(Into::into)
+                    .and_then(|()| (self.job.fetch)(&repo, &git_ref, &host))
+                {
                     let _ = std::fs::remove_dir_all(&host);
                     self.log(&format!(
                         "##[error]Could not download {repo}@{git_ref}: {e:#}"
@@ -823,7 +832,11 @@ impl<'j, 'a> Engine<'j, 'a> {
             self.log(&format!("##[error]{uses} has no action.yml."));
             return fail;
         };
-        let action = match std::fs::read_to_string(&manifest)
+        let action = match self
+            .job
+            .dirs
+            .beneath()
+            .read_to_string(&manifest)
             .map_err(|e| e.to_string())
             .and_then(|t| serde_yaml::from_str::<serde_yaml::Value>(&t).map_err(|e| e.to_string()))
         {
@@ -1041,9 +1054,9 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
         parser: commands::Parser::default(),
     };
     let github = e.github();
-    let _ = std::fs::write(
-        e.job.dirs.temp.join("_event.json"),
-        serde_json::to_vec_pretty(github.get("event").unwrap_or(&json!({}))).unwrap_or_default(),
+    let _ = e.job.dirs.beneath().write(
+        &e.job.dirs.temp.join("_event.json"),
+        &serde_json::to_vec_pretty(github.get("event").unwrap_or(&json!({}))).unwrap_or_default(),
     );
     let ctx = e.base_contexts();
 
