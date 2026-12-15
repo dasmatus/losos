@@ -119,7 +119,7 @@ mod tests {
     fn tree(names: &[&str]) -> Vec<u8> {
         let entry = |name: &&str| TreeEntry {
             name: (*name).to_string(),
-            mode: 0o100_644,
+            mode: speedrun_core::object::Mode::File,
             id: ObjectId([7; 32]),
         };
         Object::Tree(names.iter().map(entry).collect()).encode()
