@@ -27,6 +27,7 @@ import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssi
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
 import { Bot, Tag } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /** The Matrix localpart prefix of every assistant's user id
  *  (backend/src/tag.rs): `@tag-<slug>:<server>`. */
@@ -47,8 +48,13 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div>
-        <p className="text-[13.5px] font-medium">{label}</p>
-        {hint !== undefined && <p className="text-[12.5px] text-muted">{hint}</p>}
+        {hint !== undefined ? (
+          <Hint text={hint}>
+            <p className="text-[13.5px] font-medium">{label}</p>
+          </Hint>
+        ) : (
+          <p className="text-[13.5px] font-medium">{label}</p>
+        )}
       </div>
       {children}
     </div>

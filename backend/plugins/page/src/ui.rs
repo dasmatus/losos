@@ -259,8 +259,63 @@ pub fn stack_row() -> El {
         .class(ROW_RULE)
 }
 
+/// An explanation on the element it explains, for the pages without a
+/// script: the words sit beside the trigger as a tooltip that basic.css
+/// shows under it on hover and keyboard focus, with the salmon cursor, where the
+/// script pages open it at the pointer (components/hint.tsx). There is no
+/// grey helper text; `id` names the tooltip for `aria-describedby`.
+#[must_use]
+pub fn hint(trigger: El, text: &str, id: &str) -> Html {
+    el("span")
+        .attr("data-basic-hint-wrap", "")
+        .class("relative block w-fit")
+        .child(
+            trigger
+                .attr("data-basic-hint", "")
+                .attr("tabindex", "0")
+                .attr("aria-describedby", id)
+                .class("rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent/40"),
+        )
+        .child(
+            el("span")
+                .attr("role", "tooltip")
+                .attr("id", id)
+                .class("rounded-control bg-ink px-2.5 py-1.5 text-left text-[12.5px] leading-snug font-normal text-surface shadow-md")
+                .text(text),
+        )
+        .into()
+}
+
+/// The left side of a row whose title carries an explanation as a hint.
+#[must_use]
+pub fn row_text_hint(title: &str, explanation: &str, for_id: Option<&str>) -> Html {
+    let (title_el, id) = match for_id {
+        Some(id) => (
+            el("label")
+                .attr("for", id)
+                .class("text-sm leading-snug text-ink select-none")
+                .text(title),
+            format!("{id}-hint"),
+        ),
+        None => (
+            el("p").class("text-sm leading-snug text-ink").text(title),
+            format!(
+                "hint-{:x}",
+                title
+                    .bytes()
+                    .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
+            ),
+        ),
+    };
+    el("div")
+        .class("min-w-0 flex-1")
+        .child(hint(title_el, explanation, &id))
+        .into()
+}
+
 /// The left side of a row: its title, a `<label>` when `for_id` is given,
-/// and a detail line under it.
+/// and a detail line under it: a value, never an explanation (that is
+/// `row_text_hint`).
 #[must_use]
 pub fn row_text(title: &str, detail: Option<&str>, for_id: Option<&str>) -> Html {
     let title_el = match for_id {

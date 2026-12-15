@@ -10,7 +10,9 @@
 // explanation (hint, help, detail, summary, intro, lead, note, body, how,
 // why, about, tip, caption, description, private) and its English text is a
 // sentence (four words or more, or a stop at its end); or whose text is a
-// value named like one (`{item.summary}`, `{detail}`). A time, a size, a
+// value named like one (`{item.summary}`, `{hint}`); and any settings row
+// (`<RowText>`) whose `detail` is such a message, since `hint` is the
+// row's explanation and `detail` its value. A time, a size, a
 // count, a name, a status or an empty list may stay grey; an explanation
 // may not.
 // FieldDescription, ItemDescription, EmptyDescription and LabelHint are
@@ -29,11 +31,11 @@ import { MESSAGES } from "../src/i18n/index.ts";
 class HintCheck {
   readonly grey = /(?<![\w:/-])text-(?:muted|faint)(?![\w-])/;
   readonly messageKey = /\bt\(\s*["'`]([\w.-]+)["'`]/g;
-  readonly opening = /<([a-z][\w.]*)\b/g;
+  readonly opening = /<([a-z][\w.]*|RowText)\b/g;
   readonly explaining =
     /(?:hint|help|detail|summary|intro|lead|note|body|how|why|about|tip|caption|description|desc|explain|private|privacy)\w*$/i;
   readonly explainingValue =
-    /\{\s*[\w.?!]*?\b(?:hint|help|detail|summary|intro|lead|note|caption|description|desc|explanation)\s*\}/i;
+    /\{\s*[\w.?!]*?\b(?:hint|help|summary|intro|lead|note|description|desc|explanation)\s*\}/i;
   readonly catalogue = MESSAGES as Record<string, { en: string | { other: string } }>;
 
   /** Whether a message explains: an explaining key and a sentence's text. */
@@ -74,14 +76,29 @@ class HintCheck {
     return source.slice(end + 1, close);
   }
 
+  /** The text with every Hint and HintMark tag taken out: words handed to
+   *  a hint are not grey text, wherever the hint sits. */
+  withoutHints(text: string): string {
+    let out = text;
+    for (let at = out.search(/<Hint(?:Mark)?\b/); at !== -1; at = out.search(/<Hint(?:Mark)?\b/)) {
+      out = out.slice(0, at) + out.slice(this.tagEnd(out, at) + 1);
+    }
+    return out;
+  }
+
   findings(file: string, source: string): string[] {
     const out: string[] = [];
     for (const match of source.matchAll(this.opening)) {
       const start = match.index;
       const end = this.tagEnd(source, start);
       const tag = source.slice(start, end + 1);
+      if (match[1] === "RowText") {
+        const detail = [...tag.matchAll(/\bdetail=\{t\(\s*"([\w.-]+)"/g)].map((found) => found[1]).find((key) => this.isSentence(key));
+        if (detail !== undefined) out.push(`${file}:${source.slice(0, start).split("\n").length}: row detail "${detail}" explains: pass it as hint`);
+        continue;
+      }
       if (!this.grey.test(tag) || tag.endsWith("/>")) continue;
-      const body = this.ownText(source, match[1], end);
+      const body = this.withoutHints(this.ownText(source, match[1], end));
       const said =
         [...body.matchAll(this.messageKey)].map((found) => found[1]).find((key) => this.isSentence(key)) ??
         body.match(this.explainingValue)?.[0];

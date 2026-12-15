@@ -90,7 +90,7 @@ export function Hint({
         ...joinHandlers(children.props, handlers),
         "aria-describedby": silent ? described : joined,
         "data-hint-open": cursor,
-        tabIndex: focusable ? (children.props.tabIndex ?? 0) : children.props.tabIndex,
+        ...(focusable && children.props.tabIndex === undefined ? { tabIndex: 0 } : {}),
         className: cn(children.props.className, focusable ? ring : "rounded-control outline-none"),
       })
     : (
@@ -121,10 +121,10 @@ export function Hint({
 /** A hint with nothing else to hang on: a small mark in the accent colour
  *  whose tooltip is the explanation. Prefer a Hint on the title it
  *  explains; use this where there is no title, such as beside a sentence. */
-export function HintMark({ text, className }: { text: React.ReactNode; className?: string }) {
+export function HintMark({ text, id, className }: { text: React.ReactNode; id?: string; className?: string }) {
   const t = useT();
   return (
-    <Hint text={text}>
+    <Hint text={text} id={id}>
       <span
         role="img"
         aria-label={t("ui.hint.more")}
