@@ -45,6 +45,7 @@ import { FIXTURE_STORE_ITEMS } from "./fixtures";
 import { STORE_SHARING_SECTION } from "./sections";
 import type { StoreItem, StoreSectionProps, StoreShare, StoreShareMode, StoreShareRequest } from "./types";
 import { Alert as AlertIcon, Copy, Share, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 // ── What can be shared ─────────────────────────────────────────────────────
 
@@ -737,15 +738,18 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                    {preview.item.name}
+                    {preview.item.summary !== "" ? (
+                      <Hint text={preview.item.summary}>
+                        <span>{preview.item.name}</span>
+                      </Hint>
+                    ) : (
+                      preview.item.name
+                    )}
                     <Badge variant="neutral">{t(MODE_KEY[preview.mode])}</Badge>
                     {preview.item.publisher !== "" && (
                       <span className="text-[12.5px] text-muted">{preview.item.publisher}</span>
                     )}
                   </p>
-                  {preview.item.summary !== "" && (
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{preview.item.summary}</p>
-                  )}
                   <p className="mt-1 text-[12.5px] leading-snug text-muted" data-testid="store-sharing-import-value">
                     <code className="break-all font-mono text-ink">{shareValue(preview)}</code>
                   </p>
@@ -771,9 +775,9 @@ export function StoreSharingSection({ active, disabled }: StoreSectionProps) {
                   <Button size="sm" disabled={disabled} onClick={applyShare} data-testid="store-sharing-import-apply">
                     {t("storeSharing.import.apply")}
                   </Button>
+                  <HintMark text={t("storeSharing.import.applyNote")} />
                 </div>
               </div>
-              <p className="text-[12.5px] leading-snug text-muted">{t("storeSharing.import.applyNote")}</p>
             </StackRow>
           )}
         </Group>

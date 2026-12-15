@@ -284,6 +284,35 @@ await check('a password that ran out is changed from the notice', async () => {
   await context.close();
 });
 
+await check('an explanation opens at the cursor with the salmon cursor, and on keyboard focus under the title', async () => {
+  const { page, context, errors } = await open();
+  const title = page.locator('h2[aria-describedby]').filter({ hasText: /^Password$/ });
+  await title.scrollIntoViewIfNeeded();
+  const box = await title.boundingBox();
+  assert.ok(box, 'the group title has no box');
+  const at = { x: box.x + 8, y: box.y + box.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  const popup = page.locator('[data-slot="hint-popup"]');
+  await popup.waitFor({ timeout: 2000 });
+  assert.match(await popup.innerText(), /same password opens LosOS Cloud/);
+  const spot = await popup.boundingBox();
+  assert.ok(spot && Math.abs(spot.x - (at.x + 18)) < 3 && Math.abs(spot.y - (at.y + 26)) < 3, `not at the cursor: ${JSON.stringify(spot)}`);
+  const cursor = await title.evaluate((el) => getComputedStyle(el).cursor);
+  assert.match(cursor, /image-set\(url\("data:image\/png/, `the cursor is ${cursor}`);
+  await page.mouse.move(2, 2);
+  await popup.waitFor({ state: 'detached', timeout: 2000 });
+  assert.doesNotMatch(await title.evaluate((el) => getComputedStyle(el).cursor), /image-set/);
+  // A key first, so the focus below counts as the keyboard's (:focus-visible).
+  await page.keyboard.press('Shift');
+  await title.focus();
+  await popup.waitFor({ timeout: 2000 });
+  await page.keyboard.press('Escape');
+  await popup.waitFor({ state: 'detached', timeout: 2000 });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await violations(page), BASELINE);
+  await context.close();
+});
+
 await check('the pane speaks Slovak', async () => {
   const { page, context } = await open({ locale: 'sk-SK' });
   await page.getByRole('heading', { name: 'Váš účet', level: 1 }).waitFor();
