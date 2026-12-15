@@ -7,8 +7,9 @@ slug: /manual/office-templates
 # Šablóny dokumentov
 
 **Obchod › Šablóny** ponúka šablóny LosOS Office pre
-listy a odborné práce, každú upravenú podľa národnej normy alebo podľa
-príručky, ktorú v danej krajine od pisateľov vyžadujú. **Inštalovať** uloží
+listy, odborné práce a firemné písomnosti, každú upravenú podľa národnej
+normy alebo podľa príručky, ktorú v danej krajine od pisateľov vyžadujú, a
+pre firmy s údajmi, ktoré vyžaduje zákon danej krajiny. **Inštalovať** uloží
 kópiu (`.tmplt`) do priečinka **Templates/&lt;krajina&gt;** vo vašom LosOS
 Cloud, kde ju otvorí LosOS Office. Opätovná inštalácia ponechá vašu kópiu,
 takže vaše úpravy šablóny sa nikdy neprepíšu. Šablóny sú súčasťou boxu;
@@ -42,6 +43,30 @@ platia tie ich. Čísla v tabuľkách sú súčasťou úvodných údajov každej
 šablóny (`page:`, `headings:` a pri listoch `letter:`), takže kópiu možno
 upraviť.
 
+## Pre firmy
+
+Faktúry a obchodné listy obsahujú údaje, ktoré musí firma podľa zákona
+uvádzať. Čísla na každej faktúre sú príklad a sedia; nahraďte ich svojimi.
+Ak sa DPH neuplatňuje, faktúra uvádza text, ktorý zákon vyžaduje namiesto
+nej (prenesenie daňovej povinnosti, oslobodené plnenie).
+
+| Šablóna | Krajina | Čo obsahuje |
+|---|---|---|
+| Faktúra | Slovensko | Všetky údaje § 74 ods. 1 zákona č. 222/2004 Z. z. o DPH: obchodné mená, adresy a IČ DPH oboch strán, poradové číslo, dátum vyhotovenia a dodania, množstvo a druh, jednotkovú cenu bez dane, zľavy, základ dane, sadzbu a daň v eurách; zápis v registri podľa § 3a Obchodného zákonníka. |
+| Faktura – daňový doklad | Česko | Údaje § 29 zákona č. 235/2004 Sb. o DPH: obe strany s DIČ, evidenčné číslo, dátum vystavenia a uskutočnenia plnenia, rozsah, jednotkovú cenu, základ, sadzbu a daň; zápis v registri podľa § 435 občianskeho zákonníka. |
+| Rechnung | Nemecko | Údaje § 14 ods. 4 UStG: celé mená a adresy, daňové číslo alebo IČ DPH, číslo faktúry, dátum vyhotovenia a dodania, množstvo a druh, základ podľa sadzby, sadzbu a daň; pätu GmbH podľa § 35a GmbHG (sídlo, registrový súd, číslo HRB, konatelia). |
+| Rechnung, Österreich | Rakúsko | Faktúru nad 400 eur podľa § 11 ods. 1 UStG 1994, nad 10 000 eur s IČ DPH odberateľa; pätu podľa § 14 UGB (sídlo, číslo a súd Firmenbuchu). |
+| VAT invoice, UK | Spojené kráľovstvo | Údaje regulácie 14 VAT Regulations 1995 tak, ako ich HMRC uvádza vo VAT Notice 700/21: číslo, čas plnenia, číslo VAT, popis, sadzbu, základ, VAT a súčet v librách. |
+| Invoice, US | USA | Obsah faktúry neurčuje žiadny federálny zákon; šablóna sleduje bežnú prax: číslo, dátumy, platobné podmienky, splatnosť a daň z predaja štátu na samostatnom riadku. |
+| Geschäftsbrief einer GmbH | Nemecko | List podľa DIN 5008 formy B s údajmi § 35a GmbHG a § 37a HGB. |
+| Geschäftsbrief, Österreich | Rakúsko | List podľa ÖNORM A 1080 s údajmi § 14 UGB. |
+| Obchodný list spoločnosti | Slovensko | List podľa STN 01 6910 s obchodným menom, sídlom, IČO a zápisom v registri podľa § 3a Obchodného zákonníka. |
+| Obchodní dopis společnosti | Česko | List podľa ČSN 01 6910 s názvom, sídlom, IČO a zápisom v registri podľa § 435 občianskeho zákonníka. |
+| Company letter, UK | Spojené kráľovstvo | Britský list do bloku s registrovaným názvom, číslom, sídlom a časťou krajiny podľa s. 82 Companies Act 2006 a regulácií 24 a 25 SI 2015/17. |
+
+Sadzby, hranice a povinné údaje sa menia so zákonom; pred použitím šablóny
+overte aktuálne znenie alebo sa opýtajte účtovníka.
+
 ## Bloky listu
 
 Šablóna listu umiestňuje adresové okienko, informačný blok a riadok
@@ -71,3 +96,9 @@ Samotné normy predávajú národné inštitúcie (DIN, Austrian Standards,
 - Záverečné práce: STN ISO 7144 a ČSN ISO 7144; smernica Masarykovej
   univerzity 9/2014; pokyny slovenských univerzít k záverečným prácam
   (Žilina, Prešov).
+- Firemné písomnosti: zákon č. 222/2004 Z. z. o DPH, § 74, a Obchodný
+  zákonník, § 3a (Slovensko); zákon č. 235/2004 Sb. o DPH, § 29, a
+  občiansky zákonník, § 435 (Česko); UStG § 14 ods. 4, GmbHG § 35a a
+  HGB § 37a (Nemecko); UStG 1994 § 11 a UGB § 14 (Rakúsko); VAT
+  Regulations 1995 reg. 14, HMRC VAT Notice 700/21, Companies Act 2006
+  s. 82 a SI 2015/17 (Spojené kráľovstvo).

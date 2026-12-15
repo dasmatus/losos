@@ -7,8 +7,10 @@ slug: /manual/office-templates
 # Dokumentvorlagen
 
 **Store › Vorlagen** bietet Vorlagen für LosOS Office für
-Briefe und wissenschaftliche Arbeiten, jede nach einer nationalen Norm
-oder dem Leitfaden, den man im jeweiligen Land einhalten soll. **Installieren**
+Briefe, wissenschaftliche Arbeiten und Firmenpapiere, jede nach einer
+nationalen Norm oder dem Leitfaden, den man im jeweiligen Land einhalten
+soll, und für Unternehmen mit den Angaben, die das Gesetz des Landes
+verlangt. **Installieren**
 legt eine Kopie (`.tmplt`) unter **Templates/&lt;Land&gt;** in deiner LosOS
 Cloud ab, wo LosOS Office sie öffnet. Installierst du erneut, bleibt deine
 Kopie erhalten, deine Änderungen an einer Vorlage werden also nie
@@ -43,6 +45,32 @@ abweichen, gelten deren Regeln. Die Werte in den Tabellen stehen im
 Vorspann jeder Vorlage (`page:`, `headings:` und bei Briefen `letter:`),
 eine Kopie lässt sich also anpassen.
 
+## Für Unternehmen
+
+Rechnungen und Geschäftsbriefe tragen die Angaben, die ein Unternehmen laut
+Gesetz drucken muss. Die Zahlen in jeder Rechnung sind ein Beispiel und
+gehen auf; ersetze sie durch deine. Wird keine Umsatzsteuer berechnet,
+nennt die Rechnung den Hinweis, den das Gesetz stattdessen verlangt
+(Reverse Charge, steuerfreie Leistung).
+
+| Vorlage | Land | Inhalt |
+|---|---|---|
+| Faktúra | Slowakei | Alle Angaben aus § 74 Abs. 1 des Gesetzes 222/2004 über die Mehrwertsteuer: Namen, Anschriften und USt-IdNr. beider Seiten, laufende Nummer, Ausstellungs- und Lieferdatum, Menge und Art, Einzelpreis ohne Steuer, Rabatte, Bemessungsgrundlage, Satz und Steuer in Euro; der Registereintrag nach § 3a Handelsgesetzbuch. |
+| Faktura – daňový doklad | Tschechien | Die Angaben aus § 29 des Gesetzes 235/2004 über die Mehrwertsteuer: beide Seiten mit Steuernummer, Belegnummer, Ausstellungs- und Leistungsdatum, Umfang, Einzelpreis, Grundlage, Satz und Steuer; der Registereintrag nach § 435 Bürgerliches Gesetzbuch. |
+| Rechnung | Deutschland | Die Angaben aus § 14 Abs. 4 UStG: vollständige Namen und Anschriften, Steuernummer oder USt-IdNr., Rechnungsnummer, Ausstellungs- und Lieferdatum, Menge und Art, Entgelt je Steuersatz, Satz und Steuer; die GmbH-Fußzeile nach § 35a GmbHG (Sitz, Registergericht, HRB-Nummer, Geschäftsführer). |
+| Rechnung, Österreich | Österreich | Eine Rechnung über 400 Euro nach § 11 Abs. 1 UStG 1994, mit der UID des Empfängers ab 10.000 Euro; die Fußzeile nach § 14 UGB (Sitz, Firmenbuchnummer und -gericht). |
+| VAT invoice, UK | Vereinigtes Königreich | Die Angaben aus Regulation 14 der VAT Regulations 1995, wie HMRC sie in VAT Notice 700/21 aufzählt: Nummer, Leistungszeitpunkt, VAT-Nummer, Beschreibung, Satz, Netto, VAT und Summe in Pfund. |
+| Invoice, US | USA | Kein Bundesgesetz legt den Inhalt einer Rechnung fest; die Vorlage folgt dem Üblichen: Nummer, Daten, Zahlungsbedingungen, Fälligkeit und die Sales Tax des Bundesstaats in eigener Zeile. |
+| Geschäftsbrief einer GmbH | Deutschland | Der Brief nach DIN 5008 Form B mit den Angaben aus § 35a GmbHG und § 37a HGB. |
+| Geschäftsbrief, Österreich | Österreich | Der Brief nach ÖNORM A 1080 mit den Angaben aus § 14 UGB. |
+| Obchodný list spoločnosti | Slowakei | Der Brief nach STN 01 6910 mit Name, Sitz, IČO und Registereintrag nach § 3a Handelsgesetzbuch. |
+| Obchodní dopis společnosti | Tschechien | Der Brief nach ČSN 01 6910 mit Name, Sitz, IČO und Registereintrag nach § 435 Bürgerliches Gesetzbuch. |
+| Company letter, UK | Vereinigtes Königreich | Der britische Blockbrief mit eingetragenem Namen, Nummer, Sitz und Landesteil nach s. 82 Companies Act 2006 und Regulations 24 und 25 der SI 2015/17. |
+
+Steuersätze, Schwellen und Pflichtangaben ändern sich mit dem Gesetz; prüfe
+den aktuellen Wortlaut, bevor du dich auf eine Vorlage verlässt, oder frag
+deine Steuerberatung.
+
 ## Briefblöcke
 
 Eine Briefvorlage setzt Anschriftfeld, Informationsblock und Absenderzeile
@@ -72,3 +100,10 @@ Zusammenfassungen:
   nach Zusammenfassungen von Schreibzentren an Hochschulen.
 - Abschlussarbeiten: STN ISO 7144 und ČSN ISO 7144; Richtlinie 9/2014 der
   Masaryk-Universität; Leitfäden slowakischer Hochschulen (Žilina, Prešov).
+- Firmenpapiere: Gesetz 222/2004 Slg. über die Mehrwertsteuer § 74 und
+  Handelsgesetzbuch § 3a (Slowakei); Gesetz 235/2004 Slg. über die
+  Mehrwertsteuer § 29 und Bürgerliches Gesetzbuch § 435 (Tschechien);
+  UStG § 14 Abs. 4, GmbHG § 35a und HGB § 37a (Deutschland); UStG 1994
+  § 11 und UGB § 14 (Österreich); VAT Regulations 1995 reg. 14, HMRC VAT
+  Notice 700/21, Companies Act 2006 s. 82 und SI 2015/17 (Vereinigtes
+  Königreich).

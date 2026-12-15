@@ -1,5 +1,6 @@
 //! Document templates in the store: LosOS Office `.tmplt` files laid out
-//! after national standards for letters and for academic work.
+//! after national standards for letters and for academic work, and
+//! for a company's own invoices and letters.
 //!
 //! Each template is checked in beside this file (`templates/<slug>.tmplt`)
 //! and compiled into lososd, so the catalogue needs no network. Installing
@@ -27,14 +28,27 @@ pub enum Template {
     CsnIso7144Thesis,
     Apa7Student,
     Mla9Paper,
+    SkFaktura,
+    CzFaktura,
+    DeRechnung,
+    AtRechnung,
+    UkVatInvoice,
+    UsInvoice,
+    DeGmbhGeschaeftsbrief,
+    AtGeschaeftsbrief,
+    SkObchodnyList,
+    CzObchodniDopis,
+    UkCompanyLetter,
 }
 
-/// Whether a template is for letters to offices and businesses or for
-/// academic work. The UI groups by it.
+/// Whether a template is for letters to offices and businesses, for
+/// academic work, or for a company's own papers (invoices, letters with
+/// the details company law asks for). The UI groups by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
     Letters,
     Academic,
+    Company,
 }
 
 impl Family {
@@ -43,6 +57,7 @@ impl Family {
         match self {
             Family::Letters => "letters",
             Family::Academic => "academic",
+            Family::Company => "company",
         }
     }
 }
@@ -60,7 +75,7 @@ pub struct Entry {
 
 impl Template {
     /// All templates, in the order the catalogue lists them.
-    pub fn all() -> [Template; 13] {
+    pub fn all() -> [Template; 24] {
         [
             Template::Din5008FormB,
             Template::Din5008FormA,
@@ -75,6 +90,17 @@ impl Template {
             Template::CsnIso7144Thesis,
             Template::Apa7Student,
             Template::Mla9Paper,
+            Template::SkFaktura,
+            Template::CzFaktura,
+            Template::DeRechnung,
+            Template::AtRechnung,
+            Template::UkVatInvoice,
+            Template::UsInvoice,
+            Template::DeGmbhGeschaeftsbrief,
+            Template::AtGeschaeftsbrief,
+            Template::SkObchodnyList,
+            Template::CzObchodniDopis,
+            Template::UkCompanyLetter,
         ]
     }
 
@@ -138,49 +164,4 @@ impl Template {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_template_has_a_unique_slug_and_reads_back_from_its_id() {
-        let mut slugs: Vec<&str> = Template::all().iter().map(|t| t.entry().slug).collect();
-        slugs.sort_unstable();
-        slugs.dedup();
-        assert_eq!(slugs.len(), Template::all().len());
-        for t in Template::all() {
-            assert_eq!(Template::from_id(&t.item().id), Some(t));
-        }
-        assert_eq!(Template::from_id("template:losos:nope"), None);
-    }
-
-    #[test]
-    fn every_template_is_mdx_that_names_its_standard() {
-        for t in Template::all() {
-            let body = t.entry().body;
-            assert!(
-                body.starts_with("---\n"),
-                "{} has no front matter",
-                t.entry().slug
-            );
-            assert!(
-                body.contains("\nstandard: "),
-                "{} names no standard",
-                t.entry().slug
-            );
-            let page = losos_mdx::render(body, losos_mdx::Flavour::Mdx, &losos_mdx::Plain)
-                .expect("the template reads as MDX");
-            assert!(
-                page.problems.is_empty(),
-                "{}: {:?}",
-                t.entry().slug,
-                page.problems
-            );
-            assert!(
-                page.properties.is_some(),
-                "{}: {:?}",
-                t.entry().slug,
-                page.properties_error
-            );
-        }
-    }
-}
+mod tests;

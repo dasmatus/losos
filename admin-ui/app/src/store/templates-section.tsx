@@ -19,7 +19,7 @@ import { installStoreItem, listStoreInstalled, listStoreTemplates } from "./api"
 import { StoreCompactRow, StoreGrid } from "./compact-row";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 
-type Family = "letters" | "academic";
+type Family = "letters" | "academic" | "company";
 
 /** Where a template's copy sits in LosOS Cloud (the folder the box wrote
  * it to: Templates/<country>), as a link into LosOS Cloud's files. */
@@ -61,7 +61,7 @@ export function StoreTemplatesSection({ active, disabled }: StoreSectionProps) {
     }
   };
 
-  const families: Family[] = ["letters", "academic"];
+  const families: Family[] = ["letters", "academic", "company"];
   return (
     <PaneSection data-testid="store-templates-section" data-scope="user">
       <Group>
@@ -76,7 +76,7 @@ export function StoreTemplatesSection({ active, disabled }: StoreSectionProps) {
       {items !== null &&
         families.map((family) => (
           <Group key={family} data-testid={`store-templates-${family}`}>
-            <GroupTitle>{t(family === "letters" ? "storeTemplates.family.letters" : "storeTemplates.family.academic")}</GroupTitle>
+            <GroupTitle>{t(`storeTemplates.family.${family}`)}</GroupTitle>
             <StoreGrid>
               {items
                 .filter((item) => item.category === family)

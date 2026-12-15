@@ -7,8 +7,9 @@ slug: /manual/office-templates
 # Document templates
 
 **Store › Templates** offers LosOS Office templates for
-letters and academic papers, each laid out after a national standard or
-the style guide people in that country are asked to follow. **Install**
+letters, academic papers and company paperwork, each laid out after a national standard or
+the style guide people in that country are asked to follow, and, for
+companies, the details each country's law asks for. **Install**
 puts a copy (`.tmplt`) in **Templates/&lt;country&gt;** in your LosOS
 Cloud, where LosOS Office opens it. Installing again keeps the copy you
 have, so your changes to a template are never overwritten. The templates
@@ -42,6 +43,30 @@ they differ, theirs win. The figures in the tables are part of each
 template's front matter (`page:`, `headings:` and, for letters,
 `letter:`), so a copy can be changed to match.
 
+## For companies
+
+Invoices and company letters carry the details the law asks a company to
+print. The figures in each invoice are an example and add up; replace them
+with yours. Where VAT is not charged, the invoice names the line the law
+wants instead (reverse charge, exempt supply).
+
+| Template | Country | What it carries |
+|---|---|---|
+| Faktúra | Slovakia | Every item of § 74 (1) of Act 222/2004 on VAT: both parties' names, addresses and VAT numbers, serial number, dates of issue and supply, quantity and kind, unit price without VAT, discounts, tax base, rate and VAT in euros; the register entry of § 3a of the Commercial Code. |
+| Faktura – daňový doklad | Czechia | The items of § 29 of Act 235/2004 on VAT: both parties and their tax numbers, document number, dates of issue and taxable supply, scope, unit price, base, rate and tax; the register entry of § 435 of the Civil Code. |
+| Rechnung | Germany | The details of § 14 (4) UStG: both full names and addresses, tax or VAT number, invoice number, dates of issue and supply, quantity and kind, net amount per rate, rate and tax; the GmbH footer of § 35a GmbHG (seat, register court, HRB number, managing directors). |
+| Rechnung, Österreich | Austria | A full invoice over 400 euros after § 11 (1) UStG 1994, with the buyer's UID number once it is over 10,000 euros; the footer of § 14 UGB (seat, Firmenbuch number and court). |
+| VAT invoice, UK | United Kingdom | The particulars of regulation 14 of the VAT Regulations 1995 as HMRC lists them in VAT Notice 700/21: number, time of supply, VAT number, description, rate, net, VAT and total in sterling. |
+| Invoice, US | United States | No federal law sets an invoice's contents; this follows common practice: number, dates, terms, due date and state sales tax on a line of its own. |
+| Geschäftsbrief einer GmbH | Germany | The DIN 5008 Form B letter with the details of § 35a GmbHG and § 37a HGB. |
+| Geschäftsbrief, Österreich | Austria | The ÖNORM A 1080 letter with the details of § 14 UGB. |
+| Obchodný list spoločnosti | Slovakia | The STN 01 6910 letter with the name, seat, IČO and register entry of § 3a of the Commercial Code. |
+| Obchodní dopis společnosti | Czechia | The ČSN 01 6910 letter with the name, seat, IČO and register entry of § 435 of the Civil Code. |
+| Company letter, UK | United Kingdom | The blocked UK letter with the registered name, number, office and part of the UK, after s. 82 of the Companies Act 2006 and regulations 24 and 25 of SI 2015/17. |
+
+A rate, threshold or required detail can change with the law; check the
+current text before relying on a template, or ask your accountant.
+
 ## Letter blocks
 
 A letter template places its address window, information block and sender
@@ -72,3 +97,9 @@ summaries of them:
   as summarised by university writing centres.
 - Theses: STN ISO 7144 and ČSN ISO 7144; Masaryk University directive
   9/2014; the Slovak universities' thesis guidelines (Žilina, Prešov).
+- Company paperwork: Act 222/2004 Coll. on VAT § 74 and Commercial Code § 3a
+  (Slovakia); Act 235/2004 Coll. on VAT § 29 and Civil Code § 435
+  (Czechia); UStG § 14 Abs. 4, GmbHG § 35a and HGB § 37a (Germany);
+  UStG 1994 § 11 and UGB § 14 (Austria); VAT Regulations 1995 reg. 14,
+  HMRC VAT Notice 700/21, Companies Act 2006 s. 82 and SI 2015/17 (United
+  Kingdom).

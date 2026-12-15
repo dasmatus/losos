@@ -43,7 +43,7 @@ const check = (name: string, fn: () => void) => {
   }
 };
 
-check('there are thirteen templates', () => assert.equal(names.length, 13));
+check('there are twenty-four templates', () => assert.equal(names.length, 24));
 
 for (const name of names) {
   const text = await Bun.file(new URL(name, folder)).text();
