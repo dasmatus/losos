@@ -15,5 +15,6 @@ losos-plugin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"

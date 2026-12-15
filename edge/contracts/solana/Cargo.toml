@@ -20,6 +20,7 @@ pinocchio = { version = "0.11.2", default-features = false, features = ["cpi", "
 solana-address = { version = "2", features = ["curve25519"] }
 
 [lints.rust]
+unsafe_code = "forbid"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
 
 [dev-dependencies]
@@ -33,7 +34,3 @@ solana-message = "4.2.4"
 solana-signer = "3.0.1"
 solana-transaction = "4.1.5"
 solana-transaction-error = "3.4"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"

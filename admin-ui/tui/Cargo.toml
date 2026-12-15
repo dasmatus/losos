@@ -10,9 +10,6 @@ description = "Manage LosOS boxes and edges from a terminal, without SSH"
 license = "AGPL-3.0-or-later"
 build = "build.rs"
 
-# Its own lock and its own workspace, like every crate in this repository.
-[workspace]
-
 [[bin]]
 name = "losos"
 path = "src/main.rs"
@@ -82,11 +79,6 @@ png = "0.17"
 tiny_http = { version = "0.12", features = ["ssl-rustls"] }
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
 tempfile = "3"
-
-[profile.release]
-strip = true
-lto = "thin"
-codegen-units = 1
 
 [lints.rust]
 unsafe_code = "forbid"

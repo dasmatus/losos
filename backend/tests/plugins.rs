@@ -27,33 +27,31 @@ fn components() -> &'static Vec<Built> {
     static BUILT: OnceLock<Vec<Built>> = OnceLock::new();
     BUILT.get_or_init(|| {
         let ws = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugins");
-        let status = Command::new(env!("CARGO"))
-            .args([
-                "build",
-                "--release",
-                "--target",
-                "wasm32-unknown-unknown",
-                "--manifest-path",
-            ])
-            .arg(ws.join("Cargo.toml"))
-            // The outer cargo's flags are for the host, not wasm32.
+        // A target directory of their own: the outer cargo holds the
+        // workspace's, and its flags are for the host, not wasm32.
+        let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/plugins-wasm");
+        let names = ["look", "pins", "hidden", "pages", "probe"];
+        let mut cargo = Command::new(env!("CARGO"));
+        cargo.args(["build", "--release", "--target", "wasm32-unknown-unknown"]);
+        for name in names {
+            cargo.args(["-p", &format!("losos-plugin-{name}")]);
+        }
+        let status = cargo
+            .arg("--target-dir")
+            .arg(&target)
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS")
-            // The modules are read from the workspace's own target below.
             .env_remove("CARGO_TARGET_DIR")
             .status()
             .expect("cargo builds the plugins");
         assert!(status.success(), "building the plugins for wasm32 failed");
-        ["look", "pins", "hidden", "pages", "probe"]
+        let release = target.join("wasm32-unknown-unknown/release");
+        names
             .iter()
             .map(|name| {
-                let core = std::fs::read(
-                    ws.join("target/wasm32-unknown-unknown/release")
-                        .join(format!("losos_plugin_{name}.wasm")),
-                )
-                .unwrap();
+                let core = std::fs::read(release.join(format!("losos_plugin_{name}.wasm")));
                 let component = wit_component::ComponentEncoder::default()
-                    .module(&core)
+                    .module(&core.unwrap())
                     .unwrap()
                     .validate(true)
                     .encode()

@@ -11,11 +11,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "losos personal access tokens and the OpenPGP envelope the losos terminal client speaks"
 license = "AGPL-3.0-or-later"
 
-# Not a member of a workspace: the repository is deliberately not a Cargo
-# workspace (each crate has its own lock), and backend/ is a package, not a
-# workspace root, so without this table cargo would go looking for one.
-[workspace]
-
 [dependencies]
 # rPGP, pure Rust. bzip2 (its only default feature) is off: openpgp.js does
 # not compress, and a bzip2 bomb is one more way to spend the server's memory.
@@ -47,7 +42,3 @@ base64 = "0.22"
 [lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"

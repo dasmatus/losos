@@ -12,10 +12,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "MDX and Markdown to sanitized HTML: a fixed component set, no expressions, no imports, nothing executed"
 license = "AGPL-3.0-or-later"
 
-# Not a member of a workspace, like backend/access: lososd and the plugin
-# workspace both take it by path.
-[workspace]
-
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -37,8 +33,5 @@ serde_yaml = "0.9"
 wasm-bindgen = { version = "=0.2.127", optional = true }
 math-core = "0.9.0"
 
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true
+[lints.rust]
+unsafe_code = "forbid"

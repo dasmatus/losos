@@ -15,7 +15,7 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo, Snapshot};
 
 impl Repo {
-    pub fn run_check(
+    pub(crate) fn run_check(
         &self,
         store: &mut FsStore,
         jobs: usize,

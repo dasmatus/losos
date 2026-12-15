@@ -11,10 +11,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "Which LosOS edge proxy to use: the adverts, the scan and the path rule"
 license = "AGPL-3.0-or-later"
 
-# Its own workspace, like backend/access: backend/ is a package, not a
-# workspace, and this crate is also built on its own by LosOS Desktop.
-[workspace]
-
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -25,7 +21,3 @@ sha2 = "0.10"
 [lints.rust]
 unsafe_code = "forbid"
 unreachable_pub = "warn"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"

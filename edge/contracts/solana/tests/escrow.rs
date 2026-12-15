@@ -59,9 +59,8 @@ struct Edge {
 }
 
 fn program_so() -> Vec<u8> {
-    let path = std::env::var("LOSOS_ESCROW_SO").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/target/deploy/losos_escrow.so").to_string()
-    });
+    let path = std::env::var("LOSOS_ESCROW_SO")
+        .unwrap_or_else(|_| "../../../target/deploy/losos_escrow.so".to_string());
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}; run `cargo build-sbf` first"))
 }
 

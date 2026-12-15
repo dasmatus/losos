@@ -1,0 +1,15 @@
+[package]
+name = "losos-pm-ci-wit"
+description = "The generated side of pm's plugin WIT for Mesh CI's pm plugin"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc", "std"] }
+
+[lints.rust]
+unreachable_pub = "warn"
+unsafe_code = "forbid"

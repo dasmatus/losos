@@ -26,7 +26,7 @@
 //! Root's requests are refused, so no job runs with the whole system's
 //! privilege.
 
-wit_bindgen::generate!({ path: "wit", world: "container-plugin" });
+use losos_pm_ci_wit::*;
 
 /// Every program the plugin may have pm run.
 pub const LAUNCHERS: [&str; 2] = ["podman", "podman-compose"];
@@ -80,7 +80,7 @@ impl Guest for MeshCi {
     }
 }
 
-export!(MeshCi);
+losos_pm_ci_wit::export!(MeshCi);
 
 /// The steps for `request`. `base` is the base image and its archive.
 pub fn plan(

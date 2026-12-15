@@ -284,7 +284,7 @@ fn block(node: &mut Node, name: &str, spec: &BlockSpec, problems: &mut Vec<Probl
     let Node::MdxJsxFlowElement(e) = node else {
         return;
     };
-    let mut props = serde_json::Map::new();
+    let mut props: BTreeMap<String, serde_json::Value> = BTreeMap::new();
     let mut fine = true;
     let at = Node::MdxJsxFlowElement(MdxJsxFlowElement {
         children: Vec::new(),
@@ -349,7 +349,7 @@ fn block(node: &mut Node, name: &str, spec: &BlockSpec, problems: &mut Vec<Probl
     e.name = Some(BLOCK.to_string());
     e.attributes = vec![
         literal("block", name),
-        literal("props", &serde_json::Value::Object(props).to_string()),
+        literal("props", &serde_json::to_string(&props).unwrap_or_default()),
     ];
 }
 

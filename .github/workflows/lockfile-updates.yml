@@ -76,8 +76,7 @@ jobs:
           PY
 
           nix develop -c bash -euo pipefail -c '
-            cargo update --manifest-path backend/Cargo.toml
-            cargo update --manifest-path edge/registrar/Cargo.toml
+            cargo update
             (cd admin-ui/app && bun update --ignore-scripts)
             (cd admin-ui/design-system/react && bun update --ignore-scripts)
           '
@@ -106,13 +105,13 @@ jobs:
             flake.lock \
             devenv.yaml \
             devenv.lock \
-            backend/Cargo.lock \
-            edge/registrar/Cargo.lock \
+            Cargo.lock \
             admin-ui/app/package.json \
             admin-ui/app/bun.lock \
             admin-ui/design-system/react/package.json \
             admin-ui/design-system/react/bun.lock \
             nix/packages.nix \
+            nix/rust-workspace.nix \
             nix/tests/admin-ui.nix \
             nix/tests/design-system.nix
 

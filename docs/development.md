@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-core`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -105,12 +105,13 @@ Same for the other crates in [`crates.json`](../crates.json). Every one of
 them must be clean under clippy and rustfmt. The Nix packages set
 `doCheck = false`, so `nix build` runs no tests.
 
+Every crate is a member of one Cargo workspace (`Cargo.toml` at the root,
+one `Cargo.lock`, builds in the root `target/`):
+[decisions/0003-one-cargo-workspace.md](decisions/0003-one-cargo-workspace.md).
 The crate lists behind `fmt`, `lint` and `test-rust` are not typed by
-hand: [`crates.json`](../crates.json) is the one list of this repo's Rust
-workspaces, those scripts loop over it, the git hooks read it too
-(`nix/hooks/lib.ts`), and `check-crates` refuses a manifest that misses a
-`Cargo.toml` in the tree. Why there is no Cargo workspace to begin with:
-[decisions/0001-not-a-cargo-workspace.md](decisions/0001-not-a-cargo-workspace.md).
+hand: [`crates.json`](../crates.json) says which gates cover each member,
+those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
+and `check-crates` refuses a manifest that disagrees with the workspace.
 
 On pushes to `main`, a CI job runs `cargo fmt` and commits the result. Clippy
 is not auto-fixed.
@@ -230,10 +231,10 @@ say so when they did not run.
 
 - `flake.lock` pins the nixpkgs that builds the appliance; `devenv.lock` the
   one that lints and tests it. Update them together.
-- A `Cargo.lock` or `bun.lock` is vendored by a fixed-output
-  derivation whose hash (`cargoHash`, `pluginsCargoHash`, or the `hash` of a
-  workspace's `nodeModules`) is
-  written in `nix/packages.nix` or a test under `nix/tests/`. After changing
+- The workspace's `Cargo.lock` or a `bun.lock` is vendored by a
+  fixed-output derivation whose hash (the Rust vendor's in
+  `nix/rust-workspace.nix`, or the `hash` of a workspace's `nodeModules`) is
+  written in a `.nix` file. After changing
   a lock file, `.github/scripts/fix-hashes.py` rewrites the hashes of the
   lock files that differ from `origin/main` (`--all` for every one, `--check`
   to only report). On a pull request from a branch of this repository,
@@ -474,7 +475,7 @@ this is the reasoning behind it.
     *numeric id* is in `edge/registrar/operators.json`, which is compiled
     into the binary.
   - The operator's machine has no Nix store, so `.#losos-registrar-static`
-    (`pkgsStatic`, musl, same `cargoHash`) is the binary for it. CI's
+    (`pkgsStatic`, musl, the same vendored crates) is the binary for it. CI's
     `publish-tool` job pushes it to GHCR as `images:<channel>-x86_64`
     (`losos-registrar` and `SHA256SUMS`, one layer each), and the proxy
     serves it at `/updates/<channel>/x86_64/<file>`. That is the one route

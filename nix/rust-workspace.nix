@@ -1,0 +1,48 @@
+# The Rust workspace (Cargo.toml at the root) as Nix sees it: one source
+# with every member, because cargo loads them all to read the workspace,
+# and one vendored copy of the crates Cargo.lock names, which every Rust
+# package here builds from. Its hash is the vendor directory's, so a change
+# to Cargo.lock changes it (.github/scripts/fix-hashes.py rewrites it).
+{ pkgs }:
+let
+  inherit (pkgs) lib;
+  members = [
+    "admin-ui/app/src-tauri"
+    "admin-ui/lab/core"
+    "admin-ui/tui"
+    "backend"
+    "edge/contracts/solana"
+    "edge/registrar"
+    "edge/vercel"
+    "tools/speedrun"
+  ];
+in
+{
+  src = lib.fileset.toSource {
+    root = ./..;
+    fileset = lib.fileset.unions (
+      [
+        ./../Cargo.toml
+        ./../Cargo.lock
+        # What the terminal client's build script reads (admin-ui/tui/build.rs).
+        ./../admin-ui/app/src/i18n
+        ./../admin-ui/app/src/styles/tokens.css
+        ./../admin-ui/app/src/screens/settings/panes.ts
+        ./../admin-ui/themes/brand/salmon-128.png
+      ]
+      ++ map (m: ./.. + "/${m}") members
+    );
+  };
+
+  cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+    name = "losos-cargo-vendor";
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../Cargo.toml
+        ./../Cargo.lock
+      ];
+    };
+    hash = "sha256-jmQcCmt4+5rVfjZVKNCbOTBjB5x3Dr1frOzuwiNodBI=";
+  };
+}

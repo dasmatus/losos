@@ -2837,8 +2837,8 @@ impl Losos for IoLosos {
         //
         // A subprocess rather than statvfs(2) because the alternative is a new
         // crate dependency, and backend/Cargo.toml declares its whole set up
-        // front specifically so Cargo.lock — and the cargoHash pinned in
-        // nix/packages.nix — settles once. The other three steps here are
+        // front specifically so Cargo.lock — and the vendor hash pinned in
+        // nix/rust-workspace.nix — settles once. The other three steps here are
         // subprocesses anyway.
         df_persist("size")
     }

@@ -13,8 +13,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "LosOS Sheets formula expressions: a fixed grammar compiled to SQL or evaluated in WebAssembly"
 license = "AGPL-3.0-or-later"
 
-[workspace]
-
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -25,8 +23,5 @@ wasm = ["dep:wasm-bindgen"]
 serde_json = "1"
 wasm-bindgen = { version = "=0.2.127", optional = true }
 
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true
+[lints.rust]
+unsafe_code = "forbid"

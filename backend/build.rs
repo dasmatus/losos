@@ -25,8 +25,8 @@
  *     failing at start-up on a box.
  *
  * serde_json rides only as a build-dependency, and only at the version the
- * crate already links, so Cargo.lock — and therefore the cargoHash in
- * nix/packages.nix — does not move when this script grows.
+ * crate already links, so Cargo.lock — and therefore the vendor hash in
+ * nix/rust-workspace.nix — does not move when this script grows.
  */
 
 use serde_json::Value;
