@@ -445,12 +445,10 @@ images
     '';
     # LosOS Diagrams (src/lab/) imports the Rust core.
     preConfigure = mdxPkg + sheetsPkg;
-    preBuild =
-      labCorePkg
-      + ''
-        mkdir -p src/styles
-        cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
-      '';
+    preBuild = labCorePkg + ''
+      mkdir -p src/styles
+      cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
+    '';
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
     # below) the typecheck IS part of building the shipping artefact. It

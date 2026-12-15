@@ -21,7 +21,12 @@ let
   screens = import ./screens { inherit pkgs; };
   modules = ../../modules;
   inherit (import ./diagrams-common.nix { inherit pkgs; }) launch;
-  inherit (import ./diagrams-plans.nix { inherit pkgs; }) plans ready card opened;
+  inherit (import ./diagrams-plans.nix { inherit pkgs; })
+    plans
+    ready
+    card
+    opened
+    ;
 in
 
 pkgs.testers.nixosTest {
