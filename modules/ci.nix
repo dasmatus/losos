@@ -363,19 +363,6 @@ in
         ExecStopPost = "${cleanContainers}";
         Restart = "always";
         RestartSec = "5s";
-        # A job writes into folders the runner then reads and writes, so a
-        # link it plants must find nothing of the box's behind it: no home
-        # (the shared user's mail and mesh storage), and nothing writable
-        # but the runner's own folders.
-        ProtectHome = "tmpfs";
-        BindPaths = [ runtimeDir ];
-        ProtectSystem = "strict";
-        ReadWritePaths = [
-          runnerRoot
-          runnerDir
-          runtimeDir
-        ];
-        PrivateTmp = true;
         # The runner itself is small; the pods live in the user manager.
         CPUWeight = 20;
         IOWeight = 20;
