@@ -377,6 +377,8 @@ let
         ./../backend/hivemind-server/src
         ./../backend/hivemind/Cargo.toml
         ./../backend/hivemind/src
+        # Cargo reads the [[test]] targets the core declares, even unbuilt.
+        ./../backend/hivemind/tests
         ./../tools/speedrun/speedrun-core/Cargo.toml
         ./../tools/speedrun/speedrun-core/src
       ];
