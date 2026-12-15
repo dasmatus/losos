@@ -28,7 +28,7 @@ enum Cmd {
         /// The database, the logs and the commits in flight.
         #[arg(long, default_value = "/var/lib/losos-ci")]
         state_dir: PathBuf,
-        /// Where LosOS Repos sends pushes and pull requests.
+        /// Where LosOS Repos sends its events; Mesh CI builds on pushes.
         #[arg(long, default_value = "/run/losos-ci-events/events.sock")]
         events_socket: PathBuf,
         /// Where this box's runner asks for work.

@@ -111,4 +111,31 @@ export default defineMessages({
   "storeMcps.removing": { en: "Removing…", sk: "Odstraňuje sa…", de: "Wird entfernt…" },
   "storeMcps.removeSucceeded": { en: "{name} removed.", sk: "{name} odstránené.", de: "{name} entfernt." },
   "storeMcps.removeFailed": { en: "Could not remove {name}.", sk: "{name} sa nepodarilo odstrániť.", de: "{name} konnte nicht entfernt werden." },
+
+  /* The connection gate (losos-gate): add-ons need an official edge. */
+  "storeMcps.gate.title": {
+    en: "Add-ons need a connection to an official edge",
+    sk: "Doplnky potrebujú spojenie s oficiálnym edge",
+    de: "Add-ons brauchen eine Verbindung zu einem offiziellen Edge",
+  },
+  "storeMcps.gate.noEdge": {
+    en: "This box has no edge right now. You can look through the list; installing and running add-ons waits until the box reaches an official edge.",
+    sk: "Tento box teraz nemá žiadny edge. Zoznam si môžete prezrieť; inštalácia a spúšťanie doplnkov počká, kým sa box spojí s oficiálnym edge.",
+    de: "Diese Box hat gerade keinen Edge. Du kannst die Liste ansehen; Add-ons werden erst installiert und ausgeführt, wenn die Box einen offiziellen Edge erreicht.",
+  },
+  "storeMcps.gate.secondaryPath": {
+    en: "This box reaches the mesh through a local edge gateway. Add-ons come from the community, so they install and run only over a direct connection to an official edge.",
+    sk: "Tento box sa k sieti pripája cez lokálnu edge bránu. Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba pri priamom spojení s oficiálnym edge.",
+    de: "Diese Box erreicht das Mesh über ein lokales Edge-Gateway. Add-ons kommen aus der Community, deshalb werden sie nur über eine direkte Verbindung zu einem offiziellen Edge installiert und ausgeführt.",
+  },
+  "storeMcps.gate.unknownTier": {
+    en: "This box could not tell which connection it has. Installing add-ons waits until it can.",
+    sk: "Tento box nevie zistiť, aké spojenie má. Inštalácia doplnkov počká, kým to zistí.",
+    de: "Diese Box konnte nicht feststellen, welche Verbindung sie hat. Add-ons werden erst installiert, wenn sie es weiß.",
+  },
+  "storeMcps.gate.button": {
+    en: "Needs an official edge",
+    sk: "Potrebuje oficiálny edge",
+    de: "Braucht einen offiziellen Edge",
+  },
 });

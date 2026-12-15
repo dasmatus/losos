@@ -500,7 +500,9 @@ pub fn request_body(
 ) -> Value {
     let mut body = json!({ "model": model, "stream": true, "messages": messages });
     if caps.thinking {
-        body["reasoning_effort"] = json!("medium");
+        // A short think picks better search words than none, and "low"
+        // thinks about half as long as "medium" for the same calls.
+        body["reasoning_effort"] = json!("low");
     }
     if send_tools && !tools.is_empty() {
         body["tools"] = json!(tools);
@@ -696,7 +698,7 @@ mod tests {
         };
         let full = request_body("m", &messages, &tools, true, both);
         assert_eq!(full["tool_choice"], "auto");
-        assert_eq!(full["reasoning_effort"], "medium");
+        assert_eq!(full["reasoning_effort"], "low");
         let bare = request_body("m", &messages, &tools, false, none);
         assert!(bare.get("tools").is_none() && bare.get("reasoning_effort").is_none());
         assert!(bare.get("enable_tools").is_none() && bare.get("enable_thinking").is_none());

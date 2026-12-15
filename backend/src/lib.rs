@@ -56,6 +56,7 @@ pub mod facade;
 pub mod fake;
 pub mod fleet;
 pub mod forge;
+pub mod forum;
 pub mod grow;
 pub mod guard;
 pub mod http;

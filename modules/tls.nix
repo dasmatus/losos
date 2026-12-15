@@ -57,6 +57,8 @@ let
   nginxGroup = config.services.nginx.group;
 in
 {
+  imports = [ ./tls-groups.nix ];
+
   config = lib.mkIf cfg.enable {
     systemd.services.losos-tls-cert = {
       description = "Generate the appliance's self-signed TLS certificate";
