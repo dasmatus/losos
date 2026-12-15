@@ -1,0 +1,142 @@
+//! The HTTP side on the Unix socket only nginx's group may open: the pages
+//! under `/forum/` and `/blog/` (a changing form answers 303), ActivityPub
+//! and WebFinger for the blogs, and `/api/forum/…` as JSON, the comment
+//! contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
+//! headers; a form another site sent is refused.
+
+use super::activitypub::{self as ap, Actor, Net};
+use super::store::{self, Article, Error, Person, Post, Store, Topic};
+use super::Gate;
+use crate::logs::lososd::{Answer, Lososd};
+use actix_web::http::{header, StatusCode};
+use actix_web::{web, HttpRequest, HttpResponse};
+use losos_page::forum::{
+    self as page, ArticleView, CategoryView, Context, PostView, TopicView, Viewer,
+};
+use losos_page::html::Html;
+use losos_page::i18n::{Locale, Messages};
+use losos_page::nav::{self, Me};
+use losos_page::shell::{self, Assets, Frame, Person as ShellPerson, Prefs};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub type GateFn = Box<dyn Fn() -> Gate + Send + Sync>;
+
+/// Everything the service knows at start.
+pub struct Forum {
+    pub store: Store,
+    /// The built admin UI: its stylesheet and its catalogue.
+    pub ui_dir: Option<PathBuf>,
+    pub gate: GateFn,
+    /// The name an edge routes to this box (`losos.edgeGateway.hostname`).
+    pub tunnel_name: Option<String>,
+    /// The owner's own domains, a JSON list lososd keeps.
+    pub public_names: Option<PathBuf>,
+    pub net: Box<dyn Net>,
+    pub lososd: Option<Lososd>,
+    /// The sidebar has Office.
+    pub office: bool,
+}
+
+impl Forum {
+    /// The person nginx named, remembered with the name they go by.
+    fn person(&self, req: &HttpRequest) -> Option<Person> {
+        let name = Requests::header(req, Header::User.name());
+        if !Requests::name_ok(name) {
+            return None;
+        }
+        let display = Requests::header(req, Header::Name.name());
+        let _ = self.store.saw(name, display);
+        Some(Person {
+            name: name.to_string(),
+            admin: Requests::header(req, Header::Groups.name())
+                .split(',')
+                .any(|g| g.trim() == crate::people::ADMINS),
+        })
+    }
+
+    fn gate(&self) -> Gate {
+        (self.gate)()
+    }
+
+    /// The box's public name, which the fediverse knows it by: the owner's
+    /// first own domain, else the name its edge routes to it.
+    #[must_use]
+    pub fn public_host(&self) -> Option<String> {
+        let own = self
+            .public_names
+            .as_ref()
+            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok())
+            .and_then(|names| names.into_iter().next());
+        own.or_else(|| self.tunnel_name.clone()).filter(|h| {
+            !h.is_empty()
+                && h.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':'))
+        })
+    }
+
+    /// Whether posts go out to the fediverse now.
+    fn federating(&self) -> Option<String> {
+        self.gate()
+            .open
+            .then(|| self.public_host())
+            .flatten()
+            .map(|h| format!("https://{h}"))
+    }
+
+    fn ui_file(&self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.ui_dir.as_ref()?.join(name)).ok()
+    }
+
+    fn messages(&self, locale: Locale) -> Messages {
+        for l in [locale, Locale::En] {
+            if let Some(bytes) = self.ui_file(&format!("basic/messages.{}.json", l.code())) {
+                return Messages::parse(l, &bytes);
+            }
+        }
+        Messages::from_pairs(locale, &[])
+    }
+
+    fn assets(&self) -> Assets {
+        self.ui_file("index.html")
+            .map(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
+            .unwrap_or_default()
+    }
+}
+
+mod api;
+mod articles;
+mod blogs;
+mod board;
+mod comments;
+mod ctx;
+mod deliver;
+mod forms;
+mod frame;
+mod inbox;
+mod request;
+mod routes;
+mod save;
+mod views;
+mod write;
+use api::*;
+use articles::*;
+use blogs::*;
+use board::*;
+use comments::*;
+use ctx::*;
+pub use deliver::*;
+use forms::*;
+use frame::*;
+use inbox::*;
+pub use request::*;
+pub use routes::*;
+use save::*;
+use views::*;
+use write::*;
+
+#[cfg(test)]
+mod tests;
