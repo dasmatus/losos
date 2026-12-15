@@ -424,6 +424,13 @@ export function hookCratesFor(files: string): string[] {
     }
     if (f.startsWith("backend/plugins/")) want.add("backend");
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
+    // speedrun's two crates keep no tests of their own: speedrun-tests has them.
+    if (
+      f.startsWith("tools/speedrun/speedrun/") ||
+      f.startsWith("tools/speedrun/speedrun-core/")
+    ) {
+      want.add("tools/speedrun/speedrun-tests");
+    }
     if (f === "modules/overrides.nix") want.add("backend");
     if (
       f.startsWith("admin-ui/app/src/i18n/") ||

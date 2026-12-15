@@ -84,6 +84,7 @@ let
         ../../modules/config-repo.nix
         ../../modules/identity.nix
         ../../modules/chat.nix
+        ../../modules/super-duper-secure-messaging.nix
         ../../modules/repos.nix
       ];
       losos = {

@@ -46,40 +46,15 @@
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
-  # The nudity warning's stand-in model (nudity-stand-in.py): red pictures
-  # are flagged, green ones are not, and nothing real is ever looked at.
-  nudityStandIn = pkgs.runCommand "nudity-stand-in.onnx" {
-    nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.onnx ])) ];
-  } "python3 ${./nudity-stand-in.py} $out";
+  # Pictures for the nudity warning's stand-in model (nudity-stand-in.py):
+  # red ones are flagged, green ones are not.
   squares = pkgs.runCommand "chat-test-squares" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
     mkdir $out
     magick -size 480x320 xc:'#d01010' $out/red.png
     magick -size 480x320 xc:'#10b030' $out/green.png
   '';
 
-  # The admin UI as it ships, without LosOS Diagrams' WebAssembly, which
-  # takes longer to build than the test to run: a stand-in takes the place
-  # of its core, so the bundle builds without Rust, and only
-  # /diagrams, which no step here opens, would fail. The nudity model is
-  # the stand-in above.
-  ui = lososPkgs.losos-admin-ui.overrideAttrs (old: {
-    pname = "losos-admin-ui-without-lab";
-    env = old.env // {
-      LOSOS_NUDITY_MODEL = "${nudityStandIn}";
-    };
-    preBuild = ''
-      for f in core-pkg/losos_lab_core; do
-        mkdir -p "src/lab/$(dirname "$f")"
-        echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
-        : > "src/lab/''${f}_bg.wasm"
-      done
-    '';
-    buildPhase = ''
-      runHook preBuild
-      bun build.ts
-      runHook postBuild
-    '';
-  });
+  ui = import ./ui-without-lab.nix { inherit pkgs lososPkgs; };
 
   # The playwright the admin UI pins (to nixpkgs' playwright-driver, which
   # nix/tests/admin-ui.nix asserts), from its own node_modules.
@@ -114,6 +89,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/identity.nix
           ../../modules/chat.nix
+          ../../modules/super-duper-secure-messaging.nix
           ../../modules/cloud.nix
         ];
         losos = {
