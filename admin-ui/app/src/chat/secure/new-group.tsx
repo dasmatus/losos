@@ -2,6 +2,7 @@
  * Whoever opens the link joins as a member; the link can be used again. */
 
 import * as React from "react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -45,11 +46,12 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
   if (link !== null) {
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.groupLinkLead")}</p>
         <div className="flex flex-wrap items-start gap-4">
           <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
           <div className="min-w-[12rem] flex-1 space-y-3">
-            <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
+            <Hint text={t("superDuperSecureMessaging.groupLinkLead")}>
+              <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
+            </Hint>
             <Button size="sm" variant="secondary" onClick={() => void copyText(link).then(setCopied)}>
               {copied ? t("superDuperSecureMessaging.copied") : t("superDuperSecureMessaging.copy")}
             </Button>
@@ -67,15 +69,16 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
         void make();
       }}
     >
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.newGroupLead")}</p>
-      <Input
-        value={name}
-        maxLength={64}
-        onChange={(event) => setName(event.target.value)}
-        placeholder={t("superDuperSecureMessaging.groupName")}
-        aria-label={t("superDuperSecureMessaging.groupName")}
-        autoComplete="off"
-      />
+      <Hint text={t("superDuperSecureMessaging.newGroupLead")} forward>
+        <Input
+          value={name}
+          maxLength={64}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t("superDuperSecureMessaging.groupName")}
+          aria-label={t("superDuperSecureMessaging.groupName")}
+          autoComplete="off"
+        />
+      </Hint>
       <div className="flex items-center justify-end gap-2">
         {failed && <p className="mr-auto text-[12.5px] text-crit">{t("superDuperSecureMessaging.failed")}</p>}
         <Button type="submit" size="sm" disabled={busy || name.trim() === ""}>
