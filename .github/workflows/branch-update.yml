@@ -1,0 +1,105 @@
+name: branch-update
+
+# ── What this is ────────────────────────────────────────────────────────────
+#
+# main's ruleset wants every pull request up to date with main before it
+# merges, and main moves many times during one CI run of three to four
+# hours. This bot merges main (or, in a stack, the branch below) into each
+# open pull request that has fallen behind, so auto-merge is never left
+# waiting on a button press. The logic is .github/scripts/branch-update.ts.
+#
+# A pull request is updated only when all of these hold:
+#   - it is not a draft and its branch is in this repository;
+#   - its branch is behind its base;
+#   - it merges cleanly (a conflict gets one comment per head commit);
+#   - no check on its head commit is still running. Updating a branch
+#     restarts its CI, and restarting a three-hour run on every push to
+#     main would cancel it forever. A check older than seven hours counts
+#     as stuck, not running.
+# Stacks go bottom up: a pull request based on another one's branch is
+# visited after it, and gets that branch merged in, not main.
+#
+# The merge is made on GitHub's side (POST /merges) with the subject
+# "Merge branch '<base>'". GitHub's own Update branch button writes
+# "Merge branch 'main' into claude/…", which history-scrub.yml rewrites on
+# the next push to main, force-pushing the branch and restarting its CI.
+# The subject here is already what the scrub would write, so it stays.
+#
+# When it runs:
+#   - after history-scrub finishes, which runs on every push to main, so
+#     the bot sees main after any rewrite and never merges a tip the scrub
+#     is about to replace;
+#   - after any ci run finishes, so a pull request whose checks were
+#     running at the last pass is updated as soon as they end;
+#   - hourly, as a fallback;
+#   - by hand, as a dry run by default.
+# One pass at a time; GitHub keeps only the newest waiting run, so a burst
+# of triggers collapses into one pass after the current one.
+#
+# The token. A push made with GITHUB_TOKEN starts no workflow, so a branch
+# it updates would sit without CI or CodeQL and could never merge. The bot
+# merges with the BRANCH_UPDATE_TOKEN secret (LOCKFILE_UPDATE_TOKEN as a
+# second choice): a fine-grained personal access token for this repository
+# with Contents, Pull requests and Workflows read and write, and Checks
+# read. Workflows is needed whenever the merged-in commits touch
+# .github/workflows. With neither secret set the bot only reports what it
+# would do; with a refused token it reports and the run fails, so an
+# expired token shows up red.
+
+on:
+  workflow_run:
+    workflows: [history-scrub, ci]
+    types: [completed]
+  schedule:
+    # Hourly, off the hour mark.
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List what would be updated, but merge and comment nothing."
+        type: boolean
+        default: true
+
+concurrency:
+  group: branch-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: "bot: keep pull request branches up to date"
+    # A history-scrub run that failed may have moved only some refs; the
+    # next push to main, or the hourly pass, picks the rest up.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    steps:
+      # The default branch's copy of the script, never a pull request's.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # 1.4.2 is the Bun LosOS pins for the admin UI. The script has no
+      # packages of its own, so there is no lock file to install.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: test the planner
+        working-directory: .github/scripts
+        run: bun test ./branch-update-plan.test.ts
+      - name: update the branches that are behind
+        working-directory: .github/scripts
+        env:
+          PUSH_TOKEN: ${{ secrets.BRANCH_UPDATE_TOKEN || secrets.LOCKFILE_UPDATE_TOKEN }}
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: bun branch-update.ts
