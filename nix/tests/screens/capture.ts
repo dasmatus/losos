@@ -59,7 +59,7 @@
 // is there now), `fill` ({label, value}), `select` ({label, value}, an
 // option of a native select), `upload` ({selector, file}),
 // `press` (a key), `type` (text typed at the focus), `hold` (the mouse pressed on a control and left
-// down), `waitText` (exact text), `sleep` (milliseconds), `goto` (a path),
+// down), `hover` (the mouse resting on it, for what a pointer opens), `waitText` (exact text), `sleep` (milliseconds), `goto` (a path),
 // `scroll` ("end": the page scrolled to its foot; a locator: that brought
 // into view), `stay` (the page's own reloads answered 204, so it holds
 // still for its picture)
@@ -122,6 +122,7 @@ async function step(page, s, { force = false } = {}) {
   else if (s.goto) await page.goto(base + s.goto, { waitUntil: 'networkidle', timeout: 120000 });
   else if (s.scroll === 'end') await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   else if (s.scroll) await locate(page, s.scroll).scrollIntoViewIfNeeded();
+  else if (s.hover) await locate(page, s.hover).hover({ force });
   else if (s.hold) {
     // The mouse pressed on it and left down, for what a held control shows.
     await locate(page, s.hold).hover({ force });

@@ -370,7 +370,7 @@ pub fn sign_in(m: &Messages, next: &str, wrong: bool, login: bool) -> Html {
             )
             .child(
                 el("p")
-                    .class("text-[13px] leading-snug text-muted")
+                    .class("text-[13px] leading-snug text-ink")
                     .text(&m.t("logs.signIn.body")),
             ),
     );

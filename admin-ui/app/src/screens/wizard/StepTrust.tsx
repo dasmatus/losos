@@ -31,6 +31,7 @@ import { passkeysPossibleHere } from "./passkey";
 import { TrustCommand } from "./TrustCommand";
 import type { SetupQuery } from "./useSetupState";
 import { Alert as AlertIcon, BadgeCheck, CircleCheck, Download, Globe, Info, ShieldLock, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 export function StepTrust({ query }: { query: SetupQuery }) {
   const t = useT();
@@ -192,10 +193,8 @@ function ReadyTrust({
           <code className="numeric text-[12.5px] leading-relaxed break-all text-ink select-all">
             {certificate.fingerprintDisplay}
           </code>
+          <HintMark text={t("wizard.trust.fingerprintBody", { name: query.state.hostName })} />
         </ReadoutRow>
-        <p className="text-[12.5px] leading-snug text-muted">
-          {t("wizard.trust.fingerprintBody", { name: query.state.hostName })}
-        </p>
         {certificate.expires.length > 0 && (
           <p className="flex items-center gap-1.5 text-[12.5px] text-faint">
             <KeylineIcon

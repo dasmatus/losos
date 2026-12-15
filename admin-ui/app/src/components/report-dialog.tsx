@@ -10,6 +10,7 @@ import { ApiError, postReport, type ReportReason, type ReportTarget } from "@/li
 import { handbookHref } from "@/lib/handbook";
 import { useT } from "@/lib/i18n-react";
 import { SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* "Report" on a Chat message or a Mail message. It says, first, how to
  * reach the police or a hotline, because a picture of a child being abused
@@ -101,8 +102,9 @@ export function ReportDialogHost() {
           </a>
         </section>
         <section className="flex flex-col gap-2">
-          <h3 className="font-medium text-ink">{t("report.box.title")}</h3>
-          <p className="text-muted">{t("report.box.detail")}</p>
+          <Hint text={t("report.box.detail")}>
+            <h3 className="w-fit font-medium text-ink">{t("report.box.title")}</h3>
+          </Hint>
           <NativeSelect
             aria-label={t("report.box.reason")}
             value={reason}

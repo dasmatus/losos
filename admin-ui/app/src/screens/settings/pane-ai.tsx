@@ -176,7 +176,7 @@ export function AiPane({ form }: { form: SiteForm }) {
       )}
 
       <PaneSection>
-        <p className="px-1.5 text-[12.5px] text-muted">
+        <p className="px-1.5 text-[12.5px] text-ink">
           {t("settings.ai.lend.note")}{" "}
           <a className="text-accent underline-offset-2 hover:underline" href={paneHref("market")}>
             {t("settings.panes.market.label")}

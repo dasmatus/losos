@@ -21,6 +21,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon, Plus, Sparkles } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 type Listed = { state: "loading" } | { state: "failed" } | { state: "ready"; list: UserAppsResponse };
 
@@ -105,11 +106,16 @@ export function YourApps({ active, disabled }: { active: boolean; disabled: bool
             <StackRow key={app.id} last={index === apps.length - 1} data-testid="your-app">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <Link to={`/apps/${app.id}`} className="text-sm font-medium leading-snug text-ink hover:text-accent">
-                    {app.name}
-                  </Link>
-                  {app.summary !== null && app.summary !== "" && (
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{app.summary}</p>
+                  {app.summary !== null && app.summary !== "" ? (
+                    <Hint text={app.summary} focusable={false} forward>
+                      <Link to={`/apps/${app.id}`} className="text-sm font-medium leading-snug text-ink hover:text-accent">
+                        {app.name}
+                      </Link>
+                    </Hint>
+                  ) : (
+                    <Link to={`/apps/${app.id}`} className="text-sm font-medium leading-snug text-ink hover:text-accent">
+                      {app.name}
+                    </Link>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">

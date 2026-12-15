@@ -71,6 +71,7 @@ import {
 import { canSeeStoreSection, STORE_SERVICES_SECTION } from "./sections";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 import { Alert as AlertIcon, Search } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 // ── Release name validation (same rule as screens/settings/install-dialog) ──
 
@@ -496,9 +497,11 @@ function ServiceRow({
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium leading-snug text-ink">
-              {item.name}
-            </p>
+            <Hint text={item.summary}>
+              <p className="text-sm font-medium leading-snug text-ink">
+                {item.name}
+              </p>
+            </Hint>
             <Badge
               variant={item.verified === true ? "ok" : "neutral"}
               data-testid="store-service-verified"
@@ -508,9 +511,6 @@ function ServiceRow({
                 : t("storeServices.unverified")}
             </Badge>
           </div>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-muted">
-            {item.summary}
-          </p>
           <p className="mt-1 text-[12px] leading-snug text-faint">
             {t("storeServices.publisher")}: {item.publisher}
             {cat.length > 0 ? (
@@ -857,9 +857,7 @@ function ServiceConfigForm({
       >
         {t("storeServices.install.addField")}
       </Button>
-      <p className="text-[12px] leading-snug text-muted">
-        {t("storeServices.install.configurationCaption")}
-      </p>
+      <HintMark text={t("storeServices.install.configurationCaption")} />
     </fieldset>
   );
 }

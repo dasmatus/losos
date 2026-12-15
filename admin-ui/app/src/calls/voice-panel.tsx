@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { VOICE_PRESETS, type VoicePreset } from "./voice-changer";
 import { X } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 export interface VoicePanelProps {
   voice: VoicePreset;
@@ -27,8 +28,9 @@ export function VoicePanel(p: VoicePanelProps) {
     >
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-medium text-ink">{t("calls.voice.title")}</h3>
-          <p className="text-[13px] text-muted">{t("calls.voice.intro")}</p>
+          <Hint text={<>{t("calls.voice.intro")} {t("calls.voice.note")}</>}>
+            <h3 className="font-medium text-ink">{t("calls.voice.title")}</h3>
+          </Hint>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
           <KeylineIcon icon={X} size={16} />
@@ -36,8 +38,8 @@ export function VoicePanel(p: VoicePanelProps) {
       </header>
       <div role="radiogroup" aria-label={t("calls.voice.title")} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {VOICE_PRESETS.map((preset) => (
+          <Hint key={preset} text={t(`calls.voice.${preset}.detail`)} focusable={false}>
           <button
-            key={preset}
             type="button"
             role="radio"
             aria-checked={p.voice === preset}
@@ -50,11 +52,10 @@ export function VoicePanel(p: VoicePanelProps) {
             )}
           >
             <span className="block font-medium">{t(`calls.voice.${preset}`)}</span>
-            <span className="block text-[12px]">{t(`calls.voice.${preset}.detail`)}</span>
           </button>
+          </Hint>
         ))}
       </div>
-      <p className="text-[13px] text-muted">{t("calls.voice.note")}</p>
     </section>
   );
 }

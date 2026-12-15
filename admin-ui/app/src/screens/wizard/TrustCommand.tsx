@@ -125,7 +125,7 @@ export function TrustCommand({
         </ToggleGroup>
       </div>
 
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-[13px] leading-snug text-ink">
         {platform === "windows"
           ? t("wizard.trust.quick.bodyWindows")
           : detected === "phone"

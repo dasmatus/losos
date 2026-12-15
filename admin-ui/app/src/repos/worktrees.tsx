@@ -18,6 +18,7 @@ import { when, whenFull } from "./format";
 import { ErrorAlert, failed, Loading, Person, RepoHeader, Sha, WithRepo } from "./parts";
 import { useLoad, useMe } from "./store";
 import { gp } from "./paths";
+import { Hint, HintMark } from "@/components/hint";
 
 /* The checkouts that push to a repository. A repository on the box has no
  * worktrees of its own; each `git worktree add` on a computer can name
@@ -40,7 +41,7 @@ function Worktrees({ repo }: { repo: Repo }) {
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
-      <p className="text-[13px] text-muted">{t("git.worktrees.summary")}</p>
+      <HintMark text={t("git.worktrees.summary")} />
       {list.error !== null ? (
         <ErrorAlert error={list.error} />
       ) : list.data === null ? (
@@ -169,8 +170,9 @@ function HowTo({ repo }: { repo: Repo }) {
   );
   return (
     <section className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4" data-worktree-howto>
-      <h2 className="text-[14px] font-semibold">{t("git.worktrees.howTitle")}</h2>
-      <p className="text-[13px] text-muted">{t("git.worktrees.howBody", { repo: repo.name })}</p>
+      <Hint text={t("git.worktrees.howBody", { repo: repo.name })}>
+        <h2 className="w-fit text-[14px] font-semibold">{t("git.worktrees.howTitle")}</h2>
+      </Hint>
       <CodeBlock size="sm">
         <CodeBlockHeader>
           <CodeBlockTitle>shell</CodeBlockTitle>

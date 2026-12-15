@@ -80,7 +80,7 @@ function ToastTitle({ className, ...props }: React.ComponentProps<typeof ToastPr
 function ToastDescription({ className, ...props }: React.ComponentProps<typeof ToastPrimitives.Description>) {
   return (
     <ToastPrimitives.Description
-      className={cn("mt-0.5 text-[12.5px] leading-[1.35] text-muted [overflow-wrap:anywhere]", className)}
+      className={cn("mt-0.5 text-[12.5px] leading-[1.35] text-ink [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );

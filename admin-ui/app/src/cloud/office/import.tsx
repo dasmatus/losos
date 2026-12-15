@@ -9,6 +9,7 @@ import { loadMdx, parseMdx } from "@/mdx/wasm";
 import { OfficeFailure, type OfficeError, type OpenImport, type OpenResponse } from "./api";
 import { KeylineIcon } from "@/lib/icon";
 import { ArrowLeft, FileArrowDown } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 interface PreparedOffice {
   html?: string;
@@ -176,8 +177,9 @@ export function LegacyImportView({
             <div className="flex items-start gap-3">
               <KeylineIcon icon={FileArrowDown} size={22} strokeWidth={1.5} className="mt-0.5 text-muted" aria-hidden="true" />
               <div>
-                <h2 className="font-medium">{state.info.name}</h2>
-                <p className="mt-1 text-sm text-muted">{t("office.import.body", { ext: state.info.extension })}</p>
+                <Hint text={t("office.import.body", { ext: state.info.extension })}>
+                  <h2 className="font-medium">{state.info.name}</h2>
+                </Hint>
                 <div className="mt-4 flex gap-2">
                   <Button onClick={() => void doImport(state.info as OpenImport)}>{t("office.import.cta")}</Button>
                   <Button variant="secondary" onClick={onClose}>

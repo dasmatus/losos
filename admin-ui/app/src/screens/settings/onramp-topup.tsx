@@ -19,6 +19,7 @@ import {
   type TermsDocument,
 } from "@/wallet/onramp";
 import { Row } from "./rows";
+import { Hint } from "@/components/hint";
 
 /** How often the row asks the edge where an order is. */
 const POLL_MS = 15_000;
@@ -151,10 +152,9 @@ export function OnrampTopUp({
       <div className="grid w-full gap-2">
         <div className="flex items-start justify-between gap-4">
           <div className="grid gap-0.5">
-            <p className="text-[13px] font-medium text-ink">{t("panes.market.onramp.title")}</p>
-            <p className="text-[13px] text-muted">
-              {t("panes.market.onramp.detail", { address: shortAddress(address) })}
-            </p>
+            <Hint text={t("panes.market.onramp.detail", { address: shortAddress(address) })}>
+              <p className="w-fit text-[13px] font-medium text-ink">{t("panes.market.onramp.title")}</p>
+            </Hint>
           </div>
           {!open && following === null && (
             <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setOpen(true)}>

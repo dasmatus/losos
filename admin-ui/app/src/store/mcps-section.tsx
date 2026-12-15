@@ -36,6 +36,7 @@ import { excludeImplementedMcpTools } from "./fixtures";
 import { installStoreItem, listStoreInstalled, listStoreMcps, removeStoreInstalled } from "./api";
 import { STORE_MCPS_SECTION } from "./sections";
 import type { StoreInstallRequest, StoreInstallTarget, StoreInstalled, StoreItem, StoreSectionProps } from "./types";
+import { Hint } from "@/components/hint";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -177,10 +178,11 @@ export function StoreMcpsSection({ active, disabled }: StoreSectionProps) {
   return (
     <PaneSection data-testid={STORE_MCPS_SECTION.testId} data-scope={STORE_MCPS_SECTION.scope}>
       <div className="flex flex-wrap items-center gap-2 pb-1.5">
-        <GroupTitle className="pb-0">{t(STORE_MCPS_SECTION.titleKey)}</GroupTitle>
+        <GroupTitle className="pb-0" hint={t("storeMcps.intro")}>
+          {t(STORE_MCPS_SECTION.titleKey)}
+        </GroupTitle>
         <Badge variant="neutral">{t("store.scope.user")}</Badge>
       </div>
-      <p className="pb-2 text-[12.5px] leading-snug text-muted">{t("storeMcps.intro")}</p>
 
       {/* ── Catalogue ─────────────────────────────────────────────────── */}
       <section aria-label={t("storeMcps.catalogue.title")} data-testid="store-mcps-catalogue">
@@ -382,7 +384,9 @@ function CatalogueItem({ item, disabled, onInstall, t }: { item: StoreItem; disa
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-medium leading-snug text-ink">{item.name}</h4>
+            <Hint text={item.summary}>
+              <h4 className="text-sm font-medium leading-snug text-ink">{item.name}</h4>
+            </Hint>
             <Badge variant={item.verified === true ? "ok" : "neutral"} data-testid="store-mcp-verified" data-verified={item.verified === true}>
               {t(item.verified === true ? "storeMcps.verified" : "storeMcps.notVerified")}
             </Badge>
@@ -390,7 +394,6 @@ function CatalogueItem({ item, disabled, onInstall, t }: { item: StoreItem; disa
               {item.source}
             </Badge>
           </div>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{item.summary}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
             <span>
               {t("storeMcps.publisher")}: <span data-testid="store-mcp-publisher">{item.publisher}</span>

@@ -28,6 +28,7 @@ import { explain } from "./dialogs";
 import { formatBytes, formatFull, formatMonth } from "./format";
 import { useRevision } from "./store";
 import { ArrowLeft, ArrowRight, Download, Image, Info, X } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 type By = "date" | "person" | "camera" | "place";
 const BY: readonly By[] = ["date", "person", "camera", "place"];
@@ -132,6 +133,10 @@ export function PhotosView() {
           <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("cloud.photos.allPhotos")}
         </Button>
+      ) : data?.index.faces === true ? (
+        <Hint text={t("cloud.photos.private")}>
+          <h1 className="flex min-h-9 items-center text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.photos")}</h1>
+        </Hint>
       ) : (
         <h1 className="flex min-h-9 items-center text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.photos")}</h1>
       )}
@@ -246,7 +251,6 @@ export function PhotosView() {
               </ul>
             </section>
           ))}
-          {data.index.faces && <p className="text-[12px] text-faint">{t("cloud.photos.private")}</p>}
         </>
       )}
       <Viewer photos={photos} people={people} index={open} onIndexChange={setOpen} />
@@ -355,8 +359,9 @@ function PersonHeader({ person, onNamed }: { person: Person; onNamed: (id: numbe
           className="h-10 max-w-sm text-[17px] font-semibold"
           data-person-name
         />
-        <p className="text-[12.5px] text-muted">
-          {t("cloud.photos.count", { count: person.photos })} · {t("cloud.photos.nameHint")}
+        <p className="flex items-center gap-1.5 text-[12.5px] text-muted">
+          {t("cloud.photos.count", { count: person.photos })}
+          <HintMark text={t("cloud.photos.nameHint")} />
         </p>
         {error !== null && <p className="text-[12.5px] text-crit">{error}</p>}
       </div>

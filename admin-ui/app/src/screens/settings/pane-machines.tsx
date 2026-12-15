@@ -347,7 +347,7 @@ function StartSection({
           )}
         </Row>
         <Row>
-          <RowText title={t("machines.start.replicas")} detail={t("machines.start.replicasDetail", { max: most })} />
+          <RowText title={t("machines.start.replicas")} hint={t("machines.start.replicasDetail", { max: most })} />
           {/* A shadcn Button Group: the count between its two steps. */}
           <ButtonGroup>
             <Button
@@ -389,7 +389,7 @@ function StartSection({
             <RowText
               title={t("machines.start.userData")}
               htmlFor={userDataId}
-              detail={t("machines.start.userDataDetail")}
+              hint={t("machines.start.userDataDetail")}
             />
             <Textarea
               id={userDataId}
@@ -438,7 +438,7 @@ function NotOffered({ catalogue }: { catalogue: VmCatalogue }) {
   const count = catalogue.installer_only.length + catalogue.not_offered.length;
   if (count === 0) return null;
   return (
-    <details className="group px-1.5 pt-1 text-[12.5px] leading-snug text-muted" data-testid="machines-not-offered">
+    <details className="group px-1.5 pt-1 text-[12.5px] leading-snug text-ink" data-testid="machines-not-offered">
       <summary className="cursor-pointer select-none text-accent hover:underline">
         {t("machines.start.notOfferedSummary", { count })}
       </summary>

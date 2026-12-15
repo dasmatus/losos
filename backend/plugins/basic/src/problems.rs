@@ -456,16 +456,16 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
         .child(
             ui::group().child(
                 ui::row()
-                    .child(ui::row_text(
+                    .child(ui::row_text_hint(
                         &match repository {
                             Some(r) => m.tv("problems.reports.on", &[("repository", Var::from(r))]),
                             None => m.t("problems.reports.off"),
                         },
-                        Some(&m.t(if can_send {
+                        &m.t(if can_send {
                             "problems.reports.onDetail"
                         } else {
                             "problems.reports.offDetail"
-                        })),
+                        }),
                         None,
                     ))
                     .child(ui::badge(
@@ -491,9 +491,9 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
 
     let mut group = ui::group();
     if open.is_empty() {
-        group = group.child(ui::row().child(ui::row_text(
+        group = group.child(ui::row().child(ui::row_text_hint(
             &m.t("problems.none"),
-            Some(&m.t("problems.noneDetail")),
+            &m.t("problems.noneDetail"),
             None,
         )));
     }

@@ -96,7 +96,7 @@ export function DialogTitle({ className, ...props }: React.ComponentPropsWithout
 }
 
 export function DialogDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
-  return <p className={cn("text-[13px] leading-snug text-muted", className)} {...props} />;
+  return <p className={cn("text-[13px] leading-snug text-ink", className)} {...props} />;
 }
 
 export function DialogBody({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {

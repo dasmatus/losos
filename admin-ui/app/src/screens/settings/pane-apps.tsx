@@ -42,6 +42,7 @@ import { StoreShelf } from "@/store/shelf";
 import { parseStoreView } from "@/store/views";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon, Info, Pin as PinIcon, PinOff, Search, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* The apps this box runs, and where to look for more.
  *
@@ -415,12 +416,15 @@ function ResultRow({ app, install }: { app: CatalogueApp; install: Installer | n
     <TableRow>
       <TableCell className="whitespace-normal align-top">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm leading-snug text-ink">
-          {app.name}
+          {app.summary !== null ? (
+            <Hint text={app.summary}>
+              <span>{app.name}</span>
+            </Hint>
+          ) : (
+            app.name
+          )}
           {app.version !== null && <span className="numeric text-[12px] text-faint">{app.version}</span>}
         </p>
-        {app.summary !== null && (
-          <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{app.summary}</p>
-        )}
       </TableCell>
       {/* The source is on every row and never abbreviated. It is the only
           thing here that says who wrote this and who you would be trusting. */}

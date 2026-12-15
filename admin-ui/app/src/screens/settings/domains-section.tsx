@@ -76,7 +76,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
         <Row last>
           <RowText
             title={t("panes.network.domains.unavailable")}
-            detail={t(
+            hint={t(
               state.reason === "noOfficialEdge"
                 ? "panes.network.domains.noOfficialEdge"
                 : "panes.network.domains.notOffered",
@@ -91,7 +91,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
         <Row last>
           <RowText
             title={t("panes.network.domains.needsStripe")}
-            detail={t("panes.network.domains.needsStripeDetail")}
+            hint={t("panes.network.domains.needsStripeDetail")}
           />
         </Row>
       </Group>
@@ -109,7 +109,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
         <Row>
           <RowText
             title={t("panes.network.domains.target")}
-            detail={t("panes.network.domains.targetDetail")}
+            hint={t("panes.network.domains.targetDetail")}
           />
           <RowValue className="numeric select-all">{state.target}</RowValue>
         </Row>

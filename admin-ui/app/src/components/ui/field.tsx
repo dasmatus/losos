@@ -1,5 +1,6 @@
-import type * as React from "react";
+import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { HintScopeTitle, HintScopeWords, useHintScope } from "@/components/hint-scope";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,12 @@ import { cn } from "@/lib/utils";
  * FieldDescription — an <Input>, an <InputGroup>, a <NativeSelect>. Field does
  * not clone it: the caller still sets `id`, `aria-invalid` and
  * `aria-describedby` on the control, because those have to be right for a
- * screen reader whether or not a wrapper agrees. */
+ * screen reader whether or not a wrapper agrees.
+ *
+ * The description is never grey text under the control: it is visually
+ * hidden (the control still points at it) and shown as the label's hint,
+ * at the pointer, on a tap, or under the control when the keyboard focuses
+ * it (components/hint.tsx). */
 
 export const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-crit", {
   variants: {
@@ -46,9 +52,19 @@ export interface FieldProps
   disabled?: boolean;
 }
 
-export function Field({ className, orientation, invalid, disabled, ...props }: FieldProps) {
+export function Field({ className, orientation, invalid, disabled, onFocus, onBlur, ...props }: FieldProps) {
+  const { shared, Provider, control, present } = useHintScope();
   return (
+    <Provider value={shared}>
     <div
+      onFocus={(event) => {
+        onFocus?.(event);
+        if (present && event.target.matches(":focus-visible")) control.current?.showUnder(event.target);
+      }}
+      onBlur={(event) => {
+        onBlur?.(event);
+        control.current?.close();
+      }}
       role="group"
       data-slot="field"
       data-orientation={orientation ?? "vertical"}
@@ -57,6 +73,7 @@ export function Field({ className, orientation, invalid, disabled, ...props }: F
       className={cn(fieldVariants({ orientation }), className)}
       {...props}
     />
+    </Provider>
   );
 }
 
@@ -90,6 +107,7 @@ export function FieldContent({ className, ...props }: React.ComponentPropsWithou
 
 export function FieldLabel({ className, ...props }: React.ComponentPropsWithoutRef<"label">) {
   return (
+    <HintScopeTitle>
     <Label
       data-slot="field-label"
       className={cn(
@@ -102,25 +120,15 @@ export function FieldLabel({ className, ...props }: React.ComponentPropsWithoutR
       )}
       {...props}
     />
+    </HintScopeTitle>
   );
 }
 
-/** The explanatory line of a field. Settings rows hide it with `sr-only` and
- *  surface the same words in a hover/focus tooltip (components/hint.tsx). */
-export function FieldDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
-  return (
-    <p
-      data-slot="field-description"
-      className={cn(
-        "text-[12.5px] leading-snug font-normal text-muted",
-        "group-has-[[data-orientation=horizontal]]/field:text-balance",
-        "nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
-        "[&>a]:text-accent [&>a]:underline-offset-4 [&>a:hover]:underline",
-        className,
-      )}
-      {...props}
-    />
-  );
+/** The explanation of a field. Visually hidden, with the control pointing
+ *  at its id; FieldLabel shows the same words as its hint. Outside a Field
+ *  it hangs on a HintMark instead, since there is no label to carry it. */
+export function FieldDescription(props: React.ComponentPropsWithoutRef<"p">) {
+  return <HintScopeWords slot="field-description" {...props} />;
 }
 
 export interface FieldErrorProps extends React.ComponentPropsWithoutRef<"p"> {

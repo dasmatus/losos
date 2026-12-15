@@ -73,7 +73,7 @@ function Disk({ form, storage }: StoragePaneProps) {
           <Row>
             <RowText
               title={t("panes.storage.held.title")}
-              detail={t(spent ? "panes.storage.held.spent" : "panes.storage.held.detail")}
+              hint={t(spent ? "panes.storage.held.spent" : "panes.storage.held.detail")}
             />
             <div className="flex items-center gap-2.5">
               <RowValue>{reserve === null ? t("panes.storage.notReported") : formatBytes(reserve)}</RowValue>
@@ -96,7 +96,7 @@ function Disk({ form, storage }: StoragePaneProps) {
           <Row>
             <RowText
               title={t("panes.storage.addDisk.row.title")}
-              detail={t("panes.storage.addDisk.row.detail")}
+              hint={t("panes.storage.addDisk.row.detail")}
             />
             <Button
               variant="secondary"

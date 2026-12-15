@@ -56,6 +56,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -421,9 +422,7 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
             ))}
           </ToggleGroup>
           {overview.window !== null && (
-            <p className="text-[12.5px] text-muted">
-              {t("ci.lend.windowHint", { start: overview.window.start, end: overview.window.end })}
-            </p>
+            <HintMark text={t("ci.lend.windowHint", { start: overview.window.start, end: overview.window.end })} />
           )}
           {error !== null && <p className="text-[12.5px] text-crit">{error}</p>}
         </div>

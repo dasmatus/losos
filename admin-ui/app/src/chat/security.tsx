@@ -17,6 +17,7 @@ import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { recoveryKeyBytes, type SecretKeys } from "./session";
+import { HintMark } from "@/components/hint";
 
 /* End-to-end encryption on this page: cross-signing, the recovery key that
  * keeps the keys in secret storage on the box (encrypted with it, so the box
@@ -102,8 +103,10 @@ function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void })
     return (
       <>
         <DialogBody className="flex flex-col gap-2 text-[13.5px]">
-          <p>{t("chat.security.setupLead")}</p>
-          <p className="text-muted">{t("chat.security.setupHow")}</p>
+          <p className="flex items-start gap-1.5">
+            {t("chat.security.setupLead")}
+            <HintMark text={t("chat.security.setupHow")} className="mt-0.5" />
+          </p>
         </DialogBody>
         <DialogFooter>
           <Button onClick={() => void begin()} disabled={busy}>

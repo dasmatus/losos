@@ -224,7 +224,7 @@ function WaitingForChange() {
     <PaneSection data-testid="backup-waiting">
       <Group>
         <Row last>
-          <RowText title={t("panes.backup.waiting.title")} detail={t("panes.backup.waiting.detail")} />
+          <RowText title={t("panes.backup.waiting.title")} hint={t("panes.backup.waiting.detail")} />
           <Spinner size={16} />
         </Row>
       </Group>
@@ -554,16 +554,18 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
     <Row>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );
@@ -663,7 +665,7 @@ function BackupsSection({
         </Row>
         {job?.state === "running" && (
           <Row data-testid="backup-running">
-            <RowText title={t("panes.backup.runs.running")} detail={t("panes.backup.runs.runningDetail")} />
+            <RowText title={t("panes.backup.runs.running")} hint={t("panes.backup.runs.runningDetail")} />
             <Spinner size={16} />
           </Row>
         )}
@@ -726,7 +728,7 @@ function RestoreSection({
           <Row data-testid="restore-running">
             <RowText
               title={t("panes.backup.restore.running")}
-              detail={t(thaw ? "panes.backup.restore.runningThaw" : "panes.backup.restore.runningDetail")}
+              hint={t(thaw ? "panes.backup.restore.runningThaw" : "panes.backup.restore.runningDetail")}
             />
             <Spinner size={16} />
           </Row>
@@ -735,7 +737,7 @@ function RestoreSection({
           <Row data-testid="restore-done">
             <RowText
               title={t("panes.backup.restore.done")}
-              detail={t("panes.backup.restore.doneDetail")}
+              hint={t("panes.backup.restore.doneDetail")}
             />
             <RowValue>{when(job.finishedAt)}</RowValue>
           </Row>

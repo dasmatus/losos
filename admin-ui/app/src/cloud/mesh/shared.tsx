@@ -17,6 +17,7 @@ import { accentFor, nameOf } from "../collab/people";
 import { formatBytes, formatWhen, iconFor } from "../format";
 import { meshError } from "./share-dialog";
 import { ArrowLeft, Download, Folder, Users } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /** A JSON Canvas file opens in LosOS Diagrams, edited together there too. */
 const DIAGRAM = /\.canvas$/i;
@@ -113,8 +114,9 @@ export function SharedView() {
   return (
     <div className="flex flex-col gap-4" data-shared-view>
       <div className="flex flex-col gap-1">
-        <h1 className="min-h-9 text-[15px] leading-9 font-semibold tracking-tight">{t("mesh.shared.title")}</h1>
-        <p className="max-w-2xl text-[13px] text-muted">{t("mesh.shared.lead")}</p>
+        <Hint text={t("mesh.shared.lead")}>
+          <h1 className="min-h-9 w-fit text-[15px] leading-9 font-semibold tracking-tight">{t("mesh.shared.title")}</h1>
+        </Hint>
       </div>
       {error !== null && (
         <Alert variant="warn">

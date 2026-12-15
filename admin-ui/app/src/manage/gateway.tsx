@@ -29,6 +29,7 @@ import {
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* The gateway's own settings (edge/registrar/src/server/manage/gateway.rs).
  * A gateway has no console login and no SSH, so this page is the only place
@@ -129,7 +130,7 @@ function Passport({
         )}
       </Row>
       <Row>
-        <RowText title={t("manage.gateway.edgeKey")} detail={t("manage.gateway.edgeKeyDetail")} />
+        <RowText title={t("manage.gateway.edgeKey")} hint={t("manage.gateway.edgeKeyDetail")} />
         <code className="max-w-[45%] truncate font-mono text-[12px] text-muted" title={passport.edgeKey}>
           {passport.edgeKey}
         </code>
@@ -146,7 +147,7 @@ function Passport({
         <Row last>
           <RowText
             title={passport.claimed ? t("manage.gateway.change") : t("manage.gateway.claim")}
-            detail={t("manage.gateway.claimDetail")}
+            hint={t("manage.gateway.claimDetail")}
           />
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             {passport.claimed ? t("manage.gateway.changeButton") : t("manage.gateway.claimButton")}
@@ -423,7 +424,7 @@ function EdgeSettingsGroup({
 
   return (
     <PaneSection data-testid="edge-settings">
-      <GroupTitle hint={t("manage.edge.caption")}>{t("manage.edge.title")}</GroupTitle>
+      <GroupTitle hint={<>{t("manage.edge.caption")} {claimed && t("manage.edge.intro")}</>}>{t("manage.edge.title")}</GroupTitle>
       <Group>
         {!claimed ? (
           <StackRow last>
@@ -432,7 +433,6 @@ function EdgeSettingsGroup({
         ) : (
           <StackRow last>
             <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)} noValidate>
-              <p className="text-[12.5px] leading-snug text-muted">{t("manage.edge.intro")}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {numField("heartbeat_ttl_secs", t("manage.edge.heartbeatTtl"), edge.defaults.heartbeat_ttl_secs, {
                   min: 10,
@@ -446,8 +446,11 @@ function EdgeSettingsGroup({
                 )}
               </div>
               <fieldset className="rounded-control border border-line p-3">
-                <legend className="px-1 text-[13px] font-medium">{t("manage.edge.marketTitle")}</legend>
-                <p className="mb-3 text-[12px] leading-snug text-muted">{t("manage.edge.marketNote")}</p>
+                <legend className="px-1 text-[13px] font-medium">
+                  <Hint text={t("manage.edge.marketNote")}>
+                    <span>{t("manage.edge.marketTitle")}</span>
+                  </Hint>
+                </legend>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {numField("fee_bps", t("manage.edge.marketFeeBps"), marketDefaults.fee_bps, { min: 0, max: 1_000 })}
                   {numField("coin_fee_limit_bps", t("manage.edge.coinFeeLimit"), marketDefaults.coin_fee_limit_bps, {
@@ -484,7 +487,9 @@ function EdgeSettingsGroup({
               )}
               {draft !== null && (
                 <div data-testid="edge-settings-draft">
-                  <p className="mb-1.5 text-[13px] font-medium">{t("manage.edge.draftTitle")}</p>
+                  <Hint text={t("manage.edge.draftDetail")}>
+                    <p className="mb-1.5 w-fit text-[13px] font-medium">{t("manage.edge.draftTitle")}</p>
+                  </Hint>
                   <Textarea
                     rows={14}
                     readOnly
@@ -493,7 +498,6 @@ function EdgeSettingsGroup({
                     value={draft}
                     aria-label={t("manage.edge.draftTitle")}
                   />
-                  <p className="mt-1.5 text-[12px] leading-snug text-muted">{t("manage.edge.draftDetail")}</p>
                 </div>
               )}
               <div className="flex flex-wrap justify-end gap-2">
@@ -544,7 +548,7 @@ function Uplink({
       <Group>
         {set === null ? (
           <Row last={!editing}>
-            <RowText title={t("manage.uplink.none")} detail={t("manage.uplink.noneDetail")} />
+            <RowText title={t("manage.uplink.none")} hint={t("manage.uplink.noneDetail")} />
             {!editing && (
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
                 {t("manage.uplink.set")}
@@ -709,7 +713,7 @@ function Cluster({ joined, onChange }: { joined: GatewayCluster | null; onChange
       <Group>
         {joined === null ? (
           <Row last={form === null}>
-            <RowText title={t("manage.cluster.none")} detail={t("manage.cluster.noneDetail")} />
+            <RowText title={t("manage.cluster.none")} hint={t("manage.cluster.noneDetail")} />
             {form === null && (
               <div className="flex shrink-0 gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setForm("join")}>
