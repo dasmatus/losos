@@ -68,8 +68,17 @@ impl Pack {
             }
             let mut len = [0u8; 4];
             input.read_exact(&mut len).map_err(bad)?;
-            buf.resize(u32::from_be_bytes(len) as usize, 0);
-            input.read_exact(&mut buf).map_err(bad)?;
+            // Grow with the bytes that arrive, never with what the header claims.
+            let len = u64::from(u32::from_be_bytes(len));
+            buf.clear();
+            input
+                .by_ref()
+                .take(len)
+                .read_to_end(&mut buf)
+                .map_err(bad)?;
+            if buf.len() as u64 != len {
+                return Err(Area::Http.fail("the pack is cut short or malformed"));
+            }
             Self::check_names(&buf)?;
             carried.bytes += store.put_raw(&ObjectId(id), &buf)?;
             carried.objects += 1;
@@ -130,5 +139,17 @@ mod tests {
         ] {
             assert!(Pack::check_names(&tree(bad)).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_header_that_claims_gigabytes_holds_only_what_arrived() {
+        let dir = std::env::temp_dir().join(format!("srp1-claim-{}", std::process::id()));
+        let mut store = crate::repo::FsStore::new_known_empty(&dir);
+        let mut pack = b"SRP1".to_vec();
+        pack.extend([1u8; 32]);
+        pack.extend(u32::MAX.to_be_bytes());
+        pack.extend(b"abc");
+        assert!(Pack::read(&mut store, &mut pack.as_slice()).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
