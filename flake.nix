@@ -778,6 +778,7 @@
         # (nix/tests/store-gate.nix).
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
+        losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
         # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
