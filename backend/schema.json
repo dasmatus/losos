@@ -1991,7 +1991,17 @@
       "GET /internal/chat/authz": {
         "auth": false,
         "out": "empty: 200 go on, 401 sign in with LosOS Login, 403 not yours, 404 chat not live, 503 not answering",
-        "note": "Asked by nginx alone (an internal location in modules/chat.nix) before every request to the homeserver's client and media APIs, with the request's Cookie, Authorization, X-Original-URL, X-Original-Method and X-Forwarded-For. lososd asks LosOS Login about the cookie, wants the person still in the people file and not held, and a Matrix token, when there is one, of that same person (asked of the homeserver, remembered by its SHA-256 for five minutes). A token the homeserver does not know goes on, so the homeserver answers M_UNKNOWN_TOKEN itself."
+        "note": "Asked by nginx alone (an internal location in modules/chat.nix) before every request to the homeserver's client and media APIs, with the request's Cookie, Authorization, X-Original-URL, X-Original-Method and X-Forwarded-For. lososd asks LosOS Login about the cookie, wants the person still in the people file and not held, and a Matrix token, when there is one, of that same person (asked of the homeserver, remembered by its SHA-256 for five minutes). A token the homeserver does not know goes on, so the homeserver answers M_UNKNOWN_TOKEN itself. With no cookie (another Matrix app signed in through GET /api/chat/sso), a token alone goes on when its device is not one a LosOS Chat page holds (POST /api/chat/session keeps that list in LOSOS_CHAT_PAGE_DEVICES) and its person is on the box, not held and not muted for what the request does; without a token only the steps of signing in go on (GET /_matrix/client/versions, GET and POST /login, the single sign-on and CAS ticket addresses)."
+      },
+      "GET /api/chat/sso": {
+        "auth": true,
+        "out": "302",
+        "note": "Single sign-on for another Matrix app, reached through nginx from the homeserver's /_matrix/client/{r0,v3}/login/sso/redirect[/cas]?redirectUrl=. Nobody signed in: 302 to /auth/?rd= and back to the same address. A person: makes their account if needed and 302s to /_matrix/client/r0/login/cas/ticket?redirectUrl=&ticket=ST-<hex>, a ticket good for one check within 60 s. 403 for a person a rule of LosOS Login holds; 404 when chat is not live. Cache-Control no-store."
+      },
+      "GET /internal/chat/cas/proxyValidate": {
+        "auth": false,
+        "out": "CAS 2.0 XML: <cas:serviceResponse> with <cas:authenticationSuccess> (<cas:user>name</cas:user>, <cas:attributes><cas:displayname>) or <cas:authenticationFailure code=INVALID_TICKET|INVALID_SERVICE>",
+        "note": "The homeserver's check of a ticket from GET /api/chat/sso: ?ticket=&service=. Answers once per ticket, within 60 s, only when service is the homeserver's own https://<serverName>/_matrix/client/r0/login/cas/ticket with the redirectUrl the ticket was made for. Reached through nginx's loopback listener on losos.chat.ssoPort (/proxyValidate), since lososd's port refuses the account the homeserver runs as."
       },
       "GET /api/people": {
         "auth": true,

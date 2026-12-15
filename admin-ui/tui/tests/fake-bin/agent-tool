@@ -4,7 +4,12 @@
 # as. Each call is appended to FAKE_AGENT_LOG as "<name> <args> @ <cwd>",
 # and the tool keeps the record the real one keeps, in the same file and
 # shape, so `losos agents` reads it back as it would the real one's.
-name=$(basename "$0")
+# The client finds it on a PATH that holds the fakes alone, so the programs
+# it runs come from the machine's own PATH, which the test hands over as
+# FAKE_AGENT_PATH. A failed step fails the call, as the real tool's would.
+set -e
+PATH=${FAKE_AGENT_PATH:?the test sets FAKE_AGENT_PATH}
+name=${0##*/}
 [ -n "$FAKE_AGENT_LOG" ] && printf '%s %s @ %s\n' "$name" "$*" "$PWD" >>"$FAKE_AGENT_LOG"
 [ "$FAKE_AGENT_FAIL" = "$name" ] && { echo "$name: something broke" >&2; exit 3; }
 case $name in
@@ -13,7 +18,7 @@ case $name in
 esac
 case "$name $1 $2" in
   "claude plugin install" | "copilot plugin install")
-    mkdir -p "$(dirname "$settings")"
+    mkdir -p "${settings%/*}"
     printf '{\n  "enabledPlugins": {\n    "%s": true\n  }\n}\n' "$3" >"$settings" ;;
   "claude plugin uninstall" | "copilot plugin uninstall")
     [ -f "$settings" ] && printf '{\n  "enabledPlugins": {}\n}\n' >"$settings" ;;

@@ -1790,8 +1790,8 @@ in
         Kokoro, both in WebAssembly there, and asks the box's LosOS Tag
         only for what was said to it. This option serves the two models
         and their engines at /voice/ (about 160 MB of the box's store);
-        the box itself does no speech work. Needs calls, and the master
-        switch off (`ai.disable`).
+        the box itself does no speech work. Turns LosOS Tag on with it.
+        Needs calls, and the master switch off (`ai.disable`).
       '';
     };
 
@@ -1968,6 +1968,21 @@ in
         Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
         behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
         files under /var/lib/losos-sheets and travel as .sheets archives.
+      '';
+    };
+
+    # ── LosOS Forum and the blogs (modules/forum.nix) ──────────────────
+    forum.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run LosOS Forum (boards, topics and live channels at /forum/) and
+        everyone's blog (/blog/<name>, on the fediverse through ActivityPub)
+        on a Unix socket behind the front vhost. Anyone may read; people
+        signed in with LosOS Login write, and only while the box reaches an
+        official edge straight or is part of the main cluster. Behind a
+        local gateway or with no edge the pages stay readable and nothing
+        new goes out.
       '';
     };
 
@@ -2353,6 +2368,18 @@ in
         Run LosOS Repos, the box's Git server: repositories for every account
         on LosOS Login, cloned and pushed over https, and the box's own
         configuration repository. Set to true by modules/defaults.nix.
+      '';
+    };
+
+    repos.speedrun = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      internal = true;
+      description = ''
+        speedrun, where LosOS Repos keeps every repository's history: a
+        speedrun store per repository, with the `.git` beside it as its
+        export, SHA-1 for SHA-1 (backend/src/forge/store.rs). Without it
+        LosOS Repos keeps plain git repositories.
       '';
     };
 
@@ -2795,6 +2822,16 @@ in
       description = "Loopback port the homeserver listens on. nginx serves it at /_matrix/.";
     };
 
+    chat.ssoPort = lib.mkOption {
+      type = lib.types.port;
+      default = 8009;
+      description = ''
+        Loopback port where the homeserver checks a single sign-on ticket
+        when another Matrix app, such as Element, signs in through LosOS
+        Login. nginx answers it and asks lososd.
+      '';
+    };
+
     chat.maxUploadMiB = lib.mkOption {
       type = lib.types.ints.between 1 4096;
       default = 100;
@@ -3034,10 +3071,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Mesh CI: the GitHub Actions workflows in LosOS Repos's repositories
-        (.github/workflows/*.yml) run on pushes and pull requests, their
-        jobs spread over the boxes of the mesh, and each job's result is a
-        check on the commit. Like mail, it exists only while the box's
+        Mesh CI, the mesh's build service: the GitHub Actions workflows in
+        LosOS Repos's repositories (.github/workflows/*.yml) build what is
+        pushed, their jobs spread over the boxes of the mesh. Checks are
+        LosOS Repos' own, not Mesh CI's. Like mail, it exists only while the box's
         storage counts as shared: losos.sharingMyStorage on and the box in a
         mesh (losos.cluster.enable). Other boxes' jobs run here as the shared
         user, in rootless Podman, with no way into this box's network.
@@ -5216,6 +5253,40 @@ in
   # Tunnel length of the box's and the edge's I2P services
   # (modules/hidden-lib.nix); null is i2pd's own default. Only a test's
   # private I2P network, with too few routers for three hops, sets it.
+  # LosOS Forum runs: the option and the backend that carries it. Read by
+  # modules/forum.nix, modules/containers.nix (the bundle's reach) and
+  # modules/daemon.nix (the sidebar). Read-only.
+  options.lososInternal.forum.live = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = config.losos.forum.enable && config.losos.backend.package != null;
+    description = "LosOS Forum and the blogs run.";
+  };
+  # Where losos-forum reads the edge path for its gate (losos-gate's
+  # RUN_DIR) and the box's domains, and whether it delivers to private
+  # addresses. Only the VM test (nix/tests/forum.nix) moves them: it sets
+  # the path and the name itself, and its fediverse lives on the test
+  # network.
+  options.lososInternal.forum.gateDir = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/run/losos";
+    description = "The folder holding edge-path.env and edge-none for the Forum's gate.";
+  };
+  options.lososInternal.forum.publicNames = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/var/lib/losos-public-names/domains.json";
+    description = "The JSON list of the box's own domains the blogs take their name from.";
+  };
+  options.lososInternal.forum.privateNetwork = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    default = false;
+    description = "Let the blogs deliver to and fetch from private addresses.";
+  };
+
   options.lososInternal.hidden.i2pHops = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;
     internal = true;
@@ -5434,6 +5505,18 @@ in
       && config.losos.admin.enable
       && config.losos.admin.ui != null;
     description = "LosOS Chat runs: losos.chat.enable and LosOS Login with the admin pages.";
+  };
+
+  # Whether LosOS Tag runs: its own switch, or the call agent, which asks
+  # nothing but Tag and failed every question while Tag was off. Both need
+  # the AI master switch off. modules/tag.nix, builder.nix (the model) and
+  # ai.nix read this one value. Read-only.
+  options.lososInternal.tag = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = !config.losos.ai.disable && (config.losos.tag.enable || config.losos.calls.agent.enable);
+    description = "LosOS Tag runs: tag.enable or calls.agent.enable, with the AI master switch off.";
   };
 
   # ── Mesh CI, as it actually runs ────────────────────────────────────────

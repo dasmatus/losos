@@ -155,9 +155,28 @@ A small row of faces under a message shows who has read up to there.
 
 ## Other Matrix apps
 
-Other Matrix apps, such as Element, cannot sign in to the box's chat,
-because chat has no passwords and signs in only through LosOS Login. Use
-the chat page in a browser on any device on the box's network.
+Other Matrix apps, such as Element on a phone or a computer, sign in to the
+box's chat through LosOS Login:
+
+1. In the app, choose to sign in on another server and enter the box's
+   address, such as `https://mattbox.local`.
+2. Choose **Continue with LosOS Login**. The app opens LosOS Login in a
+   browser; sign in there as you do on the admin pages.
+3. Back in the app, you are in chat as yourself, with your rooms and
+   people.
+
+The app must trust the box's certificate: install the box's certificate on
+that device first (the first-run wizard offers it), or reach the box
+through an edge, whose names have certificates every device trusts. Like
+the chat page, other apps reach the box from its network, or through an
+edge.
+
+Such an app stays signed in until you sign out in the app, or someone
+removes you from the box, which signs all your chat devices out. Signing
+out of LosOS Login in a browser does not sign the app out. A person held
+to their own account, or muted, is held or muted in the app too.
+
+Calls started in LosOS Chat ring only in LosOS Chat.
 
 ## Other LosOS boxes
 

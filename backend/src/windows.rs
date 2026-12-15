@@ -25,7 +25,9 @@
 //! A person is ready while the NT hash was made from the password they have
 //! now: `learned.json` keeps, per person, the argon2id hash it was learned
 //! next to. A password changed anywhere else, an account disabled, locked
-//! or removed, and their line is gone from Samba at the next write.
+//! or removed, and their line is gone from Samba at the next write. A
+//! person who signs in with a second step never gets one: NTLM checks the
+//! password alone, so for them the share would skip that step.
 //!
 //! The owner's files are the `notshared` account's in LosOS Cloud, as on
 //! every other door (`modules/app-sign-in.nix`).
@@ -38,7 +40,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::people::{LOCKED, OWNER};
+use crate::people::{MARKS, OWNER};
 use crate::setup::Secret;
 
 /// The prefix of the accounts Samba knows people by.
@@ -61,7 +63,14 @@ pub struct Account {
 
 impl Account {
     fn may_use(&self) -> bool {
-        !self.disabled && !self.groups.iter().any(|g| g == LOCKED)
+        !self.disabled && !self.held()
+    }
+
+    /// Whether a password alone may not open the share for them: they
+    /// sign in with a second step, which NTLM cannot ask for, or a rule
+    /// holds them to their own account.
+    fn held(&self) -> bool {
+        self.groups.iter().any(|g| MARKS.contains(&g.as_str()))
     }
 
     fn login(&self) -> &str {
@@ -87,6 +96,9 @@ struct Learned {
 pub struct Status {
     /// Whether Windows takes their LosOS password now.
     pub ready: bool,
+    /// Whether the share stays closed to them however often the box sees
+    /// their password: a second step at sign-in, or a hold.
+    pub held: bool,
     /// The share's name, under `\\<box>\`.
     pub share: String,
 }
@@ -162,6 +174,7 @@ impl Windows {
                 && learned
                     .get(&account.name)
                     .is_some_and(|l| l.argon == account.hash),
+            held: account.held(),
             share: Self::share_name(&account.name),
         }
     }
@@ -556,6 +569,7 @@ fn account_uid(i: usize) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::people::{LOCKED, TWO_FACTOR};
 
     fn hex(b: &[u8]) -> String {
         b.iter().map(|b| format!("{b:02x}")).collect()
@@ -726,6 +740,23 @@ mod tests {
         assert!(!b.root.join("userdb/losos-win-eva.user").exists());
         // Its group and both by-number links went with it.
         assert_eq!(std::fs::read_dir(b.root.join("userdb")).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_second_step_at_sign_in_keeps_the_share_closed() {
+        let b = setup();
+        let eva = account("eva", "$argon-2", &[TWO_FACTOR]);
+        b.w.learn(&eva, &Secret::new("another"), std::slice::from_ref(&eva));
+        assert!(read(b.root.join("windows/smbpasswd")).is_empty());
+        assert!(!b.root.join("userdb/losos-win-eva.user").exists());
+        let status = b.w.status(&eva);
+        assert!(!status.ready && status.held, "{status:?}");
+
+        // The hash is kept, so dropping the second step opens it at once.
+        let plain = account("eva", "$argon-2", &[]);
+        b.w.sync(std::slice::from_ref(&plain));
+        let status = b.w.status(&plain);
+        assert!(status.ready && !status.held, "{status:?}");
     }
 
     #[test]

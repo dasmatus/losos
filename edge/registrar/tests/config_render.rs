@@ -241,3 +241,27 @@ fn the_offline_page_stays_on_websecure_routers() {
     );
     assert!(doc["http"]["routers"]["a-acme"]["middlewares"].is_null());
 }
+
+#[test]
+fn a_hostname_two_tenants_claim_is_routed_to_neither() {
+    let files = desired_config(&[
+        tenant("aaa-thief", "Victim.losos.cfd", 50001, "T1"),
+        tenant("victim", "victim.losos.cfd", 50000, "T2"),
+        tenant("other", "other.losos.cfd", 50002, "T3"),
+    ]);
+    let yaml = files.traefik.document().expect("routes");
+    let doc: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap();
+    let routers = doc["http"]["routers"].as_mapping().unwrap();
+    assert!(
+        routers.values().all(|r| !r["rule"]
+            .as_str()
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .contains("victim.losos.cfd")),
+        "{yaml}"
+    );
+    assert_eq!(
+        doc["http"]["routers"]["other"]["rule"].as_str(),
+        Some("Host(`other.losos.cfd`)")
+    );
+}
