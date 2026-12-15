@@ -1,0 +1,20 @@
+/* While a hint is open under the pointer the cursor is the coho salmon
+ * (components/hint.tsx sets the attribute). The hotspot is the fish's nose.
+ * The second declaration wins where image-set() is understood, so a
+ * high-density screen gets the sharper copy; `help` is the fallback.
+ *
+ * The admin UI (index.css) and the handbook (handbook/src/css/web-ui.css)
+ * both import this file. It sits in the components layer, after base, so
+ * it beats base's `cursor: pointer` on buttons and links, as it did when it
+ * came last in base; a utility still wins over it. */
+@layer components {
+  [data-hint-open],
+  [data-hint-open] * {
+    cursor:
+      url("../../assets/images/cursor-salmon.png") 2 3,
+      help;
+    cursor:
+      image-set(url("../../assets/images/cursor-salmon.png") 1x, url("../../assets/images/cursor-salmon@2x.png") 2x) 2 3,
+      help;
+  }
+}

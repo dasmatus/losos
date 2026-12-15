@@ -1,0 +1,195 @@
+/* The reading text: the page as one of the web UI's Cards, its headings,
+ * links, code, tables and notes in the box's type and colours. On a phone
+ * the card's frame goes and the text runs edge to edge in the page. */
+[class*='docItemContainer'] > article {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--elev-card);
+  padding: 1.5rem 1.75rem 1.75rem;
+}
+@media (max-width: 47.99rem) {
+  [class*='docItemContainer'] > article {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+.markdown h1:first-child,
+.theme-doc-markdown header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+.markdown > h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hair);
+}
+.markdown > h3 {
+  font-size: 15.5px;
+  font-weight: 600;
+  margin-top: 1.5rem;
+}
+.markdown > h4 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.markdown a:not(.card) {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: text-decoration-color 150ms;
+  overflow-wrap: anywhere;
+}
+.markdown a:not(.card):hover {
+  text-decoration-color: currentColor;
+}
+.markdown :not(pre) > code {
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 13px;
+  vertical-align: 0;
+  overflow-wrap: anywhere;
+}
+/* Code blocks scroll sideways inside their own box; a line never pushes
+ * the page wider. */
+.theme-code-block {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  box-shadow: none !important;
+  font-size: 13px;
+}
+.theme-code-block pre {
+  overflow-x: auto;
+}
+[class*='codeBlockTitle'] {
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Tables are the web UI's Table (src/theme/MDXComponents): its container
+ * scrolls sideways when the table is wider than the page. The container
+ * takes the border and the radius, the cells the box's hairlines. */
+.markdown [data-slot='table-container'] {
+  margin-bottom: var(--ifm-spacing-vertical);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  -webkit-overflow-scrolling: touch;
+}
+.markdown [data-slot='table'] {
+  display: table;
+  margin: 0;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.markdown [data-slot='table'] :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 7rem;
+}
+.markdown [data-slot='table'] code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.markdown [data-slot='table'] th {
+  background: var(--sunk);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.markdown [data-slot='table'] tr {
+  background: transparent;
+  border: 0;
+}
+.markdown [data-slot='table'] tr:last-child td {
+  border-bottom: 0;
+}
+/* Seven columns or more (the comparison of alternatives) never fit: they
+ * get room, and the first column stays in view while the rest scroll. */
+.markdown [data-slot='table']:has(thead th:nth-child(7)) {
+  min-width: 64rem;
+}
+.markdown [data-slot='table']:has(thead th:nth-child(7)) :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--hair);
+  background: var(--surface);
+}
+.markdown [data-slot='table']:has(thead th:nth-child(7)) th:first-child {
+  background: var(--sunk);
+}
+.markdown blockquote {
+  border-left: 3px solid var(--line);
+  color: var(--ink);
+}
+.markdown kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--sunk);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 12px;
+}
+.markdown img {
+  border-radius: var(--control-radius);
+  border: 1px solid var(--line);
+  height: auto;
+}
+
+/* Symptom pages open with a "what you see" line: the web UI's Alert. */
+.losos-symptom {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--sunk);
+  padding: 10px 14px;
+  margin: 0 0 1.25rem;
+}
+.losos-symptom p:last-child {
+  margin-bottom: 0;
+}
+
+/* Admonitions: the web UI's Alert in its tones, a rail on the left so a
+ * skimming reader finds them; the body text stays ink. */
+.theme-admonition {
+  --tone: var(--accent);
+  border: 1px solid rgb(from var(--tone) r g b / 0.22);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--control-radius);
+  background: rgb(from var(--tone) r g b / 0.07);
+  color: var(--ink);
+  box-shadow: none;
+  padding: 12px 16px 12px 14px;
+  margin-bottom: 1.25rem;
+}
+.theme-admonition.alert--success { --tone: var(--ok); }
+.theme-admonition.alert--warning { --tone: var(--warn); }
+.theme-admonition.alert--danger { --tone: var(--crit); }
+.theme-admonition [class*='admonitionHeading'] {
+  color: var(--tone);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+  margin-bottom: 4px;
+}
+.theme-admonition [class*='admonitionIcon'] svg {
+  fill: var(--tone);
+}
+.theme-admonition [class*='admonitionContent'] :is(p, ul, ol):last-child {
+  margin-bottom: 0;
+}
