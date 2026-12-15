@@ -19,8 +19,9 @@
     # source only, built here with this flake's nixpkgs. Pinned to the newest
     # master whose root Cargo.lock still agrees with its Cargo.toml: from PR
     # #55 on the lock carries wit-component 0.262 while Cargo.toml asks for
-    # 0.261, so an offline build cannot resolve it.
-    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e";
+    # 0.261, so an offline build cannot resolve it. Shallow: only this
+    # commit's tree is used, never pm's history (nix/check-pins.ts).
+    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e&shallow=1";
     pm.flake = false;
     # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
     # static musl CLI that replaced the node-based agent stack on the VPS.
@@ -825,6 +826,9 @@
         # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        # The explanations that open at the cursor, before and after
+        # (nix/tests/hints.nix).
+        losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The banner a box off the mesh shows over every page, both states
         # and the dismissal, with the pull request's pictures (nix/tests/mesh-notice.nix).

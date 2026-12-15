@@ -8,10 +8,10 @@
   "scripts": {
     "dev": "bun dev.ts",
     "tauri": "bunx @tauri-apps/cli@2.13.0",
-    "build": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
+    "build": "bun scripts/check-hints.ts && bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
     "build:native": "bun scripts/build-native.ts",
     "tokens": "bun scripts/gen-tokens.ts",
-    "typecheck": "bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
+    "typecheck": "bun scripts/check-hints.ts && bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
     "lab:core": "bun scripts/lab-core.ts core",
     "mdx": "bun scripts/lab-core.ts mdx",
     "sheets": "bun scripts/lab-core.ts sheets",

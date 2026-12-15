@@ -593,7 +593,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-Htsu+k6sXXchtxvrBmlY32yfGboW0z3QuycebhZLD5E=";
+    cargoHash = "sha256-aQixFKCy+c6hjx530hCpaTys5PtWQQMYt7b7WCUNCaY=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -619,7 +619,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-wMcVa3KvCmelvMJjYGpbsRockVhYObhzXgtQXAlQKns=";
+    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -646,7 +646,7 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-wMcVa3KvCmelvMJjYGpbsRockVhYObhzXgtQXAlQKns=";
+    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
     doCheck = false;
   };
 
@@ -670,7 +670,7 @@ images
     pname = "losos";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -689,7 +689,7 @@ images
     pname = "losos-static";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -710,7 +710,7 @@ images
     dir = ./../admin-ui/tui;
     wasm = "losos";
     uiSrc = lososUiSrc;
-    cargoHash = "sha256-KeuZbFWgeYdviN+Lwn9I5E8suCoWocRz+9MbX8Xh6Wo=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

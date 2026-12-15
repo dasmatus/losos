@@ -38,7 +38,7 @@ process.stdout.write(`keygen: made ${dir}/${name}.{key,pem,cer}
 Next, in this order (docs/provisioning/secure-boot/README.md has the long form):
 
   1. Put the private key where CI signs with it, and nowhere else:
-       gh secret set SECURE_BOOT_DB_KEY --repo dasmatus/losos < ${dir}/${name}.key
+       gh secret set SECURE_BOOT_DB_KEY --env secure-boot --repo dasmatus/losos < ${dir}/${name}.key
   2. Publish the certificate: append ${dir}/${name}.pem to nix/keys/secure-boot-db.pem
      (below its comment) and open a pull request. From that merge on, every
      ISO CI builds on main and every release is signed with this key, the

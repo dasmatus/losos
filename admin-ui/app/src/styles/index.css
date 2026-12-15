@@ -422,6 +422,20 @@
     cursor: pointer;
   }
 
+  /* While a hint is open under the pointer the cursor is the coho salmon
+   * (components/hint.tsx sets the attribute). The hotspot is the fish's
+   * nose. The second declaration wins where image-set() is understood, so
+   * a high-density screen gets the sharper copy; `help` is the fallback. */
+  [data-hint-open],
+  [data-hint-open] * {
+    cursor:
+      url("../../assets/images/cursor-salmon.png") 2 3,
+      help;
+    cursor:
+      image-set(url("../../assets/images/cursor-salmon.png") 1x, url("../../assets/images/cursor-salmon@2x.png") 2x) 2 3,
+      help;
+  }
+
   /* Scrollbars that belong to the palette rather than to the OS. */
   * {
     scrollbar-width: thin;

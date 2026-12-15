@@ -38,6 +38,7 @@ import blocks from "./blocks.json";
 import type { PageId } from "./page";
 import { closePageEditor, setDraft, setStyleDraft, takePages, type EditorTarget } from "./store";
 import { X } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 const REGISTRY = JSON.stringify(blocks);
 
@@ -286,7 +287,7 @@ function PageSourceEditor({ id }: { id: PageId }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[12px] leading-snug text-muted">{t("pages.editor.blocksCaption")}</p>
+        <HintMark text={t("pages.editor.blocksCaption")} className="mt-2" />
       </details>
       {source !== null && (
         <details className="rounded-md border border-line px-3 py-2">
