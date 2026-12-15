@@ -3259,6 +3259,30 @@ impl Losos for IoLosos {
         anyhow::bail!("git show {spec}: {why}");
     }
 
+    fn config_changed_paths(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let out = git(
+            &self.paths,
+            false,
+            &[
+                "diff",
+                "--raw",
+                "--no-renames",
+                "--no-abbrev",
+                "-z",
+                from,
+                to,
+            ],
+        )?;
+        if !out.status.success() {
+            anyhow::bail!("git diff {from} {to}: {}", first_line(&out.stderr));
+        }
+        crate::config_repo::Changes::from_raw_z(&String::from_utf8_lossy(&out.stdout))
+    }
+
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
         let count = format!("-n{n}");
         let out = git(
