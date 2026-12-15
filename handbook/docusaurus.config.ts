@@ -104,6 +104,17 @@ const config: Config = {
     ],
   ],
 
+  // Marks a browser that runs scripts before the first paint, so a phone
+  // that will get the bottom bar never flashes the no-script bar while
+  // React loads (src/css/frame.css).
+  headTags: [
+    {
+      tagName: 'script',
+      attributes: {},
+      innerHTML: "document.documentElement.setAttribute('data-hb-js', '')",
+    },
+  ],
+
   // Every page's title and address for the search page without JavaScript.
   plugins: ['./src/plugins/page-list.ts', './src/plugins/web-ui.ts'],
 

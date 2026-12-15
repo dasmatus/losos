@@ -58,7 +58,8 @@ main[class*='docMainContainer'] > .container {
  * panel is hidden until the reader asks for it with the no-script bar's
  * Menu (#hb-nav), and then rises as a sheet with a backdrop that closes
  * it; once React runs, `data-hb-ready` hands the phone to the bottom bar
- * and the sheet the components draw. */
+ * and the sheet the components draw. A browser with scripts never shows
+ * the bar: a script in <head> sets `data-hb-js` before the first paint. */
 .hb-noscript-bar,
 .hb-noscript-backdrop {
   display: none;
@@ -67,7 +68,7 @@ main[class*='docMainContainer'] > .container {
   html:not([data-hb-ready]) [data-slot='sidebar'] {
     display: none;
   }
-  html:not([data-hb-ready]) .hb-noscript-bar {
+  html:not([data-hb-js]) .hb-noscript-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
