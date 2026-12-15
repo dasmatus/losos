@@ -222,6 +222,11 @@ runs `nixos-rebuild switch`. So:
 - The box can be rebuilt from this repository plus that one file.
 - `apply` replaces `overrides.nix` entirely. A setting the UI does not write
   is reset on the next save.
+- The file is built as root, so it holds settings and nothing else: one
+  attribute set of `losos.<name> = <value>;` lines, each on one line, where
+  a value is `true`, `false`, `null`, a number, a string or a list of
+  strings. Any other Nix in an apply (another NixOS option, `import`, a
+  function call, `${`) is refused before anything is written.
 
 ### Advanced
 
@@ -277,10 +282,11 @@ reconciler in lososd runs every 30 s:
 - it commits anything uncommitted and pushes the box's branch when LosOS
   Git is behind;
 - when LosOS Repos is ahead, because you cloned the repository, edited
-  `modules/overrides.nix` and pushed, it fast-forwards to it, checks the new
-  `overrides.nix` line by line the way Apply is checked, and starts a
-  rebuild. A refused push is reported under History and the box stays on
-  its own commit;
+  `modules/overrides.nix` and pushed, it checks the new `overrides.nix` the
+  way Apply is checked, fast-forwards to it and starts a rebuild. A push
+  that changes any other file (the flake, a module) is refused, because only
+  `overrides.nix` is checked. A refused push is reported under History and
+  the box stays on its own commit;
 - when the two have diverged (a rewritten history) it does nothing and says
   so. Sort it out from a clone;
 - while a rebuild is running, the push waits for the next tick.
@@ -426,7 +432,9 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
    code is removed when the new one is added) and downloaded model weights.
    It deletes the fscrypt metadata, empties the data homes and the
    credential store, and starts the history of `/etc/nixos` again with one
-   commit, as the installer leaves it. The marker goes last, so an
+   commit, as the installer leaves it. Then it fills the disk's free space
+   once, so the deleted files cannot be read back out of free blocks. This
+   can take some minutes on a large disk. The marker goes last, so an
    interrupted wipe runs again.
 
 :::danger[Only the first two steps can be cancelled]

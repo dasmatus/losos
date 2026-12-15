@@ -65,7 +65,7 @@ export function AlertDescription({ className, ...props }: React.ComponentPropsWi
     <div
       data-slot="alert-description"
       className={cn(
-        "col-start-2 grid min-w-0 gap-1 text-[13px] text-muted",
+        "col-start-2 grid min-w-0 gap-1 text-[13px] text-ink",
         "[&_p]:leading-snug [&>*]:min-w-0",
         className,
       )}

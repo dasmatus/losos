@@ -21,6 +21,7 @@ import {
 } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
 import { Bell, CircleCheck, RotateCcw, X } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* The bell at the foot of the sidebar and the history under it.
  *
@@ -73,7 +74,7 @@ function Row({
             <span className="shrink-0 text-[10.5px] tabular-nums text-faint">{clock.format(entry.at)}</span>
           </span>
           {entry.description !== undefined && (
-            <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted">{entry.description}</span>
+            <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink">{entry.description}</span>
           )}
           <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-faint">
             <span>{t(`notifications.source.${entry.source}`)}</span>
@@ -226,10 +227,11 @@ export function NotificationBell() {
             </Menu.Item>
             <div className="mx-2 mb-2 mt-1 flex items-start gap-3 rounded-control bg-surface px-2.5 py-2">
               <div className="min-w-0 flex-1">
-                <label htmlFor="notification-dnd" className="block text-[12px] font-medium text-ink">
-                  {t("notifications.dnd.label")}
-                </label>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted">{t("notifications.dnd.hint")}</p>
+                <Hint text={t("notifications.dnd.hint")} focusable={false}>
+                  <label htmlFor="notification-dnd" className="block w-fit text-[12px] font-medium text-ink">
+                    {t("notifications.dnd.label")}
+                  </label>
+                </Hint>
               </div>
               <Switch
                 id="notification-dnd"

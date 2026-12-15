@@ -5,17 +5,12 @@
 # started, this deletes everything the owner's use of the box left on
 # /persist, and the marker last, so an interrupted wipe runs again.
 #
-# A KEEP-LIST, NOT A DELETE-LIST. impermanence persists the whole of /var
-# (modules/impermanence.nix), so every service that ever ran keeps its state
-# under /persist/var. A list of what to delete misses whatever a module adds
-# later: LosOS Office, Mail, the Windows shares' NT hashes, the owner's
-# Podman apps and the onion keys all outlived an erase that way. So every
-# entry under /persist/var goes except the few named in `keep`, which hold
-# nothing of the owner's.
-#
-# /etc/nixos stays, since it is the flake the box builds from, but its git
+# A KEEP-LIST, NOT A DELETE-LIST. impermanence persists all of /var, and a
+# list of what to delete misses whatever a module adds later (Office, Mail,
+# the NT hashes, Podman apps and onion keys all outlived an erase that way).
+# So every entry under /persist/var goes except `keep`. /etc/nixos's git
 # history is the owner's settings commit by commit, so it starts again with
-# one commit of the tree as it stands, which is what the installer makes.
+# one commit of the tree as it stands, as the installer leaves it.
 {
   pkgs,
   lib,
@@ -26,6 +21,7 @@
 let
   enabled = config.losos.backend.package != null;
   marker = "/persist/.losos-factory-wipe";
+  fill = "/persist/.losos-factory-wipe-fill";
 
   # Relative to /persist/var. Only these, and the directories that lead to
   # them, survive.
@@ -79,6 +75,7 @@ let
       pkgs.coreutils
       pkgs.findutils
       pkgs.git
+      pkgs.util-linux
     ];
     text = ''
       echo "erase: deleting the owner's data"
@@ -133,6 +130,35 @@ let
           echo "erase: could not start /etc/nixos's history again" >&2
           failed=1
         fi
+      fi
+
+      # rm frees blocks but leaves what was in them, and the TPM opens the
+      # volume with no PCRs, so another boot medium could read the old
+      # owner's files back out of free space. Filling every free block once
+      # overwrites them; the fill goes before the marker, so it is redone
+      # if the boot is cut short.
+      echo "erase: overwriting the free space"
+      # ext4 hands out a freed block only once the journal has committed
+      # its release, so the deletions above are synced first.
+      sync -f /persist
+      # ext4 also keeps a few thousand clusters back from every writer, root
+      # included; let the fill have them too for the moment it runs.
+      held=""
+      knob=""
+      if src=$(findmnt -no SOURCE /persist) && dev=$(realpath "$src"); then
+        knob=/sys/fs/ext4/$(basename "$dev")/reserved_clusters
+        if [ -w "$knob" ] && held=$(cat "$knob"); then
+          echo 0 > "$knob" || held=""
+        fi
+      fi
+      # Direct writes: through the page cache, the pages still unwritten
+      # when the disk runs full are dropped by the rm, and so are the blocks
+      # they were meant to cover.
+      dd if=/dev/zero of=${fill} bs=4M oflag=direct status=none 2>/dev/null || true
+      sync ${fill}
+      rm -f ${fill}
+      if [ -n "$held" ]; then
+        echo "$held" > "$knob" || true
       fi
 
       sync
