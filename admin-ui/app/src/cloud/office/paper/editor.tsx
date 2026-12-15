@@ -62,7 +62,6 @@ import {
   outdent,
   setStyle,
   slideIndexAt,
-  slideLayoutAt,
   splitItem,
   toggle,
   toggleList,
@@ -616,7 +615,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     const trimmed = text.trim();
     return { words: trimmed === "" ? 0 : trimmed.split(/\s+/).length, characters: text.length };
   }, [state?.doc]);
-  const layout = state === null ? null : slideLayoutAt(state);
 
   // The filmstrip manages whole slides; each command is a step of its own
   // in the shared text, so one undo takes one slide action back.
@@ -815,7 +813,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             onFilmstrip={setShowFilmstrip}
             comments={showComments}
             onComments={setShowComments}
-            layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
         </div>

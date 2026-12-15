@@ -151,7 +151,7 @@ export function stripGroups(c: StripContext): StripAction[][] {
   const panes: StripAction[] = [
     { id: "filmstrip", label: t("paper.view.filmstrip"), icon: PanelLeft, hidden: slides, pressed: c.filmstrip, run: () => c.onFilmstrip(!c.filmstrip) },
     { id: "comments", label: t("paper.comments"), icon: MessageSquare, pressed: c.comments, run: () => c.onComments(!c.comments) },
-    { id: "shortcuts", label: t("paper.shortcuts"), icon: Keyboard, keys: "Ctrl /", run: c.onShortcuts },
+    { id: "shortcuts", label: t("paper.shortcuts"), icon: Keyboard, keys: "Ctrl /", paletteOnly: true, run: c.onShortcuts },
   ];
   return [history, deck, text, blocks, panes];
 }

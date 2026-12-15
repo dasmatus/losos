@@ -13,8 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { SLIDE_LAYOUTS } from "@/mdx/schema";
-import { setSlideLayout, setStyle, styleAt } from "./commands";
+import { setStyle, styleAt } from "./commands";
 import type { Kind } from "./new";
 import { insertItems } from "./strip-inserts";
 import { stripGroups, type StripAction, type StripContext } from "./strip-actions";
@@ -39,7 +38,6 @@ export interface StripProps extends Omit<StripContext, "t"> {
   onPageSetup: () => void;
   zoom: number;
   onZoom: (zoom: number) => void;
-  layout: string | null;
 }
 
 export function Strip(props: StripProps) {
@@ -118,28 +116,12 @@ export function Strip(props: StripProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {kind === "slides" ? (
-        <NativeSelect
-          aria-label={t("paper.field.layout")}
-          className="w-36 [&_select]:h-8"
-          value={props.layout ?? "content"}
-          disabled={off}
-          data-testid="paper-layout"
-          onChange={(e) => dispatch(setSlideLayout(e.target.value))}
-        >
-          {SLIDE_LAYOUTS.map((value) => (
-            <NativeSelectOption key={value} value={value}>
-              {t(`paper.layout.${value}` as MessageKey)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      ) : (
-        kind === "paper" && (
-          <Button variant="ghost" size="sm" disabled={off} onClick={props.onPageSetup} data-action="pageSetup">
-            <KeylineIcon icon={File} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
-          </Button>
-        )
+      {/* A slide's layout is in the fields bar under the strip (fields.tsx). */}
+      {kind === "paper" && (
+        <Button variant="ghost" size="sm" disabled={off} onClick={props.onPageSetup} data-action="pageSetup">
+          <KeylineIcon icon={File} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          <span className="max-md:sr-only">{t("paper.pageSetup")}</span>
+        </Button>
       )}
       <span className="ml-auto flex items-center">
         <Tool action={{ id: "zoomOut", label: t("office.zoomOut"), icon: Minus, enabled: zoom > 0.5, run: () => zoomBy(-0.1) }} off={false} />
