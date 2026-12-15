@@ -619,9 +619,29 @@ pkgs.testers.nixosTest {
         # The SFU takes the person LosOS Login signed in from nginx, and
         # nobody else: a Remote-User the client sends is no sign-in, and
         # beside a real one it is replaced.
-        room = {"room": "!r:mattbox.local", "invited": [], "video": True}
+        # A room of Matus's alone, made with his own Matrix token. Chat may
+        # still be starting under TCG: ask until it hands out a session.
+        def session(cookie):
+            for _ in range(120):
+                code, body = call("/api/chat/session", cookie, method="POST", data={})
+                if code == 200:
+                    return json.loads(body)["accessToken"]
+                time.sleep(5)
+            raise AssertionError(f"no chat session: {code} {body}")
+        evas = sign_in("eva")
+        own = {"matus": session(matus), "eva": session(evas)}
+        code, body = call("/_matrix/client/v3/createRoom", matus, method="POST", token=own["matus"],
+                          data={"name": "SFU check", "preset": "private_chat"})
+        assert code == 200, (code, body)
+        room = {"room": json.loads(body)["room_id"], "token": own["matus"], "video": True}
         code, body = call("/calls/api/calls", method="POST", data=room,
                           extra="-H 'Remote-User: matus'")
+        assert code == 401, (code, body)
+        # Eva is signed in to the box but not in the room: the homeserver
+        # says so to the SFU, and Matus's token does not make her Matus.
+        code, body = call("/calls/api/calls", evas, method="POST", data={**room, "token": own["eva"]})
+        assert (code, json.loads(body)) == (403, {"error": "notInRoom"}), (code, body)
+        code, body = call("/calls/api/calls", evas, method="POST", data=room)
         assert code == 401, (code, body)
         code, body = call("/calls/api/calls", matus, method="POST", data=room,
                           extra="-H 'Remote-User: eva'")
