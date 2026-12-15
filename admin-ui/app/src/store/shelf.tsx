@@ -155,8 +155,8 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
 
   return (
     <PaneSection data-testid="store-shelf" data-store-view={view}>
-      <header className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("shell.nav.apps")}</h1>
+      {/* The page above already names it (Settings' PaneHeader): only the count here. */}
+      <header className="flex justify-end pb-3">
         <p className="text-[12.5px] text-muted" data-testid="store-connected-count">
           {t("store.connected", { count: installedItems.length })}
         </p>

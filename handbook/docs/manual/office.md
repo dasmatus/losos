@@ -172,7 +172,7 @@ document themselves get into it.
 
 `losos.office.folder` names a folder on the box whose documents LosOS
 Office edits on its own, instead of LosOS Cloud's. **Documents** then appears in
-the sidebar, after **Apps**, for everyone who signs in. It lists the
+the sidebar, after **Store**, for everyone who signs in. It lists the
 documents in the folder and in the folders inside it, and opens each one in
 the editor. Like the rest of the admin pages it answers on the box's own
 network only. It is meant for a box that keeps one folder of documents for

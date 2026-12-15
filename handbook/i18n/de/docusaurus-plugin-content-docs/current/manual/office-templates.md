@@ -6,7 +6,7 @@ slug: /manual/office-templates
 
 # Dokumentvorlagen
 
-Der Store unter **Apps › Vorlagen** bietet Vorlagen für LosOS Office für
+**Store › Vorlagen** bietet Vorlagen für LosOS Office für
 Briefe und wissenschaftliche Arbeiten, jede nach einer nationalen Norm
 oder dem Leitfaden, den man im jeweiligen Land einhalten soll. **Installieren**
 legt eine Kopie (`.tmplt`) unter **Templates/&lt;Land&gt;** in deiner LosOS

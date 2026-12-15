@@ -113,7 +113,7 @@ last hour.
 
 ![A box's page: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
 
-A box's page has three parts, the same ones as the box's own Apps pane:
+A box's page has three parts, the same ones as the box's own Store pane:
 
 - **LosOS Cloud and LosOS Repos settings.** Default language, phone region, how
   long deleted files and old versions are kept, the default quota, public

@@ -26,7 +26,7 @@ pushuje s vlastným tokenom, ktorý si git pýta ako heslo: vyrobí ho
 zariadenia je súkromný repozitár `notshared/losos-config`
 ([Správa](../in-depth/administration)). Adresy na klonovanie sa riadia
 adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Repos na paneli
-**Aplikácie**.
+**Obchod**.
 
 ## LosOS Sheets
 
@@ -35,7 +35,7 @@ Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Tabuľka
 sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
 ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 
-## Panel Aplikácie \{#the-apps-pane}
+## Panel Obchod \{#the-apps-pane}
 
 Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
 LosOS Cloud aj LosOS Repos vlastnú rozbaľovaciu sekciu, zavretú, kým ju
@@ -48,7 +48,7 @@ chart zverejnil. Nikto na strane LosOS žiadny z nich neskontroloval.
 
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
-V sekciách LosOS Cloud a LosOS Repos má panel Aplikácie nastavenia, ktoré
+V sekciách LosOS Cloud a LosOS Repos má panel Obchod nastavenia, ktoré
 platia pre každý účet v danej aplikácii.
 
 Pre LosOS Cloud: koľko dní kôš drží vymazaný súbor. Prázdne pole ho drží
@@ -148,7 +148,7 @@ Widget **Štatistiky** ukáže poslednú hodinu na Prehľade. Pridáte ho cez
 Malé vlastné aplikácie, nákupný zoznam, rozpis domácich prác, zoznam kníh,
 ktoré opíšete a AI na zariadení napíše
 ([Vytvoriť s AI](../in-depth/widget-builder)). Sú pod **Vaše aplikácie** na
-stránke Aplikácie. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
+stránke Obchod. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
 karte **Vytvoriť s AI** alebo napíšte jej kód na karte **Kód**. Náhľad vedľa
 je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do
 nej zadáte, zabudne; uložená aplikácia si údaje drží na zariadení.

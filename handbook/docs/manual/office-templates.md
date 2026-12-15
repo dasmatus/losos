@@ -6,7 +6,7 @@ slug: /manual/office-templates
 
 # Document templates
 
-The store under **Apps › Templates** offers LosOS Office templates for
+**Store › Templates** offers LosOS Office templates for
 letters and academic papers, each laid out after a national standard or
 the style guide people in that country are asked to follow. **Install**
 puts a copy (`.tmplt`) in **Templates/&lt;country&gt;** in your LosOS

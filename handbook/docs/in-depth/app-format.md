@@ -16,7 +16,7 @@ cluster for it. The same format serves two sources:
 - apps an owner, or a program working for them, sends to the box,
 - the box's own apps, declared in Nix with `losos.apps.builtin`.
 
-A chart from the **Apps** pane's search, installed as `notshared`, ends up
+A chart from the **Store** pane's search, installed as `notshared`, ends up
 in the same place: the box renders it with `helm template` and turns its
 pods into a Compose project of this shape.
 
@@ -114,7 +114,7 @@ the reason. Sending the same name again replaces the app and keeps its data
 and its port.
 
 The app gets a port from `losos.apps.ports`, reachable from the local
-network only. **Remove** on the **Apps** pane, or `POST /api/apps/remove`,
+network only. **Remove** on the **Store** pane, or `POST /api/apps/remove`,
 stops it and closes the port. The data folder stays.
 
 ## The box's own apps
@@ -143,7 +143,7 @@ At every boot `losos-builtin-board.service` shapes it like an installed app
 and starts it. With `path`, the front door serves it there, with the prefix
 stripped, to the LAN only unless `lanOnly = false`; `locationConfig` adds
 nginx lines to that location. Its name
-cannot be taken by an installed app, and the **Apps** pane cannot remove it.
+cannot be taken by an installed app, and the **Store** pane cannot remove it.
 
 :::caution[Who is calling]
 An app on the host network listens on a port every process on the box can

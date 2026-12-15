@@ -170,7 +170,7 @@ Otvorenie dokumentu ide cez LosOS Login, takže sa do dokumentu dostanú len
 
 `losos.office.folder` určuje priečinok na zariadení, ktorého dokumenty
 LosOS Office upravuje sám, namiesto dokumentov v LosOS Cloud. V bočnom paneli sa potom za
-**Aplikácie** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
+**Obchod** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
 dokumenty v priečinku aj v priečinkoch v ňom a každý otvorí v editore. Ako
 ostatné stránky správy odpovedá iba vo vlastnej sieti zariadenia. Je
 určený pre zariadenie, ktoré drží jeden priečinok dokumentov pre ľudí vo

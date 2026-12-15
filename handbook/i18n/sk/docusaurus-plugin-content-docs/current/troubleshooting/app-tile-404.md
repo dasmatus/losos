@@ -19,7 +19,7 @@ Prehľade, alebo stará záložka, otvorí stránku „Not Found“.
 
 - **Aplikácia je vypnutá.** **Súbory** a **Fotky** otvárajú LosOS Cloud,
   ktorý zapína a vypína `losos.cloud.enable` na paneli **Rozšírené**.
-  **Kód** otvára LosOS Repos, ktorý zapína a vypína panel **Aplikácie**.
+  **Kód** otvára LosOS Repos, ktorý zapína a vypína panel **Obchod**.
 - **Zariadenie sa práve spustilo.** LosOS Cloud sa otvorí pár sekúnd po
   tom, čo zariadenie nabehne. Pri prvom spustení po aktualizácii z
   Nextcloudu najprv presunie vaše súbory, čo trvá dlhšie

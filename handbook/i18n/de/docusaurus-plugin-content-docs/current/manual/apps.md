@@ -27,7 +27,7 @@ eigene Konfiguration der Box ist das private Repository
 `notshared/losos-config` ([Administration](../in-depth/administration)).
 Clone-Adressen folgen der Adresse, über die du die Box erreicht hast.
 Schalte es im Bereich
-**Apps** ab, wenn die Box nicht für Code gedacht ist.
+**Store** ab, wenn die Box nicht für Code gedacht ist.
 
 ## LosOS Sheets
 
@@ -37,7 +37,7 @@ Arbeitsmappe; eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
 Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 `.sheets`-Datei (tar.xz) übertragen. Details unter [LosOS Sheets](sheets).
 
-## Der Bereich Apps \{#the-apps-pane}
+## Der Bereich Store \{#the-apps-pane}
 
 Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS
 Cloud und LosOS Repos je einen eigenen ausklappbaren Abschnitt, geschlossen,
@@ -51,7 +51,7 @@ LosOS hat eines davon geprüft.
 
 ## Einstellungen für alle \{#settings-for-everyone}
 
-In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Apps die
+In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Store die
 Einstellungen, die für jedes Konto in der jeweiligen App gelten.
 
 Für LosOS Cloud: wie viele Tage der Papierkorb eine gelöschte Datei behält.
@@ -154,7 +154,7 @@ unter **Widget hinzufügen** hinzu. Ein Klick darauf öffnet die Seite.
 Kleine eigene Apps, eine Einkaufsliste, ein Putzplan, eine Leseliste,
 die du beschreibst und die KI auf der Box schreibt
 ([Mit KI bauen](../in-depth/widget-builder)). Sie stehen unter **Deine Apps**
-auf der Seite Apps. **App erstellen** öffnet den Editor: Beschreibe die App
+auf der Seite Store. **App erstellen** öffnet den Editor: Beschreibe die App
 im Tab **Mit KI bauen** oder schreibe ihren Code im Tab **Code**. Die
 Vorschau daneben ist die echte App, du kannst sie also vor dem Speichern
 benutzen. Was du dort eingibst, vergisst sie; die gespeicherte App behält

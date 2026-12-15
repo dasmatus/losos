@@ -19,7 +19,7 @@ pri spodnom okraji obrazovky, na dosah palca: prvé štyri miesta, ktoré môže
 táto osoba otvoriť, potom **Viac**, ktoré vysunie celý bočný panel zdola.
 Zatvoríte ho potiahnutím nadol. Chat a Pošta sú v poradí pred vlastnými
 miestami zariadenia, takže zariadenie, na ktorom bežia, ich v lište umiestni
-pred Aplikácie a Úložisko.
+pred Obchod a Úložisko.
 
 Ktoré položky vidíte, závisí od zariadenia a od vášho účtu: aplikácia, ktorá
 nebeží, nemá položku, a osoba, ktorá nemôže otvoriť panel, ho nevidí. Zbalená
@@ -30,7 +30,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | Sekcia         | Čo tam je                                                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | **Prehľad**    | Či zariadenie odpovedá a ako dlho, karta úložiska, dlaždice aplikácií a vaša nástenka widgetov.                                   |
-| **Aplikácie**  | Aplikácie na tomto zariadení s ich nastaveniami, vyhľadávanie v Artifact Hub a aplikácie nainštalované odtiaľ.                     |
+| **Obchod**     | Aplikácie na tomto zariadení s ich nastaveniami, vyhľadávanie v Artifact Hub a aplikácie nainštalované odtiaľ.                     |
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
 | **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
@@ -42,7 +42,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | **Kontakty**   | LosOS Contacts, keď beží LosOS Cloud.                                                                                             |
 | **Kalendár**   | LosOS Calendar, keď beží LosOS Cloud.                                                                                             |
 | **Mesh CI**    | Pracovné postupy na tomto zariadení, keď beží Mesh CI.                                                                            |
-| **Nastavenia** | Panely vypísané nižšie, zbalené pod jednou položkou. Úložisko, Mesh a Aplikácie sú v bočnom paneli samostatne, nie pod Nastaveniami. |
+| **Nastavenia** | Panely vypísané nižšie, zbalené pod jednou položkou. Úložisko, Mesh a Obchod sú v bočnom paneli samostatne, nie pod Nastaveniami. |
 
 **Nastavenia** obsahujú tieto panely v tomto poradí: Sieť, Vzhľad, Hardvér,
 Štatistiky, Zabezpečenie, Váš účet, Používatelia, Moderovanie, Prístupové
@@ -72,7 +72,7 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
   Cloud a na hlavnej vetve každého repozitára v LosOS Repos
 - vaše pripnuté položky
 - aplikácie na inštaláciu z Artifact Hub; keď jednu vyberiete, otvorí sa
-  panel Aplikácie s jej inštalačným dialógom
+  panel Obchod s jej inštalačným dialógom
 - niekoľko akcií: svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka
   a odhlásenie
 
@@ -177,7 +177,7 @@ prihlásite, ukazuje tie isté pripnuté položky.
 
 - Na Prehľade ukážte na dlaždicu aplikácie a kliknite na špendlík v jej
   rohu. Pripnutá dlaždica si špendlík nechá, farebný.
-- Na stránke Aplikácie je pri každej nainštalovanej aplikácii **Pripnúť**.
+- Na stránke Obchod je pri každej nainštalovanej aplikácii **Pripnúť**.
 - Ceruzka pri **Pripnuté** otvorí celý zoznam. Tam pripnutú položku posuniete
   vyššie alebo nižšie, odopnete ju a pripínate zo štyroch kariet: **Aplikácie**,
   **Súbory**, ktorá prechádza priečinkami LosOS Cloud, **Repozitáre** a

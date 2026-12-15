@@ -56,7 +56,7 @@ it.
 | Remote access through the LosOS edge        | Your box's public address does not answer from outside. The tunnel reconnects on its own when the outside is back.     |
 | The [LosOS edge](../types/official-edge) itself: the mesh, compute sharing, the market | The Mesh pane says no edge was found. The box refuses a switch that needs the edge with a message, instead of leaving it half on. |
 | Room **shared with the mesh**               | The pool spreads across the edge's boxes, so whatever it holds is out of reach while the edge is. Your own files are never in the pool. They stay on the box, untouched. |
-| **Find more** on the Apps page              | The box fetches the catalogue from the internet, so the search shows nothing until the internet is back. Apps already installed keep running. |
+| **Find more** on the Store page              | The box fetches the catalogue from the internet, so the search shows nothing until the internet is back. Apps already installed keep running. |
 | The 03:00 update with a `github:` source    | It cannot fetch, and the **Changes** widget records the night's rebuild as failed. The box keeps running on what it has and tries again the next night. |
 | The binary cache                            | A rebuild that needs new software builds it on the box instead, slowly, or fails for the night. The next successful night catches up. |
 | Letting a visitor in through a public link  | Public share links go through the box's public address; they work again with the outside.                             |

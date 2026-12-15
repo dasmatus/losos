@@ -19,7 +19,7 @@ sidebar gives way to a bar along the bottom of the screen, within reach of
 your thumb: the first four places this person may open, then **More**, which
 brings the whole sidebar up from the bottom. Flick it down to close it. Chat
 and Mail come before the box's own places in that order, so a box that runs
-them puts them in the bar ahead of Apps and Storage.
+them puts them in the bar ahead of Store and Storage.
 
 Which entries you see depends on the box and on your account: an app that is
 not running has no entry, and a person who may not open a pane does not see
@@ -30,7 +30,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | Section       | What is there                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
-| **Apps**      | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.                               |
+| **Store**     | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.                               |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
 | **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
@@ -42,7 +42,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | **Contacts**  | LosOS Contacts, while LosOS Cloud runs.                                                                                          |
 | **Calendar**  | LosOS Calendar, while LosOS Cloud runs.                                                                                          |
 | **Mesh CI**   | Workflows on this box, while Mesh CI runs.                                                                                       |
-| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Apps sit on their own in the sidebar, not under this one.       |
+| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Store sit on their own in the sidebar, not under this one.       |
 
 **Settings** holds these panes, in this order: Network, Look, Hardware,
 Statistics, Security, Your account, Users, Moderation, Access tokens,
@@ -71,7 +71,7 @@ colon anywhere outside a text field. It finds:
 - text inside files, once you type three letters: in your LosOS Cloud files,
   and on the main branch of every repository in LosOS Repos
 - your pins
-- apps to install from Artifact Hub; picking one opens the Apps pane with
+- apps to install from Artifact Hub; picking one opens the Store pane with
   its install dialog
 - a few actions: the light or dark theme, the language, the tour, this
   handbook and signing out
@@ -174,7 +174,7 @@ every browser you sign in from shows the same pins.
 
 - On the Overview, point at an app tile and click the pin at its corner. A
   pinned tile keeps the pin, in colour.
-- On the Apps page, **Pin** sits beside each installed app.
+- On the Store page, **Pin** sits beside each installed app.
 - The pencil beside **Pinned** opens the full list. There you move a pin up
   or down, unpin it, and pin from four tabs: **Apps**, **Files**, which
   walks the folders of LosOS Cloud, **Repositories**, and **Issues**, which

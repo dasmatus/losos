@@ -32,7 +32,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 | Bereich           | Was dort ist                                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.                                  |
-| **Apps**          | Die Apps auf dieser Box mit ihren Einstellungen, eine Suche in Artifact Hub und die von dort installierten Apps.                     |
+| **Store**         | Die Apps auf dieser Box mit ihren Einstellungen, eine Suche in Artifact Hub und die von dort installierten Apps.                     |
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
 | **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
@@ -76,7 +76,7 @@ Textfelds tippst. Sie findet:
   LosOS Cloud und im Hauptzweig jedes Repositorys in LosOS Repos
 - deine angehefteten Einträge
 - Apps zum Installieren aus Artifact Hub; wählst du eine, öffnet sich der
-  Bereich Apps mit ihrem Installationsdialog
+  Bereich Store mit ihrem Installationsdialog
 - ein paar Aktionen: helles oder dunkles Design, die Sprache, die Tour,
   dieses Handbuch und das Abmelden
 
@@ -189,7 +189,7 @@ anmeldest, dieselben Einträge zeigt.
 
 - Zeige auf der Übersicht auf eine App-Kachel und klicke auf die Pinnnadel
   in ihrer Ecke. Eine angeheftete Kachel behält die Nadel, in Farbe.
-- Auf der Seite Apps steht **Anheften** neben jeder installierten App.
+- Auf der Seite Store steht **Anheften** neben jeder installierten App.
 - Der Stift neben **Angeheftet** öffnet die ganze Liste. Dort schiebst du
   einen Eintrag nach oben oder unten, löst ihn und heftest aus vier Tabs an:
   **Apps**, **Dateien**, das durch die Ordner von LosOS Cloud führt,

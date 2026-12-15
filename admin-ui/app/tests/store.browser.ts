@@ -248,7 +248,7 @@ await check('compact rail: Apps categories open in a flyout beside the icon', as
   const { page } = await openApps(ADMIN_ME, 'apps-pane-rail', '/apps', true);
   const trigger = page.getByTestId('sidebar-flyout-apps');
   await trigger.waitFor();
-  assert.equal(await trigger.getAttribute('aria-label'), 'Apps', 'icon is named');
+  assert.equal(await trigger.getAttribute('aria-label'), 'Store', 'icon is named');
   await trigger.hover();
   const menu = page.getByTestId('sidebar-flyout-apps-menu');
   await menu.waitFor();

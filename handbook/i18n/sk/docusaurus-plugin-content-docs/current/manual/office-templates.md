@@ -6,7 +6,7 @@ slug: /manual/office-templates
 
 # Šablóny dokumentov
 
-Obchod v časti **Aplikácie › Šablóny** ponúka šablóny LosOS Office pre
+**Obchod › Šablóny** ponúka šablóny LosOS Office pre
 listy a odborné práce, každú upravenú podľa národnej normy alebo podľa
 príručky, ktorú v danej krajine od pisateľov vyžadujú. **Inštalovať** uloží
 kópiu (`.tmplt`) do priečinka **Templates/&lt;krajina&gt;** vo vašom LosOS
