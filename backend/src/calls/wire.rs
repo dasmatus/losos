@@ -132,12 +132,14 @@ pub struct CreateInvite {
     pub pid: ParticipantId,
 }
 
-/// The body of `POST /calls/api/calls`.
-#[derive(Debug, Deserialize)]
+/// The body of `POST /calls/api/calls`. `token` is the person's own Matrix
+/// access token, which the SFU asks the homeserver about once
+/// ([`super::rooms`]) and keeps nowhere.
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateCall {
     pub room: String,
-    pub invited: Vec<String>,
+    pub token: String,
     pub video: bool,
 }
 

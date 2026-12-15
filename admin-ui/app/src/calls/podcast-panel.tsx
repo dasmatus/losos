@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { validRtmp, type Podcast } from "./podcast";
 import { Alert as AlertIcon, Radio, X } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 export interface PodcastFields {
   rtmp: string;
@@ -67,8 +68,9 @@ export function PodcastPanel(p: PodcastPanelProps) {
     >
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-medium text-ink">{t("calls.podcast")}</h3>
-          <p className="text-[13px] text-muted">{t("calls.podcastIntro")}</p>
+          <Hint text={t("calls.podcastIntro")}>
+            <h3 className="font-medium text-ink">{t("calls.podcast")}</h3>
+          </Hint>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
           <KeylineIcon icon={X} size={16} />

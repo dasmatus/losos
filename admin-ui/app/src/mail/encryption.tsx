@@ -43,6 +43,7 @@ import {
 } from "./pgp";
 import type * as OpenPGP from "openpgp";
 import { Alert as AlertIcon, BadgeCheck, DiamondAlert, Download, Key, Lock, Unlock } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -337,11 +338,11 @@ export function KeyDialog({
                 <KeylineIcon icon={Download} strokeWidth={1.5} aria-hidden="true" />
                 {t("mail.pgp.backup")}
               </Button>
+              <HintMark text={t("mail.pgp.backupHelp")} />
               <Button variant="ghost" size="sm" onClick={() => download(`${address}.asc`, own.key.publicKey)}>
                 {t("mail.pgp.publicDownload")}
               </Button>
             </div>
-            <p className="text-[12px] text-muted">{t("mail.pgp.backupHelp")}</p>
             {confirmRemove ? (
               <Alert variant="crit" role="alert">
                 <KeylineIcon icon={DiamondAlert} strokeWidth={1.5} aria-hidden="true" />
