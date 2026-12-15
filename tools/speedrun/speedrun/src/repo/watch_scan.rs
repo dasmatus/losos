@@ -61,9 +61,16 @@ impl StatCache {
         let mut out = Walked::default();
         let mut reread: BTreeSet<&str> = BTreeSet::new();
         let mut dropped: Vec<String> = Vec::new();
-        for dir in folders {
+        let mut unread: BTreeSet<&str> = BTreeSet::new();
+        for &dir in &folders {
             if !dir.is_empty() && !self.knows_folder(dir) {
-                // A folder new since the cache: its parent's read finds it.
+                // A folder the cache holds no file below (new, or emptied
+                // since): the read of its nearest known folder finds it,
+                // so its top is walked here only when that one is not read.
+                let top = self.unknown_top(dir);
+                if !folders.contains(top.folder()) {
+                    unread.insert(top);
+                }
                 continue;
             }
             let abs = ctx.root.join(dir);
@@ -88,6 +95,15 @@ impl StatCache {
                 }
             }
         }
+        for top in unread {
+            let abs = ctx.root.join(top);
+            if abs.is_dir() {
+                let more = abs.walk_tree(top, ctx, workers)?;
+                out.files.extend(more.files);
+                out.gitlinks.extend(more.gitlinks);
+                out.held.extend(more.held);
+            }
+        }
         for (rel, e) in &self.entries {
             if reread.contains(rel.folder()) || dropped.iter().any(|d| rel.starts_with(d.as_str()))
             {
@@ -99,6 +115,15 @@ impl StatCache {
             });
         }
         Ok(Some(out))
+    }
+
+    /// The highest folder above (or at) `dir` the cache holds no file below.
+    fn unknown_top<'a>(&self, dir: &'a str) -> &'a str {
+        let mut top = dir;
+        while !top.folder().is_empty() && !self.knows_folder(top.folder()) {
+            top = top.folder();
+        }
+        top
     }
 
     /// Whether the cache holds any file below folder `dir`.
