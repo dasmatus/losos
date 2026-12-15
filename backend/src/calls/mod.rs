@@ -7,8 +7,8 @@
 //! What the SFU does and does not know:
 //!
 //! * It knows who is in a call: nginx names the person LosOS Login signed
-//!   in ([`person`]), and only the people the caller listed from the room
-//!   get in ([`admit`]).
+//!   in ([`person`]), the box's homeserver names the room's members to the
+//!   person starting it ([`rooms`]), and only they get in ([`admit`]).
 //! * It never has a media key. Every frame is encrypted in the sender's
 //!   browser before it reaches WebRTC's packetizer and decrypted in each
 //!   receiver's (`admin-ui/app/src/calls/`), with keys the browsers send
@@ -32,6 +32,7 @@ pub mod admit;
 pub mod guests;
 pub mod person;
 pub mod relay;
+pub mod rooms;
 pub mod server;
 pub mod sfu;
 pub mod stream;

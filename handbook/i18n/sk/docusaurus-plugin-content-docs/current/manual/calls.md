@@ -35,6 +35,10 @@ Otvorte miestnosť alebo priamu správu. V hlavičke sú dve tlačidlá,
 **Hlasový hovor** a **Videohovor**. Prehliadač sa raz opýta na mikrofón, a
 na kameru, keď začínate s videom.
 
+Hovor v miestnosti môžu začať a pripojiť sa k nemu len ľudia z tejto
+miestnosti. Skôr než box hovor otvorí, spýta sa svojho homeservera, kto sa
+do miestnosti pripojil, a kľúč hovoru od kohokoľvek iného sa ignoruje.
+
 Hovor kameru nepotrebuje. Ak prehliadač žiadnu neotvorí, lebo žiadna nie je
 alebo ste ju nepovolili, pripojíte sa s vypnutou kamerou a ukáže sa o tom
 správa; ostatní vás počujú ako zvyčajne. Bez mikrofónu sa pripojíte len ako

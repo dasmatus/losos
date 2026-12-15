@@ -60,6 +60,9 @@ let
     "unix:${socket}"
     "--server-name"
     chat.serverName
+    # Who is in a room, asked with the starting person's own token.
+    "--homeserver"
+    "127.0.0.1:${toString chat.port}"
     # Podcast mode: a member's recording of the call, to an RTMP address.
     "--ffmpeg"
     "${pkgs.ffmpeg-headless}/bin/ffmpeg"

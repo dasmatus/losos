@@ -267,6 +267,11 @@ function olmKeys(client: MatrixClient, roomId: string): KeyChannel {
         if (message.type !== KEY_EVENT || encryptionInfo === null) return;
         const device = encryptionInfo.senderDevice;
         if (device === undefined || encryptionInfo.sender !== message.sender) return;
+        // Keys and guest secrets come only from the room's own people: a
+        // device the SFU let in who left the room, or never joined it,
+        // hands this call nothing.
+        const room = client.getRoom(roomId);
+        if (room === null || !joinedUsers(room).includes(encryptionInfo.sender)) return;
         const content = message.content as Partial<WireKey>;
         const ours = content[RTC_APPLICATION];
         const key = content.media_key;
@@ -306,17 +311,14 @@ async function openMedia(video: boolean): Promise<LocalMedia> {
 const socketUrl = (path: string): string => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`;
 
 /* The room's call, from the SFU: a new one, or the one already going on
- * there when someone else started first. */
-async function createCall(room: Room, video: boolean): Promise<{ call: string; created: boolean }> {
+ * there when someone else started first. The SFU asks the homeserver with
+ * this person's own token who is in the room, and lets in only them. */
+async function createCall(room: Room, token: string, video: boolean): Promise<{ call: string; created: boolean }> {
   const response = await fetch("/calls/api/calls", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
-    body: JSON.stringify({
-      room: room.roomId,
-      invited: joinedUsers(room),
-      video,
-    }),
+    body: JSON.stringify({ room: room.roomId, token, video }),
   });
   const body = (await response.json().catch(() => ({}))) as {
     call?: string;
@@ -492,7 +494,7 @@ export function CallsProvider({ client, children }: { client: MatrixClient; chil
   const start = React.useCallback(
     (room: Room, video: boolean) =>
       enter(room, video, async () => {
-        const { call, created } = await createCall(room, video);
+        const { call, created } = await createCall(room, client.getAccessToken() ?? "", video);
         if (created) {
           const who = room.getMember(me)?.name ?? me;
           void announceStart(client, room, call, video, t("calls.startNotice", { who, link: joinLink(room.roomId, video) })).catch(

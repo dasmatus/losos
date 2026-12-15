@@ -166,6 +166,10 @@ pub enum Refusal {
     GuestsCannot,
     /// The box has no official edge to make a guest link with.
     NoEdge,
+    /// The homeserver says the person is not in the call's room.
+    NotInRoom,
+    /// The homeserver did not answer who is in the room.
+    HomeserverDown,
 }
 
 impl Refusal {
@@ -188,6 +192,8 @@ impl Refusal {
             Refusal::BadName => "badName",
             Refusal::GuestsCannot => "guestsCannot",
             Refusal::NoEdge => "noEdge",
+            Refusal::NotInRoom => "notInRoom",
+            Refusal::HomeserverDown => "homeserverDown",
         }
     }
 
@@ -198,7 +204,9 @@ impl Refusal {
             Refusal::NotLocal
             | Refusal::NotInvited
             | Refusal::NotMember
+            | Refusal::NotInRoom
             | Refusal::GuestsCannot => 403,
+            Refusal::HomeserverDown => 503,
             Refusal::NoSuchCall => 404,
             Refusal::Full
             | Refusal::TooManyCalls
@@ -257,15 +265,16 @@ impl Calls {
     /// Start a call, or hand back the one the room already has: a room has
     /// one call at a time, its MatrixRTC slot, so two people who start at
     /// once land in the same call. `invited` is the room's members as the
-    /// caller's client sees them; the caller is added, duplicates fold, and
-    /// a call already going takes them in too. The answer is the call and
-    /// whether it is new.
+    /// homeserver named them to the SFU ([`super::rooms`]); the caller is
+    /// added, and a call already going takes the fresh list in place of
+    /// its old one, so someone who left the room is no longer let in. The
+    /// answer is the call and whether it is new.
     pub fn create(
         &mut self,
         id: CallId,
         creator: UserId,
         room: &str,
-        invited: &[String],
+        mut invited: BTreeSet<UserId>,
         video: bool,
         now: Instant,
     ) -> Result<(CallId, bool), Refusal> {
@@ -278,11 +287,8 @@ impl Calls {
         if invited.len() > MAX_INVITED {
             return Err(Refusal::TooManyInvited);
         }
-        let mut set = invited
-            .iter()
-            .map(|u| UserId::parse(u))
-            .collect::<Result<BTreeSet<_>, _>>()?;
-        set.insert(creator.clone());
+        invited.insert(creator.clone());
+        let set = invited;
         self.reap(now);
         // A call that emptied is over, even before it is reaped.
         if let Some((going, call)) = self
@@ -290,7 +296,7 @@ impl Calls {
             .iter_mut()
             .find(|(_, c)| c.room == room && c.emptied.is_none())
         {
-            call.invited.extend(set);
+            call.invited = set;
             return Ok((going.clone(), false));
         }
         if self.calls.len() >= MAX_CALLS {
@@ -555,6 +561,11 @@ mod tests {
         );
     }
 
+    /// The room's members, as the homeserver would name them.
+    fn invite(users: &[&str]) -> BTreeSet<UserId> {
+        users.iter().map(|u| uid(u)).collect()
+    }
+
     #[test]
     fn call_ids_are_32_lowercase_hex() {
         assert!(CallId::parse(&"a".repeat(32)).is_ok());
@@ -568,7 +579,14 @@ mod tests {
         let mut calls = Calls::new("mattbox.home.arpa");
         let now = Instant::now();
         assert_eq!(
-            calls.create(cid(1), uid("@eve:elsewhere.example"), ROOM, &[], true, now),
+            calls.create(
+                cid(1),
+                uid("@eve:elsewhere.example"),
+                ROOM,
+                BTreeSet::new(),
+                true,
+                now
+            ),
             Err(Refusal::NotLocal)
         );
         assert!(calls.is_empty());
@@ -577,7 +595,7 @@ mod tests {
                 cid(1),
                 uid("@matus:mattbox.home.arpa"),
                 ROOM,
-                &[],
+                BTreeSet::new(),
                 true,
                 now,
             )
@@ -591,17 +609,47 @@ mod tests {
         let now = Instant::now();
         let me = uid("@m:b");
         assert_eq!(
-            calls.create(cid(1), me.clone(), "#alias:b", &[], true, now),
+            calls.create(cid(1), me.clone(), "#alias:b", BTreeSet::new(), true, now),
             Err(Refusal::BadRoom)
         );
+        let many = (0..=MAX_INVITED)
+            .map(|i| uid(&format!("@u{i}:b")))
+            .collect();
         assert_eq!(
-            calls.create(cid(1), me.clone(), ROOM, &["not a user".into()], true, now),
-            Err(Refusal::BadUser)
-        );
-        let many: Vec<String> = (0..=MAX_INVITED).map(|i| format!("@u{i}:b")).collect();
-        assert_eq!(
-            calls.create(cid(1), me, ROOM, &many, true, now),
+            calls.create(cid(1), me, ROOM, many, true, now),
             Err(Refusal::TooManyInvited)
+        );
+    }
+
+    #[test]
+    fn someone_who_left_the_room_is_not_let_in_again() {
+        let mut calls = Calls::new("b");
+        let now = Instant::now();
+        calls
+            .create(
+                cid(1),
+                uid("@m:b"),
+                ROOM,
+                invite(&["@eva:b", "@jan:b"]),
+                true,
+                now,
+            )
+            .unwrap();
+        // Jan leaves the room; Eva asks for the call, with the room's
+        // members as the homeserver names them now.
+        let again = calls.create(
+            cid(2),
+            uid("@eva:b"),
+            ROOM,
+            invite(&["@m:b", "@eva:b"]),
+            true,
+            now,
+        );
+        assert_eq!(again, Ok((cid(1), false)));
+        assert!(calls.admit(&cid(1), 1, uid("@m:b"), "D", now).is_ok());
+        assert_eq!(
+            calls.admit(&cid(1), 2, uid("@jan:b"), "D", now).err(),
+            Some(Refusal::NotInvited)
         );
     }
 
@@ -610,25 +658,25 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         assert_eq!(
-            calls.create(cid(1), uid("@m:b"), ROOM, &[], true, now),
+            calls.create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), true, now),
             Ok((cid(1), true))
         );
         // Eva starts one too, before anyone is in: she gets Matus's call,
         // and is let into it.
         assert_eq!(
-            calls.create(cid(2), uid("@eva:b"), ROOM, &[], true, now),
+            calls.create(cid(2), uid("@eva:b"), ROOM, BTreeSet::new(), true, now),
             Ok((cid(1), false))
         );
         assert!(calls.get(&cid(2)).is_none());
         assert!(calls.admit(&cid(1), 1, uid("@eva:b"), "D", now).is_ok());
         assert_eq!(
-            calls.create(cid(3), uid("@m:b"), &room(3), &[], true, now),
+            calls.create(cid(3), uid("@m:b"), &room(3), BTreeSet::new(), true, now),
             Ok((cid(3), true))
         );
         // Once it has emptied the call is over, and the room gets a new one.
         calls.leave(1, now);
         assert_eq!(
-            calls.create(cid(4), uid("@m:b"), ROOM, &[], true, now),
+            calls.create(cid(4), uid("@m:b"), ROOM, BTreeSet::new(), true, now),
             Ok((cid(4), true))
         );
     }
@@ -638,7 +686,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &["@eva:b".into()], true, now)
+            .create(cid(1), uid("@m:b"), ROOM, invite(&["@eva:b"]), true, now)
             .unwrap();
         // The creator is invited without listing themself.
         assert!(calls.admit(&cid(1), 1, uid("@m:b"), "DEV1", now).is_ok());
@@ -667,7 +715,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], true, now)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), true, now)
             .unwrap();
         for pid in 0..MAX_MEMBERS as u64 {
             calls.admit(&cid(1), pid, uid("@m:b"), "D", now).unwrap();
@@ -684,11 +732,18 @@ mod tests {
         let now = Instant::now();
         for n in 0..MAX_CALLS as u8 {
             calls
-                .create(cid(n), uid("@m:b"), &room(n), &[], true, now)
+                .create(cid(n), uid("@m:b"), &room(n), BTreeSet::new(), true, now)
                 .unwrap();
         }
         assert_eq!(
-            calls.create(cid(200), uid("@m:b"), &room(200), &[], true, now),
+            calls.create(
+                cid(200),
+                uid("@m:b"),
+                &room(200),
+                BTreeSet::new(),
+                true,
+                now
+            ),
             Err(Refusal::TooManyCalls)
         );
     }
@@ -698,10 +753,10 @@ mod tests {
         let mut calls = Calls::new("b");
         let t0 = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], true, t0)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), true, t0)
             .unwrap();
         calls
-            .create(cid(2), uid("@m:b"), &room(2), &[], true, t0)
+            .create(cid(2), uid("@m:b"), &room(2), BTreeSet::new(), true, t0)
             .unwrap();
         calls.admit(&cid(2), 7, uid("@m:b"), "D", t0).unwrap();
 
@@ -731,7 +786,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], false, now)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), false, now)
             .unwrap();
         calls.admit(&cid(1), 1, uid("@m:b"), "D", now).unwrap();
         // The agent a person added speaks as that person, on the same device.
@@ -761,7 +816,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], false, now)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), false, now)
             .unwrap();
         calls.admit(&cid(1), 4, uid("@m:b"), "D", now).unwrap();
         assert_eq!(calls.call_of(4).map(|(id, _)| id.clone()), Some(cid(1)));
@@ -773,7 +828,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let now = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &["@eva:b".into()], true, now)
+            .create(cid(1), uid("@m:b"), ROOM, invite(&["@eva:b"]), true, now)
             .unwrap();
         calls.admit(&cid(1), 1, uid("@m:b"), "D", now).unwrap();
         calls.admit(&cid(1), 2, uid("@eva:b"), "D", now).unwrap();
@@ -812,7 +867,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let t0 = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], true, t0)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), true, t0)
             .unwrap();
         calls.admit(&cid(1), 1, uid("@m:b"), "D", t0).unwrap();
         // Only a member of the call makes a link, as who they are.
@@ -876,7 +931,7 @@ mod tests {
         let mut calls = Calls::new("b");
         let t0 = Instant::now();
         calls
-            .create(cid(1), uid("@m:b"), ROOM, &[], true, t0)
+            .create(cid(1), uid("@m:b"), ROOM, BTreeSet::new(), true, t0)
             .unwrap();
         calls.admit(&cid(1), 1, uid("@m:b"), "D", t0).unwrap();
         for n in 0..MAX_INVITES {
