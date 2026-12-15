@@ -2983,10 +2983,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Mesh CI: the GitHub Actions workflows in LosOS Repos's repositories
-        (.github/workflows/*.yml) run on pushes and pull requests, their
-        jobs spread over the boxes of the mesh, and each job's result is a
-        check on the commit. Like mail, it exists only while the box's
+        Mesh CI, the mesh's build service: the GitHub Actions workflows in
+        LosOS Repos's repositories (.github/workflows/*.yml) build what is
+        pushed, their jobs spread over the boxes of the mesh. Checks are
+        LosOS Repos' own, not Mesh CI's. Like mail, it exists only while the box's
         storage counts as shared: losos.sharingMyStorage on and the box in a
         mesh (losos.cluster.enable). Other boxes' jobs run here as the shared
         user, in rootless Podman, with no way into this box's network.
