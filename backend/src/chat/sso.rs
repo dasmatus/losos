@@ -61,9 +61,11 @@ impl Chat {
             tracing::info!(%url, "chat: no LosOS Login cookie and no token");
             return Ok(Verdict::SignIn);
         };
-        // A token the homeserver does not know: it says so in its own words.
+        // A token the homeserver does not know: sign in again (nginx answers
+        // M_UNKNOWN_TOKEN), never on to Synapse unchecked.
         let Some(owner) = inner.owner_of(token)? else {
-            return Ok(Verdict::Allow);
+            tracing::info!(%url, "chat: a token the homeserver does not know");
+            return Ok(Verdict::SignIn);
         };
         if inner.is_page_device(&owner) {
             tracing::info!(%url, "chat: a LosOS Chat device without its LosOS Login session");

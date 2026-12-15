@@ -38,8 +38,8 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         ask(&none, Some(&page.access_token), &|_| false),
         Verdict::SignIn
     );
-    // Unknown tokens reach the homeserver, which says so itself.
-    assert_eq!(ask(&none, Some("stale"), &|_| false), Verdict::Allow);
+    // Unknown tokens never reach the homeserver unchecked.
+    assert_eq!(ask(&none, Some("stale"), &|_| false), Verdict::SignIn);
     // No token: the steps of signing in, nothing else.
     assert_eq!(ask(&none, None, &|_| false), Verdict::SignIn);
     for (method, url) in [

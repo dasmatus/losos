@@ -49,6 +49,9 @@ use serde_json::{json, Value};
 mod cas;
 mod page_devices;
 mod sso;
+mod token;
+
+pub use token::Presented;
 
 use sso::Ticket;
 
@@ -1518,24 +1521,6 @@ pub fn encode(s: &str) -> String {
     out
 }
 
-/// The Matrix token of a request: the `Authorization: Bearer` header, or
-/// the deprecated `access_token` query parameter of its original URL.
-#[must_use]
-pub fn token_of(authorization: Option<&str>, original_url: &str) -> Option<String> {
-    if let Some(t) = authorization.and_then(|h| {
-        h.strip_prefix("Bearer ")
-            .or_else(|| h.strip_prefix("bearer "))
-    }) {
-        return Some(t.trim().to_string());
-    }
-    let query = original_url.split_once('?')?.1;
-    query
-        .split('&')
-        .filter_map(|kv| kv.split_once('='))
-        .find(|(k, _)| *k == "access_token")
-        .map(|(_, v)| v.to_string())
-}
-
 // ── The two servers on loopback ───────────────────────────────────────────
 
 /// A status, its headers and the body, as one exchange returned them.
@@ -1677,6 +1662,7 @@ impl LoginGate for Authelia {
 #[cfg(test)]
 mod tests {
     mod sso;
+    mod token;
 
     use super::*;
     use std::sync::Arc;
@@ -2418,21 +2404,6 @@ mod tests {
         assert_eq!(event_ref("!abc:mattbox/ev"), None);
         assert_eq!(event_ref("abc/$ev"), None);
         assert_eq!(event_ref("!abc:mattbox/$a/b"), None);
-    }
-
-    #[test]
-    fn tokens_are_read_from_the_header_or_the_old_query_parameter() {
-        assert_eq!(token_of(Some("Bearer abc"), "/x").as_deref(), Some("abc"));
-        assert_eq!(
-            token_of(
-                None,
-                "https://h/_matrix/media/v3/download/a/b?access_token=xyz&x=1"
-            )
-            .as_deref(),
-            Some("xyz")
-        );
-        assert_eq!(token_of(Some("Basic Zm9v"), "/x"), None);
-        assert_eq!(token_of(None, "/x"), None);
     }
 
     #[test]
