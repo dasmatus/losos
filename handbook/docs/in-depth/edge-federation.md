@@ -210,6 +210,11 @@ enrol list|forget --dir /var/lib/losos-registrar/enrolled` (on a gateway,
 boxes; a box that is still heartbeating re-enrols with the token it holds,
 so forgetting is for a box that left. The hub keeps closed enrolment.
 
+A hostname belongs to one box. A box cannot enrol under, or rename itself
+to, a name the whitelist lists or another box holds (409), and a name two
+boxes still claim is routed to neither, so no box on the LAN can take
+another's traffic.
+
 ## The box: which edge, and when none
 
 `lososd` already finds every edge in reach (LAN by DNS-SD, the configured

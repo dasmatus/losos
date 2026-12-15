@@ -480,12 +480,27 @@ pub fn funds(state: &Taps, wallet: &str, network: &str, view: &WalletView) -> u6
 /// # Errors
 /// Why nothing may be served.
 pub fn headroom(state: &Taps, meter_id: &str, view: &WalletView, now: u64) -> Result<u64, Refusal> {
+    headroom_beside(state, meter_id, view, 0, now)
+}
+
+/// [`headroom`] with `held` millionths of the same wallet already promised
+/// to requests still running on its other meters.
+///
+/// # Errors
+/// Why nothing may be served.
+pub fn headroom_beside(
+    state: &Taps,
+    meter_id: &str,
+    view: &WalletView,
+    held: u64,
+    now: u64,
+) -> Result<u64, Refusal> {
     let meter = state.meters.get(meter_id).ok_or(Refusal::Closed)?;
     if meter.state != MeterState::Open {
         return Err(Refusal::Closed);
     }
     let wallet = meter.wallet.as_deref().ok_or(Refusal::Closed)?;
-    let money = funds(state, wallet, &meter.network, view);
+    let money = funds(state, wallet, &meter.network, view).saturating_sub(held);
     let mut room = money;
     for id in &meter.taps {
         let tap = state.taps.get(id).ok_or(Refusal::Closed)?;

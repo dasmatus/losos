@@ -20,11 +20,12 @@
 //! routes it had, so every map is skipped when empty and no routes at all is
 //! the document `{}`, which Traefik takes as "drop every box".
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::{Ipv4Addr, SocketAddr};
 
 use serde::{Deserialize, Serialize};
 
+use crate::action::Action;
 use crate::tunnel::{ClientFile, ClientService, ServerFile, ServerService};
 
 /// A live tenant, from the registry's point of view, reduced to what the
@@ -456,6 +457,7 @@ pub fn desired_config_with_hosts(
     let mut services: BTreeMap<String, TraefikService> = BTreeMap::new();
 
     let mut tcp = TcpRoutes::default();
+    let contested = contested_names(&sorted, extra_hosts);
 
     for t in sorted {
         let id = t.id.clone();
@@ -471,6 +473,7 @@ pub fn desired_config_with_hosts(
                 names.push((format!("{id}-host-{n}"), extra.clone()));
             }
         }
+        names.retain(|(_, host)| !contested.contains(&host.to_ascii_lowercase()));
         let upstream = format!("http://127.0.0.1:{port}", port = t.tunnel_port);
         match &t.tls {
             // The edge ends TLS for the box, with a certificate of its own.
@@ -548,6 +551,40 @@ pub fn desired_config_with_hosts(
         },
         tunnel_json,
     }
+}
+
+/// The names more than one live tenant asks for, lower-cased. The registry
+/// refuses a name another tenant holds, so this is the second line: a name
+/// two boxes claim is routed to neither rather than to whichever sorts
+/// first, which a box could otherwise pick by its id.
+fn contested_names(
+    tenants: &[&TenantView],
+    extra_hosts: &BTreeMap<String, Vec<String>>,
+) -> BTreeSet<String> {
+    let mut claims: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for t in tenants {
+        let extra = extra_hosts.get(&t.id).into_iter().flatten();
+        for host in std::iter::once(&t.hostname).chain(extra) {
+            claims
+                .entry(host.to_ascii_lowercase())
+                .or_default()
+                .insert(&t.id);
+        }
+    }
+    claims
+        .into_iter()
+        .filter(|(host, ids)| {
+            let contested = ids.len() > 1;
+            if contested {
+                tracing::warn!(
+                    target: Action::Reconcile.target(),
+                    "routing {host} to nobody: {ids:?} all claim it",
+                );
+            }
+            contested
+        })
+        .map(|(host, _)| host)
+        .collect()
 }
 
 /// The router on plain `web` for Let's Encrypt's HTTP-01 requests for

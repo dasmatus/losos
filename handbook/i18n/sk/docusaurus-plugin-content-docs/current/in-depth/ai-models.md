@@ -98,7 +98,9 @@ neúčtuje. Jeden merač odpovedá naraz len na jednu požiadavku.
 Pred každou odpoveďou edge overí, že zostatok pokryje najvyššiu sumu, ktorú
 tá odpoveď môže stáť, a že každý tap má pod svojou hodinovou sadzbou ešte
 rezervu. Nový tap začína s rezervou na hodinu, takže kupujúci dostane
-odpoveď hneď.
+odpoveď hneď. Kým odpoveď beží, najvyššia suma, ktorú môže stáť, zostáva
+zo zostatku odložená, takže dva merače platené z jednej peňaženky nemôžu
+minúť tie isté peniaze dvakrát.
 
 ### Vyrovnanie {#settling}
 

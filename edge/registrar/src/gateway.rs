@@ -25,6 +25,8 @@
 //! time: a policy session has to outlive the command that started it, which
 //! the kernel's resource manager does not allow across processes.
 
+mod front;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -66,6 +68,9 @@ pub struct GatewayOpts {
     pub tpm_dir: String,
     /// The `TPM2TOOLS_TCTI` for the per-request commands.
     pub tcti: String,
+    /// Where this machine's front door answers for the passport's name;
+    /// `None` is this machine at the passport URL's port.
+    pub front_addr: Option<String>,
 }
 
 /// The body of `POST /passport/settings`.
@@ -198,10 +203,18 @@ impl Gateway {
     }
 
     /// `GET /passport?nonce=`: `Ok(None)` before the gateway was claimed.
-    pub fn hello(&self, nonce: &str) -> std::result::Result<Option<Hello>, String> {
+    /// The nonce is signed together with the TLS key the front door serves
+    /// for the passport's URL ([`front::tls_key`]).
+    pub async fn hello(&self, nonce: &str) -> std::result::Result<Option<Hello>, String> {
         let Some(settings) = self.measured() else {
             return Ok(None);
         };
+        let parsed: Settings =
+            serde_json::from_str(&settings).map_err(|e| format!("the measured settings: {e}"))?;
+        let url = passport::Statement::parse(&parsed.passport.statement)
+            .map_err(|e| format!("the measured passport: {e}"))?
+            .url;
+        let tls_key = front::tls_key(&url, self.opts.front_addr.as_deref()).await?;
         let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
         let mut chain = Vec::new();
         if let Ok(dir) = std::fs::read_dir(self.tpm_file("chain")) {
@@ -217,9 +230,10 @@ impl Gateway {
             settings,
             nonce_signature: to_hex(
                 self.key
-                    .sign(check::nonce_message(nonce).as_bytes())
+                    .sign(check::nonce_message(nonce, &tls_key).as_bytes())
                     .as_ref(),
             ),
+            tls_key,
             tpm: TpmIdentity {
                 ek_public: to_hex(&self.read_tpm("ek.pub")?),
                 ek_cert: b64(&self.read_tpm("ek.der")?),
@@ -732,6 +746,7 @@ mod tests {
             measured_file: dir.join("measured.json").to_string_lossy().into(),
             tpm_dir: dir.join("tpm").to_string_lossy().into(),
             tcti: "device:/dev/null".into(),
+            front_addr: None,
         }
     }
 
@@ -741,14 +756,14 @@ mod tests {
         d
     }
 
-    #[test]
-    fn the_key_is_made_once_and_an_unclaimed_gateway_says_nothing() {
+    #[tokio::test]
+    async fn the_key_is_made_once_and_an_unclaimed_gateway_says_nothing() {
         let dir = scratch();
         let a = Gateway::open(opts(&dir)).unwrap();
         let b = Gateway::open(opts(&dir)).unwrap();
         assert_eq!(a.public_key(), b.public_key());
         assert_eq!(a.public_key().len(), 64);
-        assert_eq!(a.hello(&"00".repeat(16)), Ok(None));
+        assert_eq!(a.hello(&"00".repeat(16)).await, Ok(None));
         assert!(a.owner().is_none());
         std::fs::remove_dir_all(dir).unwrap();
     }

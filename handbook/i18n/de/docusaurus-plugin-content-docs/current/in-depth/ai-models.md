@@ -106,7 +106,9 @@ berechnet. Ein Zähler beantwortet immer nur eine Anfrage auf einmal.
 Vor jeder Antwort prüft der Edge, dass das Guthaben das Höchste deckt, was
 diese Antwort kosten kann, und dass jeder Tap unter seinem Stundensatz noch
 Spielraum hat. Ein neuer Tap beginnt mit einer Stunde Spielraum, sodass der
-Käufer sofort bedient wird.
+Käufer sofort bedient wird. Solange eine Antwort läuft, bleibt das Höchste,
+was sie kosten kann, vom Guthaben zurückgelegt, sodass zwei Zähler, die aus
+einer Wallet bezahlt werden, nicht dasselbe Geld ausgeben können.
 
 ### Abrechnen {#settling}
 

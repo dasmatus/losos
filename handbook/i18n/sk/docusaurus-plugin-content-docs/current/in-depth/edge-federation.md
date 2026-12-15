@@ -213,6 +213,12 @@ prvom kontakte** na jej stránke na správu) zobrazí a odstráni zapísané zar
 posiela heartbeat, sa znova zapíše s tokenom, ktorý drží, takže zabudnutie je
 pre zariadenie, ktoré odišlo. Hub ponecháva zatvorený zápis.
 
+Hostname patrí jednému zariadeniu. Zariadenie sa nemôže zapísať pod meno,
+ktoré uvádza whitelist alebo ktoré drží iné zariadenie, ani sa naň
+premenovať (409), a meno, ktoré si stále nárokujú dve zariadenia, sa
+nesmeruje k žiadnemu, takže žiadne zariadenie v LAN nemôže prevziať
+prevádzku iného.
+
 ## Zariadenie: ktorý edge a keď žiadny {#the-box-which-edge-and-when-none}
 
 `lososd` už nájde každý edge v dosahu (v LAN cez DNS-SD, nakonfigurovaný

@@ -287,6 +287,15 @@ Was eine Box von einer Edge verlangt:
   Registrar läuft, und PCR 15 lässt sich nicht zurücksetzen, also zeigt das
   Quote die Einstellungen, mit denen dieser Start begann.
 
+Dazu signiert die Edge mit dem Schlüssel, an den das Quote gebunden ist,
+den TLS-Schlüssel, den ihr Eingang für ihre URL ausliefert. Die Box sendet
+die Attestierung und jede Marktanfrage mit diesem Schlüssel gepinnt. Eine
+Maschine dazwischen, die TLS mit einem anderen Schlüssel beendet und die
+Prüfungen an ein echtes Gateway weiterreicht, bekommt keine Antwort, und
+der Markt geht nur an die Edge unter der eingestellten URL der Box. Ein
+erneuertes Zertifikat mit neuem Schlüssel hält den Markt bis zum nächsten
+Scan an, der die Edge erneut prüft.
+
 Zwei Runden tragen das: `GET /passport?nonce=<hex>` und
 `POST /passport/attest`. Die Hälfte der Box ist
 `backend/access/src/gateway/check.rs`, die der Edge

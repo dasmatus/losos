@@ -996,11 +996,13 @@ pub trait Wire {
     /// The request failed: the edge is not judged this time.
     fn hello(&self, url: &str, nonce: &str) -> Result<Option<String>, String>;
 
-    /// `POST {url}/passport/attest` with `body`.
+    /// `POST {url}/passport/attest` with `body`, over a connection whose
+    /// TLS key is `tls_key` ([`losos_access::gateway::pin`]) and no other.
     ///
     /// # Errors
-    /// The request failed or the edge answered an error.
-    fn attest(&self, url: &str, body: &str) -> Result<String, String>;
+    /// The request failed, the key was another, or the edge answered an
+    /// error.
+    fn attest(&self, url: &str, body: &str, tls_key: &str) -> Result<String, String>;
 }
 
 /// The box's edge gateway checks across scans: what it trusts (`anchors`, `None`
@@ -1083,7 +1085,7 @@ impl Vetter {
         };
         let req = serde_json::to_string(&req).unwrap_or_default();
         let answer: AttestAnswer = match wire
-            .attest(url, &req)
+            .attest(url, &req, &intro.tls_key)
             .and_then(|b| serde_json::from_str(&b).map_err(|e| e.to_string()))
         {
             Ok(a) => a,
@@ -1105,6 +1107,7 @@ impl Vetter {
                     owner: intro.owner.user_id.clone(),
                     fingerprint: intro.owner.fingerprint.clone(),
                     image: verdict.image,
+                    tls_key: intro.tls_key.clone(),
                 };
                 self.trusted.insert(url.to_string(), (g.clone(), now));
                 (Some(g), false)
@@ -1267,6 +1270,23 @@ pub fn check_market_gate(edge: &EdgeStatus) -> Result<(), OfficialEdgeRequired> 
     } else {
         Err(OfficialEdgeRequired)
     }
+}
+
+/// The TLS key to pin for market requests to `url`: the one the gateway at
+/// that URL signed when it passed its checks. `None` when the edge the
+/// market talks to is not a trusted gateway, even if another edge in reach
+/// is: trading goes only to the edge that proved itself.
+#[must_use]
+pub fn market_pin(edge: &EdgeStatus, url: &str) -> Option<String> {
+    let url = url.trim_end_matches('/');
+    edge.edges.iter().find_map(|e| match &e.gateway {
+        Some(Gateway::Trusted { tls_key, .. })
+            if e.url.trim_end_matches('/') == url && !tls_key.is_empty() =>
+        {
+            Some(tls_key.clone())
+        }
+        _ => None,
+    })
 }
 
 // ── the box's own TLS on its public names ──────────────────────────────
@@ -2436,12 +2456,13 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             self.asked.set(self.asked.get() + 1);
             self.hello.clone()
         }
-        fn attest(&self, _url: &str, _body: &str) -> Result<String, String> {
+        fn attest(&self, _url: &str, _body: &str, _tls_key: &str) -> Result<String, String> {
             Err("not asked in these tests".into())
         }
     }
 
     const GW: &str = "http://gw.local:8443";
+    const PIN: &str = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
 
     fn disabled_entry() -> DisabledGateway {
         DisabledGateway {
@@ -2565,6 +2586,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             owner: "Ada Gateway <ada@example.net>".into(),
             fingerprint: "ABCDEF".into(),
             image: "losos-edge-gateway 0.6.0".into(),
+            tls_key: PIN.into(),
         };
         let status = assemble(
             Some(&gateway("gw.local:2333")),
@@ -2576,6 +2598,9 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         assert!(status.official);
         assert!(status.edges[0].official && !status.edges[1].official);
         assert!(check_market_gate(&status).is_ok());
+        // The market goes only to the gateway that proved itself, pinned.
+        assert_eq!(market_pin(&status, &format!("{GW}/")).as_deref(), Some(PIN));
+        assert_eq!(market_pin(&status, "https://losos-edge.example"), None);
         let doc = status.to_json();
         assert_eq!(doc["official"], true);
         assert_eq!(doc["edges"][0]["gateway"]["state"], "trusted");
@@ -3251,6 +3276,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             owner: "Owner <o@example.test>".into(),
             fingerprint: "AB".into(),
             image: "gateway".into(),
+            tls_key: String::new(),
         })
     }
 

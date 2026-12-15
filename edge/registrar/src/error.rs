@@ -41,6 +41,9 @@ pub enum RegistryError {
     /// Every port in the configured range is already assigned.
     #[error("tunnel port range {lo}-{hi} exhausted")]
     PortRangeExhausted { lo: u16, hi: u16 },
+    /// Another tenant already holds the hostname a tenant asked for.
+    #[error("{hostname} is held by {holder}")]
+    HostnameTaken { hostname: String, holder: String },
 }
 
 /// The HTTP handler boundary error. Each variant maps to a status code; see
@@ -183,6 +186,7 @@ impl ApiError {
                 OnrampError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
             },
             ApiError::Io(_) | ApiError::Serde(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            ApiError::Registry(RegistryError::HostnameTaken { .. }) => StatusCode::CONFLICT,
             ApiError::Registry(_) | ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
                 StatusCode::SERVICE_UNAVAILABLE
             }
@@ -241,6 +245,10 @@ impl ApiError {
                 crate::exit::ExitError::Store(_) => Cow::Borrowed("internal error"),
                 _ => Cow::Owned(e.to_string()),
             },
+            // Which tenant holds the name stays in the log.
+            ApiError::Registry(RegistryError::HostnameTaken { .. }) => {
+                Cow::Borrowed("that hostname belongs to another box")
+            }
             ApiError::Registry(_) => Cow::Borrowed("registry unavailable; retry later"),
             // Deliberately *not* `self.to_string()`: the payload carries the
             // apiserver URL and the status it returned, which tells an
@@ -253,6 +261,9 @@ impl ApiError {
 impl axum::response::IntoResponse for ApiError {
     fn into_response(self) -> axum::response::Response {
         match &self {
+            ApiError::Registry(RegistryError::HostnameTaken { .. }) => {
+                tracing::warn!(target: Action::Register.target(), "registration refused: {self}");
+            }
             ApiError::Io(_) | ApiError::Serde(_) | ApiError::Registry(_) => {
                 tracing::error!(target: Action::Serve.target(), "request failed: {self}");
             }
