@@ -9,7 +9,9 @@
 # merge pattern the action's merge_body carries), then uploads.
 #
 # Usage: attach-release-asset.sh <section-id> <file> [<file> ...]
-#   RELEASE_BODY  the markdown notes section to fold in (required)
+#   RELEASE_BODY  the markdown notes section to fold in (required); each
+#                 ${NAME} in it is replaced by that environment variable,
+#                 since a workflow's env block cannot expand one itself
 #   TAG           the tag whose release to wait for (required)
 #   GH_TOKEN      a token with contents:write (required)
 #
@@ -23,6 +25,16 @@ SECTION_ID="$1"; shift
 test -n "${GH_TOKEN:-}" || { echo "::error::no GH_TOKEN — the attach would silently do nothing" >&2; exit 1; }
 test -n "${TAG:-}" || { echo "::error::no TAG — which release would this attach to?" >&2; }
 test -n "${RELEASE_BODY:-}" || { echo "::error::no RELEASE_BODY section" >&2; exit 1; }
+
+# ${NAME} placeholders, each name once, so a value holding a placeholder
+# cannot loop.
+seen=" "
+while [[ "$RELEASE_BODY" =~ \$\{([A-Z_][A-Z0-9_]*)\} ]]; do
+  var="${BASH_REMATCH[1]}"
+  case "$seen" in *" $var "*) break ;; esac
+  seen="$seen$var "
+  RELEASE_BODY="${RELEASE_BODY//"\${$var}"/"${!var-}"}"
+done
 
 API="${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}"
 # The token never reaches argv: `ps` would expose it for the whole upload.
@@ -42,11 +54,12 @@ api() {
 }
 
 # The release lane's ISO build takes hours; the phone jobs are usually
-# done first. Wait (4-hour budget: 240 × 60s) for the tag's release to
+# done first. Wait (4-hour budget: 720 × 20s) for the tag's release to
 # appear as a draft. A published immutable release is a hard error: its
-# assets are write-once and the APK cannot be attached afterwards.
+# assets are write-once and the APK cannot be attached afterwards. The
+# draft lives only while ci.yml uploads the ISO, so look every 20 s.
 found=""
-for attempt in $(seq 1 240); do
+for attempt in $(seq 1 720); do
   CODE=404
   api GET "$API/releases/tags/$TAG" >/tmp/rel.json || true
   if [ "$CODE" = "200" ]; then
@@ -64,8 +77,8 @@ for attempt in $(seq 1 240); do
     jq --arg t "$TAG" 'map(select(.draft and .tag_name == $t)) | .[0]' /tmp/all.json >/tmp/rel.json
     found=yes; break
   fi
-  echo "no release for $TAG yet (attempt ${attempt}/240); the release lane drafts it after its media builds"
-  sleep 60
+  echo "no release for $TAG yet (attempt ${attempt}/720); the release lane drafts it after its media builds"
+  sleep 20
 done
 [ -n "$found" ] || { echo "::error::no draft release for $TAG appeared within the wait budget" >&2; exit 1; }
 
@@ -109,7 +122,7 @@ drop_existing() {
 for f in "$@"; do
   test -f "$f" || { echo "::error::asset not found: $f" >&2; exit 1; }
   base="$(basename "$f")"
-  echo "attaching $base ($(stat -c%s "$f") bytes)"
+  echo "attaching $base ($(wc -c < "$f" | tr -d ' ') bytes)"
   ok=""
   for attempt in 1 2 3; do
     drop_existing "$base"
