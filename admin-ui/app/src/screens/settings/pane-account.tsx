@@ -775,13 +775,20 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
             {address}
           </RowValue>
         </Row>
-        <Row last={share.ready}>
-          <RowText title={t("account.windows.signIn")} />
+        <Row last={share.ready || share.held}>
+          <RowText
+            title={t("account.windows.signIn")}
+            detail={share.held ? t("account.windows.heldDetail") : undefined}
+          />
           <Badge variant={share.ready ? "ok" : "neutral"} data-testid="account-windows-ready">
-            {share.ready ? t("account.windows.ready") : t("account.windows.notReady")}
+            {share.ready
+              ? t("account.windows.ready")
+              : share.held
+                ? t("account.windows.held")
+                : t("account.windows.notReady")}
           </Badge>
         </Row>
-        {share.ready ? null : (
+        {share.ready || share.held ? null : (
           <StackRow last data-testid="account-windows-allow">
             <RowText title={t("account.windows.allow")} hint={t("account.windows.allowDetail")} />
             <form
