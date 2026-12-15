@@ -32,6 +32,7 @@ import { installStoreItem, listStoreInstalled, listStoreSkills, removeStoreInsta
 import { STORE_SKILLS_SECTION } from "./sections";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 import { Alert as AlertIcon } from "@keyline-icons/react";
+import { Hint, HintMark } from "@/components/hint";
 
 // ── Categories ─────────────────────────────────────────────────────────────
 
@@ -628,10 +629,11 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
   return (
     <PaneSection data-testid={STORE_SKILLS_SECTION.testId} data-scope={STORE_SKILLS_SECTION.scope}>
       <div className="flex flex-wrap items-center gap-2 pb-1.5">
-        <GroupTitle className="pb-0">{t("storeSkills.title")}</GroupTitle>
+        <GroupTitle className="pb-0" hint={t("storeSkills.intro")}>
+          {t("storeSkills.title")}
+        </GroupTitle>
         <Badge variant="neutral">{t("store.scope.user")}</Badge>
       </div>
-      <p className="mb-3 max-w-prose text-[12.5px] leading-snug text-muted">{t("storeSkills.intro")}</p>
 
       <Group>
         <StackRow>
@@ -684,8 +686,9 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
         <StackRow last>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium leading-snug text-ink">{t("storeSkills.install.title")}</p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{t("storeSkills.install.hint")}</p>
+              <Hint text={t("storeSkills.install.hint")}>
+                <p className="w-fit text-sm font-medium leading-snug text-ink">{t("storeSkills.install.title")}</p>
+              </Hint>
               <p className="mt-1 text-[12.5px] leading-snug text-muted" data-testid="skill-selected-count">
                 {selectedCount}
               </p>
@@ -844,9 +847,7 @@ export function StoreSkillsSection({ active, disabled }: StoreSectionProps) {
                   {t(customError)}
                 </p>
               )}
-              <p id={customHintId} className="text-[12.5px] leading-snug text-muted">
-                {t("storeSkills.custom.hint")}
-              </p>
+              <HintMark id={customHintId} text={t("storeSkills.custom.hint")} />
             </form>
           </StackRow>
         </Group>
@@ -1030,6 +1031,7 @@ function SkillRow({
           checked={selected}
           disabled={disabled}
           onChange={(event) => onToggle(item.id, event.target.checked)}
+          aria-describedby={`${id}-hint`}
           className="mt-0.5 size-4 shrink-0 accent-accent"
         />
         <div className="min-w-0 flex-1">
@@ -1037,10 +1039,14 @@ function SkillRow({
             htmlFor={id}
             className="flex flex-wrap items-center gap-2 text-sm font-medium leading-snug text-ink"
           >
-            {item.name}
+            <Hint text={item.summary} id={`${id}-hint`} silent focusable={false}>
+              <span>{item.name}</span>
+            </Hint>
             {category !== null && <Badge variant="neutral">{t(category)}</Badge>}
           </label>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{item.summary}</p>
+          <p id={`${id}-hint`} className="sr-only">
+            {item.summary}
+          </p>
         </div>
       </div>
     </StackRow>

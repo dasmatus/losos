@@ -179,7 +179,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
           <Row>
             <RowText
               title={t("panes.market.storageBought")}
-              detail={t("panes.market.storageBoughtDetail")}
+              hint={t("panes.market.storageBoughtDetail")}
             />
             <span className="text-sm text-ink">
               {t("panes.market.gib", { count: account.entitlements.storage_gib })}
@@ -188,7 +188,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
           <Row last>
             <RowText
               title={t("panes.market.computeBought")}
-              detail={t("panes.market.computeBoughtDetail")}
+              hint={t("panes.market.computeBoughtDetail")}
             />
             <span className="text-sm text-ink">
               {t("panes.market.hours", { count: account.entitlements.compute_vcpu_hours })}
