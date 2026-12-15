@@ -1,0 +1,42 @@
+# hivemind: the encrypted box-to-box sync that lets a standby box serve
+# the people of a busy home box. This crate is the pure core: objects,
+# keyed chunk ids, sealing, heads, the delta walk and the folder merge.
+# No I/O and no network; lososd and the registrar do that.
+[package]
+name = "losos-hivemind"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "hivemind's core: encrypted content-addressed objects, delta sync planning and conflict-free folder merge"
+license = "AGPL-3.0-or-later"
+
+# Its own workspace, like every crate here (crates.json).
+[workspace]
+
+[features]
+# Sealing with AES-256-GCM from aws-lc-rs, which lososd already links for
+# TLS. Off, the crate is no_std + alloc and takes any `Seal`.
+default = ["aws"]
+aws = ["dep:aws-lc-rs"]
+
+[dependencies]
+# The chunker: the same gear-hash cut points speedrun uses, so a small
+# edit moves one or two chunks.
+speedrun-core = { path = "../../tools/speedrun/speedrun-core" }
+blake3 = { version = "1", default-features = false }
+aws-lc-rs = { version = "1.19", optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
