@@ -159,6 +159,14 @@ jobs:
           || matrix.platform == 'ios'
         working-directory: admin-ui/app
         run: scripts/tauri-mobile.sh ${{ matrix.platform }}
+      # Gradle's own cache, set up once the generated project exists (the
+      # action keys it on the project's Gradle files): plugins and
+      # dependencies come from Maven Central once, not on every run, which
+      # kept failing the build with 429 Too Many Requests.
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
+        with:
+          cache-provider: basic
       - name: build the signed release APK
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true'
         working-directory: admin-ui/app
@@ -170,7 +178,16 @@ jobs:
           version_config=$(
             bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));'
           )
-          bunx @tauri-apps/cli@2.13.0 android build --apk -c "$version_config"
+          # Three tries: Maven Central and the plugin portal answer 429 or
+          # "not found" now and then. Gradle remembers a failed lookup, so
+          # a retry first asks again with --refresh-dependencies.
+          for attempt in 1 2 3; do
+            bunx @tauri-apps/cli@2.13.0 android build --apk -c "$version_config" && exit 0
+            echo "::warning::the APK build failed (attempt $attempt/3)"
+            sleep $((attempt * 30))
+            (cd src-tauri/gen/android && ./gradlew --refresh-dependencies --no-configuration-cache help) || true
+          done
+          exit 1
       - name: build the unsigned iOS release
         if: matrix.platform == 'ios'
         working-directory: admin-ui/app
@@ -219,9 +236,9 @@ jobs:
           RELEASE_BODY: |
             ### LosOS for Android
 
-            **[${APK}](../releases/download/${TAG}/${APK})** — `sha256 ${APK_SHA}`
+            **[${APK}](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK})**, `sha256 ${APK_SHA}`
 
-            Install it like any APK — it is not on a store yet.
+            Install it like any APK: it is not on a store yet.
         run: ./.github/scripts/attach-release-asset.sh android "$APK" "$APK.sha256"
       # AltStore and SideStore install an unsigned .ipa and sign it on the
       # phone with the owner's own Apple ID, so the device build is
@@ -270,7 +287,7 @@ jobs:
           RELEASE_BODY: |
             ### LosOS for iPhone and iPad
 
-            **[${IPA}](../releases/download/${TAG}/${IPA})** — `sha256 ${IPA_SHA}`
+            **[${IPA}](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${IPA})**, `sha256 ${IPA_SHA}`
 
             Install it with AltStore or SideStore: add the source
             `https://losos.dasmat.us/altstore.json`, or open the .ipa in
