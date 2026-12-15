@@ -24,8 +24,9 @@
 #      folders are empty; a marker string written into every kind of place
 #      a service keeps state (app data, NT hashes, onion keys, logs, caches,
 #      a directory no module names, the settings' git history) is found
-#      nowhere on /persist, while the kept paths (the uid map, the LUKS
-#      slot record, the model weights) are still there;
+#      nowhere on /persist, nor in the raw disk's free blocks, while the
+#      kept paths (the account ids, the LUKS slot record, the model
+#      weights) are still there;
 #   5. a restore with the wrong recovery code is refused in plain words, and
 #      with the right one the files, the database rows and both shared
 #      folders come back, and the box takes the old recovery code again.
@@ -348,6 +349,7 @@ pkgs.testers.nixosTest {
         found = machine.succeed(f"{{ grep -rlaF '{TRACE}' /persist 2>/dev/null || true; }} | sort").split()
         assert len(found) >= len(traces), found
         machine.succeed(f"{git} log -p | grep -F '{TRACE}' >/dev/null")
+        machine.succeed("sync", f"grep -qaF '{TRACE}' /dev/vda")
 
     old_token = token()
 
@@ -384,6 +386,9 @@ pkgs.testers.nixosTest {
             "git -C /etc/nixos diff --quiet HEAD",
         )
         machine.fail(f"git -C /etc/nixos log -p | grep -F '{TRACE}' >/dev/null")
+        # Nor in the disk's free blocks: rm alone leaves the bytes there.
+        machine.fail(f"grep -qaF '{TRACE}' /dev/vda")
+        machine.fail("test -e /persist/.losos-factory-wipe-fill")
         machine.succeed(
             "grep -qF 'published weights' /var/lib/private/ollama/models/blobs/sha256-weights",
             "test \"$(cat /var/lib/losos-unlock/slot)\" = 1",
