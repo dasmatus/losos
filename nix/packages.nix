@@ -599,7 +599,23 @@ images
   losos-handbook = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "losos-handbook";
     version = "0.1.0";
-    src = ./../handbook;
+    # The handbook draws its frame with the admin UI's own components and
+    # palette (handbook/src/plugins/web-ui.ts), so those files come along;
+    # nothing else of the SPA does, and an edit elsewhere never rebuilds it.
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        (lib.fileset.fromSource (lib.cleanSource ./../handbook))
+        ./../admin-ui/app/src/components/ui
+        ./../admin-ui/app/src/components/hint.tsx
+        ./../admin-ui/app/src/i18n
+        ./../admin-ui/app/src/lib/icon.tsx
+        ./../admin-ui/app/src/lib/utils.ts
+        ./../admin-ui/app/src/styles/tokens.css
+        ./../admin-ui/app/src/styles/theme.css
+      ];
+    };
+    sourceRoot = "source/handbook";
 
     nativeBuildInputs = [ pkgs.bun ];
     env.LOSOS_HANDBOOK_BASE = "/handbook/";
@@ -634,7 +650,7 @@ images
       pname = "losos-handbook";
       src = ./../handbook;
       local = [ "vendor/braces" ];
-      hash = "sha256-YRXOmYkE9v7PZH5yWnQ5Wrr/qeygE8uN60iqmvaofS8=";
+      hash = "sha256-x+WflARxWC2fNWbniTcKorn6vxfR8Ir1z0rz7/LWnC8=";
     };
   });
 

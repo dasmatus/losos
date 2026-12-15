@@ -105,7 +105,7 @@ const config: Config = {
   ],
 
   // Every page's title and address for the search page without JavaScript.
-  plugins: ['./src/plugins/page-list.ts'],
+  plugins: ['./src/plugins/page-list.ts', './src/plugins/web-ui.ts'],
 
   themes: [
     [

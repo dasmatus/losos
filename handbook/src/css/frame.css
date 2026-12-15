@@ -1,0 +1,108 @@
+/* The frame: the web UI's sidebar on the left (src/shell/sidebar.tsx) and
+ * the page in the rest of the window, padded as the box pads its `main`
+ * (app-shell.tsx: px-4 py-5, px-6 from sm up). A page of text keeps a
+ * reading width and the outline beside it on a wide window. */
+.hb-page {
+  padding: 1.25rem 1rem 3rem;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 40rem) {
+  .hb-page {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+.hb-no-navbar {
+  display: none !important;
+}
+[class*='docsWrapper'] {
+  max-width: 72rem;
+  width: 100%;
+  margin: 0 auto;
+}
+/* Docusaurus narrows the docs column by its own sidebar's width, which is
+ * not drawn (src/theme/DocRoot/Layout/Sidebar): the column is the page. */
+main[class*='docMainContainer'] {
+  max-width: 100% !important;
+  flex-grow: 1;
+}
+main[class*='docMainContainer'] > .container {
+  max-width: none;
+  margin: 0;
+}
+/* Infima's padding utilities are !important inside its cascade layer, where
+ * only a rule of the same layer can outweigh them. */
+@layer docusaurus.infima {
+  main[class*='docMainContainer'] > .container.padding-top--md,
+  main[class*='docMainContainer'] > .container.padding-bottom--lg {
+    padding: 0 !important;
+  }
+}
+[class*='docItemContainer'] {
+  padding: 0;
+}
+.row > .col.col--3 {
+  padding-left: 0.75rem;
+}
+
+/* Every wide thing in a page scrolls in its own box (content.css), so the
+ * window never scrolls sideways; these let the boxes shrink to the page. */
+.hb-page,
+.hb-page :where(article, .markdown) {
+  min-width: 0;
+}
+
+/* ── Before React runs, and without JavaScript ─────────────────────────
+ * The server's HTML draws the sidebar as on a desktop. On a phone that
+ * panel is hidden until the reader asks for it with the no-script bar's
+ * Menu (#hb-nav), and then rises as a sheet with a backdrop that closes
+ * it; once React runs, `data-hb-ready` hands the phone to the bottom bar
+ * and the sheet the components draw. */
+.hb-noscript-bar,
+.hb-noscript-backdrop {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  html:not([data-hb-ready]) [data-slot='sidebar'] {
+    display: none;
+  }
+  html:not([data-hb-ready]) .hb-noscript-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .hb-noscript-bar img {
+    width: 32px;
+    height: 32px;
+  }
+  .hb-noscript-bar a[href='#hb-nav'] {
+    border: 1px solid var(--line);
+    border-radius: var(--control-radius);
+    background: var(--sunk);
+    padding: 4px 12px;
+    color: var(--ink);
+    font-size: 13px;
+  }
+  html:not([data-hb-ready]) [data-slot='sidebar']:target {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    width: 100%;
+    height: auto;
+    max-height: 85dvh;
+    border-top: 1px solid var(--line);
+    border-right: 0;
+    border-radius: var(--card-radius) var(--card-radius) 0 0;
+    box-shadow: var(--elev-pop);
+  }
+  html:not([data-hb-ready]):has([data-slot='sidebar']:target) .hb-noscript-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    background: rgb(0 0 0 / 0.3);
+  }
+}
