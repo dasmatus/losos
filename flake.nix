@@ -778,6 +778,7 @@
         # (nix/tests/store-gate.nix).
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
+        losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
         # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
@@ -850,6 +851,9 @@
         # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        # The handbook at /handbook/ on the web UI's frame, desktop and phone,
+        # light, dark and without JavaScript (nix/tests/handbook.nix).
+        losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
         # The explanations that open at the cursor, before and after
         # (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
