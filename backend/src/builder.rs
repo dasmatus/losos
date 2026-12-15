@@ -666,6 +666,11 @@ pub fn chat_body(config: &Config, req: &Request, repair: Option<&Repair>) -> Val
         "model": config.model,
         "stream": true,
         "messages": messages,
+        // Qwen 3.5 thinks unless told not to: thousands of tokens before
+        // a widget, and those count against `num_predict`, so a long think
+        // left no room for the code. The box's own checks are the second
+        // look; the model writes straight away.
+        "think": false,
         "options": {
             "num_ctx": config.context,
             "num_predict": MAX_ANSWER_TOKENS,
@@ -1862,6 +1867,7 @@ mod tests {
         let body = chat_body(&config, &r, None);
         assert_eq!(body["model"], DEFAULT_MODEL);
         assert_eq!(body["stream"], true);
+        assert_eq!(body["think"], false);
         assert_eq!(body["options"]["num_ctx"], 8192);
         assert_eq!(body["options"]["num_predict"], MAX_ANSWER_TOKENS);
         let messages = body["messages"].as_array().unwrap();
