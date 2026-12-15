@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::Result;
+use crate::prelude::*;
 use crate::repo::{FsStore, Repo};
 
 use super::remote::Remote;
@@ -24,21 +25,21 @@ impl Target {
 
     pub fn push(&self, repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<()> {
         match self {
-            Target::Path(path) => crate::sync::push(repo, store, jobs, path),
+            Target::Path(path) => repo.push(store, jobs, path),
             Target::Url(url) => Remote::new(url).push(repo, store, jobs),
         }
     }
 
     pub fn pull(&self, repo: &Repo, store: &mut FsStore, jobs: usize) -> Result<()> {
         match self {
-            Target::Path(path) => crate::sync::pull(repo, store, jobs, path),
+            Target::Path(path) => repo.pull(store, jobs, path),
             Target::Url(url) => Remote::new(url).pull(repo, store, jobs),
         }
     }
 
     pub fn clone_into(&self, dst: &Path, jobs: usize) -> Result<()> {
         match self {
-            Target::Path(path) => crate::sync::clone(path, dst, jobs),
+            Target::Path(path) => path.clone_repo(dst, jobs),
             Target::Url(url) => Remote::new(url).clone_into(dst, jobs),
         }
     }

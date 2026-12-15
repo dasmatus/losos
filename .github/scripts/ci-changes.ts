@@ -71,6 +71,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/tear/*",
     "backend/edge-path/*",
     "backend/sheets-core/*",
+    "tools/speedrun/*",
   ],
   rust: [
     "backend/*",
@@ -79,6 +80,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
     "admin-ui/lab/*",
+    "tools/speedrun/*",
     "modules/overrides.nix",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from

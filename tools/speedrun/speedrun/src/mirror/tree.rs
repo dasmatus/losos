@@ -1,6 +1,6 @@
 //! Git trees, parsed and written in git's own byte form.
 
-use speedrun_core::object::MODE_DIR;
+use speedrun_core::object::Mode;
 
 use crate::error::{Area, Result};
 
@@ -19,7 +19,14 @@ pub(super) struct GitTree(pub(super) Vec<GitEntry>);
 impl GitEntry {
     /// Git's order: names as bytes, a directory as if it ended in '/'.
     fn sort_key(&self) -> (&[u8], u8) {
-        (&self.name, if self.mode == MODE_DIR { b'/' } else { 0 })
+        (
+            &self.name,
+            if self.mode == Mode::Dir.bits() {
+                b'/'
+            } else {
+                0
+            },
+        )
     }
 
     fn cmp_git(&self, other: &GitEntry) -> std::cmp::Ordering {

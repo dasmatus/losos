@@ -26,7 +26,7 @@ use std::path::Path;
 use speedrun_core::hash::ObjectId;
 
 use crate::error::Result;
-use crate::repo::init_common;
+use crate::prelude::*;
 
 use head::Head;
 use refs::StoreRefs;
@@ -78,7 +78,7 @@ impl<'a> Mirror<'a> {
 
     /// Create the bare store (idempotent).
     pub fn init(&self) -> Result<()> {
-        init_common(self.common)?;
+        self.common.init_common()?;
         fs::create_dir_all(self.common.join("refs/git"))?;
         fs::create_dir_all(self.common.join("git"))?;
         Ok(())

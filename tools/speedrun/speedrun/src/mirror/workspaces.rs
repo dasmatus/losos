@@ -11,7 +11,8 @@ use speedrun_core::object::Object;
 use speedrun_core::store::Store;
 
 use crate::error::Result;
-use crate::repo::{write_ref, FsStore};
+use crate::prelude::*;
+use crate::repo::FsStore;
 
 use super::atomic::WriteAtomically;
 use super::head::Head;
@@ -85,7 +86,7 @@ impl<'a> Workspaces<'a> {
         }
         for (b, _) in branches {
             if !map.contains_key(b) {
-                map.insert(b.clone(), crate::git::sanitize_workspace(b, &mut used));
+                map.insert(b.clone(), b.sanitize_workspace(&mut used));
             }
         }
         map
@@ -108,7 +109,7 @@ impl<'a> Workspaces<'a> {
         }
         for (b, id) in &branches {
             if current.get(&map[b]) != Some(id) {
-                write_ref(&dir.join(&map[b]), *id)?;
+                dir.join(&map[b]).write_ref(*id)?;
             }
         }
         self.save_branch_map(&map)

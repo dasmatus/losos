@@ -4,6 +4,7 @@
 use speedrun_core::object::Commit;
 
 use crate::error::{Area, Result};
+use crate::prelude::*;
 
 use super::sha::GitSha;
 
@@ -84,7 +85,7 @@ impl RawCommit {
     /// committer from its author line, UTC, so the same snapshot
     /// always exports to the same SHA-1.
     pub(super) fn synthesize(c: &Commit) -> Vec<u8> {
-        let ident = crate::git::format_ident(&c.author, c.time);
+        let ident = c.author.git_ident(c.time);
         let mut out = format!("author {ident}\ncommitter {ident}\n\n{}", c.message);
         if !c.message.ends_with('\n') {
             out.push('\n');

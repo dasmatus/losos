@@ -760,7 +760,7 @@ images
     inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#speedrun` will print the new hash to paste here.
-    cargoHash = "sha256-BSVJeG18ZGtFd6ySvSj3QjyqGx64GRpMK2IIuQRLQgU=";
+    cargoHash = "sha256-9W5JkFQgjzTS5thpPhzkZ3hNB0L5WGMrl4o7GoRb2WI=";
     doCheck = false;
     meta.mainProgram = "speedrun";
   };

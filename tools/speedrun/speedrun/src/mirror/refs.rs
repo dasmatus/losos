@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use speedrun_core::hash::ObjectId;
 
 use crate::error::{Area, Result};
-use crate::repo::write_ref;
+use crate::prelude::*;
 
 pub(super) struct StoreRefs {
     base: PathBuf,
@@ -63,7 +63,7 @@ impl StoreRefs {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        write_ref(&path, id)
+        path.write_ref(id)
     }
 
     /// Remove a ref and the directories it leaves empty.

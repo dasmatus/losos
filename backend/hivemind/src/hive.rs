@@ -4,7 +4,7 @@
 
 use alloc::vec::Vec;
 
-use speedrun_core::chunk::chunk_bounds;
+use speedrun_core::chunk::Chunking;
 
 use crate::error::Error;
 use crate::id::{ObjectId, PersonKey};
@@ -65,7 +65,7 @@ impl<S: Store, C: Seal> Hive<S, C> {
     /// [`Error::Unsealed`] when the cipher refuses.
     pub fn write_file(&mut self, bytes: &[u8]) -> Result<ObjectId, Error> {
         let mut chunks = Vec::new();
-        for (start, end) in chunk_bounds(bytes) {
+        for (start, end) in bytes.chunk_bounds() {
             chunks.push(self.put(&Object::Chunk(bytes[start..end].to_vec()))?);
         }
         self.put(&Object::File {
