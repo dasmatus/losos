@@ -114,10 +114,10 @@ pkgs.writeShellApplication {
       mv "$route_file.tmp" "$route_file"
     }
     wait_route() {
-      local provider=docker port=$1
+      local provider="docker" port=$1
       [[ "$port" =~ ^[0-9]+$ ]] || return 0
       if [[ "$run_as" != notshared ]]; then
-        provider=file
+        provider="file"
         write_route "$port"
       fi
       for _ in $(seq 1 60); do

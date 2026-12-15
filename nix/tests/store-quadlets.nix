@@ -123,7 +123,7 @@ pkgs.runCommand "losos-store-quadlets-test"
     svc="$qdir/losos-store-service-svc-notes.container"
     for f in "$mcp" "$svc"; do
       for line in 'Network=host' 'UserNS=keep-id' 'User=1000:1000' \
-                   'NoNewPrivileges=true' 'CapabilityBoundingSet=' \
+                   'NoNewPrivileges=true' 'DropCapability=all' \
                    'LoadCredential=store-values.env:' 'EnvironmentFile=%d/store-values.env'; do
         grep -Fq "$line" "$f" || { echo "FAIL: $f lacks $line"; exit 1; }
       done
