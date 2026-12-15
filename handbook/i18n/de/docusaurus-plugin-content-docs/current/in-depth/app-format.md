@@ -99,6 +99,14 @@ außer `host`, `build` (Apps werden nicht auf der Box gebaut), `extends`,
 ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
 oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
 
+Sie lehnt auch Text ab, der über seinen eigenen Wert in der Unit hinausreichen
+könnte, die die Box für jeden Dienst schreibt: einen Zeilenumbruch oder ein
+anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
+`entrypoint` nach dem ersten und einem Wert von `environment`, ein `image`,
+das kein Image-Verweis ist, eine `platform`, die nicht `os/arch` ist, und ein
+`depends_on`, das keinen Dienst der App nennt. Ein Skript über mehrere Zeilen
+in `command` ist in Ordnung.
+
 ## Eine installieren
 
 `POST /api/apps/compose` nimmt die Datei und die Dateien daneben:

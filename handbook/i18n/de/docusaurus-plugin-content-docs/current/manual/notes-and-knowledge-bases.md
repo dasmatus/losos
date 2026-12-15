@@ -37,7 +37,8 @@ Notiz verwenden, dieselben wie die Dokumente in LosOS Office:
 | `<Details summary="…">` | Einen Teil, der sich per Klick öffnet |
 | `<Tabs>` mit `<Tab label="…">` | Teile, die nacheinander gelesen werden, jeder unter seinem Namen |
 | `<Columns>` mit `<Column>` | Teile nebeneinander, auf dem Handy untereinander |
-| `<Figure src="…" caption="…">` | Ein Bild mit Bildunterschrift |
+| `<Figure src="…" caption="…">` | Ein Bild mit nummerierter Beschriftung; ohne `src` eine Beschriftung um eine Tabelle oder Code |
+| `<Ref to="…" />`, `<ListOfFigures />` | Die Nummer einer Abbildung als Link und eine Liste davon |
 | `<TableOfContents />` | Die Überschriften der Notiz als Links |
 | `<Table>`, `<Row>`, `<Cell>` | Eine Tabelle mit verbundenen Zellen und Beschriftung |
 | `<Mention login="…" />`, `<Date value="2026-08-14" />` | Eine Person und ein Datum |

@@ -280,6 +280,11 @@ impl Registry {
         Ok(())
     }
 
+    /// The tenant other than `key` that holds `hostname` now, if any.
+    pub async fn holder(&self, hostname: &str, key: &str) -> Option<String> {
+        holder_of(&self.inner.lock().await.tenants, hostname, key)
+    }
+
     /// Register (or re-register) a tenant. Allocates a port if new; preserves
     /// the existing port on re-register so Traefik and the tunnel don't churn.
     /// Returns the assigned port, or [`RegistryError::PortRangeExhausted`]
@@ -289,6 +294,12 @@ impl Registry {
     /// instead of racing two writes at `registry.json`.
     pub async fn register(&self, id: &str, hostname: &str) -> Result<u16, RegistryError> {
         let mut st = self.inner.lock().await;
+        if let Some(holder) = holder_of(&st.tenants, hostname, id) {
+            return Err(RegistryError::HostnameTaken {
+                hostname: hostname.to_string(),
+                holder,
+            });
+        }
         let port = match st.tenants.get_mut(id) {
             Some(t) => {
                 t.hostname = hostname.to_string();
@@ -355,6 +366,13 @@ impl Registry {
         let mut out = Vec::with_capacity(tenants.len());
         for (id, hostname) in tenants {
             let key = format!("{spoke}.{id}");
+            if let Some(holder) = holder_of(&st.tenants, hostname, &key) {
+                tracing::warn!(
+                    target: Action::Relay.target(),
+                    "not relaying {key} as {hostname}: {holder} holds that name",
+                );
+                continue;
+            }
             let port = match st.tenants.get_mut(&key) {
                 Some(t) if t.via.as_deref() == Some(spoke) => {
                     t.hostname.clone_from(hostname);
@@ -831,3 +849,28 @@ fn alloc_port(map: &HashMap<String, Tenant>, (lo, hi): (u16, u16)) -> Result<u16
 
 /// Wrap in `Arc` so multiple axum handlers + the reconciler share one registry.
 pub type Shared = Arc<Registry>;
+
+/// The tenant other than `key` that holds `hostname`, if any. Names are
+/// compared the way DNS compares them, without regard to case.
+#[must_use]
+pub fn holder_of<T: HostnameOf>(
+    tenants: &HashMap<String, T>,
+    hostname: &str,
+    key: &str,
+) -> Option<String> {
+    tenants
+        .iter()
+        .find(|(k, t)| k.as_str() != key && t.hostname_of().eq_ignore_ascii_case(hostname))
+        .map(|(k, _)| k.clone())
+}
+
+/// A record that names a hostname.
+pub trait HostnameOf {
+    fn hostname_of(&self) -> &str;
+}
+
+impl HostnameOf for Tenant {
+    fn hostname_of(&self) -> &str {
+        &self.hostname
+    }
+}

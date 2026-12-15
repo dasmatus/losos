@@ -26,6 +26,7 @@ fn http_entry(slug: &str, url: &str) -> McpEntry {
         transport: Transport::Http { url: url.into() },
         enabled: true,
         owner: "eva".into(),
+        granted: Vec::new(),
     }
 }
 
@@ -112,6 +113,7 @@ fn registry_validation_refuses_unsafe_entries() {
         },
         enabled: true,
         owner: "eva".into(),
+        granted: Vec::new(),
     };
     assert!(local.checked().is_err(), "a command is an absolute path");
     let mut secret = local;
@@ -132,6 +134,7 @@ fn registry_validation_refuses_unsafe_entries() {
         },
         enabled: true,
         owner: "everyone".into(),
+        granted: Vec::new(),
     };
     socat.checked().unwrap();
     let shell = McpEntry {
@@ -252,6 +255,7 @@ done
         },
         enabled: true,
         owner: "eva".into(),
+        granted: Vec::new(),
     }
 }
 

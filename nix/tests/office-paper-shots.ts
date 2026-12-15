@@ -20,9 +20,10 @@
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
-const DOC = "Untitled document.paper";
-const DECK = "Untitled presentation.slides";
+const DOC = "Untitled document.paperx";
+const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
+const FIGURES = "Figures.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -130,6 +131,16 @@ async function signIn(page, base: string, name: string, password: string) {
   if (status !== 200) throw new Error(`sign-in refused: ${status}`);
 }
 
+/** Presses `press`, which makes a file, and waits for its editor page; a
+ *  refused create is reported with the box's own answer. */
+async function opened(p, press: () => Promise<void>) {
+  const made = p.waitForResponse((r) => r.url().includes("/cloud/api/files/content") && r.request().method() === "PUT");
+  await press();
+  const r = await made;
+  if (!r.ok()) throw new Error(`creating the file: ${r.status()} ${await r.text()}`);
+  await p.waitForURL(/\/cloud\/office\/\d+$/);
+}
+
 /** Waits for the editor, live with the box and drawn. */
 async function waitPaper(p, name: string) {
   await p.locator("[data-paper-office]").waitFor();
@@ -189,8 +200,7 @@ async function after(s, p, base: string) {
   await newDoc.waitFor();
 
   // A document, written on the page.
-  await newDoc.click();
-  await p.waitForURL(/\/cloud\/office\/\d+$/);
+  await opened(p, () => newDoc.click());
   await waitPaper(p, DOC);
   await caretAfter(p, "Untitled document");
   await selectBack(p, "Untitled document".length);
@@ -278,8 +288,7 @@ async function after(s, p, base: string) {
 
   // A presentation: slides in the strip, each a 16:9 card on the desk.
   await p.goto(`${base}/cloud/files`);
-  await p.getByRole("button", { name: "New presentation" }).click();
-  await p.waitForURL(/\/cloud\/office\/\d+$/);
+  await opened(p, () => p.getByRole("button", { name: "New presentation" }).click());
   await waitPaper(p, DECK);
   await caretAfter(p, "What it is about");
   await p.locator("[data-testid=paper-toolbar] [data-action=slide]").click();
@@ -329,15 +338,45 @@ async function after(s, p, base: string) {
     page: p.getByTestId("paper-page"),
   });
 
+  await figures(s, p, base);
+
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
+}
+
+/** Opens a file from the files bar's list in whatever opens it. */
+async function openFile(p, base: string, name: string) {
+  await p.goto(`${base}/cloud/files`);
+  const row = p.locator(`[data-entry="${name}"]`);
+  await row.waitFor();
+  const link = row.locator("a[href]").first();
+  const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
+  if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
+}
+
+/** A Slovak document with numbered figures, references to them, a list of
+ * tables and GitHub's Markdown: the captions carry their numbers. */
+async function figures(s, p, base: string) {
+  await openFile(p, base, FIGURES);
+  await waitPaper(p, FIGURES);
+  await pm(p).locator("figure[data-label] .mdx-caption-label").first().waitFor();
+  const labels = await pm(p).locator("figure[data-label] > :is(figcaption, .paper-figure-caption) > .mdx-caption-label").allTextContents();
+  if (labels.join(" ") !== "Obr. 1: Tabuľka 1: Výpis 1:") throw new Error(`the captions read ${labels.join(" ")}`);
+  await s.take(p, "figures", "numbered figures, a list of tables and references to them, in Slovak", { kind: "none" }, {
+    caption: pm(p).locator("figure[data-label]").nth(1),
+    ref: pm(p).locator(".mdx-ref").first(),
+  });
+  await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
+  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
+    list: pm(p).locator(".mdx-lof"),
+  });
 }
 
 /** The files bar with the files in it, and the document's menu. */
 async function files(s, p, old: boolean) {
   const row = p.locator(`[data-entry="${DOC}"]`);
   await row.waitFor();
-  await s.take(p, "files", old ? "the files bar" : "the files bar: New document makes a .paper, New presentation a .slides", { kind: "click", target: "newDoc" }, {
+  await s.take(p, "files", old ? "the files bar" : "the files bar: New document makes a .paperx, New presentation a .slidesx", { kind: "click", target: "newDoc" }, {
     newDoc: p.getByRole("button", { name: "New document" }),
     newDeck: p.getByRole("button", { name: "New presentation" }),
   });
@@ -358,6 +397,7 @@ async function before(s, p, base: string) {
     [DOC, "document"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
+    [FIGURES, "figures"],
   ]) {
     await p.goto(`${base}/cloud/files`);
     const row = p.locator(`[data-entry="${name}"]`);
@@ -412,6 +452,9 @@ page.on("console", (m) => {
   if (/status of 404/.test(m.text()) && /\/cloud\/api\/office\//.test(m.location().url)) return;
   // Hostile.paper names a picture "x" that is not there.
   if (/status of 404/.test(m.text()) && /\/x$/.test(m.location().url)) return;
+  // This box loads no lososd plugins, so the shell's look, pins and
+  // assistant routes answer 404 whenever the shell asks, early or late.
+  if (/status of 404/.test(m.text()) && /\/api\/(look|pins|assistant)$/.test(m.location().url)) return;
   if (collecting) {
     if (!baseline.has(m.text())) problems.push(`${m.text()} ${m.location().url}`);
   } else baseline.add(m.text());

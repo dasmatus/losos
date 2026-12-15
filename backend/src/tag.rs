@@ -77,9 +77,11 @@
 //! harness's own tools sit beside it; web search and browser go through the
 //! [`web_browse`]), the box's read and write tools with it.
 
+pub mod grant;
 pub mod mcps;
 pub mod queue;
 pub mod reader;
+pub mod store_mcps;
 pub mod unsloth;
 
 use std::collections::BTreeMap;
