@@ -279,13 +279,13 @@ verstümmelte. Und eine Liste ist eine Zeile `[ "a" "b" ]`, nur Strings.
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn ist weg, und mit ihm die App-Modi: LosOS Cloud und LosOS Repos
 laufen auf dem Host, jeder unter einem eigenen Benutzer, und der eigene
-lokale k3s-Cluster der Box betreibt nur die als `shared` installierten Apps.
+lokale k3s-Cluster der Box betreibt nur die Charts, die eine ältere Box als `shared` installiert hat, bis sie entfernt sind.
 nginx belegt die Webports 80 und 443. Er routet nach
 Pfad auf dem mDNS-Namen der Appliance (`<hostName>.local/cloud/` und die
 Adressen, die die Nextcloud-Apps aufrufen, `/repos/`) und liefert die
 Admin-SPA auf demselben vhost aus. Apps, die ein Besitzer als `notshared`
 installiert, und die eigenen Apps der Box laufen dagegen auf Podman ohne
-root mit Podman Compose (`modules/apps.nix`, [App-Format](app-format.md)),
+root als Quadlets (`modules/apps/`, [App-Format](app-format.md)),
 sodass eine Box, die nichts teilt, für sie keinen Cluster braucht. Jede
 installierte App öffnet Traefik (`losos-traefik`, unter einem eigenen
 Benutzer) auf einem Port aus `losos.apps.ports` im lokalen Netz. Die Routen

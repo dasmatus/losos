@@ -41,13 +41,9 @@ Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 
 Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS
 Cloud und LosOS Repos je einen eigenen ausklappbaren Abschnitt, geschlossen,
-bis du ihn öffnest. Darunter durchsucht
-**Mehr finden** [Artifact Hub](https://artifacthub.io) nach Helm-Charts. Die
-Box holt die Ergebnisse selbst, also braucht die Suche das Internet. Jede
-Zeile nennt, wer das Chart veröffentlicht hat. Niemand auf der Seite von
-LosOS hat eines davon geprüft.
+bis du ihn öffnest. Neue Apps kommen aus dem Store auf derselben Seite.
 
-![Der Bereich Apps mit einer installierten App über Mehr finden und Suchergebnissen aus Artifact Hub, jedes mit dem Herausgeber und einer Schaltfläche Installieren oder Ändern.](@site/docs/img/apps-find-more-de.png)
+![Der Bereich Apps mit LosOS Cloud und LosOS Repos, jede mit ihrem ausklappbaren Abschnitt.](@site/docs/img/apps-de.png)
 
 ## Einstellungen für alle \{#settings-for-everyone}
 
@@ -68,71 +64,32 @@ Einstellung. Die Box setzt sie bei jedem Start der App erneut, sodass eine
 Änderung in der App selbst nicht hält. Die eigenen Einstellungen jedes
 Kontos bleiben in der App.
 
-## Eine App aus der Suche installieren \{#installing-an-app-from-the-search}
+## Installierte Apps \{#installed-apps}
 
-Eine Zeile, die die Box holen kann, hat eine Schaltfläche **Installieren**.
-Sie öffnet einen Dialog in zwei Schritten.
+Jede App auf der Box läuft auf rootless Podman als eine Reihe von Quadlets,
+eine systemd-Unit pro Container, als der Benutzer, dem sie gehört, nie als
+root. Eine App im LosOS-App-Format
+([App-Format](../in-depth/app-format)) läuft als `notshared`, auf der
+Seite der Platte, die dem Besitzer gehört.
 
-Der erste Schritt liest das Chart und zeigt drei Dinge.
-
-- **Name auf dieser Box.** Er beginnt als Name des Charts. Er benennt auch
-  den Ordner der App und kann sich deshalb später nicht ändern.
-- **Ausführen als.** `notshared` oder `shared`, die beiden Benutzer der Box.
-  Eine `notshared`-App hält ihre Daten auf der Seite der Festplatte, die dem
-  Besitzer gehört, neben deinen Dateien. Eine `shared`-App hält sie auf der
-  Seite, die die Box an das Mesh verleiht. Der Dialog graut `shared` aus,
-  solange die Box ihre Festplatte nicht teilt.
-- **Eigenschaften.** Jede Einstellung aus der Values-Datei des Charts, mit
-  ihrem Standardwert, nach Abschnitten eingeklappt. Liefert das Chart ein
-  Schema mit, bekommt jede Einstellung auch ihre Beschreibung und ihre
-  Auswahlmöglichkeiten. **Als Text** zeigt stattdessen die ganze
-  Values-Datei zum Bearbeiten. Eine Eigenschaft, die du im Formular änderst,
-  hat Vorrang vor derselben Zeile im Text.
-
-![Der Installationsdialog: der Name, die Wahl zwischen notshared und shared mit ausgegrautem shared, und die Eigenschaften des Charts nach Abschnitten eingeklappt.](@site/docs/img/apps-install-de.png)
-
-Der zweite Schritt fragt noch einmal nach. Er sagt, dass die Box Code
-herunterlädt und ausführt, den der Herausgeber geschrieben hat, als der von
-dir gewählte Benutzer und ohne Admin-Rechte. Die Box holt nichts, bis du
-dort **Installieren** drückst.
-
-Was die App ausführt, hängt vom Benutzer ab. Eine `notshared`-App läuft
-auf Podman ohne root, als `notshared` selbst, und braucht keinen Cluster.
-Eine `shared`-App läuft im eigenen Cluster der Box, weil das der Teil der
-Box ist, den der Verbund berührt. In beiden Fällen ändert die Box das
-Chart so, dass es so läuft wie LosOS Repos.
-
-- Jeder Teil der App läuft als der gewählte Benutzer, nie als root, ohne
-  zusätzliche Rechte und ohne Zugriff auf einen Cluster.
-- Der Speicher, den das Chart anfordert, wird zu Ordnern unter
-  `/home/<user>/data/apps/<name>`.
-- Die App bekommt einen eigenen Port aus `losos.apps.ports`, standardmäßig
+- Sie bekommt keine zusätzlichen Rechte und keinen Zugriff auf einen Cluster.
+- Ihr Speicher sind Ordner unter `/home/<user>/data/apps/<name>`.
+- Sie bekommt einen eigenen Port aus `losos.apps.ports`, standardmäßig
   30000 bis 30099, und nur dein lokales Netz erreicht ihn. Der Port öffnet
-  sich, sobald die App läuft, und schließt sich, wenn sie anhält.
+  sich, sobald die App läuft, und schließt sich, wenn sie stoppt.
 
-:::note[Charts, die die Box ablehnt]
-Ein Chart, das mehr braucht, lehnt die Box ab und sagt, warum. Typische
-Gründe sind Admin-Rechte, ein Port unter 1024, ein Port, den schon eine
-andere App benutzt, oder ein Ordner des Systems. Die Dienste einer
-`notshared`-App finden einander über ihren Namen direkt auf der Box, also
-müssen sie auf verschiedenen Ports lauschen. Eine `shared`-App aus mehreren
-Diensten, die einander über ihren Namen aufrufen, startet vielleicht nicht,
-weil der eigene Cluster der Box kein internes Netz hat. Ein geplanter Job
-(ein CronJob) läuft nur als `shared`.
-:::
+**Installierte Apps** listet jede App mit ihrem Zustand. **Öffnen** geht
+zum Port der App unter der Adresse, die du gerade nutzt. **Entfernen**
+fragt zuerst und nimmt die App dann von der Box. Ihr Datenordner bleibt, so
+findet eine Installation unter demselben Namen die Daten wieder. Solange
+nichts installiert ist, wird die Liste nicht gezeigt.
 
-**Installierte Apps** über der Suche listet jede App mit ihrem Zustand.
-**Öffnen** geht zum Port der App auf der Adresse, die du gerade benutzt.
-**Ändern** öffnet denselben Dialog mit den aktuellen Eigenschaften der App.
-**Entfernen** fragt zuerst nach und nimmt die App dann von der Box. Ihr
-Datenordner bleibt, sodass eine Installation unter demselben Namen die Daten
-wiederfindet.
-
-:::note[Als shared nur mit einem Mesh]
-Eine `notshared`-App lässt sich auf jeder Box installieren. `shared`
-braucht den eigenen Cluster der Box, der nur läuft, solange die Box ihre
-Festplatte mit einem Mesh teilt ([Wo die Apps laufen](../types/app-modes)). Um das Installieren abzuschalten,
-setze `losos.apps.enable` im Bereich **Erweitert** auf false.
+:::note[Apps von älteren Boxen]
+Eine Box, die früher Helm-Charts installiert hat, listet sie hier auch. Sie
+laufen weiter, und **Entfernen** nimmt sie weg; neu installiert werden sie
+über den Store.
+Um das Installieren abzuschalten, setze `losos.apps.enable` im Bereich
+**Erweitert** auf false.
 :::
 
 ## Statistik \{#statistics}

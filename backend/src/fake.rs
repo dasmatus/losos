@@ -50,20 +50,9 @@ pub struct FakeLosos {
     /// count its `writes` to prove the code is minted exactly once.
     pub recovery: crate::recovery::MemoryStore,
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-    /// Body a fake catalogue hands back. `None` models the fetch not happening
-    /// at all — no route off the box, DNS unanswered, the catalogue down —
-    /// which is the case the screen has to keep working through.
-    pub catalogue_body: Option<String>,
-    /// Every query the fake was asked for, in order. A test reads this to
-    /// prove the command trimmed before searching rather than after.
-    pub catalogue_queries: Vec<String>,
-
     // ── Installing an app ───────────────────────────────────────────────
-    /// `None` models a box with no local cluster.
+    /// `None` models a box built without the install job.
     pub apps: Option<crate::apps::Config>,
-    /// What a chart fetch hands back; `None` is a chart that cannot be had.
-    pub chart_files: Option<crate::apps::ChartFiles>,
     pub app_records: Vec<crate::apps::Record>,
     /// What `save_app_source` was handed, by app.
     pub app_sources: std::collections::BTreeMap<String, (String, Vec<(String, String)>)>,
@@ -322,24 +311,11 @@ impl FakeLosos {
             // Empty, so the default fake is a fresh appliance that has never
             // minted a code — the state the first-run wizard actually meets.
             recovery: crate::recovery::MemoryStore::empty(),
-            // One row, so the happy path is the default. Deliberately carries
-            // an organisation rather than only a repository name, because that
-            // is the field the row must be attributable by.
-            catalogue_body: Some(
-                r#"{"packages":[{"package_id":"a1b2","name":"nextcloud",
-                   "normalized_name":"nextcloud","display_name":"Nextcloud",
-                   "description":"A safe home for all your data","version":"6.6.10",
-                   "repository":{"name":"nextcloud","organization_display_name":"Nextcloud GmbH"}}]}"#
-                    .to_string(),
-            ),
-            catalogue_queries: Vec::new(),
             apps: Some(crate::apps::Config {
                 ports: (30000, 30099),
-                kube: true,
                 builtin: Vec::new(),
             }),
             app_sources: std::collections::BTreeMap::new(),
-            chart_files: None,
             app_records: Vec::new(),
             app_jobs: Vec::new(),
             app_jobs_active: Vec::new(),
@@ -587,29 +563,8 @@ impl Losos for FakeLosos {
         crate::recovery::ensure_code(&mut self.recovery)
     }
 
-    /// The real parser, run against a recorded body — same reasoning as
-    /// `recovery_code` above: a fake that reimplemented the mapping would
-    /// prove only that the fake agrees with itself.
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-        self.catalogue_queries.push(query.to_string());
-        let body = self
-            .catalogue_body
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("the catalogue could not be reached"))?;
-        crate::catalogue::parse_results(body)
-    }
-
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
         self.apps.clone()
-    }
-
-    fn chart_files(
-        &mut self,
-        _chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles> {
-        self.chart_files
-            .clone()
-            .ok_or_else(|| anyhow::anyhow!("the chart could not be fetched"))
     }
 
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {

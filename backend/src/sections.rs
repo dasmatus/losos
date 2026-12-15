@@ -221,7 +221,7 @@ mod tests {
     fn a_section_group_opens_its_section_and_no_other() {
         let p = person(&["losos-backup"]);
         assert!(allows(&p, "POST", section("POST", "/api/backup/run")));
-        assert!(!allows(&p, "POST", section("POST", "/api/apps/install")));
+        assert!(!allows(&p, "POST", section("POST", "/api/apps/compose")));
         assert!(!allows(&p, "POST", section("POST", "/api/backup/restore")));
         assert!(!allows(&p, "GET", section("GET", "/api/recovery")));
         assert_eq!(usable(&p), vec!["backup"]);
@@ -242,7 +242,7 @@ mod tests {
     #[test]
     fn a_managing_edge_reaches_the_apps_and_nothing_admin() {
         assert!(edge_allows("GET", section("GET", "/api/apps")));
-        assert!(edge_allows("POST", section("POST", "/api/apps/install")));
+        assert!(edge_allows("POST", section("POST", "/api/apps/compose")));
         assert!(edge_allows("GET", section("GET", "/api/status")));
         assert!(!edge_allows("POST", section("POST", "/api/set-password")));
         assert!(!edge_allows("POST", section("POST", "/api/edge/manage")));

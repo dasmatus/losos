@@ -24,7 +24,7 @@ let
   machine = pkgs.nixos {
     imports = [
       ../../modules/options.nix
-      ../../modules/apps.nix
+      ../../modules/apps
       ../../modules/quadlets.nix
     ];
     users.users.notshared = {

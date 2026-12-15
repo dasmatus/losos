@@ -154,7 +154,7 @@ in
     users.users.losos-repos.extraGroups = [ "losos-ci-events" ];
 
     # Rootless Podman as the side's account: sub-ids of its own, apart from
-    # `notshared`'s (modules/apps.nix) and from the other sharing account's,
+    # `notshared`'s (modules/apps/) and from the other sharing account's,
     # and a user manager from boot.
     virtualisation.podman.enable = true;
     users.users.${user} = {

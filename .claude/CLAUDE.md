@@ -309,7 +309,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `containers.nix`, `cluster.nix`: the box's own k3s server runs only the
   apps of its shared side (sharing on and in a mesh); `services.rke2`
   (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
-  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (apps.nix).
+  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
@@ -349,19 +349,17 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
-- `apps.nix` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
-  user picks the runtime. `notshared` apps (a chart from the Apps pane's
-  search, a Compose file in the LosOS app format from `POST
-  /api/apps/compose`, the box's own `losos.apps.builtin`) run on rootless
-  Podman Compose as `notshared`, `losos-podman-app@<name>`, no cluster
-  needed; `compose.rs` turns `helm template` output into Compose and
-  refuses privileges. Each one's Compose file is committed, as `notshared`,
-  to that user's own Git repo `/var/lib/losos-podman/notshared/apps`, apart
-  from `/etc/nixos`. `shared` apps are Helm releases in the box's own k3s,
-  only where that cluster runs. `losos-app-<name>` transient units do the
-  work; the `losos-shape` rules (`losos-app-shape`) put every pod on the
-  host network without root, turn claims into folders in that user's data
-  domain and refuse a chart that needs more. `losos-traefik` (its own
+- `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
+  user picks the account. Apps (a Compose file in the LosOS app format from
+  `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
+  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
+  cluster needed; Helm and the chart search are gone, and a chart an older
+  box installed is only removable. `losos-app-shape` (`compose.rs`) puts
+  every service on the host network without root, turns volumes into
+  folders in that user's data domain and refuses privileges. Each one's
+  Compose file is committed, as `notshared`, to that user's own Git repo
+  `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
+  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
@@ -1164,7 +1162,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   which *shrinks* a larger volume — under mounted ext4 that destroys it.
   `lososd` needs lvm2/cryptsetup/e2fsprogs on its unit `path` or the first
   step fails with "No such file or directory". The same applies to `curl`,
-  which `GET /api/apps/search` shells out to: `path` **replaces** PATH, so a
+  which the store's lookups shell out to: `path` **replaces** PATH, so a
   binary left off that list is not on it by accident, and the failure surfaces
   to the owner as a feature that quietly never works. `nixos-rebuild` is on
   that list for the same reason: systemd-run resolves a bare command against
