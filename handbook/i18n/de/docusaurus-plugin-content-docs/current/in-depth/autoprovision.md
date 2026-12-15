@@ -46,6 +46,52 @@ machine id>`, solange kein Operator einen Namen wünscht
 ein weiteres privates Repository-klon: Lege es dort für den Spiegel an oder
 zeige auf ein beliebiges Git-Remote-Repo, das das Mesh erreicht.
 
+## Signaturen
+
+Kein Wort auf dem Spiegel wird ungeprüft genommen, also muss dem Transport
+niemand vertrauen: einfaches `git://` oder `http://` ist so sicher wie ssh.
+Jede Box mit eingeschaltetem Sync hat ihren eigenen Ed25519-Schlüssel (die
+Zugangsdaten `mesh-config-key`, im Bereich Zugangsdaten), und jede
+Konfiguration, die sie pusht, trägt daneben eine Signatur,
+`modules/overrides.nix.sig`, über den Text, den Namen der Box und den
+Moment des Pushs.
+
+Eine Box nimmt die Konfiguration des Spiegels nur, wenn all das gilt:
+
+* die Signatur stammt von einem Schlüssel in
+  `losos.autoprovision.trustedKeys` oder von der Box selbst;
+* sie ist nicht mehr als fünf Minuten vor der Uhr der Box datiert und nicht
+  älter als die Konfiguration, die die Box schon hat (ein älterer
+  signierter Text, der zurück auf den Spiegel gelegt wird, wird verweigert,
+  nicht zurückgerollt);
+* sie lässt die Einstellungen, die bestimmen, wem die Box vertraut, so, wie
+  sie auf dieser Box sind: `upgradeFlakeUri`, `cache.*`, `autoprovision.*`
+  (außer `trustedKeys`), `configRepo.*`, `admin.*`, `backend.*`,
+  `hardening.*`, `installer.*`, `access.*`, `proxy.*`, `edge.*`, `keyring`,
+  die Edge, die die Box wählt (`edgeGateway.registrarUrl`,
+  `tunnelEndpoint`, `tunnelPinFile`, `tokenFile`, `bansFile`) und die
+  Modellserver von LosOS Tag (`tag.url`, `tag.meshUrl`). Diese setzt du auf
+  jeder Box selbst;
+* und danach die Tore, durch die jeder Apply geht.
+
+Alles andere bleibt verweigert, mit dem Grund (und bei einem unbekannten
+Schlüssel der Box und dem Schlüssel, die signiert haben) in der Mesh-Zeile
+des History-Panels.
+
+Um die Boxen einzutragen, lies den Schlüssel jeder Box (`mesh.key` in
+`GET /api/config`) und trage alle auf einer Box ein, der die anderen schon
+vertrauen:
+
+```sh
+losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'
+```
+
+`trustedKeys` ist die eine autoprovision-Einstellung, die ein Nehmen
+mitbringt, also lernen die anderen Boxen die Liste beim nächsten Push
+dieser Box. Beim ersten Mal vertraut jede Box nur sich selbst: Setze die
+Liste also einmal auf jeder Box, oder provisioniere die anderen von einem
+Spiegel, der sie schon führt.
+
 ## Provision einer netbooten Maschine
 
 Boote die Maschine mit `boot.ipxe` aus dem Netboot-Image, oder führe den
@@ -61,9 +107,13 @@ Was eine Provision tut, der Reihe nach:
 
 1. Sie liest den Spiegel (`git ls-remote`, dann ein flacher Fetch des
    Branches `provision`) und nimmt sein `modules/overrides.nix`. Ein
-   Spiegel ohne Branch, ein Branch ohne Konfiguration, oder eine
-   Konfiguration, die dieselbe Formenprüfung nicht passiert, die ein Apply
-   auf der Box durchläuft, hält hier an, vor den Disks.
+   Spiegel ohne Branch, ein Branch ohne Konfiguration, eine Konfiguration,
+   die nicht von einem Schlüssel signiert ist, den das Medium kennt
+   (`--mesh-key ed25519:…`, oder `LOSOS_MESH_KEYS` in der Umgebung des
+   Medien-Builds), eine, deren eigene `trustedKeys` den signierenden
+   Schlüssel nicht führen, oder eine, die dieselbe Formenprüfung nicht
+   passiert, die ein Apply auf der Box durchläuft, hält hier an, vor den
+   Disks.
 2. Das Firmware-Menü, unverändert vom Stick: Es wartet seine 30 Sekunden
    ab und zeigt, was es tun wird.
 3. Der normale Installationsplan mit einem Zusatzschritt: Das
@@ -112,11 +162,12 @@ Konfigurations-Repository auf der eigenen LosOS Repos der Box hält — schaut
 auch jede halbe Minute in den Spiegel und entscheidet mit zwei Fakten: der
 Text der Box und der Text des Spiegelkopfs gegen das, was die Box von beiden
 zuletzt aufgeschrieben hat. Beide bewegt sich → der neuere Schreiber
-gewinnt (die Commit-Zeit des Spiegelkopfs gegen den Moment, in dem diese
-Box zuletzt pushte). Nur eine Seite bewegt sich → diese Seite ist die
+gewinnt (die Zeit in der Signatur des Kopfs gegen den Moment, in dem
+diese Box zuletzt pushte; ein Kopf, dessen Signatur nicht stimmt, verliert). Nur eine Seite bewegt sich → diese Seite ist die
 Wahrheit; die Box pusht oder nimmt.
 
-Ein Nehmen geht durch die Tore, durch die jeder Apply geht — die
+Ein Nehmen geht durch die Prüfungen unter [Signaturen](#signaturen) und
+dann durch die Tore, durch die jeder Apply geht — die
 Formenprüfung, das Options-Dokument und das Edge-Tor — und wenn etwas
 verweigert wird, bleibt es verweigert mit dem Grund in der `mesh`-Zeile des
 History-Panels (`GET /api/config`, Feld `mesh`). Keine Box pusht je mit
@@ -146,5 +197,5 @@ schreiben können:
 Ein Spiegel zu veröffentlichen, der für Fremde öffentlich ist, ist genau so
 bewusst wie Speicher verleihen: `losos.autoprovision.enable` ist standardmäßig
 an, sobald `losos.autoprovision.mirror` konfiguriert ist, und sonst aus; die
-Konfiguration des Mesh zu nehmen bedeutet, das zu laufen, was das Mesh
-committet.
+Konfiguration des Mesh zu nehmen bedeutet, das zu laufen, was die Boxen
+signieren, denen du vertraust.

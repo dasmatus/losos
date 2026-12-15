@@ -143,9 +143,16 @@ let
   # `--mirror` still outranks it. Nothing when the medium has none —
   # `losos-autoprovision` asks for one at run time (`--mirror`), or the
   # operator's `$LOSOS_MESH_CONFIG_URL` answers.
-  mirrorEnv = lib.optionals (mirror != null) [
-    "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
-  ];
+  mirrorEnv =
+    lib.optionals (mirror != null) [
+      "--set-default LOSOS_MESH_CONFIG_URL ${lib.escapeShellArg mirror}"
+    ]
+    # The keys the mirror's configuration must be signed with
+    # (losos.autoprovision.trustedKeys on the medium); `--mesh-key` outranks
+    # them, and a medium with none provisions nothing until one is typed.
+    ++ lib.optionals (config.losos.autoprovision.trustedKeys != [ ]) [
+      "--set-default LOSOS_MESH_TRUSTED_KEYS ${lib.escapeShellArg (lib.concatStringsSep " " config.losos.autoprovision.trustedKeys)}"
+    ];
 
   # Only the edge-prefilled medium names an edge: `--tang-edge` with no
   # address reads this. An empty or relative address is refused above.

@@ -2482,7 +2482,26 @@ in
         The git URL of the mesh's configuration mirror: reachable without a
         prompt (plain http(s), a bare repository on a file path, or an ssh
         address the daemon's user can use with no key questions). Everything
-        on it is public within the mesh, so it carries no secret.
+        on it is public within the mesh, so it carries no secret, and every
+        configuration on it is signed by the box that pushed it
+        (losos.autoprovision.trustedKeys), so the transport need not be
+        trusted.
+      '';
+    };
+    autoprovision.trustedKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "ed25519:Zm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyMDA=" ];
+      description = ''
+        The keys of the mesh boxes whose signed configuration this box takes
+        from the mirror, as `ed25519:<base64>` (each box shows its own as
+        `mesh.key` in GET /api/config). A box always trusts its own key and
+        signs every push with it; a mirror head that is unsigned, signed by
+        another key, older than what the box has, or that changes a setting
+        only the owner sets on each box (the upgrade source, binary caches,
+        the mirror itself, the edge, the hardening) is refused. This list is
+        the one autoprovision setting a take carries, so enrol a new box once
+        on any trusted box and the others learn it.
       '';
     };
     autoprovision.box = lib.mkOption {

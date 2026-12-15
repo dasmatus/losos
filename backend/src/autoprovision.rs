@@ -54,6 +54,11 @@ pub const MIRROR_URL_ENV: &str = "LOSOS_MESH_CONFIG_URL";
 /// with `--name`.
 pub const MIRROR_BOX_ENV: &str = "LOSOS_MESH_CONFIG_BOX";
 
+/// The keys a take from the mirror must be signed with
+/// (`losos.autoprovision.trustedKeys`, space-separated `ed25519:<base64>`).
+/// The box's own key is trusted besides them ([`crate::mesh_sign`]).
+pub const MIRROR_KEYS_ENV: &str = "LOSOS_MESH_TRUSTED_KEYS";
+
 /// The provision driver stages the mirror's configuration here, then the
 /// install plan copies it into the flake clone. Set by `losos-ctl provision`
 /// before the install half takes over, never read another way.
@@ -107,6 +112,8 @@ pub struct Mesh {
     /// The name this box takes under [`BOXES_DIR`], and what the subject of a
     /// sync push names.
     pub box_name: String,
+    /// The keys whose signature a take accepts, besides the box's own.
+    pub trusted: Vec<String>,
 }
 
 impl Mesh {
@@ -122,6 +129,7 @@ impl Mesh {
         Some(Mesh {
             url: url.to_string(),
             box_name,
+            trusted: Vec::new(),
         })
     }
 
@@ -129,10 +137,22 @@ impl Mesh {
     /// The box name falls back to `mesh-box`: something with a letter in it,
     /// for a commit subject, while the module decides the real one.
     pub fn from_env() -> Option<Mesh> {
-        Self::mesh_from(
+        let mut mesh = Self::mesh_from(
             std::env::var(MIRROR_URL_ENV).ok().as_deref(),
             std::env::var(MIRROR_BOX_ENV).ok().as_deref(),
-        )
+        )?;
+        mesh.trusted = Self::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref());
+        Some(mesh)
+    }
+
+    /// A key list as the module and the netboot medium write it: separated
+    /// by spaces, commas or newlines, empty entries dropped.
+    pub fn keys_from(raw: Option<&str>) -> Vec<String> {
+        raw.unwrap_or_default()
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|k| !k.is_empty())
+            .map(str::to_string)
+            .collect()
     }
 }
 
@@ -251,6 +271,11 @@ pub struct Mark {
     /// a take, or was recorded before pushes were counted.
     #[serde(default)]
     pub pushed_at: Option<i64>,
+    /// The signed time of the configuration the mark records, taken or
+    /// pushed ([`crate::mesh_sign::Signed::at`]): a take signed earlier is
+    /// a rollback and refused. `None` on a mark from before signatures.
+    #[serde(default)]
+    pub at: Option<i64>,
 }
 
 /// What one look at the mirror asks for.
@@ -266,7 +291,8 @@ pub enum MeshPlan {
 }
 
 /// Decide the sync from the box's current text, the mirror head, and the
-/// mark.
+/// mark. `remote`'s time is the signed one ([`crate::mesh_sign`]), never the
+/// commit's, and 0 when the head's signature did not verify.
 ///
 /// With no mark, a later take is the rule: this box has either just been
 /// provisioned or joined a standing mirror, and in both cases the mesh's
@@ -319,6 +345,16 @@ pub fn mesh_push_message(box_name: &str, head: &str, pushed_at: i64) -> (String,
         format!("autoprovision: {box_name} pushed this box's configuration"),
         format!("Sync: {box_name} {head} {pushed_at}\nThe box's commit that carried it: {head}"),
     )
+}
+
+/// One signed commit a box pushes to the mirror: the mesh's overrides, the
+/// signature file beside them, and the message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeshCommit {
+    pub text: String,
+    pub seal: String,
+    pub subject: String,
+    pub body: String,
 }
 
 /// The subject and body a take commits on the box's own repository: the
@@ -408,6 +444,7 @@ garbage without tabs
             sha: sha.to_string(),
             text: text.to_string(),
             pushed_at: None,
+            at: None,
         }
     }
 
@@ -497,6 +534,11 @@ garbage without tabs
     #[test]
     fn the_mesh_reads_the_environment() {
         assert!(Mesh::mesh_from(None, None).is_none());
+        assert_eq!(
+            Mesh::keys_from(Some(" ed25519:a, ed25519:b\ned25519:c ")),
+            ["ed25519:a", "ed25519:b", "ed25519:c"]
+        );
+        assert!(Mesh::keys_from(None).is_empty());
         assert!(Mesh::mesh_from(Some("   "), None).is_none());
         let m = Mesh::mesh_from(Some("  /srv/mirror.git "), None).expect("a mirror in a var");
         assert_eq!(m.url, "/srv/mirror.git");
