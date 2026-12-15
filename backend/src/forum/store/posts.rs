@@ -14,7 +14,7 @@ impl Store {
                     Limit::Page.size() as i64,
                     (page * Limit::Page.size()) as i64
                 ],
-                post_row,
+                Rows::post_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
@@ -25,7 +25,7 @@ impl Store {
             .query_row(
                 &Columns::Post.select("FROM posts WHERE id = ?1"),
                 [id],
-                post_row,
+                Rows::post_row,
             )
             .optional()?
             .ok_or(Error::NotFound)
@@ -45,8 +45,8 @@ impl Store {
         body: &str,
         remote: Option<&str>,
     ) -> Result<Post> {
-        let body = body_ok(body, Limit::Body.size())?;
-        let html = render(body, Flavour::Md)?;
+        let body = Text::body_ok(body, Limit::Body.size())?;
+        let html = Text::render(body, Flavour::Md)?;
         let t = self.topic(topic)?;
         if t.locked && !who.admin {
             return Err(Error::Invalid("this topic is locked".into()));
@@ -65,7 +65,7 @@ impl Store {
                 }
             }
             let tx = db.transaction()?;
-            let at = now();
+            let at = Text::now();
             tx.execute(
                 "INSERT INTO posts (topic_id, author, body, html, created, remote) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![topic, who.name, body, html, at, remote],
@@ -110,7 +110,7 @@ impl Store {
         if let Some(id) = have {
             return Ok(id);
         }
-        let at = now();
+        let at = Text::now();
         db.execute(
             "INSERT INTO topics (category_id, title, author, created, bumped, ref) VALUES (?1, ?2, '', ?3, ?3, ?4)",
             params![category_id, name, at, reference],
@@ -127,7 +127,10 @@ impl Store {
                 .select("FROM posts WHERE topic_id = ?1 AND id > ?2 ORDER BY id DESC LIMIT ?3"),
         )?;
         let mut rows: Vec<Post> = stmt
-            .query_map(params![topic, after.unwrap_or(0), limit as i64], post_row)?
+            .query_map(
+                params![topic, after.unwrap_or(0), limit as i64],
+                Rows::post_row,
+            )?
             .collect::<rusqlite::Result<_>>()?;
         rows.reverse();
         Ok(rows)

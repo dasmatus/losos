@@ -61,22 +61,6 @@ enum Commands {
     },
 }
 
-/// The gate as it stands now, from the two files lososd keeps.
-fn gate_now(run_dir: &Path) -> Gate {
-    let path_env = fs::read_to_string(run_dir.join(file_name(losos_gate::PATH_FILE))).ok();
-    let none = run_dir.join(file_name(losos_gate::NONE_FILE)).exists();
-    let g = losos_gate::gate(path_env.as_deref(), none);
-    if g.open {
-        Gate::open()
-    } else {
-        Gate::closed(g.reason.map_or("unknownTier", |r| r.as_str()))
-    }
-}
-
-fn file_name(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
-}
-
 fn main() -> Result<()> {
     losos_ctl::trace::init("info");
     match Cli::parse().command {
@@ -96,7 +80,7 @@ fn main() -> Result<()> {
             let forum = web::Data::new(Forum {
                 store,
                 ui_dir,
-                gate: Box::new(move || gate_now(&run_dir)),
+                gate: Box::new(move || GateFiles::gate_now(&run_dir)),
                 tunnel_name: tunnel_name.filter(|n| !n.is_empty()),
                 public_names,
                 net: Box::new(Curl {
@@ -144,5 +128,29 @@ fn main() -> Result<()> {
                 Ok(())
             })
         }
+    }
+}
+
+/// The two files lososd keeps about the edge path.
+struct GateFiles;
+
+impl GateFiles {
+    /// The gate as it stands now, from the two files lososd keeps.
+    fn gate_now(run_dir: &Path) -> Gate {
+        let path_env =
+            fs::read_to_string(run_dir.join(GateFiles::file_name(losos_gate::PATH_FILE))).ok();
+        let none = run_dir
+            .join(GateFiles::file_name(losos_gate::NONE_FILE))
+            .exists();
+        let g = losos_gate::gate(path_env.as_deref(), none);
+        if g.open {
+            Gate::open()
+        } else {
+            Gate::closed(g.reason.map_or("unknownTier", |r| r.as_str()))
+        }
+    }
+
+    fn file_name(path: &str) -> &str {
+        path.rsplit('/').next().unwrap_or(path)
     }
 }

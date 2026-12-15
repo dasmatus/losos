@@ -48,7 +48,7 @@ impl Inbox {
             .find(|(k, _)| k == "resource")
             .map(|(_, v)| v.into_owned())
             .unwrap_or_default();
-        let Some(name) = ap::webfinger_name(&resource, &host).map(str::to_string) else {
+        let Some(name) = ap::WebFinger::name(&resource, &host).map(str::to_string) else {
             return HttpResponse::NotFound().finish();
         };
         let n = name.clone();
@@ -61,7 +61,7 @@ impl Inbox {
         HttpResponse::Ok()
             .content_type("application/jrd+json")
             .insert_header(("access-control-allow-origin", "*"))
-            .body(ap::webfinger(&origin, &host, &name).to_string())
+            .body(ap::WebFinger::document(&origin, &host, &name).to_string())
     }
 
     /// `POST /blog/<name>/inbox`: what another server sends this blog. Only a
@@ -79,7 +79,7 @@ impl Inbox {
         if body.len() > ap::Document::Largest.bytes() {
             return HttpResponse::PayloadTooLarge().finish();
         }
-        let Some(sig) = ap::parse_signature(Requests::header(&req, "signature")) else {
+        let Some(sig) = ap::Signatures::parse_signature(Requests::header(&req, "signature")) else {
             return HttpResponse::Unauthorized().body("no signature");
         };
         let headers: Vec<(&str, String)> = req
@@ -101,12 +101,12 @@ impl Inbox {
             }
             let activity: Value =
                 serde_json::from_slice(&body).map_err(|_| Error::Invalid("not JSON".into()))?;
-            let (pem, actor) = ap::key_of(f.net.as_ref(), &sig.key_id)?;
+            let (pem, actor) = ap::Remote::key_of(f.net.as_ref(), &sig.key_id)?;
             let hs: Vec<(&str, String)> = headers
                 .iter()
                 .map(|(k, v)| (k.as_str(), v.clone()))
                 .collect();
-            ap::verify(&sig, &pem, &path_q, &hs, &body, store::now())?;
+            ap::Signatures::verify(&sig, &pem, &path_q, &hs, &body, store::Text::now())?;
             if activity["actor"].as_str() != actor["id"].as_str() {
                 return Err(Error::Invalid("the activity is not from the signer".into()));
             }
@@ -135,7 +135,7 @@ impl Inbox {
         let actor_id = actor["id"].as_str().unwrap_or_default();
         match activity["type"].as_str() {
             Some("Follow") if activity["object"].as_str() == Some(me.id().as_str()) => {
-                let inbox = ap::inbox_of(actor)
+                let inbox = ap::Remote::inbox_of(actor)
                     .ok_or_else(|| Error::Invalid("the follower has no inbox".into()))?;
                 f.store.follow(name, actor_id, &inbox)?;
                 let accept = me.accept(activity);
@@ -161,9 +161,9 @@ impl Inbox {
                 if note["attributedTo"].as_str() != Some(actor_id) {
                     return Err(Error::Invalid("the note is someone else's".into()));
                 }
-                let text = ap::text_of(note["content"].as_str().unwrap_or_default());
+                let text = ap::Remote::text_of(note["content"].as_str().unwrap_or_default());
                 let who = Person {
-                    name: ap::handle_of(actor),
+                    name: ap::Remote::handle_of(actor),
                     admin: false,
                 };
                 f.store

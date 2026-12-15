@@ -68,12 +68,12 @@ impl Actor<'_> {
             "content": a.html,
             "mediaType": "text/html",
             "url": self.post(&a.slug),
-            "published": rfc3339(a.published),
+            "published": Signatures::rfc3339(a.published),
             "to": [Vocabulary::Public.text()],
             "cc": [self.followers()],
         });
         if let Some(updated) = a.updated {
-            object["updated"] = json!(rfc3339(updated));
+            object["updated"] = json!(Signatures::rfc3339(updated));
         }
         object
     }
@@ -87,7 +87,7 @@ impl Actor<'_> {
             "id": format!("{}#{}-{}", self.post(&a.slug), kind.to_ascii_lowercase(), at),
             "type": kind,
             "actor": self.id(),
-            "published": rfc3339(at),
+            "published": Signatures::rfc3339(at),
             "to": [Vocabulary::Public.text()],
             "cc": [self.followers()],
             "object": self.article(a),
@@ -99,7 +99,7 @@ impl Actor<'_> {
     pub fn delete(&self, slug: &str) -> Value {
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",
-            "id": format!("{}#delete-{}", self.post(slug), crate::forum::store::now()),
+            "id": format!("{}#delete-{}", self.post(slug), crate::forum::store::Text::now()),
             "type": "Delete",
             "actor": self.id(),
             "to": [Vocabulary::Public.text()],
@@ -112,7 +112,7 @@ impl Actor<'_> {
     pub fn accept(&self, follow: &Value) -> Value {
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",
-            "id": format!("{}#accept-{}", self.id(), crate::forum::store::now()),
+            "id": format!("{}#accept-{}", self.id(), crate::forum::store::Text::now()),
             "type": "Accept",
             "actor": self.id(),
             "object": follow,

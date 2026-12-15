@@ -5,7 +5,7 @@ impl Store {
         self.db().execute(
             "INSERT INTO followers (author, actor, inbox, created) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (author, actor) DO UPDATE SET inbox = excluded.inbox",
-            params![author, actor, inbox, now()],
+            params![author, actor, inbox, Text::now()],
         )?;
         Ok(())
     }
@@ -42,7 +42,7 @@ impl Store {
             if seen.insert(inbox) {
                 tx.execute(
                     "INSERT INTO deliveries (author, inbox, body, due) VALUES (?1, ?2, ?3, ?4)",
-                    params![author, inbox, body, now()],
+                    params![author, inbox, body, Text::now()],
                 )?;
             }
         }
@@ -57,7 +57,7 @@ impl Store {
             "SELECT id, author, inbox, body, attempts FROM deliveries WHERE due <= ?1 ORDER BY due LIMIT ?2",
         )?;
         let rows = stmt
-            .query_map(params![now(), limit as i64], |r| {
+            .query_map(params![Text::now(), limit as i64], |r| {
                 Ok(Delivery {
                     id: r.get(0)?,
                     author: r.get(1)?,
@@ -86,7 +86,7 @@ impl Store {
         let wait = 60_i64 << attempts.clamp(0, 11);
         self.db().execute(
             "UPDATE deliveries SET attempts = ?2, due = ?3 WHERE id = ?1",
-            params![id, attempts + 1, now() + wait.min(12 * 3600)],
+            params![id, attempts + 1, Text::now() + wait.min(12 * 3600)],
         )?;
         Ok(())
     }

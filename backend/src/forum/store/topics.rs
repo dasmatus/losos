@@ -16,7 +16,7 @@ impl Store {
                     Limit::Page.size() as i64,
                     (page * Limit::Page.size()) as i64
                 ],
-                topic_row,
+                Rows::topic_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
@@ -34,7 +34,7 @@ impl Store {
                     Limit::Page.size() as i64,
                     (page * Limit::Page.size()) as i64
                 ],
-                topic_row,
+                Rows::topic_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
@@ -47,7 +47,7 @@ impl Store {
                     "FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.id = ?1",
                 ),
                 [id],
-                topic_row,
+                Rows::topic_row,
             )
             .optional()?
             .ok_or(Error::NotFound)
@@ -61,7 +61,7 @@ impl Store {
                     "FROM topics t JOIN categories c ON t.category_id = c.id WHERE t.ref = ?1",
                 ),
                 [reference],
-                topic_row,
+                Rows::topic_row,
             )
             .optional()?)
     }
@@ -88,9 +88,9 @@ impl Store {
         reference: Option<&str>,
         url: Option<&str>,
     ) -> Result<Topic> {
-        let title = title_ok(title)?;
-        let body = body_ok(body, Limit::Body.size())?;
-        let html = render(body, Flavour::Md)?;
+        let title = Text::title_ok(title)?;
+        let body = Text::body_ok(body, Limit::Body.size())?;
+        let html = Text::render(body, Flavour::Md)?;
         let id = {
             let mut db = self.db();
             let (category_id, kind): (i64, String) = db
@@ -110,7 +110,7 @@ impl Store {
                 return Err(Error::Forbidden);
             }
             let tx = db.transaction()?;
-            let at = now();
+            let at = Text::now();
             tx.execute(
                 "INSERT INTO topics (category_id, title, author, created, bumped, ref, url)
                  VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6)",

@@ -10,7 +10,7 @@ impl Articles {
         path: web::Path<(String, String)>,
     ) -> HttpResponse {
         let (name, slug) = path.into_inner();
-        if ap::wants_activity(Requests::header(&req, "accept")) {
+        if ap::Federation::wants_activity(Requests::header(&req, "accept")) {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };

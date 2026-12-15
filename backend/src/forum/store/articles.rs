@@ -25,7 +25,7 @@ impl Store {
                     Limit::Page.size() as i64,
                     (page * Limit::Page.size()) as i64
                 ],
-                article_row,
+                Rows::article_row,
             )?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
@@ -44,7 +44,7 @@ impl Store {
             .query_row(
                 &Columns::Article.select("FROM articles WHERE author = ?1 AND slug = ?2"),
                 params![author, slug],
-                article_row,
+                Rows::article_row,
             )
             .optional()?
             .ok_or(Error::NotFound)
@@ -60,23 +60,23 @@ impl Store {
         summary: &str,
         body: &str,
     ) -> Result<(Article, bool)> {
-        let title = title_ok(title)?;
-        let body = body_ok(body, Limit::Article.size())?;
+        let title = Text::title_ok(title)?;
+        let body = Text::body_ok(body, Limit::Article.size())?;
         let summary = summary.trim();
         if summary.chars().count() > 500 || summary.chars().any(|c| c.is_control() && c != '\n') {
             return Err(Error::Invalid("a summary is at most 500 characters".into()));
         }
-        let html = render(body, Flavour::Mdx)?;
+        let html = Text::render(body, Flavour::Mdx)?;
         let slug = match slug.filter(|s| !s.is_empty()) {
-            Some(s) if slug_ok(s) => s.to_string(),
+            Some(s) if Text::slug_ok(s) => s.to_string(),
             Some(_) => {
                 return Err(Error::Invalid(
                     "an address is lowercase letters, digits and dashes".into(),
                 ))
             }
-            None => self.free_slug(&who.name, &slugify(&title))?,
+            None => self.free_slug(&who.name, &Text::slugify(&title))?,
         };
-        let at = now();
+        let at = Text::now();
         let fresh = {
             let db = self.db();
             let updated = db.execute(

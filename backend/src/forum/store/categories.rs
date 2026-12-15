@@ -62,7 +62,7 @@ impl Store {
         if !who.admin {
             return Err(Error::Forbidden);
         }
-        if !slug_ok(slug) {
+        if !Text::slug_ok(slug) {
             return Err(Error::Invalid(
                 "a short name is lowercase letters, digits and dashes".into(),
             ));
@@ -72,7 +72,7 @@ impl Store {
                 "a category holds topics or is a channel".into(),
             ));
         }
-        let name = title_ok(name)?;
+        let name = Text::title_ok(name)?;
         let description = description.trim();
         if description.chars().count() > 500 {
             return Err(Error::Invalid(
@@ -89,7 +89,7 @@ impl Store {
             let done = db.execute(
                 "INSERT INTO categories (slug, name, description, kind, position, created)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (slug) DO NOTHING",
-                params![slug, name, description, kind, position, now()],
+                params![slug, name, description, kind, position, Text::now()],
             )?;
             if done == 0 {
                 return Err(Error::Invalid(format!(

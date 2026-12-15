@@ -2,7 +2,7 @@ use super::*;
 
 /// A follower on another server, with its own key.
 pub(super) fn remote(net: &FakeNet) -> (String, String) {
-    let (public, private) = ap::make_keys().unwrap();
+    let (public, private) = ap::Federation::make_keys().unwrap();
     let id = "https://social.example/users/zoe".to_string();
     net.docs.lock().unwrap().insert(
         id.clone(),
@@ -21,7 +21,8 @@ pub(super) fn remote(net: &FakeNet) -> (String, String) {
 pub(super) fn signed(private: &str, key_id: &str, path: &str, body: &Value) -> test::TestRequest {
     let bytes = body.to_string().into_bytes();
     let url = format!("https://box.edge.example{path}");
-    let headers = ap::sign_post(private, key_id, &url, &bytes, store::now()).unwrap();
+    let headers =
+        ap::Signatures::sign_post(private, key_id, &url, &bytes, store::Text::now()).unwrap();
     let mut req = test::TestRequest::post().uri(path).set_payload(bytes);
     for (k, v) in headers {
         req = req.insert_header((k, v));
@@ -55,7 +56,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
     // Signed by a key that is not the actor's: refused.
-    let (_, stranger) = ap::make_keys().unwrap();
+    let (_, stranger) = ap::Federation::make_keys().unwrap();
     let res = test::call_service(
         &app,
         signed(
@@ -115,14 +116,18 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
         .unwrap();
     assert_eq!(url, "https://social.example/inbox");
     let sig = headers.iter().find(|(k, _)| k == "signature").unwrap();
-    let sig = ap::parse_signature(&sig.1).unwrap();
+    let sig = ap::Signatures::parse_signature(&sig.1).unwrap();
     assert_eq!(sig.key_id, "https://box.edge.example/blog/ana#main-key");
-    let (public, _) = r.forum.store.keys("ana", ap::make_keys).unwrap();
+    let (public, _) = r
+        .forum
+        .store
+        .keys("ana", ap::Federation::make_keys)
+        .unwrap();
     let hs: Vec<(&str, String)> = headers
         .iter()
         .map(|(k, v)| (k.as_str(), v.clone()))
         .collect();
-    ap::verify(&sig, &public, "/inbox", &hs, body, store::now()).unwrap();
+    ap::Signatures::verify(&sig, &public, "/inbox", &hs, body, store::Text::now()).unwrap();
     assert!(store_is_empty(&r.forum));
 
     // A reply from the follower lands under the post, and its Delete takes

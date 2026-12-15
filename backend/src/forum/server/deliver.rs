@@ -15,7 +15,7 @@ impl Deliverer {
         let due = f.store.due(20)?;
         let n = due.len();
         for d in due {
-            let (_, private) = match f.store.keys(&d.author, ap::make_keys) {
+            let (_, private) = match f.store.keys(&d.author, ap::Federation::make_keys) {
                 Ok(k) => k,
                 Err(_) => {
                     f.store.delivered(d.id)?;
@@ -26,12 +26,12 @@ impl Deliverer {
                 origin: &origin,
                 name: &d.author,
             };
-            let sent = ap::sign_post(
+            let sent = ap::Signatures::sign_post(
                 &private,
                 &actor.key_id(),
                 &d.inbox,
                 d.body.as_bytes(),
-                store::now(),
+                store::Text::now(),
             )
             .and_then(|headers| f.net.post(&d.inbox, &headers, d.body.as_bytes()));
             match sent {

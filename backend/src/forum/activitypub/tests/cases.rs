@@ -35,24 +35,24 @@ pub(super) fn actor_and_article_addresses() {
 #[test]
 pub(super) fn webfinger_only_answers_for_this_host() {
     assert_eq!(
-        webfinger_name("acct:eva@box.example", "box.example"),
+        WebFinger::name("acct:eva@box.example", "box.example"),
         Some("eva")
     );
     assert_eq!(
-        webfinger_name("acct:eva@other.example", "box.example"),
+        WebFinger::name("acct:eva@other.example", "box.example"),
         None
     );
-    assert_eq!(webfinger_name("eva@box.example", "box.example"), None);
-    let w = webfinger("https://box.example", "box.example", "eva");
+    assert_eq!(WebFinger::name("eva@box.example", "box.example"), None);
+    let w = WebFinger::document("https://box.example", "box.example", "eva");
     assert_eq!(w["links"][0]["href"], "https://box.example/blog/eva");
 }
 
 #[test]
 pub(super) fn a_signed_post_verifies_and_a_changed_one_does_not() {
-    let (public, private) = make_keys().unwrap();
+    let (public, private) = Federation::make_keys().unwrap();
     let body = br#"{"type":"Follow"}"#;
     let now = 1_700_000_000;
-    let signed = sign_post(
+    let signed = Signatures::sign_post(
         &private,
         "https://a.example/u#k",
         "https://box.example/blog/eva/inbox",
@@ -65,12 +65,14 @@ pub(super) fn a_signed_post_verifies_and_a_changed_one_does_not() {
         .map(|(k, v)| (k.as_str(), v.clone()))
         .collect();
     let sig_header = &signed.iter().find(|(k, _)| k == "signature").unwrap().1;
-    let sig = parse_signature(sig_header).unwrap();
+    let sig = Signatures::parse_signature(sig_header).unwrap();
     assert_eq!(sig.key_id, "https://a.example/u#k");
-    verify(&sig, &public, "/blog/eva/inbox", &headers, body, now + 10).unwrap();
-    assert!(verify(&sig, &public, "/blog/eva/inbox", &headers, b"{}", now).is_err());
-    assert!(verify(&sig, &public, "/blog/jan/inbox", &headers, body, now).is_err());
-    assert!(verify(&sig, &public, "/blog/eva/inbox", &headers, body, now + 7200).is_err());
+    Signatures::verify(&sig, &public, "/blog/eva/inbox", &headers, body, now + 10).unwrap();
+    assert!(Signatures::verify(&sig, &public, "/blog/eva/inbox", &headers, b"{}", now).is_err());
+    assert!(Signatures::verify(&sig, &public, "/blog/jan/inbox", &headers, body, now).is_err());
+    assert!(
+        Signatures::verify(&sig, &public, "/blog/eva/inbox", &headers, body, now + 7200).is_err()
+    );
 }
 
 #[test]
@@ -88,10 +90,10 @@ pub(super) fn strangers_cannot_point_the_box_at_its_lan() {
         "::ffff:10.0.0.1",
         "0.0.0.0",
     ] {
-        assert!(!public_ip(ip.parse().unwrap()), "{ip}");
+        assert!(!Addresses::public_ip(ip.parse().unwrap()), "{ip}");
     }
     for ip in ["1.1.1.1", "2a00:1450::1"] {
-        assert!(public_ip(ip.parse().unwrap()), "{ip}");
+        assert!(Addresses::public_ip(ip.parse().unwrap()), "{ip}");
     }
     let curl = Curl {
         allow_private: false,
@@ -104,11 +106,15 @@ pub(super) fn strangers_cannot_point_the_box_at_its_lan() {
 #[test]
 pub(super) fn remote_words_become_plain_text() {
     assert_eq!(
-        text_of("<p>Hi <a href=\"x\">@eva</a></p><p>a &lt;b&gt; &amp; c<script>x</script></p>"),
+        Remote::text_of(
+            "<p>Hi <a href=\"x\">@eva</a></p><p>a &lt;b&gt; &amp; c<script>x</script></p>"
+        ),
         "Hi @eva\n\na &lt;b> & cx"
     );
     assert_eq!(
-        handle_of(&json!({"id": "https://social.example/users/ana", "preferredUsername": "ana"})),
+        Remote::handle_of(
+            &json!({"id": "https://social.example/users/ana", "preferredUsername": "ana"})
+        ),
         "@ana@social.example"
     );
 }

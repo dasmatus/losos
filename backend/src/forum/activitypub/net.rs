@@ -2,39 +2,6 @@ use super::*;
 
 // ── other servers ─────────────────────────────────────────────────────────
 
-/// Whether an address is one the box may call on a stranger's word: not
-/// loopback, the LAN, link-local, CGNAT, multicast or unspecified.
-#[must_use]
-pub fn public_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let o = v4.octets();
-            !(v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_broadcast()
-                || v4.is_multicast()
-                || v4.is_unspecified()
-                || v4.is_documentation()
-                || o[0] == 0
-                || (o[0] == 100 && (64..128).contains(&o[1]))
-                || (o[0] == 198 && (o[1] == 18 || o[1] == 19))
-                || o[0] >= 240)
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return public_ip(IpAddr::V4(v4));
-            }
-            let s = v6.segments();
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (s[0] & 0xfe00) == 0xfc00
-                || (s[0] & 0xffc0) == 0xfe80)
-        }
-    }
-}
-
 /// How the box reaches other servers. Tests replace it.
 pub trait Net: Send + Sync {
     /// `GET url` asking for ActivityPub JSON.
@@ -65,7 +32,7 @@ impl Curl {
             .to_socket_addrs()
             .map_err(|_| Error::Invalid(format!("{host} does not resolve")))?
             .map(|a| a.ip())
-            .find(|ip| self.allow_private || public_ip(*ip))
+            .find(|ip| self.allow_private || Addresses::public_ip(*ip))
             .ok_or_else(|| Error::Invalid(format!("{host} is not a public address")))?;
         let ip = match ip {
             IpAddr::V6(v6) => format!("[{v6}]"),
@@ -170,6 +137,44 @@ impl Net for Curl {
                 "{url}: {}",
                 String::from_utf8_lossy(&out.stderr).trim()
             )))
+        }
+    }
+}
+
+/// Which addresses the box may reach for another server.
+pub struct Addresses;
+
+impl Addresses {
+    /// Whether an address is one the box may call on a stranger's word: not
+    /// loopback, the LAN, link-local, CGNAT, multicast or unspecified.
+    #[must_use]
+    pub fn public_ip(ip: IpAddr) -> bool {
+        match ip {
+            IpAddr::V4(v4) => {
+                let o = v4.octets();
+                !(v4.is_loopback()
+                    || v4.is_private()
+                    || v4.is_link_local()
+                    || v4.is_broadcast()
+                    || v4.is_multicast()
+                    || v4.is_unspecified()
+                    || v4.is_documentation()
+                    || o[0] == 0
+                    || (o[0] == 100 && (64..128).contains(&o[1]))
+                    || (o[0] == 198 && (o[1] == 18 || o[1] == 19))
+                    || o[0] >= 240)
+            }
+            IpAddr::V6(v6) => {
+                if let Some(v4) = v6.to_ipv4_mapped() {
+                    return Addresses::public_ip(IpAddr::V4(v4));
+                }
+                let s = v6.segments();
+                !(v6.is_loopback()
+                    || v6.is_unspecified()
+                    || v6.is_multicast()
+                    || (s[0] & 0xfe00) == 0xfc00
+                    || (s[0] & 0xffc0) == 0xfe80)
+            }
         }
     }
 }

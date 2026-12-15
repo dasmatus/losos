@@ -42,7 +42,7 @@ impl Store {
         self.db().execute(
             "INSERT INTO people (name, display, seen) VALUES (?1, ?2, ?3)
              ON CONFLICT (name) DO UPDATE SET display = excluded.display, seen = excluded.seen",
-            params![name, display, now()],
+            params![name, display, Text::now()],
         )?;
         Ok(())
     }

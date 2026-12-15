@@ -69,34 +69,41 @@ impl Document {
     }
 }
 
-/// Whether an `Accept` header asks for ActivityPub rather than a page.
-#[must_use]
-pub fn wants_activity(accept: &str) -> bool {
-    accept.contains("application/activity+json") || accept.contains("application/ld+json")
-}
-
-/// A new key pair for a person, as PEM (public SPKI, private PKCS#8).
-pub fn make_keys() -> Result<(String, String)> {
-    let private = RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048)
-        .map_err(|e| Error::Store(format!("no key: {e}")))?;
-    let public = RsaPublicKey::from(&private)
-        .to_public_key_pem(LineEnding::LF)
-        .map_err(|e| Error::Store(e.to_string()))?;
-    let private = private
-        .to_pkcs8_pem(LineEnding::LF)
-        .map_err(|e| Error::Store(e.to_string()))?
-        .to_string();
-    Ok((public, private))
-}
-
 mod actor;
 mod net;
 mod remote;
 mod sign;
+mod webfinger;
 pub use actor::*;
 pub use net::*;
 pub use remote::*;
 pub use sign::*;
+pub use webfinger::*;
+
+/// What every ActivityPub exchange starts from.
+pub struct Federation;
+
+impl Federation {
+    /// Whether an `Accept` header asks for ActivityPub rather than a page.
+    #[must_use]
+    pub fn wants_activity(accept: &str) -> bool {
+        accept.contains("application/activity+json") || accept.contains("application/ld+json")
+    }
+
+    /// A new key pair for a person, as PEM (public SPKI, private PKCS#8).
+    pub fn make_keys() -> Result<(String, String)> {
+        let private = RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048)
+            .map_err(|e| Error::Store(format!("no key: {e}")))?;
+        let public = RsaPublicKey::from(&private)
+            .to_public_key_pem(LineEnding::LF)
+            .map_err(|e| Error::Store(e.to_string()))?;
+        let private = private
+            .to_pkcs8_pem(LineEnding::LF)
+            .map_err(|e| Error::Store(e.to_string()))?
+            .to_string();
+        Ok((public, private))
+    }
+}
 
 #[cfg(test)]
 mod tests;

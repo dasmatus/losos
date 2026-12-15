@@ -12,11 +12,11 @@ impl Store {
                 "a reply from another server cannot be edited here".into(),
             ));
         }
-        let body = body_ok(body, Limit::Body.size())?;
-        let html = render(body, Flavour::Md)?;
+        let body = Text::body_ok(body, Limit::Body.size())?;
+        let html = Text::render(body, Flavour::Md)?;
         self.db().execute(
             "UPDATE posts SET body = ?2, html = ?3, edited = ?4 WHERE id = ?1",
-            params![post, body, html, now()],
+            params![post, body, html, Text::now()],
         )?;
         self.post(post)
     }

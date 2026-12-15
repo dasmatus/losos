@@ -58,7 +58,7 @@ impl Blogs {
         if !Requests::name_ok(&name) {
             return Views::missing(f, req).await;
         }
-        if ap::wants_activity(Requests::header(&req, "accept")) {
+        if ap::Federation::wants_activity(Requests::header(&req, "accept")) {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };
@@ -67,7 +67,7 @@ impl Blogs {
                 if !f.store.known(&n)? {
                     return Err(Error::NotFound);
                 }
-                let (public, _) = f.store.keys(&n, ap::make_keys)?;
+                let (public, _) = f.store.keys(&n, ap::Federation::make_keys)?;
                 Ok((f.store.display(&n)?, public))
             })
             .await;
@@ -150,7 +150,7 @@ impl Blogs {
             esc(&home),
             esc(&home),
             esc(&home),
-            ap::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0))
+            ap::Signatures::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0))
         ));
         for a in &articles {
             let url = format!("{base}{}", page::article_href(&name, &a.slug));
@@ -159,8 +159,8 @@ impl Blogs {
                 esc(&a.title),
                 esc(&url),
                 esc(&url),
-                ap::rfc3339(a.published),
-                ap::rfc3339(a.updated.unwrap_or(a.published)),
+                ap::Signatures::rfc3339(a.published),
+                ap::Signatures::rfc3339(a.updated.unwrap_or(a.published)),
                 esc(&display),
                 esc(&a.summary),
                 esc(&a.html)
