@@ -13,8 +13,9 @@
 #   * the letter's address block sits in the window the template names;
 #   * no page is wider than a phone (report.json).
 #
-# `before`, a path to an earlier admin-ui/app, builds that UI instead and
-# only takes the store's picture, for the Before column.
+# `before`, a path to an earlier admin-ui/app, builds that UI instead, for
+# the Before column: the store as it was, and the same two templates, put in
+# the owner's files over WebDAV, opened in that UI's Office.
 {
   pkgs,
   before ? null,
@@ -99,8 +100,9 @@ pkgs.testers.nixosTest {
             )
         finally:
             laptop.copy_from_machine(f"/tmp/screens/{plan}", "")
+        # The earlier UI's phone page does scroll sideways; that is in its picture.
         for seen in json.loads(laptop.succeed(f"cat /tmp/screens/{plan}/report.json")):
-            assert seen["pageWidth"] <= seen["width"], f"{plan}: a page scrolls sideways: {seen}"
+            assert not AFTER or seen["pageWidth"] <= seen["width"], f"{plan}: a page scrolls sideways: {seen}"
 
     with subtest("claim the box and sign in"):
         claim = json.dumps({"name": "matus", "password": PASSWORD})
@@ -122,7 +124,21 @@ pkgs.testers.nixosTest {
     if AFTER:
         with subtest("two templates added land in the owner's files, opened in Office"):
             capture("office")
+    else:
+        with subtest("the same two templates, put in over WebDAV, opened in Office"):
+            dav = f"-f -u 'matus:{PASSWORD}' https://{BOX}/remote.php/webdav"
+            curl(f"{dav}/Templates -X MKCOL")
+            for folder, name, slug in [
+                ("Germany", "${din}", "din-5008-form-b"),
+                ("Slovakia", "${thesis}", "stn-iso-7144-thesis"),
+            ]:
+                curl(f"{dav}/Templates/{folder} -X MKCOL")
+                laptop.copy_from_host("${templates}/" + slug + ".tmplt", f"/tmp/{slug}.tmplt")
+                path = urllib.parse.quote(f"Templates/{folder}/{name}")
+                curl(f"{dav}/{path} -T /tmp/{slug}.tmplt")
+            capture("office")
 
+    if AFTER:
         with subtest("the box holds each template as checked in"):
             for folder, name, slug in [
                 ("Germany", "${din}", "din-5008-form-b"),

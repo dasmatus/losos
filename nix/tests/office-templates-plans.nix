@@ -1,7 +1,9 @@
 # The pictures nix/tests/office-templates.nix takes, as plans for
 # nix/tests/screens/capture.ts: the store's Templates view on a light desktop
 # and a dark phone, then two templates added and opened in LosOS Office.
-# Before the change (`after` false) only the store's page is taken.
+# Before the change (`after` false) the same screens are taken on the
+# earlier UI: the store with no Templates view, and the two templates, put in
+# the owner's files by the test, opened in that UI's Office.
 { pkgs, after }:
 
 let
@@ -67,17 +69,26 @@ let
           dpr = 2;
         }
       ];
-      shots = lib.optionals after [
-        {
-          name = "template-added";
-          path = "/apps?view=templates";
-          waitFor.selector = ready;
-          steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis";
-        }
+      shots = [
+        (
+          if after then
+            {
+              name = "template-added";
+              path = "/apps?view=templates";
+              waitFor.selector = ready;
+              steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis";
+            }
+          else
+            {
+              name = "template-added";
+              path = "/apps";
+              waitFor.selector = "[data-testid=store-shelf]";
+            }
+        )
         {
           name = "din-5008-letter";
           path = "/cloud/files";
-          steps = open "Germany" din ++ [ { waitFor.selector = ".letter-address"; } ];
+          steps = open "Germany" din ++ lib.optional after { waitFor.selector = ".letter-address"; };
         }
         {
           name = "stn-thesis";
