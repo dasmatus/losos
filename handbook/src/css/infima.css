@@ -1,0 +1,107 @@
+/* Infima, the stylesheet under Docusaurus's own parts, on the box's
+ * palette (tokens.css), so a page's text, links, code and tables take the
+ * same ink, accent and radii as the web UI. The palette already switches
+ * between light and dark on <html>, so one block covers both: it repeats
+ * under [data-theme='dark'] only because Infima declares its dark values
+ * there, at the same specificity as :root. */
+:root,
+[data-theme='dark'] {
+  --ifm-color-primary: var(--accent);
+  --ifm-color-primary-dark: var(--accent);
+  --ifm-color-primary-darker: var(--accent);
+  --ifm-color-primary-darkest: var(--accent);
+  --ifm-color-primary-light: var(--accent);
+  --ifm-color-primary-lighter: var(--accent);
+  --ifm-color-primary-lightest: var(--accent);
+  --ifm-background-color: var(--ground);
+  --ifm-background-surface-color: var(--surface);
+  --ifm-font-color-base: var(--ink);
+  --ifm-font-color-secondary: var(--muted);
+  --ifm-heading-color: var(--ink);
+  --ifm-link-color: var(--accent);
+  --ifm-link-hover-color: var(--accent);
+  --ifm-color-emphasis-100: var(--sunk);
+  --ifm-color-emphasis-200: var(--hair);
+  --ifm-color-emphasis-300: var(--line);
+  --ifm-color-emphasis-600: var(--muted);
+  --ifm-color-emphasis-700: var(--muted);
+  --ifm-color-emphasis-800: var(--ink);
+  --ifm-color-content-secondary: var(--muted);
+  --ifm-toc-border-color: var(--line);
+  --ifm-hr-background-color: var(--hair);
+  --ifm-table-border-color: var(--hair);
+  --ifm-table-head-background: var(--sunk);
+  --ifm-table-stripe-background: transparent;
+  --ifm-code-background: var(--sunk);
+  --ifm-pre-background: var(--sunk);
+  --ifm-blockquote-border-color: var(--line);
+  --ifm-blockquote-color: var(--muted);
+  --ifm-footer-background-color: var(--ground);
+  --ifm-footer-color: var(--muted);
+  --ifm-footer-link-color: var(--muted);
+  --ifm-footer-link-hover-color: var(--ink);
+  --ifm-footer-title-color: var(--ink);
+  --ifm-dropdown-background-color: var(--surface);
+  --ifm-dropdown-hover-background-color: var(--sunk);
+  --ifm-breadcrumb-color-active: var(--accent);
+  --ifm-breadcrumb-item-background-active: var(--accent-wash);
+  --ifm-scrollbar-track-background-color: transparent;
+  --ifm-scrollbar-thumb-background-color: var(--line);
+  --ifm-scrollbar-thumb-hover-background-color: var(--faint);
+  --ifm-hover-overlay: var(--sunk);
+  --docusaurus-highlighted-code-line-bg: var(--accent-wash);
+}
+
+:root {
+  /* The web UI's type: its interface font at 15px for reading, its code
+   * font, its two radii and its two shadows. */
+  --ifm-font-family-base: var(--font-ui);
+  --ifm-font-family-monospace: var(--font-code);
+  --ifm-font-size-base: 15px;
+  --ifm-line-height-base: 1.6;
+  --ifm-code-font-size: 88%;
+  --ifm-global-radius: var(--control-radius);
+  --ifm-card-border-radius: var(--card-radius);
+  --ifm-button-border-radius: var(--control-radius);
+  --ifm-global-shadow-lw: var(--elev-card);
+  --ifm-global-shadow-md: var(--elev-card);
+  --ifm-global-shadow-tl: var(--elev-pop);
+  --ifm-spacing-horizontal: 1rem;
+  /* No bar across the top: sticky parts stick to the window's edge. */
+  --ifm-navbar-height: 0px;
+}
+
+/* The page under everything: the box's ground, its ink, and its focus
+ * ring. On a phone the page ends above the bottom bar (--bottom-nav, as on
+ * the box) and clear of a notch. */
+:root {
+  --bottom-nav: 0px;
+}
+:root:has([data-slot='bottom-nav']) {
+  --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+}
+body {
+  background: var(--ground);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  padding-bottom: var(--bottom-nav);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+code,
+kbd,
+samp,
+pre {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
