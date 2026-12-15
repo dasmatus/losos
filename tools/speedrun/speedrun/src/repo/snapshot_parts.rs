@@ -117,11 +117,12 @@ impl Repo {
         let (walked, cache) = std::thread::scope(|s| {
             let loading = s.spawn(|| cache_path.load_stat_cache());
             // A walker mostly waits on the kernel: twice the workers when
-            // warm, four times on a cold disk, which measured fastest.
+            // warm. A cold disk wants many reads in flight whatever the
+            // core count: sixteen measured fastest on two CPUs too.
             let walkers = match (jobs, cache_state) {
                 (0 | 1, _) => 1,
                 (_, CacheState::Warm) => (jobs * 2).min(16),
-                (_, CacheState::Cold) => (jobs * 4).min(16),
+                (_, CacheState::Cold) => 16,
             };
             let walked = self.root.walk_tree("", &ctx, walkers);
             (walked, loading.join().unwrap_or_default())
