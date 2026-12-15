@@ -35,6 +35,8 @@ let
   dir = "/var/lib/losos-exit";
   keyDir = "/var/lib/losos-exit-key";
   peersFile = "${dir}/peers.json";
+  # The registrar's preshared keys (edge/registrar/src/exit/preshared.rs).
+  pskDir = "${dir}/preshared";
   publicKeyFile = "${dir}/public.key";
 
   # The edge takes the subnet's first address. The registrar refuses a
@@ -77,15 +79,19 @@ let
     ];
     text = ''
       # Make the interface's peers what peers.json says: add or move the
-      # enrolled ones, remove the rest. A missing file is no peers.
-      want=$(jq -r 'to_entries[] | "\(.value.public_key) \(.value.address)"' ${peersFile} 2>/dev/null || true)
+      # enrolled ones, remove the rest. A missing file is no peers. A peer
+      # whose id has a file in ${pskDir} gets it as its preshared key, any
+      # other none (/dev/null clears one).
+      want=$(jq -r 'to_entries[] | "\(.key) \(.value.public_key) \(.value.address)"' ${peersFile} 2>/dev/null || true)
       have=$(wg show losos-exit peers)
-      while read -r key address; do
+      while read -r id key address; do
         [ -n "$key" ] || continue
-        wg set losos-exit peer "$key" allowed-ips "$address/32"
+        psk=${pskDir}/$id
+        [ -f "$psk" ] || psk=/dev/null
+        wg set losos-exit peer "$key" allowed-ips "$address/32" preshared-key "$psk"
       done <<<"$want"
       for key in $have; do
-        grep -q "^$key " <<<"$want" || wg set losos-exit peer "$key" remove
+        grep -q " $key " <<<"$want" || wg set losos-exit peer "$key" remove
       done
     '';
   };
@@ -106,6 +112,7 @@ in
         systemd.tmpfiles.rules = [
           "d ${dir} 2750 root losos-exit - -"
           "d ${keyDir} 0700 root root - -"
+          "d ${pskDir} 0700 root root - -"
         ];
 
         networking.wireguard.interfaces.losos-exit = {

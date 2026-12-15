@@ -25,7 +25,12 @@ losos.edgeGateway.tenants.alice.exit = true;
 ## Wie ein Computer beitritt
 
 Ein Mieter meldet mit `POST /exit` einen WireGuard-Schlüssel an und schickt
-seine Id, sein Token und den Schlüssel. Die Edge antwortet mit:
+seine Id, sein Token und den Schlüssel, dazu wahlweise `preshared_key`: 32
+zufällige Bytes in Standard-Base64, die die Edge als WireGuard-Preshared-Key
+auf den Peer setzt. Der Schlüssel fließt in jeden Handshake ein, sodass eine
+Aufzeichnung des Tunnels auch dann zu bleibt, wenn jemand später X25519
+bricht; er kommt über das TLS der Edge, dessen Schlüsseltausch der Hybrid
+X25519MLKEM768 ist. Die Edge antwortet mit:
 
 | Feld | Was es ist |
 | --- | --- |
@@ -34,6 +39,7 @@ seine Id, sein Token und den Schlüssel. Die Edge antwortet mit:
 | `allowed_ips` | `0.0.0.0/0` und `::/0`: alles geht in den Tunnel |
 | `onion`, `onion_port` | die eigene Onion-Adresse der Edge für die SOCKS-Tür unten, wenn sie eine hat |
 | `socks_username`, `socks_password` | die Zugangsdaten für diese Tür; das Passwort ist bei jeder Anmeldung neu |
+| `preshared` | `true`, wenn die Edge den Preshared Key auf den Peer gesetzt hat; eine ältere Edge lässt es weg, und der Computer darf dann keinen setzen, sonst kommt kein Handshake zustande |
 
 `POST /exit/leave` meldet den Computer wieder ab. Ein Mieter ohne `exit`
 bekommt 403, ein Schlüssel, der schon für eine andere Id angemeldet ist,
@@ -43,7 +49,9 @@ Der Registrar hält die angemeldeten Computer in
 `/var/lib/losos-exit/peers.json`. `losos-exit-sync` setzt sie bei jeder
 Änderung der Datei auf die Schnittstelle und nimmt die gegangenen herunter.
 Der private WireGuard-Schlüssel der Edge bleibt in `/var/lib/losos-exit-key`,
-das nur root lesen kann.
+das nur root lesen kann, die Preshared Keys in
+`/var/lib/losos-exit/preshared/`, ebenfalls nur für root. Eine neue Anmeldung
+ohne Preshared Key oder eine Abmeldung verwirft den alten.
 
 ## Was sie hinauslässt
 
