@@ -37,6 +37,8 @@ use anyhow::Context;
 use std::path::Path;
 use std::time::Instant;
 
+mod chat_sso;
+
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -8759,6 +8761,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
                 .route("/api/chat/session", web::post().to(post_chat_session))
+                .route(
+                    "/api/chat/sso",
+                    web::get().to(chat_sso::SingleSignOn::start),
+                )
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
@@ -8776,6 +8782,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
+                .route(
+                    "/internal/chat/cas/proxyValidate",
+                    web::get().to(chat_sso::SingleSignOn::check_ticket),
+                )
                 .route("/api/tag", web::get().to(get_tag))
                 .route("/api/tag/areas", web::post().to(post_tag_area))
                 .route("/api/tag/assistants", web::post().to(post_tag_assistant))
