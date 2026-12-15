@@ -101,6 +101,7 @@ pub mod signin;
 pub mod signon;
 pub mod site;
 pub mod store;
+pub mod super_duper_secure;
 pub mod supervisor;
 pub mod tag;
 pub mod textsearch;
