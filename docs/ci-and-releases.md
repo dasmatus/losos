@@ -186,7 +186,25 @@ under Settings, Rules, Rulesets, New branch ruleset:
 With many pull requests open, "up to date" means merging `main` into each
 before it can land. A merge queue does that merging itself: tick "Require
 merge queue" instead. `ci.yml` already runs on `merge_group`, every lane,
-so the queue's runs report `result`.
+so the queue's runs report `result`. GitHub offers merge queues only to
+repositories an organization owns, so on a personal repository
+`branch-update.yml` does the merging instead.
+
+`branch-update.yml` merges `main` into every open pull request that has
+fallen behind, after each history-scrub run (so after every push to
+`main`), after each `ci` run and hourly. It leaves a branch alone while
+any check on its head commit is still running, because the update would
+cancel that run, and it skips drafts and forks. A branch that conflicts
+gets one comment per head commit. Stacked pull requests are visited
+bottom up and get the branch below merged in, not `main`. The merge is
+made on GitHub's side with the subject `Merge branch '<base>'`, which the
+history scrub leaves alone; the Update branch button's subject names the
+`claude/` head, so the scrub rewrites it and restarts the branch's CI.
+It merges with the `BRANCH_UPDATE_TOKEN` secret (or
+`LOCKFILE_UPDATE_TOKEN`): a fine-grained token for this repository with
+Contents, Pull requests and Workflows read and write and Checks read. A
+`GITHUB_TOKEN` push starts no CI, so without either secret the bot only
+reports. Run it by hand from the Actions tab for a dry run.
 
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
