@@ -3,22 +3,12 @@
 use actix_web::dev::{Service as _, ServiceResponse};
 use actix_web::http::StatusCode;
 use actix_web::test::{call_service, init_service, read_body_json, TestRequest};
-use actix_web::{web, App};
-use losos_ctl::people::People;
-use losos_ctl::setup::validate_password;
+use actix_web::App;
 use losos_ctl::signon::http::Route;
-use losos_ctl::signon::service::Service;
-use losos_ctl::signon::store::Store;
 use serde_json::{json, Value};
+use signon_common::Eva;
 
-fn service(dir: &tempfile::TempDir, groups: &[&str]) -> web::Data<Service> {
-    let people = People::new(dir.path().join("users.yml"), None);
-    let secret = validate_password("Correct horse 1!").expect("a valid password");
-    people
-        .add("eva", "Eva Nová", "eva@example.org", &secret, groups)
-        .expect("add");
-    web::Data::new(Service::new(people, Store::memory().expect("store")))
-}
+mod signon_common;
 
 fn from_box(req: TestRequest) -> TestRequest {
     req.insert_header(("host", "box.local"))
@@ -39,10 +29,8 @@ fn cookie_of(set_cookie: &str) -> String {
 #[actix_web::test]
 async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
     let dir = tempfile::tempdir().expect("dir");
-    let app = init_service(
-        App::new().configure(|c| Route::register(c, service(&dir, &["losos-admins"]))),
-    )
-    .await;
+    let eva = Eva::on(&dir, &["losos-admins"]);
+    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
 
     let health = call_service(
         &app,
@@ -51,7 +39,7 @@ async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
     .await;
     assert_eq!(health.status(), StatusCode::OK);
 
-    let body = json!({ "username": "eva", "password": "Correct horse 1!", "targetURL": "https://box.local/cloud/" });
+    let body = json!({ "username": "eva", "password": eva.password, "targetURL": "https://box.local/cloud/" });
     let signed = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))
@@ -119,7 +107,8 @@ async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
 #[actix_web::test]
 async fn wrong_passwords_get_authelias_answer_and_a_ban() {
     let dir = tempfile::tempdir().expect("dir");
-    let app = init_service(App::new().configure(|c| Route::register(c, service(&dir, &[])))).await;
+    let eva = Eva::on(&dir, &[]);
+    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
     let wrong = json!({ "username": "eva", "password": "nope" });
     for _ in 0..3 {
         let r = app
@@ -135,7 +124,7 @@ async fn wrong_passwords_get_authelias_answer_and_a_ban() {
         let body: Value = read_body_json(r).await;
         assert_eq!(body["status"], "KO");
     }
-    let right = json!({ "username": "eva", "password": "Correct horse 1!" });
+    let right = json!({ "username": "eva", "password": eva.password });
     let r = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))
@@ -153,11 +142,9 @@ async fn wrong_passwords_get_authelias_answer_and_a_ban() {
 #[actix_web::test]
 async fn a_locked_person_is_kept_out_of_the_apps_and_strangers_are_asked_to_sign_in() {
     let dir = tempfile::tempdir().expect("dir");
-    let app = init_service(
-        App::new().configure(|c| Route::register(c, service(&dir, &["losos-locked"]))),
-    )
-    .await;
-    let body = json!({ "username": "eva", "password": "Correct horse 1!" });
+    let eva = Eva::on(&dir, &["losos-locked"]);
+    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
+    let body = json!({ "username": "eva", "password": eva.password });
     let signed = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))

@@ -3,20 +3,12 @@
 use actix_web::dev::ServiceResponse;
 use actix_web::http::StatusCode;
 use actix_web::test::{call_service, init_service, read_body, TestRequest};
-use actix_web::{web, App};
-use losos_ctl::people::People;
-use losos_ctl::setup::validate_password;
+use actix_web::App;
 use losos_ctl::signon::http::Route;
 use losos_ctl::signon::page::{Assets, SignInPage};
-use losos_ctl::signon::service::Service;
-use losos_ctl::signon::store::Store;
+use signon_common::Eva;
 
-fn service(dir: &tempfile::TempDir) -> web::Data<Service> {
-    let people = People::new(dir.path().join("users.yml"), None);
-    let secret = validate_password("Correct horse 1!").expect("a valid password");
-    people.add("eva", "Eva", "", &secret, &[]).expect("add");
-    web::Data::new(Service::new(people, Store::memory().expect("store")))
-}
+mod signon_common;
 
 fn header(r: &ServiceResponse, name: &str) -> String {
     r.headers()
@@ -39,7 +31,8 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     let dir = tempfile::tempdir().expect("dir");
     let tokens_file = dir.path().join("tokens.css");
     std::fs::write(&tokens_file, ":root { --accent: #0e6e7d; }").expect("tokens");
-    let s = service(&dir);
+    let eva = Eva::on(&dir, &[]);
+    let s = eva.service;
     let app = init_service(
         App::new()
             .configure(|c| Route::register(c, s.clone()))
@@ -88,9 +81,12 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
 
     let signed = call_service(
         &app,
-        post("username=eva&password=Correct+horse+1%21&remember=1&rd=%2Fcloud%2F")
-            .insert_header(("sec-fetch-site", "same-origin"))
-            .to_request(),
+        post(&format!(
+            "username=eva&password={}&remember=1&rd=%2Fcloud%2F",
+            eva.password
+        ))
+        .insert_header(("sec-fetch-site", "same-origin"))
+        .to_request(),
     )
     .await;
     assert_eq!(signed.status(), StatusCode::SEE_OTHER);
@@ -113,7 +109,8 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
 #[actix_web::test]
 async fn a_refusal_and_a_foreign_form_show_the_page_again() {
     let dir = tempfile::tempdir().expect("dir");
-    let s = service(&dir);
+    let eva = Eva::on(&dir, &[]);
+    let s = eva.service;
     let app = init_service(
         App::new()
             .configure(|c| SignInPage::register(c, Assets::default()))
@@ -135,13 +132,13 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
         "a target off the box is dropped"
     );
 
-    let foreign = post("username=eva&password=Correct+horse+1%21")
+    let foreign = post(&format!("username=eva&password={}", eva.password))
         .insert_header(("origin", "https://evil.example"));
     let foreign = call_service(&app, foreign.to_request()).await;
     assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
     assert!(header(&foreign, "set-cookie").is_empty());
 
-    let cross = post("username=eva&password=Correct+horse+1%21")
+    let cross = post(&format!("username=eva&password={}", eva.password))
         .insert_header(("sec-fetch-site", "cross-site"));
     assert_eq!(
         call_service(&app, cross.to_request()).await.status(),

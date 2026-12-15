@@ -61,7 +61,8 @@ impl Service {
             return verify_password(hash, password);
         }
         let decoy = self.decoy.get_or_init(|| {
-            hash_password(&crate::setup::Secret::new("decoy password, never set"))
+            Token::fresh()
+                .and_then(|random| hash_password(&crate::setup::Secret::new(random.expose())))
                 .unwrap_or_default()
         });
         let _ = verify_password(decoy, password);
