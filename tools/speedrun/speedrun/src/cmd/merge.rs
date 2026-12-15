@@ -105,6 +105,7 @@ impl Session {
             message: format!("speedrun: restore snapshot {}", target.short()),
             author: repo.author(),
             time: crate::repo::UnixSecs::now().0,
+            git: None,
         };
         let id = store.put(&Object::Commit(commit))?;
         repo.set_head(id)?;

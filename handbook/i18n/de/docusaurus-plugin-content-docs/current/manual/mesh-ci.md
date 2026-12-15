@@ -8,12 +8,15 @@ slug: /manual/mesh-ci
 
 ![Mesh CI: der Runner dieser Box und wann er Jobs anderer Boxen nimmt, dann die Läufe, einer läuft, einer abgebrochen und zwei bestanden, oben Workflow ausführen.](@site/docs/img/mesh-ci-de.png)
 
-Mesh CI führt die GitHub-Actions-Workflows in deinen Repositorys in
-[LosOS Repos](losos-repos) aus. Ein Push oder ein Pull-Request startet die
-Workflows im Ordner `.github/workflows/` des Commits, die Boxen deines
-Mesh teilen sich die Jobs, und das Ergebnis jedes Jobs steht am Commit und
-in den Checks des Pull-Requests. **Mesh CI** in der Seitenleiste öffnet es
-unter `/ci`.
+Mesh CI ist der Build-Dienst des Mesh. Es baut, was du in deine
+Repositorys in [LosOS Repos](losos-repos) pushst, nach den
+GitHub-Actions-Workflows im Ordner `.github/workflows/` des Commits, und die
+Boxen deines Mesh teilen sich die Jobs. **Mesh CI** in der Seitenleiste
+öffnet es unter `/ci`.
+
+Prüfungen sind nicht seine Aufgabe. LosOS Repos prüft jeden Push selbst,
+also schreibt Mesh CI nichts an den Commit oder in die Checks eines
+Pull-Requests und führt keine `pull_request`-Workflows aus.
 
 ## Wann Mesh CI da ist \{#when-mesh-ci-is-there}
 
@@ -26,7 +29,7 @@ bleiben auf der Platte und kommen mit ihr zurück.
 ## Läufe \{#runs}
 
 Die Seite zeigt die neuesten Läufe zuerst: den Workflow, seine Nummer, was
-ihn gestartet hat (ein Push, ein Pull-Request oder **Workflow ausführen**),
+ihn gestartet hat (ein Push oder **Workflow ausführen**),
 das Repository, den Commit und wie lange er gedauert hat. Öffne einen Lauf,
 um seine Jobs zu sehen. Bei jedem Job steht, wo er lief: **Diese Box**
 oder **Mesh** mit dem Namen der Box, die ihn übernommen hat. Wähle einen
@@ -121,8 +124,8 @@ damit die eigene Arbeit der Box vorgeht.
 Workflows werden als GitHub-Actions-Workflows gelesen, also laufen die
 meisten unverändert:
 
-- `on: push`, `pull_request` und `workflow_dispatch`, mit Branch- und
-  Tag-Filtern;
+- `on: push` und `workflow_dispatch`, mit Branch- und Tag-Filtern. Ein
+  `pull_request`-Trigger startet nichts;
 - Jobs mit `needs`, `if`, `strategy.matrix`, `outputs`, `env`, `defaults`
   und `timeout-minutes` sowie die `${{ }}`-Ausdrücke;
 - Schritte mit `run` und Actions aus `uses`: JavaScript-, Composite- und

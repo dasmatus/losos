@@ -125,6 +125,7 @@ impl<'r> Importer<'r> {
             message: String::from_utf8_lossy(&message).into_owned(),
             author: ident,
             time,
+            git: None,
         };
         let id = store.put(&Object::Commit(commit))?;
         if let Some(m) = mark {

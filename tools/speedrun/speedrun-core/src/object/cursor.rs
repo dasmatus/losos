@@ -39,4 +39,13 @@ impl<'a> Cursor<'a> {
         let s = core::str::from_utf8(raw).map_err(|_| Error::Corrupt("invalid utf-8"))?;
         Ok(s.to_string())
     }
+
+    /// An optional field that ends the object: its bytes, if any.
+    pub(crate) fn rest_field(&mut self) -> Result<Option<alloc::vec::Vec<u8>>> {
+        if self.pos == self.buf.len() {
+            return Ok(None);
+        }
+        let n = self.u32()? as usize;
+        Ok(Some(self.take(n)?.to_vec()))
+    }
 }

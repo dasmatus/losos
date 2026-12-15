@@ -48,6 +48,7 @@ pub(crate) fn snapshot(
             message: "snap".into(),
             author: "test".into(),
             time: 1_700_000_000,
+            git: None,
         }))
         .unwrap()
 }

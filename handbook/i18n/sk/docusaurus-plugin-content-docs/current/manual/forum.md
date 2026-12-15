@@ -1,0 +1,77 @@
+---
+title: LosOS Fórum a blogy
+sidebar_position: 4.75
+slug: /manual/forum
+---
+
+# LosOS Fórum a blogy
+
+LosOS Fórum je vlastné miesto zariadenia na rozhovory: kategórie s témami a
+odpoveďami na veci, ktoré sa oplatí ponechať, a kanály na rýchle správy.
+Každý, kto má na zariadení účet, má aj blog, ktorý môžu sledovať ľudia
+inde vo fedivesmíre (Mastodon a iné servery ActivityPub). Oboje nájdete na
+`https://<adresa>/forum/` a `https://<adresa>/blog/`, v bočnom paneli pod
+**Fórum** a **Blogy**.
+
+## Kto môže čítať a kto písať
+
+Fórum a blogy si môže prečítať ktokoľvek, kto sa k zariadeniu dostane, aj
+bez účtu, takže ich nájdu aj vyhľadávače. Stránky kreslí zariadenie a
+fungujú rovnako aj s vypnutým JavaScriptom.
+
+Ak chcete písať, prihláste sa cez LosOS Login. Písanie je otvorené, kým sa
+zariadenie dostane priamo k oficiálnemu edge alebo je súčasťou hlavného
+klastra. Za miestnou bránou alebo úplne bez edge zostanú stránky čitateľné
+a povedia, prečo sa nedá nič uverejniť; formuláre sa vrátia, keď sa vráti
+spojenie.
+
+## Kategórie a témy
+
+Úvodná stránka ukazuje kategórie s ich najnovšou témou. **Najnovšie**
+ukazuje najnovšie témy zo všetkých kategórií. Otvorte kategóriu a novú tému
+začnite cez **Nová téma**; odpovede patria na koniec témy. Príspevky sú v
+Markdowne.
+
+Svoje príspevky môžete zmeniť alebo odstrániť. Správcovia môžu tému aj
+pripnúť navrch kategórie, zamknúť ju pred odpoveďami, odstrániť akýkoľvek
+príspevok a pridávať kategórie. Témy v kategórii **Announcements** začínajú iba správcovia.
+
+## Kanály
+
+Kanál, napríklad **Lounge**, je jeden priebežný rozhovor. Napíšte správu a
+stlačte Enter; Shift+Enter začne nový riadok. Nové správy sa objavia samy
+každých pár sekúnd. S vypnutým JavaScriptom formulár odošle správu aj tak a
+stránka ukáže nové správy, keď sa znovu načíta.
+
+## Váš blog
+
+Váš blog je na `/blog/<vaše meno>`. Príspevok uverejníte cez **Napísať článok**;
+text je MDX, rovnako ako v LosOS Office a Poznámkach, a adresu zariadenie
+odvodí z názvu. Príspevok môžete neskôr zmeniť alebo stiahnuť.
+
+Každý príspevok má pod sebou komentáre. Sú to témy v kategórii **Blog comments** vo Fóre, takže odpoveď tam a komentár pod príspevkom sú to isté.
+
+## Vo fedivesmíre
+
+Kým je písanie otvorené a zariadenie má verejný názov (vašu vlastnú doménu
+alebo názov, ktorý mu dá jeho edge), každý blog je aj účtom vo fedivesmíre,
+`@<vaše meno>@<verejný názov>`. Vyhľadajte ho z Mastodonu a sledujte ako
+ktorýkoľvek iný účet. Nové príspevky, zmeny a odstránenia idú sledujúcim;
+ich odpovede na príspevok prídu ako komentáre pod ním a odpoveď, ktorú jej
+autor zmaže, zmizne aj tu.
+
+Každá požiadavka medzi servermi je podpísaná. Zariadenie prijme aktivitu,
+iba keď jej podpis sedí ku kľúču účtu, od ktorého vraj pochádza, a nikdy
+nesťahuje adresy vo vašej vlastnej sieti v mene niekoho iného.
+
+## Iné aplikácie
+
+Iné aplikácie na zariadení používajú komentáre Fóra cez
+`GET /api/forum/comments?ref=<odkaz>` a `POST /api/forum/comments` s
+`{ref, title, url, body}`. Prvý komentár k odkazu otvorí tému v kategórii **Blog comments**; ďalšie na ňu odpovedajú.
+
+## Zálohy
+
+Fórum, blogy, ich sledujúci a podpisové kľúče blogov sú jeden súbor,
+`/var/lib/losos-forum/forum.sqlite`, ktorý záloha zariadenia skopíruje a
+obnova vráti späť.

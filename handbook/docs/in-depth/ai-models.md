@@ -97,6 +97,9 @@ answers one request at a time.
 Before an answer the edge checks that the balance covers the most that
 answer can cost, and that every tap still has room under its hourly rate.
 A new tap starts with an hour of room, so the buyer is served at once.
+While an answer runs, the most it can cost stays set aside from the
+balance, so two meters paid from one wallet cannot both spend the same
+money.
 
 ### Settling
 

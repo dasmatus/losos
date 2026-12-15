@@ -1,7 +1,8 @@
 //! From parsed arguments to the command that runs them.
 
-use super::{Cli, CloneRepo, Cmd, RepoInit};
+use super::{Cli, Cmd, RepoInit};
 use crate::error::Result;
+use crate::http::Target;
 use crate::repo::{FsStore, Repo};
 use std::path::{Path, PathBuf};
 
@@ -36,7 +37,7 @@ impl Cli {
             Cmd::Init { path } => path.init_at().map(|_| ()),
             Cmd::Clone { src, dst } => {
                 let dst = dst.unwrap_or_else(|| src.clone_dir_name());
-                src.clone_repo(&dst, session.jobs())
+                Target::parse(&src.to_string_lossy()).clone_into(&dst, session.jobs())
             }
             Cmd::Status => session.status(),
             Cmd::Diff => Repo::run_open(Repo::diff),
@@ -60,6 +61,8 @@ impl Cli {
                 Repo::run_open(|repo, store| repo.export_git(store, session.jobs(), &target))
             }
             Cmd::Remote { cmd } => cmd.run(),
+            Cmd::Serve { cmd } => cmd.run(),
+            Cmd::Mirror { cmd } => cmd.run(),
             Cmd::Check { all, force } => {
                 Repo::run_open(|repo, store| repo.run_check(store, session.jobs(), all, force))
             }
@@ -105,6 +108,7 @@ impl CloneDirName for Path {
             .map(|s| s.to_string_lossy().into_owned())
             .filter(|s| !s.is_empty() && s != ".")
             .unwrap_or_else(|| "speedrun-clone".to_string());
-        PathBuf::from(base.strip_suffix(".speedrun").unwrap_or(&base))
+        let base = base.strip_suffix(".speedrun").unwrap_or(&base);
+        PathBuf::from(base.strip_suffix(".git").unwrap_or(base))
     }
 }

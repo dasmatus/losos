@@ -147,6 +147,7 @@ impl Repo {
             parents,
             author: self.author(),
             time: crate::repo::UnixSecs::now().0,
+            git: None,
         };
         store.store_trees(vouched, tree_objects)?;
         let id = store.put(&Object::Commit(commit))?;

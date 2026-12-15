@@ -69,6 +69,19 @@ pub(crate) enum Cmd {
     /// Import a git repository: branches become workspaces, the
     /// checked-out branch becomes main. Needs git on PATH.
     ImportGit { repo: PathBuf },
+    /// A bare store kept as a lossless mirror of a git repository
+    /// (the `LosOS` Repos server side): every object exports back to
+    /// the same SHA-1.
+    Mirror {
+        #[command(subcommand)]
+        cmd: crate::mirror_cmd::MirrorCmd,
+    },
+    /// The server half of sync over HTTP, stdin to stdout, for a web
+    /// server (`LosOS` Repos) to pipe requests through.
+    Serve {
+        #[command(subcommand)]
+        cmd: crate::mirror_cmd::ServeCmd,
+    },
     /// Export every workspace to a git repository (created bare if
     /// PATH does not exist): workspaces become branches.
     ExportGit { target: PathBuf },

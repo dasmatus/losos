@@ -2,8 +2,8 @@
 
 use super::{CacheCmd, FileKey, RemoteCmd, SyncCmd};
 use crate::error::{Fail, Result};
+use crate::http::Target;
 use crate::repo::Repo;
-use std::path::PathBuf;
 
 impl SyncCmd {
     /// Push to, pull from or push Git to a remote, with `jobs` workers.
@@ -11,12 +11,10 @@ impl SyncCmd {
         let (repo, mut store) = Repo::open_current()?;
         match self {
             SyncCmd::Push { remote } => {
-                let target = repo.resolve_target(&remote);
-                repo.push(&mut store, jobs, &PathBuf::from(target))
+                Target::parse(&repo.resolve_target(&remote)).push(&repo, &mut store, jobs)
             }
             SyncCmd::Pull { remote } => {
-                let target = repo.resolve_target(&remote);
-                repo.pull(&mut store, jobs, &PathBuf::from(target))
+                Target::parse(&repo.resolve_target(&remote)).pull(&repo, &mut store, jobs)
             }
             SyncCmd::PushGit { remote } => repo.push_git(&mut store, jobs, &remote),
         }

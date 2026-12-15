@@ -1,10 +1,12 @@
-//! The four object kinds (chunk, blob, tree, commit) and file modes.
+//! The object kinds (chunk, blob, tree, commit, tag) and file modes.
 //!
-//! Files: `codec` encodes, decodes and names objects, `cursor` reads
-//! encoded bytes, `entry_name` checks the names a tree holds.
+//! Files: `codec` encodes and names objects, `decode` reads them
+//! back, `cursor` reads encoded bytes, `entry_name` checks the names
+//! a tree holds.
 
 mod codec;
 mod cursor;
+mod decode;
 mod entry_name;
 
 use alloc::{string::String, vec::Vec};
@@ -12,6 +14,7 @@ use cursor::Cursor;
 pub use entry_name::{EntryName, EntryNames};
 
 use crate::hash::ObjectId;
+pub use crate::tag::Tag;
 
 /// One tree entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +33,9 @@ pub struct Commit {
     /// Seconds since the epoch. Supplied by the caller so the core
     /// stays clock-free — and so tests are reproducible.
     pub time: i64,
+    /// For a commit from git: its bytes after the `tree` and `parent`
+    /// lines, verbatim, so it exports back to the same SHA-1.
+    pub git: Option<Vec<u8>>,
 }
 
 /// The four object kinds. Encoding is deterministic binary: a tag
@@ -46,6 +52,8 @@ pub enum Object {
     Tree(Vec<TreeEntry>),
     /// A snapshot (auto-committed by the CLI) or a merge commit.
     Commit(Commit),
+    /// An annotated tag imported from git.
+    Tag(Tag),
 }
 
 /// A tree entry's type, with git's mode bits as the discriminant.

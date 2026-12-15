@@ -1,7 +1,8 @@
 //! The on-disk layout and the std half of snapshots: `.speedrun/` holds
 //! `objects/`, `refs/workspaces/<name>` and per-workspace caches;
 //! `.workspaces/<name>/` are linked worktrees with a `.speedrun` pointer.
-//! Snapshots are lazy, taken by the next command, with no watcher daemon.
+//! Snapshots are lazy, taken by the next command; `speedrun watch` only
+//! tells that command which paths changed.
 
 use crate::prelude::*;
 mod byte_cursor;
@@ -17,6 +18,7 @@ mod keys_under;
 mod merge;
 mod merge_conflict;
 mod pending;
+mod raw;
 mod read_hint;
 mod safe_path;
 mod scan;

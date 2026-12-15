@@ -1,8 +1,7 @@
 //! The byte encoding of objects, and their ids.
 
-use super::{Commit, Cursor, EntryNames, Mode, Object, TreeEntry};
+use super::Object;
 use crate::chunk::Chunking;
-use crate::error::{Error, Result};
 use crate::hash::ObjectId;
 use alloc::vec::Vec;
 
@@ -14,6 +13,7 @@ impl Object {
             Object::Blob(_) => "blob",
             Object::Tree(_) => "tree",
             Object::Commit(_) => "commit",
+            Object::Tag(_) => "tag",
         }
     }
 
@@ -57,75 +57,17 @@ impl Object {
                 out.extend_from_slice(&c.time.to_be_bytes());
                 out.put_str(&c.author);
                 out.put_str(&c.message);
+                if let Some(git) = &c.git {
+                    out.put_len(git.len());
+                    out.extend_from_slice(git);
+                }
+            }
+            Object::Tag(t) => {
+                out.push(b'A');
+                out.extend_from_slice(&t.target.0);
+                out.extend_from_slice(&t.raw);
             }
         }
-    }
-
-    /// Decodes an object from its stored bytes.
-    /// # Errors
-    /// Fails on bytes that are not an encoded object.
-    pub fn decode(bytes: &[u8]) -> Result<Self> {
-        let (tag, rest) = bytes.split_first().ok_or(Error::Corrupt("empty object"))?;
-        let mut cur = Cursor { buf: rest, pos: 0 };
-        let obj = match tag {
-            b'C' => Object::Chunk(rest.to_vec()),
-            b'B' => {
-                let n = cur.u32()? as usize;
-                let mut chunks = Vec::with_capacity(n);
-                for _ in 0..n {
-                    chunks.push(cur.take_id()?);
-                }
-                Object::Blob(chunks)
-            }
-            b'T' => {
-                let n = cur.u32()? as usize;
-                let mut entries = Vec::with_capacity(n);
-                for _ in 0..n {
-                    let mode = Mode::from_bits(cur.u32()?)?;
-                    let name = cur.string()?;
-                    let mut raw = [0u8; 32];
-                    raw.copy_from_slice(cur.take(32)?);
-                    entries.push(TreeEntry {
-                        name,
-                        mode,
-                        id: ObjectId(raw),
-                    });
-                }
-                entries.check_entry_names()?;
-                Object::Tree(entries)
-            }
-            b'M' => {
-                let mut raw = [0u8; 32];
-                raw.copy_from_slice(cur.take(32)?);
-                let tree = ObjectId(raw);
-                let n = cur.u32()? as usize;
-                let mut parents = Vec::with_capacity(n);
-                for _ in 0..n {
-                    let mut p = [0u8; 32];
-                    p.copy_from_slice(cur.take(32)?);
-                    parents.push(ObjectId(p));
-                }
-                let time = i64::from_be_bytes(
-                    cur.take(8)?
-                        .try_into()
-                        .map_err(|_| Error::Corrupt("bad commit time"))?,
-                );
-                let author = cur.string()?;
-                let message = cur.string()?;
-                Object::Commit(Commit {
-                    tree,
-                    parents,
-                    message,
-                    author,
-                    time,
-                })
-            }
-            _ => return Err(Error::Corrupt("unknown object tag")),
-        };
-        if cur.pos != rest.len() && !matches!(obj, Object::Chunk(_)) {
-            return Err(Error::Corrupt("trailing bytes in object"));
-        }
-        Ok(obj)
     }
 
     /// Bytes `encode` would produce, computed arithmetically: for
@@ -140,8 +82,18 @@ impl Object {
                 5 + entries.iter().map(|e| 8 + e.name.len() + 32).sum::<usize>()
             }
             Object::Commit(c) => {
-                1 + 32 + 4 + 32 * c.parents.len() + 8 + 4 + c.author.len() + 4 + c.message.len()
+                let git = c.git.as_ref().map_or(0, |g| 4 + g.len());
+                1 + 32
+                    + 4
+                    + 32 * c.parents.len()
+                    + 8
+                    + 4
+                    + c.author.len()
+                    + 4
+                    + c.message.len()
+                    + git
             }
+            Object::Tag(t) => 1 + 32 + t.raw.len(),
         }
     }
 

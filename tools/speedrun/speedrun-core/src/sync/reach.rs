@@ -65,7 +65,9 @@ pub trait Reach: Store + Sized {
                     }
                 }
                 Shallow::Full(Object::Tree(entries)) => {
-                    for e in entries.iter().rev() {
+                    // A gitlink names a commit of another repository,
+                    // not an object of this store.
+                    for e in entries.iter().rev().filter(|e| e.mode != Mode::Gitlink) {
                         let h = if e.mode == Mode::Dir {
                             Hint::Tree
                         } else {
@@ -79,6 +81,7 @@ pub trait Reach: Store + Sized {
                         stack.push((*c, Hint::Chunk));
                     }
                 }
+                Shallow::Full(Object::Tag(t)) => stack.push((t.target, Hint::Unknown)),
                 Shallow::Chunk | Shallow::Full(_) => {}
             }
         }

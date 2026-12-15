@@ -60,6 +60,7 @@ impl HostileRemote for Path {
             message: "hostile".to_string(),
             author: "peer".to_string(),
             time: 1,
+            git: None,
         }));
         fs::write(head, format!("{}\n", commit.to_hex())).unwrap();
     }

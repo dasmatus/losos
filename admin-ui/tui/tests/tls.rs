@@ -69,3 +69,52 @@ fn login_pins_a_box_certificate_and_calls_go_through_it() {
     let r = client.run(&["call", "GET", "/api/state"], "");
     assert_eq!(r.code, 0, "{}", r.err);
 }
+
+/// A server that takes only the X25519MLKEM768 hybrid: the client gets in,
+/// so its handshake is post-quantum. Native only: the browser build keeps
+/// ring, which has no ML-KEM.
+#[cfg(not(target_arch = "wasm32"))]
+fn post_quantum_only(cert: &Cert) -> String {
+    use rustls::crypto::aws_lc_rs::{default_provider, kx_group};
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+    let provider = rustls::crypto::CryptoProvider {
+        kx_groups: vec![kx_group::X25519MLKEM768],
+        ..default_provider()
+    };
+    let key = PrivatePkcs8KeyDer::from(cert.key_der.clone());
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![CertificateDer::from(cert.der.clone())],
+            PrivateKeyDer::Pkcs8(key),
+        )
+        .unwrap();
+    let config = Arc::new(config);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("https://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for tcp in listener.incoming() {
+            let mut tcp = tcp.unwrap();
+            let mut tls = rustls::ServerConnection::new(config.clone()).unwrap();
+            let mut stream = rustls::Stream::new(&mut tls, &mut tcp);
+            let mut buf = [0u8; 4096];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let answer = b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}";
+            let _ = std::io::Write::write_all(&mut stream, answer);
+            stream.conn.send_close_notify();
+            let _ = std::io::Write::flush(&mut stream);
+        }
+    });
+    url
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_handshake_with_a_box_is_post_quantum() {
+    let cert = Cert::new();
+    let url = post_quantum_only(&cert);
+    let http = Http::new(Trust::Pinned(cert.pin()));
+    assert_eq!(http.get(&url, "application/json").unwrap().status, 200);
+}

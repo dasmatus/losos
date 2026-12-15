@@ -42,6 +42,8 @@ impl Repo {
         for (_, _, tree) in self.artifact_trees() {
             roots.push(tree);
         }
+        // A store that mirrors git keeps every git ref (tags included).
+        roots.extend(crate::mirror::Mirror::new(&self.common).roots()?);
         // A merge stopped on conflicts still needs the other side.
         for name in self.workspace_names() {
             if let Some(pending) = self.pending_merge(&name)? {
@@ -85,6 +87,8 @@ impl Repo {
         for (_, _, tree) in self.artifact_trees() {
             roots.push(tree);
         }
+        // A store that mirrors git keeps every git ref (tags included).
+        roots.extend(crate::mirror::Mirror::new(&self.common).roots()?);
         let keep = store.reachable_multi(&roots)?;
         // Grace period: an unreachable object younger than a day might
         // belong to a put/checkout on another machine whose ref has not

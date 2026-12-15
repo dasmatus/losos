@@ -97,6 +97,7 @@ impl Repo {
             message: format!("speedrun: merge {label}"),
             author: self.author(),
             time: crate::repo::UnixSecs::now().0,
+            git: None,
         };
         let id = store.put(&Object::Commit(commit))?;
         self.set_head(id)?;

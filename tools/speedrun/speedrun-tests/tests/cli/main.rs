@@ -9,6 +9,7 @@ mod common;
 mod git;
 mod hints;
 mod hostile_trees;
+mod mirror;
 mod pulls;
 mod push_git;
 mod snapshots;

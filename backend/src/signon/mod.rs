@@ -24,6 +24,7 @@ pub mod http;
 pub mod lifetime;
 pub mod page;
 pub mod redirect;
+pub mod request_path;
 pub mod rules;
 pub mod service;
 pub mod store;

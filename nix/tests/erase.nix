@@ -5,8 +5,8 @@
 # the boot-time wipe deletes from the same /persist paths it deletes from on
 # hardware. /persist carries ext4's `encrypt` feature, as disko formats it,
 # so the shared domain is a real fscrypt policy. The bucket is a MinIO on the
-# same machine, under /var/lib/minio, which the wipe does not touch (a
-# bucket somewhere else is the point of the feature).
+# same machine, under /persist/minio, outside /persist/var, which the wipe
+# empties (a bucket somewhere else is the point of the feature).
 #
 # What is asserted, in order:
 #
@@ -21,7 +21,11 @@
 #   4. an erase that runs to its end restarts the box, and the box comes up
 #      empty and unclaimed: files, database rows, the shared folder and the
 #      secrets are gone, the disk key and the bucket are not; both shared
-#      folders are empty;
+#      folders are empty; a marker string written into every kind of place
+#      a service keeps state (app data, NT hashes, onion keys, logs, caches,
+#      a directory no module names, the settings' git history) is found
+#      nowhere on /persist, while the kept paths (the uid map, the LUKS
+#      slot record, the model weights) are still there;
 #   5. a restore with the wrong recovery code is refused in plain words, and
 #      with the right one the files, the database rows and both shared
 #      folders come back, and the box takes the old recovery code again.
@@ -86,6 +90,8 @@ pkgs.testers.nixosTest {
             knownVulnerabilities = [ ];
           };
         });
+        dataDir = [ "/persist/minio/data" ];
+        configDir = "/persist/minio/config";
         rootCredentialsFile = pkgs.writeText "minio-credentials" ''
           MINIO_ROOT_USER=boxbackup
           MINIO_ROOT_PASSWORD=boxbackup-secret-123
@@ -97,6 +103,7 @@ pkgs.testers.nixosTest {
         pkgs.jq
         pkgs.fscrypt
         pkgs.sqlite
+        pkgs.git
       ];
 
       virtualisation = {
@@ -172,6 +179,7 @@ pkgs.testers.nixosTest {
     KINDA_NOTE = "lent to this network only, kept in its own fscrypt"
     ROW = "a row the database must keep"
     EVENT = "a calendar entry LosOS Cloud must keep"
+    TRACE = "a trace of the old owner, 7f3c"
 
     def token():
         return machine.succeed("systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -").strip()
@@ -284,11 +292,11 @@ pkgs.testers.nixosTest {
         # Positive control first, so a grep that cannot read proves nothing.
         machine.succeed(f"grep -rqF '{NOTE}' /var/lib/losos-cloud")
         machine.succeed(f"grep -rqaF '{EVENT}' /var/lib/losos-cloud")
-        machine.fail(f"grep -rqaF '{NOTE}' /var/lib/minio")
-        machine.fail(f"grep -rqaF '{SHARED_NOTE}' /var/lib/minio")
-        machine.fail(f"grep -rqaF '{KINDA_NOTE}' /var/lib/minio")
-        machine.fail(f"grep -rqaF '{ROW}' /var/lib/minio")
-        machine.fail(f"grep -rqaF '{EVENT}' /var/lib/minio")
+        machine.fail(f"grep -rqaF '{NOTE}' /persist/minio")
+        machine.fail(f"grep -rqaF '{SHARED_NOTE}' /persist/minio")
+        machine.fail(f"grep -rqaF '{KINDA_NOTE}' /persist/minio")
+        machine.fail(f"grep -rqaF '{ROW}' /persist/minio")
+        machine.fail(f"grep -rqaF '{EVENT}' /persist/minio")
         machine.fail("test -e /var/lib/losos-backup/stage")
 
     with subtest("an erase can be cancelled during its countdown"):
@@ -299,6 +307,47 @@ pkgs.testers.nixosTest {
         assert api("GET", "/api/backup")["erase"] is None
         machine.sleep(70)
         machine.succeed("test -e /var/lib/losos-cloud/notshared/files/note.txt")
+
+    with subtest("the owner leaves traces in every corner of /persist"):
+        traces = [
+            "/var/lib/losos-podman/notshared/apps/app.json",
+            "/var/lib/losos-windows/smbpasswd",
+            "/var/lib/losos-office/draft.paperx",
+            "/var/lib/losos-mail/state",
+            "/var/lib/tor/onion/box/hs_ed25519_secret_key",
+            "/var/lib/i2pd/destinations/box.dat",
+            "/var/lib/a-module-added-later/state",
+            "/var/lib/private/ollama/id_ed25519",
+            "/var/lib/systemd/coredump/core.lososd",
+            "/var/log/nginx/access.log",
+            "/var/cache/losos-mail/thumb",
+            "/var/.hidden-state",
+        ]
+        for path in traces:
+            machine.succeed(f"install -D -m 0600 /dev/null {path}", f"echo '{TRACE}' > {path}")
+        machine.succeed(
+            "install -D -m 0644 /dev/null /var/lib/private/ollama/models/blobs/sha256-weights",
+            "echo 'published weights' > /var/lib/private/ollama/models/blobs/sha256-weights",
+            "install -D -m 0600 /dev/null /var/lib/losos-unlock/slot",
+            "echo 1 > /var/lib/losos-unlock/slot",
+            "install -D -m 0600 /dev/null /var/lib/nixos/kept-by-the-wipe",
+            "install -D -m 0600 /dev/null /var/lib/userborn/kept-by-the-wipe",
+        )
+        # The settings as the installer leaves them, then a change the owner
+        # made and took back: only the history still holds it.
+        git = "git -C /etc/nixos -c user.email=t@t -c user.name=t"
+        machine.succeed(
+            "install -D -m 0644 /dev/null /etc/nixos/modules/overrides.nix",
+            f"{git} init -q",
+            f"echo '{{ ... }}: {{ }} # {TRACE}' > /etc/nixos/modules/overrides.nix",
+            f"{git} add -A && {git} commit -qm 'a setting of the owner'",
+            "echo '{ ... }: { }' > /etc/nixos/modules/overrides.nix",
+            f"{git} commit -qam 'taken back'",
+        )
+        # Positive control: grep finds the marker where it was put.
+        found = machine.succeed(f"{{ grep -rlaF '{TRACE}' /persist 2>/dev/null || true; }} | sort").split()
+        assert len(found) >= len(traces), found
+        machine.succeed(f"{git} log -p | grep -F '{TRACE}' >/dev/null")
 
     old_token = token()
 
@@ -325,6 +374,22 @@ pkgs.testers.nixosTest {
         machine.fail(f"test -e {policy()}/lent.txt")
         machine.wait_for_unit("losos-fscrypt-kindashared.service")
         machine.fail(f"test -e {kinda_policy()}/local.txt")
+        # Nothing of the old owner is left anywhere on /persist but the
+        # bucket, which holds ciphertext.
+        left = machine.succeed(f"grep -rlaF '{TRACE}' /persist --exclude-dir=minio 2>/dev/null || true")
+        assert left.strip() == "", f"the erase left the old owner's data in: {left}"
+        machine.succeed(
+            "test \"$(git -C /etc/nixos rev-list --all --count)\" = 1",
+            "test \"$(git -C /etc/nixos log -1 --format=%s)\" = 'losos install'",
+            "git -C /etc/nixos diff --quiet HEAD",
+        )
+        machine.fail(f"git -C /etc/nixos log -p | grep -F '{TRACE}' >/dev/null")
+        machine.succeed(
+            "grep -qF 'published weights' /var/lib/private/ollama/models/blobs/sha256-weights",
+            "test \"$(cat /var/lib/losos-unlock/slot)\" = 1",
+            "test -e /var/lib/nixos/kept-by-the-wipe",
+            "test -e /var/lib/userborn/kept-by-the-wipe",
+        )
         report = json.loads(machine.succeed("cat /var/lib/losos-erase/report.json"))
         assert report["hadEdge"] is False and report["erasedAt"] > 0, report
         # The bucket is somewhere the wipe does not reach. mc keeps its alias

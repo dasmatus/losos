@@ -53,6 +53,13 @@ use crate::apps::{check_port, get_path_mut, kept_kind, refuse, Refusal, RunAs, S
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod on_disk;
+mod tree;
+mod unit_text;
+pub use on_disk::OnDisk;
+pub use tree::Tree;
+pub use unit_text::UnitText;
+
 /// Where every user's Podman state lives: its image store and one directory
 /// per app. Under `/var`, so it is persisted, and outside the home, which is
 /// tmpfs above `data/`.
@@ -75,6 +82,14 @@ pub const MAX_SERVICES: usize = 32;
 #[must_use]
 pub fn project_dir(run_as: RunAs, release: &str) -> String {
     format!("{PODMAN_ROOT}/{}/projects/{release}", run_as.as_str())
+}
+
+/// Root's own copy of what the generated units are made from: the shaped
+/// `compose.json` and `images.txt`. The project directory belongs to the
+/// app's user, so root never reads a unit's text from there.
+#[must_use]
+pub fn held_dir(release: &str) -> String {
+    format!("{PODMAN_ROOT}/held/{release}")
 }
 
 /// The Compose project name, which prefixes every container's name.
@@ -270,7 +285,10 @@ fn route(
     for (sname, svc) in services.iter_mut() {
         let Value::Object(s) = svc else { continue };
         let mut labels = labels_of(sname, s.remove("labels"))?;
-        labels.retain(|k, _| !k.starts_with("traefik.") && !k.starts_with("losos."));
+        labels.retain(|k, _| {
+            let k = k.trim().to_ascii_lowercase();
+            !k.starts_with("traefik.") && !k.starts_with("losos.")
+        });
         labels.insert("losos.app".into(), ctx.release.clone());
         match (ctx.front_port, primary) {
             (Some(front), Some(port)) => {
@@ -650,6 +668,7 @@ pub fn shape_compose(
         out.insert(name, Value::Object(shaped));
     }
 
+    UnitText::new(&out).check()?;
     let (compose, all, primary) = finish(out, ports, wanted, ctx)?;
     dirs.sort();
     dirs.dedup();
@@ -1341,6 +1360,7 @@ pub fn from_kube(shaped: Shaped, ctx: &ShapeCtx) -> Result<Project, Refusal> {
     // The chart's own ports: the cluster shaping already checked them.
     let ports = shaped.ports.clone();
     let primary = shaped.primary;
+    UnitText::new(&services).check()?;
     route(&mut services, primary, ctx)?;
     let compose = json!({
         "name": project_name(&ctx.release),
