@@ -1,0 +1,47 @@
+---
+title: Paper, MLA 9
+standard: MLA Handbook, 9th edition, paper format
+lang: en-US
+page:
+  size: Letter
+  margins:
+    top: 25.4mm
+    right: 25.4mm
+    bottom: 25.4mm
+    left: 25.4mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 2
+  align: left
+  paragraph:
+    indent: 12.7mm
+    spacing: 0pt
+  numbers: none
+headings:
+  numbered: false
+  sizes:
+    - 12pt
+    - 12pt
+    - 12pt
+  center: 1
+  bold: false
+---
+
+<Header>Surname <PageNumber /></Header>
+
+Student Name\
+Professor Name\
+ENGL 101\
+14 December 2026
+
+# The Title, Centered and Not Bold
+
+MLA asks for no title page. The heading block of name, instructor, course and date sits at the top left of the first page, and the title is centered below it in plain type.
+
+The whole paper is double spaced with one-inch margins. The running head of your surname and the page number sits half an inch from the top, flush with the right margin.
+
+# Works Cited
+
+Example, Pat. *Title of the Book*. Publisher, 2024.
+
+Sample, Jane. "Title of the Article." *Journal Name*, vol. 12, no. 3, 2025, pp. 45–58.

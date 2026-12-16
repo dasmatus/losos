@@ -1,0 +1,51 @@
+---
+title: Faktúra
+standard: Zákon č. 222/2004 Z. z. o DPH, § 74 ods. 1; Obchodný zákonník § 3a
+lang: sk
+page:
+  size: A4
+  margins:
+    top: 20mm
+    right: 20mm
+    bottom: 20mm
+    left: 25mm
+  font: Arial
+  fontSize: 10pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 8pt
+  numbers: none
+---
+
+# Faktúra č. 2026-0117
+
+| Dodávateľ | Odberateľ |
+|---|---|
+| **Vzor, s. r. o.** | **Príklad, a. s.** |
+| Hlavná 1, 811 01 Bratislava | Námestie SNP 5, 974 01 Banská Bystrica |
+| IČO: 12 345 678 | IČO: 87 654 321 |
+| DIČ: 2020123456 | DIČ: 2020654321 |
+| IČ DPH: SK2020123456 | IČ DPH: SK2020654321 |
+| Zapísaná v OR Mestského súdu Bratislava III, oddiel Sro, vložka 12345/B | Zapísaná v OR Okresného súdu Banská Bystrica, oddiel Sa, vložka 678/S |
+
+| Dátum vyhotovenia | Dátum dodania | Dátum splatnosti | Variabilný symbol |
+|---|---|---|---|
+| 14. 12. 2026 | 12. 12. 2026 | 28. 12. 2026 | 20260117 |
+
+| Položka | Množstvo | Jednotková cena bez DPH | Zľava | Základ dane | Sadzba DPH |
+|---|---|---|---|---|---|
+| Servisná prehliadka zariadenia | 2 h | 60,00 € | 0,00 € | 120,00 € | 23 % |
+| Filter vzduchu | 4 ks | 12,50 € | 5,00 € | 45,00 € | 23 % |
+
+| Rekapitulácia | Základ dane | DPH | Spolu |
+|---|---|---|---|
+| Sadzba 23 % | 165,00 € | 37,95 € | 202,95 € |
+| **Celkom na úhradu** | | | **202,95 €** |
+
+Úhrada na účet IBAN SK31 1200 0000 1987 4263 7541, BIC SUBASKBX, s variabilným symbolom 20260117.
+
+Faktúra obsahuje údaje podľa § 74 ods. 1 zákona o DPH: obchodné meno, adresu a IČ DPH dodávateľa aj odberateľa, poradové číslo, dátum vyhotovenia a dodania, množstvo a druh plnenia, jednotkovú cenu bez dane, zľavy, základ dane, sadzbu a sumu dane v eurách. Ak sa daň neuplatňuje, doplňte jeden z textov zákona, napríklad „prenesenie daňovej povinnosti“ alebo „dodanie tovaru je oslobodené od dane“.
+
+Vyhotovil: Ing. Ján Vzorový, +421 905 123 456, fakturacia@vzor.example

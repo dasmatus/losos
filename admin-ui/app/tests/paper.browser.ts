@@ -179,6 +179,18 @@ await check('the bar writes MDX into the shared text, and leaves the rest byte f
   room.close();
 });
 
+await check('the emoji button puts an emoji in at the cursor, as text in the file', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await caretAfter(page, 'as it was.');
+  await bar(page).getByRole('button', { name: 'Emoji', exact: true }).first().click();
+  await page.locator('[data-slot=emoji-picker]').getByRole('searchbox').fill('rocket');
+  await page.keyboard.press('Enter');
+  await roomHas(room, (t) => t.includes('Kept as it was.🚀'), 'the rocket went in after the sentence');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
 await check('Insert puts a component in, its fields come up, and the file has it', async () => {
   const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
   const insert = async (id: string) => {

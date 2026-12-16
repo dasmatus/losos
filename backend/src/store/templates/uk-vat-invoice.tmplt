@@ -1,0 +1,49 @@
+---
+title: VAT invoice, UK
+standard: The Value Added Tax Regulations 1995, regulation 14; HMRC VAT Notice 700/21
+lang: en-GB
+page:
+  size: A4
+  margins:
+    top: 20mm
+    right: 20mm
+    bottom: 20mm
+    left: 20mm
+  font: Arial
+  fontSize: 10pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 8pt
+  numbers: none
+---
+
+# VAT invoice 2026-0117
+
+| From | To |
+|---|---|
+| **Example Ltd** | **Sample Supplies Ltd** |
+| 1 High Street, Oxford OX1 1AA | 20 Market Street, Leeds LS1 6AA |
+| VAT registration number: GB 123 4567 89 | |
+
+| Invoice date | Time of supply | Payment due |
+|---|---|---|
+| 14 December 2026 | 12 December 2026 | 28 December 2026 |
+
+| Description | Quantity | Unit price excl. VAT | VAT rate | Amount excl. VAT |
+|---|---|---|---|---|
+| Equipment service | 2 hours | £50.00 | 20% | £100.00 |
+| Air filter | 4 | £10.00 | 20% | £40.00 |
+
+| Summary | Amount |
+|---|---|
+| Total excluding VAT | £140.00 |
+| VAT at 20% | £28.00 |
+| **Total payable** | **£168.00** |
+
+Cash discount: none. Please pay to sort code 12-34-56, account 12345678, quoting the invoice number.
+
+A full VAT invoice shows a unique sequential number, the time of supply, the date of issue, your name, address and VAT number, the customer's name and address, a description, the quantity, the unit price, the rate and amount of VAT, the total excluding VAT and any cash discount. Add "Reverse charge" or "Margin scheme" where either applies.
+
+Example Ltd · Registered in England and Wales · Company number 01234567 · Registered office: 1 High Street, Oxford OX1 1AA

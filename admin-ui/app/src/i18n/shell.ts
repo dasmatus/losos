@@ -3,7 +3,7 @@ import { defineMessages } from "./define";
 /* The shell (App.tsx) and the shared ui/ primitives. */
 export default defineMessages({
   "shell.nav.overview": { en: "Overview", sk: "Prehľad", de: "Übersicht" },
-  "shell.nav.apps": { en: "Apps", sk: "Aplikácie", de: "Apps" },
+  "shell.nav.apps": { en: "Store", sk: "Obchod", de: "Store" },
   "shell.nav.storage": { en: "Storage", sk: "Úložisko", de: "Speicher" },
   "shell.nav.mesh": { en: "Mesh", sk: "Mesh", de: "Mesh" },
   /* LosOS Diagrams at /diagrams/ (admin-ui/app/diagrams/, admin-ui/lab/). */

@@ -12,6 +12,7 @@ import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
+import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import ci from "./ci";
@@ -64,6 +65,7 @@ import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";
 import storeSkills from "./store-skills";
+import storeTemplates from "./store-templates";
 import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
@@ -129,6 +131,7 @@ export const MESSAGES = {
   ...calls,
   ...manage,
   ...chat,
+  ...emoji,
   ...secureChat,
   ...chatTags,
   ...office,
@@ -150,6 +153,7 @@ export const MESSAGES = {
   ...storeMcps,
   ...storeServices,
   ...storeSkills,
+  ...storeTemplates,
   ...storeSharing,
   ...tag,
   ...native,
