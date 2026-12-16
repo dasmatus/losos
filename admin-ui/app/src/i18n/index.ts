@@ -12,6 +12,7 @@ import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
+import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import ci from "./ci";
@@ -127,6 +128,7 @@ export const MESSAGES = {
   ...calls,
   ...manage,
   ...chat,
+  ...emoji,
   ...secureChat,
   ...chatTags,
   ...office,
