@@ -906,8 +906,7 @@ async fn get_me(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
                 HttpResponse::Ok().json(serde_json::json!({
                     "name": p.name,
                     "displayName": p.display_name,
-                    "picture": shown["picture"],
-                    "banner": shown["banner"],
+                    "picture": shown["picture"], "banner": shown["banner"],
                     "accent": shown["accent"],
                     "accentChosen": shown["accentChosen"],
                     "groups": p.groups,

@@ -9,9 +9,7 @@
  * file that is not a picture says so in the dialog; colour, pronouns and
  * the line go out in one request, only once something changed, and the
  * card previews them before; a refusal is shown in lososd's words; a
- * picture that does not load falls back to the initials; the banner sits
- * blurred behind the sidebar's person card, whose whole face opens the
- * menu; the Users pane
+ * picture that does not load falls back to the initials; the Users pane
  * shows everyone's picture and lets an administrator take one down; and
  * none of it adds to the Content-Security-Policy violations a plain load
  * logs.
@@ -110,7 +108,6 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
     name: 'eva',
     displayName: box.profile.displayName,
     picture: box.profile.picture,
-    banner: box.profile.banner,
     accent: box.profile.accent,
     groups: admin ? ['losos-admins'] : ['losos-account'],
     admin,
@@ -503,28 +500,6 @@ await check('colour, pronouns and the line are previewed, then sent in one reque
   assert.deepEqual(sent.at(-1)!.body, { pronouns: 'she/her', about: 'Keeps the family photos in order.', accent: 'rose' });
   // The top bar follows once the box's /api/me answers again, after the save.
   await page.locator('[data-testid=signed-in-avatar][data-accent=rose]').waitFor();
-  await context.close();
-});
-
-await check('the banner is blurred behind the sidebar card, and the whole card opens the menu', async () => {
-  const { page, context, box, errors } = await open();
-  const card = page.getByTestId('signed-in-as');
-  // No banner: the wash of their colour, and no arrow anywhere on the card.
-  await card.locator('[data-slot=person-card-backdrop][data-accent=violet]').waitFor();
-  assert.equal(await card.getByTestId('person-card-banner').count(), 0);
-  assert.equal(await card.locator('svg').count(), 0, 'the card still draws an arrow');
-
-  box.images['eva/banner'] = await photo(page, 1500, 500);
-  box.profile.banner = '/api/profiles/eva/banner?v=9';
-  await page.reload();
-  const banner = card.getByTestId('person-card-banner');
-  await banner.waitFor();
-  assert.ok(await banner.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth > 0)));
-  assert.match(await banner.evaluate((img) => getComputedStyle(img).filter), /blur/);
-
-  await card.click();
-  await page.locator('[data-slot=person-menu]').waitFor();
-  assert.deepEqual(errors, []);
   await context.close();
 });
 

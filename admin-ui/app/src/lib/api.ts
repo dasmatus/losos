@@ -218,16 +218,14 @@ export interface Me {
   /** The sign-in name, or null for the spare key. */
   name: string | null;
   displayName: string | null;
-  /** Their profile picture (`/api/profiles/<name>/picture?v=N`), null for
-   *  none, missing for the spare key or an older lososd. */
+  /** Their profile picture and banner (`/api/profiles/<name>/<kind>?v=N`),
+   *  null for none, missing for the spare key or an older lososd. */
   picture?: string | null;
-  /** Their banner (`/api/profiles/<name>/banner?v=N`), the same way. */
   banner?: string | null;
   /** Their colour, one of ACCENTS. */
   accent?: Accent;
-  /** Whether they picked it (Your account › Profile) rather than having the
-   *  one their name gives them. Only a picked colour becomes their accent
-   *  (lib/person-accent.ts). Missing on an older lososd. */
+  /** Whether they picked it (Your account › Profile), not their name's: only
+   *  that becomes their accent (lib/person-accent.ts). Missing on older lososd. */
   accentChosen?: boolean;
   groups: string[];
   /** In losos-admins, or the spare key: every pane is theirs. */

@@ -14,6 +14,7 @@ pub mod i18n;
 pub mod icons;
 pub mod logs;
 pub mod nav;
+pub mod person;
 pub mod shell;
 pub mod sidebar;
 pub mod ui;
