@@ -3,6 +3,8 @@
 
 salmon.png is the source: a live coho salmon, cut out of a NOAA Fisheries
 photo on a transparent ground, 512 px square (CREDITS.md has the source).
+It lives in losos-project/common (modules/branding/art/salmon.png), the
+flake's `common` input, and this script is given its path.
 This script embeds it in each mark as a data: URI, so every SVG is
 self-contained and still draws where it is served on its own (Authelia's
 sign-in page). The PNGs and the .ico the sign-in page also wants are
@@ -16,15 +18,17 @@ change by date.
 
 Standard library only. Run it after changing a cut-out or a shape below:
 
-    python3 admin-ui/themes/brand/marks.py
+    python3 admin-ui/themes/brand/marks.py \
+      "$(nix eval --raw --inputs-from . common#lib.branding.salmon)"
 """
 
 import base64
 import os
 import shutil
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SALMON = os.path.join(HERE, "salmon.png")
+SALMON = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
 
 
 def salmon_uri():
@@ -122,8 +126,11 @@ def main():
         ("plate-128.png", os.path.join(site, "losos-halloween.png")),
         # The public site's landing page shows the logo large, at 240 CSS
         # px, so it gets the 512 px cut-outs themselves.
-        ("salmon.png", os.path.join(site, "salmon.png")),
+        (SALMON, os.path.join(site, "salmon.png")),
         ("plate.png", os.path.join(site, "plate.png")),
+        # LosOS Login's logo (admin-ui/themes/default.nix) and the VM
+        # tests' picture: the salmon at full size, inside the SPA's tree.
+        (SALMON, os.path.join(app, "..", "..", "assets", "images", "salmon.png")),
     )
     for name, path in copies:
         os.makedirs(os.path.dirname(path), exist_ok=True)

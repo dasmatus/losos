@@ -41,6 +41,12 @@ with subtest("another Matrix app signs in with LosOS Login and keeps only its to
     assert code == 200, (code, body)
     # The page's own device still needs LosOS Login.
     assert whoami(None, et)[0] == 401
+    # However the token is spelled: percent-encoded in the query, twice,
+    # or one Synapse does not know.
+    enc = "".join(f"%{b:02X}" for b in et.encode())
+    assert call(f"/_matrix/client/v3/account/whoami?access_token={enc}")[0] == 401
+    assert call(f"/_matrix/client/v3/account/whoami?access_token={at}", token=at)[0] == 403
+    assert call("/_matrix/client/v3/account/whoami", token="not-a-token")[0] == 401
     # Muted in the app as on the page.
     assert call("/api/moderation/mute", matus, method="POST", data={"name": "eva", "minutes": 60})[0] == 200
     code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/e2", method="PUT",

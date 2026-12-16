@@ -7,11 +7,12 @@ mdx:
 
 # Hivemind
 
-Hivemind je spôsob, akým bude jeden box obsluhovať ľudí iného boxu, ktorý
-je príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi
-boxmi. Jeho jadro, formát a pravidlá synchronizácie, je v
-`backend/hivemind`. Spojenie medzi boxmi, presun na edge a replikované
-zväzky sú na ňom postavené v ďalších vydaniach.
+Hivemind je spôsob, akým jeden box obsluhuje ľudí iného boxu, ktorý je
+príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi boxmi.
+Jeho jadro, formát a pravidlá synchronizácie, je v `backend/hivemind`;
+služba, ktorá drží úle na boxe a hovorí so spárovanými boxmi,
+`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge a
+replikované zväzky sú na ňom postavené v ďalších vydaniach.
 
 ## Objekty
 
@@ -67,3 +68,31 @@ Zápisy urobené na dvoch boxoch naraz sa zlúčia bez straty:
 
 Výsledok je rovnaký, nech zlučuje ktorýkoľvek box a v akomkoľvek poradí
 sa verzie stretnú.
+
+## Párovanie
+
+Dva boxy si dôverujú, až keď ich vlastník spáruje. Jeden box ukáže kód z
+20 znakov; vlastník ho napíše na druhom. Každá strana dokáže, že kód pozná,
+nad vlastným verejným kľúčom, takže box uprostred bez kódu nemôže podstrčiť
+svoj kľúč za žiadnu z nich. Kód platí raz, správny či nesprávny, a desať
+minút. Cesta párovania odpovedá, len kým sa kód ukazuje.
+
+## Spojenie
+
+Spárované boxy sa rozprávajú cez WebSocket na porte 2334 v LAN. Spojenie
+sa otvorí podaním rúk, v ktorom oba boxy podpíšu všetko doteraz povedané
+svojimi kľúčmi, ECDSA P-521 a ML-DSA-87 spolu, a volajúci box pošle kľúč
+urobený len pre toto spojenie, P-521 a ML-KEM-1024 spolu. Každý rámec po
+podaní rúk je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre
+každý smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho
+nezopakuje, neprehodí či nevráti. Nespárovaný box je odmietnutý pri
+podaní rúk.
+
+## Kandidáti
+
+Úľ človeka žije na jeho domovskom boxe, prvom boxe, na ktorý ho edge
+poslal. Kým je domovský box vyťažený, odovzdá hlavu človeka spárovaným
+boxom, ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
+len to, čo otvorí. Ostatní kandidáti svoju kópiu hneď zmažú; ten použitý ju
+zmaže na konci relácie. Údaje iných ľudí prijme len box, ktorý zdieľa svoje
+úložisko, a drží len zapečatené objekty, ku ktorým nemá kľúč.
