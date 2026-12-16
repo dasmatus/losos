@@ -5,8 +5,8 @@ name: Mobile release
 # job). This workflow does not create or publish the release: ci.yml owns
 # the draft-then-publish flow (immutable releases want every asset
 # attached before the one-way publish), so the jobs here wait for the
-# tag's draft release to exist and attach their assets to it, publish
-# untouched (attach-release-asset.sh carries the how).
+# tag's release and attach their assets to the draft or to a release
+# published without immutability (attach-release-asset.sh has the how).
 #
 # Android signs with the repo secrets ANDROID_KEYSTORE_BASE64 (the upload
 # key's PKCS12 store), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to build, e.g. v0.7.0 (a tag whose release is still a draft, or has none yet). Omit to build this branch's tree instead."
+        description: "Tag to build, e.g. v0.7.0 (its release a draft, published but not immutable, or not made yet). Omit to build this branch's tree instead."
         type: string
         required: false
       dry_run:
@@ -58,8 +58,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Mobile lane: advisory, never blocks.
     continue-on-error: true
-    # The release attach waits up to four hours for ci.yml's draft
-    # release, which only appears after the ISO chain has built.
+    # The release attach waits up to four hours for the tag's release,
+    # which ci.yml drafts only after the ISO chain has built.
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       fail-fast: false
@@ -201,9 +201,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       # ci.yml owns the release's life (draft, ISO, publish); this only
-      # waits for the draft to exist and adds the APK to it. A dry run
+      # waits for the release to exist and adds the APK to it. A dry run
       # stops at the artifact above.
-      - name: attach the APK to the tag's draft release
+      - name: attach the APK to the tag's release
         if: matrix.platform == 'android' && steps.secrets.outputs.sign == 'true' && !inputs.dry_run
         env:
           APK: ${{ steps.stage-apk.outputs.apk }}
@@ -254,7 +254,7 @@ jobs:
             ${{ github.workspace }}/stage/${{ steps.stage-ios.outputs.ipa }}.sha256
           if-no-files-found: error
           retention-days: 14
-      - name: attach the .ipa to the tag's draft release
+      - name: attach the .ipa to the tag's release
         if: matrix.platform == 'ios' && !inputs.dry_run
         env:
           IPA: ${{ steps.stage-ios.outputs.ipa }}
