@@ -19,12 +19,16 @@ lokálneho meshe rovnakú. Tri kusy:
   kernel, initrd a squashfs store pre klienta PXE/iPXE, ktorého autorun
   končí v `losos-ctl provision`.
 * `losos.autoprovision.enable` — synchronizácia na boxi: lososd udržuje
-  `modules/overrides.nix` tohto boxu v kroku s tým istým zrkadlom, takže
-  zmena aplikovaná na jednom boxi dosiahne aj ostatné.
+  `modules/overrides.nix` tohto boxu v kroku s boxmi, s ktorými je
+  spárovaný v [hivemind](hivemind.md), takže zmena aplikovaná na jednom
+  boxi dosiahne aj ostatné.
 
 ## Zrkadlo
 
-Jedna vetva jednej git adresy, dosiahnuteľná bez pýtania zo všetkých boxov
+Zrkadlo slúži len strojom, ktoré ešte nemajú systém: netbootovaný stroj
+nemá spárovaný box, ktorého by sa spýtal. Nainštalované boxy zostávajú v
+kroku cez hivemind ([Ako boxy zostávajú v kroku](#ako-boxy-zostávajú-v-kroku)).
+Je to jedna vetva jednej git adresy, dosiahnuteľná bez pýtania zo všetkých boxov
 meshe (obyčajné http(s), bare repozitár na ceste k súboru, alebo ssh
 adresa, ktorú daemon otvorí bez otázok po kľúči). Všetko na ňom je
 zdieľané v meshe a nič na ňom nie je tajné: LUKS kľúče a tokeny neopustia
@@ -47,21 +51,21 @@ mesh dosiahne.
 
 ## Podpisy
 
-Žiadne slovo na zrkadle sa neprevezme bez kontroly, takže prenosu netreba
-dôverovať: obyčajný `git://` alebo `http://` je rovnako bezpečný ako ssh.
-Každé zariadenie so zapnutou synchronizáciou má vlastný kľúč Ed25519
-(prihlasovací údaj `mesh-config-key`, v časti Prihlasovacie údaje) a každá
-konfigurácia, ktorú pošle, nesie vedľa seba podpis,
+Žiadne slovo sa neprevezme bez kontroly, takže zrkadlu ani spárovanému
+boxu netreba dôverovať: obyčajný `git://` alebo `http://` je rovnako
+bezpečný ako ssh. Každé zariadenie so zapnutou synchronizáciou má vlastný
+kľúč Ed25519 (prihlasovací údaj `mesh-config-key`, v časti Prihlasovacie
+údaje) a každá konfigurácia, ktorú zapíše, nesie vedľa seba podpis,
 `modules/overrides.nix.sig`, nad textom, menom zariadenia a chvíľou, keď ju
-poslalo.
+zapísalo.
 
-Zariadenie prevezme konfiguráciu zo zrkadla, len keď platí všetko toto:
+Zariadenie prevezme konfiguráciu meshe, len keď platí všetko toto:
 
 * podpis je kľúčom z `losos.autoprovision.trustedKeys` alebo vlastným
   kľúčom zariadenia;
 * nie je datovaný o viac než päť minút dopredu oproti hodinám zariadenia
   ani skôr než konfigurácia, ktorú už zariadenie má (starší podpísaný
-  text vrátený na zrkadlo sa odmietne, nevráti sa k nemu);
+  text vrátený späť sa odmietne, nevráti sa k nemu);
 * nechá nastavenia, ktoré rozhodujú, čomu zariadenie dôveruje, tak, ako
   sú na tomto zariadení: `upgradeFlakeUri`, `cache.*`, `autoprovision.*`
   (okrem `trustedKeys`), `configRepo.*`, `admin.*`, `backend.*`,
@@ -84,7 +88,7 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 ```
 
 `trustedKeys` je jediné nastavenie autoprovision, ktoré prevzatie prenesie,
-takže ostatné zariadenia sa zoznam naučia z ďalšieho pushu toho
+takže ostatné zariadenia sa zoznam naučia z ďalšieho zápisu toho
 zariadenia. Na prvý raz dôveruje každé zariadenie len sebe: nastavte teda
 zoznam raz na každom zariadení, alebo ostatné provisionujte zo zrkadla,
 ktoré ho už má.
@@ -136,52 +140,56 @@ každa iná rukou napísaná voľka stále prevažuje nad predpísanou.
 
 ## Ako boxy zostávajú v kroku
 
-Každému zariadeniu dajte zrkadlo v **Nastavenia → Rozšírené**
-(`losos.autoprovision.mirror`) alebo z terminálu:
+Každý box so zapnutým `losos.autoprovision.enable` beží s hivemind a drží v
+ňom priečinok s konfiguráciou meshe. Boxy spárujte raz, ako sa párujú
+ľubovoľné dva boxy hivemind (jeden ukáže kód, druhý ho zadá); odvtedy si
+každý box zbiera priečinok od boxov, s ktorými je spárovaný, cez ich
+zapečatené spojenie. Box provisionovaný zo zrkadla má synchronizáciu
+predvolene zapnutú; na inom boxi ju zapnite v **Nastavenia → Rozšírené**
+alebo z terminálu:
 
 ```sh
-losos options set autoprovision.mirror '<git URL, ktorú mesh dosiahne bez výzvy>'
-# voliteľne: vlastný názov zariadenia na zrkadle, inak jeho názov hostiteľa
+losos options set autoprovision.enable true
+# voliteľne: vlastný názov zariadenia v priečinku, inak jeho názov hostiteľa
 losos options set autoprovision.box mattbox
 ```
 
-So nastaveným `mirror` je synchronizácia predvolene zapnutá, takže
-`autoprovision.enable` netreba meniť (`modules/autoprovision.nix`).
+Každý box zapisuje len svoju kópiu, `<box>/modules/overrides.nix` vedľa jej
+podpisu, takže dva boxy nikdy nezapisujú ten istý súbor a priečinok sa
+zlúči na každom boxi rovnako. Kľúč priečinka je na každom boxi rovnaký a nie
+je tajný: drží to, čo drží `/etc/nixos` ktoréhokoľvek boxu meshe, a o tom,
+čo sa prevezme, rozhodujú podpisy, nie kľúč.
 
-Rekonziliátor konfigurácie lososd — to isté vlákno, ktoré vedie repozitár
-konfigurácie na vlastnom LosOS Repose boxu — pozrie tiež každú pol minútu do
-zrkadla a rozhodne z dvoch skutočností: text boxu a text hlavičky zrkadla
-proti tomu, čo si napravec z oboch naposledy zapísal. Keď sa obe pohnú →
-víťazí najnovší pisateľ (čas v podpise hlavičky proti chvíli, keď tento
-box naposledy pushoval; hlavička, ktorej podpis nesedí, prehráva). Pohla sa len jedna strana → tá strana je
-pravda; box pushne alebo vezme.
+Zosúlaďovač konfigurácie v lososd — to isté vlákno, ktoré drží repozitár
+konfigurácie na vlastnom LosOS Repos boxu — každú pol minútu zozbiera
+priečinok a vyberie najnovšiu kópiu, ktorej podpis platí (podľa podpísaného
+času, potom názvu boxu, takže každý box vyberie tú istú). Rozhodne z dvoch
+skutočností: text boxu a tá kópia, oproti tomu, čo si naposledy zapísal o
+oboch. Pohli sa obe → vyhráva neskorší podpis. Pohla sa len jedna strana →
+tá je pravdou; box zapíše svoju kópiu alebo prevezme. Kópia, ktorej podpis
+neplatí, nikdy neskryje takú, ktorej podpis platí: nechá sa tak a je
+menovaná v hlásení.
 
-Vezma prejde kontrolami z časti [Podpisy](#podpisy) a potom bránami,
-ktorými prechádza každý Apply — tvarový test,
-options dokument a edge brána — a keď sa jej niečo odmietne, ostatné
-ostáva odmietnuté s dôvodom na mesh riadku v History panely (`GET /api/config`,
-pole `mesh`). Žiadny box nikdy nepushuje silou. Keď zrkadlo nemá ešte vetvu,
-prvý box, ktorý sa ňou pozrie, pushne vlastnú konfiguráciu a zaseje ju. A
-keď provisionovaný box nainštaluje konfiguráciu, ktorá sa potom posunie,
-ďalšia sync ju pushne späť a celý mesh comes prestavia s ňou; to je presne
-bod celého systému.
-
-Panel História nesie odpoveď zrkadla vedľa odpovede
-LosOS Repos sync a zavedenej vetvy (`mesh.sync.state`).
+Prevzatie prejde kontrolami z [Podpisov](#podpisy) a potom bránami, ktorými
+prechádza každé Apply — kontrolou tvaru, dokumentom volieb a bránou edge —
+a ak sa niečo odmietne, zostane odmietnuté s dôvodom v riadku meshe v paneli
+História (`GET /api/config`, pole `mesh`). Keď priečinok ešte nemá žiadnu
+podpísanú kópiu, prvý box, ktorý sa pozrie, zapíše svoju. A keď
+provisionovaný box nainštaluje konfiguráciu, ktorá sa neskôr pohne, ďalšia
+synchronizácia ju zapíše a každý box sa s ňou prebuduje; presne o to ide.
 
 ## Spolužitie
 
-Všetci traja stráže `/etc/nixos` bežia na jednom vlákne daemona a berú
-jeden state lock, takže neumožnia si písať v rovnakom čase:
+Všetci traja strážcovia `/etc/nixos` bežia na jednom vlákne daemonu a berú
+jeden zámok stavu, takže nemôžu zapisovať naraz:
 
-* LosOS Repos — vlastná konfigurácia *boxu*, súkromná
-  (`losos.configRepo.enable`), pokrýva každý súbor, ktorý drží.
-* zavedená vetva — nové verzie LosOS ([Install in depth](install.md)).
-* zrkadlo — `modules/overrides.nix` *meshe* len; fakty stroja sa nikdy
-  nevracajú zo zápisu `boxes/`.
+* LosOS Repos — *vlastná* konfigurácia tohto boxu, súkromná
+  (`losos.configRepo.enable`), pokrývajúca každý súbor, ktorý drží.
+* publikovaná vetva — nové verzie LosOS ([Inštalácia do hĺbky](install.md)).
+* priečinok meshe — len `modules/overrides.nix` *meshe*; fakty stroja tam
+  nikdy necestujú.
 
-Publikovať do zrkadla meshe, verejného pre cudzích, je presne tak
-úmyselné ako požičať úložisko: `losos.autoprovision.enable` je predvolene
-zapnuté, keď je nastavený `losos.autoprovision.mirror`, a inak vypnuté;
-vziať konfiguráciu meshe znamená pustiť si to, čo podpíšu zariadenia,
-ktorým dôverujete.
+Prevziať konfiguráciu meshe znamená spúšťať to, čo podpíšu boxy, ktorým
+dôverujete: `losos.autoprovision.enable` je vypnuté, kým box nebol
+provisionovaný zo zrkadla alebo ho nezapnete, a dosiahne len boxy, ktoré ste
+spárovali.

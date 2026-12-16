@@ -12,6 +12,7 @@ enum Tag {
     Want = 2,
     Objects = 3,
     Drop = 4,
+    Ask = 5,
 }
 
 /// One message on a link. `person` is the hex id of a person's hive,
@@ -30,6 +31,9 @@ pub enum Frame {
     /// "Delete this person's data": the person signed in elsewhere, or
     /// their session here ended and their writes are home.
     Drop { person: String },
+    /// "Send me your head of this shared folder." The answer is a `Head`,
+    /// empty when the folder is not shared there.
+    Ask { person: String },
 }
 
 impl Frame {
@@ -61,6 +65,10 @@ impl Frame {
             }
             Self::Drop { person } => {
                 w.byte(Tag::Drop as u8);
+                w.bytes(person.as_bytes());
+            }
+            Self::Ask { person } => {
+                w.byte(Tag::Ask as u8);
                 w.bytes(person.as_bytes());
             }
         }
@@ -104,6 +112,7 @@ impl Frame {
                 Self::Objects { person, objects }
             }
             t if t == Tag::Drop as u8 => Self::Drop { person },
+            t if t == Tag::Ask as u8 => Self::Ask { person },
             _ => return Err(Error::Malformed),
         };
         r.end()?;
@@ -132,7 +141,10 @@ mod tests {
                 person: person.clone(),
                 objects: vec![(ObjectId([5; 32]), vec![6; 40])],
             },
-            Frame::Drop { person },
+            Frame::Drop {
+                person: person.clone(),
+            },
+            Frame::Ask { person },
         ] {
             assert_eq!(Frame::decode(&frame.encode()), Ok(frame));
         }

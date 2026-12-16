@@ -1680,11 +1680,6 @@ fn git_scratch(paths: &Paths, index: &Path, args: &[&str]) -> anyhow::Result<Str
 const FETCHED_REF: &str = "refs/losos/fetched";
 const UPSTREAM_REF: &str = "refs/losos/upstream";
 const FOLLOWED_REF: &str = "refs/losos/followed";
-/// Where a fetch of the mesh mirror's branch is kept (crate::autoprovision).
-const MIRROR_FETCHED_REF: &str = "refs/losos/provision-mirror";
-/// The universal empty tree, for a mirror push onto a branch that does not
-/// exist yet.
-const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 /// A ref's commit, `None` when the ref does not exist.
 fn git_ref(paths: &Paths, name: &str) -> anyhow::Result<Option<String>> {
@@ -3363,42 +3358,11 @@ impl Losos for IoLosos {
         crate::autoprovision::Mesh::from_env()
     }
 
-    fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>> {
-        // Shallow and into a ref of its own, like the published tree: the
-        // box carries what plan_mesh compares, never the mirror's history,
-        // and fetching here leaves the LosOS Repos sync's refs alone.
-        let refspec = format!("+refs/heads/{branch}:{MIRROR_FETCHED_REF}");
-        let out = git(
-            &self.paths,
-            false,
-            &[
-                "ls-remote",
-                "-q",
-                "--heads",
-                url,
-                &format!("refs/heads/{branch}"),
-            ],
-        )?;
-        if !out.status.success() {
-            return Err(crate::config_repo::NotUp(format!(
-                "the mesh mirror could not be reached ({})",
-                first_line(&out.stderr)
-            ))
-            .into());
-        }
-        if String::from_utf8_lossy(&out.stdout).trim().is_empty() {
-            return Ok(None);
-        }
-        git_ok(
-            &self.paths,
-            false,
-            &["fetch", "-q", "--depth", "1", "--no-tags", url, &refspec],
-        )?;
-        Ok(Some(git_ok(
-            &self.paths,
-            false,
-            &["rev-parse", MIRROR_FETCHED_REF],
-        )?))
+    fn mesh_copies(
+        &mut self,
+        mesh: &crate::autoprovision::Mesh,
+    ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>> {
+        crate::mesh_folder::MeshFolder::new(&mesh.control).copies()
     }
 
     fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
@@ -3433,73 +3397,14 @@ impl Losos for IoLosos {
         )
     }
 
-    fn mesh_push(
+    fn mesh_publish(
         &mut self,
-        url: &str,
-        branch: &str,
-        base: Option<&str>,
-        commit: &crate::autoprovision::MeshCommit,
-    ) -> anyhow::Result<String> {
-        // One commit the box makes in its own object store and pushes: the
-        // tree is the mirror head's (or nothing, seeding), with only
-        // modules/overrides.nix and its signature replaced — a registration
-        // record untouched, the branch fast-forward only.
-        let empty = EMPTY_TREE;
-        let base_tree = match base {
-            Some(b) => format!("{b}^{{tree}}"),
-            None => empty.to_string(),
-        };
-        std::fs::create_dir_all(&self.paths.state_dir)
-            .with_context(|| format!("creating {}", self.paths.state_dir.display()))?;
-        let index = self.paths.state_dir.join("mesh.push.index");
-        let _ = std::fs::remove_file(&index);
-        let staging = self.paths.state_dir.join("mesh-push-overrides.nix");
-        let files = [
-            (crate::autoprovision::OVERRIDES_PATH, commit.text.as_str()),
-            (crate::mesh_sign::Seal::path(), commit.seal.as_str()),
-        ];
-        let tree = (|| -> anyhow::Result<String> {
-            git_scratch(&self.paths, &index, &["read-tree", &base_tree])?;
-            for (path, text) in files {
-                atomic_write_secret(&staging, text.as_bytes())?;
-                let blob = git_ok(
-                    &self.paths,
-                    false,
-                    &["hash-object", "-w", "--", &staging.to_string_lossy()],
-                )?;
-                git_scratch(
-                    &self.paths,
-                    &index,
-                    &[
-                        "update-index",
-                        "--add",
-                        "--cacheinfo",
-                        &format!("100644,{blob},{path}"),
-                    ],
-                )?;
-            }
-            git_scratch(&self.paths, &index, &["write-tree"])
-        })();
-        let _ = std::fs::remove_file(&index);
-        let _ = std::fs::remove_file(&staging);
-        let tree = tree?;
-        let (subject, body) = (commit.subject.as_str(), commit.body.as_str());
-        let sha = match base {
-            Some(b) => git_ok(
-                &self.paths,
-                false,
-                &["commit-tree", &tree, "-p", b, "-m", subject, "-m", body],
-            )?,
-            None => git_ok(
-                &self.paths,
-                false,
-                &["commit-tree", &tree, "-m", subject, "-m", body],
-            )?,
-        };
-        let refspec = format!("{sha}:refs/heads/{branch}");
-        git_ok(&self.paths, false, &["push", "-q", url, &refspec])?;
-        tracing::info!(sha = %sha, branch, "pushed to the mesh mirror");
-        Ok(sha)
+        mesh: &crate::autoprovision::Mesh,
+        copy: &crate::mesh_folder::MeshCopy,
+    ) -> anyhow::Result<()> {
+        crate::mesh_folder::MeshFolder::new(&mesh.control).publish(copy)?;
+        tracing::info!(box_name = %copy.box_name, "wrote this box's copy to the mesh's folder");
+        Ok(())
     }
 
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {

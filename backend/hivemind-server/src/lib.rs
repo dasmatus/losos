@@ -20,3 +20,4 @@ pub mod public;
 pub mod remote;
 pub mod serve;
 pub mod service;
+pub mod shared;

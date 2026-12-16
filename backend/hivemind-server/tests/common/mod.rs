@@ -1,0 +1,68 @@
+//! Real services on loopback, driven through their control sockets as
+//! lososd drives them.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use losos_hivemind::hybrid::Signer;
+use losos_hivemind_server::index::Index;
+use losos_hivemind_server::pair_link::Pairing;
+use losos_hivemind_server::service::Service;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, UnixListener, UnixStream};
+
+pub(crate) struct Running {
+    pub(crate) control: PathBuf,
+    pub(crate) url: String,
+    pub(crate) objects: PathBuf,
+}
+
+impl Running {
+    pub(crate) async fn start(dir: &Path, name: &str) -> Self {
+        let links = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let url = format!("ws://{}", links.local_addr().expect("addr"));
+        let control = dir.join(format!("{name}.sock"));
+        let desk = UnixListener::bind(&control).expect("control");
+        let objects = dir.join(name);
+        let service = Arc::new(Service {
+            name: name.into(),
+            url: url.clone(),
+            signer: Signer::generate().expect("key"),
+            index: Index::open(&dir.join(format!("{name}.db")))
+                .await
+                .expect("index"),
+            objects: objects.clone(),
+            me: Service::writer_id(name),
+            pairing: Pairing::default(),
+            standby: name != "home.local",
+        });
+        tokio::spawn(service.clone().desk(desk));
+        tokio::spawn(service.run(links));
+        Self {
+            control,
+            url,
+            objects,
+        }
+    }
+
+    pub(crate) async fn ask(&self, line: &str) -> String {
+        let mut stream = UnixStream::connect(&self.control).await.expect("connect");
+        stream
+            .write_all(format!("{line}\n").as_bytes())
+            .await
+            .expect("write");
+        let mut reply = String::new();
+        BufReader::new(stream)
+            .read_line(&mut reply)
+            .await
+            .expect("read");
+        reply.trim_end().to_string()
+    }
+
+    /// Pair `self` with `other`: `self` shows a code, `other` types it.
+    pub(crate) async fn pair(&self, other: &Self) -> String {
+        let code = self.ask("pair-show").await;
+        let code = code.strip_prefix("ok\t").expect("a code");
+        other.ask(&format!("pair-type\t{}\t{code}", self.url)).await
+    }
+}

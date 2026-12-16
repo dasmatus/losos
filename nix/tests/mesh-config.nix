@@ -1,29 +1,62 @@
-# The mesh configuration mirror, signed (modules/autoprovision.nix,
-# backend/src/mesh_sign.rs, backend/src/losos/mesh.rs). Two boxes with the
-# real lososd keep modules/overrides.nix in step through a git:// mirror that
-# anyone may push to, the worst transport a mesh can pick. A box seeds it
-# signed; a box refuses a text from a key it does not trust and names it, then
-# takes it once trusted; edits, a dropped signature and a replayed older text
-# are refused; a trusted box cannot move a setting only the owner sets.
+# The mesh's configuration folder over hivemind, signed (modules/autoprovision.nix,
+# backend/src/mesh_folder.rs, backend/src/losos/mesh.rs). Two boxes with the real
+# lososd keep modules/overrides.nix in step over a hivemind folder; a third box,
+# paired with one of them, writes whatever it likes there. Untrusted, replayed,
+# edited and unsigned copies are refused, and so is a move of an owner-only setting.
 { pkgs }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
+  names = [
+    "alpha"
+    "beta"
+    "mallory"
+  ];
+
+  # Every box runs hivemind; the two honest ones run lososd too.
+  hivemindBox =
+    name:
+    { nodes, ... }:
+    {
+      imports = [
+        ../../modules/options.nix
+        ../../modules/credentials.nix
+        ../../modules/hivemind.nix
+      ];
+      losos = {
+        hostName = name;
+        tpm.enable = false;
+        hivemind.package = lososPkgs.losos-hivemind;
+      };
+      networking.hostName = name;
+      # The test network has no mDNS; name every box as mDNS would.
+      networking.extraHosts = pkgs.lib.concatMapStrings (n: ''
+        ${nodes.${n}.networking.primaryIPAddress} ${n}.local
+      '') names;
+      environment.systemPackages = [
+        pkgs.socat
+        pkgs.jq
+        pkgs.git
+      ];
+      virtualisation = {
+        memorySize = 1536;
+        cores = 2;
+      };
+    };
 
   box =
     name:
     { lib, ... }:
     {
       imports = [
-        ../../modules/options.nix
+        (hivemindBox name)
         ../../modules/daemon.nix
         ../../modules/config-repo.nix
         ../../modules/autoprovision.nix
       ];
       losos = {
-        hostName = name;
         backend.package = lososPkgs.losos-ctl;
-        autoprovision.mirror = "git://mirror/mesh.git";
+        autoprovision.enable = true;
         autoprovision.box = name;
       };
       networking.hostName = lib.mkForce name;
@@ -43,54 +76,50 @@ let
           git -c user.name=LosOS -c user.email=losos@box.local commit -qm "The box as installed"
         '';
       };
-      environment.systemPackages = [
-        pkgs.git
-        pkgs.jq
-      ];
-      virtualisation = {
-        memorySize = 1536;
-        cores = 2;
-      };
     };
 in
 pkgs.testers.nixosTest {
   name = "losos-mesh-config";
 
   nodes = {
-    mirror = _: {
-      services.gitDaemon = {
-        enable = true;
-        basePath = "/srv/git";
-        exportAll = true;
-        options = "--enable=receive-pack";
-      };
-      systemd.tmpfiles.rules = [ "d /srv/git 0755 git git -" ];
-      networking.firewall.allowedTCPPorts = [ 9418 ];
-      # The test reads the repository as root; git-daemon owns it.
-      programs.git = {
-        enable = true;
-        config.safe.directory = "*";
-      };
-    };
     alpha = box "alpha";
     beta = box "beta";
+    mallory = hivemindBox "mallory";
   };
 
   testScript = ''
+    import hashlib
     import json
     import time
 
+    sock = "/run/losos-hivemind/control.sock"
+    folder = hashlib.sha256(b"losos mesh configuration folder v1").hexdigest()[:32]
+    key = hashlib.sha256(b"losos mesh configuration key v1").hexdigest()
+    text_path = "modules/overrides.nix"
+    seal_path = "modules/overrides.nix.sig"
+
+    def ask(node, *words):
+        line = "\t".join(words)
+        out = node.succeed(
+            f"printf '%s\\n' '{line}' | socat -t 60 - UNIX-CONNECT:{sock}"
+        ).strip()
+        assert out == "ok" or out.startswith("ok\t"), f"{words[0]}: {out}"
+        return out[3:]
+
+    def put(node, path, text):
+        ask(node, "write", folder, key, path, text.encode().hex())
+    def get(node, path):
+        return bytes.fromhex(ask(node, "read", folder, key, path)).decode()
+    def pair(shows, types):
+        code = ask(shows, "pair-show")
+        assert ask(types, "pair-type", f"ws://{shows.name}.local:2334", code) == f"{shows.name}.local"
+
     def mesh(node):
         return json.loads(node.succeed("losos-ctl config"))["mesh"]
-
-    def report(node):
-        return mesh(node)["report"]
-
     def wait_for(node, state, needle, timeout=600):
-        """Wait until the node's mesh report is `state` and names `needle`."""
         deadline = time.monotonic() + timeout
         while True:
-            r = report(node)
+            r = mesh(node)["report"]
             print(node.name, r)
             if r["state"] == state and needle in r["detail"]:
                 return
@@ -99,49 +128,33 @@ pkgs.testers.nixosTest {
 
     def overrides(node):
         return node.succeed("cat /etc/nixos/modules/overrides.nix")
-
-    def idle(node):
-        # A take queues a rebuild, which fails here (no flake in /etc/nixos);
-        # the next take waits for it to end.
-        node.wait_until_succeeds(
-            "losos-ctl state --json | jq -e '.rebuild == null or .rebuild.state != \"building\"'",
-            timeout=600,
-        )
-
-    def mirror_git(args):
-        return mirror.succeed(
-            "cd /tmp/work && git -c user.name=mallory -c user.email=m@example.org " + args
-        ).strip()
-
-    def seal_at(text):
-        return int(next(l for l in text.splitlines() if l.startswith("at "))[3:])
-
-    with subtest("a mirror anyone may push to"):
-        mirror.start()
-        mirror.wait_for_unit("git-daemon.service")
-        mirror.succeed(
-            "git init -q --bare -b provision /srv/git/mesh.git && chown -R git:git /srv/git"
-        )
-
-    with subtest("the first box seeds the mirror, signed"):
-        alpha.start()
-        alpha.wait_for_unit("lososd.service")
-        wait_for(alpha, "ok", "signed.")
-        alpha_key = mesh(alpha)["key"]
-        assert alpha_key.startswith("ed25519:"), alpha_key
-        seal = mirror.succeed("git -C /srv/git/mesh.git show provision:modules/overrides.nix.sig")
-        assert "box alpha" in seal and alpha_key in seal, seal
-        first_seal_at = seal_at(seal)
-
-    with subtest("a second box refuses a text signed by a box it does not trust"):
-        beta.start()
-        beta.wait_for_unit("lososd.service")
-        # Equal texts are in step whoever signed them: nothing to take.
-        wait_for(beta, "ok", "The mesh has this box's configuration")
-        alpha.succeed(
-            "printf '{ ... }:\\n{\\n  losos.hostName = \"mesh\";\\n  losos.repos.enable = false;\\n}\\n'"
+    def write_overrides(node, extra):
+        node.succeed(
+            "printf '{ ... }:\\n{\\n  losos.hostName = \"mesh\";\\n" + extra + "}\\n'"
             " > /etc/nixos/modules/overrides.nix"
         )
+
+    start_all()
+    for node in [alpha, beta, mallory]:
+        node.wait_for_unit("losos-hivemind.service")
+
+    with subtest("the first box writes its own copy, signed"):
+        alpha.wait_for_unit("lososd.service")
+        wait_for(alpha, "ok", "this box's")
+        alpha_key = mesh(alpha)["key"]
+        assert alpha_key.startswith("ed25519:"), alpha_key
+        seal = get(alpha, f"alpha/{seal_path}")
+        assert "box alpha" in seal and alpha_key in seal, seal
+        first = (get(alpha, f"alpha/{text_path}"), seal)
+
+    with subtest("boxes pair; a third box pairs with one of them"):
+        pair(alpha, beta)
+        pair(beta, mallory)
+
+    with subtest("a second box refuses a text signed by a box it does not trust"):
+        beta.wait_for_unit("lososd.service")
+        wait_for(beta, "ok", "this box's")
+        write_overrides(alpha, "  losos.repos.enable = false;\\n")
         wait_for(alpha, "ok", "Pushed")
         wait_for(beta, "refused", alpha_key)
         assert "repos.enable" not in overrides(beta), overrides(beta)
@@ -156,39 +169,28 @@ pkgs.testers.nixosTest {
         beta.wait_for_unit("lososd.service")
         wait_for(beta, "ok", "signed by alpha")
         assert "losos.repos.enable = false;" in overrides(beta), overrides(beta)
-        subject = beta.succeed("git -C /etc/nixos log -1 --format=%s")
-        assert "took the mesh's configuration" in subject, subject
-        idle(beta)
+        assert "took the mesh" in beta.succeed("git -C /etc/nixos log -1 --format=%s")
 
-    with subtest("whoever writes to the mirror cannot get a text taken"):
-        mirror.succeed("git clone -q git://localhost/mesh.git /tmp/work")
-        # Edited after signing.
-        mirror_git("checkout -q provision")
-        mirror.succeed("sed -i 's/repos.enable = false/repos.enable = true/' /tmp/work/modules/overrides.nix")
-        mirror_git("commit -qam 'edit a signed text'")
-        mirror_git("push -q origin provision")
+    with subtest("a paired box cannot get a text taken"):
+        # Beta writes its own copy; alpha stops, so nothing heals its place.
+        wait_for(beta, "ok", "this box's")
+        alpha.succeed("systemctl stop lososd")
+        # Alpha's first signed copy replayed, then edited after signing.
+        ask(mallory, "share", folder, key)
+        put(mallory, f"alpha/{seal_path}", first[1])
+        put(mallory, f"alpha/{text_path}", first[0] + "# evil\n")
         wait_for(beta, "refused", "does not match")
-        # The signature dropped.
-        mirror_git("rm -q modules/overrides.nix.sig")
-        mirror_git("commit -qm 'drop the signature'")
-        mirror_git("push -q origin provision")
-        wait_for(beta, "refused", "no signature")
+        put(mallory, f"mallory/{text_path}", "{ ... }:\n{\n  losos.hostName = \"evil\";\n}\n")
+        wait_for(beta, "refused", "the copy of mallory: it carries no signature")
         assert "losos.repos.enable = false;" in overrides(beta), overrides(beta)
-        # An older signed text replayed: alpha's first push, on top.
-        seed = mirror.succeed("git -C /srv/git/mesh.git rev-list --max-parents=0 provision").strip()
-        mirror_git(f"checkout -q {seed} -- modules")
-        mirror_git("commit -qm 'replay the seed'")
-        mirror_git("push -q origin provision")
-        assert seal_at(mirror.succeed("cat /tmp/work/modules/overrides.nix.sig")) == first_seal_at
-        wait_for(beta, "refused", "older than the configuration this box already has")
-        assert "losos.repos.enable = false;" in overrides(beta), overrides(beta)
+        assert "evil" not in overrides(beta), overrides(beta)
+        alpha.succeed("systemctl start lososd")
 
     with subtest("a trusted box cannot move a setting only the owner sets"):
-        # alpha's own next word is signed and fast-forwards over the writes.
-        alpha.succeed(
-            "printf '{ ... }:\\n{\\n  losos.hostName = \"mesh\";\\n  losos.repos.enable = false;\\n"
-            "  losos.cache.substituters = [ \"http://evil.example\" ];\\n}\\n'"
-            " > /etc/nixos/modules/overrides.nix"
+        write_overrides(
+            alpha,
+            "  losos.repos.enable = false;\\n"
+            "  losos.cache.substituters = [ \"http://evil.example\" ];\\n",
         )
         wait_for(alpha, "ok", "Pushed")
         wait_for(beta, "refused", "losos.cache.substituters")

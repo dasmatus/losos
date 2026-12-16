@@ -15,6 +15,8 @@ pub enum Role {
     Home,
     /// A candidate the home box sent their data to while busy.
     Candidate,
+    /// A folder every paired box holds and writes ([`crate::shared`]).
+    Shared,
 }
 
 impl Role {
@@ -22,6 +24,7 @@ impl Role {
         match self {
             Self::Home => "home",
             Self::Candidate => "candidate",
+            Self::Shared => "shared",
         }
     }
 }
@@ -93,6 +96,7 @@ impl Index {
         };
         let role = match row.get_value(0)? {
             Value::Text(t) if t == "home" => Role::Home,
+            Value::Text(t) if t == "shared" => Role::Shared,
             _ => Role::Candidate,
         };
         let head = match row.get_value(1)? {

@@ -96,3 +96,13 @@ boxom, ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
 len to, čo otvorí. Ostatní kandidáti svoju kópiu hneď zmažú; ten použitý ju
 zmaže na konci relácie. Údaje iných ľudí prijme len box, ktorý zdieľa svoje
 úložisko, a drží len zapečatené objekty, ku ktorým nemá kľúč.
+
+## Zdieľané priečinky
+
+Zdieľaný priečinok nepatrí nikomu a nemá domovský box: každý spárovaný box,
+ktorý ho drží, má vlastnú kópiu a zapisuje do nej. Box priečinok zbiera
+tak, že sa každého spárovaného boxu spýta na jeho hlavu, stiahne iba
+objekty, ktoré ešte nemá, a zlúči ich, takže zostanú všetky zápisy urobené
+na rôznych boxoch. Konfigurácia siete ([Autoprovision](autoprovision.md))
+je jedným z nich: každý box zapisuje iba na svoje miesto v ňom, podpísané,
+a box, ktorý ho číta, rozhoduje podľa podpisov, čo prevezme.

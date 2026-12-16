@@ -94,3 +94,13 @@ the edge suggests, and the box they sign in on fetches only what they open.
 The other candidates delete their copy at once; the one they used deletes
 it when the session ends. Only a box that shares its storage takes in
 other people's data, and it holds only sealed objects it has no key for.
+
+## Shared folders
+
+A shared folder belongs to no person and has no home box: every paired box
+that holds it keeps its own copy and writes into it. A box gathers the
+folder by asking each paired box for its head, fetching only the objects it
+does not hold and merging, so writes made on different boxes all stay. The
+mesh's configuration ([Autoprovision](autoprovision.md)) is one: each box
+writes only its own place in it, signed, and the box that reads it decides
+by the signatures what to take.
