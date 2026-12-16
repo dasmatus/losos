@@ -41,7 +41,6 @@ export function MakeInvitation({ active }: { active: boolean }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.invitationLead")}</p>
       {link === null ? (
         failed ? (
           <>
@@ -120,7 +119,6 @@ export function UseInvitation({ active, initialLink, onConnected }: { active: bo
         void connect();
       }}
     >
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.useInvitationLead")}</p>
       <Input
         value={link}
         onChange={(event) => setLink(event.target.value)}
