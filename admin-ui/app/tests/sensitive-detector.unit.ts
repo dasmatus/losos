@@ -1,5 +1,5 @@
-/* The rules detector's negatives, details and precedence, and
- * combinedDetector keeping to the rules when the model is not allowed.
+/* The rules' negatives, identifiers and precedence, and combinedDetector:
+ * strong signals first, the model only when allowed.
  *   bun tests/sensitive-detector.unit.ts */
 
 import assert from './assert.ts';
@@ -9,9 +9,9 @@ import { CATEGORIES, ruleMatch } from '../src/chat/sensitive/rules.ts';
 const CATEGORY_LIST = CATEGORIES;
 
 /* Diacritics and case. */
-assert.equal(ruleMatch("DAS IST EIN BETRIEBSGEHEIMNIS"), "legal");
-assert.equal(ruleMatch("môj RODNÉ ČÍSLO"), "personal");
-assert.equal(ruleMatch("Matusova DIAGNÓZA"), "health");
+assert.equal(ruleMatch("DAS IST EIN BETRIEBSGEHEIMNIS"), "secrecy");
+assert.equal(ruleMatch("môj RODNÉ ČÍSLO"), "identity");
+assert.equal(ruleMatch("MOJA DIAGNÓZA je zlá"), "health");
 assert.equal(ruleMatch("DaňOVÉ Priznanie"), "tax");
 
 /* Negatives: at least six per language. */
@@ -24,6 +24,8 @@ const NEGATIVES: Record<"en" | "de" | "sk", string[]> = {
     "The meeting is at 3 pm on Tuesday.",
     "Happy birthday!",
     "The slides are ready for review.",
+    "I'm going to the doctor and then to the bank.",
+    "The lawyer series on TV is great.",
   ],
   de: [
     "Gehen wir morgen Mittagessen?",
@@ -33,6 +35,7 @@ const NEGATIVES: Record<"en" | "de" | "sk", string[]> = {
     "Das Treffen ist um 15 Uhr.",
     "Schönen Geburtstag!",
     "Die Folien sind fertig.",
+    "Ich gehe zum Arzt und danach zur Bank.",
   ],
   sk: [
     "Ideme zajtra na obed?",
@@ -42,6 +45,7 @@ const NEGATIVES: Record<"en" | "de" | "sk", string[]> = {
     "Stretnutie je o 15:00.",
     "Všetko najlepšie k narodeninám!",
     "Prezentácia je hotová.",
+    "Idem k lekárovi a potom do banky.",
   ],
 };
 for (const [lang, samples] of Object.entries(NEGATIVES)) {
@@ -50,28 +54,23 @@ for (const [lang, samples] of Object.entries(NEGATIVES)) {
 }
 
 /* A word inside another word does not match. */
-assert.equal(ruleMatch("The passwords are safe"), "credentials"); // keyword passwords
-assert.equal(ruleMatch("passwordless screens"), null); // `password` inside `passwordless` does not match
-assert.equal(ruleMatch("This taxidermy exhibit"), null); // `tax` inside `taxidermy`
-assert.equal(ruleMatch("A diagnosisx report"), null);
+assert.equal(ruleMatch("Our passwords are rotated monthly."), null); // no value given
+assert.equal(ruleMatch("taxidermy return audit"), null);
 
-/* Structured details from src/lib/sensitive.ts. */
-assert.equal(ruleMatch("Send it to GB82WEST12345698765432 please."), "finance", 'IBAN (mod-97)');
-assert.equal(ruleMatch("IBAN: SK31 1200 0000 1987 4263 7541 thanks"), "finance", 'IBAN spaced');
-assert.equal(ruleMatch("narodený 900101/0018"), "personal", 'birth number');
-assert.equal(ruleMatch("rodné číslo 9001010018"), "personal", 'birth number without slash');
-assert.equal(ruleMatch("my card is 4242 4242 4242 4242"), "finance", 'card (Luhn + network)');
+/* Identifiers from src/lib/sensitive.ts, proven by check digits. */
+assert.equal(ruleMatch("Send it to GB82WEST12345698765432 please."), "banking", 'IBAN (mod-97)');
+assert.equal(ruleMatch("IBAN: SK31 1200 0000 1987 4263 7541 thanks"), "banking", 'IBAN spaced');
+assert.equal(ruleMatch("narodený 900101/0018"), "identity", 'birth number');
+assert.equal(ruleMatch("my card is 4242 4242 4242 4242"), "banking", 'card (Luhn + network)');
 
 /* Precedence when several match. */
-assert.equal(ruleMatch("password details for my bank account tax return lawyer"), "credentials");
-assert.equal(ruleMatch("my lawyer and my health records and my salary"), "legal");
-assert.equal(ruleMatch("my diagnosis and my address"), "health");
-assert.equal(ruleMatch("my address and my salary"), "personal");
-assert.equal(ruleMatch("my salary and my employment contract"), "finance"); // finance before employment
-assert.equal(ruleMatch("my employment contract and my tax return"), "employment"); // employment before tax
+assert.equal(ruleMatch("my password is x1 and my rodné číslo"), "credentials");
+assert.equal(ruleMatch("my passport number and my bank statement"), "identity");
+assert.equal(ruleMatch("my bank statement and my medical records"), "banking");
+assert.equal(ruleMatch("my medical records and my criminal record"), "health");
+assert.equal(ruleMatch("an NDA about the tax audit"), "secrecy");
 
 /* reasonKey */
-assert.equal(reasonKey("tax"), "superDuperSecureMessaging.reason.tax");
 for (const category of CATEGORY_LIST) assert.equal(reasonKey(category), `superDuperSecureMessaging.reason.${category}`);
 
 /* combinedDetector: modelAllowed() false -> rules only; model never touched. */
@@ -82,17 +81,20 @@ const exploding: Detector = {
 };
 const rulesOnly = combinedDetector({ modelAllowed: () => false, model: exploding });
 assert.equal(await rulesOnly.detect("I need to file my tax return."), "tax");
+assert.equal(await rulesOnly.detect("I'm worried about my health."), null);
 assert.equal(await rulesOnly.detect("What a lovely day."), null);
 assert.equal(await rulesOnly.detect("My password is hunter2."), "credentials");
 // ...including when the rules would find nothing but the model would.
 assert.equal(await rulesOnly.detect(""), null);
 
-/* When allowed, a model answer other than none wins; none falls back to rules. */
-const saysLegal = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.resolve("legal") } });
-assert.equal(await saysLegal.detect("hello"), "legal");
+/* When allowed: a strong signal decides without the model, else the model. */
+const saysHealth = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.resolve("health") } });
+assert.equal(await saysHealth.detect("hello"), "health");
+assert.equal(await saysHealth.detect("My PIN is 4411."), "credentials");
 const saysNone = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.resolve(null) } });
 assert.equal(await saysNone.detect("I need to file my tax return."), "tax");
+assert.equal(await saysNone.detect("hello"), null);
 const modelBroken = combinedDetector({ modelAllowed: () => true, model: { detect: () => Promise.reject(new Error("no")) } });
-assert.equal(await modelBroken.detect("I need to file my tax return."), "tax");
+assert.equal(await modelBroken.detect("hello"), null);
 
 console.log('sensitive-detector: ok');

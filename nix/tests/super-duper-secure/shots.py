@@ -23,6 +23,12 @@ def capture(name, shots):
 
 ROOMS = {"role": "region", "name": "Conversations"}
 NEW = {"role": "button", "name": "New SDSMM chat"}
+COMPOSER = {"selector": "[data-slot=mention-field]"}
+NOTICE = [
+    {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}}, {"type": "Accounts"},
+    {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
+    {"type": "Here is my card number and the CVV on the back."},
+]
 
 with subtest("before: LosOS Chat without the mode"):
     box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
@@ -51,4 +57,6 @@ with subtest("after: the mode in LosOS Chat"):
                    {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
+        {"live": True, "name": "law-notice", "path": "/chat/", "waitFor": ROOMS, "steps": NOTICE + [
+            {"waitFor": {"text": "The law requires this to stay confidential"}, "timeout": 300000}, {"sleep": 800}]},
     ])

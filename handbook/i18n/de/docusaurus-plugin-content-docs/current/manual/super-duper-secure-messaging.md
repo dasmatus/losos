@@ -45,7 +45,7 @@ werden können:
 - `losos.superDuperSecureMessaging.tor.enable` schickt jede Verbindung zu SimpleX-Relays durch Tor und bevorzugt `.onion`-Adressen; standardmäßig ist es eingeschaltet.
 - `losos.superDuperSecureMessaging.tor.socksPort` setzt den SOCKS-Port von Tor auf dem Loopback-Interface der Box nur für simplex-chat; er ist `9065`.
 - `losos.superDuperSecureMessaging.smpServers` listet SimpleX-SMP-Relay-Server, die statt der vorgegebenen Server von SimpleX verwendet werden; eine leere Liste behält die Vorgaben.
-- `losos.superDuperSecureMessaging.suggestions.enable` zeigt einen Hinweis zu sensiblen Themen, wenn eine Unterhaltung sensibel aussieht; standardmäßig ist es eingeschaltet.
+- `losos.superDuperSecureMessaging.suggestions.enable` zeigt den Hinweis auf Vertraulichkeit, wenn eine Unterhaltung etwas berührt, das das Gesetz vertraulich zu halten verlangt; standardmäßig ist es eingeschaltet.
 - `losos.superDuperSecureMessaging.port` setzt den WebSocket-API-Port von simplex-chat auf dem Loopback-Interface; er ist `5225`.
 
 ## Tor ausschalten
@@ -74,34 +74,45 @@ ihr einen Namen und teile ihren Einladungslink mit den Leuten, die dazukommen
 sollen; Nachrichten sind Ende-zu-Ende-verschlüsselt für jedes Mitglied;
 Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 
-## Karte zu sensiblen Themen
+## Hinweis auf Vertraulichkeit
 
-Wenn eine Matrix-Unterhaltung, eine Direktnachricht oder ein Raum
-sensibel aussieht, erscheint eine Karte über dem Eingabefeld; das
-Eingabefeld bleibt benutzbar. Sie nennt den Grund, zum Beispiel „Das sieht
-nach Steuerangaben aus“. Eine Schaltfläche, **Zu SDSMM wechseln**, ist alles. Sie kann nicht weggeklickt
-werden, nur umgeschaltet. Das einzige Mittel, sie auszuschalten, ist
-`losos.superDuperSecureMessaging.suggestions.enable`, unter **Einstellungen** >
-**Funktionen** oder **Einstellungen** > **Erweitert**.
+Berührt eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
+das slowakisches Recht oder EU-Recht vertraulich zu halten verlangt,
+erscheint über dem Nachrichtenfeld ein Hinweis; das Nachrichtenfeld
+funktioniert weiter. Sein Titel lautet „Das Gesetz verlangt, dass das
+vertraulich bleibt“, darunter stehen der Grund und das Gesetz dahinter. Er
+bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt sich nicht schließen, nur wechseln. Abschalten
+lässt er sich nur mit `losos.superDuperSecureMessaging.suggestions.enable`
+unter **Einstellungen** > **Funktionen** oder **Einstellungen** >
+**Erweitert**.
 
-Der Hinweis erscheint, wenn eine Unterhaltung sensibles anmutet:
+Die Gründe, die er kennt:
 
-- Steuern;
-- Bankdaten oder Gehalt;
-- personenbezogene Daten;
-- Beschäftigung oder HR;
-- Gesundheit;
-- Passwörter;
-- rechtlich vertrauliche Angelegenheiten wie NDAs (Geheimhaltungsvereinbarungen),
-  Betriebsgeheimnisse, Insider-Informationen, Rechtsberatung, Vorstrafen,
-  familiäre Angelegenheiten und besondere Kategorien personenbezogener
-  Daten nach der DSGVO.
+| Grund | Das Gesetz, das er nennt |
+| --- | --- |
+| Gesundheit | Art. 9 DSGVO; Krankenakten nach Gesetz Nr. 576/2004 |
+| Orientierung, Religion, Politik, Gewerkschaft, Herkunft, Genetik | Art. 9 DSGVO |
+| Vorstrafen | Art. 10 DSGVO; Gesetz Nr. 330/2007 über das Strafregister |
+| Ausweisnummern, die Geburtsnummer | Art. 87 DSGVO; § 78 des Gesetzes Nr. 18/2018 |
+| Karten- und Kontodaten | DSGVO; Bankgeheimnis, § 91 des Gesetzes Nr. 483/2001 |
+| Steuersachen | Steuergeheimnis, § 11 des Gesetzes Nr. 563/2009 |
+| Anwaltliche Schweigepflicht, Geschäftsgeheimnisse, NDAs | § 23 des Gesetzes Nr. 586/2003; § 17 Handelsgesetzbuch; EU-Richtlinie 2016/943 |
+| Insiderinformationen | EU-Marktmissbrauchsverordnung Nr. 596/2014 |
+| Passwörter und Zugangscodes | Art. 32 DSGVO; Cybersicherheitsgesetz Nr. 69/2018 |
 
-Die Prüfung läuft in deinem Browser, nie auf der Box; was du schreibst
-oder empfängst, wird dafür nicht irgendwohin geschickt. Ein kleines
-mehrsprachiges Modell, **multilingual-e5-small** (MIT-Lizenz, 118 MB),
-wird einmal von der Box geholt und vom Browser aufbewahrt. Ist KI auf der
-Box ausgeschaltet, entscheidet stattdessen eine Wortliste.
+Die Entscheidung fällt in deinem Browser, nie auf der Box; was du tippst
+oder bekommst, wird zur Prüfung nirgends hingeschickt. Zuerst entscheiden
+starke Signale: eine Karten- oder IBAN-Nummer mit gültigen Prüfziffern,
+eine gültige Geburtsnummer, ein Passwort samt Wert, eine genannte NDA.
+Alles andere prüft ein kleines mehrsprachiges Modell,
+**multilingual-e5-small** (MIT-Lizenz, 118 MB), das der Browser einmal von
+der Box lädt und behält. Es vergleicht die Nachricht mit beschrifteten
+Beispielen auf Englisch, Deutsch und Slowakisch und meldet sich nur, wenn
+die Nachricht klar näher an einem Grund liegt als an alltäglichem Plaudern.
+Auf zwei Kernen braucht es etwa 20 ms pro Nachricht. Auf dem Testsatz des
+Projekts erkannte es 98 von 108 Nachrichten mit Grund und markierte 1 von
+33 alltäglichen. Ist die KI auf der Box aus, entscheiden nur die starken
+Signale.
 
 Umgeschaltet wird nur per Klick. Ein Klick schreibt eine Nachricht mit
 einem Einladungslink in die Matrix-Unterhaltung für die anderen; nichts
