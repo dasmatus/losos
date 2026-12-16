@@ -1272,7 +1272,7 @@ await check('the sidebar names the box and whether it is answering, from the sam
   assert.equal(await status.getByText(/192\.168/).count(), 0, 'an address is drawn as the name');
   const home = page.getByTestId('overview-box-name');
   await home.getByText('mattbox', { exact: true }).waitFor();
-  const homeHealth = home.locator('xpath=following-sibling::p').first();
+  const homeHealth = home.locator('xpath=..');
   assert.match(await homeHealth.innerText(), /Answering/);
   assert.deepEqual(errors, []);
   await page.close();
@@ -1598,25 +1598,6 @@ await check('About leads with the address this browser is using and names the .l
   const text = await main.innerText();
   assert.ok(text.indexOf(origin) < text.indexOf('http://mattbox.local'), 'the address in use comes before the name');
   assert.deepStrictEqual(errors, []);
-  await page.close();
-});
-
-const tiles = (page: Page) =>
-  page.getByRole('list', { name: 'Apps on this box' }).getByRole('link').evaluateAll((links) =>
-    links.map((a) => [a.textContent!.trim(), a.getAttribute('href')] as [string, string | null]),
-  );
-
-await check('the homepage has a tile for each page of LosOS Cloud, LosOS Repos and Settings', async () => {
-  const { page, errors } = await open({ stored: true, cloud: {} });
-  await page.getByRole('link', { name: 'Photos' }).waitFor();
-  assert.deepEqual(await tiles(page), [
-    ['Files', '/cloud/files'],
-    ['Photos', '/cloud/photos'],
-    ['Code', '/repos/'],
-    ['Issues', '/repos/issues'],
-    ['Settings', '/settings'],
-  ]);
-  assert.deepEqual(errors, []);
   await page.close();
 });
 

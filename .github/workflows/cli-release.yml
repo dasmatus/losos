@@ -1,0 +1,106 @@
+name: CLI release
+
+# The terminal client `losos` on every version tag, attached to the tag's
+# GitHub release beside the ISO and the LosOS app (desktop-release.yml,
+# mobile-release.yml). ci.yml's `tui` and `publish-tool` jobs build the
+# same binary for the nightly.link zip and GHCR; this workflow only puts
+# it on the release page. Like the app workflows it never creates or
+# publishes the release: attach-release-asset.sh waits for it and attaches
+# to the draft or to a release published without immutability.
+#
+# What it attaches: losos-linux-x86_64-<tag>, the static musl build of
+# .#losos-static, and its .sha256.
+#
+# A workflow_dispatch with dry_run builds and uploads the artifact and
+# stops before any release interaction.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, e.g. v0.8.0 (its release a draft, published but not immutable, or not made yet). Omit to build this branch's tree instead."
+        type: string
+        required: false
+      dry_run:
+        description: "Build and upload the artifact only; never touch the tag's release."
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cli-release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: "losos for Linux"
+    runs-on: ubuntu-latest
+    # Waits up to four hours for the tag's release, like the app builds.
+    timeout-minutes: 330
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      - uses: ./.github/actions/setup-nix
+      # `losos --version` names the tag, as the `tui` job's build does.
+      - name: stamp the release tag
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
+            echo "::notice::${TAG} is not a release tag; losos says what nix/version.nix says"
+            exit 0
+          fi
+          sed -i "s/^\".*\"\$/\"${TAG}\"/" nix/version.nix
+          git add nix/version.nix
+      - name: build losos-static
+        run: nix build .#losos-static -o result-tui -L
+      - name: the static binary runs and links nothing
+        run: |
+          set -euo pipefail
+          ./result-tui/bin/losos --version
+          if ldd result-tui/bin/losos 2>/dev/null | grep -q '=>'; then
+            echo "::error::losos links a shared library"
+            exit 1
+          fi
+      - name: stage the file with its checksum
+        id: stage
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          name="losos-linux-x86_64-${TAG}"
+          cp -L result-tui/bin/losos "out/$name"
+          chmod 0755 "out/$name"
+          cd out
+          sha256sum "$name" > "$name.sha256"
+          cat "$name.sha256"
+          {
+            echo "file=$name"
+            echo "sha=$(cut -d' ' -f1 < "$name.sha256")"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-cli-release
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+      - name: attach it to the tag's release
+        if: ${{ !inputs.dry_run }}
+        env:
+          FILE: ${{ steps.stage.outputs.file }}
+          SHA: ${{ steps.stage.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          link="**[$FILE](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE)**, \`sha256 $SHA\`"
+          how="The terminal client for 64-bit x86 Linux, one static file. Save it as \`losos\` in \`~/.local/bin\` and make it executable (\`chmod +x\`)."
+          export RELEASE_BODY="### losos, the terminal client"$'\n\n'"$link"$'\n\n'"$how"
+          cd out
+          ../.github/scripts/attach-release-asset.sh cli-linux "$FILE" "$FILE.sha256"
