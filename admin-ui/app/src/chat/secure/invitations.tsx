@@ -1,7 +1,7 @@
 /* Making a one-time invitation, and using one someone else made. */
 
-import * as React from "react";
 import { HintMark } from "@/components/hint";
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -42,7 +42,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <HintMark text={t("superDuperSecureMessaging.invitationLead")} className="self-start" />
+      <HintMark text={t("superDuperSecureMessaging.invitationLead")} />
       {link === null ? (
         failed ? (
           <>
@@ -121,7 +121,7 @@ export function UseInvitation({ active, initialLink, onConnected }: { active: bo
         void connect();
       }}
     >
-      <HintMark text={t("superDuperSecureMessaging.useInvitationLead")} className="self-start" />
+      <HintMark text={t("superDuperSecureMessaging.useInvitationLead")} />
       <Input
         value={link}
         onChange={(event) => setLink(event.target.value)}

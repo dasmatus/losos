@@ -1,9 +1,9 @@
 # The startup sound: the box plays the last seven seconds of the launch
 # film's score once it is up, as the splash opens its status panel.
 #
-# The sound is code, not a recording. modules/startup-sound/render.py
-# synthesises it at build time (numpy and scipy, fixed seeds, so every build
-# renders the same samples) into a WAV in the store.
+# The sound is code, not a recording. losos-project/common synthesises it
+# at build time (losos.common.branding.sound: numpy and scipy, fixed seeds,
+# so every build renders the same samples) into a WAV in the store.
 #
 # It plays on every playback device ALSA finds, all at once: a built-in
 # speaker, the headphone jack and each HDMI or DisplayPort output. Ports with
@@ -25,19 +25,7 @@
 }:
 
 let
-  sound =
-    pkgs.runCommand "losos-startup-sound.wav"
-      {
-        nativeBuildInputs = [
-          (pkgs.python3.withPackages (ps: [
-            ps.numpy
-            ps.scipy
-          ]))
-        ];
-      }
-      ''
-        python3 ${./startup-sound/render.py} $out
-      '';
+  inherit (config.losos.common.branding) sound;
 
   quiet = "/var/lib/losos-startup-sound/quiet";
 

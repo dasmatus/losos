@@ -40,7 +40,7 @@ impl SingleSignOn {
             Err(refused) => return *refused,
         };
         let api = api.clone();
-        match web::block(move || api.chat.sso_ticket(&person, &query)).await {
+        match web::block(move || api.chat.sso_ticket(&api.people, &person, &query)).await {
             Ok(Ok(next)) => HttpResponse::Found()
                 .insert_header(("Location", next))
                 .insert_header(("Cache-Control", "no-store"))

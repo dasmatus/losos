@@ -1,5 +1,5 @@
 //! The statistics plugin: `GET /api/statistics`, what Traefik on the box
-//! counted for the installed apps (`modules/apps.nix`).
+//! counted for the installed apps (`modules/apps/`).
 //!
 //! Traefik answers its Prometheus metrics and its API on a loopback
 //! entrypoint, which lososd hands over as `LOSOS_TRAEFIK_URL`. A timer reads

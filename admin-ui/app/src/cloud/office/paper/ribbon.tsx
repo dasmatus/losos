@@ -199,7 +199,7 @@ export function Ribbon({
   const inserts: InsertItem[] = [
     { id: "table", label: "paper.insert.table", run: () => run(insertTable()) },
     { id: "picture", label: "paper.insert.picture", run: onPicture },
-    { id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ src: "", type: "bar" }))) },
+    { id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ type: "bar", data: t("paper.chart.sample") }))) },
     { id: "equation", label: "paper.insert.equation", run: () => run(insertBlock(nodes["equation"]!.create({ tex: "", form: "dollar" }))) },
     { id: "math", label: "paper.insert.math", run: () => run(insertNode(nodes["math"]!.create({ tex: "", form: "dollar" }))) },
     { id: "rule", label: "paper.insert.rule", run: () => run(insertBlock(nodes["horizontal_rule"]!.create())), sep: true },
