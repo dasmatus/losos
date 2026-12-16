@@ -146,7 +146,7 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::Overview => &["mattbox", "jellyfin", "131 GB"],
         PaneId::Storage => &["466 GB", "Use reserve"],
         PaneId::Mesh => &["register.losos.dasmat.us", "23:00", "07:00"],
-        PaneId::Apps => &["jellyfin", "vaultwarden", "Search for apps"],
+        PaneId::Apps => &["jellyfin", "vaultwarden", "Installed apps"],
         PaneId::Network => &["mattbox.local", "Reachable from outside your home"],
         PaneId::Security => &["Stricter memory handling", "Ignore USB devices"],
         PaneId::Ai => &["Turn off all AI", "Experimental", "Ask AI in LosOS Office"],
@@ -156,7 +156,7 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::About => &["mattbox", "Handbook", "23:00-07:00"],
         PaneId::Computer => &["LosOS Cloud", "LosOS Repos", "Not set up", "testpc"],
         PaneId::EdgeOverview => &["Holds a LosOS certificate", "Relay routes", "Reconcile"],
-        PaneId::EdgeSecrets => &["stripe-secret-key", "usdc-releaser-key", "Not set"],
+        PaneId::EdgeSecrets => &["usdc-rpc-base", "usdc-releaser-key", "Not set"],
     }
 }
 
@@ -526,20 +526,17 @@ fn moves_between_panes_from_the_sidebar_and_shows_the_help() {
 fn sets_an_edge_secret_without_showing_it() {
     let mut o = open(HostKind::Edge, Some(PaneId::EdgeSecrets));
     press(&mut o.app, &[Key::Enter]);
-    let prompt = tv(
-        "tui.edge.newValue",
-        &[("name", Arg::from("stripe-secret-key"))],
-    );
+    let prompt = tv("tui.edge.newValue", &[("name", Arg::from("usdc-rpc-base"))]);
     assert!(frame(&mut o.app).contains(&prompt), "{}", frame(&mut o.app));
-    press(&mut o.app, &typed("sk_live_42"));
+    press(&mut o.app, &typed("https://rpc.example/k42"));
     assert!(
-        !frame(&mut o.app).contains("sk_live_42"),
+        !frame(&mut o.app).contains("https://rpc.example/k42"),
         "the value is masked while typed"
     );
     press(&mut o.app, &[Key::Enter]);
     let said = tv(
         "tui.edge.secretSet",
-        &[("name", Arg::from("stripe-secret-key"))],
+        &[("name", Arg::from("usdc-rpc-base"))],
     );
     assert!(frame(&mut o.app).contains(&said), "{}", frame(&mut o.app));
     let post = o
@@ -551,7 +548,7 @@ fn sets_an_edge_secret_without_showing_it() {
     assert_eq!(post.1, "/secrets");
     assert_eq!(
         post.2,
-        json!({ "name": "stripe-secret-key", "value": "sk_live_42" })
+        json!({ "name": "usdc-rpc-base", "value": "https://rpc.example/k42" })
     );
 }
 

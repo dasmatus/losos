@@ -28,10 +28,10 @@ const membership = (
   sender: string,
   device: string,
   call: string,
-  { ts = now, application = 'org.losos.call', slot = 'org.losos.call#room', user = sender }: { ts?: number; application?: string; slot?: string; user?: string } = {},
+  { ts = now, application = 'org.losos.call', slot = 'org.losos.call#room', user = sender, intent = 'video' }: { ts?: number; application?: string; slot?: string; user?: string; intent?: string } = {},
 ): MatrixEvent =>
   event(MEMBER, sender, {
-    application: { type: application, 'm.call.intent': 'video' },
+    application: { type: application, intent: `m.${intent}`, 'm.call.intent': intent },
     slot_id: slot,
     transports: { published: [transport(call)], can_subscribe: ['livekit'] },
     member: { user_id: user, device_id: device, id: `${user}:${device}` },
@@ -96,6 +96,19 @@ assert.deepEqual(rtc.callOfMembership(open, first.getId()!), { call: CALL, video
 const gone = membership('@jan:b', 'J', OTHER);
 assert.deepEqual(rtc.callOfMembership(room([slot()], { timeline: [gone] }), gone.getId()!), { call: OTHER, video: true });
 assert.equal(rtc.callOfMembership(open, '$missing'), null);
+
+// A ring says what kind of call it is through that membership: the SDK
+// puts no intent on a notification outside `m.call`, and a video call
+// answered as a voice call sends no picture back.
+const ring = (parent: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  slot_id: 'org.losos.call#room', notification_type: 'ring',
+  'm.relates_to': { event_id: parent, rel_type: 'm.reference' }, ...extra,
+});
+assert.deepEqual(rtc.callOfNotification(open, ring(first.getId()!)), { call: CALL, video: true });
+const voice = membership('@eva:b', 'V', OTHER, { intent: 'audio' });
+assert.deepEqual(rtc.callOfNotification(room([slot()], { sticky: [voice] }), ring(voice.getId()!, { 'm.call.intent': 'video' })), { call: OTHER, video: false });
+assert.deepEqual(rtc.callOfNotification(open, ring('$missing', { 'm.call.intent': 'video' })), { call: '', video: true });
+assert.deepEqual(rtc.callOfNotification(open, ring('$missing')), { call: '', video: false });
 
 // New private rooms open the slot; any member may then send a membership.
 assert.deepEqual(rtc.slotState, { type: SLOT, state_key: 'org.losos.call#room', content: rtc.SLOT_CONTENT });

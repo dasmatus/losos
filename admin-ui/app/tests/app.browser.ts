@@ -92,6 +92,29 @@ interface EdgeDoc {
   edgeless?: boolean;
 }
 
+/* What an order answers: the USDC invoice the wallet on the Market pane
+ * pays. Nothing is opened in another tab. */
+const INVOICE = {
+  order_id: 'ord_1',
+  order_id_hash: `0x${'44'.repeat(32)}`,
+  gross: '2000000',
+  fee: '80000',
+  pay_before: 4102444800,
+  deadline: 4102444800,
+  chains: [
+    {
+      network: 'base-sepolia',
+      name: 'Base Sepolia',
+      family: 'evm',
+      chain_id: 84532,
+      usdc: `0x${'11'.repeat(20)}`,
+      pay: `0x${'22'.repeat(20)}`,
+      treasury: `0x${'33'.repeat(20)}`,
+      seller: `0x${'55'.repeat(20)}`,
+    },
+  ],
+};
+
 /* The arguments open() takes: the plain ones pin their values, the stub
  * documents pin nothing the routes do not read themselves. */
 interface OpenOptions {
@@ -112,8 +135,7 @@ interface OpenOptions {
   options?: unknown;
   status?: unknown;
   storage?: StorageDoc | null;
-  checkoutUrl?: string;
-  onboardUrl?: string;
+  invoice?: unknown;
   now?: number | Date | null;
   cloud?: unknown;
   person?: unknown;
@@ -185,8 +207,7 @@ async function open({
   options = null,
   status = { state: 'idle', progress: 0, message: '' },
   storage = null,
-  checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_1',
-  onboardUrl = 'https://connect.stripe.com/setup/e/acct_test/abc',
+  invoice = INVOICE,
   now = null,
   cloud = null,
   // A person signed in through the box's sign-in page (Authelia's cookie),
@@ -288,8 +309,7 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const path = new URL(route.request().url()).pathname;
     marketPosts.push([path, route.request().postDataJSON()]);
-    if (path === '/api/market/onboard') return json(route, 200, { available: true, ready: false, url: onboardUrl });
-    if (path === '/api/market/orders') return json(route, 201, { available: true, checkout_url: checkoutUrl });
+    if (path === '/api/market/orders') return json(route, 201, invoice === null ? { available: true } : { available: true, stablecoin: invoice });
     return json(route, 201, { available: true });
   });
   // The AI models relay: the overview is read, every other call recorded and
@@ -327,7 +347,7 @@ async function open({
       return json(route, 201, { upload_id: 'upl_9f00', size: 64, min_disk_gib: 1 });
     }
     vmPosts.push([url.pathname, request.postDataJSON()]);
-    if (url.pathname === '/api/vms/orders') return json(route, 201, { available: true, checkout_url: checkoutUrl });
+    if (url.pathname === '/api/vms/orders') return json(route, 201, { available: true, stablecoin: invoice });
     return json(route, 201, { available: true });
   });
   // The custom-domain relay: GET answers `domains`; an add or a remove is
@@ -434,13 +454,6 @@ async function open({
     }
     return json(route, 404, { error: 'not found' });
   });
-  // Stripe's own pages, so a tab sent there has something to land on.
-  for (const host of ['checkout.stripe.com', 'connect.stripe.com']) {
-    await page.context().route(`https://${host}/**`, (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Stripe</title>' }),
-    );
-  }
-
   if (stored) {
     await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
   }
@@ -480,7 +493,7 @@ const BACKUP_SET = {
   lastErase: { hadEdge: true, domainsRemoved: 2, listingsClosed: 1, leftEdge: true, problems: [], erasedAt: 1_759_000_000 },
 };
 
-/* GET /api/domains on an official edge, for a box Stripe has checked: one
+/* GET /api/domains on an official edge, for a box with a payout address: one
  * domain live, one still waiting for its CNAME. */
 const WAITING_DOMAIN = {
   wallet: null,
@@ -645,7 +658,6 @@ const MARKET = {
   account: {
     fee_bps: 400,
     currency: 'eur',
-    seller_onboarded: true,
     seller_ready: true,
     can_sell_storage: true,
     can_sell_compute: false,
@@ -925,7 +937,7 @@ await check('the person menu holds Your account and Sign out, and Alt+Shift+Q si
  * and be the only one marked current there. */
 const DESTINATIONS: Array<[string, string, string?]> = [
   ['Overview', '/'],
-  ['Apps', '/apps'],
+  ['Store', '/apps'],
   ['Storage', '/storage'],
   ['Mesh', '/mesh'],
   ['Machines', '/machines', 'Entries under Mesh'],
@@ -1078,7 +1090,7 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   await bar.waitFor();
   // Four places and More, in reach of a thumb: the bar sits on the bottom
   // edge and every tab is at least 48 px tall.
-  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Apps', 'Storage', 'Mesh', 'More']);
+  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Store', 'Storage', 'Mesh', 'More']);
   const box = (await bar.boundingBox())!;
   assert.ok(Math.abs(box.y + box.height - 800) <= 1 && box.width === 375, `the bar is not on the bottom edge: ${JSON.stringify(box)}`);
   for (const tab of await bar.locator('a, button').all()) assert.ok((await tab.boundingBox())!.height >= 48, 'a tab is too small to press');
@@ -1180,7 +1192,7 @@ await check('under the appliance CSP the signed-in Overview logs no violation', 
 await check('a box with chat and mail puts them in the bar', async () => {
   const { page, errors } = await open({ path: '/', viewport: { width: 375, height: 800 }, person: { name: 'matus', displayName: 'Matus', groups: ['losos-admins'], admin: true, spareKey: false, sections: [], shared: ['chat', 'mail'] } });
   await bottomBar(page).waitFor();
-  assert.deepEqual((await bottomBar(page).getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Chat', 'Mail', 'Apps', 'More']);
+  assert.deepEqual((await bottomBar(page).getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Chat', 'Mail', 'Store', 'More']);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1678,12 +1690,15 @@ await check('a box the market is not offered to says so quietly, and still offer
   await page.close();
 });
 
-await check('buying opens Stripe Checkout in a new tab', async () => {
+await check('buying keeps the USDC invoice for the wallet and opens no other tab', async () => {
   const { page, errors, marketPosts } = await open({ path: '/settings/market', stored: true, market: MARKET });
-  const tab = page.context().waitForEvent('page');
+  const pages = page.context().pages().length;
   await page.getByRole('button', { name: 'Buy', exact: true }).click();
-  const checkout = await tab;
-  await checkout.waitForURL('https://checkout.stripe.com/c/pay/cs_test_1');
+  await page.locator('[data-toast]').filter({ hasText: 'Order placed' }).waitFor();
+  await page.locator('[data-toast]').filter({ hasText: 'on Base Sepolia' }).waitFor();
+  const kept = await page.evaluate(() => Object.values(sessionStorage).find((v) => v.includes('ord_1')) ?? null);
+  assert.ok(kept !== null, 'the invoice was not kept for the wallet');
+  assert.equal(page.context().pages().length, pages);
   assert.deepEqual(marketPosts, [['/api/market/orders', { listing_id: 'lst_ab12', quantity: 1 }]]);
   assert.deepEqual(errors, []);
   await page.close();
@@ -1720,8 +1735,12 @@ const SLOTS = {
     listings: [
       { id: 'lst_held', kind: 'storage', unit: 'GiB-month', unit_price: 500, capacity: 10, available: 6, active: true, locked_until: SLOT_END },
     ],
-    sales: [slotOrder('ord_sale', { card: { step: 'held' }, payout_at: SLOT_END + 86400 })],
-    purchases: [slotOrder('ord_bought', { card: { step: 'settled', reason: 'sellerOffline', refund: 1401 } })],
+    sales: [slotOrder('ord_sale', { escrow: { network: 'base-sepolia', deposit: 2000, step: 'held' }, payout_at: SLOT_END + 86400 })],
+    purchases: [
+      slotOrder('ord_bought', {
+        escrow: { network: 'base-sepolia', deposit: 2000, step: 'settled', reason: 'sellerOffline', refund: 1401 },
+      }),
+    ],
     payouts: { held: 1920, ready: 960, paying: 0, next_at: SLOT_END, auto_after_secs: 86400 },
     offline_refund_secs: 86400,
     direct_pay: false,
@@ -1756,32 +1775,23 @@ await check('Pay out is greyed until a period ends, and says when the next one d
   await page.close();
 });
 
-await check('a payment page that is not Stripe is never opened', async () => {
-  const { page, marketPosts } = await open({
-    path: '/settings/market',
-    stored: true,
-    market: MARKET,
-    checkoutUrl: 'https://checkout.stripe.com.evil.example/pay',
-  });
-  const tab = page.context().waitForEvent('page');
+await check('an order that comes back without an invoice says so', async () => {
+  const { page, marketPosts } = await open({ path: '/settings/market', stored: true, market: MARKET, invoice: null });
+  const pages = page.context().pages().length;
   await page.getByRole('button', { name: 'Buy', exact: true }).click();
-  const placeholder = await tab;
   await page.locator('[data-toast]').filter({ hasText: 'no payment page came back' }).waitFor();
-  await placeholder.waitForEvent('close', { timeout: 2000 }).catch(() => {});
-  assert.ok(placeholder.isClosed(), 'the placeholder tab was left open');
+  assert.equal(page.context().pages().length, pages);
   assert.equal(marketPosts.length, 1);
   await page.close();
 });
 
-await check('setting up payouts opens Stripe onboarding in a tab with no opener', async () => {
-  const unready = { ...MARKET, account: { ...MARKET.account, seller_onboarded: false, seller_ready: false } };
+await check('a seller with no payout address is told where to set one, and cannot list yet', async () => {
+  const unready = { ...MARKET, account: { ...MARKET.account, seller_ready: false } };
   const { page, errors, marketPosts } = await open({ path: '/settings/market', stored: true, market: unready });
-  const tab = page.waitForEvent('popup');
-  await page.getByRole('button', { name: 'Set up payouts' }).click();
-  const onboarding = await tab;
-  await onboarding.waitForURL('https://connect.stripe.com/setup/e/acct_test/abc');
-  assert.equal(await onboarding.evaluate(() => window.opener), null);
-  assert.deepEqual(marketPosts, [['/api/market/onboard', {}]]);
+  await page.getByText('Set where you get paid in the wallet above', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Offer for sale' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Set up payouts' }).count(), 0);
+  assert.deepEqual(marketPosts, []);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1827,19 +1837,6 @@ await check('a zero-decimal currency is priced in whole units, not hundredths', 
   await page.close();
 });
 
-await check('a blocked payouts pop-up says so', async () => {
-  const unready = { ...MARKET, account: { ...MARKET.account, seller_onboarded: false, seller_ready: false } };
-  const { page, errors, marketPosts } = await open({ path: '/settings/market', stored: true, market: unready });
-  await page.evaluate(() => {
-    window.open = () => null;
-  });
-  await page.getByRole('button', { name: 'Set up payouts' }).click();
-  await page.locator('[data-toast]').filter({ hasText: 'Allow pop-ups for this page' }).waitFor();
-  assert.deepEqual(marketPosts, []);
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
 await check('a quantity out of range is tied to its field', async () => {
   const { page, marketPosts } = await open({ path: '/settings/market', stored: true, market: MARKET });
   const qty = page.getByLabel('Quantity');
@@ -1859,15 +1856,6 @@ await check('a quantity out of range is tied to its field', async () => {
  * shape, by the `data-slot` each component stamps on itself, so a later
  * "tidy" that drops one back to a bare div fails here and not on a box. */
 
-const RESULTS = {
-  sources: ['nixpkgs', 'flathub'],
-  results: [
-    { id: 'jellyfin', name: 'Jellyfin', version: '10.11.0', summary: 'A media server.', source: 'nixpkgs', homepage: 'https://jellyfin.org' },
-    { id: 'immich', name: 'Immich', version: '2.4.1', summary: 'Photo backup.', source: 'nixpkgs', homepage: 'https://immich.app' },
-    { id: 'vaultwarden', name: 'Vaultwarden', summary: 'A password manager server.', source: 'flathub' },
-  ],
-};
-
 await check('the spare key prompt is one Field and a refusal marks it invalid', async () => {
   const { page } = await openGate();
   await page.getByRole('button', { name: /Use the spare admin key instead/ }).click();
@@ -1883,32 +1871,6 @@ await check('the spare key prompt is one Field and a refusal marks it invalid', 
   const error = field.locator('[data-slot="field-error"]');
   assert.equal(await error.getAttribute('role'), 'alert');
   assert.equal(await input.getAttribute('aria-describedby'), await error.getAttribute('id'), 'the error is not linked to the input');
-  await page.close();
-});
-
-await check('the catalogue lists hits in a Table with the publisher as a column, and shows an Empty state when nothing comes back', async () => {
-  const { page, errors } = await open({ path: '/apps', stored: true });
-  await page.route('**/api/apps/search**', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
-    return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
-  });
-  const search = page.getByPlaceholder('Search for an app');
-  // Wait for the field itself: the pane renders after the shell's first paint.
-  await search.waitFor();
-  assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
-  await search.fill('media');
-  const table = page.locator('[data-slot="table"]');
-  await table.waitFor();
-  const heads = await table.locator('thead th').allInnerTexts();
-  assert.deepEqual(heads.slice(0, 2), ['App', 'Published by']);
-  assert.equal(await table.locator('tbody tr').count(), 3, 'one row per hit');
-  const sources = await table.locator('tbody tr td:nth-child(2)').allInnerTexts();
-  assert.deepEqual(sources, ['nixpkgs', 'nixpkgs', 'flathub'], 'the publisher must be on every row, never abbreviated');
-  assert.equal(await table.getByRole('link', { name: /Look at it/ }).count(), 2, 'a hit without a homepage gets no link');
-  await search.fill('zzz');
-  await page.locator('[data-slot="empty"]').filter({ hasText: /Nothing came back/i }).waitFor();
-  assert.match(await body(page), /Nothing came back/i);
-  assert.deepEqual(errors, []);
   await page.close();
 });
 
@@ -2626,10 +2588,10 @@ await check('the Network pane says why a box gets no custom domain', async () =>
   const unvouched = await open({
     path: '/settings/network',
     stored: true,
-    domains: { ...DOMAINS_READY, eligible: false, reason: 'stripeAccount', target: null, domains: [] },
+    domains: { ...DOMAINS_READY, eligible: false, reason: 'noPayout', target: null, domains: [] },
   });
   const s2 = unvouched.page.getByTestId('custom-domains');
-  await s2.getByText('Needs a Stripe account that Stripe has checked').waitFor();
+  await s2.getByText('Needs a payout address on the Market pane').waitFor();
   assert.equal(await s2.getByRole('textbox').count(), 0, 'an unvouched box got a domain field');
   assert.deepEqual(unvouched.errors, []);
   await unvouched.page.close();
@@ -3119,7 +3081,7 @@ await check('the other reasons each get their own sentence', async () => {
   }
 });
 
-await check('starting three replicas posts the image, the name and the cloud-init, and opens Stripe', async () => {
+await check('starting three replicas posts the image, the name and the cloud-init, and sends the owner to pay', async () => {
   const { page, errors, vmPosts } = await open({ path: '/machines', stored: true, vms: VMS });
   const start = page.getByTestId('machines-start');
   await start.getByLabel('System').selectOption('ubuntu-24.04');
@@ -3129,10 +3091,8 @@ await check('starting three replicas posts the image, the name and the cloud-ini
   await start.getByText('€18.00 a month for 3 replicas').waitFor();
   await start.getByText('50% goes to the owner of the box that runs it, 50% to LosOS.').waitFor();
   await start.getByLabel('Cloud-init (optional)').fill('#cloud-config\nssh_authorized_keys: [ssh-ed25519 AAAA]\n');
-  const tab = page.context().waitForEvent('page');
   await start.getByRole('button', { name: 'Pay and start' }).click();
-  const checkout = await tab;
-  await checkout.waitForURL('https://checkout.stripe.com/c/pay/cs_test_1');
+  await page.locator('[data-toast]').filter({ hasText: 'Pay it there with USDC' }).waitFor();
   assert.deepEqual(vmPosts, [
     [
       '/api/vms/orders',

@@ -80,28 +80,11 @@ pub trait Losos {
     /// first must return the same code and write nothing.
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery>;
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-    /// Rows matching `query`, from the catalogue in [`crate::catalogue`].
-    ///
-    /// The query arrives validated — [`cmd_apps_search`] refuses a bad one
-    /// before this is reached — so an `Err` here means the search could not be
-    /// made or did not come back: no route off the box, a catalogue that is
-    /// down, a body that is not JSON. All three are worth retrying, which is
-    /// why the screen distinguishes them from "this box does not serve the
-    /// route" (a 404) and offers the field again.
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>>;
-
-    // ── Installing an app from the catalogue ────────────────────────────
+    // ── Installing an app from a Compose file ───────────────────────────
     // `crate::apps` holds the rules; these are the effects.
-    /// `None` when this box runs no local cluster (both apps native) or the
-    /// build carries no install job: nothing can be installed then.
+    /// `None` when the build carries no install job: nothing can be
+    /// installed then.
     fn apps_config(&mut self) -> Option<crate::apps::Config>;
-    /// The chart's `values.yaml` and schema, fetched by the box. An `Err` is
-    /// a chart that could not be fetched, which the dialog offers to retry.
-    fn chart_files(
-        &mut self,
-        chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles>;
     /// Every installed app's record, by name.
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>>;
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()>;
@@ -783,8 +766,20 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         s.local_sharing_edge_seen = want.sharing_locally;
         l.save_state(&s)?;
     }
+    note_chosen_name(l, &before, &body)?;
     let job = queue_rebuild(l, MSG_STARTED)?;
     Ok(json!({ "job": job, "commit": commit }))
+}
+
+/// An admin who changes `losos.hostName` names the box: that name is never
+/// drawn again (`crate::host_name::clash`).
+fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
+    if parse_settings(before).host_name != parse_settings(after).host_name {
+        let mut s = l.load_state()?;
+        s.host_name_chosen = true;
+        l.save_state(&s)?;
+    }
+    Ok(())
 }
 
 /// Soft factory reset: restore the committed defaults and rebuild.
@@ -804,8 +799,11 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         return Err(crate::backup::Busy("the box is being erased").into());
     }
     let before = l.read_overrides()?;
-    l.write_overrides(DEFAULT_OVERRIDES_NIX)?;
-    let commit = commit_settings(l, "Reset", &before, DEFAULT_OVERRIDES_NIX);
+    // The name is the box's address on the LAN and its edge, not a setting:
+    // a reset keeps it, and keeps whether an admin chose it.
+    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    l.write_overrides(&defaults)?;
+    let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
     // `claimed` is carried over rather than reset, and this is the one field of
     // State that a factory reset must not touch. Resetting the settings an
@@ -824,6 +822,7 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         claimed,
         backup_job: current.backup_job,
         owner: current.owner,
+        host_name_chosen: current.host_name_chosen,
         ..State::default()
     };
     l.save_state(&s)?;
@@ -1324,23 +1323,6 @@ pub fn cmd_recovery<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     Ok(json!({ "code": r.code, "minted": r.minted }))
 }
 
-/// Search the app catalogue.
-///
-/// Two fields out, both of which `admin-ui/app/src/screens/settings/
-/// catalogue.ts` parses: `results`, the rows, and `sources`, the catalogues
-/// they were drawn from. `sources` is sent even when `results` is empty —
-/// "nothing matched on Artifact Hub" and "nothing matched" are different
-/// sentences, and only the first one is true.
-///
-/// The query is validated here rather than only at the HTTP boundary so the
-/// rule travels with the command: every caller of this function gets the same
-/// refusal, and the D-Bus surface cannot grow a laxer one by accident.
-pub fn cmd_apps_search<L: Losos>(l: &mut L, query: &str) -> anyhow::Result<Value> {
-    let query = crate::catalogue::validate_query(query).map_err(|e| anyhow::anyhow!(e))?;
-    let results = l.search_apps(query)?;
-    Ok(json!({ "sources": [crate::catalogue::SOURCE], "results": results }))
-}
-
 /// Everything the Market pane shows, in one round trip.
 ///
 /// `available: false` — with nothing else — when the edge runs no market, this
@@ -1419,18 +1401,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     // Same gate as `cmd_market`, as a refusal: an action, unlike a view, has
     // to say why it did not happen.
     crate::edge::check_market_gate(&l.edge_status()?)?;
-    // Onboarding names this box to Stripe by a UUID derived one-way from the
-    // recovery code — the code itself is a credential and never leaves.
-    let tagged;
-    let op = if matches!(op, Op::Onboard { .. }) {
-        let code = l.recovery_code()?;
-        tagged = Op::Onboard {
-            box_uuid: Some(crate::boxid::box_uuid(&code.code)),
-        };
-        &tagged
-    } else {
-        op
-    };
+    // A payout address or coin key names this box to the edge by a UUID
+    // derived one-way from the recovery code (the edge vouches for domains
+    // by it); the code itself is a credential and never leaves.
+    let tagged = op.with_box_uuid(|| Ok(crate::boxid::box_uuid(&l.recovery_code()?.code)))?;
+    let op = tagged.as_ref().unwrap_or(op);
     op.validate().map_err(|e| {
         anyhow::Error::from(Refused {
             status: 400,
@@ -1465,8 +1440,8 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     if let Some(k) = &keys {
         k.check_invoice(&reply["stablecoin"])?;
     }
-    // A chain call is a JSON-RPC object. Wrapping it, or treating a missing
-    // checkout URL as a Stripe page, would make the wallet's transport fail.
+    // A chain call is a JSON-RPC object. Wrapping it would make the wallet's
+    // transport fail.
     if matches!(op, Op::Rpc { .. }) {
         return Ok(reply);
     }
@@ -1482,11 +1457,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
         }
         return Ok(reply);
     }
+    // Payments are made from the owner's wallet: no answer sends the
+    // browser to a page, and one that tries is not passed on.
     for key in ["checkout_url", "url"] {
-        if let Some(url) = reply.get(key).and_then(Value::as_str) {
-            if !crate::market::stripe_hosted_url(url) {
-                anyhow::bail!("the registrar returned a {key} that is not a Stripe-hosted page");
-            }
+        if reply.get(key).is_some() {
+            anyhow::bail!("the registrar returned a {key}, and the market sends no one to a page");
         }
     }
     if let Some(obj) = reply.as_object_mut() {
@@ -1637,12 +1612,12 @@ pub fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value
     }
 }
 
-/// Check out the Lab's cart: `POST /api/lab/order`. The reply carries the
-/// Stripe-hosted `checkout_url`, checked like every other one.
+/// Order the Lab's cart (`POST /api/lab/order`, the edge's invoice back) or
+/// name the transfer that paid it (`POST /api/lab/order/pay`).
 pub fn cmd_lab_order_op<L: Losos>(
     l: &mut L,
     enabled: bool,
-    items: Vec<(String, u64)>,
+    op: &crate::market::Op,
 ) -> anyhow::Result<Value> {
     if !enabled {
         return Err(crate::market::Refused {
@@ -1651,7 +1626,13 @@ pub fn cmd_lab_order_op<L: Losos>(
         }
         .into());
     }
-    cmd_market_op(l, &crate::market::Op::HardwareCheckout { items })
+    if !matches!(
+        op,
+        crate::market::Op::HardwareOrder(_) | crate::market::Op::HardwarePay { .. }
+    ) {
+        anyhow::bail!("not a hardware order");
+    }
+    cmd_market_op(l, op)
 }
 
 /// This box's custom domains: `GET /api/domains`.
@@ -2166,7 +2147,9 @@ fn try_sync<L: Losos>(
                             ),
                         ),
                         Ok(()) => {
+                            let before = l.read_overrides()?;
                             l.config_fast_forward(r)?;
+                            note_chosen_name(l, &before, &body)?;
                             queue_rebuild(l, MSG_STARTED)?;
                             SyncReport::new(
                                 "ok",
@@ -2675,11 +2658,15 @@ mod tests {
         assert_eq!(out["reset"], true);
         // the job counter keeps running across commands in one session
         assert_eq!(out["job"], "job-1");
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.hostName = \"losos\";")));
-        assert!(!f.config.iter().any(|l| l.contains("box2")));
+        // Every setting is back to its default but the name, which is the
+        // box's address and stays, as chosen.
+        let file = f.config.join("\n");
+        assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
+        assert_eq!(
+            crate::host_name::HostName::shared_view(&file).trim(),
+            DEFAULT_OVERRIDES_NIX.trim()
+        );
+        assert!(f.state.host_name_chosen);
         assert_eq!(f.state.mode, Mode::Local);
         assert!(!f.state.sharing);
         assert!(f.spawned);
@@ -2897,17 +2884,8 @@ mod tests {
             fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
                 self.0.recovery_code()
             }
-            fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-                self.0.search_apps(query)
-            }
             fn apps_config(&mut self) -> Option<crate::apps::Config> {
                 self.0.apps_config()
-            }
-            fn chart_files(
-                &mut self,
-                chart: &crate::apps::ChartRef,
-            ) -> anyhow::Result<crate::apps::ChartFiles> {
-                self.0.chart_files(chart)
             }
             fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
                 self.0.load_app_records()
@@ -4095,7 +4073,7 @@ mod tests {
     }
 
     #[test]
-    fn a_purchase_returns_the_checkout_url_and_nothing_unsafe() {
+    fn a_purchase_never_sends_the_browser_to_a_page() {
         use crate::market::Op;
         let order = Op::Order {
             listing_id: "lst_1".to_string(),
@@ -4104,21 +4082,22 @@ mod tests {
         let mut f = market_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/1"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let out = cmd_market_op(&mut f, &order).unwrap();
-        assert_eq!(out["checkout_url"], "https://checkout.stripe.com/c/1");
+        assert_eq!(out["order_id"], "ord_1");
         assert_eq!(out["available"], true);
 
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (201, r#"{"checkout_url":"javascript:alert(1)"}"#.to_string()),
-        );
-        assert!(cmd_market_op(&mut f, &order).is_err());
+        for page in ["https://pay.example/c/1", "javascript:alert(1)"] {
+            f.market_routes.insert(
+                "POST /market/orders".to_string(),
+                (
+                    201,
+                    format!(r#"{{"order_id":"ord_1","checkout_url":"{page}"}}"#),
+                ),
+            );
+            assert!(cmd_market_op(&mut f, &order).is_err(), "{page}");
+        }
     }
 
     #[test]
@@ -4166,41 +4145,58 @@ mod tests {
     }
 
     #[test]
-    fn onboarding_sends_the_derived_box_uuid_and_never_the_recovery_code() {
+    fn a_payout_address_goes_out_with_the_derived_box_uuid_and_never_the_recovery_code() {
         use crate::market::Op;
         let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (
-                200,
-                r#"{"ready":false,"url":"https://connect.stripe.com/x"}"#.to_string(),
-            ),
-        );
+        f.market_routes
+            .insert("POST /market/payout".to_string(), (200, "{}".to_string()));
         let code = f.recovery_code().unwrap().code;
-        cmd_market_op(&mut f, &Op::Onboard { box_uuid: None }).unwrap();
-        let Some(Op::Onboard {
+        // A caller cannot name another box: what it sends is replaced.
+        let payout = Op::Payout {
+            address: format!("0x{}", "ab".repeat(20)),
+            signature: format!("0x{}", "cd".repeat(65)),
+            family: None,
+            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        };
+        cmd_market_op(&mut f, &payout).unwrap();
+        let Some(Op::Payout {
             box_uuid: Some(sent),
+            ..
         }) = f.market_ops.last().cloned()
         else {
-            panic!("onboard went out without a box uuid: {:?}", f.market_ops);
+            panic!("the payout went out without a box uuid: {:?}", f.market_ops);
         };
         assert_eq!(sent, crate::boxid::box_uuid(&code));
         assert_ne!(sent, code);
     }
 
     #[test]
-    fn a_caller_cannot_name_a_different_box_uuid() {
+    fn a_coin_key_goes_out_with_the_derived_box_uuid() {
         use crate::market::Op;
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (200, r#"{"ready":true}"#.to_string()),
+            "POST /market/coins/key".to_string(),
+            (200, "{}".to_string()),
         );
-        let forged = Op::Onboard {
-            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        let code = f.recovery_code().unwrap().code;
+        let key = Op::CoinKey {
+            coin: "zec".to_string(),
+            key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
+            view_key: None,
+            box_uuid: None,
         };
-        cmd_market_op(&mut f, &forged).unwrap();
-        assert_ne!(f.market_ops.last(), Some(&forged));
+        cmd_market_op(&mut f, &key).unwrap();
+        let Some(Op::CoinKey {
+            box_uuid: Some(sent),
+            ..
+        }) = f.market_ops.last().cloned()
+        else {
+            panic!(
+                "the coin key went out without a box uuid: {:?}",
+                f.market_ops
+            );
+        };
+        assert_eq!(sent, crate::boxid::box_uuid(&code));
     }
 
     #[test]
@@ -4214,7 +4210,7 @@ mod tests {
             cmd_lab_order(&mut f, false).unwrap(),
             serde_json::json!({ "enabled": false })
         );
-        let e = cmd_lab_order_op(&mut f, false, vec![("box".to_string(), 1)]).unwrap_err();
+        let e = cmd_lab_order_op(&mut f, false, &hardware_order()).unwrap_err();
         assert_eq!(
             e.downcast_ref::<crate::market::Refused>().unwrap().status,
             409
@@ -4233,30 +4229,38 @@ mod tests {
         );
     }
 
+    fn hardware_order() -> crate::market::Op {
+        crate::market::Op::HardwareOrder(
+            serde_json::from_value(serde_json::json!({
+                "items": [{ "sku": "box", "quantity": 2 }],
+                "ship": { "name": "J", "street": "S 1", "city": "C", "postal": "1", "country": "SK" },
+                "from": format!("0x{}", "ab".repeat(20)),
+            }))
+            .unwrap(),
+        )
+    }
+
     #[test]
-    fn a_lab_checkout_follows_only_a_stripe_hosted_page() {
+    fn a_lab_order_comes_back_as_a_usdc_invoice_and_never_as_a_page() {
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
-                r#"{"order_id":"hw_1","checkout_url":"https://checkout.stripe.com/c/pay/cs_1","amount":89800,"currency":"eur"}"#
-                    .to_string(),
+                r#"{"order_id":"hw_1","amount":89800,"currency":"usd","chains":[]}"#.to_string(),
             ),
         );
-        let out = cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).unwrap();
-        assert_eq!(
-            out["checkout_url"],
-            "https://checkout.stripe.com/c/pay/cs_1"
-        );
+        let invoice = cmd_lab_order_op(&mut f, true, &hardware_order()).unwrap();
+        assert_eq!(invoice["amount"], 89800);
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
                 r#"{"checkout_url":"https://evil.example/pay"}"#.to_string(),
             ),
         );
-        assert!(cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &hardware_order()).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &crate::market::Op::Browse).is_err());
     }
 
     // ── Virtual machines ────────────────────────────────────────────────
@@ -4333,11 +4337,7 @@ mod tests {
         let mut f = vm_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/pay/x"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let order = |quantity: u64, image: &str, name: &str, user_data: Option<&str>| Op::VmOrder {
             listing_id: "lst_2".to_string(),
@@ -4596,8 +4596,7 @@ mod tests {
             "POST /domains/add".to_string(),
             (
                 409,
-                "a custom domain needs this box's Stripe account, checked by Stripe; finish it on the Market pane first"
-                    .to_string(),
+                "a custom domain needs a payout address on the Market pane first".to_string(),
             ),
         );
         let add = Op::DomainAdd {
@@ -4606,7 +4605,7 @@ mod tests {
         let e = cmd_domain_op(&mut f, &add).unwrap_err();
         let r = e.downcast_ref::<Refused>().unwrap();
         assert_eq!(r.status, 409);
-        assert!(r.message.contains("Stripe"));
+        assert!(r.message.contains("payout address"));
         // A bad name never leaves the box, and a non-domain op is refused.
         let mut f = FakeLosos::new();
         let e = cmd_domain_op(
@@ -4619,71 +4618,6 @@ mod tests {
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
         assert!(cmd_domain_op(&mut f, &Op::Account).is_err());
         assert!(f.market_ops.is_empty());
-    }
-
-    // ── Searching the app catalogue ─────────────────────────────────────
-
-    #[test]
-    fn a_search_answers_in_the_two_fields_the_settings_screen_parses() {
-        let mut f = FakeLosos::new();
-        let out = cmd_apps_search(&mut f, "nextcloud").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        let rows = out["results"].as_array().unwrap();
-        assert_eq!(rows.len(), 1);
-        // The three the SPA requires on every row.
-        assert_eq!(rows[0]["name"], "Nextcloud");
-        assert_eq!(rows[0]["source"], "Nextcloud GmbH");
-        assert!(rows[0]["id"].is_string());
-    }
-
-    /// `sources` is not conditional on there being rows: "nothing matched on
-    /// Artifact Hub" and "nothing matched" are different sentences, and the
-    /// screen can only write the first one if the box says where it looked.
-    #[test]
-    fn a_search_that_matched_nothing_still_says_where_it_looked() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = Some(r#"{"packages":[]}"#.to_string());
-        let out = cmd_apps_search(&mut f, "nothing-matches-this").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        assert!(out["results"].as_array().unwrap().is_empty());
-    }
-
-    /// The command trims before it searches, so a trailing space the owner
-    /// typed is not part of the term the catalogue is asked for.
-    #[test]
-    fn the_query_reaches_the_catalogue_trimmed() {
-        let mut f = FakeLosos::new();
-        cmd_apps_search(&mut f, "  nextcloud  ").unwrap();
-        assert_eq!(f.catalogue_queries, vec!["nextcloud".to_string()]);
-    }
-
-    /// Refused *before* the effect, not after it. A query the box will not act
-    /// on must not become a request to somebody else's server.
-    #[test]
-    fn a_refused_query_never_reaches_the_catalogue() {
-        for bad in ["n", "", "   ", "next\ncloud"] {
-            let mut f = FakeLosos::new();
-            assert!(
-                cmd_apps_search(&mut f, bad).is_err(),
-                "{bad:?} was accepted"
-            );
-            assert!(
-                f.catalogue_queries.is_empty(),
-                "{bad:?} was sent to the catalogue anyway"
-            );
-        }
-    }
-
-    /// A box with no route out is an `Err`, which the HTTP layer turns into a
-    /// 500 and the screen offers to retry — deliberately not an empty result,
-    /// which would read as "there is no such app".
-    #[test]
-    fn a_catalogue_that_cannot_be_reached_is_an_error_not_an_empty_list() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = None;
-        assert!(cmd_apps_search(&mut f, "nextcloud").is_err());
     }
 
     // ── The option document and the configuration repository ───────────
@@ -4912,6 +4846,35 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
+        assert!(f.mesh_pushes.is_empty());
+    }
+
+    /// Each box keeps its own name through a take, and pushes the mesh its
+    /// settings under the stock name, so a mesh of named boxes never trades
+    /// names back and forth.
+    #[test]
+    fn mesh_sync_keeps_every_box_its_own_name() {
+        use crate::host_name::HostName;
+        let settings = |sharing: bool, name: &str| {
+            format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
+        };
+        let mut f = with_doc(FakeLosos::new().with_mesh());
+        f.config = settings(false, "calm-losos")
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let at = f.clock as i64 - 7;
+        f.mesh_signed(&"e".repeat(40), &settings(true, "quiet-losos"), at);
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        let file = f.config.join("\n");
+        assert_eq!(HostName::read_from(&file).0, "calm-losos");
+        assert!(file.contains("sharingMyStorage = true"), "{file}");
+        // The next cycle has nothing to do: the name is not a difference.
+        let before = f.commits.len();
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        assert_eq!(f.commits.len(), before);
         assert!(f.mesh_pushes.is_empty());
     }
 

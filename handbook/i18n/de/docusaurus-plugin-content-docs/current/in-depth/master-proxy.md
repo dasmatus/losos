@@ -363,11 +363,10 @@ losos.edgeGateway.dns = {
 Der Registrar rendert die Zonendatei bei jedem Abgleich, und Knot liefert sie
 auf Port 53 aus, den das Modul öffnet. Eine Path-Unit lädt Knot neu, wenn sich
 die Datei ändert. Die Zone enthält SOA, NS und Glue, jeden Tenant-Hostnamen,
-der in die Zone fällt, und einen Namen pro Box, deren Stripe-Konto bestätigt
-ist: 16 Hex-Zeichen eines SHA-256 der Box-UUID. Jeder Name löst auf die Edge
+der in die Zone fällt, und einen Namen pro Box, für die der Marktplatz bürgt
+(sie hat eine Auszahlungsadresse oder einen Coin-Schlüssel): 16 Hex-Zeichen eines SHA-256 der Box-UUID. Jeder Name löst auf die Edge
 auf, denn dort sind Traefik und der Tunnel. Die eigene Adresse einer Box
-erscheint nie im öffentlichen DNS, ebenso wenig eine Stripe-Konto-ID oder eine
-UUID. Die Seriennummer ist die Unix-Zeit der Änderung, oder eins mehr als die
+erscheint nie im öffentlichen DNS, ebenso wenig eine UUID. Die Seriennummer ist die Unix-Zeit der Änderung, oder eins mehr als die
 vorherige Seriennummer, falls diese größer ist.
 
 Der Operator delegiert die Zone einmalig beim Registrar der übergeordneten
@@ -452,14 +451,13 @@ durch. Ihr Name steht dann im TLS-Hello im Klartext, wie vor ECH.
 
 Eine Box fügt eine Domain über `POST /domains/add` hinzu (authentifiziert mit
 ihrem Tunnel-Token, von lososd aus Einstellungen → Netzwerk weitergereicht). Die
-Edge akzeptiert sie nur, wenn das verbundene Stripe-Konto der Box bereit ist
-und die Box-UUID trägt, dieselbe Prüfung, die der Marktplatz vor einer
-Auszahlung vornimmt. Dann veröffentlicht der Inhaber zwei Einträge:
+Edge akzeptiert sie nur, wenn der Marktplatz die Box bezahlen kann: Sie hat
+eine Auszahlungsadresse oder einen Coin-Schlüssel, gesendet mit der Box-UUID. Dann veröffentlicht der Inhaber zwei Einträge:
 
 - `_losos-challenge.<domain> TXT "losos-domain-v1=<32 hex>"`, wobei der
-  Hex-Wert ein SHA-256 über die Domain, die Box-UUID und die Stripe-Konto-ID
-  ist. Er belegt die Kontrolle über die Domain und bindet sie an diese Box
-  und dieses Konto. Ein von einem früheren Inhaber zurückgelassener Eintrag
+  Hex-Wert ein SHA-256 über die Domain, die Box-UUID und die ID der Box auf
+  der Edge ist. Er belegt die Kontrolle über die Domain und bindet sie an
+  diese Box. Ein von einem früheren Inhaber zurückgelassener Eintrag
   belegt nichts.
 - `<domain> CNAME <label>.<zone>`, oder A/AAAA-Einträge mit den Adressen der
   Edge an einem Zonen-Apex.
@@ -471,8 +469,8 @@ beide Einträge stimmen, erhält die Domain einen Traefik-Router mit Let's
 Encrypt, geroutet durch den Tunnel der Box. Dass auch auf den CNAME gewartet
 wird, hält Traefik davon ab, bei Let's Encrypt einen Namen anzufragen, der die
 Edge nicht erreicht. Eine live geschaltete Domain verfällt nach drei
-fehlgeschlagenen Nachprüfungen in Folge, oder sofort, wenn das Stripe-Konto
-nicht mehr bereit ist. Eine Box darf fünf Domains halten, eine Domain gehört
+fehlgeschlagenen Nachprüfungen in Folge, oder sofort, wenn die Box keine
+Auszahlungsadresse und keinen Coin-Schlüssel mehr hat. Eine Box darf fünf Domains halten, eine Domain gehört
 zu einer Box, und ein unbestätigter Anspruch wird nach sieben Tagen verworfen.
 Die Ansprüche liegen in `/var/lib/losos-registrar/domains.json`.
 

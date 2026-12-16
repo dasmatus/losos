@@ -105,8 +105,8 @@ den Haken **Startet mit UEFI**; Secure Boot ist in beiden Fällen aus.
 Eine betreibende Box bietet Maschinen mit einem Preis **pro Replikat-Monat**
 an und mit der Zahl der Replikate, die sie betreiben will (höchstens 50). Wer
 kauft, wählt ein System, einen Namen, ein Angebot und eine Zahl von Replikaten
-(höchstens 10 und nicht mehr, als frei sind) und bezahlt auf der Seite von
-Stripe in einem neuen Tab.
+(höchstens 10 und nicht mehr, als frei sind) und bezahlt die USDC-Rechnung mit
+der Wallet im Bereich Markt.
 
 Alle Replikate auf einem Edge sind gleich groß: `losos.edgeGateway.vms.cpu` vCPU,
 `memoryMiB` Arbeitsspeicher und `diskGiB` Festplatte (standardmäßig 1, 2048
@@ -118,14 +118,14 @@ Käuferin oder des Käufers endet, mit einer Gebühr von genau der Hälfte des
 Betrags; geht die betreibende Box zu lange offline, bekommt die Käuferin oder
 der Käufer den Anteil zurück, der nicht geliefert wurde (siehe
 [Bezahlte Zeiträume und Erstattungen](market.md#paid-periods-and-refunds)).
-Die `losos.edgeGateway.market.feeBps` des Betreibers gilt für Maschinen nicht, und das
-Stripe-Gate lehnt eine Maschinenzahlung mit jeder anderen Gebühr ab. Bei
-6,00 EUR pro Replikat-Monat kosten drei Replikate 18,00 EUR; die betreibende
+Die `losos.edgeGateway.market.feeBps` des Betreibers gilt für Maschinen nicht, und die
+Edge stellt keine Maschinenrechnung mit einer anderen Gebühr aus. Bei
+6,00 USD pro Replikat-Monat kosten drei Replikate 18,00 USD; die betreibende
 Box bekommt 9,00 und LosOS behält 9,00.
 
 ## Nach der Zahlung {#after-payment}
 
-Sobald Stripe die Zahlung bestätigt, macht der Reconciler des Registrars
+Sobald die Edge die Zahlung auf der Chain bestätigt hat, macht der Reconciler des Registrars
 Folgendes:
 
 1. Er legt im Mesh den Namespace `market-<buyer id>` an, falls es ihn noch
@@ -237,8 +237,8 @@ zulassen.
   betreiben; lososd lehnt ab, bevor der Edge gefragt wird.
 - Der Edge nimmt Maschinenangebote nur von einer Box im Mesh an, die meldet,
   dass sie Maschinen betreibt.
-- Die Gebühr eines Maschinenverkaufs ist die Hälfte, was das Stripe-Gate
-  noch einmal prüft.
+- Die Gebühr eines Maschinenverkaufs ist die Hälfte, in die
+  Escrow-Rechnung geschrieben.
 - Ein hochgeladenes Image ist nur über eine 64-stellige Berechtigung
   erreichbar, die nur in die eigenen Festplatten der Käuferin oder des Käufers
   geschrieben wird; das Upload-Ticket gilt einmal und eine Stunde lang.
@@ -257,4 +257,4 @@ zulassen.
   Größenwahl pro Bestellung.
 - Die VM-Tests starten keine KubeVirt-Maschine; die Tests des Registrars
   spielen Bestellung, Upload und Bereitstellung gegen einen falschen
-  Apiserver und Stripe durch.
+  Apiserver und eine falsche Chain durch.

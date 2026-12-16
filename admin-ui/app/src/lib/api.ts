@@ -1199,8 +1199,6 @@ export interface MarketOrder {
   coin?: CoinPayment | null;
   /** Where an EVM payment held in the escrow is going. */
   escrow?: MarketEscrow | null;
-  /** Where a card payment the platform holds is going. */
-  card?: MarketCardHold | null;
   /** Unix seconds. While the payment is held: when the edge pays the
    *  seller by itself, if the seller has not asked sooner. */
   payout_at?: number | null;
@@ -1209,13 +1207,6 @@ export interface MarketOrder {
 export interface MarketEscrow {
   network: string;
   deposit: number;
-  step: HoldStep;
-  reason?: RefundReason | null;
-  /** On a split, what goes back to the buyer, minor units. */
-  refund?: number | null;
-}
-
-export interface MarketCardHold {
   step: HoldStep;
   reason?: RefundReason | null;
   /** On a split, what goes back to the buyer, minor units. */
@@ -1263,7 +1254,7 @@ export interface CoinPayment {
 export interface MarketAccount {
   fee_bps: number;
   currency: string;
-  seller_onboarded: boolean;
+  /** Buyers can pay this seller: a payout address or coin key is set. */
   seller_ready: boolean;
   can_sell_storage: boolean;
   can_sell_compute: boolean;
@@ -1280,13 +1271,12 @@ export interface MarketAccount {
   /** What this box's sales hold for it. */
   payouts?: MarketPayouts;
   /** The edge also takes payments it cannot hold for the slot (coins, USDC
-   *  on Solana). Off, it offers only cards and USDC on EVM networks. */
+   *  on Solana). Off, it offers only USDC on EVM networks. */
   direct_pay?: boolean;
   /** A seller's box offline this long in a row during a slot refunds its
    *  buyer the share not delivered. */
   offline_refund_secs?: number;
-  /** The seller's USDC address on EVM chains, once they have signed it.
-   *  Absent on Stripe. */
+  /** The seller's USDC address on EVM chains, once they have signed it. */
   payout?: string | null;
   /** The seller's USDC owner on Solana, once they have signed it. */
   payout_solana?: string | null;
@@ -1397,12 +1387,7 @@ export type MarketResponse =
 
 export interface MarketActionResponse {
   available: true;
-  checkout_url?: string;
-  /** POST /api/market/onboard: Stripe's hosted onboarding page, when the
-   *  account is not yet ready. */
-  url?: string | null;
-  ready?: boolean;
-  /** Set when the order is paid in USDC. There is no hosted page. */
+  /** Set on an order: the USDC invoice the owner's wallet pays. */
   stablecoin?: StablecoinInvoice;
 }
 
@@ -1423,11 +1408,6 @@ function marketPost(
     contentType: "application/json",
     body: JSON.stringify(body),
   });
-}
-
-/** POST /api/market/onboard — start or resume Stripe onboarding. */
-export function postMarketOnboard(options: RequestOptions = {}): Promise<MarketActionResponse> {
-  return marketPost("/api/market/onboard", {}, options);
 }
 
 /** POST /api/market/listings — sell what this box already shares. */
@@ -1454,8 +1434,8 @@ export function postMarketRelease(
   return marketPost("/api/market/release", {}, options);
 }
 
-/** POST /api/market/orders — buy. Stripe replies with a Checkout URL; USDC
- *  replies with `stablecoin` and no page. */
+/** POST /api/market/orders — buy. The reply carries the USDC invoice
+ *  (`stablecoin`). */
 export function postMarketOrder(
   listingId: string,
   quantity: number,
@@ -2160,36 +2140,23 @@ export function putVmImage(
 
 // ── Installed apps ────────────────────────────────────────────────────────
 
-/* Apps the owner installed from the catalogue search, run in the box's own
- * cluster as one of its two data users (backend/src/apps.rs). */
+/* Apps the owner installed in the LosOS app format, each run as Podman
+ * quadlets as one of the box's data users (backend/src/apps.rs). */
 
-/** Where the box fetches an app from. */
-export interface AppSource {
-  repo: string;
-  name: string;
-  version: string;
-}
-
-/** The two data users: the private side and the side lent to the mesh. */
+/** The data users: the private side, the mesh's and the local gateways'. */
 export type AppRunAs = "notshared" | "shared" | "kindashared";
 
 export type AppPhase = "installing" | "running" | "failed" | "removing";
 
 export interface InstalledApp {
   release: string;
-  /** A chart from the search, or an app in the LosOS app format (a Compose
-   *  file, from the AI builder or sent by the owner). */
+  /** An app in the LosOS app format (a Compose file, from the AI builder or
+   *  sent by the owner), or a chart an older box installed, which can only
+   *  be removed. */
   kind: "chart" | "compose";
-  /** Null for a compose app. */
-  chart: AppSource | null;
-  /** What a compose app is called on the page, when it says. */
+  /** What the app is called on the page, when it says. */
   title: string | null;
   runAs: AppRunAs;
-  /** What runs it, which follows from runAs. The page never shows it. */
-  runtime: "podman" | "kube";
-  /** What the property form changed when it was last installed. */
-  values: Record<string, unknown>;
-  valuesYaml: string | null;
   /** The port the box opens for it on the LAN. */
   frontPort: number;
   /** The port it listens on, once known; null for an app with no page. */
@@ -2202,52 +2169,11 @@ export interface InstalledApp {
 
 export type AppsResponse =
   | { available: false; reason: "off"; apps: [] }
-  | {
-      available: true;
-      sharedAvailable: boolean;
-      /** Missing from an older lososd, which reads as no. */
-      kindasharedAvailable?: boolean;
-      apps: InstalledApp[];
-    };
+  | { available: true; apps: InstalledApp[] };
 
 /** GET /api/apps */
 export function getApps(options: RequestOptions = {}): Promise<AppsResponse> {
   return call<AppsResponse>("/api/apps", options);
-}
-
-export interface AppChartResponse {
-  chart: AppSource;
-  /** The name the box suggests. */
-  release: string;
-  valuesYaml: string;
-  values: unknown;
-  /** A JSON schema for the values, when the app ships one. */
-  schema: unknown;
-}
-
-/** GET /api/apps/chart — the app's properties and their defaults. Slow: the
- *  box fetches the app to read them. */
-export function getAppChart(source: AppSource, options: RequestOptions = {}): Promise<AppChartResponse> {
-  const query = new URLSearchParams({ repo: source.repo, name: source.name, version: source.version });
-  return call<AppChartResponse>(`/api/apps/chart?${query.toString()}`, options);
-}
-
-export interface AppInstallRequest {
-  release: string;
-  chart: AppSource;
-  runAs: AppRunAs;
-  values: Record<string, unknown>;
-  valuesYaml: string | null;
-}
-
-/** POST /api/apps/install — install, or change an app under the same name. */
-export function postAppInstall(request: AppInstallRequest, options: RequestOptions = {}): Promise<InstalledApp> {
-  return call<InstalledApp>("/api/apps/install", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(request),
-  });
 }
 
 /** POST /api/apps/remove — its files stay in the user's data folder. */
@@ -2265,12 +2191,13 @@ export function postAppRemove(release: string, options: RequestOptions = {}): Pr
 /* A domain the owner already has, pointed at this box through an official
  * edge (edge/registrar/src/domains.rs). lososd relays it like the market
  * and asks only an official edge. The edge gives the box a name in its own
- * DNS zone (`target`) once the box's Stripe account is ready, the owner
+ * DNS zone (`target`) once the market can pay the box (a payout address or
+ * coin key), the owner
  * points a CNAME there and publishes the TXT value, and the edge routes the
  * domain when it sees both. Shape: backend/schema.json's domainsResponse. */
 
 export type DomainProblem =
-  | "stripeAccount"
+  | "noPayout"
   | "txtMissing"
   | "txtWrong"
   | "notPointing"
@@ -2299,7 +2226,7 @@ export interface CustomDomain {
   status: "live" | "waiting";
   /** `_losos-challenge.<domain>`. */
   txt_name: string;
-  /** Null while the box's Stripe account is not ready. */
+  /** Null while the market has no payout address or coin key for the box. */
   txt_value: string | null;
   txt_found: boolean;
   points_here: boolean;
@@ -2317,7 +2244,7 @@ export type DomainsResponse =
   | {
       available: true;
       eligible: boolean;
-      reason: "stripeAccount" | null;
+      reason: "noPayout" | null;
       /** `<label>.<zone>`: what a CNAME points at. Null until eligible. */
       target: string | null;
       /** The edge's addresses, for a domain at a zone apex. */
@@ -3863,10 +3790,8 @@ export interface EdgeMarketSettings {
   coin_fee_limit_bps?: number;
   /** How long a box may be offline before its buyers are refunded, in seconds. */
   offline_refund_after_secs?: number;
-  /** The card currency, lower-case ISO 4217. */
+  /** The market's currency, lower-case ISO 4217. */
   currency?: string;
-  /** Where Stripe sends a buyer back to, https only. */
-  return_url?: string;
   /** Pay sellers directly instead of through the platform. */
   direct_pay?: boolean;
 }
@@ -3880,7 +3805,6 @@ export interface EdgeDefaults {
     coin_fee_limit_bps: number | null;
     offline_refund_after_secs: number | null;
     currency: string | null;
-    return_url: string | null;
     direct_pay: boolean | null;
   };
 }

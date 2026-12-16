@@ -1,9 +1,9 @@
 /* Shared plumbing for the browser checks: a static server for dist/ with the
- * SPA fallback nginx gives the admin location, a chromium launcher, and a tiny
+ * SPA fallback nginx gives the admin location, and a tiny
  * check runner. Each *.browser.ts file is its own process so one file's
  * failure cannot hide another's. */
 
-import { chromium, type Browser, type CDPSession, type ElementHandle, type Locator, type Page, type Route } from 'playwright';
+import { type ElementHandle, type Locator, type Page, type Route } from 'playwright';
 
 const DIST = 'dist';
 const TYPES: Record<string, string> = {
@@ -334,56 +334,7 @@ export async function pickFiles(input: Locator | ElementHandle<Element>, files: 
   }, sent);
 }
 
-/* LOSOS_CHROMIUM points at a chromium binary when the browsers Playwright
- * expects are not installed (a dev machine or CI image with a different
- * revision). Unset, Playwright uses PLAYWRIGHT_BROWSERS_PATH as before, which
- * is what nix/tests/admin-ui.nix relies on.
- *
- * Every page starts online. The Nix build sandbox has a loopback interface
- * and nothing else, so Chromium sets navigator.onLine to false there even
- * though the test server on 127.0.0.1 answers, and the pages that keep
- * documents offline (src/offline/, Notes, Office) then read only their
- * saved copy. DevTools' network conditions override what the OS says, so
- * each page gets them, and context.setOffline() moves them with it. */
-export async function launch({ args = [] as string[] }: { args?: string[] } = {}): Promise<Browser> {
-  const executablePath: string | undefined = Bun.env.LOSOS_CHROMIUM || undefined;
-  const browser = await chromium.launch({ chromiumSandbox: false, executablePath, args });
-  const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (options) => {
-    const context = await newContext(options);
-    const sessions: CDPSession[] = [];
-    let offline = options?.offline === true;
-    const newPage = context.newPage.bind(context);
-    context.newPage = async () => {
-      const page = await newPage();
-      const session = await context.newCDPSession(page);
-      sessions.push(session);
-      await network(session, offline);
-      return page;
-    };
-    const setOffline = context.setOffline.bind(context);
-    context.setOffline = async (value) => {
-      offline = value;
-      await setOffline(value);
-      await Promise.all(sessions.map((s) => network(s, value).catch(() => {})));
-    };
-    return context;
-  };
-  browser.newPage = async (options) => {
-    const context = await browser.newContext(options);
-    const page = await context.newPage();
-    // Closing the page closes its context too, as Browser.newPage's own does.
-    page.on('close', () => void context.close().catch(() => {}));
-    return page;
-  };
-  return browser;
-}
-
-/* A latency of zero with no throughput limit reads as "no emulation" and
- * leaves the OS's answer in place; any latency at all makes it an override. */
-function network(session: CDPSession, offline: boolean): Promise<unknown> {
-  return session.send('Network.emulateNetworkConditions', { offline, latency: 0.001, downloadThroughput: -1, uploadThroughput: -1 });
-}
+export { launch } from './online-browser';
 
 /* boundingBox() is not a wait: it asks CDP's DOM.getBoxModel through a
  * may-fail send, and an element between a React commit and the frame's next

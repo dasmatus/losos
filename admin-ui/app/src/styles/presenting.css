@@ -1,0 +1,44 @@
+/* Presentation mode (lib/presenting.ts). While <html data-presenting> is
+ * set, whatever is marked `data-private` keeps its box and loses its
+ * content: its own text is transparent and everything inside it is not
+ * painted at all, so a recording or a shared screen never gets a pixel of
+ * it, not even blurred. What is left is a striped bar the size of the
+ * secret, which says "hidden on purpose" rather than "broken".
+ *
+ * Mark a secret once where it is drawn: `data-private` on the element.
+ * Every password field is private already, by its type. */
+
+html[data-presenting] [data-private],
+html[data-presenting] input[type="password"] {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+  text-shadow: none !important;
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--sunk) 0 6px,
+    var(--line) 6px 12px
+  ) !important;
+  border-radius: 4px;
+  user-select: none;
+}
+
+html[data-presenting] [data-private]::placeholder,
+html[data-presenting] input[type="password"]::placeholder {
+  color: transparent !important;
+}
+
+html[data-presenting] [data-private] * {
+  visibility: hidden !important;
+}
+
+/* A picture marked private is a replaced element: its own pixels ignore
+ * the rules above. An image or video slides its picture out of its box,
+ * a canvas is not painted. */
+html[data-presenting] :is(img, video)[data-private] {
+  object-position: -100000px 0 !important;
+}
+
+html[data-presenting] canvas[data-private] {
+  visibility: hidden !important;
+}

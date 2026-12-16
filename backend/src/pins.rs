@@ -166,6 +166,9 @@ pub enum CloudRequest<'a> {
         query: &'a str,
         want: &'a str,
     },
+    /// A folder or a new file written into a person's files
+    /// (`crate::store::templates::install`).
+    Write(crate::store::templates::install::DavWrite<'a>),
 }
 
 const BOOKS_BODY: &str = concat!(
@@ -274,6 +277,7 @@ pub fn request_bytes(request: &CloudRequest<'_>) -> Vec<u8> {
             out.push_str(&format!("User-Agent: {KEY_CLIENT}\r\n"));
             out.push_str("Connection: close\r\n\r\n");
         }
+        CloudRequest::Write(write) => out.push_str(&write.request()),
     }
     out.into_bytes()
 }

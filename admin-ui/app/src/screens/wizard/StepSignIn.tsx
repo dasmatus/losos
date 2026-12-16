@@ -272,7 +272,7 @@ function PasswordForm({
             <InputGroupInput
               id={passwordId}
               name="new-password"
-              type={visible ? "text" : "password"}
+              type={visible ? "text" : "password"} data-private=""
               autoComplete="new-password"
               value={password}
               disabled={busy || waiting}
@@ -311,7 +311,7 @@ function PasswordForm({
           <Input
             id={confirmId}
             name="confirm-password"
-            type={visible ? "text" : "password"}
+            type={visible ? "text" : "password"} data-private=""
             autoComplete="new-password"
             value={confirm}
             disabled={busy || waiting}

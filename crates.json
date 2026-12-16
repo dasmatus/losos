@@ -41,6 +41,12 @@
       "why": "hivemind's core: encrypted content-addressed objects, the lazy walk, the delta push and the folder merge that let a standby box serve a busy box's people. no_std + alloc; depends on speedrun-core's chunker by path."
     },
     {
+      "path": "backend/hivemind-server",
+      "fmt": true,
+      "test": true,
+      "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
+    },
+    {
       "path": "backend/mdx",
       "fmt": true,
       "test": true,
@@ -105,19 +111,7 @@
       "path": "admin-ui/lab/core",
       "fmt": true,
       "test": true,
-      "why": "LosOS Lab's core (admin-ui/lab/core/README.md), compiled to wasm for the Lab page."
-    },
-    {
-      "path": "admin-ui/lab/virt-rpc",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's libvirt client, wasm too. Its live tests need a running libvirt daemon and are skipped unless LOSOS_VIRT_SOCK or LOSOS_VIRT_TCP is set."
-    },
-    {
-      "path": "admin-ui/lab/render",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's GPU canvas (admin-ui/lab/render/README.md). Bevy is a wasm32-only dependency, so this lints and tests its plain Rust; `lint-wasm` lints the two wasm32 builds."
+      "why": "LosOS Diagrams' core (admin-ui/lab/core/README.md), compiled to wasm for the Diagrams screen."
     },
     {
       "path": "admin-ui/tui",

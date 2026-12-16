@@ -1,6 +1,7 @@
 /* A new SimpleX group: a name in, the group's join link and QR code out.
  * Whoever opens the link joins as a member; the link can be used again. */
 
+import { HintMark } from "@/components/hint";
 import * as React from "react";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
         void make();
       }}
     >
+      <HintMark text={t("superDuperSecureMessaging.newGroupLead")} />
       <Input
         value={name}
         maxLength={64}

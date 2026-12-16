@@ -1195,7 +1195,7 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
     let shipped: Vec<&str> = look["shipped"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_else(|| vec!["tide", "grid", "dusk"]);
+        .unwrap_or_else(|| vec!["tide", "grid", "dusk", "pixels"]);
     let swatch = |value: &str, label: &str, on: bool, picture: Html| -> Html {
         el("button")
             .attr("type", "submit")
@@ -1438,8 +1438,8 @@ pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
             None,
         )),
         Some(v) if v["eligible"] != Value::Bool(true) => one(ui::row_text_hint(
-            &m.t("panes.network.domains.needsStripe"),
-            &m.t("panes.network.domains.needsStripeDetail"),
+            &m.t("panes.network.domains.needsPayout"),
+            &m.t("panes.network.domains.needsPayoutDetail"),
             None,
         )),
         Some(v) => domain_list(ctx, v, off),

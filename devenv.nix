@@ -235,15 +235,10 @@ in
   scripts.lint-nix.exec = ''bun "$DEVENV_ROOT/nix/lint-nix.ts" "$@"'';
   scripts.lint-nix.description = "nixfmt --check, deadnix and statix over every tracked .nix file.";
 
-  # The Lab canvas's two wasm32 builds, WebGL2 then WebGPU, with the target
-  # directory removed in between: each is several gigabytes of Bevy and they
-  # share none of it. CI's `clippy-wasm` job runs the same loop.
+  # The crates built for the browser, as wasm32. CI's `clippy-wasm` job runs
+  # the same list.
   scripts.lint-wasm.exec = ''
     set -e
-    # Bevy wasm32 clippy builds are the heavy legs; cap rustc parallelism so
-    # lint-wasm does not pin every core (same trade-off as losos-lab-render's
-    # Nix build in nix/packages.nix).
-    export CARGO_BUILD_JOBS=2
     echo "── backend/plugins (wasm32)"
     cargo clippy --manifest-path backend/plugins/Cargo.toml \
       --target wasm32-unknown-unknown --all-targets -- -D warnings
@@ -253,15 +248,11 @@ in
     echo "── backend/sheets-core (wasm32)"
     cargo clippy --manifest-path backend/sheets-core/Cargo.toml \
       --target wasm32-unknown-unknown --features wasm -- -D warnings
-    for backend in webgl2 webgpu; do
-      echo "── admin-ui/lab/render ($backend, wasm32)"
-      cargo clippy --manifest-path admin-ui/lab/render/Cargo.toml \
-        --target wasm32-unknown-unknown --all-targets \
-        --no-default-features --features "$backend" -- -D warnings
-      cargo clean --manifest-path admin-ui/lab/render/Cargo.toml
-    done
+    echo "── admin-ui/lab/core (wasm32)"
+    cargo clippy --manifest-path admin-ui/lab/core/Cargo.toml \
+      --target wasm32-unknown-unknown --lib -- -D warnings
   '';
-  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins, losos-mdx's browser build and the Lab canvas's WebGL2 and WebGPU builds, all wasm32.";
+  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser builds of losos-mdx, sheets-core and Diagrams' core, all wasm32.";
 
   # The registrar's Bitcoin and Monero orders run against real regtest
   # nodes (edge/registrar/tests/{bitcoin,monero}.rs), and its Tang keys
@@ -353,6 +344,13 @@ in
   # crates.json or Cargo.toml) and CI's `pins` job run the same script.
   scripts.check-crates.exec = ''bun "$DEVENV_ROOT/nix/check-crates.ts"'';
   scripts.check-crates.description = "Assert crates.json covers every Cargo.toml in the tree.";
+
+  # Every source file stays within 200 lines, so a person can read and
+  # maintain it without help; the files already longer (the baseline in
+  # nix/line-limit.json) may not grow. The pre-commit hook and CI's `pins`
+  # job run the same script.
+  scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
+  scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
 
   # flake check only forces each nixosConfiguration's toplevel *derivation*;
   # these two force the full module merge, which is what actually catches
@@ -478,6 +476,7 @@ in
     set -e
     check-pins
     check-crates
+    check-lines
     test-bots
     lint
     lint-nix
