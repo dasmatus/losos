@@ -10,10 +10,9 @@
 //! reconcile, and the escrow's releaser key, which the edge makes itself so
 //! it never exists anywhere else.
 //!
-//! Sealing runs `losos-seal-credential`, the script the Actions workflow
-//! reaches over SSH, with the value on its stdin. It runs through
+//! Sealing runs `losos-seal-credential` with the value on its stdin. It runs through
 //! `systemd-run` so it is outside this unit's sandbox (the registrar cannot
-//! even see the Stripe gate's blobs) and outside its cgroup (the script
+//! even see the sealed blobs) and outside its cgroup (the script
 //! restarts units, and one of them may be this one).
 
 use std::path::{Path, PathBuf};
@@ -370,11 +369,11 @@ mod tests {
             route(&opened(
                 "POST",
                 "/secrets",
-                serde_json::json!({"name": "stripe-webhook-secret", "value": "whsec_x"})
+                serde_json::json!({"name": "usdc-rpc-base", "value": "https://base.example/x"})
             )),
             Ok(Call::SetSecret {
-                name: "stripe-webhook-secret".into(),
-                value: "whsec_x".into()
+                name: "usdc-rpc-base".into(),
+                value: "https://base.example/x".into()
             })
         );
         assert_eq!(
@@ -456,11 +455,9 @@ mod tests {
 
     #[test]
     fn the_list_lines_become_rows() {
-        let rows = parse_list(
-            "stripe-webhook-secret\t1\t1790000000\nstripe-secret-key\t0\t\nnot a line\n",
-        );
+        let rows = parse_list("usdc-rpc-base\t1\t1790000000\nusdc-releaser-key\t0\t\nnot a line\n");
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0]["name"], "stripe-webhook-secret");
+        assert_eq!(rows[0]["name"], "usdc-rpc-base");
         assert_eq!(rows[0]["sealed"], true);
         assert_eq!(rows[0]["updated"], 1_790_000_000);
         assert_eq!(rows[1]["sealed"], false);

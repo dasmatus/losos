@@ -6,8 +6,7 @@ import { Group, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
 import { formatDay, formatMoney } from "./market";
 
 /* Market payments are held until the buyer's period ends (the edge's
- * `slots.rs`): a card payment on the platform's Stripe balance, a USDC one in
- * the escrow. These are the pieces both the Market and the Machines panes
+ * `slots.rs`), in the escrow. These are the pieces both the Market and the Machines panes
  * show of that: a listing someone has paid for cannot be closed, every order
  * says where its money stands, and the seller sees what is held and pays out
  * what is ready. */
@@ -51,11 +50,11 @@ export function StopSelling({
   );
 }
 
-/** Where an order's held money stands, from the card hold or the escrow.
- *  Nothing for an order with neither (a coin payment, or not paid). */
+/** Where an order's held money stands in the escrow. Nothing for an order
+ *  that has none (a coin payment, or not paid). */
 export function HoldNote({ order }: { order: MarketOrder }) {
   const t = useT();
-  const hold = order.card ?? order.escrow ?? null;
+  const hold = order.escrow ?? null;
   if (hold === null) return null;
   const refund = formatMoney(hold.refund ?? 0, order.currency);
   // The edge keeps a payment `held` until it is paid out, also after the

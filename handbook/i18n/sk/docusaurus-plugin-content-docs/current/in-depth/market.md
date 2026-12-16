@@ -10,8 +10,8 @@ mdx:
 ![Panel Trh, keď je v dosahu oficiálny edge.](@site/docs/img/market-open-sk.png)
 
 Voliteľný trh, na ktorom jedno zariadenie predáva voľné úložisko alebo výpočtový
-výkon a iný ho kupuje. Kupujúci platia kartou cez **Stripe Connect**, ak edge
-karty prijíma, alebo v USDC na Solane, Base, Arbitrum alebo OP. Edge každú
+výkon a iný ho kupuje. Kupujúci platia v USDC na Solane, Base, Arbitrum
+alebo OP. Edge každú
 platbu drží, kým neskončí obdobie, za ktoré kupujúci zaplatil, vráti peniaze
 kupujúcemu, keď zariadenie predajcu prestane dodávať, a ponecháva si 4 % na
 pokrytie svojich prevádzkových nákladov. Edge sa dá nastaviť aj na príjem
@@ -29,7 +29,7 @@ Trh je predvolene vypnutý, a to na troch úrovniach.
 | -------------------------- | ---------- | --------------------------------------------- |
 | Edge ho poskytuje          | vypnuté    | `losos.edgeGateway.market.enable`                    |
 | Zariadenie môže obchodovať | vypnuté    | `losos.edgeGateway.tenants.<id>.market`              |
-| Predajca môže ponúkať      | zatvorené  | Stripe hlási pripojený účet ako pripravený, alebo na edge s mincami predajca nastavil adresu pre výplaty v USDC alebo kľúč pre mince |
+| Predajca môže ponúkať      | zatvorené  | predajca nastavil adresu pre výplaty v USDC alebo kľúč pre mince |
 
 Zariadenie, ktoré nikdy neobchoduje, to neovplyvní. Trh je funkcia
 `losos-registrar` na edge.
@@ -58,14 +58,9 @@ spôsobov, podľa toho, čo edge dovolí:
   dodaný, a predajca si ponechá zvyšok. Ak edge nič neurobí, kupujúci si
   môže vklad z escrow vziať späť 33 dní po objednaní. Pozri
   [Platba v USDC](#paying-with-usdc).
-- **Karta cez Stripe Connect.** Na edge voliteľná. Platba zostáva na
-  zostatku platformy v Stripe, kým obdobie kupujúceho neskončí, potom edge
-  prevedie podiel predajcu, vráti ju alebo ju rozdelí, rovnako ako pri
-  escrow. Edge môže prijímať len USDC, bez platieb kartou, takže na
-  prevádzku trhu netreba firemný účet u spracovateľa kariet.
 
-Na edge, ktorý nie je nastavený aj na priame platby, sú to jediné dva
-spôsoby platby. Keď sú priame platby zapnuté, kupujúci vidia aj:
+Na edge, ktorý nie je nastavený aj na priame platby, je to jediný spôsob
+platby. Keď sú priame platby zapnuté, kupujúci vidia aj:
 
 - **USDC na Solane, na edge bez programu escrow.** Priamy prevod, rozdelený
   medzi predajcu a pokladnicu v transakcii samotného kupujúceho.
@@ -80,27 +75,8 @@ spôsoby platby. Keď sú priame platby zapnuté, kupujúci vidia aj:
 Nič zaplatené priamo sa nedá podržať, takže kupujúci, ktorý takto platí,
 nemôže dostať peniaze späť, keď je zariadenie predajcu offline.
 
-Pri platbách kartou je edge Stripe **platforma**:
-
-1. Predajca sa zaregistruje (onboarding). Edge mu vytvorí pripojený účet
-   Stripe Express, **označí ho UUID zariadenia** (metadáta `losos_box_uuid`)
-   a vráti odkaz na onboarding hostovaný Stripe. Zariadenie zaregistrované ešte
-   predtým, než označovanie existovalo, sa označí, keď jeho vlastník nabudúce
-   otvorí stránku.
-2. Stripe oznámi edge (`account.updated`), keď účet môže prijímať prevody.
-   Na edge, ktorý neprijíma mince, môže predajca niečo ponúknuť až potom.
-3. Kupujúci si objedná jednotky z ponuky. Edge ich zarezervuje a vytvorí
-   Stripe Checkout Session ako platbu na platformu, s objednávkou ako jej
-   `transfer_group` a s účtom predajcu a poplatkom v metadátach. Predajcovi
-   zatiaľ nič nepríde.
-4. Stripe oznámi edge (`checkout.session.completed`), že platba prešla.
-   Objednávka prejde do stavu `paid` a začne sa jej obdobie.
-5. Keď sa obdobie skončí, edge z tejto platby prevedie podiel predajcu
-   (`source_transaction`), vráti peniaze kupujúcemu, alebo urobí časť
-   z oboch. Platforma si ponechá poplatok z toho, čo predajca dostane.
-
 Poplatok je `feeBps` bázických bodov z hrubej sumy, zaokrúhlený polovicou
-nahor. Pri predvolenej hodnote 400 zaplatí predaj za 20.00 EUR platforme 0.80
+nahor. Pri predvolenej hodnote 400 zaplatí predaj za 20.00 USD platforme 0.80
 a predajcovi 19.20. Nastavená hodnota je obmedzená na 2000 (20 %).
 
 ## Zaplatené obdobia a vrátenie peňazí {#paid-periods-and-refunds}
@@ -144,9 +120,6 @@ s podielom tej druhej.
 - **Kupujúci nemôže zrušiť obdobie, ktoré sa práve dodáva**, a nemôže
   spustiť vrátenie peňazí. To robia len kontroly edge.
 
-Platbu kartou, ktorú niekto napadne u svojej banky, rieši Stripe: kým je
-spor otvorený, edge ju nevyplatí ani nevráti.
-
 ## Čo sa predáva {#what-is-for-sale}
 
 | Druh      | Jednotka    | Význam                                                |
@@ -159,8 +132,8 @@ Stroje majú vlastnú stránku, [Virtuálne stroje](/in-depth/virtual-machines.m
 vlastný panel v administrácii.
 
 Ceny sú v menšej jednotke (centoch) jednej meny na edge
-(`losos.edgeGateway.market.currency`). Jedna objednávka musí mať spolu aspoň 50
-menších jednotiek, čo je minimum Stripe.
+(`losos.edgeGateway.market.currency`, `usd`). Jedna objednávka musí mať spolu
+aspoň 50 menších jednotiek.
 
 ## Plnenie {#fulfilment}
 
@@ -171,7 +144,7 @@ claim zmizne, pretože claim drží kapacitu v Longhorne aj po skončení mesiac
 - **Úložisko.** Edge vytvorí v mesh klastri namespace `market-<buyer id>`
   a `PersistentVolumeClaim` zakúpenej veľkosti, pomenovaný podľa objednávky
   (`ord-...`), z `losos.edgeGateway.market.storageClass` (predvolene `longhorn`).
-  Beží to po každom prechode reconcile a hneď po webhooku o zaplatení. Je to
+  Beží to po každom prechode reconcile a hneď po potvrdení platby. Je to
   idempotentné, keďže odpoveď `AlreadyExists` sa počíta ako hotovo, a ak
   apiserver odmietne, skúša sa to znova v každom intervale reconcile.
   Objednávka sa považuje za splnenú, až keď je claim `Bound`. Claim, ktorý
@@ -235,7 +208,7 @@ Panel začína prepínačom zdieľania disku. Presunul sa sem z panela
 Úložisko, pretože požičiavanie disku iným zariadeniam a platba zaň sú jedno
 rozhodnutie. Pod ním je to, čo vlastník kúpil, s expiráciou a zväzkom,
 a pult, z ktorého sa nakupuje. Na predaj slúži nastavenie výplat (adresa
-USDC, kľúč pre Bitcoin alebo Monero a Stripe, ak edge karty prijíma),
+USDC a kľúč pre Bitcoin, Monero alebo Zcash),
 dlžné poplatky platformy z predajov v minciach, formulár ponuky
 a vlastníkove vlastné ponuky a predaje. Prepínač sa zobrazuje
 bez ohľadu na to, či edge tomuto zariadeniu trh ponúka, pretože je to nastavenie
@@ -252,15 +225,13 @@ zariadenia, nie edge.
 - Skupina Zárobky sa objaví, len čo sa drží nejaký predaj: čo sa drží za
   bežiace obdobia, čo je pripravené a čo je na ceste, s tlačidlom
   Vyplatiť, ktoré je sivé, kým nejaké obdobie neskončí.
-- Platba kartou a onboarding do Stripe otvárajú vlastné stránky Stripe na novej
-  karte. Nič v admin UI kartu nevidí. lososd a potom znova stránka overia,
-  že odkaz je stránka `https://checkout.stripe.com` alebo
-  `https://connect.stripe.com`, takže skompromitovaný edge nemôže poslať
-  vlastníka na podvrhnutý formulár na kartu. Vlastné domény Checkout nie sú
-  podporované.
+- Platba nikdy neotvára inú stránku. Faktúru v USDC zaplatí peňaženka na
+  paneli a lososd odmietne odpoveď edge, ktorá by chcela prehliadač poslať
+  na nejakú stránku.
 - Stránky nemôžu volať edge samy, keďže CSP admin UI je `connect-src 'self'`.
   Namiesto toho to preposiela `lososd`: `GET /api/market`
-  a `POST /api/market/{onboard,listings,listings/close,orders,release}`. Relay
+  a `POST /api/market/{payout,coins/key,listings,listings/close,orders,release}`.
+  UUID zariadenia k adrese pre výplaty alebo kľúču pre mince pridá sám lososd. Relay
   používa URL registrara, id appliance a proxy token, ktoré už poskytuje
   `losos.edgeGateway.tunnel.enable`. Vyžaduje https a token posiela do `curl` cez stdin,
   nie na príkazovom riadku.
@@ -279,160 +250,80 @@ Telá sú JSON.
 | ------------------------------ | ---------- | ------------------------------------------------ |
 | `GET /market/listings`         | žiadne     | Čo sa dá teraz kúpiť. Nemenuje žiadneho predajcu |
 | `POST /market/account`         | token      | Vaše ponuky, nákupy, predaje, nároky             |
-| `POST /market/seller/onboard`  | token      | Spustiť alebo obnoviť onboarding do Stripe       |
+| `POST /market/payout`          | token      | `address`, `signature`, `box_uuid`; kam sa platí USDC |
 | `POST /market/listings`        | token      | `kind`, `unit_price`, `capacity`                 |
 | `POST /market/listings/close`  | token      | `listing_id`; zaplatené objednávky si jednotky ponechajú; 409, kým beží zaplatené obdobie |
-| `POST /market/orders`          | token      | `listing_id`, `quantity`; vráti URL Checkout     |
+| `POST /market/orders`          | token      | `listing_id`, `quantity`; vráti faktúru v USDC   |
 | `POST /market/sales/release`   | token      | Vyplatí predaje, ktorých obdobia skončili; 409, kým žiadne také nie sú |
 | `POST /market/fees/pay`        | token      | `tx`, `network`; započíta prevod USDC do dlžných poplatkov z mincí |
-| `POST /market/webhook`         | podpis     | Udalosti Stripe                                  |
 
 Každá routa odpovedá 503, keď je trh vypnutý. Na tokenových routách dostane
-tenant bez bitu `market` odpoveď 403. Verejný prehľad ponúk a webhook
-nepatria žiadnemu tenantovi, takže to sa im nikdy nestane. `POST /market/account`
+tenant bez bitu `market` odpoveď 403. Verejný prehľad ponúk nepatrí žiadnemu
+tenantovi, takže to sa mu nikdy nestane. `POST /market/account`
 vracia 100 najnovších nákupov a predajov na každej strane, živé ako prvé.
 Zatvorená ponuka, z ktorej si nikto neobjednal, sa zmaže; ponuka
 s objednávkami zostáva, kým zostávajú ony. Ani jedna strana sa nedozvie id
 appliance tej druhej a verejný prehľad ponúk ho nikdy neukazuje.
 
-Edge rezervuje kapacitu pri vytvorení Checkout Session a drží ju, kým Stripe
-neoznámi, ako sa session skončila: zaplatená (`checkout.session.completed`)
-alebo opustená (`checkout.session.expired`, posielaná, keď uplynie 31 minút
-session). Udalosť `expired` sa počíta, len ak menuje session, ktorú si
-objednávka zaznamenala. Ak sa Stripe nedá zastihnúť, aby session vytvoril,
-edge kapacitu okamžite uvoľní, pokiaľ zaň už nedorazila platba. Ak nedorazí
-ani jedna udalosť, rezervácia vyprší po trojdňovom okne opakovaní Stripe,
-takže platba oneskorená výpadkom edge stále nájde svoje jednotky nepredané.
-Nasledujúci prechod reconcile potom zaznamená objednávku ako `expired`.
-Platba, ktorá príde ešte neskôr, sa uzná, ak sú jednotky stále voľné. Inak ju
-edge zaloguje s jej session id, aby ju operátor mohol vrátiť. Dvaja kupujúci,
-ktorí súperia o posledné jednotky, nemôžu session dostať obaja.
-
 ## Nastavenie pre operátora {#operator-setup}
 
-Tieto kroky nastavujú platby kartou. Edge, ktorý prijíma len mince, ich
-vynechá; ten prípad opisujú poznámky pre operátora pri zdrojovom kóde
-(`docs/ci-and-releases.md`).
-
-1. V Stripe dashboarde zapnite **Connect** na účte platformy.
-2. Zapečaťte tajný kľúč (stačí aj obmedzený kľúč) pomocou `systemd-creds`,
-   pričom ho čítajte zo stdin, aby sa otvorený text nikdy nedotkol disku:
-
-   ```sh
-   systemd-creds encrypt --name=stripe-secret-key - \
-     /var/secrets/losos-stripe-secret-key.cred
-   ```
-
-   Cesta k blobu je `losos.edgeGateway.market.stripeSecretKeySealed` a dešifruje
-   ho vždy len jednotka gate. Meno musí byť presne `stripe-secret-key`,
-   pretože blob sa dešifruje len pod menom, s ktorým bol zapečatený.
-3. Pridajte dva webhook endpointy, oba na
-   `https://register.<publicDomain>/market/webhook`: jeden pre udalosti na
-   vašom účte (`checkout.session.completed`, `checkout.session.expired`)
-   a jeden, ktorý počúva **events on Connected accounts** (udalosti na
-   pripojených účtoch, `account.updated`). Stripe každý podpisuje vlastným
-   tajomstvom, takže zapečaťte obe tajomstvá `whsec_...`, každé na samostatnom
-   riadku, pod menom `stripe-webhook-secret` do
-   `losos.edgeGateway.market.webhookSecretSealed` (predvolene
-   `/var/secrets/losos-stripe-webhook-secret.cred`). Edge prijme ktorékoľvek.
-4. Nastavte `losos.edgeGateway.market.enable = true` a `losos.edgeGateway.market.returnUrl`,
-   absolútnu http(s) URL bez prihlasovacích údajov a bez `#fragment`
-   (objednávka a stav sa pripoja ako parametre dopytu).
-5. Nastavte `losos.edgeGateway.tenants.<id>.market = true` pre každé zariadenie, ktoré smie
+1. Zapečaťte jeden RPC endpoint pre každú sieť USDC a kľúč releasera, ako
+   opisujú poznámky pre operátora pri zdrojovom kóde
+   (`docs/ci-and-releases.md`), cez `losos edge secret set` z terminálového
+   klienta.
+2. Nastavte `losos.edgeGateway.market.enable = true` a
+   `losos.edgeGateway.market.usdc.enable = true` so sieťami.
+3. Nastavte `losos.edgeGateway.tenants.<id>.market = true` pre každé zariadenie, ktoré smie
    obchodovať.
 
-:::tip[Začnite v testovacom režime Stripe]
-Začnite v Stripe **test mode** (testovací režim). Edge bol testovaný len proti
-náhrade za Stripe. Tá overí, čo edge posiela a ako reaguje, no nevie povedať,
-či to Stripe prijme. To rozhodne prvý beh v testovacom režime.
+:::tip[Začnite na testovacích sieťach]
+Začnite na testovacích sieťach (Base Sepolia, Solana Devnet). Testy edge
+bežia proti náhrade za každú sieť; prvý beh na testovacej sieti ukáže, čo
+prijme tá skutočná.
 :::
 
 ### Testovací a ostrý režim {#test-mode-and-live-mode}
 
-Edge prečíta režim z kľúča. Kľúče `sk_test_` a `rk_test_` spustia trh v
-testovacom režime, `sk_live_` a `rk_live_` v ostrom, a žiadne zvláštne
-nastavenie, ktoré by s kľúčom nesúhlasilo, neexistuje. Gate zapíše režim do
-logu pri štarte a odmietne štartovať s kľúčom, z ktorého režim nevie
-prečítať. Každá odpoveď trhu (`/market/listings`, `/market/account`,
-onboarding a checkout) nesie `"mode": "test"` alebo `"mode": "live"`.
+Edge prečíta režim zo svojich sietí USDC: testovacie siete spustia trh
+v testovacom režime, ostré v ostrom, a zmes registrar odmietne. Každá
+odpoveď trhu nesie `"mode": "test"` alebo `"mode": "live"`.
 
 Každý režim má vlastnú knihu: `market.json` pre ostrý a `market-test.json`
-vedľa neho pre testovací. Prechod do ostrého režimu je zapečatenie ostrého
-kľúča a reštart gate. Testoví predajcovia, ponuky a objednávky zostanú v
-testovacej knihe, ostrý pult začína prázdny a každý predajca prejde
-onboardingom znova s ostrým účtom Stripe. Testovací kľúč vráti testovaciu
-knihu, ako bola. `market.json` zapísaný predtým, ako edge režimy oddeľoval, edge
-číta ako ostrú knihu. Zväzky, ktoré si vzali testovacie objednávky, zostanú v
-sieti, kým ich operátor neodstráni.
-
-Webhook secrets režim nenesú, každá udalosť Stripe áno (`livemode`).
-Podpísaná udalosť z druhého režimu znamená, že zapečatený webhook secret a
-kľúč sú z rôznych režimov, preto ju gate odmietne a do logu zapíše, ktorý je
-ktorý. Stripe odmietnutú udalosť skúša znova tri dni, takže kým sa v tom čase
-zapečatí zodpovedajúci pár, nič sa nestratí.
+vedľa neho pre testovací. Prechod do ostrého režimu je uvedenie ostrých
+sietí. Testoví predajcovia, ponuky a objednávky zostanú v testovacej knihe,
+ostrý pult začína prázdny a každý predajca znova nastaví adresu pre výplaty.
+Uvedenie testovacích sietí vráti testovaciu knihu, ako bola. Zväzky, ktoré si
+vzali testovacie objednávky, zostanú v sieti, kým ich operátor neodstráni.
 
 ## Bezpečnostné vlastnosti {#safety-properties}
 
-- Webhook je overený HMAC podpisom Stripe nad surovým telom, s päťminútovým
-  oknom proti opakovaniu a vyšším limitom tela než ostatné routy.
-- Stripe môže doručiť udalosť dvakrát alebo v inom poradí. Udalosť, ktorú
-  edge už použil, sa podľa jej id zahodí, a `account.updated` starší než stav
-  účtu, ktorý edge má, sa ignoruje, takže oneskorená udalosť nestiahne
-  pripraveného predajcu z ponuky.
-- Platba sa počíta, len keď sa session id, suma a mena zhodujú s tým, čo edge
-  zaznamenal pre objednávku. Nezhoda sa zaloguje a nesplní sa. Ak sa edge
-  zastavil skôr, než si session id zapísal, prevezme sa id z podpísanej
-  udalosti, keďže objednávku v nej mohol pomenovať len gate tohto edge.
-- **Registrar nikdy nedrží kľúč Stripe.** Samostatná jednotka,
-  `losos-stripe-gate` (`losos-registrar stripe-gate`), je jediný proces, ktorý
-  ho má. Registrar s gate komunikuje cez Unix socket
-  (`/run/losos-stripe-gate/gate.sock`, 0600) a smie žiadať len o vytvorenie
-  účtu, označenie účtu, kontrolu účtu, vytvorenie odkazu na onboarding,
-  spustenie Checkout Session, overenie podpisu webhooku alebo vyrovnanie
-  držanej platby na trhu. Gate odmietne checkout, ktorého cieľ nie je id
-  `acct_...`, ktorého mena sa líši od nastavenej, ktorého poplatok presahuje
-  strop 20 % alebo celú sumu, ktorého návratová URL nie je obyčajná http(s)
-  URL alebo ktorého session žije dlhšie ako deň. Odmietne aj Stripe
-  endpoint, ktorý nie je `https`. Pri vyrovnaní si gate platbu sám prečíta
-  zo Stripe a rozdelí len platbu, ktorú vytvoril pre trh, medzi jej
-  kupujúceho a predajcu uvedeného pri checkoute: nikdy nevráti viac, než sa
-  zaplatilo, nič nevráti, keď už predajca dostal zaplatené, nič neurobí,
-  kým je platba v spore, a každé vrátenie a každý prevod urobí najviac raz.
-  Neexistuje operácia „prepošli toto do Stripe“. Skompromitovaný registrar
-  preto nemôže prečítať kľúč, nemôže poslať peniaze nikam inam než na
-  pripojený účet v rámci limitov poplatkov gate alebo späť kupujúcemu,
-  ktorý ich zaplatil, a nemôže hýbať vlastnými peniazmi platformy. Stále
-  môže žiadať o checkouty a vyrovnania, pretože to je jeho úloha. Obe
-  jednotky bežia ako procesy na tom istom stroji a root na edge sa stále
-  dostane k obom. Ako druhá vrstva jednotka registrara označí zapečatené
-  bloby a adresár s credentials gate ako nedostupné.
-- Edge nikdy neukladá tajomstvá Stripe v otvorenom texte. Sú uložené ako
-  bloby `systemd-creds`, zapečatené pomocou TPM2, kde ho edge má, a inak
-  kľúčom hostiteľa, a ku gate sa dostanú cez `LoadCredentialEncrypted=`.
-  V otvorenom texte sú len v súkromnom credential tmpfs tejto jednotky
-  a kópia `/var` nesie len šifrovaný text. Rotácia tajomstva znamená
-  zapečatiť nový blob a reštartovať `losos-stripe-gate`. Chýbajúci blob gate
-  preskočí, čo vypne trh (503) a nič iné. Gate je samostatná jednotka, takže
-  edge gateway v registrari si to ani nevšimne.
-- **Účet Stripe nesie UUID zariadenia, nie jeho kód na obnovenie.** Kód na
+- Platba sa počíta, len keď ju ukazuje reťazec: id objednávky, sumu, escrow
+  a adresu predajcu, s dostatkom potvrdení.
+- **Registrar nedrží kľúč, ktorý by sám pohol peniazmi.** Platba čaká
+  v escrow a pohne sa len s dvoma z troch kľúčov: zariadenia kupujúceho,
+  zariadenia predajcu a releasera edge. Skompromitovaný registrar môže
+  odmietnuť podpísať, no nikomu nezaplatí.
+- Edge nikdy neukladá svoje RPC endpointy ani kľúč releasera v otvorenom
+  texte. Sú uložené ako bloby `systemd-creds`, zapečatené pomocou TPM2, kde
+  ho edge má, a inak kľúčom hostiteľa, a k registraru sa dostanú cez
+  `LoadCredentialEncrypted=`. Kópia `/var` nesie len šifrovaný text.
+  Chýbajúci blob spôsobí, že tá sieť odpovie 503.
+- **Trh pozná zariadenie podľa UUID, nie podľa kódu na obnovenie.** Kód na
   obnovenie je prihlasovací údaj a zostáva na zariadení. Zariadenie posiela jednosmernú
   hodnotu z neho odvodenú, prvých 16 bajtov
   `SHA-256("losos-box-id-v1:" + code)` naformátovaných ako UUID. Je stabilná
   po celú životnosť inštalácie a neprezrádza nič, z čoho by sa dal kód
   obnoviť. Registrar overí, že ide o kanonické UUID. Prehliadač ho nemôže
   zvoliť, pretože ho pridáva sám lososd.
-- Súbory s tajomstvami sa pred použitím kontrolujú na tvar (`sk_`/`rk_`,
-  `whsec_`).
 - `market.json` má 0600 a zapisuje sa atomicky. Súbor, ktorý sa nedá
   sparsovať, zabráni spusteniu edge. Považovať ho za prázdny by znamenalo
   zabudnúť, kto za čo zaplatil.
-- Chybové texty a endpointy Stripe zostávajú v žurnále; volajúci dostanú
-  pevnú správu.
+- Chyby reťazca a RPC zostávajú v žurnále; volajúci dostanú pevnú správu.
 
 ## Platba v USDC {#paying-with-usdc}
 
-Edge môže sklad, výpočtový výkon a stroje účtovať v USDC namiesto Stripe.
-Hardvér zostáva na Stripe. Ktoré siete prijíma, si vyberá edge:
+Edge účtuje úložisko, výpočtový výkon a stroje v USDC. Ktoré siete prijíma,
+si vyberá sám:
 
 | Sieť         | Pre testovací edge  |
 | ------------ | ------------------- |
@@ -446,10 +337,8 @@ vyrovná platbu za pár sekúnd a za zlomok centu, preto ju panel ponúkne ako
 prvú. Edge bez tohto programu ponúka Solanu len vtedy, keď prijíma aj priame
 platby, keďže nič zaplatené na nej by sa nedalo podržať.
 
-Edge beží buď na ostrých, alebo na testovacích sieťach, nikdy na oboch. Na
-edge, ktorý prijíma karty, sa režim riadi jeho kľúčom Stripe: ostré siete
-s kľúčom `sk_live_`, testovacie s `sk_test_`. Edge, ktorý prijíma len mince,
-beží v režime svojich sietí. Zmes registrar odmietne, takže testovacia platba sa
+Edge beží buď na ostrých, alebo na testovacích sieťach, nikdy na oboch,
+a beží v režime svojich sietí. Zmes registrar odmietne, takže testovacia platba sa
 nedostane do ostrej evidencie. Každá sieť má vlastný RPC endpoint,
 zapečatený cez systemd-creds, a číta ho len registrar. Nastavenie opisujú
 poznámky pre operátora pri zdrojovom kóde (`docs/ci-and-releases.md`).
@@ -465,7 +354,7 @@ poznámky pre operátora pri zdrojovom kóde (`docs/ci-and-releases.md`).
    v prehliadači zašifrujú. Zariadenie ich nedostane.
 2. Panel ukáže USDC peňaženky na každej sieti a vedľa mince, ktorou sa na
    nej platia poplatky: ETH, na Solane SOL.
-3. Objednajte ponuku. Nie je stránka Stripe. Panel ukáže sumu v USDC a
+3. Objednajte ponuku. Žiadna iná stránka sa neotvorí. Panel ukáže sumu v USDC a
    spýta sa, na ktorej sieti platiť. Ako prvé ponúkne escrow na Solane,
    pokiaľ peňaženka nemá USDC len na inej sieti; potom sieť, kde má
    peňaženka dosť, s najnižším poplatkom.
@@ -626,8 +515,7 @@ ktorá berie predaje zaplatené na Solane rovnako, alebo priamo na edge bez
 programu escrow. Edge overí každý podpis a uloží len adresy. Predajca, ktorý má
 nastavenú len jednu z nich, sa ponúka iba kupujúcim na tom druhu siete. Tú
 istú frázu importujete do MetaMask, Rabby, Rainbow, Trust Wallet alebo
-Phantom, keď peniaze chcete minúť. Pre tieto predaje nie je žiadny pripojený
-účet Stripe.
+Phantom, keď peniaze chcete minúť.
 
 :::warning[Peňaženka vytvorená tu zostane v jednom prehliadači]
 Peňaženka vytvorená na Trhu žije len v tom prehliadači, preto sa panel pred
@@ -768,6 +656,22 @@ desať a nad to 24; nedoplatok, preplatok aj oneskorená platba sa riešia ako
 pri bitcoinoch. Platba je tienená, takže zaplatená objednávka uvádza Zcash
 ako sieť bez odkazu na prehliadač blokov.
 
+## Hardvér z Diagramov {#hardware-from-diagrams}
+
+Keď je zapnuté `losos.lab.ordering.enable`, LosOS Diagramy majú tlačidlo
+Objednať, ktoré kúpi súčiastky diagramu z katalógu hardvéru oficiálneho
+edge. Edge sám ocení košík podľa svojho katalógu
+(`losos.edgeGateway.market.hardware.items`) a odmietne krajinu mimo
+`hardware.countries`. Objednávka (`POST /market/hardware/orders`) si
+uchová adresu doručenia a peňaženku, ktorá zaplatí, a odpovie sumou a
+sieťami EVM, ktoré berie. Stránka potom pošle jeden prevod USDC v tejto
+sume z tejto peňaženky do pokladnice edge, buď z vlastnej peňaženky boxu
+(otvorí ju jeho heslo), alebo z peňaženky v prehliadači, a
+`POST /market/hardware/pay` ho overí na reťazci rovnako ako poplatky z
+mincí. Prevod sa započíta raz, pre jednu objednávku. Nezaplatená
+objednávka po siedmich dňoch zanikne. Operátor posiela tovar podľa
+zaplatených objednávok v knihe edge (`hardware_orders` v `market.json`).
+
 ## Poplatky platformy z predajov v minciach {#platform-fees-on-coin-sales}
 
 Platba v bitcoinoch, Monere alebo Zcashi príde do peňaženky predajcu celá,
@@ -807,15 +711,13 @@ objednávať nedá.
 
 ## Čo nie je pokryté {#not-covered}
 
-- **Spory a vrátenia peňazí, ktoré neurobil edge.** Spor pri karte sa rieši
-  v Stripe dashboarde. Vrátenie peňazí z akéhokoľvek iného dôvodu potom, ako
-  predajca dostal zaplatené, je na rozhodnutí operátora, s
-  `reverse_transfer`, aby sa vrátil aj podiel predajcu.
+- **Spory a vrátenia peňazí, ktoré neurobil edge.** Vrátenie peňazí potom,
+  ako predajca dostal zaplatené, je vecou kupujúceho a predajcu: escrow už
+  platbu uvoľnil.
 - **Meranie výpočtového výkonu.** Kredit výpočtového výkonu je zápis
   v účtovníctve a nič podľa neho neplánuje, takže nie je čo merať. Čo sa
   vynucovať dá: kúpené úložisko ohraničuje veľkosť claimu, dvere do záloh
   sú po skončení plateného času zatvorené (ako hovorí
   [Plnenie](#fulfilment)) a repliky vypršaného stroja sú zastavené.
-- **Dane, fakturácia a overovanie predajcov** nad rámec toho, čo robí
-  onboarding Stripe. Prevádzka trhoviska prináša právne povinnosti, ktoré
+- **Dane, fakturácia a overovanie predajcov.** Prevádzka trhoviska prináša právne povinnosti, ktoré
   závisia od toho, kde pôsobíte. Toto je experiment, nie rada.
