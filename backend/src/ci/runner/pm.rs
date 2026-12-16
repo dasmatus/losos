@@ -22,6 +22,7 @@
 //! own, `lci-<job>-a<n>.action.yml`, in the job container's network, run
 //! once; the plugin removes the image built for it when it is taken down.
 
+use super::beneath::Beneath;
 use super::sandbox::{stream, words, Dirs, Exec, Exit, Inside, Limits, Sandbox};
 use anyhow::Context;
 use serde_json::{json, Map, Value};
@@ -386,9 +387,12 @@ impl Pm {
         if let Some(services) = services.as_object() {
             me.wait_healthy(services, log)?;
         }
-        me.path = std::fs::read_to_string(me.agent.join("path")).unwrap_or_else(|_| {
-            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin".into()
-        });
+        me.path = dirs
+            .beneath()
+            .read_to_string(&me.agent.join("path"))
+            .unwrap_or_else(|_| {
+                "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin".into()
+            });
         Ok(me)
     }
 
@@ -589,19 +593,20 @@ impl Pm {
     ) -> anyhow::Result<Exit> {
         self.steps += 1;
         let dir = self.agent.join("steps").join(self.steps.to_string());
-        std::fs::create_dir_all(&dir)?;
-        set_mode(&dir, 0o777)?;
-        std::fs::write(dir.join("run.sh"), step_script(e))?;
-        std::fs::write(dir.join("ready"), b"")?;
+        let jail = self.dirs.beneath();
+        jail.create_dir_all(&dir)?;
+        jail.set_mode(&dir, 0o777)?;
+        jail.write(&dir.join("run.sh"), step_script(e).as_bytes())?;
+        jail.write(&dir.join("ready"), b"")?;
 
         let deadline = Instant::now() + e.timeout;
         let job = self.container_name("job");
-        let mut tail = Tail::new(dir.join("log"));
+        let mut tail = Tail::new(jail.clone(), dir.join("log"));
         let mut ended: Option<(Exit, Instant)> = None;
         let mut checked = Instant::now();
         loop {
             tail.read(out);
-            if let Ok(code) = std::fs::read_to_string(dir.join("code")) {
+            if let Ok(code) = jail.read_to_string(&dir.join("code")) {
                 tail.read(out);
                 tail.flush(out);
                 return Ok(match ended {
@@ -619,7 +624,7 @@ impl Pm {
                         None
                     };
                     if let Some(why) = why {
-                        std::fs::write(dir.join("cancel"), b"")?;
+                        jail.write(&dir.join("cancel"), b"")?;
                         ended = Some((why, Instant::now()));
                     }
                 }
@@ -642,16 +647,18 @@ impl Pm {
     }
 }
 
-/// A log file read as it grows.
+/// A log file read as it grows, never through a link the job planted.
 struct Tail {
+    jail: Beneath,
     path: PathBuf,
     at: u64,
     partial: String,
 }
 
 impl Tail {
-    fn new(path: PathBuf) -> Tail {
+    fn new(jail: Beneath, path: PathBuf) -> Tail {
         Tail {
+            jail,
             path,
             at: 0,
             partial: String::new(),
@@ -659,7 +666,7 @@ impl Tail {
     }
 
     fn read(&mut self, out: &mut dyn FnMut(&str)) {
-        let Ok(mut f) = std::fs::File::open(&self.path) else {
+        let Ok(mut f) = self.jail.file(&self.path) else {
             return;
         };
         if f.seek(SeekFrom::Start(self.at)).is_err() {
@@ -729,7 +736,7 @@ impl Sandbox for Pm {
         self.actions += 1;
         let n = self.actions;
         let container = self.container_name(&format!("a{n}"));
-        let log_file = self.agent.join(format!("a{n}.log"));
+        let log_file = self.files.join(format!("a{n}.log"));
         let mut svc = Map::new();
         svc.insert("image".into(), json!(image));
         if let Some((tag, context, dockerfile)) = self.pending.take() {
@@ -791,7 +798,7 @@ impl Sandbox for Pm {
                 other => return Ok(other),
             }
             let deadline = Instant::now() + e.timeout;
-            let mut tail = Tail::new(log_file.clone());
+            let mut tail = Tail::new(self.dirs.beneath(), log_file.clone());
             let mut partial = String::new();
             let mut ended: Option<Exit> = None;
             loop {
@@ -847,7 +854,7 @@ impl Sandbox for Pm {
     }
 
     fn finish(&mut self) {
-        let _ = std::fs::write(self.agent.join("done"), b"");
+        let _ = self.dirs.beneath().write(&self.agent.join("done"), b"");
         let mut down = self.tool.container(&["down"]);
         down.arg(self.files.join(format!("{}.yml", self.name)));
         let _ = down.stdout(Stdio::null()).stderr(Stdio::null()).status();
