@@ -48,6 +48,8 @@ k zariadeniu sa nič nedostane.
 - **Názov**: zariadenie odpovedá na `<name>.local` a aplikácie rozdávajú
   odkazy s týmto menom. Po premenovaní sa k zariadeniu dostanete na novom
   mene alebo na jeho IP adrese, ktorá sa nemení.
+  Nové zariadenie príde s vylosovaným menom, napríklad `quiet-losos`; meno,
+  ktoré nastavíte tu, ostane natrvalo.
 - **Šifrovať pripojenie**: keď ho vypnete, zariadenie hovorí iba obyčajným
   HTTP a krok s certifikátom aj prístupové kľúče (passkeys) zmiznú s ním.
 
