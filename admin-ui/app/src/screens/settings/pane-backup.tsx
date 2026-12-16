@@ -605,7 +605,7 @@ function CodeSection({ locked }: { locked: boolean }) {
             </Button>
           ) : (
             <div className="flex items-center gap-2">
-              <RowValue className="text-ink select-all" data-testid="recovery-code">
+              <RowValue className="text-ink select-all" data-private="" data-testid="recovery-code">
                 {code}
               </RowValue>
               <Button size="sm" variant="ghost" onClick={() => setCode(null)}>

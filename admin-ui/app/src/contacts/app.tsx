@@ -456,7 +456,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
                           <PersonAvatar person={{ name: keyOf(s), displayName: nameOf(s), picture: pictureOf(s) }} size="sm" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{nameOf(s)}</span>
-                            <span className="block truncate text-[12.5px] text-muted">{detailOf(s)}</span>
+                            <span className="block truncate text-[12.5px] text-muted" data-private="">{detailOf(s)}</span>
                           </span>
                         </button>
                       </li>
@@ -560,15 +560,15 @@ function Line({
       <div className="min-w-0 flex-1">
         <p className="text-[12px] text-muted">{label}</p>
         {href !== undefined ? (
-          <a href={href} className="text-sm break-words text-accent hover:underline" rel="noreferrer">
+          <a href={href} className="text-sm break-words text-accent hover:underline" rel="noreferrer" data-private="">
             {value}
           </a>
         ) : onOpen !== undefined ? (
-          <button type="button" onClick={onOpen} className="text-left text-sm break-words text-accent hover:underline">
+          <button type="button" onClick={onOpen} className="text-left text-sm break-words text-accent hover:underline" data-private="">
             {value}
           </button>
         ) : (
-          <p className="text-sm break-words whitespace-pre-line">{value}</p>
+          <p className="text-sm break-words whitespace-pre-line" data-private="">{value}</p>
         )}
       </div>
       <Tooltip>
