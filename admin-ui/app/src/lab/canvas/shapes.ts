@@ -4,21 +4,25 @@
  * which this editor adds; a card with no shape is a rounded rectangle, as in
  * Obsidian. The export draws the same paths. */
 
-export const SHAPES = [
-  "pill",
-  "diamond",
-  "parallelogram",
-  "circle",
-  "predefined-process",
-  "document",
-  "database",
-  "hexagon",
-  "cloud",
-  "note",
-] as const;
-export type Shape = (typeof SHAPES)[number];
+export class Shapes {
+  static readonly all = [
+    "pill",
+    "diamond",
+    "parallelogram",
+    "circle",
+    "predefined-process",
+    "document",
+    "database",
+    "hexagon",
+    "cloud",
+    "note",
+  ] as const;
+}
+export type Shape = (typeof Shapes.all)[number];
 
-const r = (v: number) => Math.round(v * 10) / 10;
+function r(v: number): number {
+  return Math.round(v * 10) / 10;
+}
 
 /** The card's outline, and any inner lines a shape has (a process's bars,
  *  a database's rim, a note's fold). */
@@ -114,7 +118,7 @@ export function textBox(shape: string | undefined, w: number, h: number): { x: n
 
 /** A card the words sit centred in (every shape but the plain card and the note). */
 export function centred(shape: string | undefined): boolean {
-  return shape !== undefined && shape !== "note" && (SHAPES as readonly string[]).includes(shape);
+  return shape !== undefined && shape !== "note" && (Shapes.all as readonly string[]).includes(shape);
 }
 
 /** An arrowhead of each Advanced Canvas style, pointing along +x with its

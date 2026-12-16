@@ -37,7 +37,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
 | **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
 | **Mesh**          | Anderen Boxen beitreten, die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
-| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten, dazu das Netzwerk dieser Box gezeichnet und simuliert.                      |
+| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer endlosen Fläche, gemeinsam bearbeitet.                             |
 | **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
 | **Chat**          | LosOS Chat, solange Chat auf der Box läuft.                                                                                         |
 | **Mail**          | LosOS Mail, solange die Box ihren Speicher teilt.                                                                                   |
@@ -157,9 +157,9 @@ Nächstes tust, damit du es nicht in der Werkzeugleiste suchen musst.
 - **Eine Notiz, die du liest**: **KI fragen**, Kopieren und den Link auf
   den Abschnitt kopieren, in dem die Wörter stehen.
 - **Karten und Pfeile in Diagrams**: **KI fragen**, wenn die Karten Text
-  haben, eine Farbe, den Text einer Karte bearbeiten, mehrere ausrichten,
-  ein Pfeil zwischen zwei Karten, gruppieren, duplizieren und löschen.
-  Jeder Knopf tut dasselbe wie der im Inspektor, also nimmt ein
+  haben, eine Farbe, den Text einer Karte bearbeiten, ein Pfeil zwischen
+  zwei Karten, gruppieren, duplizieren und löschen. Jeder Knopf tut
+  dasselbe wie die Tasten und Leisten der Fläche, also nimmt ein
   Rückgängig ihn zurück.
 
 Laufen Mail oder Chat auf der Box, schickt die Leiste über Text die Wörter

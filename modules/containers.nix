@@ -102,15 +102,11 @@ let
   # hand out its manual any more than its settings.
   handbook = config.losos.admin.handbook;
   handbookEnabled = adminEnabled && handbook != null;
-  # LosOS Diagrams (once the Lab): a screen of the admin UI at /diagrams
+  # LosOS Diagrams: a screen of the admin UI at /diagrams
   # (admin-ui/app/src/lab/), so it comes out of the same bundle and sits
   # behind the same guard: it reads this box's settings with the owner's
   # token.
   labEnabled = adminEnabled && config.losos.admin.lab;
-  # The Lab's guests under libvirt (modules/lab.nix): their console and NIC
-  # WebSockets skip lososd and go to the helper, which checks a per-guest
-  # ticket only a token holder can get.
-  labLibvirt = labEnabled && config.losos.lab.libvirt.enable;
   # LosOS Mail's screen (admin-ui/app/src/mail/), only while mail is live:
   # on the shared side, so with sharing off there is no /mail at all
   # (modules/mail.nix).
@@ -834,41 +830,6 @@ in
           # Mesh CI's screen at /ci, gone with Mesh CI.
           "= /ci".return = "404";
           "/ci/".return = "404";
-        })
-        (lib.mkIf labLibvirt {
-          # The Lab guests' serial consoles and network cards, as WebSockets
-          # straight to `losos-registrar lab`. Longer than /api/ so it wins
-          # the prefix match. Same LAN-only guard. The page's own origin is
-          # what the helper checks the Origin header against, so the Host
-          # goes through as the browser sent it, port included. `connect-src
-          # 'self'` in adminCsp covers ws:// and wss:// to the same host.
-          "/api/lab/ws/" = {
-            proxyPass = "http://127.0.0.1:${toString config.losos.lab.libvirt.port}/lab/v1/guests/";
-            proxyWebsockets = true;
-            extraConfig = ''
-              ${lanOnly}
-              proxy_set_header Host $http_host;
-              proxy_read_timeout 1h;
-              proxy_send_timeout 1h;
-            '';
-          };
-          # The libvirt relay for the Lab's WebAssembly libvirt client
-          # (admin-ui/lab/virt-rpc): bytes between this WebSocket and
-          # libvirt's socket, at the helper's uid. Admitted by the helper
-          # only with a single-use ticket from POST /api/lab/virt-ticket,
-          # which lososd hands out under the admin token. An exact match,
-          # because a prefix would also take /api/lab/virt-ticket from
-          # lososd.
-          "= /api/lab/virt" = {
-            proxyPass = "http://127.0.0.1:${toString config.losos.lab.libvirt.port}/lab/v1/virt";
-            proxyWebsockets = true;
-            extraConfig = ''
-              ${lanOnly}
-              proxy_set_header Host $http_host;
-              proxy_read_timeout 1h;
-              proxy_send_timeout 1h;
-            '';
-          };
         })
         (lib.mkIf handbookEnabled {
           # The owner's handbook, a second static tree beside the SPA's. It is

@@ -16,7 +16,8 @@ import { confirmPaid, money, placeOrder, type Shipping, SKU_OF_TYPE } from "./or
 import { OrderCart } from "./order-cart";
 import { emptyShipping, OrderShip, shippingComplete } from "./order-ship";
 import { findPayer, type Payer, pickChain, sendTransfer } from "./pay-usdc";
-import { useLab } from "./store";
+import { deviceOf } from "./devices";
+import { useDiagram } from "./store";
 import { Info } from "@keyline-icons/react";
 
 type Step = "cart" | "ship" | "paid";
@@ -32,7 +33,7 @@ function counted(types: string[]): Record<string, number> {
 }
 
 export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const s = useLab();
+  const s = useDiagram();
   const t = useT();
   const titleId = React.useId();
   const descId = React.useId();
@@ -46,7 +47,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
 
-  const types = s.snap.world.devices.map((d) => d.type);
+  const types = s.snap.nodes.map((n) => deviceOf(n.losos)?.key).filter((k): k is string => k !== undefined);
   const onCanvas = counted(types);
   // Every opening starts again from the canvas.
   const typesKey = types.join(",");
@@ -102,11 +103,11 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       data-testid="order-dialog"
     >
       <DialogHeader>
-        <DialogTitle id={titleId}>{t(step === "ship" ? "lab.order.shipTitle" : "lab.order.title")}</DialogTitle>
+        <DialogTitle id={titleId}>{t(step === "ship" ? "dg.order.shipTitle" : "dg.order.title")}</DialogTitle>
         <DialogDescription id={descId}>
-          {t("lab.order.counted", {
-            boxes: t("lab.order.boxes", { count: onCanvas["box"] ?? 0 }),
-            gateways: t("lab.order.gateways", { count: onCanvas["gateway"] ?? 0 }),
+          {t("dg.order.counted", {
+            boxes: t("dg.order.boxes", { count: onCanvas["box"] ?? 0 }),
+            gateways: t("dg.order.gateways", { count: onCanvas["gateway"] ?? 0 }),
           })}
         </DialogDescription>
       </DialogHeader>
@@ -114,12 +115,12 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         {!ordering.available ? (
           <Alert variant="warn" data-testid="order-unavailable">
             <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "lab.order.noOfficialEdge" : "lab.order.notSold")}</AlertDescription>
+            <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "dg.order.noOfficialEdge" : "dg.order.notSold")}</AlertDescription>
           </Alert>
         ) : step === "paid" ? (
           <Alert data-testid="order-paid">
             <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <AlertDescription>{t("lab.order.paid", { name: ship.name, city: ship.city })}</AlertDescription>
+            <AlertDescription>{t("dg.order.paid", { name: ship.name, city: ship.city })}</AlertDescription>
           </Alert>
         ) : step === "cart" ? (
           <OrderCart
@@ -145,27 +146,27 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         {problem && (
           <Alert variant="crit" role="alert">
             <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <AlertDescription>{t("lab.order.failed", { detail: problem })}</AlertDescription>
+            <AlertDescription>{t("dg.order.failed", { detail: problem })}</AlertDescription>
           </Alert>
         )}
       </DialogBody>
       <DialogFooter>
         {step === "paid" ? (
-          <Button onClick={() => onOpenChange(false)}>{t("lab.order.done")}</Button>
+          <Button onClick={() => onOpenChange(false)}>{t("dg.order.done")}</Button>
         ) : (
           <Button variant="secondary" disabled={busy} onClick={() => (step === "ship" ? setStep("cart") : onOpenChange(false))}>
-            {t(step === "ship" ? "lab.order.back" : "lab.order.cancel")}
+            {t(step === "ship" ? "dg.order.back" : "dg.order.cancel")}
           </Button>
         )}
         {ordering.available && step === "cart" && (
           <Button disabled={total === 0} onClick={() => setStep("ship")} data-testid="order-next">
-            {t("lab.order.next")}
+            {t("dg.order.next")}
           </Button>
         )}
         {ordering.available && step === "ship" && (
           <Button disabled={busy || !ready} onClick={() => void pay()} data-testid="order-pay">
             {busy && <Spinner size={15} />}
-            {busy ? t("lab.order.paying") : t("lab.order.pay", { amount: money(total, ordering.catalogue.currency, locale) })}
+            {busy ? t("dg.order.paying") : t("dg.order.pay", { amount: money(total, ordering.catalogue.currency, locale) })}
           </Button>
         )}
       </DialogFooter>

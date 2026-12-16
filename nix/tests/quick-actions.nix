@@ -20,8 +20,7 @@
 #     pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux;
 #     beforeUi = (builtins.getFlake "git+file:///path?rev=<sha>").packages.x86_64-linux.losos-admin-ui; })'
 #
-# Diagrams draws on SVG only (nix/tests/diagrams-common.nix): the VMs have
-# no GPU. nix/cluster.nix is not imported.
+# nix/cluster.nix is not imported.
 {
   pkgs,
   beforeUi ? null,
@@ -30,7 +29,6 @@
 let
   inherit (pkgs) lib;
   lososPkgs = import ../packages.nix { inherit pkgs; };
-  svgOnly = shipped: (import ./diagrams-common.nix { inherit pkgs shipped; }).ui;
 
   saturday = pkgs.writeText "Saturday.md" ''
     # Saturday at the allotment
@@ -129,12 +127,12 @@ pkgs.testers.nixosTest {
         hostName = "mattbox";
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
-        admin.ui = svgOnly lososPkgs.losos-admin-ui;
+        admin.ui = lososPkgs.losos-admin-ui;
         cloud.enable = true;
         git.enable = false;
       };
       specialisation = lib.mkIf (beforeUi != null) {
-        before.configuration.losos.admin.ui = lib.mkForce (svgOnly beforeUi);
+        before.configuration.losos.admin.ui = lib.mkForce beforeUi;
       };
       environment.systemPackages = [
         pkgs.jq

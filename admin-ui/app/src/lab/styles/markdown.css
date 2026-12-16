@@ -1,0 +1,177 @@
+/* A card's Markdown (canvas/md-view.tsx): Obsidian's look in the house
+ * palette, and @ tags as chips. */
+
+.dg-md > :first-child {
+  margin-top: 0;
+}
+.dg-md > :last-child {
+  margin-bottom: 0;
+}
+/* One newline is a line break, as Obsidian shows it and the export sets it. */
+.dg-md p {
+  white-space: pre-line;
+}
+.dg-md p,
+.dg-md ul,
+.dg-md ol,
+.dg-md pre,
+.dg-md blockquote {
+  margin: 0 0 0.5em;
+}
+.dg-md h1,
+.dg-md h2,
+.dg-md h3,
+.dg-md h4,
+.dg-md h5,
+.dg-md h6 {
+  margin: 0.2em 0 0.35em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.dg-md h1 {
+  font-size: 1.6em;
+}
+.dg-md h2 {
+  font-size: 1.35em;
+}
+.dg-md h3 {
+  font-size: 1.15em;
+}
+.dg-md h4,
+.dg-md h5,
+.dg-md h6 {
+  font-size: 1em;
+}
+.dg-md ul,
+.dg-md ol {
+  padding-left: 1.3em;
+}
+.dg-md ul {
+  list-style: disc;
+}
+.dg-md ol {
+  list-style: decimal;
+}
+.dg-md li.dg-d1 {
+  margin-left: 1.1em;
+}
+.dg-md li.dg-d2 {
+  margin-left: 2.2em;
+}
+.dg-md li.dg-d3 {
+  margin-left: 3.3em;
+}
+.dg-md li.dg-task {
+  list-style: none;
+  margin-left: -1.3em;
+}
+.dg-md li.dg-task input {
+  margin: 0 0.45em 0 0;
+  vertical-align: -0.1em;
+  accent-color: var(--accent);
+}
+.dg-md li[data-done] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.dg-md code {
+  border-radius: 4px;
+  background: var(--sunk);
+  padding: 0.05em 0.3em;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+}
+.dg-md blockquote {
+  border-left: 3px solid var(--line);
+  padding-left: 0.7em;
+  color: var(--muted);
+}
+.dg-md blockquote.dg-callout {
+  border-left-color: var(--accent);
+  border-radius: 0 6px 6px 0;
+  background: var(--accent-wash);
+  padding: 0.4em 0.7em;
+  color: var(--ink);
+}
+.dg-md blockquote[data-callout="warning"],
+.dg-md blockquote[data-callout="caution"] {
+  border-left-color: var(--warn);
+  background: color-mix(in oklch, var(--warn) 12%, var(--surface));
+}
+.dg-md blockquote[data-callout="danger"],
+.dg-md blockquote[data-callout="error"],
+.dg-md blockquote[data-callout="bug"] {
+  border-left-color: var(--crit);
+  background: color-mix(in oklch, var(--crit) 12%, var(--surface));
+}
+.dg-md blockquote[data-callout="success"],
+.dg-md blockquote[data-callout="tip"],
+.dg-md blockquote[data-callout="done"] {
+  border-left-color: var(--ok);
+  background: color-mix(in oklch, var(--ok) 12%, var(--surface));
+}
+.dg-md .dg-callout-title {
+  margin-bottom: 0.25em;
+  font-weight: 600;
+}
+.dg-md hr {
+  margin: 0.6em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.dg-md mark {
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--dg-c3) 35%, transparent);
+  color: inherit;
+  padding: 0 0.15em;
+}
+.dg-md a,
+.dg-link a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dg-md .dg-wiki {
+  color: var(--accent);
+  border-bottom: 1px dashed currentColor;
+}
+
+
+.dg-tray-ink {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* @ tags in a card (md-view.tsx): a person or a file as a chip */
+.dg-md .dg-at {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.3em;
+  vertical-align: bottom;
+  border-radius: 999px;
+  background: var(--accent-wash);
+  padding: 0 0.5em 0 0.15em;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dg-md a.dg-at:hover {
+  text-decoration: underline;
+}
+.dg-md .dg-at-face {
+  width: 1.25em;
+  height: 1.25em;
+  font-size: 0.55em;
+}
+.dg-md .dg-at-file {
+  width: 1em;
+  height: 1em;
+  margin-left: 0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}

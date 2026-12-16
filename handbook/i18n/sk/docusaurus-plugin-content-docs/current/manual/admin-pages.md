@@ -35,7 +35,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
 | **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
 | **Mesh**       | Pripojenie k ďalším zariadeniam, hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
-| **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty a sieť tohto zariadenia nakreslená a simulovaná.                                |
+| **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty na nekonečnom plátne, upravované spolu.                                         |
 | **Wiki**       | LosOS Wiki, všetky wikiny na tomto zariadení.                                                                                     |
 | **Chat**       | LosOS Chat, keď na zariadení beží chat.                                                                                           |
 | **Pošta**      | LosOS Mail, keď zariadenie zdieľa svoje úložisko.                                                                                 |
@@ -148,10 +148,9 @@ nástrojov.
 - **Poznámka, ktorú čítate**: **Opýtať sa AI**, Kopírovať a skopírovanie
   odkazu na časť, v ktorej slová sú.
 - **Karty a šípky v Diagramoch**: **Opýtať sa AI**, keď karty obsahujú
-  text, farba, úprava textu jednej karty, zarovnanie viacerých, šípka
-  medzi dvoma kartami, zoskupenie, duplikovanie a odstránenie. Každé
-  tlačidlo robí to isté ako tlačidlo v inšpektore, takže ho jedno Späť
-  vráti.
+  text, farba, úprava textu jednej karty, šípka medzi dvoma kartami,
+  zoskupenie, duplikovanie a odstránenie. Každé tlačidlo robí to isté ako
+  klávesy a panely plátna, takže ho jedno Späť vráti.
 
 Keď na zariadení beží Pošta alebo Chat, lišta nad textom pošle slová aj
 e-mailom alebo v chate. **Opýtať sa AI** sa ukazuje iba vtedy, keď je AI

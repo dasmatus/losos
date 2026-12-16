@@ -1,0 +1,161 @@
+/* Cards, groups and arrows on the canvas (stage/card.tsx, stage/arrow.tsx).
+ * A card's or an arrow's colour arrives as --dg-card / --dg-edge through
+ * React's style prop (CSSOM, which style-src 'self' allows). */
+
+.dg-node .dg-shape {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.dg-node .dg-shape-inner {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.dg-node.colored .dg-shape {
+  fill: color-mix(in oklch, var(--dg-card) 12%, var(--surface));
+  stroke: var(--dg-card);
+}
+.dg-node.colored .dg-shape-inner {
+  stroke: var(--dg-card);
+}
+.dg-node.border-dashed .dg-shape {
+  stroke-dasharray: 8 6;
+}
+.dg-node.border-dotted .dg-shape {
+  stroke-dasharray: 1.5 5;
+  stroke-linecap: round;
+}
+.dg-node.border-invisible .dg-shape,
+.dg-node.border-invisible .dg-shape-inner {
+  stroke: transparent;
+}
+.dg-node:hover .dg-shape {
+  stroke: color-mix(in oklch, var(--accent) 55%, var(--line));
+}
+.dg-node.colored:hover .dg-shape {
+  stroke: var(--dg-card);
+}
+
+.dg-body {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 10px 14px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+.dg-body.centred {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+  text-align: center;
+}
+.dg-body.align-center {
+  text-align: center;
+}
+.dg-body.align-right {
+  text-align: right;
+}
+.dg-body.device {
+  padding: 0;
+}
+
+/* typing into a card */
+.dg-editor {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+.dg-editor-line {
+  height: 28px;
+  border: 1px solid var(--accent);
+  padding: 0 8px;
+  font-size: 14px;
+}
+.dg-editor-line.centred {
+  text-align: center;
+}
+
+/* groups */
+.dg-group-box {
+  fill: color-mix(in oklch, var(--ink) 3%, transparent);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.dg-group.colored .dg-group-box {
+  fill: color-mix(in oklch, var(--dg-card) 7%, transparent);
+  stroke: var(--dg-card);
+}
+.dg-group-label {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: default;
+}
+
+/* arrows */
+.dg-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+}
+.dg-edge-line {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.dg-edge.colored .dg-edge-line {
+  stroke: var(--dg-edge);
+}
+.dg-head {
+  fill: var(--faint);
+  stroke: var(--faint);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.dg-head.open {
+  fill: var(--ground);
+}
+.dg-edge.colored .dg-head {
+  fill: var(--dg-edge);
+  stroke: var(--dg-edge);
+}
+.dg-edge.colored .dg-head.open {
+  fill: var(--ground);
+}
+.dg-edge:hover .dg-edge-line {
+  stroke: var(--muted);
+}
+.dg-edge.sel .dg-edge-line {
+  stroke: var(--accent);
+}
+.dg-edge.sel .dg-head {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.dg-edge-label {
+  fill: var(--ink);
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}

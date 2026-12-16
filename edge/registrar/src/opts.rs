@@ -26,65 +26,6 @@ fn args_all<'a>(args: &'a [String], flag: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// `lab`: LosOS Lab's guests under libvirt (`crate::lab`).
-fn parse_lab(rest: &[String]) -> Result<crate::lab::LabOpts> {
-    use crate::lab::{LabOpts, VirtType};
-    let d = LabOpts::defaults();
-    let mut origins = d.origins.clone();
-    for o in args_all(rest, "--origin") {
-        let o = o.trim_end_matches('/');
-        let ok = crate::lab::authority(o).is_some() && o.bytes().all(|b| b.is_ascii_graphic());
-        if !ok {
-            return Err(miette!(
-                "bad --origin {o:?}; expected scheme://host[:port], like https://lab.example.org"
-            ));
-        }
-        origins.push(o.to_string());
-    }
-    let connect = arg(rest, "--connect").unwrap_or(&d.connect);
-    if !connect.starts_with("qemu") {
-        return Err(miette!("bad --connect {connect:?}; expected a qemu URI such as qemu:///session or qemu:///system"));
-    }
-    Ok(LabOpts {
-        listen: arg(rest, "--listen").unwrap_or(&d.listen).to_string(),
-        connect: connect.to_string(),
-        images: arg(rest, "--images").map_or(d.images.clone(), std::path::PathBuf::from),
-        origins,
-        token_file: arg(rest, "--token-file").map(str::to_string),
-        virsh: arg(rest, "--virsh").unwrap_or(&d.virsh).to_string(),
-        max_guests: match arg(rest, "--max-guests") {
-            None => d.max_guests,
-            Some(raw) => raw
-                .parse()
-                .ok()
-                .filter(|n| (1..=64).contains(n))
-                .ok_or_else(|| miette!("bad --max-guests {raw:?}; expected 1..=64"))?,
-        },
-        memory_mib: match arg(rest, "--memory") {
-            None => d.memory_mib,
-            Some(raw) => raw
-                .parse()
-                .ok()
-                .filter(|n| (32..=4096).contains(n))
-                .ok_or_else(|| miette!("bad --memory {raw:?}; expected 32..=4096 (MiB)"))?,
-        },
-        virt_type: match arg(rest, "--virt-type").unwrap_or("auto") {
-            "auto" => VirtType::Auto,
-            "kvm" => VirtType::Kvm,
-            "qemu" => VirtType::Qemu,
-            other => {
-                return Err(miette!(
-                    "bad --virt-type {other:?}; expected auto, kvm or qemu"
-                ))
-            }
-        },
-        idle: match arg(rest, "--idle") {
-            None => d.idle,
-            Some(raw) => parse_dur(raw)?,
-        },
-    })
-}
-
 fn req<'a>(args: &'a [String], flag: &str) -> Result<&'a str> {
     arg(args, flag).ok_or_else(|| miette!("missing required flag {flag}"))
 }
@@ -465,7 +406,6 @@ pub enum Mode {
     Passport(PassportOpts),
     Provision(ProvisionOpts),
     Enrol(EnrolOpts),
-    Lab(crate::lab::LabOpts),
     ExitSocks(crate::exit::SocksOpts),
     /// `ech-key --key-file FILE --public-name NAME`: make the ECH key if
     /// missing (`crate::ech`) and print its ECHConfigList, before the TLS
@@ -687,7 +627,6 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
         }
         "passport" => parse_passport(&rest).map(Mode::Passport),
         "provision" => parse_provision(&rest),
-        "lab" => parse_lab(&rest).map(Mode::Lab),
         "exit-socks" => Ok(Mode::ExitSocks(crate::exit::SocksOpts {
             listen: arg(&rest, "--listen")
                 .unwrap_or("127.0.0.1:1081")

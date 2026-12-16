@@ -2,8 +2,8 @@
  * dev server (dev.ts, through bunfig.toml), so a page is bundled the same
  * way in both:
  *
- *   - `losos:build`, a module of the build's settings read from the
- *     environment (the hosted Diagrams copy, the Lab's splash meme);
+ *   - `losos:build`, a module of the build's settings (BASE, the public
+ *     path the page is built for);
  *   - `losos:pages`, the default pages' HTML (pages.ts);
  *   - `<file>?url`, which the wasm-bindgen packages are imported as: the
  *     file is copied into assets/ and the import is its URL;
@@ -20,18 +20,6 @@ import type { BunPlugin, PluginBuilder } from "bun";
 import { compilePages } from "./pages";
 
 const root = import.meta.dirname;
-
-/* The settings `losos:build` exports, besides BASE, the public path the
- * page is built for. LOSOS_LAB_HOSTED=1 builds the hosted
- * copy of Diagrams (admin-ui/lab/engine/build.ts); LOSOS_LAB_MEME names a
- * folder with no.jpg and yes.jpg for the Lab's splash, which build.ts copies
- * beside dist/diagrams/index.html. */
-export function settings() {
-  return {
-    LAB_HOSTED: Bun.env["LOSOS_LAB_HOSTED"] === "1",
-    LAB_MEME: (Bun.env["LOSOS_LAB_MEME"] ?? "") !== "",
-  };
-}
 
 /* Sonner writes its stylesheet into a <style> element when its module
  * loads. The admin CSP (`style-src 'self'`) refuses the element, so every
@@ -118,7 +106,7 @@ export function losos(options: Options): BunPlugin {
     setup(build: PluginBuilder) {
       build.onResolve({ filter: /^losos:build$/ }, () => ({ path: "losos:build", namespace: "losos-build" }));
       build.onLoad({ filter: /.*/, namespace: "losos-build" }, () => ({
-        contents: Object.entries({ ...settings(), BASE: options.publicPath })
+        contents: Object.entries({ BASE: options.publicPath })
           .map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`)
           .join("\n"),
         loader: "js",

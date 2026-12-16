@@ -3226,50 +3226,17 @@ in
       description = "Mesh CI's signed pm plugin, as a pm configuration directory (nix/ci-pm-plugin.nix).";
     };
 
-    # ── LosOS Diagrams' guests under libvirt (modules/lab.nix) ───────────────────
-    lab.libvirt.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Run LosOS Diagrams' guests under libvirt on this box (KVM when the CPU
-        has it) instead of simulating their consoles. Turns on libvirtd and
-        a `losos-registrar lab` helper on a loopback port; lososd relays
-        /api/lab/ to it and nginx proxies the guests' console and network
-        sockets, and the byte relay to libvirtd's socket that Diagrams'
-        WebAssembly libvirt client uses (one ticket per socket, minted
-        under the admin token). The guest images (bzImage, rootfs.bin, gear.bin from
-        admin-ui/lab/engine/build.sh) go in `lab.libvirt.images`. Off by
-        default: the appliance does not need libvirtd for anything else.
-      '';
-    };
-
-    lab.libvirt.port = lib.mkOption {
-      type = lib.types.port;
-      default = 8095;
-      description = "Loopback port Diagrams' libvirt helper listens on.";
-    };
-
-    lab.libvirt.images = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/losos-lab/images";
-      description = ''
-        Folder holding Diagrams' guest images: bzImage and rootfs.bin, and
-        gear.bin for routers, switches and access points. A guest whose
-        image is missing boots nowhere on the box and keeps its simulated
-        console. Persisted via /var.
-      '';
-    };
-
-    lab.libvirt.maxGuests = lib.mkOption {
-      type = lib.types.ints.between 1 64;
-      default = 8;
-      description = "Most guests the helper runs at once.";
-    };
-
-    lab.libvirt.memoryMiB = lib.mkOption {
-      type = lib.types.ints.between 32 4096;
-      default = 96;
-      description = "Memory of each guest, in MiB. The guests are busybox systems; 96 is what the in-browser engine gives them.";
+    # ── LosOS Diagrams ─────────────────────────────────────────────────────
+    # The virtual machines Diagrams once ran (lab.libvirt.enable, port,
+    # images, maxGuests, memoryMiB) went with its device view. An older
+    # overrides.nix may still set them: they keep evaluating, do nothing,
+    # and are off the Advanced pane, so the nightly rebuild goes through.
+    lab.libvirt = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Diagrams' device view. Accepted and ignored.";
     };
 
     lab.ordering.enable = lib.mkOption {

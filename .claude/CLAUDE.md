@@ -36,7 +36,7 @@ bun run dev | typecheck | test:browser              # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
-Fourteen Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
+Twelve Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
 (the terminal envelope, its own workspace, a path dependency of lososd, the
 registrar and the client), `backend/edge-path` (lososd's edge path rule, its
 own workspace, also read by LosOS Desktop's network machine), `backend/mdx` (`losos-mdx`, MDX and Markdown to
@@ -44,15 +44,14 @@ sanitized HTML for Office and Notes, its own workspace, also built for the
 browser with its `wasm` feature), `backend/plugins` (lososd's WebAssembly plugins,
 their SDK and WIT, its own workspace, linted for the host and wasm32), `backend/sheets-core` (the Sheets
 formula grammar, its own workspace, also built to wasm), `edge/registrar/`, `edge/vercel/` (outside the
-flake), the terminal client `admin-ui/tui`, and Diagrams' `admin-ui/lab/core`,
-`admin-ui/lab/virt-rpc` and `admin-ui/lab/render` (built for wasm32), and
+flake), the terminal client `admin-ui/tui`, Diagrams' `admin-ui/lab/core`
+(built for wasm32), and
 the Solana escrow program `edge/contracts/solana` (`cargo build-sbf`, outside
 the flake), and the LosOS app's Tauri 2 shell `admin-ui/app/src-tauri`
 (formatted, linted, tested and built by `.github/workflows/native-app.yml`,
-whose runners carry the WebKitGTK the devenv does not). All fourteen must pass clippy with `-D warnings` and rustfmt; the git hooks
-in `nix/hooks`, `lint` and CI each check it. Bevy is a wasm32-only dependency of
-`render`, so `lint-wasm` and CI's `clippy-wasm` lint its WebGL2 and WebGPU
-builds too, one after the other. `nix develop` is a toolchain-only shell for people without devenv.
+whose runners carry the WebKitGTK the devenv does not). All twelve must pass clippy with `-D warnings` and rustfmt; the git hooks
+in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
+`clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
 the files a change touches: pre-commit runs rustfmt, clippy, the Nix lints,
 the pins and hashes, the admin UI typecheck and CI's whole eval job
@@ -266,29 +265,23 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `client_request_timeout` because its handlers block; one worker per core
   and the 5 s default 408'd chat on a two-core box.
 - LosOS Diagrams at `/diagrams/` (sidebar entry Diagrams; `/lab/` 301s
-  there; internal names stay `lab`: the section, `/api/lab/*`, the crates,
-  `src/lab/`): a screen of the admin SPA at `/diagrams`, laid out like Mail
-  (`src/lab/app.tsx`, a lazy chunk; the shell widens on that route) over a
-  Rust core in WebAssembly (`admin-ui/lab/core`, `losos-lab-core`, contract
-  in its README). The admin CSP carries `'wasm-unsafe-eval'` for it; the
-  hosted copy alone builds `admin-ui/app/diagrams/index.html`
-  (`LOSOS_LAB_HOSTED=1`). Its default view is a JSON Canvas
-  1.0 editor (`core/src/canvas/`, `src/lab/canvas/`): files are `.canvas`
-  with Advanced Canvas `styleAttributes`, unknown keys kept on save;
-  devices are cards with `losos.device`, cables edges with `losos.link`,
-  machine cards `losos.machine` over `/api/vms`. It opens and saves in LosOS
-  Cloud with `ifMatch`, and Cloud opens `.canvas` in it
-  (`src/cloud/open-diagrams.ts`). The box copy has simulated consoles, or libvirt
-  guests through `losos-registrar lab` with `losos.lab.libvirt.enable`;
-  `admin-ui/lab/engine/build.ts` and `lab.yml` build the hosted copy with
-  qemu-wasm guests and deploy it to Vercel when the secrets exist.
-  `admin-ui/lab/virt-rpc` is a WebAssembly libvirt client for the helper's
-  relay. `admin-ui/lab/render` (`losos-lab-render`) is the GPU canvas: Bevy
-  0.19.1 on WebGPU or WebGL2, the two views as a 3D scene under an
-  orthographic camera, in one module with the core. The page draws with the
-  SVG canvas first, then loads one module (`src/lab/render.ts`), replays the
-  core's calls into that module's `Lab` and swaps `bevy-canvas.tsx` in;
-  anything that fails leaves it on SVG. No Python in Diagrams.
+  there; internal names stay `lab`: the section, `/api/lab/*`, the crate,
+  `src/lab/`): an infinite canvas in the admin SPA (`src/lab/app.tsx`, a
+  lazy chunk; the route fills the window) over a Rust model in
+  WebAssembly (`admin-ui/lab/core`, `losos-lab-core`, contract in its
+  README; the admin CSP carries `'wasm-unsafe-eval'` for it). Files are
+  JSON Canvas 1.0 `.canvas` with Advanced Canvas `styleAttributes`,
+  unknown keys kept on save, so Obsidian opens them. Cards are text, notes,
+  shapes, groups, links, Cloud files, devices (`losos.device`) and machines
+  (`losos.machine` over `/api/vms`); the page is `stage/` (SVG drawing,
+  gestures, snapping), `panels/` (tool bar, layers, properties), `ops/`
+  (what a click does) and `live/` (the shared room). It opens and saves in
+  LosOS Cloud with `ifMatch`, and Cloud opens `.canvas` in it
+  (`src/cloud/open-diagrams.ts`). A diagram is edited together through the
+  Yjs room every Cloud file has (`?share=` for a mesh share), with each
+  person's cursor drawn with their profile picture (initials for a person
+  on another box, which the CSP's `img-src` keeps out). No Python in
+  Diagrams.
 - `cloud.nix` + `backend/src/cloud/` (`losos-cloud`): LosOS Cloud, the
   owner's files, photos, calendars, contacts and boards, in the browser at
   `/cloud/` (`admin-ui/app/cloud/`) and to the Nextcloud desktop and phone

@@ -40,7 +40,7 @@ lanes, one per group of jobs:
 
 | Lane | Jobs | Turned on by |
 |---|---|---|
-| `rust` | clippy, rustfmt, the crate suites | the fourteen crates, and the web UI files `admin-ui/tui/build.rs` reads |
+| `rust` | clippy, rustfmt, the crate suites | the twelve crates, and the web UI files `admin-ui/tui/build.rs` reads |
 | `tear` | the tear property suites | `backend/tear/`, `backend/edge-path/`, `backend/sheets-core/` |
 | `wasm` | clippy for wasm32 | `backend/plugins/`, `backend/mdx/`, `backend/sheets-core/`, `admin-ui/lab/` |
 | `solana`, `evm` | the escrow programs | `edge/contracts/`, `edge/registrar/` |
@@ -70,9 +70,9 @@ passes when every job that ran passed, so it is the one check worth
 requiring on `main`.
 
 Matrices are sharded to keep the job count low: `clippy` runs 3 shards
-for the fourteen crates, `test` runs 3 shards, `clippy-wasm` runs 3 legs.
+for the twelve crates, `test` runs 3 shards, `clippy-wasm` runs 1 leg.
 A backend source pull request runs 10 runner jobs; a `ci: full` pull
-request runs 29.
+request runs 27.
 
 Everything runs on pushes to `main`, on tags, on merge groups, on the
 weekly run, on a manual run from the Actions tab, and on a pull request

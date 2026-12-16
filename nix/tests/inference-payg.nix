@@ -120,35 +120,8 @@ let
   '';
   openGateway = import ./open-gateway.nix { inherit pkgs lososPkgs; };
 
-  # The admin UI mattbox serves: the shipped package, with the Lab's GPU
-  # canvas left as an empty module. No screen here opens /lab/, and the
-  # canvas is the one part of the bundle that is a Bevy build for wasm.
-  renderStub = pkgs.runCommand "losos-lab-render-empty" { } ''
-    for b in webgpu webgl2; do
-      mkdir -p $out/$b
-      cat > $out/$b/losos_lab_render.d.ts <<'TS'
-    export default function init(opts?: any): Promise<any>;
-    export declare const Lab: any;
-    export declare class LabCanvas { constructor(...args: any[]); [key: string]: any; static [key: string]: any; }
-    TS
-      cat > $out/$b/losos_lab_render.js <<'JS'
-    export default async function init() { throw new Error("no GPU canvas in this build"); }
-    export class Lab { constructor() { throw new Error("no GPU canvas in this build"); } }
-    export class LabCanvas {}
-    JS
-      printf '\0asm\1\0\0\0' > $out/$b/losos_lab_render_bg.wasm
-    done
-  '';
-  adminUi = lososPkgs.losos-admin-ui.overrideAttrs (_: {
-    preBuild =
-      lososPkgs.losos-admin-ui.labCorePkg
-      + lososPkgs.losos-admin-ui.labVirtPkg
-      + ''
-        mkdir -p src/lab/render-pkg
-        cp -r ${renderStub}/webgpu ${renderStub}/webgl2 src/lab/render-pkg/
-        chmod -R u+w src/lab/render-pkg
-      '';
-  });
+  # The admin UI mattbox serves, as it ships.
+  adminUi = lososPkgs.losos-admin-ui;
 
   # The owner's laptop: Chromium through Playwright, pinned to nixpkgs'
   # browsers as nix/tests/admin-ui.nix pins them.

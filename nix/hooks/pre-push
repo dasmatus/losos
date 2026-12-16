@@ -13,8 +13,7 @@
 //                         the eval lane
 //   test:<crate>          cargo test, each crate reached     rust lane
 //   clippy-wasm           clippy for wasm32: the plugins,    wasm lane
-//                         losos-mdx and the Lab canvas
-//                         (WebGL2, WebGPU)
+//                         losos-mdx and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
 //                         the built SPA (bun.lock, tsc, build.ts)
 //                         and its Playwright suite
@@ -253,30 +252,24 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
         ])) !== 0
       )
         return 1;
-      for (const b of ["webgl2", "webgpu"]) {
-        logLine(`── admin-ui/lab/render (${b}, wasm32)`);
-        if (
-          (await hookCargo([
-            "clippy",
-            "--manifest-path",
-            "admin-ui/lab/render/Cargo.toml",
-            "--target",
-            "wasm32-unknown-unknown",
-            "--all-targets",
-            "--no-default-features",
-            "--features",
-            b,
-            "--",
-            "-D",
-            "warnings",
-          ])) !== 0
-        )
-          return 1;
-      }
+      logLine("── admin-ui/lab/core (wasm32)");
+      if (
+        (await hookCargo([
+          "clippy",
+          "--manifest-path",
+          "admin-ui/lab/core/Cargo.toml",
+          "--target",
+          "wasm32-unknown-unknown",
+          "--lib",
+          "--",
+          "-D",
+          "warnings",
+        ])) !== 0
+      )
+        return 1;
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
-      // install.ts serves beside the boxes' pages). Nothing like the render
-      // crate's feature splitting — the window in Cargo.toml switches the
-      // sources over target-systemically — so one clippy run after the Lab.
+      // install.ts serves beside the boxes' pages). The window in Cargo.toml
+      // switches the sources over by target, so one clippy run.
       logLine("── admin-ui/tui (wasm32)");
       if (
         (await hookCargo([

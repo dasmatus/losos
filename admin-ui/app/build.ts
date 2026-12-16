@@ -7,16 +7,13 @@
  * them), the guest call page is built again on its own under calls/guest/,
  * and a handful of files are written at fixed names beside them. */
 import tailwind from "bun-plugin-tailwind";
-import { losos, settings, workers } from "./bundler";
+import { losos, workers } from "./bundler";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { compilePages } from "./pages";
 import { shellPrecache, stampServiceWorker } from "./precache";
 
 const root = import.meta.dirname;
-/* `--outdir DIR` writes the build there instead of dist/ (the hosted copy
- * of Diagrams, admin-ui/lab/engine/build.ts). */
-const at = Bun.argv.indexOf("--outdir");
-const dist = at > 0 && Bun.argv[at + 1] ? Bun.argv[at + 1]! : `${root}/dist`;
+const dist = `${root}/dist`;
 
 /* Bun's bundler for the classic scripts below: one file, no imports left.
  * A failed build throws with Bun's messages rather than emitting nothing. */
@@ -120,11 +117,6 @@ export function classicScripts(html: Response | string): Response {
  * (on-device AI, src/ai/on-device; Kokoro and the nudity warning share
  * the wasm ones). They are outside assets/, so nothing loads until asked.
  *
- * LosOS Lab's splash can carry a two-panel meme: LOSOS_LAB_MEME names a
- * folder with no.jpg and yes.jpg, copied beside dist/diagrams/index.html as
- * meme-no.jpg and meme-yes.jpg; `losos:build`'s LAB_MEME tells the page they
- * are there. The repository carries no such folder.
- *
  * Each is [served path, source file]; dev.ts serves the same list. */
 export function copiedFiles(): [string, string][] {
   const wasm = `${root}/node_modules/@mediapipe/tasks-vision/wasm`;
@@ -142,8 +134,6 @@ export function copiedFiles(): [string, string][] {
   if (segmenter) list.push(["chat/calls-ml/selfie_segmenter.tflite", segmenter]);
   const nudity = Bun.env["LOSOS_NUDITY_MODEL"];
   if (nudity) list.push(["nudity/model.onnx", nudity]);
-  const meme = Bun.env["LOSOS_LAB_MEME"];
-  if (meme) list.push(["diagrams/meme-no.jpg", `${meme}/no.jpg`], ["diagrams/meme-yes.jpg", `${meme}/yes.jpg`]);
   return list;
 }
 
@@ -191,13 +181,9 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
  * (edge/registrar/src/server/manage.rs), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
  * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Repos
- * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. The hosted copy of Diagrams
- * (LOSOS_LAB_HOSTED=1, admin-ui/lab/engine/build.ts) adds
- * diagrams/index.html, the same screen on a page of its own; a box never
- * gets that page, so nothing shadows the SPA's /diagrams. */
+ * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. */
 export function pages(): string[] {
   const list = ["index.html", "chat/index.html", "manage/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
-  if (settings().LAB_HOSTED) list.push("diagrams/index.html");
   return list.map((p) => `${root}/${p}`);
 }
 

@@ -34,7 +34,6 @@ pub enum Action {
     Uplink,
     Enrol,
     Secondary,
-    Lab,
     Exit,
 }
 
@@ -65,7 +64,6 @@ impl Action {
             Action::Uplink => "losos::uplink",
             Action::Enrol => "losos::enrol",
             Action::Secondary => "losos::secondary",
-            Action::Lab => "losos::lab",
             Action::Exit => "losos::exit",
         }
     }
@@ -94,7 +92,6 @@ impl Display for Action {
             Action::Uplink => f.write_str("[uplink]"),
             Action::Enrol => f.write_str("[enrol]"),
             Action::Secondary => f.write_str("[secondary]"),
-            Action::Lab => f.write_str("[lab]"),
             Action::Exit => f.write_str("[exit]"),
         }
     }

@@ -146,7 +146,7 @@ export function imageFiles(outDir: string, base: string): BunPlugin {
 }
 
 /* The `?url` suffix a couple of src files attach to WebAssembly imports
- * (src/mdx/wasm.ts, src/lab/{core,render}.ts, src/lab/engine/virt-rpc.ts).
+ * (src/mdx/wasm.ts, src/lab/core.ts).
  * Bun has no asset-query syntax, so the suffix comes off here and the file
  * loader does the rest: the module copies to a hashed file under assets/
  * and imports as its URL string, exactly what `?url` promised. */

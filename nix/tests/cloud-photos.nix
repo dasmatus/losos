@@ -37,16 +37,14 @@ let
   inherit (pkgs) lib;
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
-  # The admin UI without LosOS Diagrams and the Lab, whose WebAssembly
-  # (Bevy among it) takes longer to build than this test runs: their pages
-  # are left out and their modules are empty stand-ins. Nothing here opens
-  # either; the shipped package builds both.
+  # The admin UI without LosOS Diagrams' WebAssembly core, which this test
+  # does not need: its module is an empty stand-in. Nothing here opens
+  # Diagrams; the shipped package builds the real core.
   noLab =
     ui:
     ui.overrideAttrs {
       preBuild = ''
-        for pkg in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-            render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+        for pkg in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$pkg")"
           printf 'export default async function init() {}\nexport class Lab {}\n' > "src/lab/$pkg.js"
           : > "src/lab/''${pkg}_bg.wasm"

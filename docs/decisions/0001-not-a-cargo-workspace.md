@@ -23,8 +23,7 @@ Three forces in this repository say no.
    bump is then one hash and one crate to rebuild; a single workspace lock
    would make the crate list itself a build input of every package.
 3. **Feature and target isolation.** `backend/mdx` builds for wasm32 with
-   a `wasm` feature; `admin-ui/lab/render` swaps features per backend and
-   carries wasm32-only Bevy; the plugins are a virtual workspace whose
+   a `wasm` feature; `admin-ui/lab/core` is a wasm32 cdylib; the plugins are a virtual workspace whose
    members never link into lososd. One workspace's unified resolution
    drags all of that into builds that want none of it — and even
    `cargo fmt` of a parent would reach into the envelope, which its

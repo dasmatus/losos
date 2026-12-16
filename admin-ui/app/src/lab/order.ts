@@ -1,6 +1,6 @@
-/* Ordering the hardware of a setup. Only in the copy a box serves at /diagrams/,
+/* Ordering the hardware a diagram shows. Only in the copy a box serves at /diagrams/,
  * and only when the box has `losos.lab.ordering.enable`: lososd answers
- * GET /api/lab/order with `enabled: false` otherwise, and the Lab draws
+ * GET /api/lab/order with `enabled: false` otherwise, and Diagrams draws
  * nothing. The catalogue comes from the official edge through lososd; the
  * order carries the shipping address, and is paid in USDC from the page
  * (pay-usdc.ts). */

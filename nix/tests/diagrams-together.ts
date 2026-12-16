@@ -135,18 +135,18 @@ try {
   const offer = e.page.locator("[data-incoming-share]").filter({ hasText: name });
   await offer.locator("[data-accept]").click();
   await offer.locator("[data-open]").click();
-  await e.page.waitForURL(/\/diagrams\/\?share=/);
+  await e.page.waitForURL(/\/diagrams\/?\?share=/);
   await ready(e.page);
 
-  await m.page.goto(`${m.base}/diagrams/?canvas=svg&file=${encodeURIComponent(cfg.path)}`);
+  await m.page.goto(`${m.base}/diagrams?file=${encodeURIComponent(cfg.path)}`);
   await ready(m.page);
   for (const w of [m, e]) await faces(w.page).nth(1).waitFor();
 
   // Eva writes a card; Matus sees it come.
-  await e.page.locator("[data-testid=tray-items] [data-card=text]").click();
+  await e.page.getByTestId("tool-text").click();
   let p = await at(e.page, 420, 440);
   await e.page.mouse.click(p.x, p.y);
-  await e.page.keyboard.type("The van is booked for Friday");
+  await e.page.getByRole("textbox", { name: "Card text, in Markdown" }).fill("The van is booked for Friday");
   await e.page.keyboard.press("Escape");
   await card(m.page, "The van is booked for Friday").waitFor();
 
