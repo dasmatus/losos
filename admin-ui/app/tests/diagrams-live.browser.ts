@@ -1,8 +1,9 @@
 /* LosOS Diagrams edited together, in a LosOS Cloud file's room
  * (tests/yroom.ts in place of backend/src/cloud/collab/room.rs): two people
  * see each other's pointer as their profile picture in their colour, their
- * picks outlined, their changes merged, undo each one's own; a view-only
- * share from another box takes no change. */
+ * picks outlined, their changes merged, undo each one's own; a slow tab and
+ * a quick one settle on one text without fighting; a view-only share from
+ * another box takes no change. */
 
 import type { Page } from 'playwright';
 import assert from './assert.ts';
@@ -19,13 +20,11 @@ function picture(): Uint8Array {
   return Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAwMAAAA0AAf9Q2+8AAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
 }
 
-await check('edited together: pointers are profile pictures, changes merge, undo is each one\'s own', async () => {
-  let text = JSON.stringify(obsidian(), null, 2);
-  const room = yroom(text);
-  room.doc.on('update', () => (text = room.text()));
+/** Matus and Eva with the same file open, both in `room`. */
+async function together(room: ReturnType<typeof yroom>) {
   const person = (name: string, login: string, accent: string) => async (page: Page) => {
     await page.route('**/cloud/api/me', (route) => json(route, 200, { login, name }));
-    await page.route('**/cloud/api/files/content?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: '"v1"' }, body: text }));
+    await page.route('**/cloud/api/files/content?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: '"v1"' }, body: room.text() }));
     await page.route('**/cloud/api/files?*', (route) => json(route, 200, { folder: { path: 'Diagrams' }, entries: [{ id: 7, path: 'Diagrams/plan.canvas', name: 'plan.canvas', dir: false, size: 1, mtime: 0, etag: 'v1' }] }));
     await page.route('**/cloud/api/collab/doc?*', (route) =>
       json(route, 200, { name: 'plan.canvas', owner: 'matus', box: 'mattbox.local', perm: 'edit', remote: false, me: { name, address: `${login}@mattbox.local` } }),
@@ -45,7 +44,12 @@ await check('edited together: pointers are profile pictures, changes merge, undo
     await card(page, 'Inbox').waitFor();
     await page.locator('[data-testid=live-people] [data-face]').nth(1).waitFor();
   }
+  return { a, b };
+}
 
+await check('edited together: pointers are profile pictures, changes merge, undo is each one\'s own', async () => {
+  const room = yroom(JSON.stringify(obsidian(), null, 2));
+  const { a, b } = await together(room);
   await place(a.page, 'tool-text', 80, 450, 'From Matus');
   await card(b.page, 'From Matus').waitFor();
 
@@ -76,6 +80,34 @@ await check('edited together: pointers are profile pictures, changes merge, undo
   await a.page.getByTestId('undo').click();
   await card(b.page, 'Card A').waitFor({ state: 'detached' });
   assert.strictEqual(await card(a.page, 'Card B').count(), 1);
+  for (const { clean } of [a, b]) await clean();
+  room.close();
+});
+
+await check('a slow tab and a quick one settle on one text and then stay quiet', async () => {
+  const room = yroom(JSON.stringify(obsidian(), null, 2));
+  const { a, b } = await together(room);
+  const cdp = await b.page.context().newCDPSession(b.page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  for (let i = 0; i < 3; i++) {
+    room.hold('eva');
+    await place(a.page, 'tool-text', 80 + 130 * i, 220, `A${i}`);
+    await place(b.page, 'tool-text', 80 + 130 * i, 340, `B${i}`);
+    room.release('eva');
+  }
+  const words = [0, 1, 2].flatMap((i) => [`A${i}`, `B${i}`]);
+  for (const { page } of [a, b]) for (const w of words) await card(page, w).waitFor();
+  await a.page.waitForTimeout(3000);
+  let updates = 0;
+  const count = () => updates++;
+  room.doc.on('update', count);
+  await a.page.waitForTimeout(4000);
+  room.doc.off('update', count);
+  assert.strictEqual(updates, 0, 'no rewrite after the two settled');
+  const doc = JSON.parse(room.text()) as CanvasDoc;
+  for (const w of words) assert.strictEqual(doc.nodes.filter((n) => n.text === w).length, 1, w);
+  assert.strictEqual(new Set(doc.nodes.map((n) => n.id)).size, doc.nodes.length);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   for (const { clean } of [a, b]) await clean();
   room.close();
 });
