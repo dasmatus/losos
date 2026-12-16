@@ -501,6 +501,10 @@ pub fn scope() -> Scope {
         .route("/media/{id}/{name}", web::get().to(media_get))
         .route("/media/{id}/{name}", web::put().to(media_put))
         .route("/convert", web::post().to(convert))
+        .route(
+            "/template/{id}",
+            web::get().to(crate::cloud::office_text::TemplateText::get),
+        )
 }
 
 /// 404 `{"error":"notFound"}`.

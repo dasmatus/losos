@@ -170,7 +170,10 @@
 .paper-text .mdx-page-header, .paper-text .mdx-page-footer { color: var(--muted); font-size: 0.85em; border: 1px dashed var(--line); border-radius: 4px; padding: 0.2em 0.6em; }
 .paper-text .mdx-page-header { margin-bottom: 1.5em; }
 .paper-text .mdx-page-footer { margin-top: 2em; }
-.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; border-top: 1px solid var(--hair); padding-top: 0.4em; }
+/* Notes sit under one short solid rule, as on a printed page, so they never
+ * read as the full-width dashed line of a page break. */
+.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; padding-top: 0.2em; }
+.paper-text > :not(.paper-footnote) + .paper-footnote { margin-top: 1.5em; padding-top: 0.6em; background: linear-gradient(currentColor, currentColor) no-repeat left top / 5em 1px; }
 .paper-footnote-label { user-select: none; }
 .paper-footnote-ref { color: var(--accent); font-size: 0.75em; }
 .paper-text .mdx-comment { background: color-mix(in srgb, var(--person-amber) 22%, transparent); border-bottom: 2px solid var(--person-amber); }

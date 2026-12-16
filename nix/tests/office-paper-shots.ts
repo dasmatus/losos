@@ -24,6 +24,8 @@ const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
 const FIGURES = "Figures.paper";
+const REPORT = "Report.paper";
+const LETTERHEAD = "Letterhead.tmplt";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -339,9 +341,51 @@ async function after(s, p, base: string) {
   });
 
   await figures(s, p, base);
+  await templates(s, p, base, false);
 
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
+}
+
+/** A document in the STN 01 6910 look, its title page and its numbered
+ * chapters, and a template's menu; after, a document made from it. */
+async function templates(s, p, base: string, old: boolean) {
+  await openFile(p, base, REPORT);
+  await p.locator("[data-testid=paper-editor] .ProseMirror").waitFor();
+  if (!old) await pm(p).locator(".paper-title-block").first().waitFor();
+  await p.waitForTimeout(1500);
+  await s.take(p, "template", old ? "a document naming the STN 01 6910 template" : "a document in the STN 01 6910 look: its title page and the sheet's end", { kind: "none" }, {
+    page: p.getByTestId("paper-page"),
+  });
+  await pm(p).getByText("The beds", { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await p.waitForTimeout(500);
+  await s.take(p, "template-chapters", old ? "its chapters" : "numbered chapters, the contents without the title page, and a footnote's short rule", { kind: "none" }, {
+    page: p.getByTestId("paper-page"),
+  });
+
+  await p.goto(`${base}/cloud/files`);
+  const row = p.locator(`[data-entry="${LETTERHEAD}"]`);
+  await row.waitFor();
+  await row.click({ button: "right" });
+  const menu = p.locator('[data-slot="context-menu"], [data-row-menu]').first();
+  await menu.waitFor();
+  const item = menu.getByRole("menuitem", { name: "New document from template" });
+  await s.take(p, "template-menu", old ? "a right click on a template" : "a right click on a template: New document from template", { kind: old ? "none" : "click", target: "item" }, {
+    open: menu.getByRole("menuitem", { name: "Open", exact: true }),
+    ...(old ? {} : { item }),
+  });
+  if (old) {
+    await p.keyboard.press("Escape");
+    return;
+  }
+  await item.click();
+  await p.waitForURL(/\/cloud\/office\/\d+$/);
+  await waitPaper(p, "Letterhead.paperx");
+  await pm(p).locator(".paper-title-block").first().waitFor();
+  await p.waitForTimeout(1000);
+  await s.take(p, "from-template", "a new packed document beside the template, in its look, its text ready to fill in", { kind: "none" }, {
+    page: p.getByTestId("paper-page"),
+  });
 }
 
 /** Opens a file from the files bar's list in whatever opens it. */
@@ -408,6 +452,7 @@ async function before(s, p, base: string) {
     await p.waitForTimeout(1500);
     await s.take(p, slug, `${name} as it opened before`);
   }
+  await templates(s, p, base, true);
 }
 
 function parse(argv: string[]) {

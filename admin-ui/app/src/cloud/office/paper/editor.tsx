@@ -73,7 +73,9 @@ import { FindBar } from "./find-bar";
 import { findPlugin } from "./find";
 import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
-import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
+import { withPage, type PageSetup } from "./page";
+import { layoutPlugin } from "./layout";
+import { useLook, yamlOf } from "./use-look";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
@@ -88,7 +90,7 @@ import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "./figures.css";
-import "../template.css";
+import "./setup.css";
 import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
@@ -181,26 +183,6 @@ function commentTargetPlugin() {
       decorations: (state) => commentTargetKey.getState(state) ?? DecorationSet.empty,
     },
   });
-}
-
-/** The page's header text, and its footer as text with null for each
- * page number, for the print's margin boxes. */
-function edgesOf(state: EditorState): { header: string | null; footer: (string | null)[] | null } {
-  let header: string | null = null;
-  let footer: (string | null)[] | null = null;
-  state.doc.forEach((node) => {
-    if (node.type.name === "page_header") header = node.textContent;
-    if (node.type.name === "page_footer") {
-      const parts: (string | null)[] = [];
-      node.forEach((child) => {
-        if (child.type.name === "page_number") parts.push(null);
-        else if (child.isText) parts.push(child.text ?? "");
-        else if (child.type.name === "hard_break") parts.push(" ");
-      });
-      footer = parts;
-    }
-  });
-  return { header, footer };
 }
 
 /** The address of a picture beside the document, by the name it is
@@ -481,6 +463,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         dropCursor({ class: "paper-drop" }),
         gapCursor(),
         tableEditing(),
+        layoutPlugin(),
         tocPlugin(ctx),
         figuresPlugin(ctx),
         autolinks(),
@@ -542,22 +525,12 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     view?.setProps({ editable: () => !readOnly });
   }, [readOnly, view]);
 
-  // The page setup and the print's page rule, from the front matter.
-  const yaml = state?.doc.firstChild?.type.name === "front_matter" ? String(state.doc.firstChild.attrs["yaml"]) : null;
-  const page = React.useMemo<PageSetup>(() => (ready ? pageOf(properties(yaml)) : DEFAULT_PAGE), [yaml, ready]);
-  const edges = state === null ? { header: null, footer: null } : edgesOf(state);
-  const rule =
-    kind === "tmplt"
-      ? TEMPLATE_PRINT_RULE
-      : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
-  React.useEffect(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`@media print { ${rule} }`);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    return () => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-    };
-  }, [rule]);
+  // The document's look and the print's page rule, from the front matter
+  // over its template's (use-look.ts).
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  const yaml = yamlOf(state);
+  const { look, print: lookPrint } = useLook(view, state, kind, folder, pageRef);
+  const page = look.page;
 
   const applyPage = (next: PageSetup) => {
     if (view === null) return;
@@ -598,6 +571,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     if (view === null) return;
     const copy = document.createElement("div");
     copy.className = `paper-print mdx-document paper-print-${kind}`;
+    lookPrint(copy);
     const text = view.dom.cloneNode(true) as HTMLElement;
     text.removeAttribute("contenteditable");
     copy.append(text);
@@ -891,10 +865,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
               "paper-page",
               kind === "slides"
                 ? "paper-deck"
-                : kind === "tmplt"
-                  ? "paper-template"
-                  : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
+                : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
             )}
+            ref={pageRef}
             data-testid="paper-page"
             data-size={page.size}
             data-orientation={page.orientation}

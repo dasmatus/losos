@@ -112,6 +112,32 @@ Siehe <Ref to="ports" />.
 
 GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
 
+### Vorlagen und das Aussehen der Seite
+
+Das Aussehen eines Dokuments steht in seinen Eigenschaften am Anfang der Datei: die Ränder auf jeder Seite, Schrift und Schriftgröße, Zeilenabstand, Blocksatz oder linksbündiger Text, Einzug, die Stelle der Seitenzahl, ein Titelblatt und nummerierte Kapitel. **Neue Vorlage** legt eine `.tmplt`-Datei mit Titelblatt, Seitenumbruch und erstem Kapitel an. Alles vor dem ersten Seitenumbruch ist das Titelblatt: zentriert, seine Überschrift die größte Zeile und ohne Seitenzahl, wie viele Zeilen es auch bekommt.
+
+```mdx
+---
+template: stn-01-6910
+headings:
+  numbered: true
+---
+```
+
+`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript mitbringen.
+
+| Eigenschaft | Werte |
+| --- | --- |
+| `page.margins` | `top`, `right`, `bottom`, `left` in mm, zum Beispiel `25mm` |
+| `page.font`, `page.fontSize`, `page.lineSpacing` | ein Schriftname, `12pt`, `1`, `1.5` oder `2` |
+| `page.align` | `left` oder `justify` |
+| `page.paragraph` | `indent` und `spacing`, zum Beispiel `12.5mm` und `6pt` |
+| `page.numbers` | `none`, `bottom-center`, `bottom-center-dashed`, `bottom-right`, `top-center` oder `top-right` |
+| `page.titlePage`, `page.firstPageNumber` | `true` oder `false` |
+| `headings` | `numbered`, `sizes` (etwa `[16pt, 14pt, 12pt]`), `center`, `bold` und `pageBreakBefore`, die letzte Ebene, für die sie gelten |
+
+Ein Inhaltsverzeichnis lässt das Titelblatt aus und beginnt bei den Kapiteln, mit ihren Nummern, wenn sie nummeriert sind.
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in

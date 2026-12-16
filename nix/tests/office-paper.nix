@@ -92,6 +92,63 @@ let
     [^1]: Príručka LosOS.
   '';
 
+  # A document in the built-in STN 01 6910 look: the blocks before the
+  # first page break are its title page, the chapters are numbered.
+  report = pkgs.writeText "Report.paper" ''
+    ---
+    template: stn-01-6910
+    headings:
+      numbered: true
+    ---
+
+    # Garden report
+
+    Allotment association
+
+    Bratislava, 2026
+
+    <PageBreak />
+
+    <TableOfContents />
+
+    ## The beds
+
+    Each bed was dug twice and planted in May. The tomatoes did best by the south fence.[^1]
+
+    ## The water
+
+    One barrel per bed was enough for the whole summer.
+
+    [^1]: Measured in kilograms of fruit per bed.
+  '';
+
+  # A template of the owner's own: a look and a title page to fill in.
+  letterhead = pkgs.writeText "Letterhead.tmplt" ''
+    ---
+    page:
+      margins: { top: 30mm, right: 20mm, bottom: 25mm, left: 30mm }
+      font: DejaVu Serif
+      fontSize: 11pt
+      lineSpacing: 1.5
+      align: justify
+      numbers: bottom-right
+      titlePage: true
+    headings:
+      numbered: true
+    lang: en
+    ---
+
+    # Title of the report
+
+    Author
+
+    <PageBreak />
+
+    ## Introduction
+
+    Write here.
+  '';
+
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
     export PLAYWRIGHT_BROWSERS_PATH=${
@@ -221,6 +278,8 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${report} {BASE}/remote.php/webdav/Report.paper")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${letterhead} {BASE}/remote.php/webdav/Letterhead.tmplt")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
         )
@@ -262,6 +321,15 @@ pkgs.testers.nixosTest {
         assert deck.count("<Slide") == 3, deck
         assert "## This year" in deck, deck
         assert "<Notes>" in deck, deck
+
+    with subtest("a template starts a packed document that names it, and the template's look is not copied"):
+        doc = packed("Letterhead.paperx")
+        head = doc.split("\n---\n", 1)[0]
+        assert "template:" in head and "/Letterhead.tmplt" in head and "lang: en" in head, doc
+        assert "font:" not in doc, doc
+        assert "## Introduction" in doc, doc
+        assert dav("Letterhead.tmplt") == box.succeed("cat ${letterhead}")
+        assert dav("Report.paper") == box.succeed("cat ${report}")
 
     with subtest("numbered figures are drawn and the file is as it was"):
         assert dav("Figures.paper") == box.succeed("cat ${figures}")

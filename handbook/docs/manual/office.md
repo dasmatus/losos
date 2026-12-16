@@ -106,6 +106,32 @@ See <Ref to="ports" />.
 
 GitHub's Markdown works as written: tables, task lists (click a box to tick it), ~~strikethrough~~, footnotes, fenced code, and addresses like `https://…` or `name@host` that become links as you type them.
 
+### Templates and the page's look
+
+A document's look lives in its properties at the top of the file: margins on each side, the font and its size, line spacing, justified or left-aligned text, paragraph indent, where the page number goes, a title page, and numbered chapters. **New template** makes a `.tmplt` file with a title page, a page break and a first chapter. Everything before the first page break is the title page: centred, its heading the largest line, and no page number on it, however many lines it gets.
+
+```mdx
+---
+template: stn-01-6910
+headings:
+  numbered: true
+---
+```
+
+`template` names a look built into LosOS Office (`stn-01-6910`, the Slovak rules for writing documents) or a template file in LosOS Cloud, by a path from the document's folder or, with a leading `/`, from the top. The template's properties come first and the document's own win, so a document can keep a template's margins and change only its font. Right-click a template and choose **New document from template** to start a document beside it that names it. The new document is packed (`.paperx`), starts with the template's text, and copies the template's other properties, such as its language, while its look keeps following the template. Only these properties are read from a template; a template cannot bring a stylesheet or script.
+
+| Property | Values |
+| --- | --- |
+| `page.margins` | `top`, `right`, `bottom`, `left` in mm, for example `25mm` |
+| `page.font`, `page.fontSize`, `page.lineSpacing` | a font name, `12pt`, `1`, `1.5` or `2` |
+| `page.align` | `left` or `justify` |
+| `page.paragraph` | `indent` and `spacing`, for example `12.5mm` and `6pt` |
+| `page.numbers` | `none`, `bottom-center`, `bottom-center-dashed`, `bottom-right`, `top-center` or `top-right` |
+| `page.titlePage`, `page.firstPageNumber` | `true` or `false` |
+| `headings` | `numbered`, `sizes` (such as `[16pt, 14pt, 12pt]`), `center`, `bold` and `pageBreakBefore`, the last level each applies to |
+
+A table of contents leaves the title page out and starts at the chapters, with their numbers when they are numbered.
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same

@@ -15,6 +15,7 @@ import { isPaper } from "./paper/new";
 import { LegacyImportView } from "./import";
 
 const PaperOffice = React.lazy(() => import("./paper/editor").then((m) => ({ default: m.PaperOffice })));
+const FromTemplate = React.lazy(() => import("./paper/from-template").then((m) => ({ default: m.FromTemplate })));
 
 export function OfficePage() {
   const t = useT();
@@ -44,6 +45,13 @@ export function OfficePage() {
     return () => ac.abort();
   }, [file]);
 
+  if (file === "new") {
+    return (
+      <React.Suspense fallback={null}>
+        <FromTemplate />
+      </React.Suspense>
+    );
+  }
   if (entry === null || entry.id !== file) {
     return (
       <div className="flex h-full items-center justify-center">
