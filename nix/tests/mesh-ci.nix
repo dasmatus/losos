@@ -183,55 +183,7 @@ let
               with:
                 entrypoint: /bin/sh
                 args: -c "echo from a container action in $PWD"
-        recipe:
-          runs-on: ubuntu-latest
-          steps:
-            - run: echo "recipe ran on $RUNNER_NAME"; sleep 30
-            - uses: losos-project/pm@v0
-              id: pm
-              with:
-                recipe: pkg/build.rhai
-                trust: KEY
-            - run: test -f "''${{ steps.pm.outputs.archive }}" && echo "archive ''${{ steps.pm.outputs.archive }}"
-            - run: mkdir -p out && cp "''${{ steps.pm.outputs.archive }}" out/ && echo built > out/note.txt
-            - uses: actions/upload-artifact@v4
-              with:
-                name: recipe
-                path: out
-                if-no-files-found: error
-        use:
-          runs-on: ubuntu-latest
-          needs: [recipe]
-          steps:
-            - uses: actions/download-artifact@v4
-              with:
-                name: recipe
-                path: got
-            - run: grep -x built got/note.txt && ls got/*.cpkg && echo "the artifact came down"
-        nix:
-          runs-on: ubuntu-latest
-          steps:
-            - name: A flake with nothing to fetch
-              run: |
-                mkdir -p hello
-                cat > hello/flake.nix <<'NIX'
-                {
-                  outputs = { self }: {
-                    packages.x86_64-linux.default = derivation {
-                      name = "hello.txt";
-                      system = "x86_64-linux";
-                      builder = "/bin/sh";
-                      args = [ "-c" "echo built by nix > $out" ];
-                    };
-                  };
-                }
-                NIX
-            - uses: losos/nix-build@v1
-              id: nix
-              with:
-                flake: ./hello#default
-                name: hello
-            - run: grep -x "built by nix" "''${{ steps.nix.outputs.path }}/hello.txt" && echo "nix built it"
+        ${builtins.readFile ./mesh-ci/build-jobs.yml}
     '';
     slow = pkgs.writeText "slow.yml" ''
       name: Slow
@@ -790,25 +742,7 @@ let
         recipe = logs["recipe"]
         assert "archive /github/workspace/" in recipe and ".cpkg" in recipe, recipe
 
-    with subtest("an artifact goes to a later job and stays on the box that started the run"):
-        assert "the artifact came down" in logs["use"], logs["use"]
-        kept = [(a["name"], a["job"]) for a in run["artifacts"]]
-        recipe_job = next(j["id"] for j in run["jobs"] if j["name"] == "recipe")
-        nix_job = next(j["id"] for j in run["jobs"] if j["name"] == "nix")
-        assert sorted(kept) == [("hello", nix_job), ("recipe", recipe_job)], run["artifacts"]
-        assert "nix built it" in logs["nix"], logs["nix"]
-        boxa.succeed(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            f" -o /tmp/recipe.tar.gz '127.0.0.1:8082/api/ci/runs/{site_run}/artifacts/recipe'"
-            " && tar -tzf /tmp/recipe.tar.gz | grep -x note.txt"
-            " && tar -tzf /tmp/recipe.tar.gz | grep -q '[.]cpkg$'"
-        )
-        boxa.succeed(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            f" '127.0.0.1:8082/api/ci/runs/{site_run}/artifacts/hello'"
-            " | tar -xzO hello.txt | grep -x 'built by nix'"
-        )
-        edge.succeed("test -z \"$(find /var/lib/losos-registrar/ci -path '*artifacts*' -type f)\"")
+    ${builtins.readFile ./mesh-ci/artifacts.py}
 
     with subtest("a build is no check: the commit carries no Mesh CI status"):
         statuses = forge(boxa, "GET", f"/repos/matus/site/commits/{sha}/statuses")

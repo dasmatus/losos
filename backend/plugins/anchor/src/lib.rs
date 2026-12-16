@@ -58,14 +58,14 @@ fn base_url() -> Option<String> {
 }
 
 fn model_name() -> String {
-    config::get_or("model", "gemma3:4b") // must match losos.assistant.model
+    config::get_or("model", "qwen3.5:0.8b") // must match losos.ai.model
 }
 
 fn context() -> u32 {
-    config::get_or("context", "8192")
+    config::get_or("context", "12288")
         .trim()
         .parse()
-        .unwrap_or(8192)
+        .unwrap_or(12288)
 }
 
 /// Who a session or turn belongs to: the person, or the spare key.

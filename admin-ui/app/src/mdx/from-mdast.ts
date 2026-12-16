@@ -42,7 +42,7 @@ const INLINE = new Set(["text", "emphasis", "strong", "delete", "inlineCode", "l
 
 /** Components that are blocks even when written on one line inside a
  * paragraph, as losos-mdx draws them (render.rs, `only_blocks`). */
-const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
+const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "LetterPart", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
 
 /** The element's props, or null when one is an expression or a spread. */
 function propsOf(node: MdNode): Attrs | null {
@@ -255,6 +255,9 @@ class Reader {
       case "Footer":
         if (!fits(props, {})) break;
         return [n[node.name === "Header" ? "page_header" : "page_footer"]!.create(null, this.flatInline(node.children))];
+      case "LetterPart":
+        if (!fits(props, { part: ["return", "address", "info", "reference", "date", "head", "signature"] }, ["part"])) break;
+        return container("letter_part", { part: props["part"] });
       case "Figure":
         if ("src" in props) {
           if (!fits(props, { src: "text", alt: "text", caption: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;

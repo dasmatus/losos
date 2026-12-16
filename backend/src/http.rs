@@ -3698,15 +3698,13 @@ fn listen_for_git_events(api: &web::Data<Api>) {
     }
 }
 
-/// LosOS Tag's threads, when the tag runs on this box: the chat listener
-/// hears every room's unencrypted messages over the application service's
-/// `/sync` ([`listen_tag_events`]), and asks run on the queue
+/// LosOS Tag's threads, when the tag runs on this box: the chat listener,
+/// while LosOS Chat runs, hears every room's unencrypted messages over the
+/// application service's `/sync` ([`listen_tag_events`]), and asks run on
+/// the queue
 /// ([`crate::tag::queue::run`]), whose answers post back into the rooms.
 fn listen_for_tag(api: &web::Data<Api>) {
     if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
-        return;
-    }
-    if !api.chat.live() {
         return;
     }
     // One runner thread, sharing the api's own tag through the same Arc:
@@ -3723,7 +3721,11 @@ fn listen_for_tag(api: &web::Data<Api>) {
         }))
         .ok();
     });
-    listen_tag_events(api.clone());
+    // Only the rooms' listener needs LosOS Chat; an ask from a page or a
+    // call runs on the queue with chat off too.
+    if api.chat.live() {
+        listen_tag_events(api.clone());
+    }
 }
 
 /// How an ask's answer goes back into the room it came from: the api's own
@@ -8237,10 +8239,30 @@ async fn get_store_skills(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
     })
 }
 
+/// `GET /api/store/templates` — the document templates checked in with
+/// lososd; no network.
+async fn get_store_templates(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/templates", false, || {
+        HttpResponse::Ok().json(crate::store::templates::Template::catalogue())
+    })
+}
+
+impl Principal {
+    /// The LosOS Cloud account a template lands in: the owner's files are
+    /// `notshared`'s, everyone else's carry their own name.
+    fn cloud_user(&self) -> String {
+        match self.person() {
+            Some(p) if !p.groups.iter().any(|g| g == crate::people::OWNER) => p.name.clone(),
+            _ => crate::setup::DEFAULT_ADMIN_USER.to_string(),
+        }
+    }
+}
+
 /// `GET /api/store/installed`.
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/installed", false, || {
-        run(&api, |b| store_value(crate::store::installed(b)))
+    guarded_as(&api, &req, "/api/store/installed", false, |who| {
+        let viewer = who.cloud_user();
+        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
     })
 }
 
@@ -8254,6 +8276,14 @@ async fn post_store_install(
     guarded_as(&api, &req, "/api/store/install", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::store::InstallRequest::parse(&doc) {
+            Ok(request) if request.item_id.starts_with("template:") => {
+                let user = who.cloud_user();
+                run(&api, |b| {
+                    store_value(crate::store::templates::Template::install(
+                        b, &request, &user,
+                    ))
+                })
+            }
             Ok(request) => {
                 let admin = who.is_admin();
                 run(&api, |b| {
@@ -8273,9 +8303,9 @@ async fn delete_store_installed(
     id: web::Path<String>,
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed/{id}", true, |who| {
-        let admin = who.is_admin();
+        let (admin, viewer) = (who.is_admin(), who.cloud_user());
         run(&api, |b| {
-            store_value(crate::store::cmd_remove(b, &id, admin))
+            store_value(crate::store::cmd_remove_as(b, &id, admin, &viewer))
         })
     })
 }
@@ -8413,6 +8443,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/store/mcps", web::get().to(get_store_mcps))
                 .route("/api/store/services", web::get().to(get_store_services))
                 .route("/api/store/skills", web::get().to(get_store_skills))
+                .route("/api/store/templates", web::get().to(get_store_templates))
                 .route("/api/store/installed", web::get().to(get_store_installed))
                 .route("/api/store/install", web::post().to(post_store_install))
                 .route(

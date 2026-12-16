@@ -3,6 +3,8 @@
 //! socket (`crate::forge::internal`). Each is a trait, so the dispatcher
 //! runs against fakes in tests.
 
+mod artifacts;
+
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -335,24 +337,13 @@ impl Mesh for Edge {
     }
 
     fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
-        use base64::Engine as _;
-        let data = base64::engine::general_purpose::STANDARD.encode(data);
-        let body = json!({ "id": id, "name": name, "data": data });
-        self.ok("/ci/artifact/put", body, 300).map(drop)
+        self.put(id, name, data)
     }
-
     fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>> {
-        let raw = self.ok("/ci/artifact/take", json!({ "id": id }), 30)?;
-        let v: Value = serde_json::from_slice(&raw)?;
-        Ok(serde_json::from_value(v["names"].clone())?)
+        self.names(id)
     }
-
     fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
-        use base64::Engine as _;
-        let raw = self.ok("/ci/artifact/take", json!({ "id": id, "name": name }), 300)?;
-        let v: Value = serde_json::from_slice(&raw)?;
-        let data = v["data"].as_str().context("the edge gave no artifact")?;
-        Ok(base64::engine::general_purpose::STANDARD.decode(data)?)
+        self.take(id, name)
     }
 }
 
@@ -489,30 +480,4 @@ impl Forge for Git {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The registrar's `JobSpec` (edge/registrar/src/ci.rs) is camelCase and
-    /// refuses a job without `timeoutSecs`.
-    #[test]
-    fn a_job_goes_to_the_edge_in_the_registrar_s_names() {
-        let spec = EdgeSpec {
-            name: "CI / test".into(),
-            payload: json!({}),
-            timeout_secs: 600,
-            repo: "matus/site".into(),
-            commit: "a".repeat(40),
-        };
-        let v = serde_json::to_value(&spec).unwrap();
-        assert_eq!(v["timeoutSecs"], 600);
-        assert!(v.get("timeout_secs").is_none());
-        let claimed: Claimed = serde_json::from_value(json!({
-            "id": "j1",
-            "origin": "boxa",
-            "job": v,
-            "archive": "",
-        }))
-        .unwrap();
-        assert_eq!(claimed.job.timeout_secs, 600);
-    }
-}
+mod tests;

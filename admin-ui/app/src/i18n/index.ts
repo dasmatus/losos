@@ -45,6 +45,7 @@ import menu from "./menu";
 import moderation from "./moderation";
 import notes from "./notes";
 import notifications from "./notifications";
+import privacy from "./privacy";
 import office from "./office";
 import paper from "./paper";
 import paperFigures from "./paper-figures";
@@ -64,6 +65,7 @@ import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";
 import storeSkills from "./store-skills";
+import storeTemplates from "./store-templates";
 import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
@@ -98,6 +100,7 @@ export const MESSAGES = {
   ...collab,
   ...notes,
   ...notifications,
+  ...privacy,
   ...git,
   ...tracker,
   ...gitReview,
@@ -150,6 +153,7 @@ export const MESSAGES = {
   ...storeMcps,
   ...storeServices,
   ...storeSkills,
+  ...storeTemplates,
   ...storeSharing,
   ...tag,
   ...native,

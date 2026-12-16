@@ -1,0 +1,50 @@
+---
+title: Faktura – daňový doklad
+standard: Zákon č. 235/2004 Sb. o DPH, § 29; občanský zákoník § 435
+lang: cs
+page:
+  size: A4
+  margins:
+    top: 20mm
+    right: 20mm
+    bottom: 20mm
+    left: 25mm
+  font: Arial
+  fontSize: 10pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 8pt
+  numbers: none
+---
+
+# Faktura – daňový doklad č. 2026-0117
+
+| Dodavatel | Odběratel |
+|---|---|
+| **Vzor s.r.o.** | **Příklad a.s.** |
+| Hlavní 1, 110 00 Praha 1 | Náměstí Svobody 5, 602 00 Brno |
+| IČO: 12345678 | IČO: 87654321 |
+| DIČ: CZ12345678 | DIČ: CZ87654321 |
+| Zapsaná v obchodním rejstříku u Městského soudu v Praze, oddíl C, vložka 123456 | Zapsaná v obchodním rejstříku u Krajského soudu v Brně, oddíl B, vložka 6789 |
+
+| Datum vystavení | Datum uskutečnění plnění | Datum splatnosti | Variabilní symbol |
+|---|---|---|---|
+| 14. 12. 2026 | 12. 12. 2026 | 28. 12. 2026 | 20260117 |
+
+| Položka | Množství | Jednotková cena bez DPH | Sleva | Základ daně | Sazba DPH |
+|---|---|---|---|---|---|
+| Servisní prohlídka zařízení | 2 h | 1 500,00 Kč | 0,00 Kč | 3 000,00 Kč | 21 % |
+| Vzduchový filtr | 4 ks | 300,00 Kč | 100,00 Kč | 1 100,00 Kč | 21 % |
+
+| Rekapitulace | Základ daně | DPH | Celkem |
+|---|---|---|---|
+| Sazba 21 % | 4 100,00 Kč | 861,00 Kč | 4 961,00 Kč |
+| **Celkem k úhradě** | | | **4 961,00 Kč** |
+
+Platba na účet 123456789/0100 s variabilním symbolem 20260117.
+
+Daňový doklad obsahuje náležitosti podle § 29 odst. 1 zákona o DPH: označení a DIČ dodavatele i odběratele, evidenční číslo, rozsah a předmět plnění, den vystavení, den uskutečnění plnění, jednotkovou cenu bez daně a slevu, základ daně, sazbu a výši daně. Kde to zákon vyžaduje, doplňte údaj podle § 29 odst. 2, například „daň odvede zákazník“.
+
+Vystavil: Ing. Jan Vzorový, +420 601 123 456, fakturace@vzor.example

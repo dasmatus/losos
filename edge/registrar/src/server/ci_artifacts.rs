@@ -12,7 +12,8 @@ use serde::Deserialize;
 
 use super::ci::{busy, member, Auth};
 use super::AppState;
-use crate::ci::{ArtifactLimit, CiError};
+use crate::ci::artifacts::ArtifactLimit;
+use crate::ci::CiError;
 
 #[derive(Debug, Deserialize)]
 struct PutReq {

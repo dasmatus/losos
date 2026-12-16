@@ -5,13 +5,9 @@
 //! `timeout-minutes`, the file commands and the workflow commands, post
 //! steps, and the job's `outputs` at the end.
 //!
-//! Actions that need GitHub's own services are answered here instead:
-//! `actions/checkout` (the commit's files are in the workspace already),
-//! `actions/cache` (there is no cache on the mesh, so it does nothing and
-//! says so), and `actions/upload-artifact` / `download-artifact`, which
-//! keep build outputs with the run ([`super::artifacts`]). `losos/nix-build`
-//! builds a flake output and keeps it the same way ([`nix_build`]).
-
+//! Actions that need GitHub's services are answered here: `actions/checkout`
+//! (the files are there), `actions/cache` (no cache: it says so), artifacts, nix-build.
+mod artifact_steps;
 mod nix_build;
 
 use super::beneath::Beneath;
@@ -25,7 +21,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Fetch `owner/repo` at `ref` from GitHub into a directory.
-/// An action's tarball, gzipped, as the place it lives answers it.
 pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> anyhow::Result<Vec<u8>>;
 
 pub struct Job<'a> {
@@ -639,72 +634,6 @@ impl<'j, 'a> Engine<'j, 'a> {
     /// `uses: losos-project/pm`: build (or explain) a signed pm recipe from
     /// the workspace with pm itself, in pm's jail, on this box as the shared
     /// user. `archive` is the package it made, inside the workspace.
-    fn transfer(&self) -> super::artifacts::Transfer<'_> {
-        super::artifacts::Transfer {
-            dirs: self.job.dirs,
-            inside_workspace: &self.job.sandbox.inside().workspace,
-        }
-    }
-
-    fn upload_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
-        let name = match get("name") {
-            n if n.is_empty() => "artifact".to_string(),
-            n => n,
-        };
-        let missing = super::artifacts::Missing::parse(&get("if-no-files-found"));
-        let packed = self.transfer().pack(&get("path"), missing);
-        let kept = packed.and_then(|data| match data {
-            Some(data) => (self.job.keep)(&name, &data).map(|()| Some(data.len())),
-            None => Ok(None),
-        });
-        let outcome = match kept {
-            Ok(Some(size)) => {
-                self.log(&format!(
-                    "Uploaded {name} ({size} bytes gzipped); the run keeps it."
-                ));
-                "success"
-            }
-            Ok(None) if missing == super::artifacts::Missing::Ignore => "success",
-            Ok(None) => {
-                self.log(&format!(
-                    "##[warning]No files were found for {name}; nothing was uploaded."
-                ));
-                "success"
-            }
-            Err(e) => {
-                self.log(&format!("##[error]{e:#}"));
-                "failure"
-            }
-        };
-        let mut outputs = Map::new();
-        outputs.insert("artifact-name".into(), json!(name));
-        StepResult { outcome, outputs }
-    }
-
-    fn download_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
-        let dest = get("path");
-        let outcome = match self.transfer().unpack(&get("name"), &dest) {
-            Ok(names) => {
-                self.log(&format!("Downloaded {}.", names.join(", ")));
-                "success"
-            }
-            Err(e) => {
-                self.log(&format!("##[error]{e:#}"));
-                "failure"
-            }
-        };
-        let mut outputs = Map::new();
-        let at = if dest.is_empty() {
-            self.job.sandbox.inside().workspace.clone()
-        } else {
-            dest
-        };
-        outputs.insert("download-path".into(), json!(at));
-        StepResult { outcome, outputs }
-    }
-
     fn pm_recipe(&mut self, with: &Map<String, Value>, timeout: Duration) -> StepResult {
         let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
         let Some(tool) = self.job.pm else {

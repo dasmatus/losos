@@ -28,8 +28,8 @@
 //! only after [`ORIGIN_GRACE`], so while another box is waiting for work
 //! the job goes there and the box that pushed stays free for its owner.
 
-mod artifacts;
-pub use artifacts::ArtifactLimit;
+pub mod artifacts;
+mod leftovers;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -269,13 +269,7 @@ impl Ci {
             use std::os::unix::fs::PermissionsExt;
             tokio::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).await?;
         }
-        let mut entries = tokio::fs::read_dir(dir).await?;
-        while let Some(e) = entries.next_entry().await? {
-            if e.file_name().to_string_lossy().ends_with(".tar.gz") {
-                let _ = tokio::fs::remove_file(e.path()).await;
-            }
-        }
-        let _ = tokio::fs::remove_dir_all(dir.join("artifacts")).await;
+        Ci::clear_leftovers(dir).await?;
         Ok(Ci {
             dir: dir.to_path_buf(),
             jobs: Mutex::new(HashMap::new()),

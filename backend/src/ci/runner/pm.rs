@@ -409,10 +409,8 @@ impl Pm {
             m(&self.dirs.home, &self.inside.home),
         ];
         if self.node.is_some() {
-            // JavaScript actions run with the box's own node, whatever the
-            // image has: the store holds no secret. It is an overlay, so
-            // Nix in the job can write its builds above it, into a layer
-            // Podman drops with the container, and never into the box's.
+            // The box's own node, whatever the image has; no secret in it. An overlay:
+            // the job's Nix builds land in a layer Podman drops, not the box's store.
             v.push(json!("/nix/store:/nix/store:O"));
         }
         v

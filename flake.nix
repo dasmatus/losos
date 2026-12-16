@@ -883,6 +883,9 @@
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
+        # Presentation mode: Alt+Shift+H paints Your account's secrets as
+        # bars; the output holds the pull request's pictures.
+        losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
         # The admin pages with JavaScript off, from sign-in to a rebuild, with
         # the pull request's pictures (nix/tests/no-js.nix).
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
@@ -959,8 +962,8 @@
         # One file through Mail, LosOS Cloud, Notes and the box's AI on one
         # box, with the pull request's pictures (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # Gemma answers the apps, the coder builds, one model in memory at
-        # a time on a 4 GiB box (nix/tests/assistant-models.nix).
+        # Every AI feature asks the box's one model, loaded once and kept
+        # loaded on a 4 GiB box (nix/tests/assistant-models.nix).
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
@@ -1018,6 +1021,8 @@
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
         # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
+        # The store's document templates, added and opened in Office (nix/tests/office-templates.nix).
+        losos-office-templates = import ./nix/tests/office-templates.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route
         # (nix/tests/sheets.nix).
         losos-sheets = import ./nix/tests/sheets.nix {

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { downloadCiArtifact, type CiArtifact, type CiJob } from "@/lib/api";
+import { downloadCiArtifact, type CiArtifact, type CiJob } from "@/ci/api";
 import { formatBytes } from "@/lib/apps";
 import { useT } from "@/lib/i18n-react";
 
