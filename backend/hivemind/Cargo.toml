@@ -30,6 +30,10 @@ aws-lc-rs = { version = "1.19", optional = true }
 # The tests seal with AES-256-GCM, so they need it; the featureless
 # library is checked with `cargo check --no-default-features`.
 [[test]]
+name = "keys"
+required-features = ["aws"]
+
+[[test]]
 name = "merge"
 required-features = ["aws"]
 
