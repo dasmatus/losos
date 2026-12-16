@@ -7,6 +7,7 @@ use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
 use crate::view::{self, Ctx};
+use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
@@ -626,8 +627,7 @@ fn switch(id: &'static str, settings: &Value, title: &str, detail: &str, disable
 pub fn hardware(ctx: &Ctx, settings: &Value, rebuild: &Rebuild) -> Html {
     let m = &ctx.m;
     let off = rebuild.busy();
-    let fields = ui::pane_section()
-        .child(ui::group_title(&m.t("panes.hardware.graphics")))
+    let fields = Fold::open(&m.t("panes.hardware.graphics"))
         .child(ui::group().child(switch(
             "gpuEnable",
             settings,
@@ -669,7 +669,7 @@ pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &
             off,
         ));
     }
-    let mut section = ui::pane_section();
+    let mut section = Fold::open(&m.t("panes.security.group"));
     if runs_without_tpm(options) {
         section = section.child(
             ui::alert(
@@ -681,12 +681,9 @@ pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &
             .class("mb-5"),
         );
     }
-    let fields = section
-        .child(ui::group_title(&m.t("panes.security.group")))
-        .child(group)
-        .child(ui::group_caption(Html::text(
-            &m.t("panes.security.caption"),
-        )));
+    let fields = section.child(group).child(ui::group_caption(Html::text(
+        &m.t("panes.security.caption"),
+    )));
     settings_form(ctx, "security", rebuild, fields.into(), Html::new())
 }
 
@@ -740,8 +737,7 @@ pub fn network(
     } else {
         format!("{name}.local")
     };
-    let names = ui::pane_section()
-        .child(ui::group_title(&m.t("panes.network.name")))
+    let names = Fold::open(&m.t("panes.network.name"))
         .child(
             ui::group().child(name_row).child(
                 ui::row()
@@ -759,8 +755,7 @@ pub fn network(
         .child(ui::group_caption(Html::text(
             &m.t("panes.network.nameCaption"),
         )));
-    let reach = ui::pane_section()
-        .child(ui::group_title(&m.t("panes.network.reaching")))
+    let reach = Fold::folded(&m.t("panes.network.reaching"))
         .child(ui::group().child(switch(
             "proxyEnable",
             settings,
@@ -856,14 +851,9 @@ pub fn storage(
                         .child(action),
                 ),
         );
-    let disk = Html::from(
-        ui::pane_section()
-            .child(ui::group_title(&m.t("panes.storage.disk")))
-            .child(group)
-            .child(ui::group_caption(Html::text(
-                &m.t("panes.storage.diskCaption"),
-            ))),
-    );
+    let disk = Html::from(Fold::open(&m.t("panes.storage.disk")).child(group).child(
+        ui::group_caption(Html::text(&m.t("panes.storage.diskCaption"))),
+    ));
     let mut body = match custom {
         None => disk,
         Some(html) => crate::custom::splice(html, |name, _| match name {
@@ -1325,8 +1315,7 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
         },
         &[("mb", Var::Number(8))],
     );
-    let body = ui::pane_section()
-        .child(ui::group_title(&title))
+    let body = Fold::open(&title)
         .child(
             ui::group()
                 .child(
@@ -1444,9 +1433,8 @@ pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
         )),
         Some(v) => domain_list(ctx, v, off),
     };
-    ui::pane_section()
+    Fold::folded(&m.t("panes.network.domains.title"))
         .attr("data-testid", "custom-domains")
-        .child(ui::group_title(&m.t("panes.network.domains.title")))
         .child(body)
         .child(ui::group_caption(Html::text(
             &m.t("panes.network.domains.caption"),

@@ -51,9 +51,9 @@ async function person(name: string) {
     colorScheme: "dark",
     locale: "en-US",
     timezoneId: "Europe/Bratislava",
-    reducedMotion: "reduce",
-    ignoreHTTPSErrors: true,
-    acceptDownloads: true,
+    reducedMotion: "reduce", ignoreHTTPSErrors: true, acceptDownloads: true,
+    // Every settings fold open, so a setting is reachable without its section's click.
+    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: "losos-settings-folds", value: "open" }] }] },
   });
   const page = await context.newPage();
   // The box runs under emulation in the test, so first loads are slow.
