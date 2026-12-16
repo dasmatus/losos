@@ -370,6 +370,12 @@ function PaletteBody({ initial }: { initial: string }) {
         event.preventDefault();
         if (active !== null) choose(active, event.ctrlKey || event.metaKey);
         break;
+      case "Escape":
+        // Closed here as well as by the dialog's own cancel, which a
+        // dialog shown again just after it closed can miss.
+        event.preventDefault();
+        closePalette();
+        break;
     }
   };
 

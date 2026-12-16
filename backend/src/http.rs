@@ -4223,7 +4223,12 @@ async fn get_chat_authz(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         original_method: header("x-original-method").unwrap_or_default(),
         forwarded_for: header("x-forwarded-for").unwrap_or_default(),
     };
-    let token = crate::chat::token_of(header("authorization").as_deref(), &asked.original_url);
+    let presented =
+        crate::chat::Presented::of(header("authorization").as_deref(), &asked.original_url);
+    if presented == crate::chat::Presented::Ambiguous {
+        return HttpResponse::Forbidden().finish();
+    }
+    let token = presented.token().map(str::to_string);
     let api = api.clone();
     let verdict = web::block(move || {
         let now = crate::login::now();

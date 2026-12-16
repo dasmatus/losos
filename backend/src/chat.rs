@@ -51,6 +51,9 @@ use serde_json::{json, Value};
 mod cas;
 mod page_devices;
 mod sso;
+mod token;
+
+pub use token::Presented;
 
 use sso::Ticket;
 
@@ -278,7 +281,7 @@ struct Inner {
     owners: Mutex<HashMap<[u8; 32], (Owner, Instant)>>,
     /// `user\ndevice` of every device a LosOS Chat page holds
     /// ([`Chat::session`]); `None` until read from `config.page_devices`.
-    page_devices: Mutex<Option<BTreeSet<String>>>,
+    page_devices: Mutex<Option<page_devices::PageDevices>>,
     /// Single sign-on tickets not yet checked: ticket to who and where.
     tickets: Mutex<HashMap<String, Ticket>>,
     /// Sign-in names whose account is made, with the display name it has.
@@ -582,7 +585,7 @@ impl Chat {
                 device_id: session.device_id.clone(),
             },
         );
-        inner.keep_page_device(&session.user_id, &session.device_id);
+        inner.keep_page_device(&session.user_id, &session.device_id)?;
         Ok(session)
     }
 
@@ -1520,24 +1523,6 @@ pub fn encode(s: &str) -> String {
     out
 }
 
-/// The Matrix token of a request: the `Authorization: Bearer` header, or
-/// the deprecated `access_token` query parameter of its original URL.
-#[must_use]
-pub fn token_of(authorization: Option<&str>, original_url: &str) -> Option<String> {
-    if let Some(t) = authorization.and_then(|h| {
-        h.strip_prefix("Bearer ")
-            .or_else(|| h.strip_prefix("bearer "))
-    }) {
-        return Some(t.trim().to_string());
-    }
-    let query = original_url.split_once('?')?.1;
-    query
-        .split('&')
-        .filter_map(|kv| kv.split_once('='))
-        .find(|(k, _)| *k == "access_token")
-        .map(|(_, v)| v.to_string())
-}
-
 // ── The two servers on loopback ───────────────────────────────────────────
 
 /// A status, its headers and the body, as one exchange returned them.
@@ -1679,6 +1664,8 @@ impl LoginGate for Authelia {
 #[cfg(test)]
 mod tests {
     mod sso;
+    mod tickets;
+    mod token;
 
     use super::*;
     use std::sync::Arc;
@@ -1767,6 +1754,24 @@ mod tests {
                     };
                     s.tokens.retain(|_, (u, _)| *u != user);
                     ok(json!({}))
+                }
+                ("GET", "/_matrix/client/v3/devices") => {
+                    assert_eq!(token, AS);
+                    let user = path
+                        .split("user_id=")
+                        .nth(1)
+                        .unwrap()
+                        .replace("%40", "@")
+                        .replace("%3A", ":");
+                    let devices: BTreeSet<&String> = s
+                        .tokens
+                        .values()
+                        .filter(|(u, _)| *u == user)
+                        .map(|(_, d)| d)
+                        .collect();
+                    let listed: Vec<Value> =
+                        devices.iter().map(|d| json!({ "device_id": d })).collect();
+                    ok(json!({ "devices": listed }))
                 }
                 ("GET", "/_matrix/client/v3/joined_rooms") => {
                     assert_eq!(token, AS);
@@ -2444,21 +2449,6 @@ mod tests {
         assert_eq!(event_ref("!abc:mattbox/ev"), None);
         assert_eq!(event_ref("abc/$ev"), None);
         assert_eq!(event_ref("!abc:mattbox/$a/b"), None);
-    }
-
-    #[test]
-    fn tokens_are_read_from_the_header_or_the_old_query_parameter() {
-        assert_eq!(token_of(Some("Bearer abc"), "/x").as_deref(), Some("abc"));
-        assert_eq!(
-            token_of(
-                None,
-                "https://h/_matrix/media/v3/download/a/b?access_token=xyz&x=1"
-            )
-            .as_deref(),
-            Some("xyz")
-        );
-        assert_eq!(token_of(Some("Basic Zm9v"), "/x"), None);
-        assert_eq!(token_of(None, "/x"), None);
     }
 
     #[test]
