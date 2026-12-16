@@ -241,6 +241,13 @@ os-release, the console banners and `losos --version` show
   fine-grained token for the desktop repository with Contents and Pull
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
+- `desktop-release.yml` and `mobile-release.yml` build the LosOS app for
+  Linux, Windows, macOS, Android and iOS and attach each file with its
+  `.sha256` to the tag's release (`.github/scripts/attach-release-asset.sh`).
+  They wait for the release to exist and attach to it while it is a draft,
+  or after it was published without immutability, as a release published
+  from the web UI is. An immutable release takes no new assets, so they
+  fail on one. *Run workflow* with the tag builds and attaches again.
 
 The release job:
 
