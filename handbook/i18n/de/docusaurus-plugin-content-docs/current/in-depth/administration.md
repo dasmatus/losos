@@ -359,13 +359,13 @@ versucht; LosOS Repos bedient die Repositorys solange.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
-Der Bereich Apps trägt die Einstellungen, die für alle in LosOS Cloud und
+Der Bereich Store trägt die Einstellungen, die für alle in LosOS Cloud und
 LosOS Repos gelten, also die, die jede App sonst auf ihren eigenen
 Verwaltungsseiten führt. Jedes Feld ist eine Option, `losos.cloud.trashDays`
 oder eine unter `losos.repos.site.*`, und geht damit wie jede
 andere Einstellung durch Anwenden, die Prüfung, den Verlauf und das
 Konfigurations-Repository. Der Bereich Erweitert zeigt ihre Werte und
-verweist auf den Abschnitt der App im Bereich Apps (`/apps#cloud`,
+verweist auf den Abschnitt der App im Bereich Store (`/apps#cloud`,
 `/apps#git`), statt einen zweiten Editor zu zeichnen (`ON_PANE` in
 `admin-ui/app/src/lib/option-value.ts`).
 
@@ -388,7 +388,7 @@ könnte.
 Alles, was ein Konto für sich selbst einstellt, bleibt in der App. In LosOS
 Git ist das Konto des Besitzers der Administrator. LosOS Cloud hat
 überhaupt keinen Administrator in sich: Wer es nutzen darf, entscheidet
-LosOS Login, und alles Box-weite ist eine Einstellung im Bereich Apps.
+LosOS Login, und alles Box-weite ist eine Einstellung im Bereich Store.
 :::
 
 ## Sicherung, Wiederherstellung und Löschen {#backup-restore-and-erase}

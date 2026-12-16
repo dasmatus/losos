@@ -105,6 +105,7 @@
     "GET /api/store/mcps": "signed-in",
     "GET /api/store/services": "admin",
     "GET /api/store/skills": "signed-in",
+    "GET /api/store/templates": "signed-in",
     "GET /api/store/installed": "signed-in",
     "POST /api/store/install": "signed-in",
     "DELETE /api/store/installed/{id}": "signed-in",

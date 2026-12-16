@@ -1,0 +1,77 @@
+---
+title: Obchodní dopis podle ČSN 01 6910
+standard: ČSN 01 6910:2014 (Úprava dokumentů zpracovaných textovými procesory)
+lang: cs
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 25mm
+    bottom: 20mm
+    left: 25mm
+  font: Arial
+  fontSize: 11pt
+  lineSpacing: 1
+  align: justify
+  paragraph:
+    indent: 0mm
+    spacing: 11pt
+  numbers: bottom-center
+  firstPageNumber: false
+letter:
+  address:
+    top: 45mm
+    left: 25mm
+    width: 85mm
+    height: 40mm
+  reference:
+    tabs:
+      - 50mm
+      - 90mm
+      - 135mm
+---
+
+<LetterPart part="head">
+
+**Vzor, s. r. o.**, Hlavní 1, 110 00 Praha 1, IČ 12345678
+
+</LetterPart>
+
+<LetterPart part="address">
+
+Stavby Novák, a. s.\
+Ing. Petr Novák\
+ředitel\
+Dlouhá 5\
+602 00 Brno
+
+</LetterPart>
+
+<LetterPart part="reference">
+
+| Váš dopis značky/ze dne | Naše značka | Vyřizuje/linka | Praha |
+|---|---|---|---|
+| NV/2026/88/1. 12. 2026 | 456/2026 | Jana Malá/221 | 14. 12. 2026 |
+
+</LetterPart>
+
+**Nabídka údržby zařízení**
+
+Vážený pane řediteli,
+
+věc je zvýrazněna tučně, začíná velkým písmenem a nekončí tečkou. Oslovení začíná od levé svislice a končí čárkou, po něm se vynechá jeden řádek a text pokračuje malým písmenem.
+
+Levý a pravý okraj jsou stejně široké, 25 mm. Text se píše jednoduchým řádkováním do bloku a odstavce oddělujeme prázdným řádkem.
+
+S pozdravem
+
+&nbsp;
+
+&nbsp;
+
+Ing. Jan Vzor\
+jednatel
+
+**Přílohy**\
+Nabídka č. 2026-117\
+Ceník služeb

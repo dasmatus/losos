@@ -662,7 +662,7 @@ await check('on a phone LosOS Cloud has the box\'s bar along the bottom, and its
   await bar.waitFor();
   // The same bar as on the admin pages, with LosOS Cloud lit.
   await bar.getByRole('link', { name: 'Cloud' }).waitFor();
-  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Cloud', 'Apps', 'Storage', 'More']);
+  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Cloud', 'Store', 'Storage', 'More']);
   assert.equal(await bar.locator('a[aria-current="page"]').innerText(), 'Cloud');
   await bar.getByRole('button', { name: 'More', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });

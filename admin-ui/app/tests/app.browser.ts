@@ -937,7 +937,7 @@ await check('the person menu holds Your account and Sign out, and Alt+Shift+Q si
  * and be the only one marked current there. */
 const DESTINATIONS: Array<[string, string, string?]> = [
   ['Overview', '/'],
-  ['Apps', '/apps'],
+  ['Store', '/apps'],
   ['Storage', '/storage'],
   ['Mesh', '/mesh'],
   ['Machines', '/machines', 'Entries under Mesh'],
@@ -1090,7 +1090,7 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   await bar.waitFor();
   // Four places and More, in reach of a thumb: the bar sits on the bottom
   // edge and every tab is at least 48 px tall.
-  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Apps', 'Storage', 'Mesh', 'More']);
+  assert.deepEqual((await bar.getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Store', 'Storage', 'Mesh', 'More']);
   const box = (await bar.boundingBox())!;
   assert.ok(Math.abs(box.y + box.height - 800) <= 1 && box.width === 375, `the bar is not on the bottom edge: ${JSON.stringify(box)}`);
   for (const tab of await bar.locator('a, button').all()) assert.ok((await tab.boundingBox())!.height >= 48, 'a tab is too small to press');
@@ -1192,7 +1192,7 @@ await check('under the appliance CSP the signed-in Overview logs no violation', 
 await check('a box with chat and mail puts them in the bar', async () => {
   const { page, errors } = await open({ path: '/', viewport: { width: 375, height: 800 }, person: { name: 'matus', displayName: 'Matus', groups: ['losos-admins'], admin: true, spareKey: false, sections: [], shared: ['chat', 'mail'] } });
   await bottomBar(page).waitFor();
-  assert.deepEqual((await bottomBar(page).getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Chat', 'Mail', 'Apps', 'More']);
+  assert.deepEqual((await bottomBar(page).getByRole('listitem').allInnerTexts()).map((l) => l.trim()), ['Overview', 'Chat', 'Mail', 'Store', 'More']);
   assert.deepEqual(errors, []);
   await page.close();
 });

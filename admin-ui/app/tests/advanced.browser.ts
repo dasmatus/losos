@@ -673,7 +673,7 @@ await check('the Advanced pane links each box-wide setting to the Apps pane', as
   const r = row(page, 'repos.site.defaultPrivate');
   await r.getByText('public', { exact: true }).waitFor();
   await r.getByText('Set here').waitFor();
-  const link = r.getByRole('link', { name: 'Change under Apps' });
+  const link = r.getByRole('link', { name: 'Change under Store' });
   assert.equal(await link.getAttribute('href'), '/apps#repos');
   await link.click();
   await page.waitForURL(origin + '/apps#repos');

@@ -221,7 +221,7 @@ das Dokument, die es selbst öffnen dürfen.
 
 `losos.office.folder` nennt einen Ordner auf der Box, dessen Dokumente
 LosOS Office selbst bearbeitet, statt der Dokumente in LosOS Cloud. In der Seitenleiste
-erscheint dann nach **Apps** der Eintrag **Dokumente**, für alle, die sich
+erscheint dann nach **Store** der Eintrag **Dokumente**, für alle, die sich
 anmelden. Er listet die Dokumente im Ordner und in den Ordnern darin auf
 und öffnet jedes im Editor. Wie die übrigen Verwaltungsseiten antwortet er
 nur im eigenen Netz der Box. Das ist für eine Box gedacht, die einen Ordner mit Dokumenten für

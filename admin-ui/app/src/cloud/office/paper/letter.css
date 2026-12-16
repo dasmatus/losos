@@ -1,0 +1,32 @@
+/* The blocks of a letter template (<LetterPart>, letter.ts). Their places
+ * on the sheet come from the template's front matter through a
+ * constructed sheet; this file is only how each block reads. */
+
+.letter-part > :first-child { margin-top: 0; }
+.letter-part > :last-child { margin-bottom: 0; }
+.letter-part p { margin: 0; }
+
+/* The sender's line above the address, small enough not to be read as
+ * the address through the window. */
+.letter-return { font-size: 7pt; line-height: 1.2; border-bottom: 0.25pt solid currentColor; }
+.letter-address { line-height: 1.2; box-sizing: border-box; }
+.letter-info { font-size: 0.85em; line-height: 1.35; }
+.letter-info p + p { margin-top: 0.8em; }
+.letter-head { font-size: 0.9em; border-bottom: 0.5pt solid currentColor; padding-bottom: 2mm; }
+
+/* The reference line: the printed labels small above what is written
+ * under them, in columns at the template's tab stops. */
+.letter-reference table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; }
+.letter-reference :is(td, th) { border: 0 !important; padding: 0 2mm 0 0 !important; text-align: left; vertical-align: top; }
+.letter-reference th { font-size: 0.75em; font-weight: 400; }
+
+.letter-date { text-align: right; }
+.letter-signature { margin-left: 50%; }
+
+/* Fold and hole marks: drawn on the screen too, so the page shows where
+ * the window envelope will cut it. */
+.paper-letter-mark { color: var(--muted, #888); pointer-events: none; }
+@media print {
+  .paper-letter-mark { color: #000; }
+  .paper-print-letter .letter-head { position: absolute; }
+}

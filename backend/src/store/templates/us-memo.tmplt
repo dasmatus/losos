@@ -1,0 +1,39 @@
+---
+title: Memo
+standard: US office memo (Letter, one-inch margins, heading block)
+lang: en-US
+page:
+  size: Letter
+  margins:
+    top: 25.4mm
+    right: 25.4mm
+    bottom: 25.4mm
+    left: 25.4mm
+  font: Arial
+  fontSize: 11pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 11pt
+  numbers: top-right
+  firstPageNumber: false
+---
+
+# MEMORANDUM
+
+| | |
+|---|---|
+| **TO:** | All staff |
+| **FROM:** | John Example, Operations Manager |
+| **DATE:** | December 14, 2026 |
+| **SUBJECT:** | New hours for the front office |
+
+---
+
+State the purpose in the first paragraph. A memo has no salutation and no complimentary close; the heading block says who it is for and what it is about.
+
+Give the details next, in short paragraphs or a list, and end with the action you want and by when.
+
+- Front office opens at 8:00 from January 4.
+- Questions go to the operations team.

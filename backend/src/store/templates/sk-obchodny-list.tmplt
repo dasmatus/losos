@@ -1,0 +1,86 @@
+---
+title: Obchodný list spoločnosti
+standard: STN 01 6910; Obchodný zákonník § 3a
+lang: sk
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 15mm
+    bottom: 20mm
+    left: 25mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 1
+  align: justify
+  paragraph:
+    indent: 0mm
+    spacing: 12pt
+  numbers: bottom-center
+  titlePage: false
+  firstPageNumber: false
+letter:
+  address:
+    top: 45mm
+    left: 25mm
+    width: 85mm
+    height: 40mm
+  reference:
+    tabs:
+      - 50mm
+      - 90mm
+      - 135mm
+---
+
+<LetterPart part="head">
+
+**Vzor, s. r. o.**, Hlavná 1, 811 01 Bratislava, IČO 12 345 678, info@vzor.example
+
+</LetterPart>
+
+<LetterPart part="address">
+
+Mesto Banská Bystrica\
+Mestský úrad\
+Československej armády 26\
+974 01 Banská Bystrica
+
+</LetterPart>
+
+<LetterPart part="reference">
+
+| Váš list číslo/zo dňa | Naše číslo | Vybavuje/kontakt | Bratislava |
+|---|---|---|---|
+| FD/157/2026/Ky/03. 12. 2026 | 456/2026/Ja | Janošová/0905 123 456 | 14. 12. 2026 |
+
+</LetterPart>
+
+**Žiadosť o vydanie stavebného povolenia – doplnenie podkladov**
+
+Vážený pán primátor,
+
+odvolávacie údaje sú v riadkovej úprave pod adresou, s tabulátormi na 5, 9 a 13,5 cm. Heslo veci je zvýraznené a začína sa od ľavej zvislice, bez interpunkcie na konci. Medzi oslovením a textom sa vynecháva jeden riadok.
+
+Text sa píše jednoduchým riadkovaním, odseky sú oddelené jedným prázdnym riadkom. Dátum je vzostupný, s medzerou po bodke: 14. 12. 2026.
+
+S pozdravom
+
+&nbsp;
+
+&nbsp;
+
+<LetterPart part="signature">
+
+Ing. Ján Vzorový\
+konateľ
+
+</LetterPart>
+
+**Prílohy**\
+Projektová dokumentácia\
+Výpis z katastra nehnuteľností
+
+**Na vedomie**\
+Okresný úrad Banská Bystrica
+
+Vzor, s. r. o. · sídlo Hlavná 1, 811 01 Bratislava · IČO 12 345 678 · zapísaná v obchodnom registri Mestského súdu Bratislava III, oddiel Sro, vložka č. 12345/B

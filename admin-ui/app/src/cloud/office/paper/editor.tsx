@@ -74,6 +74,7 @@ import { findPlugin } from "./find";
 import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
+import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
@@ -89,6 +90,7 @@ import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "./figures.css";
 import "../template.css";
+import "./letter.css";
 import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
@@ -546,8 +548,18 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const yaml = state?.doc.firstChild?.type.name === "front_matter" ? String(state.doc.firstChild.attrs["yaml"]) : null;
   const page = React.useMemo<PageSetup>(() => (ready ? pageOf(properties(yaml)) : DEFAULT_PAGE), [yaml, ready]);
   const edges = state === null ? { header: null, footer: null } : edgesOf(state);
+  // A letter template's blocks and marks (letter.ts).
+  const letter = React.useMemo(() => (ready ? letterOf(properties(yaml)) : null), [yaml, ready]);
+  useLetterSheet(letter);
+  React.useEffect(() => {
+    const sheet = mountRef.current?.parentElement;
+    if (sheet) drawMarks(sheet, letter);
+  }, [letter]);
+  // A letter prints inside its own margins: the blocks count from them.
   const rule =
-    kind === "tmplt"
+    letter !== null
+      ? letterPrintRule(letter)
+      : kind === "tmplt"
       ? TEMPLATE_PRINT_RULE
       : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
   React.useEffect(() => {
@@ -597,10 +609,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const printPage = () => {
     if (view === null) return;
     const copy = document.createElement("div");
-    copy.className = `paper-print mdx-document paper-print-${kind}`;
+    copy.className = `paper-print mdx-document paper-print-${kind}${letter === null ? "" : " paper-print-letter"}`;
     const text = view.dom.cloneNode(true) as HTMLElement;
     text.removeAttribute("contenteditable");
     copy.append(text);
+    drawMarks(copy, letter);
     document.body.append(copy);
     const done = () => {
       copy.remove();
@@ -894,6 +907,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
                 : kind === "tmplt"
                   ? "paper-template"
                   : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
+              letter !== null && "paper-letter",
             )}
             data-testid="paper-page"
             data-size={page.size}

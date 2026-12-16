@@ -55,7 +55,7 @@ export default defineMessages({
     sk: "virtuálny stroj virtuálne stroje obraz replika server prenájom hosťovať",
     de: "virtuelle Maschine Maschinen Image Replikat Server mieten hosten",
   },
-  "settings.panes.apps.label": { en: "Apps", sk: "Aplikácie", de: "Apps" },
+  "settings.panes.apps.label": { en: "Store", sk: "Obchod", de: "Store" },
   "settings.panes.apps.summary": {
     en: "The apps this box runs, how each one runs, and where to look for more.",
     sk: "Aplikácie, ktoré toto zariadenie spúšťa, ako každá z nich beží a kde hľadať ďalšie.",

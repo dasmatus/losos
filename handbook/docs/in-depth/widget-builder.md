@@ -14,7 +14,7 @@ box writes it. Two places have a **Build with AI** tab:
 
 - the widget editor (**Add a widget**, then **Write one**), next to
   **Write**;
-- **Your apps** on the Apps page, under **Make an app**.
+- **Your apps** on the Store page, under **Make an app**.
 
 What the model writes lands in the editor and the preview, where you can
 read it, use it and change it. Nothing is saved until you press Save. A

@@ -814,6 +814,22 @@ impl<'a> Writer<'a> {
                 self.close(tag);
             }
             "PageNumber" => self.raw("<span class=\"mdx-page-number\"></span>"),
+            "LetterPart" => {
+                // A block a letter template places on the first page
+                // (the address window, the info block); the template's
+                // front matter says where.
+                let part = get("part");
+                self.open(
+                    "div",
+                    node,
+                    &[
+                        ("class", format!("letter-part letter-{part}")),
+                        ("data-letter-part", part.clone()),
+                    ],
+                );
+                self.blocks(node);
+                self.close("div");
+            }
             "Table" => self.component_table(node, &props),
             "Ref" => self.reference(node, &props),
             "ListOfFigures" => self.figure_list(node, &props),

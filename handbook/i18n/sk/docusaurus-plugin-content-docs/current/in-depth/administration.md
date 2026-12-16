@@ -328,12 +328,12 @@ medzitým repozitáre obsluhuje.
 
 ### Nastavenia aplikácií pre celé zariadenie {#box-wide-app-settings}
 
-Panel Aplikácie nesie nastavenia, ktoré platia pre všetkých v LosOS Cloud a
+Panel Obchod nesie nastavenia, ktoré platia pre všetkých v LosOS Cloud a
 LosOS Repos, teda tie, ktoré si inak každá aplikácia drží na vlastných
 stránkach správy. Každé pole je voľba, `losos.cloud.trashDays` alebo jedna
 pod `losos.repos.site.*`, takže ide cez Použiť, bránu, Históriu a repozitár
 konfigurácie ako každé iné nastavenie. Panel Rozšírené ukazuje ich hodnoty a
-odkazuje na sekciu aplikácie na paneli Aplikácie (`/apps#cloud`,
+odkazuje na sekciu aplikácie na paneli Obchod (`/apps#cloud`,
 `/apps#git`), namiesto toho aby kreslil druhý editor (`ON_PANE` v
 `admin-ui/app/src/lib/option-value.ts`).
 
@@ -356,7 +356,7 @@ zmeniť.
 Všetko, čo si nastaví účet sám pre seba, zostáva v aplikácii. V LosOS Repos
 je účet vlastníka správcom. LosOS Cloud v sebe nemá vôbec žiadneho správcu:
 kto ho smie používať, rozhoduje LosOS Login, a všetko pre celé zariadenie je
-nastavenie na paneli Aplikácie.
+nastavenie na paneli Obchod.
 :::
 
 ## Záloha, obnova a vymazanie {#backup-restore-and-erase}

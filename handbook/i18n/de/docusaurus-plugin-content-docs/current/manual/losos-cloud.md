@@ -35,7 +35,7 @@ Leiste oben und dieselbe Seitenleiste, seine Orte unter **Cloud**.
 - **Fotos** zeigt alle Bilder nach dem Aufnahmedatum und die Personen
   darauf. Siehe [Fotos](#photos).
 - **Papierkorb** behält gelöschte Dateien 30 Tage oder so lange, wie es
-  der Bereich **Apps** sagt. Stell eine wieder her oder lösche sie
+  der Bereich **Store** sagt. Stell eine wieder her oder lösche sie
   endgültig. Was du über die
   [Netzwerkfreigabe](files-on-your-computer#the-network-share) löschst,
   landet nicht darin.
@@ -155,7 +155,7 @@ einmal.
 
 ## Einstellungen \{#settings}
 
-Der Abschnitt LosOS Cloud im Bereich **Apps** legt fest, wie lange der
+Der Abschnitt LosOS Cloud im Bereich **Store** legt fest, wie lange der
 Papierkorb Dateien behält (`losos.cloud.trashDays`, 1 bis 365 Tage).
 `losos.cloud.enable` im Bereich **Erweitert** schaltet LosOS Cloud ab, und
 `losos.cloud.photos.faces` lässt Fotos keine Gesichter mehr suchen: Der

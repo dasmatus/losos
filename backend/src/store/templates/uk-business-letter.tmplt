@@ -1,0 +1,54 @@
+---
+title: Business letter, UK
+standard: UK business letter, fully blocked with open punctuation (A4)
+lang: en-GB
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 25mm
+    bottom: 25mm
+    left: 25mm
+  font: Arial
+  fontSize: 11pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 11pt
+  numbers: none
+---
+
+Example Ltd\
+1 High Street\
+Oxford\
+OX1 1AA
+
+Our ref JE/117
+
+14 December 2026
+
+Ms Jane Sample\
+Sample Supplies Ltd\
+20 Market Street\
+Leeds\
+LS1 6AA
+
+Dear Ms Sample
+
+**Proposal for the maintenance of your equipment**
+
+A fully blocked letter starts every line at the left margin. Open punctuation leaves out the commas after the address lines, the salutation and the close, and the date is written in full with no ordinal.
+
+Close with "Yours sincerely" when you greet the reader by name, and "Yours faithfully" after "Dear Sir or Madam".
+
+Yours sincerely
+
+&nbsp;
+
+&nbsp;
+
+John Example\
+Operations Manager
+
+Enc Proposal 117

@@ -30,6 +30,7 @@ export function StoreCompactRow({
   removeTestId,
   onInstall,
   onRemove,
+  installedAction,
 }: {
   item: StoreItem;
   installed: StoreInstalled | undefined;
@@ -40,6 +41,9 @@ export function StoreCompactRow({
   removeTestId: string;
   onInstall: () => void;
   onRemove?: () => void;
+  /** What an installed row offers beside its mark, such as opening the
+   *  folder it landed in. */
+  installedAction?: React.ReactNode;
 }) {
   const t = useT();
   const connected = installed !== undefined;
@@ -82,6 +86,7 @@ export function StoreCompactRow({
             <KeylineIcon icon={CircleCheck} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("store.installed")}
           </span>
+          {installedAction}
           {onRemove !== undefined && (
             <Button
               size="sm"

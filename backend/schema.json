@@ -592,7 +592,8 @@
         "target": {"$ref": "#/$defs/storeInstallTarget"},
         "assistantSlug": {"type": "string"},
         "values": {"type": "object"},
-        "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."}
+        "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."},
+        "cloudUser": {"type": "string", "description": "A template's LosOS Cloud account; only that person lists it."}
       }
     },
     "storeInstalledList": {
