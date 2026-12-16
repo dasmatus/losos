@@ -336,7 +336,7 @@ export function block(node: PMNode): string {
     case "figure_box":
       return element("Figure", props([["caption", s("caption")], ["id", s("id")], ["kind", s("kind")]]), children(node));
     case "chart":
-      return `<Chart${props([["src", s("src")], ["range", s("range")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
+      return `<Chart${props([["src", s("src")], ["range", s("range")], ["data", s("data")], ["series", s("series")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
     case "page_break":
       return "<PageBreak />";
     case "toc":

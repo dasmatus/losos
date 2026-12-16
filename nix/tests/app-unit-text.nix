@@ -1,5 +1,5 @@
 # nixos-test-vms config for what an app may write into the units root
-# makes of it (modules/apps.nix, backend/src/compose/). With quadlets on,
+# makes of it (modules/apps/, backend/src/compose/). With quadlets on,
 # root writes one .container file per service of a `notshared` app and
 # starts it, so the app's text must stay inside its own values, and the
 # files root reads must be root's own. The test checks:
@@ -33,7 +33,7 @@ pkgs.testers.nixosTest {
     imports = [
       ../../modules/options.nix
       ../../modules/daemon.nix
-      ../../modules/apps.nix
+      ../../modules/apps
     ];
     losos = {
       backend.package = lososPkgs.losos-ctl;
