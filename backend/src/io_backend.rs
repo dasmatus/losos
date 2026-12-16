@@ -4006,6 +4006,7 @@ mod tests {
             local_sharing_paused_at: Some(1_700_000_100),
             local_sharing_edge_seen: true,
             host_name_chosen: true,
+            host_name_redrawn_at: Some(1_700_000_200),
         };
         write_state(&p, &s).unwrap();
         assert_eq!(read_state(&p), s);

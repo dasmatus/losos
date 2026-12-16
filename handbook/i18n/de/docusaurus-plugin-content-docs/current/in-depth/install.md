@@ -139,6 +139,16 @@ die Box nie neu: Er bleibt über Neustarts, Updates und ein Zurücksetzen der
 Einstellungen. Das Löschen der Box gibt dem nächsten Besitzer einen frisch
 gezogenen Namen.
 
+Die Box zieht höchstens einmal am Tag neu. Alles im Netzwerk kann auf einen
+Namen antworten, also kann ein Gerät, das auf jeden Namen antwortet, die Box
+nicht ständig neu bauen lassen: Bis der Tag um ist, behält die Box ihren
+Namen, und das Netzwerk erreicht sie unter dem Namen mit angehängter Zahl,
+etwa `quiet-losos2.local`. Die Meldung des Neubaus nennt die neue Adresse.
+Ein neuer Name ist eine neue `.local`-Adresse: Ändere deine Lesezeichen und
+gespeicherten Adressen und melde dich neu an, denn die Anmeldung bei LosOS
+Login gehört zum alten Namen. Richte den Terminal-Client `losos` und alles
+andere, was auf die alte Adresse eingerichtet war, neu ein.
+
 Die erste Seite ist der Einrichtungsassistent. Sein erster Schritt ist, dem
 eigenen Zertifikat der Box zu vertrauen, damit der Rest der Einrichtung und
 jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey

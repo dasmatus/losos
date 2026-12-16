@@ -115,6 +115,16 @@ pkgs.testers.nixosTest {
         winner.wait_until_fails("test -e /run/losos/host-name-refused", timeout=60)
         assert name_in(winner) != "calm-losos", name_in(winner)
 
+    with subtest("a box draws again at most once a day"):
+        # The loser drew its name minutes ago: a second clash today is held,
+        # so nothing on the LAN can keep the box rebuilding.
+        settled(loser)
+        drawn = name_in(loser)
+        refuse(loser, f"{drawn}.losos.cfd")
+        time.sleep(60)
+        assert name_in(loser) == drawn, name_in(loser)
+        loser.succeed("test -e /run/losos/host-name-refused")
+
     with subtest("a name an admin sets is kept through a refusal and a reboot"):
         settled(winner)
         body = winner.succeed(f"cat {FILE}")

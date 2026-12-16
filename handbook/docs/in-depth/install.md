@@ -122,6 +122,16 @@ set in **Settings** > **Network** is never drawn again: it stays through
 reboots, updates and a reset of the settings. Erasing the box gives the
 next owner a freshly drawn name.
 
+The box draws again at most once a day. Anything on the network can answer
+for a name, so a device that answers for every name cannot keep the box
+rebuilding: until the day is over, the box keeps its name and the network
+reaches it under the name with a number added, such as
+`quiet-losos2.local`. The rebuild's message names the new address. A new
+name is a new `.local` address, so change your bookmarks and saved
+addresses, and sign in again: LosOS Login's sign-in belongs to the old
+name. Set up the `losos` terminal client and anything else that was set up
+against the old address again.
+
 The first page is the setup wizard. Its first step is trusting the box's own
 certificate, so that the rest of the setup, and every later sign-in, travels
 over HTTPS and your browser can offer a passkey. The step shows one line to
