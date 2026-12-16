@@ -371,7 +371,7 @@ await check('right-clicking a file or a repository in the palette pins it, and t
   await menu(page).getByRole('menuitem', { name: 'Pin to sidebar' }).click();
   await pinned(page).getByRole('link', { name: 'notes.md' }).waitFor();
   assert.deepEqual(box.puts.at(-1), [{ kind: 'file', id: 12, path: '/notes.md', folder: false }]);
-  assert.equal(await field.isVisible(), true);
+  await field.waitFor();
 
   await field.fill('site');
   const repo = palette
@@ -388,7 +388,7 @@ await check('right-clicking a file or a repository in the palette pins it, and t
   await menu(page).getByRole('menuitem', { name: 'Unpin from sidebar' }).waitFor();
   await page.keyboard.press('Escape');
   await menu(page).waitFor({ state: 'detached' });
-  assert.equal(await field.isVisible(), true);
+  await field.waitFor();
   await page.close();
 });
 
