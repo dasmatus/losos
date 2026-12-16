@@ -38,6 +38,7 @@ use std::path::Path;
 use std::time::Instant;
 
 mod chat_sso;
+mod plugin_route;
 mod super_duper_secure;
 mod tag_listen;
 
@@ -7431,111 +7432,6 @@ fn host_call(port: u16, token: String) -> std::sync::Arc<crate::plugin::HostCall
     })
 }
 
-/// The caller as a plugin sees it.
-fn plugin_caller(
-    who: Option<&Principal>,
-    remote: String,
-    section: &str,
-) -> crate::plugin::bindings::losos::plugin::types::Caller {
-    use crate::plugin::bindings::losos::plugin::types as t;
-    let principal = match who {
-        None => t::Principal::Anonymous,
-        Some(Principal::Spare) => t::Principal::Spare,
-        Some(Principal::Edge) => t::Principal::Edge,
-        // No plugin route is a companion route (`guarded_at` refuses it
-        // before a plugin is asked), and a plugin's own calls would run
-        // with this caller: nobody, then.
-        Some(Principal::Companion(_) | Principal::Backups(_) | Principal::Directory(_)) => {
-            t::Principal::Anonymous
-        }
-        Some(Principal::Person(p)) => t::Principal::Person(t::Person {
-            name: p.name.clone(),
-            display_name: p.display_name.clone(),
-            groups: p.groups.clone(),
-            admin: p.is_admin(),
-        }),
-    };
-    t::Caller {
-        principal,
-        remote,
-        section: section.to_string(),
-    }
-}
-
-/// Headers a plugin never sees: the credentials this daemon already spent.
-fn passed_header(name: &str) -> bool {
-    !matches!(name, "authorization" | "cookie" | "x-losos-edge")
-}
-
-/// Headers of a plugin's answer that are the transport's business.
-fn kept_header(name: &str) -> bool {
-    !matches!(
-        name,
-        "content-length" | "transfer-encoding" | "connection" | "keep-alive" | "upgrade"
-    )
-}
-
-async fn plugin_route(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    let method = req.method().as_str().to_ascii_uppercase();
-    let Some(matched) = api.plugins.route(&method, req.path()) else {
-        return err(StatusCode::NOT_FOUND, "not found");
-    };
-    if body.len() > matched.route.max_body {
-        return err(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "the request body is too large",
-        );
-    }
-    let pattern = matched.route.path.clone();
-    let section = crate::sections::section(&method, &pattern);
-    let call = |who: Option<&Principal>| {
-        use crate::plugin::bindings::losos::plugin::types as t;
-        let request = t::Request {
-            method: method.clone(),
-            path: req.path().to_string(),
-            route: pattern.clone(),
-            params: matched.params.clone(),
-            query: req.query_string().to_string(),
-            headers: req
-                .headers()
-                .iter()
-                .filter(|(k, _)| passed_header(k.as_str()))
-                .map(|(k, v)| {
-                    (
-                        k.as_str().to_string(),
-                        String::from_utf8_lossy(v.as_bytes()).into_owned(),
-                    )
-                })
-                .collect(),
-            body: body.to_vec(),
-            caller: plugin_caller(who, remote_addr(&req), section),
-        };
-        let answer = api.plugins.handle(&matched.plugin, &request);
-        let mut resp = HttpResponse::build(
-            StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-        );
-        for (k, v) in &answer.headers {
-            if kept_header(&k.to_ascii_lowercase()) {
-                resp.append_header((k.as_str(), v.as_str()));
-            }
-        }
-        resp.body(answer.body)
-    };
-    // nginx still asks LosOS Login about an unguarded route; this daemon
-    // does not, because the browser cannot send it a token there.
-    if matched.route.unguarded || section == "public" {
-        return call(None);
-    }
-    guarded_at(
-        &api,
-        &req,
-        &pattern,
-        Some(&pattern),
-        method != "GET",
-        |who| call(Some(who)),
-    )
-}
-
 // ── The owner's own apps ──────────────────────────────────────────────────
 // Apps the builder wrote or the owner typed (`crate::user_apps`), and the
 // data each one keeps. Making and changing them is the apps section's;
@@ -8408,7 +8304,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // actix reads at most 256 KiB into `web::Bytes` by default.
                 // The cap is the largest `maxBody` a plugin route asks for,
                 // or a profile picture's; each plugin route's own limit is
-                // checked in `plugin_route`, and profiles.rs refuses a
+                // checked in `PluginRoute::serve`, and profiles.rs refuses a
                 // picture over its limit with a sentence.
                 .app_data(web::PayloadConfig::new(payload_cap))
                 .route("/api/health", web::get().to(health))
@@ -8744,7 +8640,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/tag/asks/{id}", web::delete().to(delete_tag_ask))
                 .route("/api/tag/suggest", web::get().to(get_tag_suggest))
                 // Everything else is a plugin's, or nobody's (crate::plugin).
-                .default_service(web::route().to(plugin_route))
+                .default_service(web::route().to(plugin_route::PluginRoute::serve))
         })
         .workers(HTTP_WORKERS)
         .client_request_timeout(HEAD_TIMEOUT)

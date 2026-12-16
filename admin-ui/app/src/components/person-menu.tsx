@@ -12,24 +12,22 @@ import { useT } from "@/lib/i18n-react";
 import { isSignOutShortcut, signOutKeys } from "@/lib/shortcuts";
 import { applyPersonAccent } from "@/lib/person-accent";
 import { cn } from "@/lib/utils";
+import { TourMenuItem } from "@/tour/menu-item";
 import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
 
 /* Who this tab is signed in as, and the menu under them: who they are in
- * full, the appearance and the language, Your account, Sign out with its
- * keys. shadcn's Dropdown Menu on Base UI, like the pin menu: its positioner
- * and scroll lock write CSSOM, which the admin CSP allows.
+ * full, the appearance and the language, Your account, Take the tour, Sign
+ * out with its keys. shadcn's Dropdown Menu on Base UI, like the pin menu:
+ * its positioner and scroll lock write CSSOM, which the admin CSP allows.
  *
- * It lives at the foot of the sidebar (components/app-sidebar.tsx), where
- * sidebar-10 puts the person. Someone of another box signed in to LosOS Repos
- * uses the same menu there. `full` draws the footer's full-width card with
- * the name, the second line and the banner blurred behind them; the bar's
- * version is the compact one, and hides the name on a phone where the
- * picture is enough. `side` is which way the menu opens:
- * up from the foot of the sidebar, down from a bar.
- *
- * Sign out is also Alt+Shift+Q (lib/shortcuts.ts) on every page that draws
- * this menu. Presentation mode (components/presenting.tsx) is Alt+Shift+H
- * on every page, menu or not. */
+ * It lives at the foot of the sidebar (components/app-sidebar.tsx); someone
+ * of another box signed in to LosOS Repos uses the same menu there. `full`
+ * draws the footer's full-width card with the name, the second line and the
+ * banner blurred behind them; the bar's version is compact and hides the
+ * name on a phone. `side` is which way the menu opens: up from the sidebar's
+ * foot, down from a bar. Sign out is also Alt+Shift+Q (lib/shortcuts.ts)
+ * wherever this menu is drawn, and presentation mode
+ * (components/presenting.tsx) Alt+Shift+H on every page. */
 
 export interface PersonMenuPerson {
   /** What the menu shows: the person's name, or "Spare admin key". */
@@ -177,6 +175,7 @@ export function PersonMenu({
                 <span className="flex-1">{t("settings.panes.account.label")}</span>
               </Menu.LinkItem>
             )}
+            <TourMenuItem className={menuItemClass} />
             {signOut !== undefined && (
               <Menu.Item onClick={signOut} className={menuItemClass} data-testid="sign-out">
                 <ItemIcon icon={LogOut} />

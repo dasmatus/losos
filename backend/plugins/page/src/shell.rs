@@ -14,12 +14,9 @@
 use crate::html::{el, El, Html};
 use crate::i18n::{Locale, Messages, Var};
 use crate::icons;
+use crate::person_menu::PersonMenu;
 use crate::sidebar::Sidebar;
 use crate::ui::{self, icon};
-
-mod person;
-pub use person::avatar;
-pub(crate) use person::person_menu;
 
 /// Where every page of this kind lives.
 pub const BASE: &str = "/basic";
@@ -183,6 +180,31 @@ pub struct Person {
     pub account: bool,
     /// The second line under the name in the sidebar's foot: the sign-in name.
     pub subtitle: Option<String>,
+}
+
+impl Person {
+    /// Behind the sidebar's card: the banner blurred, over their colour's
+    /// wash, under a veil of the surface (components/person-menu.tsx's
+    /// `CardBackdrop`). Gone on the narrow rail.
+    #[must_use]
+    pub fn card_backdrop(&self) -> Html {
+        el("span")
+            .attr("aria-hidden", "true")
+            .attr("data-slot", "person-card-backdrop")
+            .attr_opt("data-accent", self.accent.as_deref())
+            .class("absolute inset-0 -z-10 bg-person-wash group-data-[collapsible=icon]/sidebar:hidden")
+            .child(self.banner.as_deref().map(|src| {
+                Html::from(
+                    el("img")
+                        .attr("src", src)
+                        .attr("alt", "")
+                        .attr("data-testid", "person-card-banner")
+                        .class("absolute inset-0 size-full scale-125 object-cover blur-md"),
+                )
+            }))
+            .child(el("span").class("absolute inset-0 bg-surface/60 transition-colors duration-150 group-hover/person:bg-surface/45 group-open/person:bg-surface/45"))
+            .into()
+    }
 }
 
 /// One place in the sidebar.
@@ -359,7 +381,7 @@ fn app_bar(f: &Frame<'_>) -> Html {
                 )
                 .child(el("div").class("flex-1"))
                 .child(match f.person {
-                    Some(p) => person_menu(f, p, false),
+                    Some(p) => PersonMenu { frame: f, person: p, full: false }.render(),
                     None => display_menu(f),
                 }),
         )
@@ -376,23 +398,23 @@ pub(crate) fn prefs_form(f: &Frame<'_>) -> El {
 
 /// The opening motion and the click-away of a `<details>` menu are
 /// basic.css's (`[data-basic-menu]`).
-fn menu(name: &str) -> El {
+pub(crate) fn menu(name: &str) -> El {
     el("details")
         .attr("data-basic-menu", name)
         .class("relative")
 }
 
-const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
+pub(crate) const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
 
-const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
-const POPUP_UP: &str = "absolute bottom-full z-50 mb-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
-const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
+pub(crate) const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+pub(crate) const POPUP_UP: &str = "absolute bottom-full z-50 mb-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+pub(crate) const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
 
 /// components/preferences-menu.tsx's two rows, the appearance and the
 /// language. There each opens a submenu; here each is a disclosure that
 /// opens its choices under it, buttons of one form that changes the page's
 /// cookie and comes back.
-fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
+pub(crate) fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
     let m = f.m;
     let theme_choices = [
         (Theme::Auto, icons::COMPUTER, m.t("ui.theme.auto")),
@@ -1120,7 +1142,13 @@ mod tests {
             ..Person::default()
         };
         let f = frame_with(&m, &assets, &prefs, &[], Some(&person));
-        let card = person_menu(&f, &person, true).into_string();
+        let card = PersonMenu {
+            frame: &f,
+            person: &person,
+            full: true,
+        }
+        .render()
+        .into_string();
         assert!(card.contains("data-slot=\"person-card-backdrop\" data-accent=\"rose\""));
         assert!(card.contains("src=\"/api/profiles/eve/banner?v=2\""));
         assert!(!card.contains(icons::ARROW_DOWN_01));
@@ -1131,10 +1159,22 @@ mod tests {
             banner: None,
             ..person.clone()
         };
-        let card = person_menu(&f, &plain, true).into_string();
+        let card = PersonMenu {
+            frame: &f,
+            person: &plain,
+            full: true,
+        }
+        .render()
+        .into_string();
         assert!(card.contains("person-card-backdrop"));
         assert!(!card.contains("person-card-banner"));
-        let bar = person_menu(&f, &person, false).into_string();
+        let bar = PersonMenu {
+            frame: &f,
+            person: &person,
+            full: false,
+        }
+        .render()
+        .into_string();
         assert!(!bar.contains("person-card-backdrop"));
         assert!(bar.contains(icons::ARROW_DOWN_01));
     }

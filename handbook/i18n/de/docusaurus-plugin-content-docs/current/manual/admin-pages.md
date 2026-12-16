@@ -31,7 +31,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 
 | Bereich           | Was dort ist                                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.                                  |
+| **Übersicht**     | Eine Begrüßung, deine zuletzt geänderten Dateien, eine schnelle Nachricht, deine Repositorys mit offenen Pull-Requests, die dir zugewiesenen Aufgaben und deine Widgets. |
 | **Store**         | Die Apps auf dieser Box mit ihren Einstellungen, den Store und die von dort installierten Apps.                                      |
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
@@ -224,10 +224,11 @@ wird, über den Weg mit dem Ersatzschlüssel unter
 Wenn du diese Seiten nach der Einrichtung zum ersten Mal öffnest, startet
 über der Übersicht eine kurze Tour: sechs Schritte auf jeder Box und einer
 mehr für jede Funktion, die diese Box hat ([Der erste Start](../start/first-run)
-zählt sie auf). **Tour starten**
-unter Einstellungen, Über öffnet sie erneut. Ist in deinem System „Bewegung
-reduzieren“ eingestellt, zeigt jeder Schritt ein Standbild statt eines
-bewegten.
+zählt sie auf). Wen du hinzugefügt hast, bekommt bei der ersten Anmeldung
+eine kürzere eigene Tour mit nur dem, was er nutzen kann. **Tour starten**
+unter Einstellungen, Über oder im Menü unter deinem Namen öffnet sie
+erneut. Ist in deinem System „Bewegung reduzieren“ eingestellt, zeigt jeder
+Schritt ein Standbild statt eines bewegten.
 
 ## Der Hinweis zum Mesh \{#the-mesh-banner}
 

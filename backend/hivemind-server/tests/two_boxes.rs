@@ -2,64 +2,10 @@
 //! as lososd drives them: pair with a code, write at home, hand the head
 //! to a candidate, read there lazily, and drop it after a sign-in elsewhere.
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 
-use losos_hivemind::hybrid::Signer;
-use losos_hivemind_server::index::Index;
-use losos_hivemind_server::pair_link::Pairing;
-use losos_hivemind_server::service::Service;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, UnixListener, UnixStream};
-
-struct Running {
-    control: PathBuf,
-    url: String,
-    objects: PathBuf,
-}
-
-impl Running {
-    async fn start(dir: &Path, name: &str) -> Self {
-        let links = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let url = format!("ws://{}", links.local_addr().expect("addr"));
-        let control = dir.join(format!("{name}.sock"));
-        let desk = UnixListener::bind(&control).expect("control");
-        let objects = dir.join(name);
-        let service = Arc::new(Service {
-            name: name.into(),
-            url: url.clone(),
-            signer: Signer::generate().expect("key"),
-            index: Index::open(&dir.join(format!("{name}.db")))
-                .await
-                .expect("index"),
-            objects: objects.clone(),
-            me: Service::writer_id(name),
-            pairing: Pairing::default(),
-            standby: name != "home.local",
-        });
-        tokio::spawn(service.clone().desk(desk));
-        tokio::spawn(service.run(links));
-        Self {
-            control,
-            url,
-            objects,
-        }
-    }
-
-    async fn ask(&self, line: &str) -> String {
-        let mut stream = UnixStream::connect(&self.control).await.expect("connect");
-        stream
-            .write_all(format!("{line}\n").as_bytes())
-            .await
-            .expect("write");
-        let mut reply = String::new();
-        BufReader::new(stream)
-            .read_line(&mut reply)
-            .await
-            .expect("read");
-        reply.trim_end().to_string()
-    }
-}
+mod common;
+use common::Running;
 
 #[tokio::test]
 async fn a_candidate_reads_lazily_and_drops_after_a_sign_in_elsewhere() {
@@ -69,10 +15,7 @@ async fn a_candidate_reads_lazily_and_drops_after_a_sign_in_elsewhere() {
     let third = Running::start(dir.path(), "third.local").await;
 
     for other in [&cand, &third] {
-        let code = home.ask("pair-show").await;
-        let code = code.strip_prefix("ok\t").expect("a code");
-        let typed = other.ask(&format!("pair-type\t{}\t{code}", home.url)).await;
-        assert_eq!(typed, "ok\thome.local");
+        assert_eq!(home.pair(other).await, "ok\thome.local");
     }
     let stale = third
         .ask(&format!("pair-type\t{}\tabcdabcdabcdabcdabcd", home.url))
