@@ -264,6 +264,19 @@ await check('the bar writes Obsidian and GitHub Markdown, and the read side draw
 
 const DECK = '---\nslides: true\n---\n\n# Kickoff\n\nMatus, October\n\n---\n\n## The garden\n\n- Beds\n- Water\n\n![tomatoes](tomato.png)\n\n---\n\n## Thanks';
 
+await check('the emoji button puts an emoji in at the cursor', async () => {
+  const { page, context, errors } = await openDoc('Plan.md');
+  await type(page, 'Lift off');
+  await toEnd(page);
+  await bar(page).getByRole('button', { name: 'Emoji', exact: true }).click();
+  await page.locator('[data-slot=emoji-picker]').getByRole('searchbox').fill('rocket');
+  await page.keyboard.press('Enter');
+  await page.locator('[data-slot=emoji-picker]').waitFor({ state: 'detached' });
+  assert.equal(await text(page), 'Lift off🚀');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await check('a presentation lays out its slides: text centred, the picture on the right', async () => {
   const { page, context, errors } = await openDoc('Kickoff.md');
   await type(page, DECK);

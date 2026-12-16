@@ -5990,97 +5990,6 @@ async fn post_app_remove(api: web::Data<Api>, req: HttpRequest, body: web::Bytes
     })
 }
 
-/// Where the Lab's libvirt helper listens, from `$LOSOS_LAB_URL`; `None`
-/// when the box runs none (`losos.lab.libvirt.enable` off).
-fn lab_helper() -> Option<std::net::SocketAddr> {
-    std::env::var("LOSOS_LAB_URL")
-        .ok()
-        .and_then(|u| crate::lab::helper_addr(&u))
-}
-
-/// Pass the helper's answer on: its status and its JSON, untouched.
-fn lab_answer(status: u16, body: Vec<u8>) -> HttpResponse {
-    HttpResponse::build(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY))
-        .content_type("application/json")
-        .body(body)
-}
-
-const LAB_NOT_RUNNING: &str = "the Lab's libvirt helper is not running on this box";
-
-/// Relay one call to the Lab's helper and pass its answer on; a 503 when the
-/// helper is off or does not answer. A 204 stays bodiless.
-fn lab_relay(api: &Api, method: &str, path: &str, body: &[u8]) -> HttpResponse {
-    let Some(addr) = lab_helper() else {
-        return err(StatusCode::SERVICE_UNAVAILABLE, LAB_NOT_RUNNING);
-    };
-    match crate::lab::relay(addr, method, path, &api.token, body) {
-        Ok((204, _)) => HttpResponse::NoContent().finish(),
-        Ok((status, body)) => lab_answer(status, body),
-        Err(_) => err(StatusCode::SERVICE_UNAVAILABLE, LAB_NOT_RUNNING),
-    }
-}
-
-/// `GET /api/lab/hello` — can this box run the Lab's guests under libvirt?
-/// A 200 either way; `available: false` names why not. See `crate::lab`.
-async fn get_lab_hello(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/hello", false, || {
-        let Some(addr) = lab_helper() else {
-            return HttpResponse::Ok()
-                .json(serde_json::json!({ "available": false, "reason": "off" }));
-        };
-        match crate::lab::relay(addr, "GET", "/lab/v1/hello", &api.token, b"") {
-            Ok((200, body)) => lab_answer(200, body),
-            Ok((status, _)) => {
-                tracing::warn!(status, "lab helper answered hello with an error");
-                HttpResponse::Ok()
-                    .json(serde_json::json!({ "available": false, "reason": "helperError" }))
-            }
-            Err(e) => {
-                tracing::info!("lab helper not reachable: {e}");
-                HttpResponse::Ok()
-                    .json(serde_json::json!({ "available": false, "reason": "notRunning" }))
-            }
-        }
-    })
-}
-
-/// `POST /api/lab/guests` — start a guest; the helper checks the body.
-async fn post_lab_guest(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/guests", true, || {
-        if body.len() > crate::lab::MAX_BODY {
-            return err(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "the guest request is too big",
-            );
-        }
-        lab_relay(&api, "POST", "/lab/v1/guests", &body)
-    })
-}
-
-/// `POST /api/lab/virt-ticket` — a single-use ticket for the libvirt relay
-/// socket at `/api/lab/virt`, which nginx proxies to the helper directly.
-/// The ticket opens libvirt at the helper's uid, so it wants the admin token
-/// like a create, and the request is audited. No body.
-async fn post_lab_virt_ticket(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/virt-ticket", true, || {
-        lab_relay(&api, "POST", "/lab/v1/virt-ticket", b"")
-    })
-}
-
-/// `DELETE /api/lab/guests/{key}` — stop a guest.
-async fn delete_lab_guest(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    key: web::Path<String>,
-) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/guests", true, || {
-        if !crate::lab::valid_key(&key) {
-            return err(StatusCode::BAD_REQUEST, "that is not a guest key");
-        }
-        lab_relay(&api, "DELETE", &format!("/lab/v1/guests/{key}"), b"")
-    })
-}
-
 /// `losos.lab.ordering.enable`, which modules/daemon.nix passes as
 /// `LOSOS_LAB_ORDERING=1`.
 fn lab_ordering() -> bool {
@@ -8330,10 +8239,30 @@ async fn get_store_skills(api: web::Data<Api>, req: HttpRequest) -> HttpResponse
     })
 }
 
+/// `GET /api/store/templates` — the document templates checked in with
+/// lososd; no network.
+async fn get_store_templates(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    guarded(&api, &req, "/api/store/templates", false, || {
+        HttpResponse::Ok().json(crate::store::templates::Template::catalogue())
+    })
+}
+
+impl Principal {
+    /// The LosOS Cloud account a template lands in: the owner's files are
+    /// `notshared`'s, everyone else's carry their own name.
+    fn cloud_user(&self) -> String {
+        match self.person() {
+            Some(p) if !p.groups.iter().any(|g| g == crate::people::OWNER) => p.name.clone(),
+            _ => crate::setup::DEFAULT_ADMIN_USER.to_string(),
+        }
+    }
+}
+
 /// `GET /api/store/installed`.
 async fn get_store_installed(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/installed", false, || {
-        run(&api, |b| store_value(crate::store::installed(b)))
+    guarded_as(&api, &req, "/api/store/installed", false, |who| {
+        let viewer = who.cloud_user();
+        run(&api, |b| store_value(crate::store::installed(b, &viewer)))
     })
 }
 
@@ -8347,6 +8276,14 @@ async fn post_store_install(
     guarded_as(&api, &req, "/api/store/install", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::store::InstallRequest::parse(&doc) {
+            Ok(request) if request.item_id.starts_with("template:") => {
+                let user = who.cloud_user();
+                run(&api, |b| {
+                    store_value(crate::store::templates::Template::install(
+                        b, &request, &user,
+                    ))
+                })
+            }
             Ok(request) => {
                 let admin = who.is_admin();
                 run(&api, |b| {
@@ -8366,9 +8303,9 @@ async fn delete_store_installed(
     id: web::Path<String>,
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/installed/{id}", true, |who| {
-        let admin = who.is_admin();
+        let (admin, viewer) = (who.is_admin(), who.cloud_user());
         run(&api, |b| {
-            store_value(crate::store::cmd_remove(b, &id, admin))
+            store_value(crate::store::cmd_remove_as(b, &id, admin, &viewer))
         })
     })
 }
@@ -8506,6 +8443,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/store/mcps", web::get().to(get_store_mcps))
                 .route("/api/store/services", web::get().to(get_store_services))
                 .route("/api/store/skills", web::get().to(get_store_skills))
+                .route("/api/store/templates", web::get().to(get_store_templates))
                 .route("/api/store/installed", web::get().to(get_store_installed))
                 .route("/api/store/install", web::post().to(post_store_install))
                 .route(
@@ -8758,13 +8696,9 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     "/api/vms/images/remove",
                     web::post().to(post_vm_image_remove),
                 )
-                .route("/api/lab/hello", web::get().to(get_lab_hello))
                 .route("/api/lab/order", web::get().to(get_lab_order))
                 .route("/api/lab/order", web::post().to(post_lab_order))
                 .route("/api/lab/order/pay", web::post().to(post_lab_order_pay))
-                .route("/api/lab/guests", web::post().to(post_lab_guest))
-                .route("/api/lab/guests/{key}", web::delete().to(delete_lab_guest))
-                .route("/api/lab/virt-ticket", web::post().to(post_lab_virt_ticket))
                 .route("/api/domains", web::get().to(get_domains))
                 .route("/api/domains", web::post().to(post_domain_add))
                 .route("/api/domains/remove", web::post().to(post_domain_remove))

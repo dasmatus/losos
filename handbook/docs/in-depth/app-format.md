@@ -120,7 +120,7 @@ the reason. Sending the same name again replaces the app and keeps its data
 and its port.
 
 The app gets a port from `losos.apps.ports`, reachable from the local
-network only. **Remove** on the **Apps** pane, or `POST /api/apps/remove`,
+network only. **Remove** on the **Store** pane, or `POST /api/apps/remove`,
 stops it and closes the port. The data folder stays.
 
 ## The box's own apps
@@ -149,7 +149,7 @@ At every boot `losos-builtin-board.service` shapes it like an installed app
 and starts it. With `path`, the front door serves it there, with the prefix
 stripped, to the LAN only unless `lanOnly = false`; `locationConfig` adds
 nginx lines to that location. Its name
-cannot be taken by an installed app, and the **Apps** pane cannot remove it.
+cannot be taken by an installed app, and the **Store** pane cannot remove it.
 
 :::caution[Who is calling]
 An app on the host network listens on a port every process on the box can

@@ -125,7 +125,7 @@ najviac 39 malých písmen, číslic alebo pomlčiek. Súbory sú text, najviac
 toho istého názvu znova aplikáciu nahradí a zachová jej dáta aj port.
 
 Aplikácia dostane port z `losos.apps.ports`, dostupný iba z lokálnej siete.
-**Odstrániť** na paneli **Aplikácie** alebo `POST /api/apps/remove` ju
+**Odstrániť** na paneli **Obchod** alebo `POST /api/apps/remove` ju
 zastaví a port zatvorí. Priečinok s dátami zostane.
 
 ## Vlastné aplikácie zariadenia
@@ -154,7 +154,7 @@ Pri každom štarte ju `losos-builtin-board.service` upraví ako
 nainštalovanú aplikáciu a spustí. S `path` ju vstupná brána podáva na tejto
 ceste, bez predpony a iba do lokálnej siete, ak nie je `lanOnly = false`;
 `locationConfig` pridá do tej location riadky nginx.
-Jej názov si nainštalovaná aplikácia nemôže vziať a panel **Aplikácie** ju
+Jej názov si nainštalovaná aplikácia nemôže vziať a panel **Obchod** ju
 nemôže odstrániť.
 
 :::caution[Kto volá]

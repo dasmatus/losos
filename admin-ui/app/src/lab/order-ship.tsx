@@ -61,14 +61,14 @@ export function OrderShip({ ship, onShip, countries, locale, payer, password, on
   const set = (key: keyof Shipping) => (value: string) => onShip({ ...ship, [key]: value });
   return (
     <div className="flex flex-col gap-3">
-      <Line id="name" label={t("lab.order.name")} value={ship.name} onChange={set("name")} disabled={disabled} auto="shipping name" />
-      <Line id="street" label={t("lab.order.street")} value={ship.street} onChange={set("street")} disabled={disabled} auto="shipping street-address" />
+      <Line id="name" label={t("dg.order.name")} value={ship.name} onChange={set("name")} disabled={disabled} auto="shipping name" />
+      <Line id="street" label={t("dg.order.street")} value={ship.street} onChange={set("street")} disabled={disabled} auto="shipping street-address" />
       <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
-        <Line id="city" label={t("lab.order.city")} value={ship.city} onChange={set("city")} disabled={disabled} auto="shipping address-level2" />
-        <Line id="postal" label={t("lab.order.postal")} value={ship.postal} onChange={set("postal")} disabled={disabled} auto="shipping postal-code" />
+        <Line id="city" label={t("dg.order.city")} value={ship.city} onChange={set("city")} disabled={disabled} auto="shipping address-level2" />
+        <Line id="postal" label={t("dg.order.postal")} value={ship.postal} onChange={set("postal")} disabled={disabled} auto="shipping postal-code" />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="order-country">{t("lab.order.country")}</Label>
+        <Label htmlFor="order-country">{t("dg.order.country")}</Label>
         <NativeSelect id="order-country" value={ship.country} disabled={disabled} onChange={(e) => set("country")(e.target.value)} data-testid="order-country">
           {countries.map((c) => (
             <NativeSelectOption key={c} value={c}>
@@ -81,19 +81,19 @@ export function OrderShip({ ship, onShip, countries, locale, payer, password, on
         <Alert variant="warn" data-testid="order-no-wallet">
           <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           <AlertDescription>
-            {t("lab.order.noWallet")} <a className="underline" href="/settings/market">{t("lab.order.openMarket")}</a>
+            {t("dg.order.noWallet")} <a className="underline" href="/settings/market">{t("dg.order.openMarket")}</a>
           </AlertDescription>
         </Alert>
       ) : payer ? (
         <div className="flex flex-col gap-3 border-t border-hair pt-3">
           <div className="flex items-baseline justify-between gap-3 text-[14px]">
-            <span className="font-semibold">{t("lab.order.from")}</span>
+            <span className="font-semibold">{t("dg.order.from")}</span>
             <span className="tabular-nums" data-testid="order-payer">
-              {t(payer.kind === "box" ? "lab.order.fromBox" : "lab.order.fromBrowser", { address: shortAddress(payer.address) })}
+              {t(payer.kind === "box" ? "dg.order.fromBox" : "dg.order.fromBrowser", { address: shortAddress(payer.address) })}
             </span>
           </div>
           {payer.kind === "box" && (
-            <Line id="password" type="password" label={t("lab.order.password")} value={password} onChange={onPassword} disabled={disabled} auto="current-password" />
+            <Line id="password" type="password" label={t("dg.order.password")} value={password} onChange={onPassword} disabled={disabled} auto="current-password" />
           )}
         </div>
       ) : null}

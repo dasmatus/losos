@@ -634,10 +634,6 @@
             ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
-            # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
-            # off by default): the `losos-registrar lab` helper lososd relays
-            # /api/lab to.
-            ./modules/lab.nix
             # LosOS Repos, the box's Git server (backend/src/forge/).
             ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.
@@ -887,6 +883,9 @@
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
+        # Presentation mode: Alt+Shift+H paints Your account's secrets as
+        # bars; the output holds the pull request's pictures.
+        losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
         # The admin pages with JavaScript off, from sign-in to a rebuild, with
         # the pull request's pictures (nix/tests/no-js.nix).
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
@@ -1022,6 +1021,8 @@
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
         # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
+        # The store's document templates, added and opened in Office (nix/tests/office-templates.nix).
+        losos-office-templates = import ./nix/tests/office-templates.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route
         # (nix/tests/sheets.nix).
         losos-sheets = import ./nix/tests/sheets.nix {

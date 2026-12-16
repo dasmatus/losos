@@ -424,7 +424,6 @@ export function hookCratesFor(files: string): string[] {
     }
     if (f.startsWith("backend/plugins/")) want.add("backend");
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
-    if (f.startsWith("admin-ui/lab/core/")) want.add("admin-ui/lab/render");
     // speedrun's two crates keep no tests of their own: speedrun-tests has them.
     if (
       f.startsWith("tools/speedrun/speedrun/") ||
@@ -547,8 +546,6 @@ export function hookBendArgv(args: string[]): string[] | null {
 // made by `bun run` has no such file and is left alone.
 const wasmPkgs: Array<[string, string]> = [
   ["src/lab/core-pkg", "losos-lab-core"],
-  ["src/lab/virt-pkg", "losos-lab-virt"],
-  ["src/lab/render-pkg", "losos-lab-render"],
   ["src/mdx/pkg", "losos-mdx-wasm"],
   ["src/sheets/pkg", "losos-sheets-wasm"],
 ];

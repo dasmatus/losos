@@ -9,12 +9,10 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 # "signal": the serve loop installs a SIGTERM/SIGINT handler for graceful
-# shutdown. "process": `lab` drives libvirt through the `virsh` CLI and
-# nothing else in this crate spawns a child.
+# shutdown. "process": the operator's sealing scripts and Tang's tools run
+# as children.
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util", "signal", "process"] }
-# "ws": `lab` bridges a guest's serial console and network cards to the
-# browser over WebSockets.
-axum = { version = "0.8", features = ["ws"] }
+axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # reqwest 0.13's rustls feature selects aws-lc-rs, the same provider the
@@ -59,7 +57,7 @@ tonic = { version = "0.14", default-features = false, features = ["channel", "co
 tonic-prost = "0.14"
 prost = "0.14"
 # `stream::unfold` turns a buyer's stored disk image into a response body
-# (`server/vm.rs`). Already in the lock tree through axum's "ws".
+# (`server/vm.rs`). Already in the lock tree through axum.
 futures-util = { version = "0.3", default-features = false }
 # The terminal envelope (`crate::operator`): the same OpenPGP code the box
 # uses, from the box's crate tree, so the two sides cannot drift.
@@ -89,11 +87,6 @@ base64 = "0.23"
 [dev-dependencies]
 # Paused time for the CI queue's lease and grace tests (`ci.rs`).
 tokio = { version = "1", features = ["test-util"] }
-# tests/lab.rs talks to the helper's console and NIC WebSockets as the
-# browser would. Both are already in the lock tree through axum's "ws" and
-# reqwest, so the test client vendors nothing new.
-tokio-tungstenite = "0.30"
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # tests/zcash.rs serves compact blocks from in-process lightwalletd stand-ins,
 # and builds the Orchard and Ironwood notes it puts in them.
 tonic = { version = "0.14", default-features = false, features = ["server", "router", "codegen"] }
