@@ -15,9 +15,10 @@
 # stays true.
 #
 # The logos are brand/losos-cloud.svg and brand/losos-repos.svg, drawn by
-# brand/marks.py around brand/salmon.png (a live coho salmon cut out of a
-# NOAA Fisheries photo, see brand/CREDITS.md; the SVGs embed it as a data:
-# URI so each stands alone).
+# brand/marks.py around the salmon (a live coho salmon cut out of a NOAA
+# Fisheries photo, kept in losos-project/common, see brand/CREDITS.md; the
+# SVGs embed it as a data: URI so each stands alone). LosOS Login's logo is
+# the salmon itself, the copy marks.py keeps in the SPA's assets.
 # The favicon's rasters are rendered from those SVGs here, so they cannot
 # fall out of step with them.
 #
@@ -29,6 +30,7 @@
 let
   tokens = ../app/src/styles/tokens.css;
   brand = ./brand;
+  salmon = ../app/assets/images/salmon.png;
 
   # Rasters: <size> <svg> <out>. rsvg-convert draws the embedded salmon
   # through gdk-pixbuf; ImageMagick only packs already-rendered PNGs into
@@ -52,7 +54,7 @@ let
         # this directory in place of its own when one is there
         # (internal/server/handlers.go, AssetOverride).
         au="$out/authelia"
-        install -Dm0644 ${brand}/salmon.png "$au/logo.png"
+        install -Dm0644 ${salmon} "$au/logo.png"
         ${render 16 "${brand}/losos-cloud.svg" "au-16.png"}
         ${render 32 "${brand}/losos-cloud.svg" "au-32.png"}
         ${render 48 "${brand}/losos-cloud.svg" "au-48.png"}

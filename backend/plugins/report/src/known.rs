@@ -8,7 +8,7 @@
 //! never documented this way: each is a bug, or a box too small, worth
 //! hearing about.
 
-use crate::normalise;
+use crate::ReportText;
 use serde_json::Value;
 
 const KNOWN: &str = include_str!("../known.json");
@@ -57,7 +57,7 @@ pub fn all() -> Vec<(Known, Vec<String>)> {
             let when = k["when"]
                 .as_array()?
                 .iter()
-                .filter_map(|w| w.as_str().map(normalise))
+                .filter_map(|w| w.as_str().map(ReportText::normalised))
                 .filter(|w| !w.is_empty())
                 .collect();
             Some((known, when))
@@ -69,7 +69,7 @@ pub fn all() -> Vec<(Known, Vec<String>)> {
 /// message and the last lines of its log.
 #[must_use]
 pub fn documented(text: &str) -> Option<Known> {
-    let text = normalise(text);
+    let text = text.normalised();
     all()
         .into_iter()
         .find(|(_, when)| when.iter().any(|w| text.contains(w.as_str())))

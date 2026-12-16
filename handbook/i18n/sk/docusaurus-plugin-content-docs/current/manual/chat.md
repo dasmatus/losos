@@ -182,6 +182,12 @@ aplikácii.
 
 Hovory začaté v LosOS Chat zvonia len v LosOS Chat.
 
+Ak ťa prihlásená aplikácia zrazu znova žiada o prihlásenie,
+prihlás sa ešte raz cez LosOS Login. Box si vedie zoznam, ktoré zariadenia
+chatu patria stránke chatu; keď sa tento zoznam nedá prečítať, box ho
+zostaví znova a aplikácia prihlásená predtým sa potom počíta ako stránka
+chatu a musí sa prihlásiť znova. Samotný LosOS Chat sa to netýka.
+
 ## Iné LosOS boxy \{#other-losos-boxes}
 
 Chat dosiahne LosOS boxy vo vašej sieti. Napíšte z `mattbox.local` na
