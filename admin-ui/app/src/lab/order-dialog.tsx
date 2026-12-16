@@ -1,6 +1,7 @@
 /* The order dialog: the boxes and gateways on the canvas as a cart, priced
- * by the official edge's catalogue, checked out on Stripe's page. Drawn only
- * when lososd says ordering is on (order.ts). */
+ * by the official edge's catalogue, shipped to the address given here and
+ * paid in USDC from the box's wallet. Drawn only when lososd says ordering
+ * is on (order.ts). */
 
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
@@ -11,12 +12,14 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, Dial
 import { Spinner } from "@/components/ui/spinner";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { actions } from "./actions";
-import { type CatalogueItem, checkout, money, SKU_OF_TYPE } from "./order";
+import { confirmPaid, money, placeOrder, type Shipping, SKU_OF_TYPE } from "./order";
+import { OrderCart } from "./order-cart";
+import { emptyShipping, OrderShip, shippingComplete } from "./order-ship";
+import { findPayer, type Payer, pickChain, sendTransfer } from "./pay-usdc";
 import { useLab } from "./store";
-import { Info, Minus, Plus } from "@keyline-icons/react";
+import { Info } from "@keyline-icons/react";
 
-const MAX_QUANTITY = 20;
+type Step = "cart" | "ship" | "paid";
 
 /** How many of each sku the setup on the canvas has. */
 function counted(types: string[]): Record<string, number> {
@@ -28,47 +31,18 @@ function counted(types: string[]): Record<string, number> {
   return out;
 }
 
-function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; value: number; onChange: (n: number) => void; disabled: boolean }) {
-  const t = useT();
-  return (
-    <div className="flex items-center gap-1.5">
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        aria-label={t("lab.order.fewer", { name: item.name })}
-        disabled={disabled || value <= 0}
-        onClick={() => onChange(value - 1)}
-      >
-        <KeylineIcon icon={Minus} size={15} strokeWidth={1.8} color="currentColor" />
-      </Button>
-      <output
-        className="w-7 text-center text-[14px] font-semibold tabular-nums"
-        aria-label={t("lab.order.quantity", { name: item.name })}
-        aria-live="polite"
-        data-testid={`order-qty-${item.sku}`}
-      >
-        {value}
-      </output>
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        aria-label={t("lab.order.more", { name: item.name })}
-        disabled={disabled || value >= MAX_QUANTITY}
-        onClick={() => onChange(value + 1)}
-      >
-        <KeylineIcon icon={Plus} size={15} strokeWidth={1.8} color="currentColor" />
-      </Button>
-    </div>
-  );
-}
-
 export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const s = useLab();
   const t = useT();
   const titleId = React.useId();
   const descId = React.useId();
   const ordering = s.ordering;
+  const catalogue = ordering?.enabled && ordering.available ? ordering.catalogue : null;
   const [quantities, setQuantities] = React.useState<Record<string, number>>({});
+  const [step, setStep] = React.useState<Step>("cart");
+  const [ship, setShip] = React.useState<Shipping>(emptyShipping(""));
+  const [payer, setPayer] = React.useState<Payer | null | undefined>(undefined);
+  const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
 
@@ -76,32 +50,45 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   const onCanvas = counted(types);
   // Every opening starts again from the canvas.
   const typesKey = types.join(",");
+  const firstCountry = catalogue?.countries[0] ?? "";
   React.useEffect(() => {
     if (!open) return;
     setQuantities(counted(typesKey ? typesKey.split(",") : []));
+    setStep("cart");
+    setShip(emptyShipping(firstCountry));
+    setPassword("");
     setProblem(null);
     setBusy(false);
-  }, [open, typesKey]);
+  }, [open, typesKey, firstCountry]);
+  React.useEffect(() => {
+    if (step === "ship" && payer === undefined) void findPayer().then(setPayer);
+  }, [step, payer]);
 
   if (!ordering?.enabled) return null;
   const locale = intlTag();
-  const catalogue = ordering.available ? ordering.catalogue : null;
   const lines = catalogue ? catalogue.items.map((item) => ({ item, quantity: quantities[item.sku] ?? 0 })) : [];
   const total = lines.reduce((sum, l) => sum + l.item.unit_amount * l.quantity, 0);
-  const countries = catalogue ? new Intl.DisplayNames([locale], { type: "region" }) : null;
+  const ready = shippingComplete(ship) && !!payer && (payer.kind === "browser" || password.length > 0);
 
   const pay = async () => {
+    if (!payer) return;
     setBusy(true);
     setProblem(null);
-    const result = await checkout(lines.filter((l) => l.quantity > 0).map((l) => ({ sku: l.item.sku, quantity: l.quantity })));
-    if ("url" in result) {
-      // The setup is kept in this browser, so coming back finds it.
-      actions().keepLast();
-      window.location.assign(result.url);
-      return;
+    try {
+      const items = lines.filter((l) => l.quantity > 0).map((l) => ({ sku: l.item.sku, quantity: l.quantity }));
+      const placed = await placeOrder(items, ship, payer.address);
+      if ("error" in placed) throw new Error(placed.error);
+      const chain = await pickChain(placed.invoice, payer.address);
+      if (!chain) throw new Error("no network");
+      const tx = await sendTransfer(placed.invoice, chain, payer, password);
+      const refused = await confirmPaid(placed.invoice.order_id, tx, chain.network);
+      if (refused) throw new Error(refused);
+      setStep("paid");
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    setProblem(result.error);
   };
 
   return (
@@ -115,7 +102,7 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       data-testid="order-dialog"
     >
       <DialogHeader>
-        <DialogTitle id={titleId}>{t("lab.order.title")}</DialogTitle>
+        <DialogTitle id={titleId}>{t(step === "ship" ? "lab.order.shipTitle" : "lab.order.title")}</DialogTitle>
         <DialogDescription id={descId}>
           {t("lab.order.counted", {
             boxes: t("lab.order.boxes", { count: onCanvas["box"] ?? 0 }),
@@ -129,54 +116,56 @@ export function OrderDialog({ open, onOpenChange }: { open: boolean; onOpenChang
             <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <AlertDescription>{t(ordering.reason === "noOfficialEdge" ? "lab.order.noOfficialEdge" : "lab.order.notSold")}</AlertDescription>
           </Alert>
+        ) : step === "paid" ? (
+          <Alert data-testid="order-paid">
+            <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <AlertDescription>{t("lab.order.paid", { name: ship.name, city: ship.city })}</AlertDescription>
+          </Alert>
+        ) : step === "cart" ? (
+          <OrderCart
+            catalogue={ordering.catalogue}
+            lines={lines}
+            total={total}
+            locale={locale}
+            disabled={busy}
+            onQuantity={(sku, n) => setQuantities((q) => ({ ...q, [sku]: n }))}
+          />
         ) : (
-          <>
-            <ul className="flex flex-col divide-y divide-hair rounded-control border border-line">
-              {lines.map(({ item, quantity }) => (
-                <li key={item.sku} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3.5 py-3 min-[520px]:grid-cols-[minmax(0,1fr)_auto_6.5rem]">
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-semibold">{item.name}</div>
-                    {item.detail && <div className="text-[12.5px] leading-snug text-muted">{item.detail}</div>}
-                    <div className="text-[12.5px] text-muted tabular-nums">{money(item.unit_amount, catalogue!.currency, locale)}</div>
-                  </div>
-                  <Stepper
-                    item={item}
-                    value={quantity}
-                    disabled={busy}
-                    onChange={(n) => setQuantities((q) => ({ ...q, [item.sku]: Math.max(0, Math.min(MAX_QUANTITY, n)) }))}
-                  />
-                  <div className="col-span-2 text-right text-[14px] tabular-nums min-[520px]:col-span-1">
-                    {money(item.unit_amount * quantity, catalogue!.currency, locale)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-baseline justify-between px-1">
-              <span className="text-[14px] font-semibold">{t("lab.order.total")}</span>
-              <span className="text-[17px] font-semibold tabular-nums" data-testid="order-total">
-                {money(total, catalogue!.currency, locale)}
-              </span>
-            </div>
-            <p className="px-1 text-[12.5px] leading-snug text-muted">
-              {t("lab.order.ships", { countries: catalogue!.countries.map((c) => countries?.of(c) ?? c).join(", ") })}
-            </p>
-            {problem && (
-              <Alert variant="crit" role="alert">
-                <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                <AlertDescription>{t("lab.order.failed", { detail: problem })}</AlertDescription>
-              </Alert>
-            )}
-          </>
+          <OrderShip
+            ship={ship}
+            onShip={setShip}
+            countries={ordering.catalogue.countries}
+            locale={locale}
+            payer={payer}
+            password={password}
+            onPassword={setPassword}
+            disabled={busy}
+          />
+        )}
+        {problem && (
+          <Alert variant="crit" role="alert">
+            <KeylineIcon icon={Info} size={17} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <AlertDescription>{t("lab.order.failed", { detail: problem })}</AlertDescription>
+          </Alert>
         )}
       </DialogBody>
       <DialogFooter>
-        <Button variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>
-          {t("lab.order.cancel")}
-        </Button>
-        {ordering.available && (
-          <Button disabled={busy || total === 0} onClick={() => void pay()} data-testid="order-pay">
+        {step === "paid" ? (
+          <Button onClick={() => onOpenChange(false)}>{t("lab.order.done")}</Button>
+        ) : (
+          <Button variant="secondary" disabled={busy} onClick={() => (step === "ship" ? setStep("cart") : onOpenChange(false))}>
+            {t(step === "ship" ? "lab.order.back" : "lab.order.cancel")}
+          </Button>
+        )}
+        {ordering.available && step === "cart" && (
+          <Button disabled={total === 0} onClick={() => setStep("ship")} data-testid="order-next">
+            {t("lab.order.next")}
+          </Button>
+        )}
+        {ordering.available && step === "ship" && (
+          <Button disabled={busy || !ready} onClick={() => void pay()} data-testid="order-pay">
             {busy && <Spinner size={15} />}
-            {busy ? t("lab.order.paying") : t("lab.order.pay")}
+            {busy ? t("lab.order.paying") : t("lab.order.pay", { amount: money(total, ordering.catalogue.currency, locale) })}
           </Button>
         )}
       </DialogFooter>
