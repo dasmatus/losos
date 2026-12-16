@@ -127,7 +127,7 @@ function featureText(id: string, part: "title" | "detail"): string | null {
 }
 
 /* The name as the row's title when no override exists: "configRepo" reads
- * "Config repo", "lab.libvirt" reads "Lab libvirt". */
+ * "Config repo", "lab.ordering" reads "Lab ordering". */
 function prettify(id: string): string {
   return id
     .replace(/[.]/g, " ")

@@ -24,7 +24,7 @@ and pushes with a token of its own, which git asks for as the password:
 `losos repos setup` makes one ([The terminal client](terminal)). The box's own
 configuration is the private repository `notshared/losos-config`
 ([Administration](../in-depth/administration)). Clone addresses follow the
-address you reached the box by. Turn it off in the **Apps** pane if the box is not for code.
+address you reached the box by. Turn it off in the **Store** pane if the box is not for code.
 
 ## LosOS Sheets
 
@@ -33,7 +33,7 @@ grid and a read-only SQL view read the same workbook; an `mdx` column
 renders with the box's sanitizer. Excel files import, and a workbook
 travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 
-## The Apps pane
+## The Store pane \{#the-apps-pane}
 
 For each app the pane shows whether it is on, and a link. Under them,
 LosOS Cloud and LosOS Repos each have a fold of their own, closed until you
@@ -77,7 +77,7 @@ not need the edge.
 
 ## Settings for everyone
 
-In the LosOS Cloud and LosOS Repos folds, the Apps pane has the settings that
+In the LosOS Cloud and LosOS Repos folds, the Store pane has the settings that
 hold for every account in each app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
@@ -137,7 +137,7 @@ The **Statistics** widget puts the last hour on the Overview. Add it under
 Small apps of your own, a shopping list, a chore chart, a reading list,
 that you describe and the AI on the box writes
 ([Build with AI](../in-depth/widget-builder)). They are under **Your
-apps** on the Apps page. **Make an app** opens the editor. Describe the app
+apps** on the Store page. **Make an app** opens the editor. Describe the app
 on the **Build with AI** tab, or write its code on the **Code** tab. The
 preview beside it is the real app, so you can use it before you save it.
 It forgets what you enter; the saved app keeps its data on the box.

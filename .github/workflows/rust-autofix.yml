@@ -53,8 +53,6 @@ jobs:
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml
             cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/virt-rpc/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/render/Cargo.toml
             cargo fmt --manifest-path admin-ui/tui/Cargo.toml
             cargo fmt --manifest-path edge/contracts/solana/Cargo.toml
 
@@ -65,8 +63,6 @@ jobs:
             cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/registrar/Cargo.toml --all-targets -- -D warnings
             cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/vercel/Cargo.toml --all-targets -- -D warnings
             cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/lab/core/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/lab/virt-rpc/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/lab/render/Cargo.toml --all-targets -- -D warnings
             cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/tui/Cargo.toml --all-targets -- -D warnings
             cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/contracts/solana/Cargo.toml --all-targets -- -D warnings
           '

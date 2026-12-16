@@ -157,7 +157,7 @@ impl Launch {
                 }
                 Some(found)
             }
-            StoreKind::Skill | StoreKind::Config => None,
+            StoreKind::Skill | StoreKind::Config | StoreKind::Template => None,
         }
     }
 }
