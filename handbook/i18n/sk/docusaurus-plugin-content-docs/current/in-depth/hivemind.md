@@ -61,7 +61,9 @@ Zápisy urobené na dvoch boxoch naraz sa zlúčia bez straty:
 - úprava vyhrá nad súčasným zmazaním;
 - zmazanie urobené po úprave ostane zmazané;
 - dve súčasné úpravy jedného súboru ostanú obe, druhá ako
-  `meno (from box).ext`;
+  `meno (from box).ext`, alebo `meno (from box) 2.ext`, keď je to meno
+  obsadené;
 - dva naraz zmenené priečinky sa zlúčia položku po položke.
 
-Výsledok je rovnaký, nech zlučuje ktorýkoľvek box.
+Výsledok je rovnaký, nech zlučuje ktorýkoľvek box a v akomkoľvek poradí
+sa verzie stretnú.
