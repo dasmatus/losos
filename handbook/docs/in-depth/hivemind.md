@@ -7,11 +7,12 @@ mdx:
 
 # Hivemind
 
-Hivemind is how one box will serve the people of another box that is too
+Hivemind is how one box serves the people of another box that is too
 busy, and how pooled storage will be replicated between boxes. Its core,
-the format and the sync rules, is in `backend/hivemind`. The box-to-box
-link, the edge's failover and replicated volumes are built on top of it in
-later releases.
+the format and the sync rules, is in `backend/hivemind`; the service that
+keeps hives on a box and talks to paired boxes, `losos-hivemind`, is in
+`backend/hivemind-server`. The edge's failover and replicated volumes are
+built on top of it in later releases.
 
 ## Objects
 
@@ -64,3 +65,32 @@ Writes made on two boxes at once merge without losing either:
 
 The result is the same whichever box merges, and in whatever order the
 versions meet.
+
+## Pairing
+
+Two boxes trust each other only once their owner pairs them. One box shows
+a 20-character code; the owner types it on the other. Each side proves it
+knows the code over its own public key, so a box in the middle without the
+code cannot put its key in place of either. A code works once, right or
+wrong, and for ten minutes. The pairing path answers only while a code is
+showing.
+
+## The link
+
+Paired boxes talk over a WebSocket on the LAN port 2334. The link opens
+with a handshake in which both boxes sign everything said so far with
+their keys, ECDSA P-521 and ML-DSA-87 together, and the dialling box sends
+a key made for that link alone, P-521 and ML-KEM-1024 together. Every
+frame after the handshake is sealed with AES-256-GCM under keys from that
+exchange, one per direction, and numbered, so a box in the middle can
+neither read a frame nor replay, reorder or reflect one. A box that is not
+paired is refused at the handshake.
+
+## Candidates
+
+A person's hive lives on their home box, the first box the edge sent them
+to. While the home box is busy, it hands their head to the paired boxes
+the edge suggests, and the box they sign in on fetches only what they open.
+The other candidates delete their copy at once; the one they used deletes
+it when the session ends. Only a box that shares its storage takes in
+other people's data, and it holds only sealed objects it has no key for.
