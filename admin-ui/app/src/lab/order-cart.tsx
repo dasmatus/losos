@@ -20,12 +20,12 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
   const t = useT();
   return (
     <div className="flex items-center gap-1.5">
-      <Button variant="secondary" size="icon-sm" aria-label={t("lab.order.fewer", { name: item.name })} disabled={disabled || value <= 0} onClick={() => onChange(value - 1)}>
+      <Button variant="secondary" size="icon-sm" aria-label={t("dg.order.fewer", { name: item.name })} disabled={disabled || value <= 0} onClick={() => onChange(value - 1)}>
         <KeylineIcon icon={Minus} size={15} strokeWidth={1.8} color="currentColor" />
       </Button>
       <output
         className="w-7 text-center text-[14px] font-semibold tabular-nums"
-        aria-label={t("lab.order.quantity", { name: item.name })}
+        aria-label={t("dg.order.quantity", { name: item.name })}
         aria-live="polite"
         data-testid={`order-qty-${item.sku}`}
       >
@@ -34,7 +34,7 @@ function Stepper({ item, value, onChange, disabled }: { item: CatalogueItem; val
       <Button
         variant="secondary"
         size="icon-sm"
-        aria-label={t("lab.order.more", { name: item.name })}
+        aria-label={t("dg.order.more", { name: item.name })}
         disabled={disabled || value >= Cart.MaxQuantity}
         onClick={() => onChange(value + 1)}
       >
@@ -81,7 +81,7 @@ export function OrderCart({
         ))}
       </ul>
       <div className="flex items-baseline justify-between px-1">
-        <span className="text-[14px] font-semibold">{t("lab.order.total")}</span>
+        <span className="text-[14px] font-semibold">{t("dg.order.total")}</span>
         <span className="text-[17px] font-semibold tabular-nums" data-testid="order-total">
           {money(total, catalogue.currency, locale)}
         </span>
