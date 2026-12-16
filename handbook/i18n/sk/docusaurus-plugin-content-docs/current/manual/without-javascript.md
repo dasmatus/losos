@@ -31,7 +31,8 @@ presmeruje na `https://`.
 
 ## Čo funguje \{#what-works}
 
-- **Prehľad.** Meno zariadenia, či odpovedá, dlaždice a ako je plný disk.
+- **Prehľad.** Pozdrav, či zariadenie odpovedá, cesta k nedávnym súborom,
+  repozitárom a úlohám a rýchla správa, ktorá otvorí LosOS Chat.
 - **Úložisko.** Koľko miesta je obsadeného a voľného a použitie rezervy,
   ktoré sa najprv opýta.
 - **Sieť.** Meno zariadenia, dostupnosť zvonka domácej siete a vaše vlastné

@@ -29,7 +29,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 
 | Sekcia         | Čo tam je                                                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Prehľad**    | Či zariadenie odpovedá a ako dlho, karta úložiska, dlaždice aplikácií a vaša nástenka widgetov.                                   |
+| **Prehľad**    | Pozdrav, vaše nedávne súbory, rýchla správa, vaše repozitáre s otvorenými pull requestmi, úlohy pridelené vám a vaše widgety.   |
 | **Obchod**     | Aplikácie na tomto zariadení s ich nastaveniami, obchod a aplikácie nainštalované z neho.                                         |
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |

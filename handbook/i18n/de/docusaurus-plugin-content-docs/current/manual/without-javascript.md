@@ -33,8 +33,9 @@ wird auf `https://` umgeleitet.
 
 ## Was funktioniert \{#what-works}
 
-- **Übersicht.** Der Name der Box, ob sie antwortet, die Kacheln und wie
-  voll die Festplatte ist.
+- **Übersicht.** Die Begrüßung, ob die Box antwortet, der Weg zu deinen
+  zuletzt geänderten Dateien, Repositorys und Aufgaben, und die schnelle
+  Nachricht, die LosOS Chat öffnet.
 - **Speicher.** Wie viel Platz belegt und frei ist, und das Nutzen der
   Reserve, das vorher nachfragt.
 - **Netzwerk.** Der Name der Box, die Erreichbarkeit von außerhalb deines

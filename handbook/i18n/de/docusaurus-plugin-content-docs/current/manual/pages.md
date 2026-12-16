@@ -45,14 +45,28 @@ sie schreibst:
 - **Komponenten**: die, die ein LosOS-Dokument verwenden kann (Callout,
   Columns, Steps, Badge und die anderen), und `Button`.
 
-Die Übersicht, wie LosOS sie ausliefert, besteht nur aus ihren Blöcken:
+Die Übersicht, wie LosOS sie ausliefert, besteht nur aus ihren Blöcken: die
+Begrüßung, deine zuletzt geänderten Dateien, eine schnelle Nachricht, deine
+Repositorys mit offenen Pull-Requests, die dir zugewiesenen Aufgaben und die
+Widgets. `BoxName` und `Apps`, der Name der Box und die App-Kacheln, sind
+Blöcke, die eine Seite auch setzen kann. Die Karten nehmen `count`, wie viele
+Zeilen gezeigt werden (sechs, wenn nichts gesetzt ist), etwa
+`<Boards count="3" />`.
 
 ```mdx
-<BoxName />
+<Greeting />
 
 <Applying />
 
-<Apps />
+<Setup />
+
+<RecentFiles />
+
+<QuickMessage />
+
+<Repos />
+
+<Boards />
 
 <Glance />
 ```

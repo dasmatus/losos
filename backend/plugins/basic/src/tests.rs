@@ -5,6 +5,7 @@ use crate::host::{Answer, Forwarded, LoginAnswer};
 use losos_plugin::{Caller, Principal};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+mod desk;
 
 #[derive(Default)]
 struct Fake {
@@ -200,10 +201,9 @@ fn the_overview_draws_without_a_script() {
     assert_eq!(r.status, 200);
     let page = html(&r);
     no_script(&page);
-    assert!(page.contains(">losos</h1>"));
-    assert!(page.contains("data-app=\"files\""));
-    assert!(!page.contains("data-app=\"code\""));
-    assert!(page.contains("w-[25%]"));
+    assert!(page.contains(">losos</span>"));
+    assert!(page.contains("data-desk=\"files\""));
+    assert!(!page.contains("data-app=\"files\""));
     assert!(page.contains("href=\"/assets/index-AB.css\""));
     assert!(page.contains("href=\"/basic/counts.css?lang=en\""));
     assert!(page.contains("data-notice=\"mesh\""));

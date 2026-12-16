@@ -2,13 +2,10 @@ import * as React from "react";
 import { AppGrid } from "@/components/AppGrid";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { HelpLink } from "@/components/ui/help-link";
 import { StatusDot } from "@/components/ui/badge";
-import { healthDot, healthWord, useBoxHealth, useBoxName, type BoxHealth } from "@/lib/box-status";
+import { useBoxHealth, useBoxName, type BoxHealth } from "@/lib/box-status";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { DisplayMenu } from "@/components/preferences-menu";
 import {
   getSettings,
   getStorage,
@@ -26,7 +23,6 @@ import {
   deriveApps,
   formatBytes,
   CODE_BASE,
-  formatUptime,
   probeApps,
   recallAvailability,
   rememberAvailability,
@@ -36,12 +32,15 @@ import {
   type Availabilities,
 } from "@/lib/apps";
 import { t as translate } from "@/lib/i18n";
-import { Rich, useT } from "@/lib/i18n-react";
+import { useT } from "@/lib/i18n-react";
 import { cn, setCssVar } from "@/lib/utils";
 import { Page, type BlockMap } from "@/pages/page";
+import { deskBlocks } from "@/home/blocks";
+import { HomeHeader } from "@/home/box-header";
 
-/* The homepage — the grid of apps, and the two facts worth a glance above and
- * below it.
+/* The homepage: a greeting, the person's own things (recent files, a quick
+ * message, repositories with pull requests open, issues assigned to them;
+ * src/home/), and the widgets at the foot.
  *
  * This is the page a browser opens at the box's name, so the order it does
  * things matters more than on any other screen:
@@ -139,7 +138,7 @@ export function Home({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="losos-overview grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <OverviewContext.Provider value={overview}>
         <Page id="overview" blocks={OVERVIEW_BLOCKS} />
       </OverviewContext.Provider>
@@ -152,7 +151,7 @@ export function Home({
 interface OverviewFacts {
   hostName: string;
   uptimeSeconds: number | null;
-  health: Health;
+  health: BoxHealth;
   showThemeSwitch: boolean;
   /** The change being applied, while one is. */
   status: StatusResponse | null;
@@ -171,7 +170,14 @@ function useOverview(): OverviewFacts {
   return facts;
 }
 
+/* The blocks are a two-column grid on a wide screen: the desk's cards
+ * (RecentFiles, QuickMessage, Repos, Boards) take one column each, and
+ * every other block the whole row. */
 const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
+  ...deskBlocks(() => {
+    const o = useOverview();
+    return { ...o, offerSetup: o.model.offerSetup };
+  }),
   BoxName() {
     const o = useOverview();
     return (
@@ -186,16 +192,16 @@ const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
   Applying() {
     const o = useOverview();
     return (
-      <>
+      <div className="flex flex-col gap-4 empty:hidden lg:col-span-2">
         {o.status !== null && <ApplyingChange status={o.status} offer={o.game.offer} />}
         {o.game.panel}
-      </>
+      </div>
     );
   },
   Apps({ props }) {
     const o = useOverview();
     return (
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden lg:col-span-2">
         <CardContent className="pt-5">
           <AppGrid model={o.model} />
         </CardContent>
@@ -213,7 +219,7 @@ const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
     const o = useOverview();
     if (o.widgets === undefined) return null;
     return (
-      <section aria-label={t("home.glance.label")} className="flex flex-col gap-3">
+      <section aria-label={t("home.glance.label")} className="flex flex-col gap-3 lg:col-span-2">
         {o.widgets}
       </section>
     );
@@ -221,57 +227,6 @@ const OVERVIEW_BLOCKS: BlockMap<"overview"> = {
 };
 
 export default Home;
-
-// ── Header ────────────────────────────────────────────────────────────────
-
-type Health = BoxHealth;
-
-function HomeHeader({
-  hostName,
-  uptimeSeconds,
-  health,
-  showThemeSwitch,
-}: {
-  hostName: string;
-  uptimeSeconds: number | null;
-  health: Health;
-  showThemeSwitch: boolean;
-}) {
-  const t = useT();
-  return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in">
-      <div className="min-w-0 flex-1">
-        <h1
-          data-testid="overview-box-name"
-          className="numeric truncate text-[19px] leading-tight font-semibold text-ink"
-        >
-          {hostName}
-        </h1>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <StatusDot state={healthDot(health)} />
-            {t(healthWord(health))}
-          </span>
-          {health === "down" && <HelpLink entry="cannot-reach-the-box" />}
-
-          {uptimeSeconds !== null && uptimeSeconds >= 0 && (
-            <>
-              <Separator orientation="vertical" className="h-3" />
-              <span>
-                <Rich
-                  k="home.header.up"
-                  vars={{ uptime: <span className="numeric">{formatUptime(uptimeSeconds)}</span> }}
-                />
-              </span>
-            </>
-          )}
-        </p>
-      </div>
-
-      {showThemeSwitch && <DisplayMenu />}
-    </header>
-  );
-}
 
 // ── A change being applied ────────────────────────────────────────────────
 
