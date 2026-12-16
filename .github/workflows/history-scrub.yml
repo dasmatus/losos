@@ -189,22 +189,4 @@ jobs:
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if [ ! -s moved-refs ]; then
-            exit 0
-          fi
-          while read -r old new ref; do
-            case "$ref" in
-              refs/heads/*) branch=${ref#refs/heads/} ;;
-              *) continue ;;
-            esac
-            for status in queued in_progress waiting pending requested; do
-              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&head_sha=${old}&status=${status}&per_page=100" \
-                --jq ".workflow_runs[] | select(.head_branch == \"${branch}\") | .id"
-            done | sort -u | while read -r id; do
-              echo "cancelling ci run ${id} of ${branch} at ${old} (now ${new})"
-              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/cancel" >/dev/null ||
-                echo "::warning::could not cancel ci run ${id}"
-            done
-          done <moved-refs
+        run: bun .github/scripts/cancel-replaced-runs.ts moved-refs

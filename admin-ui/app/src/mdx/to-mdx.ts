@@ -331,12 +331,14 @@ export function block(node: PMNode): string {
       return `<Header>${inlineOf(node).replace(/\n/g, " ")}</Header>`;
     case "page_footer":
       return `<Footer>${inlineOf(node).replace(/\n/g, " ")}</Footer>`;
+    case "letter_part":
+      return element("LetterPart", props([["part", s("part")]]), children(node));
     case "figure":
       return `<Figure${props([["src", s("src")], ["alt", s("alt")], ["caption", s("caption")], ["id", s("id")]])} />`;
     case "figure_box":
       return element("Figure", props([["caption", s("caption")], ["id", s("id")], ["kind", s("kind")]]), children(node));
     case "chart":
-      return `<Chart${props([["src", s("src")], ["range", s("range")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
+      return `<Chart${props([["src", s("src")], ["range", s("range")], ["data", s("data")], ["series", s("series")], ["type", s("type")], ["title", s("title")], ["id", s("id")]])} />`;
     case "page_break":
       return "<PageBreak />";
     case "toc":

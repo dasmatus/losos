@@ -4,10 +4,9 @@
 //! Every LosOS app offers "Ask AI" where it fits: a mail thread, a file in
 //! LosOS Cloud, a note. The page reads the material with the person's own
 //! session, so the model sees nothing the person could not open, and sends
-//! it here with the question. This plugin asks Ollama on loopback, the
-//! model for everything that is not code (`modules/builder.nix`,
-//! `losos.assistant.model`, Gemma 3 4B by default, which sees pictures):
-//! the question and the material never leave the box, and nothing is kept
+//! it here with the question. This plugin asks Ollama on loopback the
+//! box's one model (`modules/builder.nix`, `losos.ai.model`, Qwen 3.5 0.8B
+//! by default): the question and the material never leave the box, and nothing is kept
 //! but the answer, in lososd's memory, for an hour.
 //!
 //! A small model on a mini PC's processor takes minutes over a long thread,
@@ -38,14 +37,14 @@ fn base_url() -> Option<String> {
 }
 
 fn model_name() -> String {
-    config::get_or("model", "gemma3:4b") // must match losos.assistant.model
+    config::get_or("model", "qwen3.5:0.8b") // must match losos.ai.model
 }
 
 fn context() -> u32 {
-    config::get_or("context", "8192")
+    config::get_or("context", "12288")
         .trim()
         .parse()
-        .unwrap_or(8192)
+        .unwrap_or(12288)
 }
 
 /// Who an answer belongs to: the person, or the spare key.

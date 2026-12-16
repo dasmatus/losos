@@ -541,9 +541,6 @@
   "losos.home.soon.company.body": {
     "message": "Box pre každý tím, jeden edge server pre kanceláriu a inštalácia urobená za vás."
   },
-  "losos.home.soon.market.card": {
-    "message": "Platby kartou cez Stripe, otestované v jeho testovacom režime"
-  },
   "losos.home.soon.market.coins": {
     "message": "Platby v USDC, bitcoinoch, Monere a Zcashi"
   },

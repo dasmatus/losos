@@ -7,6 +7,11 @@ use crate::render::{plain_text, slug, Writer};
 use markdown::mdast::Node;
 use std::collections::{BTreeMap, HashSet};
 
+mod chart;
+mod chart_data;
+mod chart_marks;
+#[cfg(test)]
+mod chart_tests;
 mod kind;
 mod write;
 

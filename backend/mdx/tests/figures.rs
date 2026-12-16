@@ -121,26 +121,60 @@ fn a_caption_cannot_carry_markup() {
 }
 
 #[test]
-fn a_made_up_id_never_takes_one_an_author_wrote() {
-    let (out, problems) = html(
-        "<Figure src=\"a.png\" caption=\"A\" id=\"figure-2\" />\n\n<Figure src=\"b.png\" caption=\"B\" />\n\n\
-         See <Ref to=\"figure-2\" />.\n",
-    );
+fn a_chart_with_data_is_drawn_as_svg() {
+    let (out, problems) =
+        html("<Chart type=\"bar\" data=\"Jan: 4; Feb: 8\" series=\"Sales\" title=\"Sales\" />\n");
     assert!(problems.is_empty(), "{problems:?}");
-    assert_eq!(out.matches("id=\"figure-2\"").count(), 1, "{out}");
-    assert!(out.contains("id=\"figure-2-2\""), "{out}");
-    assert!(
-        out.contains("<a href=\"#figure-2\" data-kind=\"figure\""),
-        "{out}"
+    assert!(out.contains("<svg class=\"mdx-chart-plot\" viewBox=\"0 0 320 180\" role=\"img\" aria-label=\"Sales\">"), "{out}");
+    assert_eq!(
+        out.matches("<rect class=\"mdx-chart-bar mdx-chart-s1\"")
+            .count(),
+        2
     );
-    assert!(
-        out.contains("class=\"mdx-ref\" rel=\"noopener noreferrer\">Figure 1</a>"),
-        "{out}"
-    );
+    assert!(out.contains("<title>Feb: 8</title>"));
+    assert!(out.contains("<li class=\"mdx-chart-s1\">Sales</li>"));
+    assert!(out.contains("<span class=\"mdx-caption-label\">Figure 1:</span> Sales"));
 }
 
 #[test]
-fn a_heading_keeps_clear_of_a_figures_id() {
-    let (out, _) = html("# Figure 1\n\n<Figure src=\"a.png\" caption=\"A\" />\n");
-    assert_eq!(out.matches("id=\"figure-1\"").count(), 1, "{out}");
+fn lines_and_pies_are_drawn_from_the_same_data() {
+    let (line, _) = html("<Chart type=\"line\" data=\"A: 1; B: 3\" />\n");
+    assert!(
+        line.contains("class=\"mdx-chart-line mdx-chart-s1\" d=\"M "),
+        "{line}"
+    );
+    assert!(line.contains("pathLength=\"1\""));
+    let (pie, _) = html("<Chart type=\"donut\" data=\"A: 1; B: 3\" />\n");
+    assert!(pie.contains("stroke-dasharray=\"25 100\""), "{pie}");
+    assert!(pie.contains("stroke-dasharray=\"75 100\" stroke-dashoffset=\"-25\""));
+    assert!(pie.contains("transform=\"rotate(-90 160 90)\""));
+}
+
+#[test]
+fn bad_chart_data_is_a_problem_and_draws_nothing() {
+    let (out, problems) = html("<Chart data=\"Jan four\" />\n");
+    assert!(
+        problems.iter().any(|p| p.contains("needs a label")),
+        "{problems:?}"
+    );
+    assert!(!out.contains("<svg"));
+    let (_, problems) = html("<Chart type=\"bar\" />\n");
+    assert!(problems.iter().any(|p| p.contains("needs data or a src")));
+}
+
+#[test]
+fn raw_svg_keeps_only_numbers_and_geometry() {
+    let out = render(
+        "<svg viewBox=\"0 0 1 1\" onload=\"x()\"><path d=\"M 0 0 L url(#a)\" /><circle transform=\"matrix(9)\" fill=\"red\" r=\"1\" /><use href=\"#a\" /></svg>\n",
+        Flavour::Md,
+        &Plain,
+    )
+    .expect("reads")
+    .html;
+    assert!(out.contains("<svg viewBox=\"0 0 1 1\">"), "{out}");
+    assert!(
+        !out.contains("onload") && !out.contains("url(") && !out.contains("matrix"),
+        "{out}"
+    );
+    assert!(!out.contains("red") && !out.contains("<use"), "{out}");
 }

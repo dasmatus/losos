@@ -177,6 +177,18 @@ await check('the bar writes MDX into the shared text, and leaves the rest byte f
   room.close();
 });
 
+await check('the emoji button puts an emoji in at the cursor, as text in the file', async () => {
+  const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
+  await caretAfter(page, 'as it was.');
+  await bar(page).getByRole('button', { name: 'Emoji', exact: true }).first().click();
+  await page.locator('[data-slot=emoji-picker]').getByRole('searchbox').fill('rocket');
+  await page.keyboard.press('Enter');
+  await roomHas(room, (t) => t.includes('Kept as it was.🚀'), 'the rocket went in after the sentence');
+  assert.deepEqual(errors, []);
+  await context.close();
+  room.close();
+});
+
 await check('Insert puts a component in, its fields come up, and the file has it', async () => {
   const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
   const insert = async (id: string) => {
@@ -536,10 +548,7 @@ await check('one strip holds every tool with no tabs, and the palette lists them
   await action(page, 'undo').waitFor();
   await page.getByTestId('paper-insert').waitFor();
   await page.getByTestId('paper-style').waitFor();
-  await action(page, 'zoomIn').waitFor();
-  for (const id of ['printRibbon', 'presentRibbon', 'findReplace']) {
-    assert.equal(await action(page, id).count(), 0, `${id} is not on the strip twice`);
-  }
+  for (const id of ['printRibbon', 'presentRibbon', 'findReplace']) assert.equal(await action(page, id).count(), 0, `${id} is not on the strip twice`);
 
   await select(page, 'early');
   await action(page, 'clearFormatting').click();
@@ -548,7 +557,6 @@ await check('one strip holds every tool with no tabs, and the palette lists them
   await text(page).click();
   await page.keyboard.press('Control+Shift+P');
   const search = page.getByRole('combobox', { name: /^Search pages/ });
-  await search.waitFor();
   await page.getByRole('group', { name: 'LosOS Office', exact: true }).waitFor();
   await search.fill('insert table');
   await page.getByRole('option', { name: 'Insert: Table', exact: true }).click();

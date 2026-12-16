@@ -40,7 +40,7 @@ lanes, one per group of jobs:
 
 | Lane | Jobs | Turned on by |
 |---|---|---|
-| `rust` | clippy, rustfmt, the crate suites | the fourteen crates, and the web UI files `admin-ui/tui/build.rs` reads |
+| `rust` | clippy, rustfmt, the crate suites | the twelve crates, and the web UI files `admin-ui/tui/build.rs` reads |
 | `tear` | the tear property suites | `backend/tear/`, `backend/edge-path/`, `backend/sheets-core/` |
 | `wasm` | clippy for wasm32 | `backend/plugins/`, `backend/mdx/`, `backend/sheets-core/`, `admin-ui/lab/` |
 | `solana`, `evm` | the escrow programs | `edge/contracts/`, `edge/registrar/` |
@@ -70,9 +70,9 @@ passes when every job that ran passed, so it is the one check worth
 requiring on `main`.
 
 Matrices are sharded to keep the job count low: `clippy` runs 3 shards
-for the fourteen crates, `test` runs 3 shards, `clippy-wasm` runs 3 legs.
+for the twelve crates, `test` runs 3 shards, `clippy-wasm` runs 1 leg.
 A backend source pull request runs 10 runner jobs; a `ci: full` pull
-request runs 29.
+request runs 27.
 
 Everything runs on pushes to `main`, on tags, on merge groups, on the
 weekly run, on a manual run from the Actions tab, and on a pull request
@@ -412,42 +412,13 @@ The job's step summary carries the artifact reference, the URL and the sum.
 `oras pull ghcr.io/dasmatus/losos/images:main-x86_64` fetches the same files
 without the proxy.
 
-## Edge keys from Actions secrets
-
-The `edge-credentials` workflow (`.github/workflows/edge-credentials.yml`)
-seals the keys from the repository's Actions secrets, so no one pastes them
-on the edge. It is the alternative to sealing them by hand as the handbook's
-Market page (Operator setup) describes.
-
-1. Make an SSH key for the workflow
-   (`ssh-keygen -t ed25519 -N "" -f edge-credentials`) and set
-   `losos.edge.credentials.deployKey` to its public half. The edge lets that
-   key in as root only to run `losos-seal-credential`: no shell, no
-   forwarding, no terminal.
-2. Add the Actions secrets:
-
-   | Secret                  | Holds                                                   |
-   | ----------------------- | ------------------------------------------------------- |
-   | `STRIPE_KEY`            | the Stripe secret or restricted key, test or live       |
-   | `STRIPE_WEBHOOK_SECRET` | optional: both `whsec_` secrets, one per line           |
-   | `EDGE_SSH_KEY`          | the private half of the key from step 1                 |
-   | `EDGE_SSH_HOST`         | the edge's address (a secret or a variable)             |
-   | `EDGE_SSH_KNOWN_HOSTS`  | the edge's line from `ssh-keyscan` (secret or variable) |
-   | `EDGE_SSH_PORT`         | optional, 22 when unset                                 |
-
-3. Run **edge-credentials** on `main` from the Actions tab. It prints whether
-   the Stripe key is a test or a live key, never the key itself, and pipes
-   each secret that is set into `losos-seal-credential`. That checks the
-   secret's shape, seals it with `systemd-creds` under its credential name
-   and restarts the gate. Rotating a key is changing the secret and running
-   the workflow again.
+## Edge market
 
 ### USDC networks
 
 An edge settles USDC on the networks listed under
-`losos.edge.market.usdc.networks`, all live or all test. On an edge that
-takes cards they match the Stripe key's mode; on a coins-only edge they set
-the mode (see below):
+`losos.edge.market.usdc.networks`, all live or all test. They set the
+market's mode (see below):
 
 ```nix
 losos.edge.market.currency = "usd"; # prices are USDC cents
@@ -563,37 +534,27 @@ offered the purchase and the routes answer 503. Orders live in
 `/var/lib/losos-registrar/onramp.json`, keyed by the 32-hex id the edge sends
 Binance as `externalOrderId`; a box can read only its own.
 
-### Coins only, without cards
+### USDC and coins only
 
-`losos.edge.market.cards.enable` (default `true`) lets buyers pay by card
-through Stripe Connect. Set it to `false` and the edge takes coins only:
-USDC, plus Bitcoin and Monero where they are on. Such an edge needs no
-Stripe account:
+The market takes USDC, plus Bitcoin, Monero and Zcash where they are on.
+There are no card payments and no payment provider account:
 
 ```nix
 losos.edge.market = {
   enable = true;
-  cards.enable = false;
-  usdc.enable = true;     # required without cards
+  usdc.enable = true;     # required
   bitcoin.enable = true;  # optional
   monero.enable = true;   # optional
 };
 ```
 
-- No `losos-stripe-gate` unit runs and no Stripe key or webhook secret is
-  sealed, so `STRIPE_KEY` and `STRIPE_WEBHOOK_SECRET` can stay unset in the
-  `edge-credentials` workflow.
-- The registrar gets `--market-no-cards` in place of
-  `--market-gate-socket`.
 - The market's mode (the live or the test ledger) comes from its USDC
   networks, so a live edge lists the mainnet ones (`base`, `arbitrum`,
   `optimism`, `solana`).
 - It needs `losos.edge.market.usdc.enable`; the build refuses the
   configuration without it.
-- Hardware sales (`losos.edge.market.hardware.enable`) are paid by card, so
-  they need cards on.
-- `losos.edge.market.returnUrl` is needed only with cards. Without them it
-  may stay empty.
+- Prices are in US dollars (`losos.edge.market.currency = "usd"`, the
+  default).
 
 ### Bitcoin orders
 
@@ -663,7 +624,7 @@ viewing keys stay in the market ledger on the edge. Each server must report
 only when servers of two operators (told apart by domain) show it in a block
 of the same hash. The registrar refuses a list of fewer than two operators at
 start. Before it takes a seller's key or hands out an address it checks that
-the network fits the Stripe key's mode, that the key is for that network,
+the network fits the market's mode, that the key is for that network,
 and that two operators answer. The default servers came from
 hosh.zec.rocks/zec; replace one that goes away. There is nothing to seal and
 nothing to sync.

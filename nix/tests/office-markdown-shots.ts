@@ -130,7 +130,6 @@ async function signIn(page, base: string, name: string, password: string) {
 /** Waits for the Markdown editor, live with the box. */
 async function waitOffice(p, name: string) {
   await p.locator("[data-markdown-office]").waitFor();
-  // The editor shows the name without its extension.
   await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=md-toolbar] [data-action=bold]:not([disabled])").waitFor();

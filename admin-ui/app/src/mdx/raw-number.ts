@@ -6,6 +6,8 @@
 
 import type { MdNode } from "./wasm";
 
+export type { MdNode };
+
 export type RawNumber = readonly [kind: "figure" | "table" | "listing", caption: string, id: string];
 
 /** A prop's text, as `Writer::attr` reads it: a flag is "", an expression nothing. */

@@ -115,7 +115,7 @@ ako stránka uvádza pod nimi, a čas odpovede berú z poslednej hodiny.
 
 ![Stránka zariadenia: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
 
-Stránka zariadenia má tri časti, tie isté ako panel Aplikácie na samotnom
+Stránka zariadenia má tri časti, tie isté ako panel Obchod na samotnom
 zariadení:
 
 - **Nastavenia LosOS Cloud a LosOS Repos.** Predvolený jazyk, oblasť

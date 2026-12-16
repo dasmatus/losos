@@ -118,7 +118,7 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "buy",
     "pay",
     "payment",
-    "stripe",
+    "usdc",
     "money",
     "price",
     "earn",

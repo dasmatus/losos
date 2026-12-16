@@ -7,9 +7,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "losos appliance control plane: the lososd daemon (D-Bus + admin HTTP API) and the losos-ctl facade CLI + auto-installer"
 license = "AGPL-3.0-or-later"
 
-# The whole dependency set is declared up front, even for modules that land in
-# later phases, so Cargo.lock — and therefore the `cargoHash` in
-# nix/packages.nix — settles once instead of churning every phase.
 [build-dependencies]
 # build.rs parses the tree's sections.json and schema.json with serde_json,
 # the same reader the run time uses, at the same version it already links
@@ -87,9 +84,7 @@ losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
-# Whether the box has a primary or tertiary connection (an official edge
-# straight, or the main cluster): the store's agent add-ons, the Forum and
-# the blogs all close on the same rule, read from lososd's edge path files.
+# The connection gate add-ons, the Forum and the blogs all close on.
 losos-gate = { path = "plugins/gate" }
 # Settings › Logs without JavaScript, drawn by the log reader
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
@@ -237,65 +232,8 @@ tokio = { version = "1", features = ["test-util"] }
 unsafe_code = "deny"
 unreachable_pub = "warn"
 
-[lib]
-name = "losos_ctl"
-path = "src/lib.rs"
-
-[[bin]]
-name = "losos-ctl"
-path = "src/bin/losos-ctl.rs"
-
-[[bin]]
-name = "lososd"
-path = "src/bin/lososd.rs"
-
-[[bin]]
-name = "losos-app-shape"
-path = "src/bin/losos-app-shape.rs"
-
-[[bin]]
-name = "losos-login"
-path = "src/bin/losos-login.rs"
-
-[[bin]]
-name = "losos-cloud"
-path = "src/bin/losos-cloud.rs"
-
-[[bin]]
-name = "losos-mail"
-path = "src/bin/losos-mail.rs"
-
-[[bin]]
-name = "losos-search"
-path = "src/bin/losos-search.rs"
-
-[[bin]]
-name = "losos-calls"
-path = "src/bin/losos-calls.rs"
-
-[[bin]]
-name = "losos-office"
-path = "src/bin/losos-office.rs"
-
-[[bin]]
-name = "losos-repos"
-path = "src/bin/losos-repos.rs"
-
-[[bin]]
-name = "losos-ci"
-path = "src/bin/losos-ci.rs"
-
-[[bin]]
-name = "losos-logs"
-path = "src/bin/losos-logs.rs"
-
-[[bin]]
-name = "losos-mcp"
-path = "src/bin/losos-mcp.rs"
-
-[[bin]]
-name = "losos-sheets"
-path = "src/bin/losos-sheets.rs"
+# The library is src/lib.rs (losos_ctl) and each binary is
+# src/bin/<name>.rs: Cargo finds them all, so none is listed here.
 
 [[bin]]
 name = "losos-forum"

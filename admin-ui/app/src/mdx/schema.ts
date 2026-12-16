@@ -12,7 +12,7 @@ import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosem
 
 export const CALLOUT_TYPES = ["note", "tip", "important", "warning", "caution"] as const;
 export const SLIDE_LAYOUTS = ["title", "content", "two-columns", "picture"] as const;
-export const CHART_TYPES = ["bar", "line", "area", "pie"] as const;
+export const CHART_TYPES = ["bar", "line", "area", "pie", "donut"] as const;
 export const ALIGNS = ["left", "center", "right"] as const;
 export const DATE_FORMATS = ["short", "long"] as const;
 export const FIGURE_KINDS = ["figure", "table", "listing"] as const;
@@ -173,6 +173,15 @@ const nodes: Record<string, NodeSpec> = {
   notes: { group: "block", content: "block+", defining: true, toDOM: () => block("aside", "mdx-speaker-notes") },
   page_header: { group: "block", content: "inline*", defining: true, toDOM: () => block("header", "mdx-page-header") },
   page_footer: { group: "block", content: "inline*", defining: true, toDOM: () => block("footer", "mdx-page-footer") },
+  /** A letter template's block (`<LetterPart>`): where it sits on the
+   * sheet comes from the front matter (cloud/office/paper/letter.ts). */
+  letter_part: {
+    group: "block",
+    content: "block+",
+    defining: true,
+    attrs: { part: { default: "address" } },
+    toDOM: (n) => ["div", { class: `letter-part letter-${String(n.attrs["part"])}`, "data-letter-part": String(n.attrs["part"]) }, 0],
+  },
 
   figure: {
     group: "block",
@@ -193,7 +202,7 @@ const nodes: Record<string, NodeSpec> = {
   chart: {
     group: "block",
     atom: true,
-    attrs: { src: { default: "" }, range: { default: "" }, type: { default: "bar" }, title: { default: "" }, id: { default: "" } },
+    attrs: { src: { default: "" }, range: { default: "" }, data: { default: "" }, series: { default: "" }, type: { default: "bar" }, title: { default: "" }, id: { default: "" } },
     toDOM: () => ["figure", { class: "mdx-chart" }],
   },
   page_break: { group: "block", atom: true, toDOM: () => ["div", { class: "page-break" }] },
@@ -206,8 +215,7 @@ const nodes: Record<string, NodeSpec> = {
   raw: {
     group: "block",
     atom: true,
-    /** The number losos-mdx gives it, when it is a figure kept as written (raw-number.ts). */
-    attrs: { source: { default: "" }, number: { default: null } },
+    attrs: { source: { default: "" }, number: { default: null } }, // number: raw-number.ts
     toDOM: (n) => ["pre", { class: "paper-raw" }, String(n.attrs["source"])],
   },
 

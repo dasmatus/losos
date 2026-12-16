@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { EmojiButton } from "@/emoji/emoji-button";
 import { setStyle, styleAt } from "./commands";
 import type { Kind } from "./new";
 import { insertItems } from "./strip-inserts";
@@ -89,6 +90,14 @@ export function Strip(props: StripProps) {
           </React.Fragment>
         );
       })}
+      {/* An emoji goes in as text where the cursor is, like a typed letter. */}
+      <EmojiButton
+        side="bottom"
+        disabled={off}
+        className="size-7"
+        onPick={(picked) => view?.dispatch(view.state.tr.insertText(picked).scrollIntoView().setMeta(STEP, true))}
+        returnFocus={() => view?.focus()}
+      />
       {/* Insert carries its own icon and word, so no rule: one left at the
           start of a wrapped row would stand alone. */}
       <DropdownMenu>

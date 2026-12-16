@@ -82,6 +82,18 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
 
+### Grafy
+
+**Vložiť → Graf** vloží na stranu stĺpcový graf s ukážkovými hodnotami. Označte ho a lišta pod pásom ho upravuje: **Hodnoty** sú jedna položka na označenie, `Jan: 4; Feb: 7; Mar: 5`, s viacerými číslami na označenie pre viac radov (`Jan: 4 6`) a ich mená v **Názvy radov** (`Obchod; Web`). **Graf** vyberie stĺpce, čiaru, plochu, koláč alebo prstenec. Desatinná čiarka funguje ako bodka.
+
+Graf sa nakreslí, keď sa objaví na obrazovke, a v prezentácii vždy, keď sa ukáže jeho snímka. Keď zmeníte jeho hodnoty, presunie sa na nové. Ak váš systém žiada obmedzený pohyb, graf sa ukáže hotový a nič sa nehýbe. HTML dokumentu zo zariadenia nesie hotový graf, takže sa ukáže aj bez skriptov a v exporte.
+
+V súbore je to jeden riadok:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Obchod; Web" title="Predaj po mesiacoch" />
+```
+
 ### Číslované obrázky a krížové odkazy
 
 Obrázok, graf alebo tabuľka s popisom dostane číslo: **Obr. 1**, **Tabuľka 1** a pri kóde **Výpis 1**. Čísla idú v poradí na strane a zmenia sa samy, keď sa niečo presunie. V anglickom dokumente sú to **Figure 1** a **Table 1**, v nemeckom **Abbildung 1** a **Tabelle 1** (jazyk dokumentu je `lang` v jeho vlastnostiach).
@@ -194,7 +206,7 @@ Otvorenie dokumentu ide cez LosOS Login, takže sa do dokumentu dostanú len
 
 `losos.office.folder` určuje priečinok na zariadení, ktorého dokumenty
 LosOS Office upravuje sám, namiesto dokumentov v LosOS Cloud. V bočnom paneli sa potom za
-**Aplikácie** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
+**Obchod** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
 dokumenty v priečinku aj v priečinkoch v ňom a každý otvorí v editore. Ako
 ostatné stránky správy odpovedá iba vo vlastnej sieti zariadenia. Je
 určený pre zariadenie, ktoré drží jeden priečinok dokumentov pre ľudí vo

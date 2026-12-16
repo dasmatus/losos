@@ -5,6 +5,8 @@
  * open without one. `:where` keeps the selectors as weak as the page's own,
  * so a page can restyle any of them. */
 
+@import "./chart.css";
+
 :where(.mdx-document, .note-body) .mdx-details {
   border: 1px solid var(--hair);
   border-radius: 8px;
@@ -167,14 +169,6 @@
   background: color-mix(in srgb, var(--warn) 18%, transparent);
   border-bottom: 2px solid color-mix(in srgb, var(--warn) 60%, transparent);
 }
-:where(.mdx-document, .note-body) .mdx-chart {
-  min-height: 6em;
-  padding: 0.6em 1em;
-  border: 1px dashed var(--hair);
-  border-radius: 8px;
-  margin: 0 0 1em;
-}
-
 :where(.mdx-document, .note-body) kbd {
   padding: 0.05em 0.4em;
   border: 1px solid var(--hair);

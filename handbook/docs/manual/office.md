@@ -82,6 +82,18 @@ Marked text gets a small bar like the one in Notes: formatting, links, mentions,
 
 In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
 
+### Charts
+
+**Insert → Chart** puts a bar chart with sample values on the page. Select it and the bar under the ribbon edits it: **Values** are one entry per label, `Jan: 4; Feb: 7; Mar: 5`, with several numbers per label for several series (`Jan: 4 6`) and their names in **Series names** (`Shop; Web`). **Chart** picks bars, a line, an area, a pie or a ring. A decimal comma works like a point.
+
+A chart draws itself in when it comes on screen, and in a presentation each time its slide is shown. When you change its values it moves to the new ones. If your system asks for reduced motion, the chart appears finished and nothing moves. The box's own HTML of the document carries the finished chart, so it shows with scripts off and in an export.
+
+In the file it is one line:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Shop; Web" title="Sales by month" />
+```
+
 ### Numbered figures and cross-references
 
 A picture, chart or table with a caption is numbered: **Figure 1**, **Table 1**, and **Listing 1** for code. The numbers follow the order on the page and change by themselves when something moves. In a Slovak document they read **Obr. 1** and **Tabuľka 1**, in a German one **Abbildung 1** and **Tabelle 1** (the document's language is `lang` in its properties).
@@ -196,7 +208,7 @@ document themselves get into it.
 
 `losos.office.folder` names a folder on the box whose documents LosOS
 Office edits on its own, instead of LosOS Cloud's. **Documents** then appears in
-the sidebar, after **Apps**, for everyone who signs in. It lists the
+the sidebar, after **Store**, for everyone who signs in. It lists the
 documents in the folder and in the folders inside it, and opens each one in
 the editor. Like the rest of the admin pages it answers on the box's own
 network only. It is meant for a box that keeps one folder of documents for

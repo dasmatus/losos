@@ -12,6 +12,8 @@
 //                         staged .nix files (nix/lint-nix.ts)
 //   pins                  nix/check-pins.ts                   a lock or devenv.yaml
 //   crates                nix/check-crates.ts                 crates.json or a Cargo.toml
+//   line-limit            nix/check-lines.ts: no staged file  any file staged
+//                         over 200 lines, no long file grows
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
 //   typecheck:<package>   bun run typecheck                   admin-ui/app, design-system/react
 //   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
@@ -100,6 +102,13 @@ if (stagedLines.some((l) => /^(flake\.lock|devenv\.yaml|devenv\.lock)$/.test(l))
 
 if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))) {
   await run("crates", () => hookBun(["nix/check-crates.ts"]));
+}
+
+// Files stay within 200 lines (nix/line-limit.json); the ones already
+// longer may not grow. Only the staged files, so this takes a moment.
+const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
+if (kept.length > 0) {
+  await run("line-limit", () => hookBun(["nix/check-lines.ts", ...kept]));
 }
 
 if (stagedLines.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {

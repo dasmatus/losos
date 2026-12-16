@@ -52,7 +52,7 @@ export function insertItems({ view, kind, me, t, onPicture }: InsertContext): In
   const all: [InsertItem, Only][] = [
     [{ id: "table", label: "paper.insert.table", run: () => run(insertTable()) }, undefined],
     [{ id: "picture", label: "paper.insert.picture", run: onPicture }, undefined],
-    [{ id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ src: "", type: "bar" }))) }, undefined],
+    [{ id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ type: "bar", data: t("paper.chart.sample") }))) }, undefined],
     [{ id: "equation", label: "paper.insert.equation", run: () => run(insertBlock(nodes["equation"]!.create({ tex: "", form: "dollar" }))) }, undefined],
     [{ id: "math", label: "paper.insert.math", run: () => run(insertNode(nodes["math"]!.create({ tex: "", form: "dollar" }))) }, undefined],
     [{ id: "rule", label: "paper.insert.rule", run: () => run(insertBlock(nodes["horizontal_rule"]!.create())), sep: true }, undefined],

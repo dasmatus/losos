@@ -13,13 +13,13 @@ slug: /troubleshooting/app-tile-404
 
 </div>
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, Deine Apps mit App erstellen und darunter Mehr finden.](@site/docs/img/apps-de.png)
+![Der Bereich Apps: LosOS Cloud, LosOS Repos, und Deine Apps mit App erstellen.](@site/docs/img/apps-de.png)
 
 ## „Not Found“ von einer App-Kachel \{#not-found-from-an-app-tile}
 
 - **Die App ist aus.** **Dateien** und **Fotos** öffnen LosOS Cloud, das
   `losos.cloud.enable` im Bereich **Erweitert** ein- und ausschaltet.
-  **Code** öffnet LosOS Repos, das der Bereich **Apps** ein- und ausschaltet.
+  **Code** öffnet LosOS Repos, das der Bereich **Store** ein- und ausschaltet.
 - **Die Box ist gerade gestartet.** LosOS Cloud öffnet ein paar Sekunden,
   nachdem die Box läuft. Beim ersten Start nach einem Update von Nextcloud
   zieht es zuerst deine Dateien um, was länger dauert

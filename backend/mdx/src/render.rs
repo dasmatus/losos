@@ -40,7 +40,7 @@ pub struct Writer<'a> {
     definitions: HashMap<String, (String, Option<String>)>,
     footnotes: Vec<(String, &'a mdast::FootnoteDefinition)>,
     footnote_numbers: HashMap<String, usize>,
-    slugs: HashMap<String, usize>,
+    pub(crate) slugs: HashMap<String, usize>,
     headings: Vec<Heading>,
     links: Vec<Link>,
     problems: Vec<Problem>,
@@ -383,14 +383,7 @@ impl<'a> Writer<'a> {
             }
             Node::Heading(h) => {
                 let text = plain_text(node);
-                let base = slug(&text);
-                let n = self.slugs.entry(base.clone()).or_insert(0);
-                let id = if *n == 0 {
-                    base.clone()
-                } else {
-                    format!("{base}-{n}")
-                };
-                *n += 1;
+                let id = self.heading_id(slug(&text));
                 self.headings.push(Heading {
                     level: h.depth,
                     text,
@@ -815,6 +808,22 @@ impl<'a> Writer<'a> {
                 self.close(tag);
             }
             "PageNumber" => self.raw("<span class=\"mdx-page-number\"></span>"),
+            "LetterPart" => {
+                // A block a letter template places on the first page
+                // (the address window, the info block); the template's
+                // front matter says where.
+                let part = get("part");
+                self.open(
+                    "div",
+                    node,
+                    &[
+                        ("class", format!("letter-part letter-{part}")),
+                        ("data-letter-part", part.clone()),
+                    ],
+                );
+                self.blocks(node);
+                self.close("div");
+            }
             "Table" => self.component_table(node, &props),
             "Ref" => self.reference(node, &props),
             "ListOfFigures" => self.figure_list(node, &props),

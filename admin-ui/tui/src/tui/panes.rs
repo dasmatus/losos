@@ -17,8 +17,7 @@ use serde_json::Value;
 use super::edge;
 use super::form::{Form, SettingKey};
 use super::model::{
-    clip, pad, Chart, Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Prepare, Row,
-    Section, Span, Tone,
+    clip, pad, Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Row, Section, Span, Tone,
 };
 use super::resources::{Resource, Resources};
 use crate::i18n::{self, format_bytes, format_iso, format_unix, t, Locale};
@@ -215,7 +214,7 @@ impl PaneId {
         match self {
             PaneId::Overview => vec!["home", "status", "apps", "health"],
             PaneId::EdgeOverview => vec!["tenants", "heartbeat", "boxes", "reconcile", "health"],
-            PaneId::EdgeSecrets => vec!["secrets", "credentials", "stripe", "seal", "keys"],
+            PaneId::EdgeSecrets => vec!["secrets", "credentials", "usdc", "seal", "keys"],
             PaneId::Computer => vec![
                 "computer", "laptop", "device", "files", "webdav", "git", "clone", "setup",
             ],
@@ -255,37 +254,11 @@ impl PaneId {
     }
 }
 
-/// A hit of the Apps pane's catalogue search.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hit {
-    pub id: String,
-    pub name: String,
-    pub source: String,
-    pub summary: Option<String>,
-    pub version: Option<String>,
-    pub chart: Option<Chart>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub enum SearchState {
-    #[default]
-    Idle,
-    Searching(String),
-    Results {
-        query: String,
-        sources: Vec<String>,
-        apps: Vec<Hit>,
-    },
-    Unsupported,
-    Failed(String),
-}
-
 /// What a pane is built from.
 pub struct Ctx<'a> {
     pub host: &'a HostRecord,
     pub res: &'a Resources,
     pub form: &'a Form,
-    pub search: &'a SearchState,
     /// Unix seconds, for "ago".
     pub now: f64,
     /// The computer this client runs on, for its own pane.
@@ -553,9 +526,8 @@ fn overview(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
                 installed.push(
                     Row::new(format!("installed-{release}"), release)
                         .detail(tr!(
-                            "install.runsAs",
-                            chart = app["chart"]["name"].as_str().unwrap_or("-"),
-                            version = app["chart"]["version"].as_str().unwrap_or("-"),
+                            "install.madeHere",
+                            title = app["title"].as_str().unwrap_or(release),
                             user = app["runAs"].as_str().unwrap_or("-")
                         ))
                         .value(t(phase_key(phase)))
@@ -1064,74 +1036,6 @@ fn mesh(ctx: &Ctx<'_>) -> PaneModel {
 
 // ── Apps ─────────────────────────────────────────────────────────────────
 
-/// GET /api/apps/search's answer, as far as it can be read.
-pub fn parse_hits(body: &Value) -> (Vec<String>, Vec<Hit>) {
-    let mut apps = Vec::new();
-    let mut sources: Vec<String> = Vec::new();
-    for entry in body["results"].as_array().into_iter().flatten() {
-        let trimmed = |v: &Value| {
-            v.as_str()
-                .filter(|s| !s.trim().is_empty())
-                .map(str::to_string)
-        };
-        let (Some(id), Some(name), Some(source)) = (
-            trimmed(&entry["id"]),
-            trimmed(&entry["name"]),
-            trimmed(&entry["source"]),
-        ) else {
-            continue;
-        };
-        let c = &entry["chart"];
-        let chart = match (
-            trimmed(&c["repo"]),
-            trimmed(&c["name"]),
-            trimmed(&c["version"]),
-        ) {
-            (Some(repo), Some(name), Some(version)) => Some(Chart {
-                repo,
-                name,
-                version,
-            }),
-            _ => None,
-        };
-        apps.push(Hit {
-            id,
-            name,
-            source,
-            summary: trimmed(&entry["summary"]),
-            version: trimmed(&entry["version"]),
-            chart,
-        });
-    }
-    for s in body["sources"].as_array().into_iter().flatten() {
-        if let Some(name) = s.as_str().filter(|s| !s.trim().is_empty()) {
-            sources.push(name.to_string());
-        }
-    }
-    if sources.is_empty() {
-        for app in &apps {
-            if !sources.contains(&app.source) {
-                sources.push(app.source.clone());
-            }
-        }
-    }
-    (sources, apps)
-}
-
-pub fn search_path(query: &str) -> String {
-    let q: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
-    format!("/api/apps/search?q={q}")
-}
-
-pub fn chart_path(chart: &Chart) -> String {
-    let query = url::form_urlencoded::Serializer::new(String::new())
-        .append_pair("repo", &chart.repo)
-        .append_pair("name", &chart.name)
-        .append_pair("version", &chart.version)
-        .finish();
-    format!("/api/apps/chart?{query}")
-}
-
 fn apps(ctx: &Ctx<'_>) -> PaneModel {
     let base = settings_base(PaneId::Apps);
     let mut sections = Vec::new();
@@ -1165,9 +1069,8 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
                 let phase = record["phase"].as_str().unwrap_or("running");
                 let run_as = record["runAs"].as_str().unwrap_or("notshared");
                 let mut detail = vec![tr!(
-                    "install.runsAs",
-                    chart = record["chart"]["name"].as_str().unwrap_or("-"),
-                    version = record["chart"]["version"].as_str().unwrap_or("-"),
+                    "install.madeHere",
+                    title = record["title"].as_str().unwrap_or(release),
                     user = run_as
                 )];
                 if phase == "failed" {
@@ -1213,116 +1116,7 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
         );
     }
 
-    let search = ctx.search;
-    let query = match search {
-        SearchState::Results { query, .. } | SearchState::Searching(query) => query.clone(),
-        _ => String::new(),
-    };
-    let mut rows = vec![
-        Row::new("search", t("panes.apps.searchLabel")).control(Control::Edit {
-            value: query,
-            prompt: t("panes.apps.searchPlaceholder"),
-            masked: false,
-            disabled: *search == SearchState::Unsupported,
-            target: EditTarget::AppSearch,
-        }),
-    ];
-    let mut find = Section::new("find").title(t("panes.apps.findMore"));
-    match search {
-        SearchState::Searching(_) => {
-            rows.push(Row::new("searching", t("panes.apps.looking")).tone(Tone::Muted))
-        }
-        SearchState::Unsupported => {
-            find = find.notice(Tone::Muted, None, t("panes.apps.unsupported"))
-        }
-        SearchState::Failed(message) => {
-            find = find.notice(
-                Tone::Crit,
-                None,
-                tr!("panes.apps.failed", message = message.clone()),
-            )
-        }
-        SearchState::Results { apps: hits, .. } if hits.is_empty() => {
-            rows.push(Row::new("empty", t("panes.apps.empty")).tone(Tone::Muted))
-        }
-        SearchState::Results { apps: hits, .. } => {
-            for hit in hits {
-                let existing = hit.chart.as_ref().and_then(|chart| {
-                    records.iter().find(|r| {
-                        r["chart"]["name"] == chart.name.as_str()
-                            && r["chart"]["repo"] == chart.repo.as_str()
-                    })
-                });
-                let mut row = Row::new(
-                    format!("hit-{}-{}", hit.source, hit.id),
-                    match &hit.version {
-                        Some(v) => format!("{}  {v}", hit.name),
-                        None => hit.name.clone(),
-                    },
-                )
-                .detail(join_nonempty(
-                    &[
-                        hit.summary.clone().unwrap_or_default(),
-                        format!("{}: {}", t("panes.apps.col.source"), hit.source),
-                    ],
-                    "\n",
-                ));
-                match (&hit.chart, existing) {
-                    (Some(chart), None) if available => {
-                        row = row.control(Control::Run {
-                            label: t("install.button"),
-                            disabled: false,
-                            confirm: Some(Confirm::Prepare(Prepare::Install(chart.clone()))),
-                            job: None,
-                        });
-                    }
-                    (_, Some(existing)) => {
-                        row = row.value(t(phase_key(existing["phase"].as_str().unwrap_or(""))));
-                    }
-                    _ => {}
-                }
-                rows.push(row);
-            }
-        }
-        SearchState::Idle => {}
-    }
-    let footer = match search {
-        SearchState::Results { sources, .. } if !sources.is_empty() => tr!(
-            "panes.apps.footerSearched",
-            count = sources.len(),
-            sources = sources.join(", "),
-            footer = t("panes.apps.footer")
-        ),
-        _ => t("panes.apps.footer"),
-    };
-    let no_cluster = apps
-        .data()
-        .is_some_and(|a| a["available"] == Value::Bool(false))
-        && matches!(search, SearchState::Results { .. });
-    sections.push(find.rows(rows).caption(if no_cluster {
-        format!("{footer} {}", t("install.noCluster"))
-    } else {
-        footer
-    }));
     base.with(sections)
-}
-
-/// The confirmation an install asks, once the box has named the release.
-pub fn install_confirm(release: &str, shared_available: bool) -> ConfirmSpec {
-    let mut body = vec![tr!(
-        "install.pointUser",
-        user = "notshared",
-        path = format!("/home/notshared/data/apps/{release}")
-    )];
-    if shared_available {
-        body.push(t("tui.apps.sharedInWeb"));
-    }
-    ConfirmSpec {
-        title: tr!("install.confirmTitle", name = release),
-        body,
-        confirm: t("install.confirm"),
-        cancel: t("install.cancel"),
-    }
 }
 
 // ── Network ──────────────────────────────────────────────────────────────

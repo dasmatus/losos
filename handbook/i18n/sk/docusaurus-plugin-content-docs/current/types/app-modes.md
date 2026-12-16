@@ -10,7 +10,7 @@ stránky. Každá beží ako vlastná systémová služba s vlastným dátovým
 adresárom a ani jedna nepotrebuje klaster. Na každom zariadení ich nájdete
 na tých istých adresách.
 
-Aplikácie nainštalované z panela Aplikácie bežia na jednom z dvoch miest
+Aplikácie nainštalované z panela Obchod bežia na jednom z dvoch miest
 podľa toho, pod kým bežia:
 
 | Beží ako        | Kde beží                                                                                         |
@@ -30,11 +30,11 @@ o 00:07 reštartuje. Výpadok edge cez polnoc by tak tieto aplikácie odpojil.
 
 ## Kde sú aplikácie \{#where-the-apps-are}
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos, jedna nainštalovaná aplikácia a pod nimi Nájsť ďalšie.](@site/docs/img/apps-sk.png)
+![Panel Aplikácie: LosOS Cloud, LosOS Repos, a nainštalované aplikácie zariadenia.](@site/docs/img/apps-sk.png)
 
 | Aplikácia    | Adresa              | Poznámka                                                                                  |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |
 | LosOS Cloud  | `/cloud/`           | Aplikácie pre počítač a telefón dostanú adresu zariadenia bez cesty.                      |
-| LosOS Repos    | `/repos/`             | Ak ho nechcete, vypnite ho na paneli Aplikácie.                                           |
+| LosOS Repos    | `/repos/`             | Ak ho nechcete, vypnite ho na paneli Obchod.                                           |
 | Admin stránky | `/`                | Iba LAN.                                                                                  |
 | Príručka     | `/handbook/`        | Iba LAN.                                                                                  |
