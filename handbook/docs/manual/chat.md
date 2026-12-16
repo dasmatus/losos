@@ -178,6 +178,12 @@ to their own account, or muted, is held or muted in the app too.
 
 Calls started in LosOS Chat ring only in LosOS Chat.
 
+If an app that was signed in suddenly asks you to sign in again,
+sign in once more through LosOS Login. The box keeps a list of
+which chat devices belong to the chat page; when that list can't be read,
+the box lists the devices again, and an app signed in before that counts
+as a chat page and must sign in again. LosOS Chat itself is not affected.
+
 ## Other LosOS boxes
 
 Chat reaches the LosOS boxes on your network. Write to `@eva:kitchenbox.local`
