@@ -1195,7 +1195,7 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
     let shipped: Vec<&str> = look["shipped"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_else(|| vec!["tide", "grid", "dusk"]);
+        .unwrap_or_else(|| vec!["tide", "grid", "dusk", "pixels"]);
     let swatch = |value: &str, label: &str, on: bool, picture: Html| -> Html {
         el("button")
             .attr("type", "submit")

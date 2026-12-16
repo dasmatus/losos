@@ -363,6 +363,25 @@ await check('LosOS Cloud is offered for a picture when the box runs it, and stay
   const { page, context } = await open();
   await page.getByTestId('profile-card').waitFor();
   assert.equal(await page.getByTestId('profile-picture-cloud').count(), 0);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('profile-picture-choose').click();
+  await chooser;
+  assert.equal(await page.getByTestId('profile-picture-device').count(), 0, 'one way in needs no menu');
+  await context.close();
+});
+
+await check('with LosOS Cloud, Choose is one menu: this device or LosOS Cloud', async () => {
+  const { page, context, errors } = await open();
+  await withCloud(page, { files: [cloudEntry('holiday.png')], content: {} });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('profile-card').waitFor();
+  assert.equal(await page.getByTestId('profile-banner-cloud').count(), 0, 'LosOS Cloud waits inside the menu');
+  await page.getByTestId('profile-banner-choose').click();
+  await page.getByTestId('profile-banner-cloud').waitFor();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('profile-banner-device').click();
+  await chooser;
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -375,6 +394,7 @@ await check('a picture chosen from LosOS Cloud goes through the crop dialog and 
   });
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByTestId('profile-card').waitFor();
+  await page.getByTestId('profile-picture-choose').click();
   await page.getByTestId('profile-picture-cloud').click();
   const picker = page.locator('[data-slot=cloud-picker]');
   await picker.waitFor();
@@ -409,6 +429,7 @@ await check('a Cloud photo that is too large or forbidden is refused in words, w
     forbidden: ['secret.png'],
   });
   await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('profile-banner-choose').click();
   await page.getByTestId('profile-banner-cloud').click();
   const picker = page.locator('[data-slot=cloud-picker]');
   await picker.locator('[data-entry="huge.png"]').click();
@@ -417,6 +438,7 @@ await check('a Cloud photo that is too large or forbidden is refused in words, w
   assert.match(await page.getByTestId('profile-error').innerText(), /32 MB|32 MB|32 MiB|zu groß|príliš veľká/i);
   assert.equal(await page.getByTestId('profile-crop-canvas').isVisible(), false);
 
+  await page.getByTestId('profile-banner-choose').click();
   await page.getByTestId('profile-banner-cloud').click();
   await picker.locator('[data-entry="secret.png"]').click();
   await picker.locator('[data-action=pick]').click();
@@ -433,7 +455,9 @@ await check('the Cloud choice speaks German', async () => {
   await page.evaluate(() => window.localStorage.setItem('losos-lang', 'de'));
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByTestId('profile-card').waitFor();
-  assert.equal(await page.getByTestId('profile-picture-cloud').innerText(), 'Aus LosOS Cloud wählen');
+  await page.getByTestId('profile-picture-choose').click();
+  assert.equal(await page.getByTestId('profile-picture-device').innerText(), 'Von diesem Gerät');
+  assert.equal(await page.getByTestId('profile-picture-cloud').innerText(), 'Aus LosOS Cloud');
   await context.close();
 });
 

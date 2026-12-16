@@ -31,6 +31,9 @@ async function users(page) {
 async function crop(page, kind: string, picture: string, slug: string, title: string) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId(`profile-${kind}-choose`).click();
+  // With LosOS Cloud on the box, Choose is a menu: take this device.
+  const device = page.getByTestId(`profile-${kind}-device`);
+  if (await device.waitFor({ timeout: 3000 }).then(() => true, () => false)) await device.click();
   await (await chooser).setFiles(picture);
   const canvas = page.getByTestId('profile-crop-canvas');
   await canvas.waitFor();
@@ -83,6 +86,23 @@ if (MODE === 'before') {
     action: { kind: 'click', target: 'choose' },
     targets: { profile: section, choose: page.getByTestId('profile-picture-choose') },
   });
+
+  // Choose is one menu once LosOS Cloud is on the box: this device or LosOS Cloud.
+  const menu = page.getByTestId('profile-picture-device');
+  await page.getByTestId('profile-picture-choose').click();
+  if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await shots.take(page, 'choose-menu', 'the Choose menu for the picture', {
+      action: { kind: 'click', target: 'device' },
+      targets: { device: menu, cloud: page.getByTestId('profile-picture-cloud') },
+    });
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+  }
+
+  const details = page.getByTestId('account-details');
+  await details.scrollIntoViewIfNeeded();
+  await shots.take(page, 'details', 'Your details', { targets: { details } });
+  await section.scrollIntoViewIfNeeded();
 
   await crop(page, 'picture', `${PICTURES}/picture.png`, 'crop-picture', 'the crop dialog for the picture');
   await shots.take(page, 'picture-set', 'the picture on the profile card', {

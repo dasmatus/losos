@@ -496,6 +496,13 @@
 :root:has([data-slot="bottom-nav"]) {
   --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
 }
+/* The moving pixel field (components/pixel-field) sits fixed under the
+ * shell at a negative z-index and paints its own ground, so the shell lets
+ * it show through while it is there. */
+.losos-shell:has(> [data-pixel-field]) {
+  background-color: transparent;
+}
+
 html.has-bg .losos-shell {
   background-image:
     linear-gradient(
