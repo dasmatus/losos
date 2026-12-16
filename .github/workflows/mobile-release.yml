@@ -2,20 +2,16 @@ name: Mobile release
 
 # The phone app's production builds, on every version tag, beside the ISO
 # the release lane publishes (.github/workflows/ci.yml's release-media
-# job). This workflow does not create or publish the release: ci.yml owns
-# the draft-then-publish flow (immutable releases want every asset
-# attached before the one-way publish), so the jobs here wait for the
-# tag's release and attach their assets to the draft or to a release
-# published without immutability (attach-release-asset.sh has the how).
+# job). It does not create or publish the release: ci.yml drafts and
+# publishes it, and the jobs here wait for it and attach to the draft or
+# to a release published without immutability (attach-release-asset.sh).
 #
 # Android signs with the repo secrets ANDROID_KEYSTORE_BASE64 (the upload
 # key's PKCS12 store), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
 # ANDROID_KEY_PASSWORD, decoded into the environment that
 # scripts/tauri-mobile.sh wires into the generated Gradle project. The
-# key is the app's upload key: the store file and its password are the
-# pair to keep safe — losing them means a new app identity, not an update
-# path. No copy of the key lives in the tree; the owner keeps the only
-# backup.
+# key is the app's upload key: losing the file or its password means a
+# new app identity. No copy lives in the tree; the owner keeps the backup.
 #
 # iOS ships unsigned for AltStore and SideStore: the job builds the device
 # app with `ios build --no-sign`, wraps it as an .ipa, and AltStore signs
@@ -25,9 +21,8 @@ name: Mobile release
 # slot in.
 #
 # A workflow_dispatch with dry_run builds and uploads the artifacts and
-# stops before any release interaction — the lane's own rehearsal, on
-# whatever tree the run checks out (a tag when the input names one, the
-# dispatched branch otherwise).
+# stops before any release interaction, on the tag the input names or
+# the dispatched branch.
 
 on:
   push:
@@ -77,6 +72,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      # The release script from this workflow's commit, not the tag's.
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: .github/scripts
       - name: skip cleanly when the signing secrets are not here
         if: matrix.platform == 'android'
         id: secrets
@@ -216,7 +216,7 @@ jobs:
             **[${APK}](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK})**, `sha256 ${APK_SHA}`
 
             Install it like any APK: it is not on a store yet.
-        run: ./.github/scripts/attach-release-asset.sh android "$APK" "$APK.sha256"
+        run: ./.ci/.github/scripts/attach-release-asset.sh android "$APK" "$APK.sha256"
       # AltStore and SideStore install an unsigned .ipa and sign it on the
       # phone with the owner's own Apple ID, so the device build is
       # wrapped as Payload/<name>.app in a zip named .ipa. handbook.yml
@@ -269,4 +269,4 @@ jobs:
             Install it with AltStore or SideStore: add the source
             `https://losos.dasmat.us/altstore.json`, or open the .ipa in
             either app. It signs the app on your phone with your own Apple ID.
-        run: ./.github/scripts/attach-release-asset.sh ios "$IPA" "$IPA.sha256"
+        run: ./.ci/.github/scripts/attach-release-asset.sh ios "$IPA" "$IPA.sha256"
