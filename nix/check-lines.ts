@@ -79,8 +79,7 @@ for (const path of paths) {
 
 if (update) {
   if (named.length > 0) {
-    console.error("check-lines: --update reads the whole tree; give it no files");
-    process.exit(2);
+    throw new Error("check-lines: --update reads the whole tree; give it no files");
   }
   const next: Record<string, number> = {};
   for (const [path, recorded] of Object.entries(config.baseline)) {
@@ -92,25 +91,26 @@ if (update) {
   config.baseline = next;
   await Bun.write(configPath, `${JSON.stringify(config, null, 2)}\n`);
   console.log(`check-lines: baseline updated, ${dropped} file(s) dropped, ${Object.keys(next).length} left`);
-  process.exit(0);
 }
 
-if (tooLong.length > 0) {
+if (!update && tooLong.length > 0) {
   console.error(`check-lines: these files are over ${config.limit} lines.`);
   console.error("Split each into modules with one clear job and a name that says it:");
   console.error(tooLong.join("\n"));
 }
-if (grew.length > 0) {
+if (!update && grew.length > 0) {
   console.error("check-lines: these files were already too long and grew.");
   console.error("Split the part you are changing out of them instead of adding to them:");
   console.error(grew.join("\n"));
 }
-if (shrank.length > 0) {
+if (!update && shrank.length > 0) {
   console.log("check-lines: these files got shorter; run `bun nix/check-lines.ts --update`");
   console.log("to lower their recorded length so they cannot grow back:");
   console.log(shrank.join("\n"));
 }
-if (tooLong.length > 0 || grew.length > 0) process.exit(1);
+if (!update && (tooLong.length > 0 || grew.length > 0)) {
+  throw new Error("check-lines: files over the limit; see above");
+}
 
 const left = Object.keys(config.baseline).length;
 console.log(`check-lines: ${lengths.size} files checked, ${left} still over ${config.limit} lines and not growing`);
