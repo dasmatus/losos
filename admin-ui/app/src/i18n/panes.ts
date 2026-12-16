@@ -217,72 +217,6 @@ export default defineMessages({
     sk: "Tieto nastavenia platia pre celý LosOS Repos. Čo si každý účet nastaví sám pre seba, zostáva v LosOS Repos.",
     de: "Diese gelten für ganz LosOS Repos. Was jedes Konto für sich selbst einstellt, bleibt in LosOS Repos.",
   },
-  "panes.apps.findMore": {
-    en: "Find more",
-    sk: "Nájsť ďalšie",
-    de: "Mehr finden",
-  },
-  "panes.apps.searchLabel": {
-    en: "Search for apps",
-    sk: "Hľadať aplikácie",
-    de: "Nach Apps suchen",
-  },
-  "panes.apps.searchPlaceholder": {
-    en: "Search for an app",
-    sk: "Hľadať aplikáciu",
-    de: "Nach einer App suchen",
-  },
-  "panes.apps.searching": {
-    en: "Searching",
-    sk: "Hľadá sa",
-    de: "Suche läuft",
-  },
-  "panes.apps.looking": {
-    en: "Looking…",
-    sk: "Hľadám…",
-    de: "Suche…",
-  },
-  "panes.apps.unsupported": {
-    en: "This box cannot look for new apps yet. When it can, the search will reach out from the box itself. This page can talk to nothing but your own box, on purpose.",
-    sk: "Toto zariadenie zatiaľ nevie hľadať nové aplikácie. Keď to bude vedieť, hľadanie pôjde von priamo zo zariadenia. Táto stránka zámerne nekomunikuje s ničím okrem vášho zariadenia.",
-    de: "Diese Box kann noch nicht nach neuen Apps suchen. Sobald sie es kann, sucht die Box selbst draußen. Diese Seite spricht absichtlich mit nichts außer deiner eigenen Box.",
-  },
-  "panes.apps.failed": {
-    en: "The search did not come back: {message}",
-    sk: "Hľadanie sa nevrátilo: {message}",
-    de: "Die Suche kam nicht zurück: {message}",
-  },
-  "panes.apps.empty": {
-    en: "Nothing came back for that.",
-    sk: "Na toto sa nič nenašlo.",
-    de: "Dazu kam nichts zurück.",
-  },
-  "panes.apps.lookAt": {
-    en: "Look at it",
-    sk: "Pozrieť",
-    de: "Ansehen",
-  },
-  "panes.apps.footer": {
-    en: "Nobody here has checked any of this. Anything you find comes from whoever published it, and installing it puts their code on the same box as your files.",
-    sk: "Nikto tu nič z toho nekontroloval. Všetko, čo nájdete, pochádza od toho, kto to zverejnil, a inštalácia dá jeho kód na to isté zariadenie, kde sú vaše súbory.",
-    de: "Niemand hier hat irgendetwas davon geprüft. Alles, was du findest, stammt von denen, die es veröffentlicht haben, und eine Installation bringt ihren Code auf dieselbe Box wie deine Dateien.",
-  },
-  "panes.apps.footerSearched": {
-    en: {
-      one: "Searched {count} index: {sources}. {footer}",
-      other: "Searched {count} indexes: {sources}. {footer}",
-    },
-    sk: {
-      one: "Prehľadaný {count} index: {sources}. {footer}",
-      few: "Prehľadané {count} indexy: {sources}. {footer}",
-      many: "Prehľadaných {count} indexov: {sources}. {footer}",
-      other: "Prehľadaných {count} indexov: {sources}. {footer}",
-    },
-    de: {
-      one: "{count} Index durchsucht: {sources}. {footer}",
-      other: "{count} Indizes durchsucht: {sources}. {footer}",
-    },
-  },
 
   // ── Hardware ────────────────────────────────────────────────────────────
   "panes.hardware.graphics": {
@@ -3310,16 +3244,6 @@ export default defineMessages({
     de: "Versuch es erneut.",
   },
   // ── Table headers (shadcn Table in the apps catalogue and the market) ──
-  "panes.apps.col.app": {
-    en: "App",
-    sk: "Aplikácia",
-    de: "App",
-  },
-  "panes.apps.col.source": {
-    en: "Published by",
-    sk: "Zverejnil",
-    de: "Veröffentlicht von",
-  },
   "panes.market.col.item": {
     en: "Bought",
     sk: "Kúpené",

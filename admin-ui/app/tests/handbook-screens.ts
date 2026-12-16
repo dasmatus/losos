@@ -641,63 +641,15 @@ const CONFIG = {
   },
 };
 
-const RESULTS = {
-  sources: ["Artifact Hub"],
-  results: [
-    {
-      id: "jellyfin",
-      name: "jellyfin",
-      version: "2.0.0",
-      summary: "A media server for your films and music.",
-      source: "utkuozdemir",
-      homepage: "https://jellyfin.org",
-      chart: {
-        repo: "https://utkuozdemir.org/helm-charts",
-        name: "jellyfin",
-        version: "2.0.0",
-      },
-    },
-    {
-      id: "immich",
-      name: "immich",
-      version: "0.9.3",
-      summary: "Photo and video backup from your phone.",
-      source: "immich",
-      homepage: "https://immich.app",
-      chart: {
-        repo: "https://immich-app.github.io/immich-charts",
-        name: "immich",
-        version: "0.9.3",
-      },
-    },
-    {
-      id: "vaultwarden",
-      name: "vaultwarden",
-      version: "0.31.8",
-      summary: "A password manager server.",
-      source: "guerzon",
-      homepage: "https://github.com/dani-garcia/vaultwarden",
-      chart: {
-        repo: "https://guerzon.github.io/vaultwarden",
-        name: "vaultwarden",
-        version: "0.31.8",
-      },
-    },
-  ],
-};
-
-/* One app installed from the search, and what the box reads out of a chart
- * for the install dialog. */
+/* One app installed in the LosOS app format, running as the owner. */
 const APPS = {
   available: true,
-  sharedAvailable: false,
   apps: [
     {
       release: "vaultwarden",
-      chart: RESULTS.results[2]!.chart,
+      kind: "compose",
+      title: "Vaultwarden",
       runAs: "notshared",
-      values: {},
-      valuesYaml: null,
       frontPort: 30000,
       appPort: 8080,
       phase: "running",
@@ -705,36 +657,6 @@ const APPS = {
       updatedAt: 1791451800,
     },
   ],
-};
-const CHART = {
-  chart: RESULTS.results[0]!.chart,
-  release: "jellyfin",
-  valuesYaml:
-    'image:\n  repository: docker.io/jellyfin/jellyfin\n  tag: ""\nservice:\n  type: ClusterIP\n  port: 8096\npersistence:\n  config:\n    enabled: true\n    size: 5Gi\n  media:\n    enabled: true\n    size: 25Gi\nmetrics:\n  enabled: false\n',
-  values: {
-    image: { repository: "docker.io/jellyfin/jellyfin", tag: "" },
-    service: { type: "ClusterIP", port: 8096 },
-    persistence: {
-      config: { enabled: true, size: "5Gi" },
-      media: { enabled: true, size: "25Gi" },
-    },
-    metrics: { enabled: false },
-  },
-  schema: {
-    type: "object",
-    properties: {
-      service: {
-        type: "object",
-        properties: {
-          port: {
-            type: "integer",
-            description: "The port Jellyfin listens on.",
-          },
-          type: { enum: ["ClusterIP", "NodePort"] },
-        },
-      },
-    },
-  },
 };
 
 /* The UI's message catalogue, so a click can name a button in the language
@@ -981,7 +903,7 @@ const TAG_VIEW = {
   jobs: [],
   conversations: [],
 };
-const SALMON = `${import.meta.dir}/../../themes/brand/salmon.png`;
+const SALMON = `${import.meta.dir}/../assets/images/salmon.png`;
 interface FakeEvent {
   type: string;
   sender: string;
@@ -1535,10 +1457,6 @@ async function open({
     }),
   );
   await page.route("**/api/apps", (route) => json(route, 200, APPS));
-  await page.route("**/api/apps/search**", (route) =>
-    json(route, 200, RESULTS),
-  );
-  await page.route("**/api/apps/chart**", (route) => json(route, 200, CHART));
   await page.route("**/api/look", (route) => {
     if (route.request().method() === "GET") return json(route, 200, current);
     const patch = route.request().postDataJSON();
@@ -2281,46 +2199,6 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "apps", path: "/apps", langs: true },
-  {
-    name: "apps-find-more",
-    path: "/apps",
-    langs: true,
-    act: async (page, t) => {
-      const search = page.getByPlaceholder(t("panes.apps.searchPlaceholder"));
-      await search.fill("media");
-      await page.keyboard.press("Enter");
-      await settle(page, 1000);
-      // The results with the installed apps above them, not the app settings.
-      await search.evaluate((el) => {
-        el.closest("section")!.previousElementSibling!.scrollIntoView({
-          block: "start",
-        });
-        window.scrollBy(0, -72);
-      });
-      await settle(page);
-    },
-  },
-  {
-    name: "apps-install",
-    path: "/apps",
-    langs: true,
-    act: async (page, t) => {
-      await page
-        .getByPlaceholder(t("panes.apps.searchPlaceholder"))
-        .fill("media");
-      await page.keyboard.press("Enter");
-      await settle(page, 1000);
-      await page
-        .getByRole("button", {
-          name: t("install.buttonLabel", { name: "jellyfin" }),
-        })
-        .click();
-      await page
-        .locator("dialog[open] summary", { hasText: "service" })
-        .click();
-      await settle(page, 800);
-    },
-  },
   /* The box-wide settings of both apps, with the trash emptied after two
    * weeks. */
   {

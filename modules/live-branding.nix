@@ -13,8 +13,8 @@
 # version string and the boot units nixpkgs names after itself ("NixOS
 # Activation").
 #
-# The shared half, the name, the release tag and the boot pictures, is in
-# modules/branding.nix and modules/brand-art.nix.
+# The shared half, the name and the release tag, is in modules/branding.nix;
+# the pictures are drawn by losos-project/common (losos.common.branding.art).
 {
   config,
   lib,
@@ -24,7 +24,64 @@
 
 let
   inherit (config.system.nixos) release label;
-  art = config.system.build.lososBootArt;
+  inherit (config.losos.common.branding) art palette;
+  inherit (palette) ground ink muted;
+
+  # The name and the tag under the salmon.
+  caption = sizes: tag: [
+    {
+      text = "LosOS";
+      inherit (sizes.name) y size;
+      colour = ink;
+      bold = true;
+    }
+    {
+      text = tag;
+      inherit (sizes.tag) y size;
+      colour = muted;
+    }
+  ];
+
+  # The syslinux menu draws its rows over the lower half; the logo, the
+  # name and the tag sit above them.
+  background = art.card {
+    name = "losos-installer-background.png";
+    size = "800x600";
+    inherit ground;
+    box = "220x150";
+    top = 52;
+    lines = caption {
+      name = {
+        y = 218;
+        size = 46;
+      };
+      tag = {
+        y = 282;
+        size = 17;
+      };
+    } "installer ${label}";
+  };
+
+  # systemd-stub centres this on a black screen, so the ground is black
+  # and nothing frames it.
+  stubSplash = art.card {
+    name = "losos-installer-splash.bmp";
+    size = "480x360";
+    ground = "black";
+    box = "260x180";
+    top = 36;
+    format = "bmp";
+    lines = caption {
+      name = {
+        y = 232;
+        size = 46;
+      };
+      tag = {
+        y = 300;
+        size = 17;
+      };
+    } label;
+  };
 in
 {
   # ID=losos, and nixpkgs then adds ID_LIKE=nixos. The installed box keeps
@@ -45,7 +102,7 @@ in
 
   # BIOS boot menu (syslinux). The entry itself reads
   # "LosOS <tag> Installer" from distroName and the label.
-  isoImage.splashImage = "${art}/installer-background.png";
+  isoImage.splashImage = background;
   # VSHIFT moves the menu below the logo, and every *ROW below counts from
   # the shifted top, so 14 and 15 land on screen rows 33 and 34.
   isoImage.syslinuxTheme = ''
@@ -78,7 +135,7 @@ in
   # UEFI boots the UKI straight away, with no GRUB and so no GRUB theme;
   # without this the medium still carries NixOS's theme in /EFI/BOOT.
   isoImage.grubTheme = null;
-  system.build.bootSplash = "${art}/installer-splash.bmp";
+  system.build.bootSplash = stubSplash;
 
   # The banner agetty prints above the login on every console.
   services.getty.greetingLine = ''<<< LosOS installer ${label}, built on NixOS ${release} (\m) - \l >>>'';

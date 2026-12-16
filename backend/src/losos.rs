@@ -80,28 +80,11 @@ pub trait Losos {
     /// first must return the same code and write nothing.
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery>;
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-    /// Rows matching `query`, from the catalogue in [`crate::catalogue`].
-    ///
-    /// The query arrives validated — [`cmd_apps_search`] refuses a bad one
-    /// before this is reached — so an `Err` here means the search could not be
-    /// made or did not come back: no route off the box, a catalogue that is
-    /// down, a body that is not JSON. All three are worth retrying, which is
-    /// why the screen distinguishes them from "this box does not serve the
-    /// route" (a 404) and offers the field again.
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>>;
-
-    // ── Installing an app from the catalogue ────────────────────────────
+    // ── Installing an app from a Compose file ───────────────────────────
     // `crate::apps` holds the rules; these are the effects.
-    /// `None` when this box runs no local cluster (both apps native) or the
-    /// build carries no install job: nothing can be installed then.
+    /// `None` when the build carries no install job: nothing can be
+    /// installed then.
     fn apps_config(&mut self) -> Option<crate::apps::Config>;
-    /// The chart's `values.yaml` and schema, fetched by the box. An `Err` is
-    /// a chart that could not be fetched, which the dialog offers to retry.
-    fn chart_files(
-        &mut self,
-        chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles>;
     /// Every installed app's record, by name.
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>>;
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()>;
@@ -783,8 +766,20 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         s.local_sharing_edge_seen = want.sharing_locally;
         l.save_state(&s)?;
     }
+    note_chosen_name(l, &before, &body)?;
     let job = queue_rebuild(l, MSG_STARTED)?;
     Ok(json!({ "job": job, "commit": commit }))
+}
+
+/// An admin who changes `losos.hostName` names the box: that name is never
+/// drawn again (`crate::host_name::clash`).
+fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
+    if parse_settings(before).host_name != parse_settings(after).host_name {
+        let mut s = l.load_state()?;
+        s.host_name_chosen = true;
+        l.save_state(&s)?;
+    }
+    Ok(())
 }
 
 /// Soft factory reset: restore the committed defaults and rebuild.
@@ -804,8 +799,11 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         return Err(crate::backup::Busy("the box is being erased").into());
     }
     let before = l.read_overrides()?;
-    l.write_overrides(DEFAULT_OVERRIDES_NIX)?;
-    let commit = commit_settings(l, "Reset", &before, DEFAULT_OVERRIDES_NIX);
+    // The name is the box's address on the LAN and its edge, not a setting:
+    // a reset keeps it, and keeps whether an admin chose it.
+    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    l.write_overrides(&defaults)?;
+    let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
     // `claimed` is carried over rather than reset, and this is the one field of
     // State that a factory reset must not touch. Resetting the settings an
@@ -824,6 +822,7 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         claimed,
         backup_job: current.backup_job,
         owner: current.owner,
+        host_name_chosen: current.host_name_chosen,
         ..State::default()
     };
     l.save_state(&s)?;
@@ -1322,23 +1321,6 @@ fn mint_refusal(m: crate::devices::Minted) -> anyhow::Error {
 pub fn cmd_recovery<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let r = l.recovery_code()?;
     Ok(json!({ "code": r.code, "minted": r.minted }))
-}
-
-/// Search the app catalogue.
-///
-/// Two fields out, both of which `admin-ui/app/src/screens/settings/
-/// catalogue.ts` parses: `results`, the rows, and `sources`, the catalogues
-/// they were drawn from. `sources` is sent even when `results` is empty —
-/// "nothing matched on Artifact Hub" and "nothing matched" are different
-/// sentences, and only the first one is true.
-///
-/// The query is validated here rather than only at the HTTP boundary so the
-/// rule travels with the command: every caller of this function gets the same
-/// refusal, and the D-Bus surface cannot grow a laxer one by accident.
-pub fn cmd_apps_search<L: Losos>(l: &mut L, query: &str) -> anyhow::Result<Value> {
-    let query = crate::catalogue::validate_query(query).map_err(|e| anyhow::anyhow!(e))?;
-    let results = l.search_apps(query)?;
-    Ok(json!({ "sources": [crate::catalogue::SOURCE], "results": results }))
 }
 
 /// Everything the Market pane shows, in one round trip.
@@ -2165,7 +2147,9 @@ fn try_sync<L: Losos>(
                             ),
                         ),
                         Ok(()) => {
+                            let before = l.read_overrides()?;
                             l.config_fast_forward(r)?;
+                            note_chosen_name(l, &before, &body)?;
                             queue_rebuild(l, MSG_STARTED)?;
                             SyncReport::new(
                                 "ok",
@@ -2674,11 +2658,15 @@ mod tests {
         assert_eq!(out["reset"], true);
         // the job counter keeps running across commands in one session
         assert_eq!(out["job"], "job-1");
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.hostName = \"losos\";")));
-        assert!(!f.config.iter().any(|l| l.contains("box2")));
+        // Every setting is back to its default but the name, which is the
+        // box's address and stays, as chosen.
+        let file = f.config.join("\n");
+        assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
+        assert_eq!(
+            crate::host_name::HostName::shared_view(&file).trim(),
+            DEFAULT_OVERRIDES_NIX.trim()
+        );
+        assert!(f.state.host_name_chosen);
         assert_eq!(f.state.mode, Mode::Local);
         assert!(!f.state.sharing);
         assert!(f.spawned);
@@ -2896,17 +2884,8 @@ mod tests {
             fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
                 self.0.recovery_code()
             }
-            fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-                self.0.search_apps(query)
-            }
             fn apps_config(&mut self) -> Option<crate::apps::Config> {
                 self.0.apps_config()
-            }
-            fn chart_files(
-                &mut self,
-                chart: &crate::apps::ChartRef,
-            ) -> anyhow::Result<crate::apps::ChartFiles> {
-                self.0.chart_files(chart)
             }
             fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
                 self.0.load_app_records()
@@ -4641,71 +4620,6 @@ mod tests {
         assert!(f.market_ops.is_empty());
     }
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-
-    #[test]
-    fn a_search_answers_in_the_two_fields_the_settings_screen_parses() {
-        let mut f = FakeLosos::new();
-        let out = cmd_apps_search(&mut f, "nextcloud").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        let rows = out["results"].as_array().unwrap();
-        assert_eq!(rows.len(), 1);
-        // The three the SPA requires on every row.
-        assert_eq!(rows[0]["name"], "Nextcloud");
-        assert_eq!(rows[0]["source"], "Nextcloud GmbH");
-        assert!(rows[0]["id"].is_string());
-    }
-
-    /// `sources` is not conditional on there being rows: "nothing matched on
-    /// Artifact Hub" and "nothing matched" are different sentences, and the
-    /// screen can only write the first one if the box says where it looked.
-    #[test]
-    fn a_search_that_matched_nothing_still_says_where_it_looked() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = Some(r#"{"packages":[]}"#.to_string());
-        let out = cmd_apps_search(&mut f, "nothing-matches-this").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        assert!(out["results"].as_array().unwrap().is_empty());
-    }
-
-    /// The command trims before it searches, so a trailing space the owner
-    /// typed is not part of the term the catalogue is asked for.
-    #[test]
-    fn the_query_reaches_the_catalogue_trimmed() {
-        let mut f = FakeLosos::new();
-        cmd_apps_search(&mut f, "  nextcloud  ").unwrap();
-        assert_eq!(f.catalogue_queries, vec!["nextcloud".to_string()]);
-    }
-
-    /// Refused *before* the effect, not after it. A query the box will not act
-    /// on must not become a request to somebody else's server.
-    #[test]
-    fn a_refused_query_never_reaches_the_catalogue() {
-        for bad in ["n", "", "   ", "next\ncloud"] {
-            let mut f = FakeLosos::new();
-            assert!(
-                cmd_apps_search(&mut f, bad).is_err(),
-                "{bad:?} was accepted"
-            );
-            assert!(
-                f.catalogue_queries.is_empty(),
-                "{bad:?} was sent to the catalogue anyway"
-            );
-        }
-    }
-
-    /// A box with no route out is an `Err`, which the HTTP layer turns into a
-    /// 500 and the screen offers to retry — deliberately not an empty result,
-    /// which would read as "there is no such app".
-    #[test]
-    fn a_catalogue_that_cannot_be_reached_is_an_error_not_an_empty_list() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = None;
-        assert!(cmd_apps_search(&mut f, "nextcloud").is_err());
-    }
-
     // ── The option document and the configuration repository ───────────
 
     fn with_doc(f: FakeLosos) -> FakeLosos {
@@ -4932,6 +4846,35 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
+        assert!(f.mesh_pushes.is_empty());
+    }
+
+    /// Each box keeps its own name through a take, and pushes the mesh its
+    /// settings under the stock name, so a mesh of named boxes never trades
+    /// names back and forth.
+    #[test]
+    fn mesh_sync_keeps_every_box_its_own_name() {
+        use crate::host_name::HostName;
+        let settings = |sharing: bool, name: &str| {
+            format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
+        };
+        let mut f = with_doc(FakeLosos::new().with_mesh());
+        f.config = settings(false, "calm-losos")
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let at = f.clock as i64 - 7;
+        f.mesh_signed(&"e".repeat(40), &settings(true, "quiet-losos"), at);
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        let file = f.config.join("\n");
+        assert_eq!(HostName::read_from(&file).0, "calm-losos");
+        assert!(file.contains("sharingMyStorage = true"), "{file}");
+        // The next cycle has nothing to do: the name is not a difference.
+        let before = f.commits.len();
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        assert_eq!(f.commits.len(), before);
         assert!(f.mesh_pushes.is_empty());
     }
 

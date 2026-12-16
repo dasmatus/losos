@@ -8,6 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+losos-report-core.workspace = true
 serde_json.workspace = true
 
 [lints]

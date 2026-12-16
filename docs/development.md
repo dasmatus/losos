@@ -266,7 +266,7 @@ this is the reasoning behind it.
   *shrinks* a larger volume and destroys a mounted ext4 on it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
-    `curl`, which `GET /api/apps/search` shells out to. `path` **replaces**
+    `curl`, which the store's lookups shell out to. `path` **replaces**
     PATH, so no binary is on it by accident, and a missing one reaches the
     owner as a feature that never works and never says why.
   - `nixos-rebuild` is on that list for the same reason. systemd-run
