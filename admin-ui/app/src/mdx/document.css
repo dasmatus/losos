@@ -174,6 +174,88 @@
   border-radius: 8px;
   margin: 0 0 1em;
 }
+/* A chart with data is losos-mdx's SVG (figures/chart.rs); chart-motion.ts
+ * animates it, and keeps the marks hidden until it is seen. */
+:where(.mdx-document, .note-body) .mdx-chart:has(> .mdx-chart-plot) {
+  border-style: solid;
+  border-color: var(--line);
+}
+.mdx-chart-plot {
+  display: block;
+  width: 100%;
+  max-width: 30em;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.mdx-chart[data-chart="waiting"] .mdx-chart-marks {
+  visibility: hidden;
+}
+.mdx-chart-grid line {
+  stroke: var(--line);
+}
+.mdx-chart-plot text {
+  fill: var(--faint);
+  font-size: 9px;
+}
+.mdx-chart-s1 { --chart: var(--person-teal); }
+.mdx-chart-s2 { --chart: var(--person-amber); }
+.mdx-chart-s3 { --chart: var(--person-violet); }
+.mdx-chart-s4 { --chart: var(--person-green); }
+.mdx-chart-s5 { --chart: var(--person-rose); }
+.mdx-chart-s6 { --chart: var(--person-blue); }
+.mdx-chart-bar,
+.mdx-chart-area {
+  fill: var(--chart);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mdx-chart-bar.mdx-chart-neg {
+  transform-origin: 50% 0;
+}
+.mdx-chart-area {
+  fill-opacity: 0.18;
+}
+.mdx-chart-line {
+  fill: none;
+  stroke: var(--chart);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mdx-chart-dot {
+  fill: var(--chart);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.mdx-chart-slice {
+  stroke: var(--chart);
+}
+.mdx-chart ul.mdx-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3em 1em;
+  margin: 0.4em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8em;
+}
+.mdx-chart .mdx-chart-legend li {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  list-style: none;
+}
+.mdx-chart .mdx-chart-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border-radius: 2px;
+  background: var(--chart);
+}
 
 :where(.mdx-document, .note-body) kbd {
   padding: 0.05em 0.4em;

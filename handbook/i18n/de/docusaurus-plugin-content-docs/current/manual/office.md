@@ -88,6 +88,18 @@ Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, 
 
 In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
 
+### Diagramme
+
+**Einfügen → Diagramm** setzt ein Balkendiagramm mit Beispielwerten auf die Seite. Wähle es aus, und die Leiste unter dem Menüband bearbeitet es: **Werte** sind ein Eintrag pro Beschriftung, `Jan: 4; Feb: 7; Mär: 5`, mit mehreren Zahlen pro Beschriftung für mehrere Reihen (`Jan: 4 6`) und ihren Namen in **Namen der Reihen** (`Laden; Web`). **Diagramm** wählt Balken, Linie, Fläche, Kreis oder Ring. Ein Dezimalkomma gilt wie ein Punkt.
+
+Ein Diagramm zeichnet sich ein, wenn es auf dem Bildschirm erscheint, und in einer Präsentation jedes Mal, wenn seine Folie gezeigt wird. Änderst du seine Werte, bewegt es sich zu den neuen. Wenn dein System weniger Bewegung wünscht, erscheint das Diagramm fertig und nichts bewegt sich. Das HTML des Dokuments von der Box trägt das fertige Diagramm, also erscheint es auch ohne Skripte und im Export.
+
+In der Datei ist es eine Zeile:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Laden; Web" title="Umsatz nach Monat" />
+```
+
 ### Nummerierte Abbildungen und Querverweise
 
 Ein Bild, Diagramm oder eine Tabelle mit Beschriftung bekommt eine Nummer: **Abbildung 1**, **Tabelle 1** und bei Code **Listing 1**. Die Nummern folgen der Reihenfolge auf der Seite und ändern sich von selbst, wenn etwas verschoben wird. In einem englischen Dokument heißen sie **Figure 1** und **Table 1**, in einem slowakischen **Obr. 1** und **Tabuľka 1** (die Sprache des Dokuments ist `lang` in seinen Eigenschaften).

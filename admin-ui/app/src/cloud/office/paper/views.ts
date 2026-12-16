@@ -17,6 +17,7 @@ import type { Node as PMNode } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
 import { formatDate, mathml } from "@/mdx/wasm";
+import { chartView } from "./chart-view";
 import { lofView } from "./figures";
 import { kindOf } from "./numbering";
 
@@ -192,18 +193,7 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
       p.classList.add("paper-image");
       return p;
     }),
-    chart: drawn("chart", (n) => {
-      const f = el("figure", "mdx-chart paper-chart");
-      f.dataset["type"] = String(n.attrs["type"]);
-      const bars = el("div", "paper-chart-bars");
-      for (let i = 0; i < 5; i++) bars.append(el("span"));
-      f.append(bars);
-      const title = String(n.attrs["title"]);
-      const range = String(n.attrs["range"]);
-      f.append(el("figcaption", undefined, title !== "" ? title : ctx.label("chart")));
-      f.append(el("p", "paper-chart-source", `${String(n.attrs["src"])}${range ? ` · ${range}` : ""}`));
-      return f;
-    }),
+    chart: chartView(ctx),
     equation: drawn("equation", (n) => equation("paper-equation", "div", String(n.attrs["tex"]), true, ctx.label("equation"))),
     math: drawn("math", (n) => equation("paper-math", "span", String(n.attrs["tex"]), false, ctx.label("equation"))),
     date: (first, view) => {

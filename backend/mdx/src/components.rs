@@ -64,7 +64,7 @@ impl Component {
 
 const CALLOUT_TYPES: &[&str] = &["note", "tip", "important", "warning", "caution"];
 const SLIDE_LAYOUTS: &[&str] = &["title", "content", "two-columns", "picture"];
-const CHART_TYPES: &[&str] = &["bar", "line", "area", "pie"];
+const CHART_TYPES: &[&str] = &["bar", "line", "area", "pie", "donut"];
 const ALIGN: &[&str] = &["left", "center", "right"];
 const DATE_FORMATS: &[&str] = &["short", "long"];
 const BUTTON_VARIANTS: &[&str] = &["primary", "secondary", "outline", "ghost", "link"];
@@ -214,11 +214,13 @@ pub const COMPONENTS: &[Component] = &[
         props: &[
             ("src", Prop::File),
             ("range", Prop::Text),
+            ("data", Prop::Text),
+            ("series", Prop::Text),
             ("type", Prop::Choice(CHART_TYPES)),
             ("title", Prop::Text),
             ("id", Prop::Text),
         ],
-        required: &["src"],
+        required: &[],
     },
     Component {
         name: "Mention",

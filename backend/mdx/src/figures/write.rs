@@ -1,6 +1,6 @@
-//! How the numbered elements are written: `<Figure>`, `<Table>` and
-//! `<Chart>` with their numbered captions, `<Ref>` as a link that names
-//! the number, and `<ListOfFigures>` as a list of links.
+//! How the numbered elements are written: `<Figure>` and `<Table>` with
+//! their numbered captions (`<Chart>` is in `chart.rs`), `<Ref>` as a
+//! link that names the number, and `<ListOfFigures>` as a list of links.
 
 use super::{Entry, Kind};
 use crate::render::Writer;
@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 type Props = BTreeMap<String, String>;
 
 /// What a caption holds besides its label.
-enum Caption<'t, 'n> {
+pub(super) enum Caption<'t, 'n> {
     /// A caption prop, as text.
     Text(&'t str),
     /// The caption prop and then the element's children: a picture's
@@ -85,32 +85,6 @@ impl<'a> Writer<'a> {
         self.close("table");
     }
 
-    /// `<Chart>`: the sheet's address for the page to draw from, and the
-    /// title as a numbered caption.
-    pub(crate) fn chart(&mut self, node: &'a Node, props: &Props) {
-        let entry = self.figures.at(node).cloned();
-        self.taken(node, entry.as_ref());
-        let src = props.get("src").cloned().unwrap_or_default();
-        let href = self.href(node, &src, true);
-        let kind = props.get("type").cloned().unwrap_or_else(|| "bar".into());
-        let mut attrs = vec![
-            ("class", "mdx-chart".to_string()),
-            ("data-src", href),
-            ("data-type", kind),
-        ];
-        if let Some(r) = props.get("range") {
-            attrs.push(("data-range", r.clone()));
-        }
-        if let Some(e) = &entry {
-            attrs.push(("id", e.id.clone()));
-        }
-        self.open("figure", node, &attrs);
-        if let Some(t) = props.get("title") {
-            self.caption("figcaption", entry.as_ref(), &Caption::Text(t));
-        }
-        self.close("figure");
-    }
-
     /// `<Ref to>`: a link to a numbered item, named by its number.
     pub(crate) fn reference(&mut self, node: &'a Node, props: &Props) {
         let to = props.get("to").cloned().unwrap_or_default();
@@ -166,7 +140,7 @@ impl<'a> Writer<'a> {
     }
 
     /// A caption, its label first when the item is numbered.
-    fn caption(&mut self, tag: &str, entry: Option<&Entry>, body: &Caption<'_, 'a>) {
+    pub(super) fn caption(&mut self, tag: &str, entry: Option<&Entry>, body: &Caption<'_, 'a>) {
         self.raw(&format!("<{tag}>"));
         if let Some(e) = entry {
             self.raw("<span class=\"mdx-caption-label\">");
@@ -186,7 +160,7 @@ impl<'a> Writer<'a> {
     }
 
     /// A problem when the id the author asked for went to an earlier item.
-    fn taken(&mut self, node: &Node, entry: Option<&Entry>) {
+    pub(super) fn taken(&mut self, node: &Node, entry: Option<&Entry>) {
         if let Some(asked) = entry.and_then(|e| e.taken.as_ref()) {
             self.problem(node, format!("the id {asked} is already used"));
         }

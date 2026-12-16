@@ -59,6 +59,8 @@ const NODE_FIELDS: Record<string, Field[]> = {
     { name: "alt", label: "paper.field.alt", kind: "text" },
   ],
   chart: [
+    { name: "data", label: "paper.field.data", kind: "text" },
+    { name: "series", label: "paper.field.series", kind: "text" },
     { name: "src", label: "paper.field.src", kind: "text" },
     { name: "range", label: "paper.field.range", kind: "text" },
     { name: "type", label: "paper.field.chartType", kind: "choice", choices: CHART_TYPES, words: (v) => `paper.chart.${v}` as MessageKey },
