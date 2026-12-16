@@ -12,7 +12,10 @@ use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::types::Password;
 use serde::{Deserialize, Serialize};
 
-use crate::keys::{HostKey, KeyError, Keyring, SeededKey};
+use crate::{
+    keys::{HostKey, KeyError, Keyring, SeededKey},
+    post_quantum::SealingSubkeys,
+};
 
 /// How far a request's `ts` may be from the server's clock.
 pub const MAX_SKEW_SECS: i64 = 300;
@@ -188,7 +191,7 @@ fn sign_and_encrypt(
     let mut rng = rand::thread_rng();
     let mut builder =
         MessageBuilder::from_bytes("", plaintext).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
-    for sub in recipient.encryption_subkeys() {
+    for sub in recipient.sealing_subkeys() {
         builder
             .encrypt_to_key(&mut rng, sub)
             .map_err(|e| KeyError::Pgp(format!("encrypting to {}: {e}", recipient.fingerprint)))?;

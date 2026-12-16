@@ -1319,6 +1319,9 @@ struct ExitReq {
     appliance_id: String,
     token: String,
     public_key: String,
+    /// WireGuard preshared key, standard base64; `crate::exit::preshared`.
+    #[serde(default)]
+    preshared_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1341,7 +1344,12 @@ async fn exit_enrol(
         _ => return Err(crate::exit::ExitError::Unconfigured.into()),
     };
     Ok(Json(
-        exit.enrol(&req.appliance_id, req.public_key.trim()).await?,
+        exit.enrol(
+            &req.appliance_id,
+            req.public_key.trim(),
+            req.preshared_key.as_deref().map(str::trim),
+        )
+        .await?,
     ))
 }
 

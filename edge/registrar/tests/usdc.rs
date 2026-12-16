@@ -1244,9 +1244,9 @@ async fn live_networks_open_the_live_ledger_and_keep_the_test_one() {
         .post("/market/account", auth("seller-box", GOOD_TOKEN))
         .await;
     assert_eq!(status, 200, "{body}");
-    let account = parse(&body);
-    assert_eq!(account["mode"], "live", "{account}");
-    assert_eq!(account["listings"], json!([]), "{account}");
+    let answer = parse(&body);
+    assert_eq!(answer["mode"], "live", "{answer}");
+    assert_eq!(answer["listings"], json!([]), "{answer}");
     assert_eq!(ledger(&edge), test_ledger);
     edge.shutdown().await;
 }

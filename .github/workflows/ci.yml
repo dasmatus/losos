@@ -254,7 +254,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -313,6 +313,9 @@ jobs:
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
             cargo fmt --manifest-path backend/tear/Cargo.toml --check
+            cargo fmt --manifest-path tools/speedrun/speedrun-core/Cargo.toml --check
+            cargo fmt --manifest-path tools/speedrun/speedrun/Cargo.toml --check
+            cargo fmt --manifest-path tools/speedrun/speedrun-tests/Cargo.toml --check
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml --check
             cargo fmt --manifest-path edge/registrar/Cargo.toml --check
             cargo fmt --manifest-path edge/vercel/Cargo.toml --check
@@ -473,12 +476,13 @@ jobs:
           path: |
             ~/.cache/sccache
             ~/.cache/ccache
-          key: ${{ runner.os }}-tear-compiler-cache-${{ hashFiles('backend/tear/Cargo.lock') }}
+          key: ${{ runner.os }}-tear-compiler-cache-${{ hashFiles('backend/tear/Cargo.lock', 'tools/speedrun/*/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-tear-compiler-cache-
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
             cargo test --manifest-path backend/tear/Cargo.toml
+            cargo test --manifest-path tools/speedrun/speedrun-tests/Cargo.toml
           '
       - name: print replay commands for saved tear failures
         if: failure()
@@ -489,11 +493,13 @@ jobs:
           import re
           from pathlib import Path
 
-          failure_dir = Path("backend/tear/.tear-failures")
-          test_dir = Path("backend/tear/tests")
           replays = []
 
-          if failure_dir.is_dir():
+          for suite in (Path("backend/tear"), Path("tools/speedrun/speedrun-tests")):
+              failure_dir = suite / ".tear-failures"
+              test_dir = suite / "tests"
+              if not failure_dir.is_dir():
+                  continue
               for saved in sorted(failure_dir.glob("*.jsonl")):
                   for line in saved.read_text(encoding="utf-8", errors="replace").splitlines():
                       if not line.strip():
@@ -515,7 +521,7 @@ jobs:
                               break
                       test_file = test_file or saved.stem
                       replays.append(
-                          f"PBT_REPLAY={token} cargo test --manifest-path backend/tear/Cargo.toml --test {test_file} {name}"
+                          f"PBT_REPLAY={token} cargo test --manifest-path {suite}/Cargo.toml --test {test_file} {name}"
                       )
 
           if replays:
@@ -532,7 +538,9 @@ jobs:
         if: failure()
         with:
           name: tear-failures
-          path: backend/tear/.tear-failures
+          path: |
+            backend/tear/.tear-failures
+            tools/speedrun/speedrun-tests/.tear-failures
           if-no-files-found: ignore
           include-hidden-files: true
 
@@ -1240,6 +1248,9 @@ jobs:
             cargo fmt --manifest-path backend/mdx/Cargo.toml
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml
             cargo fmt --manifest-path backend/tear/Cargo.toml
+            cargo fmt --manifest-path tools/speedrun/speedrun-core/Cargo.toml
+            cargo fmt --manifest-path tools/speedrun/speedrun/Cargo.toml
+            cargo fmt --manifest-path tools/speedrun/speedrun-tests/Cargo.toml
             cargo fmt --all --manifest-path backend/plugins/Cargo.toml
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml
@@ -1299,6 +1310,14 @@ jobs:
     if: >-
       ${{ !cancelled() && !failure() && !inputs.release_tags
         && needs.changes.outputs.iso == 'true' }}
+    # The db key lives in the `secure-boot` environment, whose deployment
+    # rules admit main and `v*` tags only. Other runs take no environment
+    # (an empty name), so a pull request neither waits on it nor sees the key.
+    environment: >-
+      ${{ (github.event_name == 'push' || github.event_name == 'schedule'
+          || github.event_name == 'workflow_dispatch')
+        && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        && 'secure-boot' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
@@ -1359,7 +1378,7 @@ jobs:
         with:
           target: .#nixosConfigurations.iso.config.system.build.isoImage
       # Sign the medium's UEFI loader (modules/secure-boot.nix). The db key
-      # is a repository secret, so this happens after the build, on a copy
+      # is a secret of the `secure-boot` environment, so this happens after the build, on a copy
       # outside the store, and only on trusted refs: main and release tags.
       # The step runs the checked-out tree's own `losos-sign-iso`, so a pull
       # request, a merge queue run or a branch dispatch never gets the key,
@@ -1854,6 +1873,11 @@ jobs:
             && needs.clippy.result == 'success'
             && needs.clippy-wasm.result == 'success')) }}
     needs: [release-plan, iso, losos-ctl, registrar-and-ui, test, clippy, clippy-wasm]
+    # Signs with the db key from the `secure-boot` environment, as the iso
+    # job does, and only on main or a `v*` tag.
+    environment: >-
+      ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        && 'secure-boot' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 2
