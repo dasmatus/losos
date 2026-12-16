@@ -52,7 +52,7 @@ export async function loadEmoji(locale: Locale): Promise<Emoji[]> {
   const [{ default: data }, local, english] = await Promise.all([import("./data/emoji.json"), wordsFor(locale), wordsFor("en")]);
   return (data.list as Row[]).map(([emoji, group, tones], index) => {
     const [name = emoji, words = ""] = (local[index] ?? "").split("\t");
-    const englishLine = locale === "en" ? "" : (english[index] ?? "").replace("\t", "|");
+    const englishLine = locale === "en" ? "" : (english[index] ?? "").replaceAll("\t", "|");
     return { emoji, group: group as Group, tones: tones ?? null, name, haystack: fold(`${name}|${words}|${englishLine}`) };
   });
 }
