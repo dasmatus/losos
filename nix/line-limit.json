@@ -85,7 +85,7 @@
     "admin-ui/app/src/cloud/office/markdown/slide.tsx": 286,
     "admin-ui/app/src/cloud/office/markdown/toolbar.tsx": 225,
     "admin-ui/app/src/cloud/office/paper/commands.ts": 432,
-    "admin-ui/app/src/cloud/office/paper/editor.tsx": 895,
+    "admin-ui/app/src/cloud/office/paper/editor.tsx": 880,
     "admin-ui/app/src/cloud/office/paper/fields.tsx": 286,
     "admin-ui/app/src/cloud/office/paper/paper.css": 371,
     "admin-ui/app/src/cloud/office/paper/sync.ts": 334,

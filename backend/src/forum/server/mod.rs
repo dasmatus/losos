@@ -117,6 +117,7 @@ mod deliver;
 mod forms;
 mod frame;
 mod inbox;
+mod publish;
 mod request;
 mod routes;
 mod save;
