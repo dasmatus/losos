@@ -1694,8 +1694,8 @@ await check('buying keeps the USDC invoice for the wallet and opens no other tab
   const { page, errors, marketPosts } = await open({ path: '/settings/market', stored: true, market: MARKET });
   const pages = page.context().pages().length;
   await page.getByRole('button', { name: 'Buy', exact: true }).click();
-  await page.locator('[data-sonner-toast]').filter({ hasText: 'Order placed' }).waitFor();
-  await page.locator('[data-sonner-toast]').filter({ hasText: 'on Base Sepolia' }).waitFor();
+  await page.locator('[data-toast]').filter({ hasText: 'Order placed' }).waitFor();
+  await page.locator('[data-toast]').filter({ hasText: 'on Base Sepolia' }).waitFor();
   const kept = await page.evaluate(() => Object.values(sessionStorage).find((v) => v.includes('ord_1')) ?? null);
   assert.ok(kept !== null, 'the invoice was not kept for the wallet');
   assert.equal(page.context().pages().length, pages);
@@ -3092,7 +3092,7 @@ await check('starting three replicas posts the image, the name and the cloud-ini
   await start.getByText('50% goes to the owner of the box that runs it, 50% to LosOS.').waitFor();
   await start.getByLabel('Cloud-init (optional)').fill('#cloud-config\nssh_authorized_keys: [ssh-ed25519 AAAA]\n');
   await start.getByRole('button', { name: 'Pay and start' }).click();
-  await page.locator('[data-sonner-toast]').filter({ hasText: 'Pay it there with USDC' }).waitFor();
+  await page.locator('[data-toast]').filter({ hasText: 'Pay it there with USDC' }).waitFor();
   assert.deepEqual(vmPosts, [
     [
       '/api/vms/orders',
