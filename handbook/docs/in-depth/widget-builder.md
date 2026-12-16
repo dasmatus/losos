@@ -98,8 +98,8 @@ code by hand.
 ## Memory
 
 The model takes about 2.5 GiB of memory on top of what the box uses
-anyway, and stays loaded while any AI feature is on, so the next build or
-question does not wait for it to load. It is the same model every AI
+anyway, and stays loaded for an hour after the last ask, so the next build
+or question does not wait for it to load. It is the same model every AI
 feature asks, so they never hold two at once. If the box is short of
 memory, a build can fail, and the tab says so.
 

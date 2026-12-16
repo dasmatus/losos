@@ -103,7 +103,7 @@ um eine Änderung oder ändere den Code von Hand.
 ## Speicher {#memory}
 
 Das Modell braucht etwa 2,5 GiB Speicher zusätzlich zu dem, was die Box
-ohnehin nutzt, und bleibt geladen, solange eine KI-Funktion an ist, damit
+ohnehin nutzt, und bleibt nach der letzten Frage eine Stunde geladen, damit
 der nächste Bau oder die nächste Frage nicht aufs Laden wartet. Es ist
 dasselbe Modell, das jede KI-Funktion fragt, also liegen nie zwei
 gleichzeitig im Speicher. Fehlt der Box Speicher, kann ein Bau scheitern,
