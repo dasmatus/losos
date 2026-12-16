@@ -1401,18 +1401,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     // Same gate as `cmd_market`, as a refusal: an action, unlike a view, has
     // to say why it did not happen.
     crate::edge::check_market_gate(&l.edge_status()?)?;
-    // Onboarding names this box to Stripe by a UUID derived one-way from the
-    // recovery code — the code itself is a credential and never leaves.
-    let tagged;
-    let op = if matches!(op, Op::Onboard { .. }) {
-        let code = l.recovery_code()?;
-        tagged = Op::Onboard {
-            box_uuid: Some(crate::boxid::box_uuid(&code.code)),
-        };
-        &tagged
-    } else {
-        op
-    };
+    // A payout address or coin key names this box to the edge by a UUID
+    // derived one-way from the recovery code (the edge vouches for domains
+    // by it); the code itself is a credential and never leaves.
+    let tagged = op.with_box_uuid(|| Ok(crate::boxid::box_uuid(&l.recovery_code()?.code)))?;
+    let op = tagged.as_ref().unwrap_or(op);
     op.validate().map_err(|e| {
         anyhow::Error::from(Refused {
             status: 400,
@@ -1447,8 +1440,8 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     if let Some(k) = &keys {
         k.check_invoice(&reply["stablecoin"])?;
     }
-    // A chain call is a JSON-RPC object. Wrapping it, or treating a missing
-    // checkout URL as a Stripe page, would make the wallet's transport fail.
+    // A chain call is a JSON-RPC object. Wrapping it would make the wallet's
+    // transport fail.
     if matches!(op, Op::Rpc { .. }) {
         return Ok(reply);
     }
@@ -1464,11 +1457,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
         }
         return Ok(reply);
     }
+    // Payments are made from the owner's wallet: no answer sends the
+    // browser to a page, and one that tries is not passed on.
     for key in ["checkout_url", "url"] {
-        if let Some(url) = reply.get(key).and_then(Value::as_str) {
-            if !crate::market::stripe_hosted_url(url) {
-                anyhow::bail!("the registrar returned a {key} that is not a Stripe-hosted page");
-            }
+        if reply.get(key).is_some() {
+            anyhow::bail!("the registrar returned a {key}, and the market sends no one to a page");
         }
     }
     if let Some(obj) = reply.as_object_mut() {
@@ -1619,12 +1612,12 @@ pub fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value
     }
 }
 
-/// Check out the Lab's cart: `POST /api/lab/order`. The reply carries the
-/// Stripe-hosted `checkout_url`, checked like every other one.
+/// Order the Lab's cart (`POST /api/lab/order`, the edge's invoice back) or
+/// name the transfer that paid it (`POST /api/lab/order/pay`).
 pub fn cmd_lab_order_op<L: Losos>(
     l: &mut L,
     enabled: bool,
-    items: Vec<(String, u64)>,
+    op: &crate::market::Op,
 ) -> anyhow::Result<Value> {
     if !enabled {
         return Err(crate::market::Refused {
@@ -1633,7 +1626,13 @@ pub fn cmd_lab_order_op<L: Losos>(
         }
         .into());
     }
-    cmd_market_op(l, &crate::market::Op::HardwareCheckout { items })
+    if !matches!(
+        op,
+        crate::market::Op::HardwareOrder(_) | crate::market::Op::HardwarePay { .. }
+    ) {
+        anyhow::bail!("not a hardware order");
+    }
+    cmd_market_op(l, op)
 }
 
 /// This box's custom domains: `GET /api/domains`.
@@ -4074,7 +4073,7 @@ mod tests {
     }
 
     #[test]
-    fn a_purchase_returns_the_checkout_url_and_nothing_unsafe() {
+    fn a_purchase_never_sends_the_browser_to_a_page() {
         use crate::market::Op;
         let order = Op::Order {
             listing_id: "lst_1".to_string(),
@@ -4083,21 +4082,22 @@ mod tests {
         let mut f = market_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/1"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let out = cmd_market_op(&mut f, &order).unwrap();
-        assert_eq!(out["checkout_url"], "https://checkout.stripe.com/c/1");
+        assert_eq!(out["order_id"], "ord_1");
         assert_eq!(out["available"], true);
 
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (201, r#"{"checkout_url":"javascript:alert(1)"}"#.to_string()),
-        );
-        assert!(cmd_market_op(&mut f, &order).is_err());
+        for page in ["https://pay.example/c/1", "javascript:alert(1)"] {
+            f.market_routes.insert(
+                "POST /market/orders".to_string(),
+                (
+                    201,
+                    format!(r#"{{"order_id":"ord_1","checkout_url":"{page}"}}"#),
+                ),
+            );
+            assert!(cmd_market_op(&mut f, &order).is_err(), "{page}");
+        }
     }
 
     #[test]
@@ -4145,41 +4145,58 @@ mod tests {
     }
 
     #[test]
-    fn onboarding_sends_the_derived_box_uuid_and_never_the_recovery_code() {
+    fn a_payout_address_goes_out_with_the_derived_box_uuid_and_never_the_recovery_code() {
         use crate::market::Op;
         let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (
-                200,
-                r#"{"ready":false,"url":"https://connect.stripe.com/x"}"#.to_string(),
-            ),
-        );
+        f.market_routes
+            .insert("POST /market/payout".to_string(), (200, "{}".to_string()));
         let code = f.recovery_code().unwrap().code;
-        cmd_market_op(&mut f, &Op::Onboard { box_uuid: None }).unwrap();
-        let Some(Op::Onboard {
+        // A caller cannot name another box: what it sends is replaced.
+        let payout = Op::Payout {
+            address: format!("0x{}", "ab".repeat(20)),
+            signature: format!("0x{}", "cd".repeat(65)),
+            family: None,
+            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        };
+        cmd_market_op(&mut f, &payout).unwrap();
+        let Some(Op::Payout {
             box_uuid: Some(sent),
+            ..
         }) = f.market_ops.last().cloned()
         else {
-            panic!("onboard went out without a box uuid: {:?}", f.market_ops);
+            panic!("the payout went out without a box uuid: {:?}", f.market_ops);
         };
         assert_eq!(sent, crate::boxid::box_uuid(&code));
         assert_ne!(sent, code);
     }
 
     #[test]
-    fn a_caller_cannot_name_a_different_box_uuid() {
+    fn a_coin_key_goes_out_with_the_derived_box_uuid() {
         use crate::market::Op;
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (200, r#"{"ready":true}"#.to_string()),
+            "POST /market/coins/key".to_string(),
+            (200, "{}".to_string()),
         );
-        let forged = Op::Onboard {
-            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        let code = f.recovery_code().unwrap().code;
+        let key = Op::CoinKey {
+            coin: "zec".to_string(),
+            key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
+            view_key: None,
+            box_uuid: None,
         };
-        cmd_market_op(&mut f, &forged).unwrap();
-        assert_ne!(f.market_ops.last(), Some(&forged));
+        cmd_market_op(&mut f, &key).unwrap();
+        let Some(Op::CoinKey {
+            box_uuid: Some(sent),
+            ..
+        }) = f.market_ops.last().cloned()
+        else {
+            panic!(
+                "the coin key went out without a box uuid: {:?}",
+                f.market_ops
+            );
+        };
+        assert_eq!(sent, crate::boxid::box_uuid(&code));
     }
 
     #[test]
@@ -4193,7 +4210,7 @@ mod tests {
             cmd_lab_order(&mut f, false).unwrap(),
             serde_json::json!({ "enabled": false })
         );
-        let e = cmd_lab_order_op(&mut f, false, vec![("box".to_string(), 1)]).unwrap_err();
+        let e = cmd_lab_order_op(&mut f, false, &hardware_order()).unwrap_err();
         assert_eq!(
             e.downcast_ref::<crate::market::Refused>().unwrap().status,
             409
@@ -4212,30 +4229,38 @@ mod tests {
         );
     }
 
+    fn hardware_order() -> crate::market::Op {
+        crate::market::Op::HardwareOrder(
+            serde_json::from_value(serde_json::json!({
+                "items": [{ "sku": "box", "quantity": 2 }],
+                "ship": { "name": "J", "street": "S 1", "city": "C", "postal": "1", "country": "SK" },
+                "from": format!("0x{}", "ab".repeat(20)),
+            }))
+            .unwrap(),
+        )
+    }
+
     #[test]
-    fn a_lab_checkout_follows_only_a_stripe_hosted_page() {
+    fn a_lab_order_comes_back_as_a_usdc_invoice_and_never_as_a_page() {
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
-                r#"{"order_id":"hw_1","checkout_url":"https://checkout.stripe.com/c/pay/cs_1","amount":89800,"currency":"eur"}"#
-                    .to_string(),
+                r#"{"order_id":"hw_1","amount":89800,"currency":"usd","chains":[]}"#.to_string(),
             ),
         );
-        let out = cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).unwrap();
-        assert_eq!(
-            out["checkout_url"],
-            "https://checkout.stripe.com/c/pay/cs_1"
-        );
+        let invoice = cmd_lab_order_op(&mut f, true, &hardware_order()).unwrap();
+        assert_eq!(invoice["amount"], 89800);
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
                 r#"{"checkout_url":"https://evil.example/pay"}"#.to_string(),
             ),
         );
-        assert!(cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &hardware_order()).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &crate::market::Op::Browse).is_err());
     }
 
     // ── Virtual machines ────────────────────────────────────────────────
@@ -4312,11 +4337,7 @@ mod tests {
         let mut f = vm_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/pay/x"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let order = |quantity: u64, image: &str, name: &str, user_data: Option<&str>| Op::VmOrder {
             listing_id: "lst_2".to_string(),
@@ -4575,8 +4596,7 @@ mod tests {
             "POST /domains/add".to_string(),
             (
                 409,
-                "a custom domain needs this box's Stripe account, checked by Stripe; finish it on the Market pane first"
-                    .to_string(),
+                "a custom domain needs a payout address on the Market pane first".to_string(),
             ),
         );
         let add = Op::DomainAdd {
@@ -4585,7 +4605,7 @@ mod tests {
         let e = cmd_domain_op(&mut f, &add).unwrap_err();
         let r = e.downcast_ref::<Refused>().unwrap();
         assert_eq!(r.status, 409);
-        assert!(r.message.contains("Stripe"));
+        assert!(r.message.contains("payout address"));
         // A bad name never leaves the box, and a non-domain op is refused.
         let mut f = FakeLosos::new();
         let e = cmd_domain_op(

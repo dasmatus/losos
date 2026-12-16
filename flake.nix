@@ -634,10 +634,6 @@
             ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
-            # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
-            # off by default): the `losos-registrar lab` helper lososd relays
-            # /api/lab to.
-            ./modules/lab.nix
             # LosOS Repos, the box's Git server (backend/src/forge/).
             ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.
@@ -894,6 +890,10 @@
         # menu, a background picture each, with the pull request's pictures
         # (nix/tests/person-look.nix).
         losos-person-look = import ./nix/tests/person-look.nix { inherit pkgs; };
+        # The moving pixel field behind the wizard and the shell, in both
+        # themes and a person's own colour, with the pull request's pictures
+        # (nix/tests/pixel-field).
+        losos-pixel-field = import ./nix/tests/pixel-field { inherit pkgs; };
         # The pages as MDX: an administrator's page and stylesheet saved as
         # commits, drawn with JavaScript on and off, and the editor beside
         # the page, with the pull request's pictures (nix/tests/pages.nix).

@@ -5,9 +5,9 @@
 //!
 //!   * the seller cannot stop selling the listing it was bought from
 //!     ([`locked_until`]), so an offer someone has paid for stays an offer;
-//!   * the payment is held, in `LososEscrow` for USDC on an EVM network or on
-//!     the platform's Stripe balance for a card ([`crate::market::Card`]), and
-//!     the seller is paid out only once the slot is over ([`releasable`]);
+//!   * the payment is held, in `LososEscrow` for USDC on an EVM network or in
+//!     the `losos-escrow` program on Solana, and the seller is paid out only
+//!     once the slot is over ([`releasable`]);
 //!   * the edge watches the seller's box ([`observe`]). When it has been
 //!     offline for the operator's limit in a row (a day by default), or for
 //!     twice that in all during the slot, the buyer gets back the share of the
@@ -74,8 +74,8 @@ pub struct Presence {
     pub offline: u64,
 }
 
-/// Whether an order's money is held: paid, and its escrow deposit or card
-/// payment still waiting for the slot to end.
+/// Whether an order's money is held: paid, and its escrow deposit still
+/// waiting for the slot to end.
 #[must_use]
 pub fn held(o: &Order) -> bool {
     o.status == OrderStatus::Paid && step_of(o) == Some(EscrowStep::Held)
@@ -84,10 +84,7 @@ pub fn held(o: &Order) -> bool {
 /// The step of whatever holds the order's money, if anything does.
 #[must_use]
 pub fn step_of(o: &Order) -> Option<EscrowStep> {
-    o.escrow
-        .as_ref()
-        .map(|e| e.step)
-        .or(o.card.as_ref().map(|c| c.step))
+    o.escrow.as_ref().map(|e| e.step)
 }
 
 /// Move the order's held money on to `step`.
@@ -96,10 +93,6 @@ fn advance(o: &mut Order, step: EscrowStep, reason: Option<RefundReason>, refund
         e.step = step;
         e.reason = reason;
         e.refund = refund;
-    } else if let Some(c) = o.card.as_mut() {
-        c.step = step;
-        c.reason = reason;
-        c.refund = refund;
     }
 }
 
@@ -470,7 +463,7 @@ pub fn payout_view(state: &MarketState, seller: &str, now: u64) -> PayoutView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::market::{Card, Escrow, Kind, Rail, ENTITLEMENT_SECS};
+    use crate::market::{Escrow, Kind, ENTITLEMENT_SECS};
 
     const PAID: u64 = 1_000_000;
     const DAY: u64 = 24 * 60 * 60;
@@ -488,14 +481,12 @@ mod tests {
             fee: amount / 25,
             currency: "usd".into(),
             status: OrderStatus::Paid,
-            session_id: None,
             created_at: PAID,
             paid_at: Some(PAID),
             expires_at: Some(PAID + ENTITLEMENT_SECS),
             volume: None,
             claim: None,
             vm: None,
-            rail: Rail::Usdc,
             tx_hash: None,
             pay_to: None,
             pay_to_solana: None,
@@ -516,24 +507,8 @@ mod tests {
             }),
             fee_offset: 0,
             offset_collected: false,
-            card: None,
             offline_base: 0,
             boxes: None,
-        }
-    }
-
-    fn card(id: &str, seller: &str, amount: u64) -> Order {
-        Order {
-            rail: Rail::Stripe,
-            escrow: None,
-            card: Some(Card {
-                payment_intent: format!("pi_{id}"),
-                step: EscrowStep::Held,
-                reason: None,
-                refund: None,
-                tried_at: None,
-            }),
-            ..order(id, seller, amount)
         }
     }
 
@@ -633,13 +608,13 @@ mod tests {
 
     #[test]
     fn a_box_offline_from_the_start_refunds_everything() {
-        let mut state = state_of(vec![card("a", "s", 3_000)]);
+        let mut state = state_of(vec![order("a", "s", 3_000)]);
         offline_for(&mut state, PAID, PAID + DAY, 600);
         assert_eq!(
             refund_offline(&mut state, PAID + DAY, DAY),
             [("a".to_string(), 3_000)]
         );
-        let c = state.orders["a"].card.as_ref().unwrap();
+        let c = state.orders["a"].escrow.as_ref().unwrap();
         assert_eq!(c.step, EscrowStep::Refund);
         assert_eq!(c.refund, None);
     }
@@ -774,7 +749,7 @@ mod tests {
 
     #[test]
     fn the_edge_pays_out_by_itself_a_day_after_the_slot() {
-        let mut state = state_of(vec![card("a", "s", 1_000)]);
+        let mut state = state_of(vec![order("a", "s", 1_000)]);
         let end = PAID + ENTITLEMENT_SECS;
         assert!(release_due(&mut state, end + AUTO_PAYOUT_SECS - 1).is_empty());
         assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS), ["a"]);
@@ -808,7 +783,7 @@ mod tests {
     fn a_slot_never_set_up_goes_back_whole() {
         let mut o = order("a", "s", 1_000);
         o.kind = Kind::Storage;
-        let mut state = state_of(vec![o, card("b", "s", 500)]);
+        let mut state = state_of(vec![o, order("b", "s", 500)]);
         assert!(refund_undelivered(&mut state, PAID + UNDELIVERED_SECS - 1).is_empty());
         assert_eq!(
             refund_undelivered(&mut state, PAID + UNDELIVERED_SECS),

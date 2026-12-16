@@ -41,8 +41,8 @@ export default defineMessages({
   },
   "settings.panes.market.keywords": {
     en: "",
-    sk: "predaj kúpa platba peniaze stripe cena zárobok výplata objednávka zdieľať disk požičiavať záloha kópie",
-    de: "verkaufen kaufen Zahlung Geld Stripe Preis verdienen Auszahlung Bestellung teilen Festplatte verleihen Backup Kopien",
+    sk: "predaj kúpa platba peniaze usdc cena zárobok výplata objednávka zdieľať disk požičiavať záloha kópie",
+    de: "verkaufen kaufen Zahlung Geld USDC Preis verdienen Auszahlung Bestellung teilen Festplatte verleihen Backup Kopien",
   },
   "settings.panes.machines.label": { en: "Machines", sk: "Stroje", de: "Maschinen" },
   "settings.panes.machines.summary": {

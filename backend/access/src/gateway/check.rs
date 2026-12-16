@@ -85,12 +85,9 @@ pub struct MarketSettings {
     /// How long a box may be offline before its buyers are refunded, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offline_refund_after_secs: Option<u64>,
-    /// The card currency, lower-case ISO 4217.
+    /// The market's currency, lower-case ISO 4217.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
-    /// Where Stripe sends a buyer back to, https only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub return_url: Option<String>,
     /// Pay sellers directly instead of through the platform.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direct_pay: Option<bool>,
@@ -140,15 +137,6 @@ impl EdgeSettings {
         if let Some(c) = &m.currency {
             if c.len() != 3 || !c.bytes().all(|b| b.is_ascii_lowercase()) {
                 return Err("the currency is three lower-case letters, such as eur or usd".into());
-            }
-        }
-        if let Some(u) = &m.return_url {
-            let rest = u.strip_prefix("https://").unwrap_or("");
-            if rest.is_empty()
-                || rest.starts_with('/')
-                || u.chars().any(|c| c.is_whitespace() || c.is_control())
-            {
-                return Err("the return address must be an https:// address".into());
             }
         }
         Ok(())

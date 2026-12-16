@@ -12,9 +12,9 @@
 //! * every whitelisted tenant hostname that falls inside the zone (so an edge
 //!   whose zone is its whole `publicDomain` assigns `<name>.<domain>` itself
 //!   rather than leaning on a hand-made wildcard);
-//! * `<label>` for every box whose Stripe account vouches for it
-//!   ([`crate::domains::Vouched`]): the name an owner's custom domain points
-//!   at;
+//! * `<label>` for every box the market vouches for, a seller with a payout
+//!   address or coin key and its box UUID ([`crate::domains::Vouched`]): the
+//!   name an owner's custom domain points at;
 //! * at both names of a box that bound its wallet, a TXT record with
 //!   [`crate::domains::ens_record`], which ENS reads to resolve the name to
 //!   the wallet. Knot signs the zone (DNSSEC), and ENS needs that;

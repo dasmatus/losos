@@ -12,6 +12,7 @@ import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
+import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import ci from "./ci";
@@ -31,7 +32,10 @@ import home from "./home";
 import inference from "./inference";
 import install from "./install";
 import diagrams from "./diagrams";
-import lab from "./lab";
+import diagramsCards from "./diagrams-cards";
+import diagramsErrors from "./diagrams-errors";
+import diagramsOrder from "./diagrams-order";
+import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
@@ -112,8 +116,11 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...profile,
-  ...lab,
   ...diagrams,
+  ...diagramsCards,
+  ...diagramsErrors,
+  ...diagramsOrder,
+  ...diagramsProps,
   ...tour,
   ...pages,
   ...palette,
@@ -121,6 +128,7 @@ export const MESSAGES = {
   ...calls,
   ...manage,
   ...chat,
+  ...emoji,
   ...secureChat,
   ...chatTags,
   ...office,
