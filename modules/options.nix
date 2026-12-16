@@ -1720,7 +1720,12 @@ in
     hostName = lib.mkOption {
       type = lib.types.str;
       default = "losos";
-      description = "System hostname. systemd-resolved publishes <hostName>.local via mDNS.";
+      description = ''
+        System hostname. systemd-resolved publishes <hostName>.local via mDNS.
+        The installer writes a drawn `<adjective>-losos` here, and the box
+        draws another when a different box on its LAN or edge holds it. A
+        name set here is kept.
+      '';
     };
 
     # mDNS and DNS-SD through systemd-resolved (modules/mdns.nix). Set by the
