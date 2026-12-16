@@ -15,6 +15,7 @@ import chat from "./chat";
 import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
+import secureChatLaw from "./secure-chat-law";
 import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
@@ -135,6 +136,7 @@ export const MESSAGES = {
   ...chat,
   ...emoji,
   ...secureChat,
+  ...secureChatLaw,
   ...chatTags,
   ...office,
   ...paper,

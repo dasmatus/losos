@@ -97,16 +97,19 @@ impl PersonMenu<'_> {
             .into()
     }
 
-    /// The `<summary>`: their picture, their name (and second line in the
-    /// sidebar's row) and the arrow.
+    /// The `<summary>`: their picture and name; in the sidebar a card with
+    /// the second line and the banner, elsewhere with the arrow.
     fn trigger(&self) -> Html {
         let (person, full) = (self.person, self.full);
         el("summary")
             .attr("data-testid", "signed-in-as")
             .attr("aria-label", &format!("{}: {}", person.label, person.tip))
             .class(SUMMARY)
-            .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
-            .when(full, |s| s.class("w-full hover:bg-surface group-open/person:bg-surface group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0"))
+            .class("inline-flex min-w-0 cursor-pointer items-center gap-1.5 px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+            .when(!full, |s| s.class("h-[34px] rounded-control hover:bg-sunk group-open/person:bg-sunk"))
+            // The full row is a card: the whole of it opens the menu, so it
+            // has no arrow, and the banner sits blurred behind it.
+            .when(full, |s| s.class("relative isolate w-full overflow-hidden rounded-card border border-line/70 py-2 group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:border-0 group-data-[collapsible=icon]/sidebar:px-0").child(person.card_backdrop()))
             .child(person.avatar())
             .child(if full {
                 el("span")
@@ -126,15 +129,13 @@ impl PersonMenu<'_> {
                     .class("hidden max-w-[12rem] truncate sm:inline")
                     .text(&person.label)
             })
-            .child(icon(
-                icons::ARROW_DOWN_01,
-                14,
-                if full {
-                    "text-faint rotate-180 transition-[rotate] duration-150 ease-snap group-open/person:rotate-0 group-data-[collapsible=icon]/sidebar:hidden"
-                } else {
-                    "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden"
-                },
-            ))
+            .when(!full, |s| {
+                s.child(icon(
+                    icons::ARROW_DOWN_01,
+                    14,
+                    "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
+                ))
+            })
             .into()
     }
 
