@@ -28,7 +28,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # route the public internet can reach. Already in the lock tree through the
 # crypto crates, so making it direct adds no vendored crate.
 subtle = "2"
-# HMAC-SHA256 for Stripe webhook signatures, and the CSPRNG for order ids.
+# HMAC-SHA256 for the relay pass and signing nonces, and the CSPRNG for order ids.
 # ring stays a direct dependency for these and the pinned SHA-256 checks even
 # though rustls now uses aws-lc-rs; it is already in the lock tree.
 ring = "0.17"

@@ -14,12 +14,9 @@
 //!     between an edge and its boxes ([`tunnel`]). The server runs beside
 //!     `serve` on the edge and needs nothing from it but the file; the client
 //!     runs on the box, and on an edge that relays its boxes to a hub.
-//!   * (`serve` also hosts the optional Stripe Connect storage/compute market —
-//!     see [`market`]; its routes answer 503 unless `--market-gate-socket`
-//!     is given. The Stripe key is not held by `serve` at all: see
-//!     [`stripe_gate`].)
-//!   * `stripe-gate` — the separate process that holds the Stripe key and does
-//!     the few Stripe calls the market needs, for `serve`, over a Unix socket.
+//!   * (`serve` also hosts the optional storage/compute market, settled in
+//!     USDC and coins — see [`market`]; its routes answer 503 unless
+//!     `--market-usdc` is given.)
 //!   * `join` — runs once per boot on the appliance, before the rke2 agent.
 //!     POSTs `/cluster/join` with the same per-appliance token `announce`
 //!     uses, and writes the mesh node token the edge returns. Bounded retry,
@@ -48,7 +45,6 @@ pub mod calls_relay;
 pub mod ci;
 pub mod coins;
 pub mod config;
-pub mod connect;
 pub mod domains;
 pub mod ech;
 pub mod edge_settings;
@@ -84,9 +80,6 @@ pub mod solana;
 pub mod solana_escrow;
 pub mod stablecoin;
 pub mod stats;
-pub mod stripe_gate;
-pub mod stripe_mode;
-pub mod sync;
 pub mod tang;
 pub mod tunnel;
 pub mod vms;

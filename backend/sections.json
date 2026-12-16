@@ -179,7 +179,6 @@
     "POST /api/builder/builds/{id}/tried": "apps",
 
     "GET /api/market": "market",
-    "POST /api/market/onboard": "market",
     "POST /api/market/listings": "market",
     "POST /api/market/listings/close": "market",
     "POST /api/market/orders": "market",
@@ -214,6 +213,7 @@
 
     "GET /api/lab/order": "lab",
     "POST /api/lab/order": "lab",
+    "POST /api/lab/order/pay": "lab",
 
     "GET /api/access": "access",
     "POST /api/access/tokens": "access",

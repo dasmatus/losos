@@ -1,7 +1,7 @@
 # Models split across boxes, paid per token, end to end: one edge and two
 # lending boxes, with a local chain on the edge standing in for Base Sepolia.
 #
-#   * `edge`: the registrar with a USDC-only market (`cards.enable = false`)
+#   * `edge`: the registrar with a USDC market
 #              and one model (stories260K), the tunnel and the head units of
 #              modules/edge-inference.nix, and anvil on loopback with chain id
 #              84532: Circle's Base Sepolia USDC address holds MockUSDC's code
@@ -236,7 +236,6 @@ pkgs.testers.nixosTest {
           };
           market = {
             enable = true;
-            cards.enable = false;
             currency = "usd";
             usdc = {
               enable = true;

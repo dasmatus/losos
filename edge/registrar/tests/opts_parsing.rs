@@ -495,7 +495,6 @@ fn mode_name(mode: &miette::Result<Mode>) -> &'static str {
         Ok(Mode::TunnelServer(_)) => "tunnel-server",
         Ok(Mode::TunnelClient { .. }) => "tunnel-client",
         Ok(Mode::Join(_)) => "join",
-        Ok(Mode::StripeGate(_)) => "stripe-gate",
         Ok(Mode::Passport(_)) => "passport",
         Ok(Mode::Provision(_)) => "provision",
         Ok(Mode::Enrol(_)) => "enrol",
@@ -506,14 +505,14 @@ fn mode_name(mode: &miette::Result<Mode>) -> &'static str {
 }
 
 const MARKET_FLAGS: &[&str] = &[
-    "--market-gate-socket",
-    "/run/losos-stripe-gate/gate.sock",
-    "--market-return-url",
-    "https://losos.cfd/market",
+    "--market-usdc",
+    "network=base-sepolia,rpc=/run/c/usdc-rpc-base-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
+    "--market-usdc-releaser-file",
+    "/run/c/usdc-releaser-key",
 ];
 
 #[test]
-fn the_market_is_off_unless_a_gate_socket_is_given() {
+fn the_market_is_off_unless_a_usdc_network_is_given() {
     assert!(serve_opts(&[]).market.is_none());
 }
 
@@ -522,8 +521,8 @@ fn a_market_serve_invocation_takes_a_four_percent_cut_by_default() {
     let opts = serve_opts(MARKET_FLAGS);
     let market = opts.market.expect("market enabled");
     assert_eq!(market.fee_bps, 400);
-    assert_eq!(market.currency, "eur");
-    assert_eq!(market.gate_socket, "/run/losos-stripe-gate/gate.sock");
+    assert_eq!(market.currency, "usd");
+    assert!(market.usdc.test(), "base-sepolia is a test network");
     assert_eq!(market.state_file, "/var/lib/losos-registrar/market.json");
     assert_eq!(market.storage_class, "longhorn");
     assert_eq!(market.coin_fee_limit, 1_000);
@@ -568,16 +567,9 @@ fn slots_refund_after_a_day_offline_and_take_only_held_payments_by_default() {
 
 #[test]
 fn market_flags_are_all_or_nothing_and_bounded() {
-    // Taking payment without a place to send the buyer back to must fail at
-    // boot.
-    let missing = "--market-return-url";
-    let args: Vec<&str> = MARKET_FLAGS
-        .chunks(2)
-        .filter(|pair| pair[0] != missing)
-        .flatten()
-        .copied()
-        .collect();
-    assert!(parse(serve_args(&args)).is_err(), "{missing} is required");
+    // An escrowed network with no key to release it with must fail at boot.
+    let args = &MARKET_FLAGS[..2];
+    assert!(parse(serve_args(args)).is_err(), "the releaser is required");
     for (flag, bad) in [
         ("--market-fee-bps", "2001"),
         ("--market-fee-bps", "four"),
@@ -585,7 +577,7 @@ fn market_flags_are_all_or_nothing_and_bounded() {
         ("--market-currency", "euro"),
         ("--market-currency", "jpy"),
         ("--market-currency", "kwd"),
-        ("--market-return-url", "ftp://x"),
+        ("--market-currency", "eur"),
         ("--market-storage-class", ""),
         ("--market-storage-class", "Longhorn"),
         ("--market-storage-class", "a..b"),
@@ -646,40 +638,9 @@ fn the_backup_door_takes_an_image_reference() {
 }
 
 #[test]
-fn an_edge_without_cards_takes_coins_and_no_gate() {
-    const BASE: &str = "network=base,rpc=/run/c/usdc-rpc-base,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    let coins = [
-        "--market-no-cards",
-        "--market-currency",
-        "usd",
-        "--market-usdc",
-        BASE,
-        "--market-usdc-releaser-file",
-        "/run/c/usdc-releaser-key",
-    ];
-    let market = serve_opts(&coins).market.expect("market enabled");
-    assert!(!market.cards);
-    assert_eq!(market.gate_socket, "");
-    assert_eq!(market.return_url, "");
-    assert!(!market.usdc.expect("usdc").test(), "base is a live network");
-    // A card edge keeps the gate.
-    assert!(serve_opts(MARKET_FLAGS).market.expect("market").cards);
-    // Without USDC there is nothing to pay with.
-    assert!(parse(serve_args(&[
-        "--market-no-cards",
-        "--market-currency",
-        "usd"
-    ]))
-    .is_err());
-    // No gate beside it, and no hardware: that is paid by card.
-    for extra in [
-        ["--market-gate-socket", "/run/losos-stripe-gate/gate.sock"],
-        ["--market-hardware-catalogue", "/etc/losos/hardware.json"],
-    ] {
-        let mut args = coins.to_vec();
-        args.extend(extra);
-        assert!(parse(serve_args(&args)).is_err(), "{extra:?}");
-    }
+fn there_is_no_stripe_gate_subcommand() {
+    let gate = ["stripe-gate", "--socket", "/run/g.sock"].map(String::from);
+    assert!(parse(gate.to_vec()).is_err());
 }
 
 #[test]
@@ -691,7 +652,6 @@ fn usdc_takes_one_flag_per_network_of_one_mode() {
     let without_key = |extra: &[&str]| {
         let mut args = vec!["--market-currency", "usd"];
         args.extend(extra);
-        args.extend(MARKET_FLAGS);
         args.iter().map(|s| (*s).to_string()).collect::<Vec<_>>()
     };
     let with = |extra: &[&str]| {
@@ -714,7 +674,7 @@ fn usdc_takes_one_flag_per_network_of_one_mode() {
         .map(String::as_str)
         .collect::<Vec<_>>(),
     );
-    let usdc = opts.market.expect("market").usdc.expect("usdc");
+    let usdc = opts.market.expect("market").usdc;
     let keys: Vec<&str> = usdc.chains.iter().map(|c| c.network.key).collect();
     assert_eq!(keys, ["base-sepolia", "arbitrum-sepolia", "solana-devnet"]);
     assert!(usdc.test());
@@ -745,7 +705,7 @@ fn usdc_takes_one_flag_per_network_of_one_mode() {
         .map(String::as_str)
         .collect::<Vec<_>>(),
     );
-    let live = live.market.expect("market").usdc.expect("usdc");
+    let live = live.market.expect("market").usdc;
     assert!(!live.test());
     let public = live.public();
     let ids: Vec<Option<u64>> = public.chains.iter().map(|c| c.chain_id).collect();
@@ -806,39 +766,9 @@ fn usdc_takes_one_flag_per_network_of_one_mode() {
         "https://x.example/key",
     ])));
     // USDC prices are USDC cents.
-    let mut eur: Vec<&str> = vec!["--market-usdc", BASE];
+    let mut eur: Vec<&str> = vec!["--market-usdc", BASE, "--market-currency", "eur"];
     eur.extend(RELEASER);
-    eur.extend(MARKET_FLAGS);
     assert!(parse(serve_args(&eur)).is_err());
-}
-
-#[test]
-fn the_stripe_gate_subcommand_parses_and_validates() {
-    let args = |extra: &[&str]| -> Vec<String> {
-        ["stripe-gate", "--socket", "/run/g.sock"]
-            .into_iter()
-            .chain(extra.iter().copied())
-            .map(String::from)
-            .collect()
-    };
-    let full = [
-        "--stripe-key-file",
-        "/run/credentials/g/key",
-        "--webhook-secret-file",
-        "/run/credentials/g/hook",
-        "--currency",
-        "eur",
-    ];
-    match parse(args(&full)) {
-        Ok(Mode::StripeGate(gate)) => {
-            assert_eq!(gate.socket, "/run/g.sock");
-            assert_eq!(gate.currency, "eur");
-            assert_eq!(gate.stripe_api, "https://api.stripe.com");
-        }
-        other => panic!("expected stripe-gate, got {}", mode_name(&other)),
-    }
-    assert!(parse(args(&["--currency", "EUR"])).is_err());
-    assert!(parse(args(&[])).is_err(), "the key file is required");
 }
 
 /// Federation flags: absent, an edge neither enrols nor relays — the shape
@@ -1034,7 +964,6 @@ fn monero_takes_its_wallet_service_and_node_beside_usdc() {
             args.extend(["--market-usdc", SOL]);
         }
         args.extend(xmr);
-        args.extend(MARKET_FLAGS);
         serve_args(&args)
     };
     let opts = parse(args(true, "usd", &XMR)).expect("parses");
@@ -1072,7 +1001,6 @@ fn zcash_takes_mainnet_servers_of_two_operators_beside_usdc() {
             args.extend(["--market-usdc", SOL]);
         }
         args.extend(zec);
-        args.extend(MARKET_FLAGS);
         serve_args(&args)
     };
     let zec_of = |args| {
@@ -1145,9 +1073,6 @@ fn onramp() -> Vec<&'static str> {
 }
 
 const LIVE_BASE: &[&str] = &[
-    "--market-no-cards",
-    "--market-currency",
-    "usd",
     "--market-usdc",
     "network=base,rpc=/run/credentials/losos-registrar.service/usdc-rpc-base,pay=0x00000000000000000000000000000000000000aa,treasury=0x00000000000000000000000000000000000000bb",
     "--market-usdc-releaser-file",
@@ -1173,9 +1098,6 @@ fn binances_onramp_needs_usdc_on_base_mainnet_and_a_real_origin() {
         .iter()
         .copied()
         .chain([
-            "--market-no-cards",
-            "--market-currency",
-            "usd",
             "--market-usdc",
             "network=base-sepolia,rpc=/run/credentials/x/usdc-rpc,pay=0x00000000000000000000000000000000000000aa,treasury=0x00000000000000000000000000000000000000bb",
             "--market-usdc-releaser-file",

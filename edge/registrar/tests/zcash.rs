@@ -300,7 +300,7 @@ async fn serve(chain_name: &'static str, chain: Arc<Mutex<Chain>>) -> String {
 // ── The edge ──────────────────────────────────────────────────────────────
 
 async fn start_edge(servers: Vec<String>, prices: [PriceSource; 2]) -> Edge {
-    // The test edge's Stripe key is a test key, so it settles on regtest; a
+    // The test edge settles USDC on Base Sepolia, so Zcash on regtest; a
     // live edge takes mainnet only.
     start_coin_edge("zcash", prices, move |market| {
         market.zec = Some(ZecOpts {
