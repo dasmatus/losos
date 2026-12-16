@@ -12,7 +12,7 @@ zariadení ich napíše. Kartu **Vytvoriť s AI** majú dve miesta:
 
 - editor widgetov (**Pridať widget**, potom **Napísať**), vedľa karty
   **Písať**;
-- **Vaše aplikácie** na stránke Aplikácie, pod **Vytvoriť aplikáciu**.
+- **Vaše aplikácie** na stránke Obchod, pod **Vytvoriť aplikáciu**.
 
 To, čo model napíše, sa objaví v editore a v náhľade, kde si to môžete
 prečítať, použiť a upraviť. Nič sa neuloží, kým nestlačíte Uložiť. Widget od

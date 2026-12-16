@@ -42,7 +42,7 @@ si ich zariadenie sťahuje samo a cesta aktualizácií žiadny edge nepotrebuje.
 | Sieť         | Názov                       | `losos`, kým ho nenastavíte v sprievodcovi        |
 | Sieť         | Šifrovať pripojenie         | zapnuté; certifikát je vlastný certifikát zariadenia |
 | Sieť         | Dostupné aj mimo domova     | vypnuté, a práve to z neho robí samostatné zariadenie |
-| Aplikácie    | LosOS Repos                   | zapnuté                                           |
+| Obchod       | LosOS Repos                   | zapnuté                                           |
 | Hardvér      | Grafika                     | vypnuté, pokiaľ zariadenie nemá GPU, ktoré chcete dať k dispozícii podom |
 | Zabezpečenie | štyri ďalšie ochrany        | vypnuté; každá niečo stojí                        |
 
