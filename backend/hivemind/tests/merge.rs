@@ -126,6 +126,7 @@ fn merging_is_the_same_from_either_side() {
     Case::share(&a, &mut b);
     let on_a = a.merge_trees(&ra, &rb, &Names).expect("a");
     let on_b = b.merge_trees(&rb, &ra, &Names).expect("b");
+    assert_eq!(on_a, on_b, "the same root, whichever box merged");
     assert_eq!(
         Case::names(&a, &on_a, "notes"),
         Case::names(&b, &on_b, "notes")
