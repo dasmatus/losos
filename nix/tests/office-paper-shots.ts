@@ -215,7 +215,12 @@ async function after(s, p, base: string) {
   await p.keyboard.type("Bring a hat if it is sunny.");
   await caretAfter(p, "everyone");
   await p.keyboard.press("End");
-  await p.keyboard.type(".");
+  await p.keyboard.type(". ");
+  // An emoji from the picker LosOS Chat shares, put in as text.
+  await p.getByTestId("paper-toolbar").getByRole("button", { name: "Emoji", exact: true }).first().click();
+  await p.locator("[data-slot=emoji-picker]").getByRole("searchbox").fill("tomato");
+  await s.take(p, "emoji", "the emoji picker on the Home bar", { kind: "none" });
+  await p.keyboard.press("Enter");
 
   // Each component goes in after the block the cursor is in, so they are
   // put in from the end of that paragraph, last first, and the footnote's

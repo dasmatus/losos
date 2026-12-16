@@ -153,7 +153,10 @@ pkgs.testers.nixosTest {
         pkgs.jq
         shots
       ];
-      fonts.packages = [ pkgs.dejavu_fonts ];
+      fonts.packages = [
+        pkgs.dejavu_fonts
+        pkgs.noto-fonts-color-emoji
+      ];
       virtualisation = {
         memorySize = 3072;
         cores = 2;
@@ -244,6 +247,7 @@ pkgs.testers.nixosTest {
             "size: Letter",
             "# Garden day",
             "with **everyone**",
+            "🍅",
             '<Callout type="tip">',
             "\n| Bed | Crop |",
             '<Figure src="tomato.png"',

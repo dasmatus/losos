@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { EmojiButton } from "@/emoji/emoji-button";
 import { SLIDE_LAYOUTS } from "@/mdx/schema";
 import {
   applyMark,
@@ -255,6 +256,18 @@ export function Ribbon({
   );
   const listButtons = LISTS.map((l) => icon(l.kind, t(l.label), l.icon, () => run(toggleList(l.kind)), list === l.kind, undefined, can(toggleList(l.kind))));
 
+  // An emoji goes in as text where the cursor is, like a typed letter.
+  const emoji = (
+    <EmojiButton
+      key="emoji"
+      side="bottom"
+      disabled={off}
+      className="size-7"
+      onPick={(picked) => view?.dispatch(view.state.tr.insertText(picked).scrollIntoView().setMeta(STEP, true))}
+      returnFocus={() => view?.focus()}
+    />
+  );
+
   const home = (
     <>
       {icon("undo", t("office.tool.undo"), Undo, undo, undefined, "Ctrl Z")}
@@ -288,6 +301,7 @@ export function Ribbon({
       {icon("indent", t("paper.indent"), ListIndentIncrease, () => run(indent), undefined, "Tab", can(indent))}
       {icon("quote", t("office.md.quote"), Quote, () => run(toggleQuote), state !== null && quoteActive(state))}
       {icon("codeBlock", t("office.md.codeBlock"), SquareCode, () => run(codeBlock), state?.selection.$from.parent.type === nodes["code_block"])}
+      {emoji}
       <Rule />
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -328,7 +342,7 @@ export function Ribbon({
     </>
   );
 
-  const insertTab = inserts
+  const insertTab = [emoji, <Rule key="emoji-rule" />].concat(inserts
     .filter((i) => !(i.slidesOnly && kind !== "slides") && !(i.paperOnly && kind !== "paper"))
     .map((i) => (
       <React.Fragment key={i.id}>
@@ -337,7 +351,7 @@ export function Ribbon({
         </Button>
         {i.sep && <Rule />}
       </React.Fragment>
-    ));
+    )));
 
   const format = (
     <>
