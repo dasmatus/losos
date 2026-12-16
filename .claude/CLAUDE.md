@@ -632,7 +632,8 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   Postgres, for demos. `/cluster/join` and `/market/*` answer 503 there.
 - `edge/registrar/src/{domains,zone}.rs` + `losos.edge.dns`: an official
   edge serves its own zone with Knot and routes an owner's domain once its
-  TXT token and CNAME check out, only for a box with a ready Stripe account.
+  TXT token and CNAME check out, only for a box the market can pay (a payout
+  address or coin key, sent with its box UUID).
   lososd writes the live names to `/var/lib/losos-public-names`, which
   LosOS Login reads for its cookie domains.
 - Traefik finds the boxes through its HTTP provider: it polls the
@@ -650,14 +651,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   state (`relay-routes.json` beside the registry, no etcd) and binds a box
   to a local edge only by the box's relay pass, an HMAC the local edge
   forwards but cannot make.
-- `edge/registrar/src/market.rs`: Stripe Connect, third opt-in of the
-  registrar. The key lives only in the `losos-stripe-gate` unit, reached over
-  `/run/losos-stripe-gate/gate.sock`.
-  The key's prefix is the mode (`stripe_mode.rs`): test and live each keep
-  their own ledger (`market-test.json`, `market.json`), and a signed event
-  from the other mode is refused. `modules/edge-credentials.nix` and
-  `.github/workflows/edge-credentials.yml` seal `STRIPE_KEY` and the webhook
-  secrets from Actions secrets over a forced-command SSH key.
+- `edge/registrar/src/market.rs`: the market, third opt-in of the
+  registrar, USDC and coins only (`--market-usdc`; no card payments). The
+  USDC networks are the mode (`market/mode.rs`): test and live each keep
+  their own ledger (`market-test.json`, `market.json`), and an edge never
+  mixes them. Secrets are sealed on the edge (`losos-seal-credential`,
+  `modules/edge-credentials.nix`) through the terminal client.
   USDC is held in `LososEscrow` on EVM networks and in the `losos-escrow`
   program on Solana (`edge/contracts/solana`, `solana_escrow.rs`, signed by
   a key derived from the EVM releaser's); a live edge counts no payment into
@@ -671,7 +670,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the Stripe gate enforces. KubeVirt and CDI from
+  with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from
   pinned manifests, disks on the hosting box in `losos-vm-local` (Retain).
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
@@ -769,7 +768,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 18. `tenantsJson` in `modules/edge.nix` must keep the `market` key or every
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
     when the market is off; the SPA latches a 404 as "not served". Never add
-    an operation that forwards arbitrary Stripe calls through the gate.
+    a registrar key that can move escrowed money alone.
 19. In `nix/fast-build.nix` the stdenv is mold first with ccache around it,
     and `RUSTC_WRAPPER` is a script not named `sccache`. Either way round
     silently caches nothing.
@@ -1055,7 +1054,7 @@ meant to be deleted afterwards: the only changes it needed in
 the listener and the timer; `serve` calls it) and `Registry::{export,import}`
 (a snapshot with ages, so the registry can travel between processes;
 `import` applies the heartbeat TTL because no reconciler ran in between).
-The tunnel, Traefik, the mesh and the Stripe gate cannot run there, so on
+The tunnel, Traefik, the mesh and the market cannot run there, so on
 that host `/cluster/join` and `/market/*` answer 503 and `/tunnel-pin`
 404. `devenv.nix`'s `crates` list and CI lint/test it like the other two;
 `nix build` never sees it. Its `tests/postgres.rs` is gated on
@@ -1303,7 +1302,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
   per-node loop in `modules/edge.nix`: it is per-node because the zone is.
-- **The market is the registrar's third opt-in.** `/market/*` (Stripe Connect,
+- **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.
   `modules/edge.nix`'s `tenantsJson` hardcodes its attributes, so the `market`
@@ -1315,17 +1314,13 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   mesh, it is not a second product. The admin UI reaches it through lososd's
   `/api/market*` relay (`backend/src/market.rs`), which answers 200
   `{available:false}` rather than 404 when the market is off, because the SPA
-  latches a 404 as "route not served". The Stripe key is held only by
-  the `losos-stripe-gate` unit (`losos-registrar stripe-gate`), which gets the
-  sealed blobs (`losos.edge.market.{stripeSecretKey,webhookSecret}Sealed`) by
-  `LoadCredentialEncrypted=`; the registrar talks to it over
-  `/run/losos-stripe-gate/gate.sock` and never sees the key, so don't add an
-  operation that forwards arbitrary Stripe calls, and keep the gate's request
-  validation (destination, currency, fee ceiling, session lifetime, https endpoint) tighter than what the
-  registrar happens to send. A missing blob skips the gate (`ConditionPathExists`)
-  and `/market/*` answers 503. Onboarding writes the box UUID
-  (`backend/src/boxid.rs`, a SHA-256 derivative of the recovery code — never the
-  code itself) onto the Stripe account.
+  latches a 404 as "route not served". Payments wait in escrow and move only
+  with two of three keys (buyer's box, seller's box, the edge's releaser), so
+  the registrar alone can move nothing; its RPC URLs and releaser key arrive
+  by `LoadCredentialEncrypted=`, and a missing blob reads `unsealed` (503 for
+  that network). The box sends its UUID (`backend/src/boxid.rs`, a SHA-256
+  derivative of the recovery code — never the code itself) with its payout
+  address and coin keys.
 - **Any edge opens sharing; only an *official* edge opens the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, `/health` probed) and refuses to turn

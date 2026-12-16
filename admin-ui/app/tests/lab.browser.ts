@@ -78,6 +78,8 @@ interface OpenOptions {
   /* Passed to newPage as-is: 'block' pins a check to the page as the browser
    * serves it, without the admin UI's service worker. */
   serviceWorkers?: 'allow' | 'block';
+  /* Runs on the new page before anything loads, e.g. an injected wallet. */
+  before?: ((page: Page) => Promise<void>) | null;
 }
 async function open({
   viewport = { width: 1440, height: 900 },
@@ -90,6 +92,7 @@ async function open({
   on = browser,
   setup = null,
   serviceWorkers,
+  before = null,
 }: OpenOptions = {}) {
   const page = await on.newPage({ viewport, locale, colorScheme: scheme, acceptDownloads: true, serviceWorkers });
   const errors: string[] = [];
@@ -100,6 +103,7 @@ async function open({
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
     );
   });
+  if (before) await before(page);
   if (signedIn) await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
   const authed = (route: Route) => route.request().headers()['authorization'] === `Bearer ${TOKEN}`;
   await shellRoutes(page);
@@ -221,23 +225,65 @@ await check('This box: signed in, the lab draws this box from /api', async () =>
 });
 
 const CATALOGUE = {
-  currency: 'eur',
+  currency: 'usd',
   countries: ['SK', 'DE'],
   items: [
     { sku: 'box', name: 'LosOS box', detail: 'x86_64 mini PC, 16 GB RAM, 1 TB SSD, LosOS installed', unit_amount: 44900 },
     { sku: 'gateway', name: 'LosOS edge gateway', detail: 'x86_64 mini PC, 16 GB RAM, 1 TB SSD, edge gateway installed', unit_amount: 44900 },
   ],
 };
+const WALLET = '0x7777777777777777777777777777777777777777';
+const PAID_TX = `0x${'ab'.repeat(32)}`;
+const INVOICE = {
+  available: true,
+  order_id: `hw_${'0a'.repeat(12)}`,
+  amount: 179600,
+  currency: 'usd',
+  chains: [{ network: 'base-sepolia', name: 'Base Sepolia', usdc: '0x036cbd53842c5426634e7929541ec2318f3dcf7e', treasury: '0x4444444444444444444444444444444444444444' }],
+};
+/** The box's answers: the catalogue, the order, its payment, and the chain
+ *  reads the page makes through the relay (no USDC held, the transfer
+ *  mined at once). */
 const ordering = (answer: unknown, posted: unknown[] = []): RouteStubs => async (page, authed) => {
   await page.route('**/api/lab/order', async (route) => {
     if (!authed(route)) return json(route, 401, {});
     if (route.request().method() === 'POST') {
       posted.push(JSON.parse(route.request().postData() ?? '{}'));
-      return json(route, 200, { available: true, order_id: 'hw_1', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_1', amount: 89800, currency: 'eur' });
+      return json(route, 201, INVOICE);
     }
     return json(route, 200, answer);
   });
+  await page.route('**/api/lab/order/pay', async (route) => {
+    posted.push(JSON.parse(route.request().postData() ?? '{}'));
+    return json(route, 200, { available: true, order_id: INVOICE.order_id, paid: true });
+  });
+  await page.route('**/api/market/rpc', async (route) => {
+    const { method } = JSON.parse(route.request().postData() ?? '{}') as { method: string };
+    const results: Record<string, unknown> = {
+      eth_call: `0x${'0'.repeat(64)}`,
+      eth_blockNumber: '0x65',
+      eth_getTransactionReceipt: {
+        status: '0x1', blockNumber: '0x64', blockHash: `0x${'cd'.repeat(32)}`, transactionHash: PAID_TX, transactionIndex: '0x0',
+        from: WALLET, to: INVOICE.chains[0]!.usdc, logs: [], logsBloom: `0x${'0'.repeat(512)}`,
+        gasUsed: '0x5208', cumulativeGasUsed: '0x5208', effectiveGasPrice: '0x1', type: '0x2', contractAddress: null,
+      },
+    };
+    return method in results ? json(route, 200, { result: results[method] }) : json(route, 200, { error: { code: -32601, message: 'no' } });
+  });
 };
+
+/** A browser wallet holding WALLET on Base Sepolia that signs whatever it is asked. */
+async function browserWallet(page: import('playwright').Page): Promise<void> {
+  await page.addInitScript(([wallet, tx]) => {
+    const answers: Record<string, unknown> = { eth_requestAccounts: [wallet], eth_accounts: [wallet], eth_chainId: '0x14a34', eth_sendTransaction: tx, wallet_switchEthereumChain: null };
+    (window as unknown as { ethereum: unknown }).ethereum = {
+      request: async ({ method }: { method: string }) => {
+        if (method in answers) return answers[method];
+        throw Object.assign(new Error(method), { code: 4200 });
+      },
+    };
+  }, [WALLET, PAID_TX]);
+}
 
 await check('ordering: off unless the box says so', async () => {
   for (const routes of [null, ordering({ enabled: false })]) {
@@ -248,10 +294,9 @@ await check('ordering: off unless the box says so', async () => {
   }
 });
 
-await check('ordering: the cart starts from the canvas and checks out on Stripe', async () => {
+await check('ordering: the cart starts from the canvas and is paid in USDC on this page', async () => {
   const posted: unknown[] = [];
-  const { page, clean } = await open({ signedIn: true, routes: ordering({ enabled: true, available: true, catalogue: CATALOGUE }, posted) });
-  await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Stripe Checkout</title>' }));
+  const { page, clean } = await open({ signedIn: true, routes: ordering({ enabled: true, available: true, catalogue: CATALOGUE }, posted), before: browserWallet });
   await page.getByTestId('order-open').click();
   const dialog = page.getByRole('dialog', { name: 'Order this setup' });
   await dialog.waitFor();
@@ -263,11 +308,39 @@ await check('ordering: the cart starts from the canvas and checks out on Stripe'
   await dialog.getByRole('button', { name: 'More: LosOS box' }).click();
   assert.strictEqual(await page.getByTestId('order-qty-box').innerText(), '2');
   assert.match(await page.getByTestId('order-total').innerText(), /1,796\.00/);
-  await dialog.getByText('Ships to Slovakia, Germany.').waitFor();
+  await page.getByTestId('order-next').click();
+  const ship = page.getByRole('dialog', { name: 'Where it ships' });
+  await ship.waitFor();
+  assert.deepStrictEqual(await page.getByTestId('order-country').locator('option').allInnerTexts(), ['Slovakia', 'Germany']);
+  await page.getByTestId('order-payer').getByText('Browser wallet').waitFor();
+  assert.ok(await page.getByTestId('order-pay').isDisabled(), 'no payment before the address is complete');
+  await page.getByTestId('order-name').fill('Jana Novak');
+  await page.getByTestId('order-street').fill('Hlavna 1');
+  await page.getByTestId('order-city').fill('Bratislava');
+  await page.getByTestId('order-postal').fill('81101');
+  await page.getByTestId('order-country').selectOption('DE');
   await clean();
   await page.getByTestId('order-pay').click();
-  await page.waitForURL('https://checkout.stripe.com/c/pay/cs_test_1');
-  assert.deepStrictEqual(posted, [{ items: [ { sku: 'box', quantity: 2 }, { sku: 'gateway', quantity: 2 } ] }]);
+  await page.getByTestId('order-paid').getByText('Paid. The order ships to Jana Novak, Bratislava.').waitFor();
+  assert.ok(page.url().startsWith('http://127.0.0.1'), 'the page never left the box');
+  assert.deepStrictEqual(posted, [
+    {
+      items: [ { sku: 'box', quantity: 2 }, { sku: 'gateway', quantity: 2 } ],
+      ship: { name: 'Jana Novak', street: 'Hlavna 1', city: 'Bratislava', postal: '81101', country: 'DE' },
+      from: WALLET,
+    },
+    { order_id: INVOICE.order_id, tx: PAID_TX, network: 'base-sepolia' },
+  ]);
+  await page.close();
+});
+
+await check('ordering: with no wallet the dialog points at the Market pane and offers no payment', async () => {
+  const { page, clean } = await open({ signedIn: true, routes: ordering({ enabled: true, available: true, catalogue: CATALOGUE }) });
+  await page.getByTestId('order-open').click();
+  await page.getByTestId('order-next').click();
+  await page.getByTestId('order-no-wallet').getByRole('link', { name: 'Open the Market pane' }).waitFor();
+  assert.ok(await page.getByTestId('order-pay').isDisabled());
+  await clean();
   await page.close();
 });
 

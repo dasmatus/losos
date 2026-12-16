@@ -6093,23 +6093,46 @@ async fn get_lab_order(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `POST /api/lab/order` — `{"items":[{"sku","quantity"}]}` to a Stripe
-/// Checkout on the official edge.
+/// `POST /api/lab/order` — `{"items":[{"sku","quantity"}],"ship":{..},"from"}`
+/// to the official edge; the answer is its USDC invoice.
 async fn post_lab_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/order", true, || {
+    guarded(
+        &api,
+        &req,
+        "/api/lab/order",
+        true,
+        || match serde_json::from_slice::<crate::hardware_order::HardwareOrder>(&body) {
+            Ok(order) => run(&api, |b| {
+                let op = crate::market::Op::HardwareOrder(order);
+                crate::losos::cmd_lab_order_op(b, lab_ordering(), &op)
+            }),
+            Err(_) => err(
+                StatusCode::BAD_REQUEST,
+                "the request body is missing a required field",
+            ),
+        },
+    )
+}
+
+/// `POST /api/lab/order/pay` — `{"order_id","tx","network"}`: the mined
+/// USDC transfer that paid a hardware order.
+async fn post_lab_order_pay(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/lab/order/pay", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let items: Option<Vec<(String, u64)>> = doc
-            .get("items")
-            .and_then(serde_json::Value::as_array)
-            .and_then(|lines| {
-                lines
-                    .iter()
-                    .map(|l| Some((field_str(l, "sku")?, field_u64(l, "quantity")?)))
-                    .collect()
+        let op = field_str(&doc, "order_id")
+            .zip(field_str(&doc, "tx"))
+            .map(|(order_id, tx)| crate::market::Op::HardwarePay {
+                order_id,
+                tx,
+                network: field_str(&doc, "network"),
             });
-        match items {
-            Some(items) => run(&api, |b| {
-                crate::losos::cmd_lab_order_op(b, lab_ordering(), items)
+        match op {
+            Some(op) => run(&api, |b| {
+                crate::losos::cmd_lab_order_op(b, lab_ordering(), &op)
             }),
             None => err(
                 StatusCode::BAD_REQUEST,
@@ -6212,17 +6235,6 @@ fn field_str(doc: &serde_json::Value, key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-async fn post_market_onboard(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_market(api, req, body, "/api/market/onboard", |_| {
-        Some(crate::market::Op::Onboard { box_uuid: None })
-    })
-    .await
-}
-
 async fn post_market_listing(
     api: web::Data<Api>,
     req: HttpRequest,
@@ -6286,6 +6298,7 @@ async fn post_market_payout(
             address: field_str(d, "address")?,
             signature: field_str(d, "signature")?,
             family: field_str(d, "family"),
+            box_uuid: None,
         })
     })
     .await
@@ -6330,6 +6343,7 @@ async fn post_market_coin_key(
             coin: field_str(d, "coin")?,
             key: field_str(d, "key")?,
             view_key: field_str(d, "view_key"),
+            box_uuid: None,
         })
     })
     .await
@@ -8670,7 +8684,6 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/apps/compose", web::post().to(post_app_compose))
                 .route("/api/apps/remove", web::post().to(post_app_remove))
                 .route("/api/market", web::get().to(get_market))
-                .route("/api/market/onboard", web::post().to(post_market_onboard))
                 .route("/api/market/listings", web::post().to(post_market_listing))
                 .route(
                     "/api/market/listings/close",
@@ -8746,6 +8759,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 .route("/api/lab/hello", web::get().to(get_lab_hello))
                 .route("/api/lab/order", web::get().to(get_lab_order))
                 .route("/api/lab/order", web::post().to(post_lab_order))
+                .route("/api/lab/order/pay", web::post().to(post_lab_order_pay))
                 .route("/api/lab/guests", web::post().to(post_lab_guest))
                 .route("/api/lab/guests/{key}", web::delete().to(delete_lab_guest))
                 .route("/api/lab/virt-ticket", web::post().to(post_lab_virt_ticket))
