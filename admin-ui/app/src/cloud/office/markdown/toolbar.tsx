@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { EmojiButton } from "@/emoji/emoji-button";
 import { CALLOUTS, insertCallout, redo, run, setHeading, undo, type Action, type Callout, type Words } from "./format";
 import { Bold, BookmarkPlus, ChevronsUpDown, Code, EyeOff, Hash, Highlighter, Image, Italic, Keyboard, Link, List, ListChecks, ListOrdered, Minus, Paperclip, Plus, Quote, Redo, Sigma, SquareCode, SquareSigma, StickyNote, Strikethrough, Subscript, Superscript, Table, Undo } from "@keyline-icons/react";
 
@@ -178,6 +179,13 @@ export function MarkdownToolbar({
       </NativeSelect>
       <Rule />
       {TEXT.map(button)}
+      <EmojiButton
+        side="bottom"
+        disabled={off}
+        className="size-7"
+        onPick={(picked) => view?.dispatch(view.state.replaceSelection(picked), { scrollIntoView: true })}
+        returnFocus={() => view?.focus()}
+      />
       <Rule />
       {LINES.map(button)}
       <Rule />
