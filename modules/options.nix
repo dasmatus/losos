@@ -3,6 +3,7 @@
   lib,
   pkgs,
   config,
+  options,
   ...
 }:
 
@@ -2098,6 +2099,37 @@ in
       '';
     };
 
+    ai.model = lib.mkOption {
+      type = lib.types.str;
+      default = "auto";
+      description = ''
+        The one language model every AI feature on this box asks: Ask AI,
+        Build with AI, LosOS Tag and the assistants, LosOS Reviewer and
+        issue breakdown. It runs in the box's own Ollama on loopback, is
+        pulled once the first time the box is online, and stays loaded, so
+        no feature waits for another's model to load. `auto` (the default)
+        picks by the box's memory at boot: Qwen 3.5 0.8B (`qwen3.5:0.8b`,
+        about 0.9 GB loaded) under 8 GiB, Qwen 3.5 2B in 4 bits
+        (`qwen3.5:2b-q4_K_M`, about 2.1 GB loaded, and right far more
+        often) from 8 GiB. Both are Apache License 2.0, read pictures and
+        call tools. Name any Ollama model to pin it. An assistant can still
+        name a model of its own.
+      '';
+    };
+
+    ai.contextTokens = lib.mkOption {
+      type = lib.types.ints.between 4096 131072;
+      default = 12288;
+      description = ''
+        The model's context window, in tokens, the same for every feature
+        so Ollama never reloads the model to change it. The largest user is
+        Build with AI: its instructions (about 3,000), the app being
+        changed, a second turn when the box finds a mistake, and the answer
+        (up to 4,096). Each token of window costs some memory while the
+        model is loaded.
+      '';
+    };
+
     ai.office.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -2105,7 +2137,7 @@ in
         Ask AI in LosOS Office: selected text can be sent to the box's own
         model, whose answer can replace the selection. This is the AI
         feature that works on a new box. Needs the master switch off
-        (`ai.disable`). The model is the same one `assistant.model` names.
+        (`ai.disable`). It asks the box's one model, `ai.model`.
       '';
     };
 
@@ -2136,47 +2168,24 @@ in
         Build widgets and apps with AI: the "Build with AI" tabs of the
         widget editor and of Your apps ask a language model that runs on
         this box (Ollama, on loopback only). Experimental. What the owner
-        types never leaves the box, and building is free. The default
-        model is Qwen 3.5 0.8B (`builder.model`, about 1.2 GB, with
-        vision), the smallest vision model in the Qwen family that this
-        box's Ollama can run, in place of the older text-only
-        Qwen2.5-Coder 1.5B. It is downloaded once in the background the
-        first time the box is online. A different model can be set on
-        `builder.model`. Ollama gives memory back five minutes after the
-        last use. Needs the master switch off (`ai.disable`). See
-        `builder.model`.
+        types never leaves the box, and building is free. It asks the
+        box's one model, `ai.model`. Needs the master switch off
+        (`ai.disable`).
       '';
     };
 
     builder.model = lib.mkOption {
-      type = lib.types.str;
-      default = "qwen3.5:0.8b";
-      description = ''
-        The Ollama model the builder (and LosOS Reviewer, which follows
-        this option) asks. The default, `qwen3.5:0.8b`, is Qwen 3.5 0.8B
-        from the Qwen team at Alibaba Cloud: about 1.2 GB with its
-        vision projector, a 262,144-token context, tools, thinking and
-        vision, Apache License 2.0. It is the smallest vision-capable
-        Qwen model this box's Ollama can run, and the closest small
-        stand-in for the older text-only default,
-        `qwen2.5-coder:1.5b` (the same-generation vision sibling,
-        `qwen2.5vl:3b`, is about 3.2 GB). Set this to override only the
-        builder and the reviewer, for example back to that coder or to
-        `qwen2.5-coder:7b`. On a box that loads one model at a time,
-        also set `assistant.model` if those features should stay on the
-        same loaded model.
-      '';
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      visible = false;
+      description = "Older name, read only when `ai.model` is left at its default: every AI feature asks one model now.";
     };
 
     builder.contextTokens = lib.mkOption {
-      type = lib.types.ints.between 4096 131072;
-      default = 12288;
-      description = ''
-        The builder's context window, in tokens: its instructions (about
-        3,000), the widget or app to change, a second turn when the box finds
-        a mistake, and the answer (up to 4,096). Each token of window costs
-        the model some memory while it runs.
-      '';
+      type = lib.types.nullOr (lib.types.ints.between 4096 131072);
+      default = null;
+      visible = false;
+      description = "Older name, read only when `ai.contextTokens` is left at its default: every AI feature asks one model now.";
     };
 
     assistant.enable = lib.mkOption {
@@ -2186,37 +2195,23 @@ in
         Ask the box's AI outside LosOS Office: "Ask AI about this" in
         LosOS Cloud, Summarise in Mail, Notes, Diagrams, Chat and Git.
         Experimental. Ask AI in LosOS Office is `ai.office.enable`. The
-        material and the question never leave the box. The default model
-        is Gemma 3 4B (`assistant.model`, about 3.4 GB, with vision), the
-        smallest vision Gemma 3. Needs the master switch off
-        (`ai.disable`). Gemma is provided under and subject to the Gemma
-        Terms of Use found at ai.google.dev/gemma/terms.
+        material and the question never leave the box. It asks the box's
+        one model, `ai.model`. Needs the master switch off (`ai.disable`).
       '';
     };
 
     assistant.model = lib.mkOption {
-      type = lib.types.str;
-      default = "gemma3:4b";
-      description = ''
-        The Ollama model the apps' questions go to: everything that is
-        not code. The default, `gemma3:4b`, is Gemma 3 4B (about 3.4 GB,
-        128K context, text and images): the smallest vision-capable
-        Gemma 3, in place of the older text-only `gemma3:1b`. Gemma 3
-        1B and 270M have no vision. Set this to override only the
-        assistant. Gemma is provided under and subject to the Gemma
-        Terms of Use found at ai.google.dev/gemma/terms.
-      '';
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      visible = false;
+      description = "Older name, read only when `ai.model` is left at its default: every AI feature asks one model now.";
     };
 
     assistant.contextTokens = lib.mkOption {
-      type = lib.types.ints.between 4096 131072;
-      default = 8192;
-      description = ''
-        The assistant's context window, in tokens: its instructions, the
-        material (cut at 9,000 characters, about 2,500 tokens), the question
-        and the answer. Each token of window costs the model some memory
-        while it runs.
-      '';
+      type = lib.types.nullOr (lib.types.ints.between 4096 131072);
+      default = null;
+      visible = false;
+      description = "Older name, read only when `ai.contextTokens` is left at its default: every AI feature asks one model now.";
     };
 
     tag.enable = lib.mkOption {
@@ -2228,11 +2223,9 @@ in
         Experimental. Its asks run on a queue that pauses, never drops,
         while the box is short of memory, and answer with what the
         unified search of the box's files, repositories, mail and rooms
-        found, graded by the box's own confidentiality levels. The model
-        runs in the box's own Ollama on loopback, the same service as the
-        builder and the assistant (`modules/builder.nix`), which pulls
-        `tag.model` the first time the box is online. Needs the master
-        switch off (`ai.disable`).
+        found, graded by the box's own confidentiality levels. It asks
+        the box's one model, `ai.model`, in the box's own Ollama on
+        loopback. Needs the master switch off (`ai.disable`).
       '';
     };
 
@@ -2252,18 +2245,10 @@ in
     };
 
     tag.model = lib.mkOption {
-      type = lib.types.str;
-      default = "qwen3.5:0.8b";
-      description = ''
-        The Ollama model the assistants (the tag and the custom
-        assistants people make) ask, unless an assistant names one of its
-        own. The default, Qwen 3.5 0.8B (`qwen3.5:0.8b`, about 1 GB,
-        Apache License 2.0), sees pictures, calls tools and thinks, fits
-        the smallest box, and is the same model Build with AI uses, so it
-        is downloaded once. The box pulls it the first time it is online;
-        a model an assistant picks is pulled on its first ask. A box with
-        more memory can name a larger tag from the Ollama library.
-      '';
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      visible = false;
+      description = "Older name, read only when `ai.model` is left at its default: every AI feature asks one model now.";
     };
 
     # The external harnesses the tag once named. The appliance never
@@ -2302,39 +2287,35 @@ in
         tunnels), which is how a box with 4 GiB asks Qwen 3.8 Max or
         DeepSeek R1: the head serves them, the boxes lend the memory.
         The built-in path answers first when Ollama holds
-        `tag.model`; this one answers when it cannot, or when Ollama is
+        `ai.model`; this one answers when it cannot, or when Ollama is
         off.
       '';
     };
 
     tag.meshModel = lib.mkOption {
       type = lib.types.str;
-      default = "qwen3-8max";
+      default = "";
       description = ''
-        The model id the tag asks at `tag.meshUrl` (the catalogue's own
-        ids: `qwen3-8max`, `deepseek-r1`, …).
+        The model id the tag asks at `tag.meshUrl`, one of the ids the
+        edge's `edge.inference.models` serves. Empty asks for the box's
+        own model, `ai.model`.
       '';
     };
 
+    # The spillover pair the tag once asked for: nothing read it. Kept
+    # so an older overrides.nix evaluates; lososd drops their lines.
     tag.spilloverStart = lib.mkOption {
-      type = lib.types.ints.between 50 75;
+      type = lib.types.int;
       default = 50;
-      description = ''
-        The layers' spillover percent when the box holds the model
-        comfortably: half the layers sit on the slower side. Climbs to
-        `tag.spilloverPressured` under the ask queue's memory-pressure
-        sweep.
-      '';
+      visible = false;
+      description = "No longer used: a turn runs on the box's model or the mesh's head, never split by the tag.";
     };
 
     tag.spilloverPressured = lib.mkOption {
-      type = lib.types.ints.between 50 75;
+      type = lib.types.int;
       default = 75;
-      description = ''
-        The layers' spillover percent under memory pressure: three
-        quarters of the layers to the lenders' memory, when the box
-        cannot hold the model it was asked to run.
-      '';
+      visible = false;
+      description = "No longer used: a turn runs on the box's model or the mesh's head, never split by the tag.";
     };
 
     # ── Lending memory to models split across boxes (modules/inference-lend.nix)
@@ -5478,6 +5459,47 @@ in
       && config.losos.admin.enable
       && config.losos.admin.ui != null;
     description = "LosOS Chat runs: losos.chat.enable and LosOS Login with the admin pages.";
+  };
+
+  # The box's one model and window, as the modules use them: `ai.model`,
+  # or, while that is at its default, the first older per-feature name an
+  # overrides.nix still sets, so a box that named a model keeps it.
+  options.lososInternal.ai = {
+    model = lib.mkOption {
+      type = lib.types.str;
+      internal = true;
+      readOnly = true;
+      default =
+        let
+          older = lib.filter (m: m != null) [
+            config.losos.builder.model
+            config.losos.tag.model
+            config.losos.assistant.model
+          ];
+        in
+        if config.losos.ai.model != options.losos.ai.model.default || older == [ ] then
+          config.losos.ai.model
+        else
+          lib.head older;
+      description = "The model every AI feature asks (ai.model, or an older per-feature name).";
+    };
+    contextTokens = lib.mkOption {
+      type = lib.types.int;
+      internal = true;
+      readOnly = true;
+      default =
+        let
+          older = lib.filter (n: n != null) [
+            config.losos.builder.contextTokens
+            config.losos.assistant.contextTokens
+          ];
+        in
+        if config.losos.ai.contextTokens != options.losos.ai.contextTokens.default || older == [ ] then
+          config.losos.ai.contextTokens
+        else
+          lib.foldl' lib.max 0 older;
+      description = "The one context window (ai.contextTokens, or the largest older per-feature one).";
+    };
   };
 
   # Whether LosOS Tag runs: its own switch, or the call agent, which asks

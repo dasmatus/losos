@@ -51,14 +51,15 @@ and the steps say the app was not tried.
 
 ## It runs on the box
 
-The model is Qwen 3.5 0.8B (`builder.model`), from the Qwen team at
-Alibaba Cloud, served by [Ollama](https://ollama.com) on the box itself.
-It also sees pictures. It is the smallest vision-capable Qwen model the
-box can run, in place of the older text-only Qwen2.5-Coder 1.5B. What you
+The model is the box's one model (`ai.model`): Qwen 3.5 0.8B under 8 GiB
+of memory and Qwen 3.5 2B from 8 GiB, unless the owner names another,
+from the Qwen team at Alibaba Cloud, served by [Ollama](https://ollama.com)
+on the box itself. It writes straight away, without thinking first: the
+box's own checks are the second look. What you
 type and the widget or app you ask to change never leave the box, and a
 build costs nothing.
 
-The box downloads the model, about 1.2 GB, once, the first time it is online
+The box downloads the model, about 1.3 GB, once, the first time it is online
 after the install. Until then the tab says the model is still downloading.
 The model is kept on the encrypted disk, so a reboot does not download it
 again.
@@ -74,10 +75,10 @@ A small model makes more mistakes, and that is what the loop is for. Most
 of what it gets wrong is caught by the check or the try and fixed in the
 next turn.
 
-On a box with 8 GiB of memory or more to spare, a larger coder such as
-Qwen2.5-Coder writes better apps on the first try. Set `losos.builder.model`
-to `qwen2.5-coder:7b` in **Settings, Advanced**. It needs about 5 GiB while it
-writes and takes several times as long.
+On a box with 8 GiB of memory or more to spare, a larger model writes
+better apps on the first try. Set `losos.ai.model` to `qwen3.5:4b` in
+**Settings, Advanced**. Every AI feature then uses it, and it takes several
+times as long to write.
 
 ## What to expect
 
@@ -96,9 +97,11 @@ code by hand.
 
 ## Memory
 
-While it writes, the model takes about 1.5 GiB of memory on top of what the
-box uses anyway. It gives the memory back five minutes after the last build.
-If the box is short of memory, a build can fail, and the tab says so.
+The model takes about 2.5 GiB of memory on top of what the box uses
+anyway, and stays loaded for an hour after the last ask, so the next build
+or question does not wait for it to load. It is the same model every AI
+feature asks, so they never hold two at once. If the box is short of
+memory, a build can fail, and the tab says so.
 
 :::note[Turning the builder off]
 **Settings → AI** has Build with AI (`losos.builder.enable`). It is
@@ -109,7 +112,7 @@ the tab says the builder is off.
 
 ## Qwen's terms
 
-Qwen 3.5 0.8B is licensed under the
+Qwen 3.5 0.8B and 2B are licensed under the
 [Apache License 2.0](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE).
 The tab names the model under the Build button and links its licence and
 its page. A coder override such as Qwen2.5-Coder keeps its own licence
