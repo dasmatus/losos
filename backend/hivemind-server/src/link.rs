@@ -30,6 +30,13 @@ pub struct Me<'a> {
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
+    /// 32 fresh random bytes: each side's nonce, never chosen by a caller.
+    fn fresh_nonce() -> Result<[u8; 32], Error> {
+        let rng = aws_lc_rs::rand::SystemRandom::new();
+        let bytes = aws_lc_rs::rand::generate(&rng).map_err(|_| Error::Unsealed)?;
+        Ok(bytes.expose())
+    }
+
     /// Open a link to `peer`, whose key `pinned` was learned by pairing.
     ///
     /// # Errors
@@ -41,8 +48,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
         me: &Me<'_>,
         peer: &str,
         pinned: &SignPublic,
-        nonce: [u8; 32],
     ) -> Result<Self, Error> {
+        let nonce = Self::fresh_nonce()?;
         let kem = KemSecret::generate()?;
         let hello = Hello {
             from: me.name.into(),
@@ -81,8 +88,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
         mut ws: WebSocketStream<S>,
         me: &Me<'_>,
         pinned: impl Fn(&str) -> Option<SignPublic>,
-        nonce: [u8; 32],
     ) -> Result<Self, Error> {
+        let nonce = Self::fresh_nonce()?;
         let hello = Hello::decode(&Self::take(&mut ws).await?)?;
         let peer_key = pinned(&hello.from).ok_or(Error::WrongId)?;
         if hello.to != me.name {

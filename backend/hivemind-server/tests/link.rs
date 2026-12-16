@@ -60,12 +60,9 @@ async fn a_candidate_fetches_one_file_over_the_link() {
             name: "home.local",
             signer: &home_key,
         };
-        let mut s = Session::answer(
-            ws_home,
-            &me,
-            |n| (n == "cand.local").then(|| cand_pub.clone()),
-            [2; 32],
-        )
+        let mut s = Session::answer(ws_home, &me, |n| {
+            (n == "cand.local").then(|| cand_pub.clone())
+        })
         .await
         .expect("answer");
         while let Ok(Frame::Want { person, ids }) = s.recv().await {
@@ -84,7 +81,7 @@ async fn a_candidate_fetches_one_file_over_the_link() {
         name: "cand.local",
         signer: &cand_key,
     };
-    let mut link = Session::dial(ws_cand, &me, "home.local", &home_pub, [1; 32])
+    let mut link = Session::dial(ws_cand, &me, "home.local", &home_pub)
         .await
         .expect("dial");
     let store = FileStore::new(dir.path(), "ab12");
@@ -137,15 +134,13 @@ async fn an_unpaired_box_cannot_open_a_link() {
             name: "home.local",
             signer: &home_key,
         };
-        Session::answer(ws_home, &me, |_| None, [2; 32])
-            .await
-            .is_err()
+        Session::answer(ws_home, &me, |_| None).await.is_err()
     });
     let me = Me {
         name: "stranger.local",
         signer: &stranger,
     };
-    let dialled = Session::dial(ws_s, &me, "home.local", &home_pub, [1; 32]).await;
+    let dialled = Session::dial(ws_s, &me, "home.local", &home_pub).await;
     assert!(dialled.is_err());
     assert!(server.await.expect("server"));
 }

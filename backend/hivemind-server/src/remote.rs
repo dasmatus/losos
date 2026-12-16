@@ -27,13 +27,11 @@ impl Service {
         let (ws, _) = tokio_tungstenite::connect_async(format!("{}/link", peer.url))
             .await
             .map_err(|_| Error::Malformed)?;
-        let mut nonce = [0u8; 32];
-        aws_lc_rs::rand::fill(&mut nonce).map_err(|_| Error::Unsealed)?;
         let me = Me {
             name: &self.name,
             signer: &self.signer,
         };
-        Session::dial(ws, &me, name, &pinned, nonce).await
+        Session::dial(ws, &me, name, &pinned).await
     }
 
     /// Send `person`'s head to each box in `to` and remember them as

@@ -99,16 +99,11 @@ impl Service {
 
     async fn answer_link<S: AsyncRead + AsyncWrite + Unpin>(&self, ws: WebSocketStream<S>) {
         let pinned = self.pinned().await;
-        let mut nonce = [0u8; 32];
-        if aws_lc_rs::rand::fill(&mut nonce).is_err() {
-            return;
-        }
         let me = Me {
             name: &self.name,
             signer: &self.signer,
         };
-        let Ok(mut session) = Session::answer(ws, &me, |n| pinned.get(n).cloned(), nonce).await
-        else {
+        let Ok(mut session) = Session::answer(ws, &me, |n| pinned.get(n).cloned()).await else {
             eprintln!("<4>hivemind: a link was refused at its handshake");
             return;
         };
