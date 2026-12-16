@@ -24,7 +24,6 @@ import { keymap } from "prosemirror-keymap";
 import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import type { Node as PMNode } from "prosemirror-model";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { KeylineIcon } from "@/lib/icon";
@@ -46,6 +45,7 @@ import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
+import { commentRange, commentsOf, CommentsPane, quoteRange } from "./comments";
 import { contextSections } from "./context";
 import {
   applyMark,
@@ -94,74 +94,6 @@ import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
-
-interface Comment {
-  from: number;
-  id: string | null;
-  text: string;
-  author: string | null;
-  date: string | null;
-  quote: string;
-}
-
-function commentsOf(state: EditorState): Comment[] {
-  const out: Comment[] = [];
-  const type = schema.marks["comment"]!;
-  let last: { mark: unknown; comment: Comment; end: number } | null = null;
-  state.doc.descendants((node, pos) => {
-    if (!node.isInline) return true;
-    const mark = type.isInSet(node.marks);
-    if (mark === undefined) return false;
-    if (last !== null && last.mark === mark && last.end === pos) {
-      last.comment.quote += node.textContent;
-      last.end = pos + node.nodeSize;
-      return false;
-    }
-    const comment = {
-      from: pos,
-      id: (mark.attrs["id"] as string | null) ?? null,
-      text: String(mark.attrs["text"]),
-      author: (mark.attrs["author"] as string | null) ?? null,
-      date: (mark.attrs["date"] as string | null) ?? null,
-      quote: node.textContent,
-    };
-    out.push(comment);
-    last = { mark, comment, end: pos + node.nodeSize };
-    return false;
-  });
-  return out;
-}
-
-/** The page positions of a mark with this id, so a chat link can find the
- *  sentence even after other text has been edited around it. */
-function commentRange(doc: PMNode, id: string): { from: number; to: number } | null {
-  let from: number | null = null;
-  let to: number | null = null;
-  const type = schema.marks["comment"]!;
-  doc.descendants((node, pos) => {
-    const mark = type.isInSet(node.marks);
-    if (mark === undefined || mark.attrs["id"] !== id) return true;
-    if (from === null) from = pos;
-    to = pos + node.nodeSize;
-    return false;
-  });
-  return from === null || to === null ? null : { from, to };
-}
-
-/** Where `quote` is now, nearest the selection it came from. A comment is
- *  posted before its mark is applied, so another edit can land in between. */
-function quoteRange(doc: PMNode, quote: string, near: number): { from: number; to: number } | null {
-  let best: { from: number; to: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (!node.isText) return true;
-    const at = (node.text ?? "").indexOf(quote);
-    if (at < 0) return false;
-    const found = { from: pos + at, to: pos + at + quote.length };
-    if (best === null || Math.abs(found.from - near) < Math.abs(best.from - near)) best = found;
-    return false;
-  });
-  return best;
-}
 
 const commentTargetKey = new PluginKey<DecorationSet>("paper-comment-target");
 
@@ -671,7 +603,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     );
   }, [view, state?.doc, sync?.broken]);
 
-  const commentOnSelection = async () => {
+  const commentOnSelection = async (text: string) => {
     if (view === null || selected === null || commentBusy) return;
     const { from, quote } = selected;
     const author = me?.name ?? login ?? "";
@@ -681,11 +613,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     try {
       // Post first: a mark in the file with no event in chat would be a
       // comment whose link leads nowhere.
-      await postOfficeComment({ fileId: entry.id, anchor, quote, author });
+      await postOfficeComment({ fileId: entry.id, anchor, quote, text, author });
       const range = quoteRange(view.state.doc, quote, from) ?? selected;
       const mark = schema.marks["comment"]!.create({
         id: anchor,
-        text: quote,
+        text,
         author: author === "" ? null : author,
         date: new Date().toISOString(),
       });
@@ -878,7 +810,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           name={entry.name}
           path={entry.path}
           readOnly={readOnly}
-          onComment={selected !== null ? () => void commentOnSelection() : undefined}
+          onComment={selected !== null ? (text) => void commentOnSelection(text) : undefined}
         />
         {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
@@ -910,33 +842,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        {comments.length > 0 && showComments && (
-          <aside className="paper-chrome-bar w-64 shrink-0 overflow-y-auto border-l border-hair bg-surface p-3 max-lg:hidden" data-testid="paper-comments">
-            <h2 className="mb-2 text-[13px] font-medium">{t("paper.comments")}</h2>
-            <ul className="flex flex-col gap-2">
-              {comments.map((c, i) => (
-                <li key={c.id ?? `${c.from}-${i}`}>
-                  <button
-                    type="button"
-                    className="w-full rounded-control border border-line p-2 text-left text-[13px] hover:bg-sunk"
-                    onClick={() => {
-                      if (view === null) return;
-                      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, c.from + 1)).scrollIntoView());
-                      view.focus();
-                    }}
-                  >
-                    <span className="block text-[11px] text-muted">
-                      {c.author ?? ""}
-                      {c.date !== null ? ` · ${new Intl.DateTimeFormat(intlTag(), { dateStyle: "medium" }).format(new Date(c.date))}` : ""}
-                    </span>
-                    <span className="block">{c.text}</span>
-                    <span className="mt-1 block truncate text-[12px] text-faint">“{c.quote}”</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
+        {comments.length > 0 && showComments && <CommentsPane view={view} comments={comments} readOnly={readOnly} />}
         {!loaded && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ground/80">
             <Spinner size={28} label={t("office.opening", { name: entry.name })} />

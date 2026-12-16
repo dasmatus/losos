@@ -24,8 +24,9 @@ pub fn cloud_root() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/var/lib/losos-cloud"))
 }
 
-use serde::Deserialize;
-use serde_json::{json, Value};
+mod comment;
+
+pub use comment::Comment;
 
 use crate::cloud::collab::store::Perm;
 use crate::cloud::mesh::db::Outgoing;
@@ -92,77 +93,6 @@ impl Rooms {
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
     }
-}
-
-/// A comment event, as the page sends it and as Chat draws it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Comment {
-    pub file_id: i64,
-    pub name: String,
-    /// The stable id of the mark in the document.
-    pub anchor: String,
-    pub quote: String,
-    /// Who made the comment, as a display name.
-    #[serde(default)]
-    pub author: String,
-}
-
-impl Comment {
-    /// The event body, including what other Matrix clients show without
-    /// knowing this event type.
-    #[must_use]
-    pub fn body(&self) -> String {
-        let quote = self.quote.trim();
-        if quote.is_empty() {
-            format!("Comment on {}", self.name)
-        } else {
-            format!("Comment on “{quote}”")
-        }
-    }
-
-    #[must_use]
-    pub fn html(&self, permalink: &str) -> String {
-        format!(
-            "Comment on <a href=\"{}\">{}</a>: “{}”",
-            escape(permalink),
-            escape(&self.name),
-            escape(&self.quote)
-        )
-    }
-
-    /// The permalink's hash, also the mark's id.
-    #[must_use]
-    pub fn fragment(&self) -> String {
-        format!("comment-{}", self.anchor)
-    }
-}
-
-/// The link into the document at the marked sentence.
-#[must_use]
-pub fn permalink(base: &str, file_id: i64, fragment: &str) -> String {
-    format!(
-        "{base}/cloud/office/{file_id}#{}",
-        encode_component(fragment)
-    )
-}
-
-/// The content of the custom event. The `m.notice`-shaped fields let other
-/// clients show something readable; the rest is for LosOS Chat's timeline.
-#[must_use]
-pub fn event_content(comment: &Comment, link: &str) -> Value {
-    json!({
-        "msgtype": "m.notice",
-        "body": comment.body(),
-        "format": "org.matrix.custom.html",
-        "formatted_body": comment.html(link),
-        "fileId": comment.file_id,
-        "name": comment.name,
-        "anchor": comment.anchor,
-        "quote": comment.quote,
-        "author": comment.author,
-        "permalink": link,
-    })
 }
 
 /// A share that might give someone access to a document.
@@ -308,62 +238,9 @@ pub fn plain_anchor(anchor: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Percent-encode a URL fragment component (RFC 3986 unreserved set).
-fn encode_component(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_comment_links_to_its_mark_in_the_document() {
-        let comment = Comment {
-            file_id: 42,
-            name: "Notes.paper".into(),
-            anchor: "c-01a2b3".into(),
-            quote: "The exact sentence".into(),
-            author: "Eva".into(),
-        };
-        assert_eq!(comment.fragment(), "comment-c-01a2b3");
-        assert_eq!(
-            permalink("https://box.example", 42, &comment.fragment()),
-            "https://box.example/cloud/office/42#comment-c-01a2b3"
-        );
-        let event = event_content(
-            &comment,
-            "https://box.example/cloud/office/42#comment-c-01a2b3",
-        );
-        assert_eq!(event["fileId"], json!(42));
-        assert_eq!(event["anchor"], json!("c-01a2b3"));
-        assert_eq!(event["quote"], json!("The exact sentence"));
-        assert_eq!(event["msgtype"], json!("m.notice"));
-        assert!(event["formatted_body"]
-            .as_str()
-            .unwrap()
-            .contains("The exact sentence"));
-    }
-
-    #[test]
-    fn a_fragment_with_spaces_and_a_hash_is_encoded() {
-        assert_eq!(encode_component("comment-a b/c"), "comment-a%20b%2Fc");
-    }
 
     #[test]
     fn mark_ids_are_plain_names() {
