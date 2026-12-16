@@ -420,12 +420,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   pauses suggestion-origin work and never drops it, the reaper sweeps
   done jobs on the normal or the compressed (60 s floor) threshold and
   logs why, and an answer's own `@handle` hands the turn to the next
-  assistant (three handoffs, then the thread stops). Asks run on T3 Code
-  when the box ships it (`tag.t3Bin`), OpenCode else, and the box's own
-  Ollama model when neither — one unified model (`tag.model`, Bonsai 27B
-  by default, shared with the builder and assistant), spilling 50–75% of
-  layers to the mesh's head (`tag.meshUrl`, OpenAI-compatible) when the
-  box cannot hold it. User-defined confidentiality levels grade areas
+  assistant (three handoffs, then the thread stops). Every ask runs one
+  loop (`queue::turn`) on the box's own Ollama model, the one model
+  every AI feature shares (`ai.model`, Qwen 3.5 0.8B by default, kept
+  loaded), calling the box's tools natively for a few rounds; when the box
+  cannot answer, the mesh's head (`tag.meshUrl`, OpenAI-compatible)
+  answers the same prompt. User-defined confidentiality levels grade areas
   (cloud paths, repos, rooms, mailboxes, units); a tag reads an area only
   at or above its clearance, and `GET /api/search` is the unified search
   (cloud FTS + git grep + the person's JMAP + the ring), every hit
@@ -788,6 +788,13 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
+    (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
+    and on any file in `nix/line-limit.json` that grows; clippy's `all`,
+    `pedantic`, `perf` and `too_many_lines` are denied, never silenced by an
+    `allow` or `expect` attribute. Split by purpose, one job per file with a
+    name that says it, then run `bun nix/check-lines.ts --update`. Never
+    add to the baseline.
 
 ## Rationalizations to reject
 
@@ -801,6 +808,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 | "`nix build` passed" | It compiled. The suites run in `devenv test` and CI only. |
 | "A `192.168.*` wildcard is simpler than a header" | It trusts `192.168.attacker.example` too. |
 | "A pod-CIDR deny adds depth" | There is no pod CIDR to match; the pods share the host's netns. |
+| "It is only a few lines over 200" | The baseline only shrinks. Split the file by purpose instead of growing it. |
 | "Attribution trailers are standard practice" | Not here. The hook refuses them and the bot rewrites history to remove them. |
 
 ## Before you finish
@@ -1350,6 +1358,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
 - **The `result` symlink is a `nix build` artifact** (pointing into
   `/nix/store`), gitignored, never committed.
 - [ ] `devenv test` passed, not only `nix build`?
+- [ ] No new file over 200 lines, no baselined file grew, no `allow` or `expect` on a clippy lint?
 - [ ] New persistent path listed in `impermanence.nix`?
 - [ ] New option declared under `options.losos`, default in `defaults.nix`?
 - [ ] New binary lososd calls added to the unit `path`?
