@@ -65,8 +65,10 @@ zusammengeführt:
 - eine Änderung gewinnt gegen ein gleichzeitiges Löschen;
 - ein Löschen nach einer Änderung bleibt gelöscht;
 - zwei gleichzeitige Änderungen einer Datei bleiben beide erhalten, die
-  andere als `name (from box).ext`;
+  andere als `name (from box).ext`, oder `name (from box) 2.ext`, wenn
+  der Name schon vergeben ist;
 - zwei gleichzeitig geänderte Ordner werden Eintrag für Eintrag
   zusammengeführt.
 
-Das Ergebnis ist gleich, welche Box auch zusammenführt.
+Das Ergebnis ist gleich, welche Box auch zusammenführt und in welcher
+Reihenfolge die Versionen aufeinandertreffen.
