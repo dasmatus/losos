@@ -54,6 +54,8 @@ impl Service {
             Command::Push { person, to } => self.push(&person, &to).await.map(|()| String::new()),
             Command::SignedIn { person, at } => Ok(self.signed_in(&person, &at).await?.join(",")),
             Command::End { person } => self.end(&person).await.map(|()| String::new()),
+            Command::Share { session } => Ok(Hex::encode(&self.gather(&session).await?)),
+            Command::List { session } => Ok(self.list(&session).await?.join(",")),
         }
     }
 
