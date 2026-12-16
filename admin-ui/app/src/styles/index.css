@@ -18,6 +18,7 @@
 /* The salmon cursor while a hint is open, shared with the handbook. */
 @import "./hint-cursor.css";
 @import "./basic.css";
+@import "./presenting.css";
 /* Text an administrator writes on a page (src/pages/), and the document
  * components it may use: in the main sheet, so the pages without a script
  * (backend/plugins/basic) draw it too. */

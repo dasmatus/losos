@@ -37,6 +37,7 @@ import { SuperDuperConversation } from "./secure/conversation";
 import { useSuperDuperRoute } from "./secure/route";
 import { linkedCall, linkedRoom, withoutCall, withoutLink, withUserId } from "./links";
 import { useDetailsOn } from "@/components/details";
+import { isPresenting } from "@/lib/presenting";
 import { blackOut } from "@/lib/sensitive";
 import { directPartner, directRooms, isSpace, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
 import { RoomList } from "./room-list";
@@ -208,7 +209,7 @@ function useNotifications(client: MatrixClient, current: string | null): void {
       if (!document.hidden && room.roomId === current) return;
       if (client.getPushActionsForEvent(ev)?.notify !== true) return;
       const text = plainBody(ev.getContent());
-      const body = (detailsOn ? blackOut(text) : text) || t("chat.reply.attachment");
+      const body = isPresenting() ? t("privacy.notification.hidden") : (detailsOn ? blackOut(text) : text) || t("chat.reply.attachment");
       // The history keeps the message even when the browser denied desktop
       // notifications: someone else's message is still worth finding later.
       const recorded = recordNotification({

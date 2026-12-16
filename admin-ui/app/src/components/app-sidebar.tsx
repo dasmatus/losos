@@ -6,6 +6,7 @@ import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NotificationBell } from "@/components/notification-center";
 import { ShellPersonMenu } from "@/components/person-menu";
+import { PresentingMark } from "@/components/presenting";
 import { BoxStatus, boxStatusTip, useBoxStatusLine } from "@/components/box-status";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -608,6 +609,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
             className={cn("flex gap-1", rail ? "flex-col-reverse items-center" : "flex-row items-center")}
           >
             {gitChrome === "matrix" ? null : <ShellPersonMenu />}
+            <PresentingMark />
             <NotificationBell />
           </div>
         </SidebarFooter>

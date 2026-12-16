@@ -34,7 +34,7 @@ function Address({ label, value }: { label: string; value: string }) {
             <CodeBlockCopyButton value={value} className="size-5 [&_svg]:size-3.5" />
           </CodeBlockActions>
         </CodeBlockHeader>
-        <CodeBlockContent wrap>{value}</CodeBlockContent>
+        <CodeBlockContent wrap data-private="">{value}</CodeBlockContent>
       </CodeBlock>
     </div>
   );

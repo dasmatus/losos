@@ -1114,12 +1114,12 @@ export function UsdcWallet({
             <div className="grid w-full gap-1">
               <p className="text-[13px] font-medium text-ink">{t("panes.market.usdc.balancesTitle")}</p>
               {address && evmChains.length > 0 && (
-                <p className="text-[13px] text-muted break-all">
+                <p className="text-[13px] text-muted break-all" data-private="">
                   {t("panes.market.usdc.evmAddress", { address: named(address) })}
                 </p>
               )}
               {solAddress && solChains.length > 0 && (
-                <p className="text-[13px] text-muted break-all">
+                <p className="text-[13px] text-muted break-all" data-private="">
                   {t("panes.market.usdc.solanaAddress", { address: solAddress })}
                 </p>
               )}
