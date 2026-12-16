@@ -302,6 +302,9 @@ pub fn chat_body(model: &str, context: u32, messages: &[Value]) -> Value {
     json!({
         "model": model,
         "stream": false,
+        // A teammate's reply in a chat: thinking first spent minutes and
+        // the answer's token budget on a two-core box.
+        "think": false,
         "messages": messages,
         "options": {
             "num_ctx": context,
@@ -503,6 +506,7 @@ mod tests {
         assert!(parse_tool("USE_TOOL not json").is_none());
         let body = chat_body("gemma3:1b", 8192, &[]);
         assert_eq!(body["stream"], false);
+        assert_eq!(body["think"], false);
         assert_eq!(body["options"]["num_predict"], MAX_ANSWER_TOKENS);
         assert!(valid_id(&"0f".repeat(12)));
         assert!(!valid_id("../x"));

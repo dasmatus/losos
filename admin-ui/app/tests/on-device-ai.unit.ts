@@ -642,4 +642,14 @@ test("assistantBoxReady: available + ready + per-context flag; unset on an older
   assert.ok(assistantBoxReady({ available: true, ready: true, office: false }, "ask-ai"));
 });
 
+{
+  let calls = 0;
+  const load = useAiRoute.retryingLoader(() => (++calls === 1 ? Promise.reject(new Error("down")) : Promise.resolve("up")));
+  assert.equal(await load(), null);
+  assert.equal(await load(), "up");
+  assert.equal(await load(), "up");
+  assert.equal(calls, 2);
+  passed += 1;
+}
+
 console.log(`on-device-ai unit tests passed: ${passed}`);

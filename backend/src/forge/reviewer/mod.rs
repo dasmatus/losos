@@ -10,7 +10,7 @@
 //! and resolve its comments like anyone's. It never pushes, approves or
 //! merges.
 //!
-//! The model is the one Build with AI runs (`losos.builder.model`, on
+//! The model is the one Build with AI runs (`losos.ai.model`, on
 //! Ollama on loopback), so the code never leaves the box and no second
 //! model takes memory. A 4 GiB box runs Qwen2.5-Coder 1.5B, which reads a
 //! diff well enough to describe it but cannot tell a bug from a good line
