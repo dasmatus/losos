@@ -8,9 +8,11 @@
 //! reached with curl. Nothing leaves the machine until the person installing
 //! has read the report on screen 7 and pressed a key to send it.
 
-use losos_report::github::{self, Call, Progress, Transport};
-use losos_report::install::{self, Failure, Process, Resource, Spike};
-use losos_report::{Known, Report, System, SystemFiles, Target};
+use losos_report::install::{self, Process, Resource, Spike};
+use losos_report::{
+    Call, Failure, FormFields, Known, Meminfo, Progress, Report, System, SystemFiles, Target,
+    Transport,
+};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::Write;
@@ -264,8 +266,8 @@ impl Tracker {
 /// `/proc/meminfo`'s share in use, in percent.
 #[must_use]
 pub fn memory_percent(meminfo: &str) -> Option<u64> {
-    let total = losos_report::meminfo_field(meminfo, "MemTotal")?;
-    let available = losos_report::meminfo_field(meminfo, "MemAvailable")?;
+    let total = Meminfo(meminfo).field("MemTotal")?;
+    let available = Meminfo(meminfo).field("MemAvailable")?;
     (total > 0).then(|| (total.saturating_sub(available)) * 100 / total)
 }
 
@@ -478,7 +480,7 @@ pub fn journal() -> Vec<String> {
 /// What a failed install left: the step it stopped at, the error and the
 /// output.
 #[must_use]
-pub fn failure(message: &str, disks: &str) -> Failure {
+pub fn failure(message: &str) -> Failure {
     let (step, n, total) = current_step();
     // The pointer to tty2 is for the person at the screen; the report
     // carries the output itself.
@@ -495,7 +497,6 @@ pub fn failure(message: &str, disks: &str) -> Failure {
         position: (n, total),
         message: message.to_owned(),
         log: read_log(),
-        disks: disks.to_owned(),
     }
 }
 
@@ -626,7 +627,7 @@ impl Transport for Curl {
         let accept = "header = \"Accept: application/json\"\n";
         match call {
             Call::Form { url, fields } => {
-                let config = format!("{accept}data = {}\n", quoted(&github::form(fields)));
+                let config = format!("{accept}data = {}\n", quoted(&fields.form_encoded()));
                 self.run(std::slice::from_ref(url), &config)
             }
             Call::Get { url, query, token } => {
@@ -634,7 +635,7 @@ impl Transport for Curl {
                     "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n",
                     quoted(&format!("Authorization: Bearer {token}"))
                 );
-                self.run(&[format!("{url}?{}", github::form(query))], &config)
+                self.run(&[format!("{url}?{}", query.form_encoded())], &config)
             }
             Call::Post { url, body, token } => {
                 // The body can be long; it goes through a file of its own.
@@ -681,7 +682,9 @@ pub fn send_in_background(
     std::thread::spawn(move || {
         let mut progress = progress;
         let mut curl = Curl::new(cancel);
-        github::send(&target, &report, &report.body, &mut curl, &mut progress)
+        target
+            .send(&report, &report.body, &mut curl, &mut progress)
+            .map_err(|refusal| refusal.to_string())
     })
 }
 
@@ -703,10 +706,9 @@ mod tests {
 
     #[test]
     fn a_failure_leaves_the_screen_pointer_out() {
-        let f = failure(
-            &format!("/etc/losos/disko-script failed (exit status: 7); {TTY2_HINT}"),
-            "/dev/vdb",
-        );
+        let f = failure(&format!(
+            "/etc/losos/disko-script failed (exit status: 7); {TTY2_HINT}"
+        ));
         assert_eq!(f.message, "/etc/losos/disko-script failed (exit status: 7)");
     }
 

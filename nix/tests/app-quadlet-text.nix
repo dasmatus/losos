@@ -1,4 +1,4 @@
-# A unit test for modules/apps.nix's compose-to-quadlet generator, the
+# A unit test for modules/apps/'s compose-to-quadlet generator, the
 # one root runs for every installed `notshared` app and for the store's
 # quadlets. No VM: the real generator and Podman's own quadlet, in dry-run
 # mode, over fixtures. It proves:
@@ -18,7 +18,7 @@ let
   machine = pkgs.nixos {
     imports = [
       ../../modules/options.nix
-      ../../modules/apps.nix
+      ../../modules/apps
     ];
     users.users.notshared = {
       uid = 1000;

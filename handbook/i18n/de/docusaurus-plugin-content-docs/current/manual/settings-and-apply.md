@@ -52,6 +52,8 @@ drückst.
 - **Name**: Die Box hört auf `<name>.local`, und die Apps verteilen Links
   auf diesen Namen. Nach einer Umbenennung erreichst du die Box unter dem
   neuen Namen oder unter ihrer IP-Adresse, die sich nicht ändert.
+  Eine neue Box kommt mit einem gezogenen Namen wie `quiet-losos`; ein
+  Name, den du hier setzt, bleibt für immer.
 - **Verbindung verschlüsseln**: Ist das aus, spricht die Box nur einfaches
   HTTP, und der Schritt mit dem Zertifikat und die Passkeys fallen mit weg.
 

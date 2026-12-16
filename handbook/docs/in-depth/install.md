@@ -106,6 +106,22 @@ and most Linux desktops do; the host of a libvirt or VirtualBox NAT guest
 usually does not, so use the address there. Both reach the same pages. The
 panel updates when the address changes.
 
+### The box's name
+
+The installer names each box `<adjective>-losos`, for example
+`quiet-losos`, drawn from a list of friendly English words, so two boxes on
+one network rarely share a name. The name is in the box's settings before
+it first starts, so the first boot already answers to `quiet-losos.local`
+and the screen shows it. `losos-install --host-name NAME` picks the name
+instead.
+
+If another box on the network, or on the box's edge, already holds the
+name, the box draws a new one and applies it on its own. The screen and
+**Settings** > **Network** show the new name once it is applied. A name you
+set in **Settings** > **Network** is never drawn again: it stays through
+reboots, updates and a reset of the settings. Erasing the box gives the
+next owner a freshly drawn name.
+
 The first page is the setup wizard. Its first step is trusting the box's own
 certificate, so that the rest of the setup, and every later sign-in, travels
 over HTTPS and your browser can offer a passkey. The step shows one line to

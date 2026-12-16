@@ -46,17 +46,13 @@ const PINNED: Pin[] = [
 
 const APPS = {
   available: true,
-  sharedAvailable: false,
+ 
   apps: [
     {
       release: 'jellyfin',
-      kind: 'chart',
+      kind: 'compose',
       title: null,
-      runtime: 'podman',
-      chart: { repo: 'jellyfin', name: 'jellyfin', version: '2.1.0' },
       runAs: 'notshared',
-      values: {},
-      valuesYaml: null,
       frontPort: 30001,
       appPort: 8096,
       phase: 'running',

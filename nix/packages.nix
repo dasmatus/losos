@@ -366,6 +366,27 @@ let
     buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
+  # hivemind's service and the core crate it builds on, with the chunker
+  # the core shares with speedrun.
+  hivemindSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../backend/hivemind-server/Cargo.toml
+        ./../backend/hivemind-server/Cargo.lock
+        ./../backend/hivemind-server/src
+        ./../backend/hivemind/Cargo.toml
+        ./../backend/hivemind/src
+        # Cargo reads the [[test]] targets the core declares, even unbuilt.
+        ./../backend/hivemind/tests
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "backend/hivemind-server";
+    buildAndTestSubdir = "backend/hivemind-server";
+  };
+
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
   # is the crate alone (losos-tui-wasm's uiSrc): the admin-ui root keeps the
   # app/Themes paths the script reads, so the env var is the checkout's own
@@ -388,7 +409,7 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-63rJpvvGY4KYV09wh66q+d+MO2Vdqz9WZ00PtUkyObI=";
+  pluginsCargoHash = "sha256-spkAlqoJyd0hcme2R6+3aF+0Q7x66Snw/oR20LDh/gI=";
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -713,7 +734,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-aQixFKCy+c6hjx530hCpaTys5PtWQQMYt7b7WCUNCaY=";
+    cargoHash = "sha256-1MsF4YmLU9/6HDdo3+I/1dfgp9D2qFzcfGQusD6eQ8Q=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -782,6 +803,17 @@ images
     cargoHash = "sha256-9W5JkFQgjzTS5thpPhzkZ3hNB0L5WGMrl4o7GoRb2WI=";
     doCheck = false;
     meta.mainProgram = "speedrun";
+  };
+
+  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
+  # in the lint lane (crates.json lists both hivemind crates).
+  losos-hivemind = buildRustPackage {
+    pname = "losos-hivemind";
+    version = "0.1.0";
+    inherit (hivemindSource) src cargoRoot buildAndTestSubdir;
+    cargoHash = "sha256-fSrMcEPEcJWrNy/9V+fHViVaLyUsMoVMM9ZTwLsSmsI=";
+    doCheck = false;
+    meta.mainProgram = "losos-hivemind";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
