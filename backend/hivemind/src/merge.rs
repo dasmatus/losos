@@ -2,8 +2,11 @@
 //! boxes. Nothing is lost: a later write wins, an edit wins over a
 //! concurrent delete, and two concurrent edits of one file keep both,
 //! the other as "name (from box)". Both roots must be held here.
+//! The result is the same on every box and in any order of merging:
+//! among concurrent versions the higher writer id wins, and nothing in
+//! a merged entry depends on which box merged it.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -44,10 +47,18 @@ impl<S: Store, C: Seal> Hive<S, C> {
             let name = e.name.clone();
             both.entry(name).or_default().1 = Some(e);
         }
+        let mut taken: BTreeSet<String> = both.keys().cloned().collect();
         let mut out = Vec::new();
         for pair in both.into_values() {
             match pair {
-                (Some(a), Some(b)) => out.extend(self.merge_entries(a, b, names)?),
+                (Some(a), Some(b)) => {
+                    let (kept, copy) = self.merge_entries(a, b, names)?;
+                    out.push(kept);
+                    if let Some(mut copy) = copy {
+                        copy.name = Self::free_name(&copy.name, &mut taken);
+                        out.push(copy);
+                    }
+                }
                 (Some(one), None) | (None, Some(one)) => out.push(one),
                 (None, None) => {}
             }
@@ -56,47 +67,68 @@ impl<S: Store, C: Seal> Hive<S, C> {
         self.put(&Object::Tree(out))
     }
 
+    /// The entry that keeps the name, and a conflict copy when two
+    /// concurrent edits of one file both stay.
     fn merge_entries(
         &mut self,
         a: Entry,
         b: Entry,
         names: &dyn BoxNames,
-    ) -> Result<Vec<Entry>, Error> {
-        if a.id == b.id && a.deleted == b.deleted && a.kind == b.kind {
-            let clock = a.clock.joined(&b.clock);
-            return Ok(alloc::vec![Entry { clock, ..a }]);
-        }
+    ) -> Result<(Entry, Option<Entry>), Error> {
         match a.clock.compare(&b.clock) {
-            Order::Equal | Order::After => return Ok(alloc::vec![a]),
-            Order::Before => return Ok(alloc::vec![b]),
-            Order::Concurrent => {}
+            Order::After => return Ok((a, None)),
+            Order::Before => return Ok((b, None)),
+            Order::Equal | Order::Concurrent => {}
         }
         let clock = a.clock.joined(&b.clock);
-        Ok(match (a.deleted, b.deleted) {
-            (true, false) => alloc::vec![Entry { clock, ..b }],
-            (_, true) => alloc::vec![Entry { clock, ..a }],
-            (false, false) if a.kind == Kind::Dir && b.kind == Kind::Dir => {
-                let id = self.merge_trees(&a.id, &b.id, names)?;
-                alloc::vec![Entry {
-                    id,
-                    clock,
-                    writer: self.me,
-                    ..a
-                }]
+        let (win, lose) = if (a.writer, a.id) >= (b.writer, b.id) {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        if win.id == lose.id && win.deleted == lose.deleted && win.kind == lose.kind {
+            return Ok((Entry { clock, ..win }, None));
+        }
+        Ok(match (win.deleted, lose.deleted) {
+            (true, false) => (Entry { clock, ..lose }, None),
+            (_, true) => (Entry { clock, ..win }, None),
+            (false, false) if win.kind == Kind::Dir && lose.kind == Kind::Dir => {
+                let id = self.merge_trees(&win.id, &lose.id, names)?;
+                (Entry { id, clock, ..win }, None)
             }
             (false, false) => {
-                let a_wins = (a.clock.total(), a.writer) >= (b.clock.total(), b.writer);
-                let (win, lose) = if a_wins { (a, b) } else { (b, a) };
-                let copy = Self::conflict_name(&lose.name, &names.name_of(lose.writer));
-                alloc::vec![Entry { clock, ..win }, Entry { name: copy, ..lose }]
+                let name = Self::conflict_name(&lose.name, &names.name_of(lose.writer));
+                let copy = Entry {
+                    name,
+                    clock: lose.clock.only(lose.writer),
+                    ..lose
+                };
+                (Entry { clock, ..win }, Some(copy))
             }
         })
     }
 
+    /// `name`, or `name 2`, `name 3`, … when a file already has it.
+    fn free_name(name: &str, taken: &mut BTreeSet<String>) -> String {
+        let mut candidate = String::from(name);
+        let mut n = 2_u32;
+        while taken.contains(&candidate) {
+            candidate = Self::conflict_suffix(name, &format!(" {n}"));
+            n = n.saturating_add(1);
+        }
+        taken.insert(candidate.clone());
+        candidate
+    }
+
     fn conflict_name(name: &str, from: &str) -> String {
+        Self::conflict_suffix(name, &format!(" (from {from})"))
+    }
+
+    /// `suffix` put before the extension of `name`.
+    fn conflict_suffix(name: &str, suffix: &str) -> String {
         match name.rfind('.').filter(|i| *i > 0) {
-            Some(dot) => format!("{} (from {from}){}", &name[..dot], &name[dot..]),
-            None => format!("{name} (from {from})"),
+            Some(dot) => format!("{}{suffix}{}", &name[..dot], &name[dot..]),
+            None => format!("{name}{suffix}"),
         }
     }
 }
