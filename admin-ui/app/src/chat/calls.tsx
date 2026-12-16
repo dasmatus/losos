@@ -33,7 +33,7 @@ import { roomName } from "./model";
 import {
   CALL_ID,
   callLive,
-  callOfMembership,
+  callOfNotification,
   mayCall,
   mayOpenSlot,
   RTC_APPLICATION,
@@ -112,9 +112,7 @@ export function callEvent(room: Room, ev: MatrixEvent): { call: string; video: b
   const content = ev.getContent();
   if (ev.getType() === EventType.RTCNotification) {
     if (content["slot_id"] !== RTC_SLOT_ID) return null;
-    const relation = content["m.relates_to"] as { event_id?: unknown } | undefined;
-    const said = typeof relation?.event_id === "string" ? callOfMembership(room, relation.event_id) : null;
-    return { call: said?.call ?? "", video: content["m.call.intent"] === "video", state: "started" };
+    return { ...callOfNotification(room, content), state: "started" };
   }
   if (ev.getType() !== CALL_EVENT) return null;
   const call = content["call_id"];
