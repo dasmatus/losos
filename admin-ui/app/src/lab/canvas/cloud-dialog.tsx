@@ -10,13 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { actions } from "../actions";
-import { useLab } from "../store";
-import { CloudFail, type CloudEntry, DIAGRAM, joinPath, listFolder, parentOf } from "./cloud";
+import { ops } from "../ops";
+import { useDiagram } from "../store";
+import { CloudFail, type CloudEntry, DiagramFiles, joinPath, listFolder, parentOf } from "./cloud";
 import { ArrowLeft, File, Folder } from "@keyline-icons/react";
 
 export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; onClose: () => void }) {
-  const s = useLab();
+  const s = useDiagram();
   const t = useT();
   const titleId = React.useId();
   const nameId = React.useId();
@@ -35,7 +35,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
     setFolder(at);
     setReplace(null);
     setProblem(null);
-    setName(s.core.exportSetup().filename);
+    setName(s.core.export().filename);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, [mode]);
 
@@ -58,7 +58,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
 
   const open = async (e: CloudEntry) => {
     setBusy(true);
-    const ok = await actions().openCloud(e.path);
+    const ok = await ops().files.openCloud(e.path);
     setBusy(false);
     if (ok) onClose();
   };
@@ -66,7 +66,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
   const save = async (over: CloudEntry | null) => {
     let file = name.trim().replace(/[/\\]/g, "-");
     if (!file) return;
-    if (!DIAGRAM.test(file)) file += ".canvas";
+    if (!DiagramFiles.pattern.test(file)) file += ".canvas";
     const path = joinPath(folder, file);
     const there = entries?.find((e) => !e.dir && e.path === path) ?? null;
     if (there && !over && s.cloudFile?.path !== path) {
@@ -74,7 +74,7 @@ export function CloudDialog({ mode, onClose }: { mode: "open" | "save" | null; o
       return;
     }
     setBusy(true);
-    const r = await actions().saveCloud(path, over ? over.etag : undefined);
+    const r = await ops().files.saveCloud(path, over ? over.etag : undefined);
     setBusy(false);
     if (r === "saved") onClose();
     else if (r === "changed") setReplace(there ?? { id: 0, path, name: file, dir: false, size: 0, mtime: 0, etag: "*" });
