@@ -15,7 +15,9 @@
 #      symlink where root marks a loaded image, changes nothing root
 #      writes: the units come from root's own copy;
 #   4. a symlink notshared lays in the app's data folder is refused at the
-#      next install, not followed and handed to notshared.
+#      next install, not followed and handed to notshared;
+#   5. a symlink in place of notshared's projects folder makes neither the
+#      install nor the removal delete what it points at.
 #
 # Slow without KVM: rootless Podman under TCG takes a while per container.
 { pkgs }:
@@ -220,5 +222,17 @@ pkgs.testers.nixosTest {
         app = phase("quoted", "failed")
         print(app["message"])
         box.succeed("test \"$(stat -c %U /etc)\" = root")
+
+    with subtest("a link in place of the projects folder aims no delete"):
+        box.succeed(f"{notshared} rm -rf /home/notshared/data/apps/quoted/data")
+        box.succeed("mkdir -p /var/lib/victim/quoted && touch /var/lib/victim/quoted/keep")
+        projects = "/var/lib/losos-podman/notshared/projects"
+        box.succeed(f"{notshared} sh -c 'mv {projects} {projects}.away && ln -s /var/lib/victim {projects}'")
+        post("quoted")
+        print(phase("quoted", "failed")["message"])
+        box.succeed("test -e /var/lib/victim/quoted/keep")
+        box.succeed(f"{api}/api/apps/remove -X POST -H 'Content-Type: application/json' --data '{{\"release\":\"quoted\"}}'")
+        box.wait_until_succeeds(f"! {api}/api/apps | grep -q '\"quoted\"'", timeout=600)
+        box.succeed("test -e /var/lib/victim/quoted/keep")
   '';
 }
