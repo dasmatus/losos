@@ -7,18 +7,17 @@ mdx:
 
 # App format
 
-![The Apps pane: LosOS Cloud, LosOS Repos, your own apps and Find more.](../img/apps.png)
+![The Apps pane: LosOS Cloud, LosOS Repos and your own apps.](../img/apps.png)
 
 An app for a LosOS box is one Compose file and the files beside it. The box
-runs it as `notshared` on rootless Podman, with Podman Compose, and needs no
-cluster for it. The same format serves two sources:
+runs it as `notshared` on rootless Podman, one quadlet (a systemd unit) per
+service, and needs no cluster for it. The same format serves two sources:
 
 - apps an owner, or a program working for them, sends to the box,
 - the box's own apps, declared in Nix with `losos.apps.builtin`.
 
-A chart from the **Apps** pane's search, installed as `notshared`, ends up
-in the same place: the box renders it with `helm template` and turns its
-pods into a Compose project of this shape.
+The box no longer installs Helm charts. A chart an older box installed
+keeps running until it is removed.
 
 ## The file
 
@@ -121,7 +120,7 @@ the reason. Sending the same name again replaces the app and keeps its data
 and its port.
 
 The app gets a port from `losos.apps.ports`, reachable from the local
-network only. **Remove** on the **Apps** pane, or `POST /api/apps/remove`,
+network only. **Remove** on the **Store** pane, or `POST /api/apps/remove`,
 stops it and closes the port. The data folder stays.
 
 ## The box's own apps
@@ -150,7 +149,7 @@ At every boot `losos-builtin-board.service` shapes it like an installed app
 and starts it. With `path`, the front door serves it there, with the prefix
 stripped, to the LAN only unless `lanOnly = false`; `locationConfig` adds
 nginx lines to that location. Its name
-cannot be taken by an installed app, and the **Apps** pane cannot remove it.
+cannot be taken by an installed app, and the **Store** pane cannot remove it.
 
 :::caution[Who is calling]
 An app on the host network listens on a port every process on the box can
@@ -165,13 +164,14 @@ socket only nginx can open, outside this format.
 |---|---|
 | The app's record and the files as sent | `/var/lib/losos/apps/<app>/` (root only) |
 | The apps repo: each app's Compose file and files, one commit per install, update and removal | `/var/lib/losos-podman/notshared/apps/<app>/` (a Git repository of `notshared`'s own) |
-| The project Podman Compose runs | `/var/lib/losos-podman/notshared/projects/<app>/compose.json` |
+| The shaped project, root's copy | `/var/lib/losos-podman/held/<app>/compose.json` |
+| Its quadlets, one per service | `/etc/containers/systemd/losos-apps/<app>/` |
 | The image store | `/var/lib/losos-podman/notshared/storage` |
 | The app's data | `/home/notshared/data/apps/<app>/` |
 | The unit that runs it | `losos-podman-app@<app>.service` (`up` on start, `down` on stop) |
 | The job log of the last install | `/var/lib/losos/apps/<app>/job.log` |
 
-The rules are `backend/src/compose.rs`; the units are `modules/apps.nix`;
+The rules are `backend/src/compose.rs`; the units are `modules/apps/`;
 `nix/tests/podman-apps.nix` boots a box with no cluster and runs one app of
 each kind on it.
 

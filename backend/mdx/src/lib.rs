@@ -28,6 +28,7 @@ pub mod notes;
 pub mod page;
 mod render;
 mod sanitize;
+mod svg;
 #[cfg(feature = "wasm")]
 mod wasm;
 

@@ -74,7 +74,7 @@ function Row({
             <span className="shrink-0 text-[10.5px] tabular-nums text-faint">{clock.format(entry.at)}</span>
           </span>
           {entry.description !== undefined && (
-            <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink">{entry.description}</span>
+            <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink" data-private={entry.source === "person" ? "" : undefined}>{entry.description}</span>
           )}
           <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-faint">
             <span>{t(`notifications.source.${entry.source}`)}</span>

@@ -50,7 +50,18 @@ let
     losos.tpm.enable = false;
     losos.bios = true;
   };
-  installed = self.nixosConfigurations.install.extendModules { modules = [ target ]; };
+  # The name the installer gives the box. Without --host-name it draws a
+  # fresh <adjective>-losos, which the clone would then evaluate to a system
+  # nobody built here; the test names it so the system can be built ahead.
+  hostName = "brisk-losos";
+  installed = self.nixosConfigurations.install.extendModules {
+    modules = [
+      target
+      # The value the clone's overrides.nix carries once the installer has
+      # named the box: the same system, so nothing is built in the guest.
+      { losos.hostName = lib.mkOverride 90 hostName; }
+    ];
+  };
 in
 pkgs.testers.runNixOSTest {
   name = "losos-iso-install";
@@ -160,7 +171,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the installer clones this tree, formats the disk and installs it"):
         installer.succeed(
-            "LOSOS_FLAKE_URL=file://${repo} losos-install --bios >&2"
+            "LOSOS_FLAKE_URL=file://${repo} losos-install --bios --host-name ${hostName} >&2"
         )
 
     with subtest("it installed onto the disk it found, from the target it wrote"):
@@ -169,6 +180,9 @@ pkgs.testers.runNixOSTest {
         assert "losos.tpm.enable = false;" in target, target
         assert "losos.bios = true;" in target, target
         installer.succeed("git -C /mnt/persist/etc/nixos ls-files --error-unmatch modules/install-target.nix")
+        overrides = installer.succeed("cat /mnt/persist/etc/nixos/modules/overrides.nix")
+        assert 'losos.hostName = "${hostName}";' in overrides, overrides
+        installer.succeed("git -C /mnt/persist/etc/nixos diff --quiet HEAD -- modules/overrides.nix")
         installer.succeed("test -e /mnt/persist/nix/var/nix/profiles/system")
 
     installer.shutdown()
@@ -222,5 +236,14 @@ pkgs.testers.runNixOSTest {
 
     with subtest("lososd answers behind it, on a box nobody has claimed yet"):
         print(answer("/api/setup/claim", claim, 600))
+
+    def named(status, body):
+        assert status == 200, status
+        state = json.loads(body)
+        assert state["hostName"] == "${hostName}", state
+        assert state["fqdn"] == "${hostName}.local", state
+
+    with subtest("the box answers under the name the installer gave it"):
+        print(answer("/setup/state.json", named, 600))
   '';
 }

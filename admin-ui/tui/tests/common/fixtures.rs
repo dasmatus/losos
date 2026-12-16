@@ -276,18 +276,12 @@ pub fn options() -> Value {
 pub fn apps() -> Value {
     json!({
       "available": true,
-      "sharedAvailable": true,
       "apps": [
         {
           "release": "jellyfin",
-          "chart": {
-            "repo": "https://jellyfin.github.io/jellyfin-helm",
-            "name": "jellyfin",
-            "version": "2.3.0"
-          },
+          "kind": "compose",
+          "title": "Jellyfin",
           "runAs": "notshared",
-          "values": {},
-          "valuesYaml": null,
           "frontPort": 31080,
           "appPort": 8096,
           "phase": "running",
@@ -296,53 +290,14 @@ pub fn apps() -> Value {
         },
         {
           "release": "vaultwarden",
-          "chart": {
-            "repo": "https://guerzon.github.io/vaultwarden",
-            "name": "vaultwarden",
-            "version": "0.31.8"
-          },
+          "kind": "compose",
+          "title": "Vaultwarden",
           "runAs": "notshared",
-          "values": {},
-          "valuesYaml": null,
           "frontPort": 31081,
           "appPort": null,
           "phase": "installing",
           "message": null,
           "updatedAt": 1791960100
-        }
-      ]
-    })
-}
-
-pub fn search() -> Value {
-    json!({
-      "sources": [
-        "Artifact Hub"
-      ],
-      "results": [
-        {
-          "id": "immich",
-          "name": "immich",
-          "source": "Artifact Hub",
-          "summary": "Self-hosted photo and video backup.",
-          "version": "0.9.3",
-          "chart": {
-            "repo": "https://immich-app.github.io/immich-charts",
-            "name": "immich",
-            "version": "0.9.3"
-          }
-        },
-        {
-          "id": "jellyfin",
-          "name": "jellyfin",
-          "source": "Artifact Hub",
-          "summary": "The free software media system.",
-          "version": "2.3.0",
-          "chart": {
-            "repo": "https://jellyfin.github.io/jellyfin-helm",
-            "name": "jellyfin",
-            "version": "2.3.0"
-          }
         }
       ]
     })
@@ -585,12 +540,12 @@ pub fn edge_overview() -> Value {
 pub fn edge_secrets() -> Value {
     json!([
       {
-        "name": "stripe-secret-key",
+        "name": "usdc-rpc-base",
         "sealed": true,
         "updated": 1791835980
       },
       {
-        "name": "stripe-webhook-secret",
+        "name": "ens-rpc",
         "sealed": true,
         "updated": 1791836040
       },
@@ -642,11 +597,6 @@ pub fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) {
         ("GET", "/api/storage") => (200, storage()),
         ("GET", "/api/options") => (200, options()),
         ("GET", "/api/apps") => (200, apps()),
-        ("GET", "/api/apps/search") => (200, search()),
-        ("GET", "/api/apps/chart") => (
-            200,
-            json!({ "chart": search()["results"][0]["chart"], "release": "immich", "valuesYaml": "", "values": {}, "schema": null }),
-        ),
         ("GET", "/api/edge") => (200, edge()),
         _ => box_route_rest(method, path, body),
     }
@@ -709,12 +659,6 @@ fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
             200,
             json!({ "grew": true, "beforeBytes": 466.0 * GIB, "afterBytes": 514.0 * GIB, "claimedBytes": 48.0 * GIB }),
         ),
-        ("POST", "/api/apps/install") => {
-            let mut app = apps()["apps"][0].clone();
-            app["release"] = body["release"].clone();
-            app["phase"] = json!("installing");
-            (200, app)
-        }
         ("POST", "/api/apps/remove") => {
             let mut app = apps()["apps"][0].clone();
             app["phase"] = json!("removing");

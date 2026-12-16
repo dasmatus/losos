@@ -99,6 +99,10 @@ let
     "tag.t3Bin" = "retired: assistants run on the box's own model; accepted and ignored";
     "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
     "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
+    "lab.libvirt" = "retired with Diagrams' device view; accepted and ignored";
+    "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
+    "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";
+    "tag.spilloverPressured" = "retired: nothing read it; accepted and ignored";
   };
 
   # Options another file on the box sets at normal priority: a line in

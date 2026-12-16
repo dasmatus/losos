@@ -83,7 +83,7 @@ impl Network {
     }
 }
 
-/// Whether an edge whose Stripe key is in test mode (`test`) may settle on
+/// Whether an edge whose USDC networks are test networks (`test`) may settle on
 /// `network`: a live edge on mainnet only, a test edge never on mainnet, so
 /// test orders cannot take real coins.
 pub fn network_fits(network: Network, test: bool) -> bool {

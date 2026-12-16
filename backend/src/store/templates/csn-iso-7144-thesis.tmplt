@@ -1,0 +1,78 @@
+---
+title: Závěrečná práce podle ČSN ISO 7144
+standard: ČSN ISO 7144 (formální úprava disertací), ČSN 01 6910, references after ČSN ISO 690
+lang: cs
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 15mm
+    bottom: 20mm
+    left: 35mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 1.5
+  align: justify
+  paragraph:
+    indent: 12.5mm
+    spacing: 0pt
+  numbers: bottom-center
+  titlePage: true
+headings:
+  numbered: true
+  sizes:
+    - 16pt
+    - 14pt
+    - 12pt
+  pageBreakBefore: 1
+---
+
+Univerzita v Městě\
+Fakulta informatiky
+
+&nbsp;
+
+# Název závěrečné práce
+
+Bakalářská práce
+
+&nbsp;
+
+Studijní program: Informatika\
+Vedoucí práce: doc. Ing. Jméno Příjmení, Ph.D.
+
+Město 2026 · Jméno Příjmení
+
+<PageBreak />
+
+## Abstrakt
+
+Abstrakt shrnuje cíl, metody, výsledky a závěry práce.
+
+**Klíčová slova:** formální úprava, závěrečná práce, ČSN ISO 7144
+
+<PageBreak />
+
+<TableOfContents title="Obsah" />
+
+<PageBreak />
+
+## Úvod
+
+Okraj pro vazbu je 35 mm, vnější 15 mm, horní 25 mm a dolní 20 mm. Text je zarovnaný do bloku, písmo 12 bodů, řádkování 1,5. Titulní strana se počítá, ale číslo se na ní neuvádí.
+
+## Teoretická část
+
+### Současný stav
+
+Kapitoly se číslují desetinným tříděním (1, 1.1, 1.1.1) a každá kapitola první úrovně začíná na nové straně.
+
+## Závěr
+
+Závěr shrnuje výsledky práce vzhledem k cílům z úvodu.
+
+## Seznam použité literatury
+
+1. ČSN ISO 690. *Informace a dokumentace – Pravidla pro bibliografické odkazy a citace informačních zdrojů.* Praha: Úřad pro technickou normalizaci, metrologii a státní zkušebnictví, 2022.
+2. PŘÍJMENÍ, Jméno. *Název knihy: podnázev*. 2. vyd. Praha: Nakladatel, 2024. ISBN 978-80-0000-000-0.
+3. PŘÍJMENÍ, Jméno. Název článku. *Název časopisu*. 2025, roč. 12, č. 3, s. 45–58. ISSN 1234-5678.

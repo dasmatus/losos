@@ -30,7 +30,7 @@ across the top and the same sidebar, with its places under **Cloud**.
 - **Recent** shows what changed lately, **Favorites** what you starred.
 - **Photos** shows every picture by when it was taken, and the people in
   them. See [Photos](#photos).
-- **Trash** keeps deleted files for 30 days, or as long as the **Apps**
+- **Trash** keeps deleted files for 30 days, or as long as the **Store**
   pane says. Restore one, or delete it for good. Files deleted through
   the [network share](files-on-your-computer#the-network-share) skip it.
 - **Devices** lists the computers and phones that sync, and signs one out.
@@ -140,7 +140,7 @@ box tries again on the next start.
 
 ## Settings
 
-The **Apps** pane's LosOS Cloud fold sets how long the trash keeps files
+The **Store** pane's LosOS Cloud fold sets how long the trash keeps files
 (`losos.cloud.trashDays`, 1 to 365 days). `losos.cloud.enable` on the
 **Advanced** pane turns LosOS Cloud off, and `losos.cloud.photos.faces`
 stops Photos looking for faces. The next pass deletes every face and name

@@ -11,7 +11,7 @@
 #
 #   * the box holds both files, written by its shared editor: the document
 #     with its page in the front matter, a callout, a table, a figure, a
-#     footnote and a footer with the page number, the presentation with
+#     chart, a footnote and a footer with the page number, the presentation with
 #     three slides and speaker notes;
 #   * the script ran nowhere (the page says so) and the file is unchanged;
 #   * with `beforeUi` given, the box switches to the admin UI as it was
@@ -153,7 +153,10 @@ pkgs.testers.nixosTest {
         pkgs.jq
         shots
       ];
-      fonts.packages = [ pkgs.dejavu_fonts ];
+      fonts.packages = [
+        pkgs.dejavu_fonts
+        pkgs.noto-fonts-color-emoji
+      ];
       virtualisation = {
         memorySize = 3072;
         cores = 2;
@@ -244,9 +247,11 @@ pkgs.testers.nixosTest {
             "size: Letter",
             "# Garden day",
             "with **everyone**",
+            "🍅",
             '<Callout type="tip">',
             "\n| Bed | Crop |",
             '<Figure src="tomato.png"',
+            '<Chart data="Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5" series="Last year; This year" type="bar" title="Harvest in kilograms" />',
             "[^1]",
             "<Footer>",
             "<PageNumber />",

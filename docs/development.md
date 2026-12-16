@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -71,6 +71,28 @@ most of it `check-flake`. Behind a proxy that refuses GitHub's tarball
 endpoint, `nix/hooks/flake-inputs.py` fetches disko, impermanence and
 home-manager over git and adds them to the store under the hashes
 `flake.lock` pins, so the evaluation finds them.
+
+## The 200 line limit
+
+No file is over 200 lines and no Rust function over 100, so that a person
+can read and maintain any part of the tree without help.
+`nix/check-lines.ts` checks the files: pre-commit runs it on the staged
+ones, devenv's `check-lines` and CI's `pins` job on the whole tree. Prose
+(`*.md`), data (`*.json`), lock files, translations, licences, vendored code
+and binaries are left out by the `exclude` patterns in
+`nix/line-limit.json`.
+
+The files that were already longer are listed there with the length they
+had when the rule came in. They may shrink and may not grow: a change that
+needs more room in one of them splits it first. Split by purpose, so each
+new file does one job and its name says which, not at line 200. Then run
+`bun nix/check-lines.ts --update`, which lowers the recorded lengths and
+drops the files that now fit; it never raises one or adds one.
+
+Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
+clippy's default, counting neither blank lines nor comments) are denied.
+No `allow` or `expect` attribute silences them: a function over 100 lines
+is split by purpose and every warning is fixed in the code.
 
 ## Rust
 
@@ -266,7 +288,7 @@ this is the reasoning behind it.
   *shrinks* a larger volume and destroys a mounted ext4 on it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
-    `curl`, which `GET /api/apps/search` shells out to. `path` **replaces**
+    `curl`, which the store's lookups shell out to. `path` **replaces**
     PATH, so no binary is on it by accident, and a missing one reaches the
     owner as a feature that never works and never says why.
   - `nixos-rebuild` is on that list for the same reason. systemd-run
@@ -389,8 +411,8 @@ this is the reasoning behind it.
   owner's working day, the exact thing the feature exists to prevent. Don't
   hoist `now` back out of the per-node loop in `modules/edge.nix`. It is per
   node because the zone is.
-- **The market is the registrar's third opt-in.** `/market/*` (Stripe
-  Connect, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
+- **The market is the registrar's third opt-in.** `/market/*` (USDC
+  and coins, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
   unless `losos.edge.market.enable` is set, and 403 unless
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
@@ -405,19 +427,15 @@ this is the reasoning behind it.
     (`backend/src/market.rs`). The relay answers 200 `{available:false}`
     rather than 404 when the market is off, because the SPA latches a 404 as
     "route not served".
-  - Only the `losos-stripe-gate` unit (`losos-registrar stripe-gate`) holds
-    the Stripe key. It gets the sealed blobs
-    (`losos.edge.market.{stripeSecretKey,webhookSecret}Sealed`) through
-    `LoadCredentialEncrypted=`. The registrar talks to it over
-    `/run/losos-stripe-gate/gate.sock` and never sees the key. Don't add an
-    operation that forwards arbitrary Stripe calls, and keep the gate's
-    request checks (destination, currency, fee ceiling, session lifetime,
-    https endpoint) tighter than whatever the registrar happens to send. A
-    missing blob skips the gate (`ConditionPathExists`), and `/market/*`
-    answers 503.
-  - Onboarding writes the box UUID onto the Stripe account. It is a SHA-256
-    derivative of the recovery code (`backend/src/boxid.rs`), never the code
-    itself.
+  - The registrar holds no key that can spend: buyers pay into the escrow
+    contract, and a payment moves only with two of three keys (the buyer's
+    box, the seller's box, the edge's releaser). The RPC URLs and the
+    releaser key reach it as sealed credentials through
+    `LoadCredentialEncrypted=`; a missing blob reads as `unsealed` and that
+    network answers 503.
+  - The box sends its UUID with its payout address and coin keys, and the
+    edge vouches for its domains by it. It is a SHA-256 derivative of the
+    recovery code (`backend/src/boxid.rs`), never the code itself.
 - **Any edge opens sharing; only an *official* edge opens the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).

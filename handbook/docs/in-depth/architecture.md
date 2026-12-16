@@ -259,13 +259,13 @@ matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn is gone, and so are the app modes. LosOS Cloud and LosOS Repos
 run on the host, each as its own user, and the box's own local k3s cluster
-runs only the apps installed as `shared`. nginx holds the web ports, 80
+runs only the charts an older box installed as `shared`, until they are removed. nginx holds the web ports, 80
 and 443. It routes by path on the appliance's mDNS name
 (`<hostName>.local/cloud/` and the addresses the Nextcloud apps call,
 `/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
 as `notshared`, and the box's
-own apps, run on rootless Podman with Podman Compose instead
-(`modules/apps.nix`, [App format](app-format.md)), so a box that shares
+own apps, run on rootless Podman quadlets instead
+(`modules/apps/`, [App format](app-format.md)), so a box that shares
 nothing needs no cluster for them. Each installed app is opened on a LAN
 port of `losos.apps.ports` by Traefik (`losos-traefik`, as its own user).
 Traefik reads the routes from the labels the box puts on the app's
@@ -347,7 +347,7 @@ without the listener and the timer, and `serve` calls it.
 travel between processes, and `import` applies the heartbeat TTL because no
 reconciler ran in between.
 
-The tunnel, Traefik, the mesh and the Stripe gate cannot run there, so on
+The tunnel, Traefik, the mesh and the market cannot run there, so on
 that host `/cluster/join` and `/market/*` answer 503 and `/tunnel-pin`
 404. `devenv.nix`'s `crates` list and CI lint and test it like the other two
 crates. `nix build` never sees it. Its `tests/postgres.rs` runs only when

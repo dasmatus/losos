@@ -99,7 +99,7 @@ firmware; Secure Boot is off either way.
 A hosting box lists machines priced **per replica-month**, with the number of
 replicas it is willing to run (at most 50). A buyer picks a system, a name, a
 host's offer and a number of replicas (at most 10, and no more than the host
-has free), and pays on Stripe's page in a new tab.
+has free), and pays the USDC invoice from the wallet on the Market pane.
 
 Every replica on one edge has the same size: `losos.edgeGateway.vms.cpu` vCPU,
 `memoryMiB` of memory and `diskGiB` of disk (1, 2048 and 20 by default), or
@@ -110,13 +110,13 @@ other market sale until the buyer's month ends, with a fee of exactly half
 of the total; if the host goes offline for too long, the buyer gets back
 the share not delivered (see
 [Paid periods and refunds](market.md#paid-periods-and-refunds)). The operator's `losos.edgeGateway.market.feeBps` does not apply to
-machines, and the Stripe gate refuses a machine checkout with any other fee.
-At 6.00 EUR per replica-month, three replicas cost 18.00 EUR; the hosting
+machines, and the edge makes no machine invoice with any other fee.
+At 6.00 USD per replica-month, three replicas cost 18.00 USD; the hosting
 box's owner receives 9.00 and LosOS keeps 9.00.
 
 ## After payment
 
-Once Stripe confirms the payment, the registrar's reconciler:
+Once the edge has confirmed the payment on chain, the registrar's reconciler:
 
 1. creates the buyer's namespace `market-<buyer id>` on the mesh, if needed;
 2. creates one `VirtualMachine` per replica, named `vm-<order>-0`, `-1` and so
@@ -217,7 +217,7 @@ tenant token and are limited to four transfers at a time.
   refuses before the edge is asked.
 - The edge accepts machine listings only from a box enrolled in the mesh that
   says it hosts machines.
-- The fee on a machine sale is half, checked again by the Stripe gate.
+- The fee on a machine sale is half, written into the escrow invoice.
 - An uploaded image is reachable only through a 64-character capability that
   is written only into the buyer's own disks; the upload ticket is single-use
   and lapses after an hour.
@@ -232,4 +232,4 @@ tenant token and are limited to four transfers at a time.
 - No live migration: a replica runs on the box it was sold on.
 - No snapshots, no resizing a running machine, no choice of size per order.
 - The VM tests do not boot a KubeVirt machine; the registrar's tests run the
-  order, upload and fulfilment flow against a fake apiserver and Stripe.
+  order, upload and fulfilment flow against a fake apiserver and chain.
