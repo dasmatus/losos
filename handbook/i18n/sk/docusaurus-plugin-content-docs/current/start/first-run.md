@@ -117,12 +117,20 @@ ukazuje malý pohyblivý obrázok stránky s položkou bočného panela, kde dan
 funkcia je. Každé zariadenie má šesť krokov: aplikácie LosOS Cloud,
 pridávanie ďalších, úložisko, požičiavanie zariadenia v noci, nočnú
 aktualizáciu a to, kde prehliadku znova nájdete. Prehliadka sa zariadenia
-spýta, čo ešte má, a za každú takú vec pridá krok: Office, požičiavanie
-pamäte modelom AI, názov, na ktorý mu možno platiť, chat a hovory,
-Vytvoriť s AI a profilové fotky.
+spýta, čo ešte má, a za každú takú vec pridá krok: Office, LosOS Repos,
+požičiavanie pamäte modelom AI, názov, na ktorý mu možno platiť, chat
+a hovory, Vytvoriť s AI, profilové fotky a pridávanie ľudí.
 Zariadenie bez nich ukáže šesť krokov.
 **Preskočiť prehliadku** ju zavrie a v tom prehliadači sa už
-sama neotvorí. **Spustiť prehliadku** v časti Nastavenia, O zariadení ju
-vráti.
+sama neotvorí. **Spustiť prehliadku** v časti Nastavenia, O zariadení alebo
+v ponuke pod vaším menom ju vráti.
+
+Ľudia, ktorých pridáte, dostanú pri prvom prihlásení vlastnú prehliadku,
+v ktorej nie je nič o správe zariadenia: privítanie, potom krok za každú
+z vecí Office, LosOS Repos, chat a hovory, profilové fotky a vlastné heslo,
+ktorú toto zariadenie má a ktorú môžu otvoriť, a nakoniec to, kde
+prehliadku znova nájdu. Pamätá sa pre každého zvlášť, takže keď ju jeden
+preskočí, ďalšiemu zostane. Bez JavaScriptu otvorí **Spustiť prehliadku**
+v ponuke pod vaším menom tie isté kroky ako zoznam odkazov.
 
 ![Prvý krok prehliadky nad prehľadom: obrázok stránky so šiestimi aplikáciami LosOS Cloud, „1 z 6“ a tlačidlá Preskočiť prehliadku a Ďalej.](@site/docs/img/tour-sk.png)

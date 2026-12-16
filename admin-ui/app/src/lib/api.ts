@@ -221,6 +221,8 @@ export interface Me {
   /** Their profile picture (`/api/profiles/<name>/picture?v=N`), null for
    *  none, missing for the spare key or an older lososd. */
   picture?: string | null;
+  /** Their banner (`/api/profiles/<name>/banner?v=N`), the same way. */
+  banner?: string | null;
   /** Their colour, one of ACCENTS. */
   accent?: Accent;
   /** Whether they picked it (Your account › Profile) rather than having the

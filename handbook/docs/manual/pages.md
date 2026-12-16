@@ -43,14 +43,26 @@ A page is made of three kinds of thing, in the order you write them:
 - **Components**: the ones a LosOS document can use (Callout, Columns,
   Steps, Badge and the others), and `Button`.
 
-The Overview as it ships is only its blocks:
+The Overview as it ships is only its blocks: the greeting, your recent
+files, a quick message, your repositories with pull requests open, the
+issues assigned to you and the widgets. `BoxName` and `Apps`, the box's
+name and the app tiles, are blocks a page may place too. The cards take
+`count`, how many rows to show (six unless set), like `<Boards count="3" />`.
 
 ```mdx
-<BoxName />
+<Greeting />
 
 <Applying />
 
-<Apps />
+<Setup />
+
+<RecentFiles />
+
+<QuickMessage />
+
+<Repos />
+
+<Boards />
 
 <Glance />
 ```
