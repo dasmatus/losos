@@ -167,6 +167,11 @@ let
       # page (modules/hidden-lib.nix), removed when the edge makes none.
       "--hidden-file"
       (import ./hidden-lib.nix { inherit lib pkgs; }).edgeFile
+      # Where announce leaves the hostname an edge refuses as another box's
+      # (409). lososd draws the box a new name when its own was picked
+      # (backend/src/host_name/clash.rs, LOSOS_HOST_NAME_REFUSED_FILE).
+      "--refused-file"
+      "/run/losos/host-name-refused"
     ]
     # The names this box holds its own certificate for, and where to keep
     # the names the edge routes here (modules/public-tls.nix).

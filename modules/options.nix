@@ -1225,12 +1225,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Let the owner install apps: charts found in the catalogue search
-        and apps in the LosOS app format, each running as `notshared` or
-        `shared`, without root, with its files in that user's data folder.
-        A `notshared` app runs on rootless Podman as that user; a `shared`
-        one runs in this box's own cluster, so only while the box shares
-        and is in a mesh (lososInternal.sharedSide).
+        Let the owner install apps in the LosOS app format, each run as
+        `notshared` on rootless Podman quadlets, without root, with its
+        files in that user's data folder. Images from Docker Hub for the
+        `shared` and `kindashared` side come from the store instead.
       '';
     };
 
@@ -1313,17 +1311,13 @@ in
       '';
     };
 
+    # Every app runs as quadlets now; the podman-compose fallback is gone.
+    # Kept so an older overrides.nix still evaluates; off the pane.
     apps.quadlets = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = ''
-        Run the installed `notshared` apps as Podman quadlets: one
-        .container file per service of the app's Compose project, generated
-        into /etc/containers/systemd, so every service is a systemd unit of
-        its own — a boot times each container apart, its journal is its
-        own, and an update is a restart of one unit. Off, the project runs
-        as one `podman-compose up`, the way it did before quadlets.
-      '';
+      visible = false;
+      description = "No longer used: every app runs as Podman quadlets.";
     };
 
     # The app store: lososd writes one record per install under `stateDir`,
@@ -1726,7 +1720,12 @@ in
     hostName = lib.mkOption {
       type = lib.types.str;
       default = "losos";
-      description = "System hostname. systemd-resolved publishes <hostName>.local via mDNS.";
+      description = ''
+        System hostname. systemd-resolved publishes <hostName>.local via mDNS.
+        The installer writes a drawn `<adjective>-losos` here, and the box
+        draws another when a different box on its LAN or edge holds it. A
+        name set here is kept.
+      '';
     };
 
     # mDNS and DNS-SD through systemd-resolved (modules/mdns.nix). Set by the
@@ -1910,6 +1909,33 @@ in
         never leaves the box; turning this off stops the updates, and a
         factory erase deletes it.
       '';
+    };
+
+    # ── hivemind (modules/hivemind.nix) ──────────────────────────────────
+    hivemind.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Keep people's files ready on paired boxes. Their home box keeps
+        them; while it is busy it hands what they need to the paired boxes
+        the edge suggests, and the one they sign in on fetches the rest as
+        they open it. The other boxes delete their copy at once, and that
+        one at the end of the session. Everything is sealed before it
+        leaves: a paired box holds only what it cannot read. Only a box
+        that shares its storage takes in other people's files.
+      '';
+    };
+
+    hivemind.port = lib.mkOption {
+      type = lib.types.port;
+      default = 2334;
+      description = "The LAN port paired boxes reach hivemind on.";
+    };
+
+    hivemind.package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "The losos-hivemind service. Null leaves hivemind off.";
     };
 
     # ── Settings › Logs (modules/log-reader.nix) ─────────────────────────
@@ -5408,7 +5434,7 @@ in
   # The shared user's apps (mail, Mesh CI, the hosted knowledge bases) exist
   # only while the box's storage counts as shared: sharing on AND the box in a mesh. Sharing switched on
   # without a mesh to share with is not enough. Read-only.
-  # The seam modules/apps.nix hands to modules/quadlets.nix: the SAME
+  # The seam modules/apps/ hands to modules/quadlets.nix: the SAME
   # compose-to-quadlet jq generator and the SAME rootless [Service] stub the
   # installed apps use, so a store service and an app service cannot drift
   # apart in how they are hardened. Internal: nothing outside the modules
@@ -5423,6 +5449,11 @@ in
       type = lib.types.path;
       internal = true;
       description = "The [Service] lines for Podman rootless as `notshared`, appended to every generated .container file.";
+    };
+    quadletServices = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      internal = true;
+      description = "The same [Service] lines for each account an app or a store service may run as.";
     };
     traefikDir = lib.mkOption {
       type = lib.types.str;

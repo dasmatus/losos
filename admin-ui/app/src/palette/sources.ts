@@ -1,7 +1,6 @@
 import * as React from "react";
 import { isAbort, isUnauthorized } from "@/lib/api";
 import { listWorkbooks, type Workbook } from "@/sheets/api";
-import { searchCatalogue, type CatalogueApp } from "@/screens/settings/catalogue";
 import { authedGet, isRecord, nonEmptyString, notPresent } from "@/screens/settings/http";
 
 export { issueHref, searchIssues, type TrackerIssue } from "@/lib/issues";
@@ -151,10 +150,6 @@ export async function searchGitText(query: string, signal: AbortSignal): Promise
     items.push({ owner, repo, branch, path, line, snippet: snippetOf(hit["snippet"]) });
   }
   return { items };
-}
-
-export async function searchApps(query: string, signal: AbortSignal): Promise<Answer<CatalogueApp>> {
-  return { items: (await searchCatalogue(query, signal)).apps };
 }
 
 /** GET /sheets/api/workbooks : the service has no query parameter, so the
