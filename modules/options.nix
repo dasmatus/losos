@@ -2246,32 +2246,28 @@ in
 
     tag.meshModel = lib.mkOption {
       type = lib.types.str;
-      default = "qwen3-8max";
+      default = "";
       description = ''
-        The model id the tag asks at `tag.meshUrl` (the catalogue's own
-        ids: `qwen3-8max`, `deepseek-r1`, …).
+        The model id the tag asks at `tag.meshUrl`, one of the ids the
+        edge's `edge.inference.models` serves. Empty asks for the box's
+        own model, `ai.model`.
       '';
     };
 
+    # The spillover pair the tag once asked for: nothing read it. Kept
+    # so an older overrides.nix evaluates; lososd drops their lines.
     tag.spilloverStart = lib.mkOption {
-      type = lib.types.ints.between 50 75;
+      type = lib.types.int;
       default = 50;
-      description = ''
-        The layers' spillover percent when the box holds the model
-        comfortably: half the layers sit on the slower side. Climbs to
-        `tag.spilloverPressured` under the ask queue's memory-pressure
-        sweep.
-      '';
+      visible = false;
+      description = "No longer used: a turn runs on the box's model or the mesh's head, never split by the tag.";
     };
 
     tag.spilloverPressured = lib.mkOption {
-      type = lib.types.ints.between 50 75;
+      type = lib.types.int;
       default = 75;
-      description = ''
-        The layers' spillover percent under memory pressure: three
-        quarters of the layers to the lenders' memory, when the box
-        cannot hold the model it was asked to run.
-      '';
+      visible = false;
+      description = "No longer used: a turn runs on the box's model or the mesh's head, never split by the tag.";
     };
 
     # ── Lending memory to models split across boxes (modules/inference-lend.nix)

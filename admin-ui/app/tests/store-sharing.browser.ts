@@ -461,6 +461,7 @@ await check('shares are listed, and revoking takes a row off the screen', async 
   const second = await createdToken(page);
 
   const rows = page.locator('[data-testid="store-sharing-share"]');
+  await rows.nth(1).waitFor();
   assert.equal(await rows.count(), 2, 'both shares are listed');
   assert.equal(await rows.first().getAttribute('data-token'), second, 'the newest is first');
   assert.equal(await rows.nth(1).getAttribute('data-token'), first, 'the older one follows');
