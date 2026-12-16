@@ -7650,6 +7650,10 @@ fn kept_header(name: &str) -> bool {
     )
 }
 
+/// A plugin's route. The plugin runs on the blocking pool, never on the
+/// worker: its host calls come back to this server over loopback, and a
+/// connection handed to the worker still running the plugin would wait
+/// for it until the forward timed out.
 async fn plugin_route(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     let method = req.method().as_str().to_ascii_uppercase();
     let Some(matched) = api.plugins.route(&method, req.path()) else {
@@ -7663,52 +7667,56 @@ async fn plugin_route(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -
     }
     let pattern = matched.route.path.clone();
     let section = crate::sections::section(&method, &pattern);
-    let call = |who: Option<&Principal>| {
-        use crate::plugin::bindings::losos::plugin::types as t;
-        let request = t::Request {
-            method: method.clone(),
-            path: req.path().to_string(),
-            route: pattern.clone(),
-            params: matched.params.clone(),
-            query: req.query_string().to_string(),
-            headers: req
-                .headers()
-                .iter()
-                .filter(|(k, _)| passed_header(k.as_str()))
-                .map(|(k, v)| {
-                    (
-                        k.as_str().to_string(),
-                        String::from_utf8_lossy(v.as_bytes()).into_owned(),
-                    )
-                })
-                .collect(),
-            body: body.to_vec(),
-            caller: plugin_caller(who, remote_addr(&req), section),
-        };
-        let answer = api.plugins.handle(&matched.plugin, &request);
-        let mut resp = HttpResponse::build(
-            StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-        );
-        for (k, v) in &answer.headers {
-            if kept_header(&k.to_ascii_lowercase()) {
-                resp.append_header((k.as_str(), v.as_str()));
-            }
-        }
-        resp.body(answer.body)
-    };
+    let mutating = method != "GET";
     // nginx still asks LosOS Login about an unguarded route; this daemon
     // does not, because the browser cannot send it a token there.
-    if matched.route.unguarded || section == "public" {
-        return call(None);
+    let who = if matched.route.unguarded || section == "public" {
+        None
+    } else {
+        match gate_at(&api, &req, &pattern, Some(&pattern), mutating) {
+            Ok(who) => Some(who),
+            Err(refused) => return *refused,
+        }
+    };
+    use crate::plugin::bindings::losos::plugin::types as t;
+    let request = t::Request {
+        method,
+        path: req.path().to_string(),
+        route: pattern.clone(),
+        params: matched.params.clone(),
+        query: req.query_string().to_string(),
+        headers: req
+            .headers()
+            .iter()
+            .filter(|(k, _)| passed_header(k.as_str()))
+            .map(|(k, v)| {
+                (
+                    k.as_str().to_string(),
+                    String::from_utf8_lossy(v.as_bytes()).into_owned(),
+                )
+            })
+            .collect(),
+        body: body.to_vec(),
+        caller: plugin_caller(who.as_ref(), remote_addr(&req), section),
+    };
+    let plugins = api.plugins.clone();
+    let plugin = matched.plugin.clone();
+    let Ok(answer) = web::block(move || plugins.handle(&plugin, &request)).await else {
+        return HttpResponse::ServiceUnavailable().finish();
+    };
+    let mut resp = HttpResponse::build(
+        StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+    );
+    for (k, v) in &answer.headers {
+        if kept_header(&k.to_ascii_lowercase()) {
+            resp.append_header((k.as_str(), v.as_str()));
+        }
     }
-    guarded_at(
-        &api,
-        &req,
-        &pattern,
-        Some(&pattern),
-        method != "GET",
-        |who| call(Some(who)),
-    )
+    let resp = resp.body(answer.body);
+    if let (Some(who), true) = (&who, mutating) {
+        audit_outcome(&api, &req, &pattern, &resp, who);
+    }
+    resp
 }
 
 // ── The owner's own apps ──────────────────────────────────────────────────
