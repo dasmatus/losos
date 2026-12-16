@@ -26,6 +26,16 @@ export default defineMessages({
     sk: "Vybrať z LosOS Cloud",
     de: "Aus LosOS Cloud wählen",
   },
+  "profile.fromDevice": {
+    en: "From this device",
+    sk: "Z tohto zariadenia",
+    de: "Von diesem Gerät",
+  },
+  "profile.fromCloudItem": {
+    en: "From LosOS Cloud",
+    sk: "Z LosOS Cloud",
+    de: "Aus LosOS Cloud",
+  },
   "profile.fromCloud.tooLarge": {
     en: "That photo is too large. Choose one under 32 MB.",
     sk: "Tá fotka je príliš veľká. Vyberte jednu do 32 MB.",
