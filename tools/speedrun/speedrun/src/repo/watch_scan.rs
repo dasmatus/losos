@@ -57,15 +57,14 @@ impl StatCache {
         {
             return Ok(None);
         }
-        let folders: BTreeSet<&str> = changed.iter().map(|p| p.folder()).collect();
+        let folders: BTreeSet<&str> = changed
+            .iter()
+            .map(|p| self.nearest_known_folder(p.folder()))
+            .collect();
         let mut out = Walked::default();
         let mut reread: BTreeSet<&str> = BTreeSet::new();
         let mut dropped: Vec<String> = Vec::new();
         for dir in folders {
-            if !dir.is_empty() && !self.knows_folder(dir) {
-                // A folder new since the cache: its parent's read finds it.
-                continue;
-            }
             let abs = ctx.root.join(dir);
             let subdirs = if abs.is_dir() {
                 abs.collect_level(dir, ctx, &mut out)?
@@ -99,6 +98,15 @@ impl StatCache {
             });
         }
         Ok(Some(out))
+    }
+
+    /// `dir`, or its closest parent that the cache holds files below: a
+    /// folder the cache does not know is found by reading that parent.
+    fn nearest_known_folder<'a>(&self, mut dir: &'a str) -> &'a str {
+        while !dir.is_empty() && !self.knows_folder(dir) {
+            dir = dir.folder();
+        }
+        dir
     }
 
     /// Whether the cache holds any file below folder `dir`.
