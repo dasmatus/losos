@@ -7,6 +7,11 @@ use crate::render::{plain_text, slug, Writer};
 use markdown::mdast::Node;
 use std::collections::{BTreeMap, HashSet};
 
+mod chart;
+mod chart_data;
+mod chart_marks;
+#[cfg(test)]
+mod chart_tests;
 mod write;
 
 /// What a numbered item is: it decides the word before the number and
