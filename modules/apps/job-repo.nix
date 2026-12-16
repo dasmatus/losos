@@ -1,11 +1,8 @@
-# The apps repo helpers of losos-apps (job.nix): the owner's own Git
-# repository of the Compose files of their `notshared` apps. Shell text,
-# spliced into the job, which sets $release and $dir.
+# The apps repo's shell functions for the losos-apps job (job.nix): the
+# repo is written as `notshared`, so root never follows a path the user
+# could have laid. Root reads the app's source and hands it over as tar.
 { appsRepo, podmanHome }:
 ''
-  # The apps repo, written as `notshared` so that root never follows a
-  # path the user could have laid. Root reads the app's source (root's
-  # alone) and hands it over as a tar stream.
   repo_git() {
     runuser -u notshared -- env HOME=${podmanHome} GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
       git -C ${appsRepo} -c user.name=LosOS -c user.email=apps@losos.local "$@"

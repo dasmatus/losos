@@ -9,7 +9,6 @@
 #
 #   job.nix            losos-apps, the transient job that shapes and starts
 #                      an app or takes it away.
-#   job-repo.nix       its helpers for the owner's apps repository.
 #   quadlet-text.nix   one Compose service as a .container file, shared
 #                      with the store (modules/quadlets.nix).
 #   quadlet-units.nix  the start and stop of one app's units.

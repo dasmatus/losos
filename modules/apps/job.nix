@@ -29,6 +29,7 @@ let
     traefikApi
     traefikDir
     ;
+  repoFunctions = import ./job-repo.nix { inherit appsRepo podmanHome; };
 in
 pkgs.writeShellApplication {
   name = "losos-apps";
@@ -71,7 +72,8 @@ pkgs.writeShellApplication {
       sed -e '/^[[:space:]]*$/d' "$1" | tail -n 1 | cut -c 1-400
     }
 
-    ${import ./job-repo.nix { inherit appsRepo podmanHome; }}
+    ${repoFunctions}
+
     # The LAN port opens once Traefik has the route: from the containers'
     # labels for a notshared app (notshared's Podman API), from a route
     # file for any other account's. A minute without it is a failure.
@@ -164,7 +166,9 @@ pkgs.writeShellApplication {
             KUBECONFIG=${kubeconfig} kubectl delete namespace "losos-app-$release" --ignore-not-found --wait=false || true
           fi
         ''}
-        rm -rf "${podmanRoot}/$run_as/projects/$release" "${heldDir}/$release" "${quadletDir}/$release" "$route_file"
+        # The app user's folder: only they delete it, so no link aims root's rm.
+        runuser -u "$run_as" -- rm -rf "${podmanRoot}/$run_as/projects/$release" || true
+        rm -rf "${heldDir}/$release" "${quadletDir}/$release" "$route_file"
         systemctl daemon-reload
         if [[ -d ${appsRepo}/$release ]]; then
           as_owner rm -rf "${appsRepo}/$release"
