@@ -9,12 +9,13 @@
 
 import * as React from "react";
 
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection } from "@/screens/settings/rows";
+import { Group, GroupCaption, PaneSection } from "@/screens/settings/rows";
 import { installStoreItem, listStoreInstalled, listStoreTemplates } from "./api";
 import { StoreCompactRow, StoreGrid } from "./compact-row";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
@@ -73,37 +74,42 @@ export function StoreTemplatesSection({ active, disabled }: StoreSectionProps) {
         </Alert>
       )}
       {items === null && error === null && <Spinner size={16} label={t("storeTemplates.loading")} />}
-      {items !== null &&
-        families.map((family) => (
-          <Group key={family} data-testid={`store-templates-${family}`}>
-            <GroupTitle>{t(`storeTemplates.family.${family}`)}</GroupTitle>
-            <StoreGrid>
-              {items
-                .filter((item) => item.category === family)
-                .map((item) => {
-                  const record = installed.find((r) => r.itemId === item.id);
-                  return (
-                    <StoreCompactRow
-                      key={item.id}
-                      item={item}
-                      installed={record}
-                      busy={busyId === item.id}
-                      disabled={disabled}
-                      testId="store-template"
-                      installTestId="store-template-install"
-                      removeTestId="store-template-remove"
-                      onInstall={() => void install(item)}
-                      installedAction={
-                        <a href={folderHref(item)} className={buttonVariants({ size: "sm", variant: "ghost" })} data-testid="store-template-open">
-                          {t("storeTemplates.open")}
-                        </a>
-                      }
-                    />
-                  );
-                })}
-            </StoreGrid>
-          </Group>
-        ))}
+      {items !== null && (
+        <Accordion aria-label={t("storeTemplates.title")} defaultValue={["letters"]}>
+          {families.map((family) => (
+            <AccordionItem key={family} value={family} data-testid={`store-templates-${family}`}>
+              <AccordionTrigger>{t(`storeTemplates.family.${family}`)}</AccordionTrigger>
+              <AccordionContent>
+                <StoreGrid>
+                  {items
+                    .filter((item) => item.category === family)
+                    .map((item) => {
+                      const record = installed.find((r) => r.itemId === item.id);
+                      return (
+                        <StoreCompactRow
+                          key={item.id}
+                          item={item}
+                          installed={record}
+                          busy={busyId === item.id}
+                          disabled={disabled}
+                          testId="store-template"
+                          installTestId="store-template-install"
+                          removeTestId="store-template-remove"
+                          onInstall={() => void install(item)}
+                          installedAction={
+                            <a href={folderHref(item)} className={buttonVariants({ size: "sm", variant: "ghost" })} data-testid="store-template-open">
+                              {t("storeTemplates.open")}
+                            </a>
+                          }
+                        />
+                      );
+                    })}
+                </StoreGrid>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
     </PaneSection>
   );
 }

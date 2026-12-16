@@ -8,6 +8,7 @@ export default defineMessages({
     sk: "Listy, odborné práce, faktúry a obchodné listy firiem upravené podľa národných noriem a zákonov. Inštalácia uloží kópiu do priečinka Templates vo vašom LosOS Cloud, kde ju otvorí LosOS Office.",
     de: "Briefe, wissenschaftliche Arbeiten, Rechnungen und Geschäftsbriefe nach nationalen Normen und Gesetzen. Beim Installieren landet eine Kopie unter Templates in deiner LosOS Cloud, wo LosOS Office sie öffnet.",
   },
+  "storeTemplates.title": { en: "Templates", sk: "Šablóny", de: "Vorlagen" },
   "storeTemplates.family.letters": {
     en: "Letters and applications",
     sk: "Listy a žiadosti",

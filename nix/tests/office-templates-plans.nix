@@ -17,6 +17,11 @@ let
     { click.selector = "${row slug} [data-testid=store-template-install]"; }
     { waitFor.selector = "${row slug}[data-installed=true]"; }
   ];
+  # Opens a group of the Templates view (each is an accordion; only
+  # Letters starts open).
+  fold = family: {
+    click.selector = "[data-testid=store-templates-${family}] [data-slot=accordion-trigger]";
+  };
   # Opens a file of the owner's in LosOS Office from its folder.
   open = folder: name: [
     { goto = "/cloud/files/Templates/${folder}"; }
@@ -70,7 +75,11 @@ let
           name = "store-companies";
           path = if after then "/apps?view=templates" else "/apps";
           waitFor.selector = if after then ready else "[data-testid=store-shelf]";
-          steps = lib.optional after { scroll.selector = "[data-testid=store-templates-company]"; };
+          steps = lib.optionals after [
+            (fold "company")
+            { sleep = 500; }
+            { scroll.selector = "[data-testid=store-templates-company]"; }
+          ];
         }
       ];
     };
@@ -88,7 +97,12 @@ let
               name = "template-added";
               path = "/apps?view=templates";
               waitFor.selector = ready;
-              steps = add "din-5008-form-b" ++ add "stn-iso-7144-thesis" ++ add "de-rechnung";
+              steps =
+                add "din-5008-form-b"
+                ++ [ (fold "academic") ]
+                ++ add "stn-iso-7144-thesis"
+                ++ [ (fold "company") ]
+                ++ add "de-rechnung";
             }
           else
             {

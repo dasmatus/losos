@@ -7,6 +7,7 @@
 //! one copies it into the person's LosOS Cloud under `Templates/<region>/`
 //! ([`install`]); a copy already there is kept, never overwritten.
 
+mod dav;
 pub mod install;
 mod rows;
 
