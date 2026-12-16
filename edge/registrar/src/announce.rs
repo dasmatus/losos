@@ -86,6 +86,19 @@ async fn read_pass(file: Option<&str>) -> Option<String> {
     crate::routes::well_formed_pass(text).then(|| text.to_string())
 }
 
+/// Leave the hostname the edge refused as another box's in `file`, for
+/// lososd to draw a new one. Best effort: the loop keeps retrying either way.
+async fn refused(file: Option<&str>, hostname: &str) {
+    let Some(file) = file else { return };
+    let path = std::path::Path::new(file);
+    if let Some(dir) = path.parent() {
+        let _ = tokio::fs::create_dir_all(dir).await;
+    }
+    if let Err(e) = tokio::fs::write(path, format!("{hostname}\n")).await {
+        warn!(target: Action::Register.target(), "could not record the refused name in {file}: {e}");
+    }
+}
+
 pub async fn run(opts: AnnounceOpts) -> Result<()> {
     let base = opts.registrar_url.trim_end_matches('/');
     // `https_only` refuses to follow a redirect that would downgrade the
@@ -163,6 +176,9 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
                         "register rejected: {}",
                         r.status(),
                     );
+                    if r.status() == reqwest::StatusCode::CONFLICT {
+                        refused(opts.refused_file.as_deref(), &opts.hostname).await;
+                    }
                 }
                 Err(e) => {
                     error!(target: Action::Register.target(), "register error: {e}");

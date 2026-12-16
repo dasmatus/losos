@@ -122,6 +122,23 @@ libvirt- oder VirtualBox-Gasts hinter NAT meist nicht, verwende dort
 also die Adresse. Beide führen zu denselben Seiten. Das Feld aktualisiert
 sich, wenn sich die Adresse ändert.
 
+### Der Name der Box
+
+Der Installer nennt jede Box `<Adjektiv>-losos`, zum Beispiel
+`quiet-losos`, gezogen aus einer Liste freundlicher englischer Wörter,
+sodass zwei Boxen in einem Netzwerk selten denselben Namen tragen. Der Name
+steht schon vor dem ersten Start in den Einstellungen der Box, also hört
+schon der erste Start auf `quiet-losos.local`, und der Bildschirm zeigt ihn.
+`losos-install --host-name NAME` legt den Namen fest, statt ihn zu ziehen.
+
+Hat eine andere Box im Netzwerk oder am Edge der Box den Namen schon, zieht
+die Box einen neuen und übernimmt ihn selbst. Der Bildschirm und
+**Einstellungen** > **Netzwerk** zeigen den neuen Namen, sobald er übernommen
+ist. Einen Namen, den du unter **Einstellungen** > **Netzwerk** setzt, zieht
+die Box nie neu: Er bleibt über Neustarts, Updates und ein Zurücksetzen der
+Einstellungen. Das Löschen der Box gibt dem nächsten Besitzer einen frisch
+gezogenen Namen.
+
 Die erste Seite ist der Einrichtungsassistent. Sein erster Schritt ist, dem
 eigenen Zertifikat der Box zu vertrauen, damit der Rest der Einrichtung und
 jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey

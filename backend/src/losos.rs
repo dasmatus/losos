@@ -766,8 +766,20 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         s.local_sharing_edge_seen = want.sharing_locally;
         l.save_state(&s)?;
     }
+    note_chosen_name(l, &before, &body)?;
     let job = queue_rebuild(l, MSG_STARTED)?;
     Ok(json!({ "job": job, "commit": commit }))
+}
+
+/// An admin who changes `losos.hostName` names the box: that name is never
+/// drawn again (`crate::host_name::clash`).
+fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
+    if parse_settings(before).host_name != parse_settings(after).host_name {
+        let mut s = l.load_state()?;
+        s.host_name_chosen = true;
+        l.save_state(&s)?;
+    }
+    Ok(())
 }
 
 /// Soft factory reset: restore the committed defaults and rebuild.
@@ -787,8 +799,11 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         return Err(crate::backup::Busy("the box is being erased").into());
     }
     let before = l.read_overrides()?;
-    l.write_overrides(DEFAULT_OVERRIDES_NIX)?;
-    let commit = commit_settings(l, "Reset", &before, DEFAULT_OVERRIDES_NIX);
+    // The name is the box's address on the LAN and its edge, not a setting:
+    // a reset keeps it, and keeps whether an admin chose it.
+    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    l.write_overrides(&defaults)?;
+    let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
     // `claimed` is carried over rather than reset, and this is the one field of
     // State that a factory reset must not touch. Resetting the settings an
@@ -807,6 +822,7 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         claimed,
         backup_job: current.backup_job,
         owner: current.owner,
+        host_name_chosen: current.host_name_chosen,
         ..State::default()
     };
     l.save_state(&s)?;
@@ -2132,7 +2148,9 @@ fn try_sync<L: Losos>(
                             ),
                         ),
                         Ok(()) => {
+                            let before = l.read_overrides()?;
                             l.config_fast_forward(r)?;
+                            note_chosen_name(l, &before, &body)?;
                             queue_rebuild(l, MSG_STARTED)?;
                             SyncReport::new(
                                 "ok",
@@ -2641,11 +2659,15 @@ mod tests {
         assert_eq!(out["reset"], true);
         // the job counter keeps running across commands in one session
         assert_eq!(out["job"], "job-1");
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.hostName = \"losos\";")));
-        assert!(!f.config.iter().any(|l| l.contains("box2")));
+        // Every setting is back to its default but the name, which is the
+        // box's address and stays, as chosen.
+        let file = f.config.join("\n");
+        assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
+        assert_eq!(
+            crate::host_name::HostName::shared_view(&file).trim(),
+            DEFAULT_OVERRIDES_NIX.trim()
+        );
+        assert!(f.state.host_name_chosen);
         assert_eq!(f.state.mode, Mode::Local);
         assert!(!f.state.sharing);
         assert!(f.spawned);
@@ -4804,6 +4826,35 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
+        assert!(f.mesh_pushes.is_empty());
+    }
+
+    /// Each box keeps its own name through a take, and pushes the mesh its
+    /// settings under the stock name, so a mesh of named boxes never trades
+    /// names back and forth.
+    #[test]
+    fn mesh_sync_keeps_every_box_its_own_name() {
+        use crate::host_name::HostName;
+        let settings = |sharing: bool, name: &str| {
+            format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
+        };
+        let mut f = with_doc(FakeLosos::new().with_mesh());
+        f.config = settings(false, "calm-losos")
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let at = f.clock as i64 - 7;
+        f.mesh_signed(&"e".repeat(40), &settings(true, "quiet-losos"), at);
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        let file = f.config.join("\n");
+        assert_eq!(HostName::read_from(&file).0, "calm-losos");
+        assert!(file.contains("sharingMyStorage = true"), "{file}");
+        // The next cycle has nothing to do: the name is not a difference.
+        let before = f.commits.len();
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        assert_eq!(f.commits.len(), before);
         assert!(f.mesh_pushes.is_empty());
     }
 

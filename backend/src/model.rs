@@ -158,6 +158,10 @@ pub struct State {
     /// turned on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_sharing_edge_seen: bool,
+    /// An admin set `losos.hostName`: the box never draws its name again
+    /// (`crate::host_name::clash`), even one that looks picked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_name_chosen: bool,
 }
 
 /// See [`State::claimed`]: a state file without the field predates it.
@@ -197,6 +201,7 @@ impl Default for State {
             sharing_edge_seen: false,
             local_sharing_paused_at: None,
             local_sharing_edge_seen: false,
+            host_name_chosen: false,
         }
     }
 }
