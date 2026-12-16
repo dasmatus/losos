@@ -1859,15 +1859,6 @@ await check('a quantity out of range is tied to its field', async () => {
  * shape, by the `data-slot` each component stamps on itself, so a later
  * "tidy" that drops one back to a bare div fails here and not on a box. */
 
-const RESULTS = {
-  sources: ['nixpkgs', 'flathub'],
-  results: [
-    { id: 'jellyfin', name: 'Jellyfin', version: '10.11.0', summary: 'A media server.', source: 'nixpkgs', homepage: 'https://jellyfin.org' },
-    { id: 'immich', name: 'Immich', version: '2.4.1', summary: 'Photo backup.', source: 'nixpkgs', homepage: 'https://immich.app' },
-    { id: 'vaultwarden', name: 'Vaultwarden', summary: 'A password manager server.', source: 'flathub' },
-  ],
-};
-
 await check('the spare key prompt is one Field and a refusal marks it invalid', async () => {
   const { page } = await openGate();
   await page.getByRole('button', { name: /Use the spare admin key instead/ }).click();
@@ -1883,32 +1874,6 @@ await check('the spare key prompt is one Field and a refusal marks it invalid', 
   const error = field.locator('[data-slot="field-error"]');
   assert.equal(await error.getAttribute('role'), 'alert');
   assert.equal(await input.getAttribute('aria-describedby'), await error.getAttribute('id'), 'the error is not linked to the input');
-  await page.close();
-});
-
-await check('the catalogue lists hits in a Table with the publisher as a column, and shows an Empty state when nothing comes back', async () => {
-  const { page, errors } = await open({ path: '/apps', stored: true });
-  await page.route('**/api/apps/search**', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
-    return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
-  });
-  const search = page.getByPlaceholder('Search for an app');
-  // Wait for the field itself: the pane renders after the shell's first paint.
-  await search.waitFor();
-  assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
-  await search.fill('media');
-  const table = page.locator('[data-slot="table"]');
-  await table.waitFor();
-  const heads = await table.locator('thead th').allInnerTexts();
-  assert.deepEqual(heads.slice(0, 2), ['App', 'Published by']);
-  assert.equal(await table.locator('tbody tr').count(), 3, 'one row per hit');
-  const sources = await table.locator('tbody tr td:nth-child(2)').allInnerTexts();
-  assert.deepEqual(sources, ['nixpkgs', 'nixpkgs', 'flathub'], 'the publisher must be on every row, never abbreviated');
-  assert.equal(await table.getByRole('link', { name: /Look at it/ }).count(), 2, 'a hit without a homepage gets no link');
-  await search.fill('zzz');
-  await page.locator('[data-slot="empty"]').filter({ hasText: /Nothing came back/i }).waitFor();
-  assert.match(await body(page), /Nothing came back/i);
-  assert.deepEqual(errors, []);
   await page.close();
 });
 
