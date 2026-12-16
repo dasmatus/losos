@@ -173,10 +173,37 @@ pub struct Person {
     pub page_accent: Option<String>,
     /// The profile picture's address, when they have one.
     pub picture: Option<String>,
+    /// The banner's address, drawn blurred behind the sidebar's card.
+    pub banner: Option<String>,
     /// Whether "Your account" is in their menu.
     pub account: bool,
     /// The second line under the name in the sidebar's foot: the sign-in name.
     pub subtitle: Option<String>,
+}
+
+impl Person {
+    /// Behind the sidebar's card: the banner blurred, over their colour's
+    /// wash, under a veil of the surface (components/person-menu.tsx's
+    /// `CardBackdrop`). Gone on the narrow rail.
+    #[must_use]
+    pub fn card_backdrop(&self) -> Html {
+        el("span")
+            .attr("aria-hidden", "true")
+            .attr("data-slot", "person-card-backdrop")
+            .attr_opt("data-accent", self.accent.as_deref())
+            .class("absolute inset-0 -z-10 bg-person-wash group-data-[collapsible=icon]/sidebar:hidden")
+            .child(self.banner.as_deref().map(|src| {
+                Html::from(
+                    el("img")
+                        .attr("src", src)
+                        .attr("alt", "")
+                        .attr("data-testid", "person-card-banner")
+                        .class("absolute inset-0 size-full scale-125 object-cover blur-md"),
+                )
+            }))
+            .child(el("span").class("absolute inset-0 bg-surface/60 transition-colors duration-150 group-hover/person:bg-surface/45 group-open/person:bg-surface/45"))
+            .into()
+    }
 }
 
 /// One place in the sidebar.
@@ -579,8 +606,11 @@ pub(crate) fn person_menu(f: &Frame<'_>, person: &Person, full: bool) -> Html {
                 .attr("data-testid", "signed-in-as")
                 .attr("aria-label", &format!("{}: {}", person.label, person.tip))
                 .class(SUMMARY)
-                .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
-                .when(full, |s| s.class("w-full hover:bg-surface group-open/person:bg-surface group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0"))
+                .class("inline-flex min-w-0 cursor-pointer items-center gap-1.5 px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+                .when(!full, |s| s.class("h-[34px] rounded-control hover:bg-sunk group-open/person:bg-sunk"))
+                // The full row is a card: the whole of it opens the menu, so
+                // it has no arrow, and the banner sits blurred behind it.
+                .when(full, |s| s.class("relative isolate w-full overflow-hidden rounded-card border border-line/70 py-2 group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:border-0 group-data-[collapsible=icon]/sidebar:px-0").child(person.card_backdrop()))
                 .child(avatar(person))
                 .child(if full {
                     el("span")
@@ -600,15 +630,13 @@ pub(crate) fn person_menu(f: &Frame<'_>, person: &Person, full: bool) -> Html {
                         .class("hidden max-w-[12rem] truncate sm:inline")
                         .text(&person.label)
                 })
-                .child(icon(
-                    icons::ARROW_DOWN_01,
-                    14,
-                    if full {
-                        "text-faint rotate-180 transition-[rotate] duration-150 ease-snap group-open/person:rotate-0 group-data-[collapsible=icon]/sidebar:hidden"
-                    } else {
-                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden"
-                    },
-                )),
+                .when(!full, |s| {
+                    s.child(icon(
+                        icons::ARROW_DOWN_01,
+                        14,
+                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
+                    ))
+                }),
         )
         .child(
             el("div")
@@ -1204,5 +1232,38 @@ mod tests {
                 .into_string()
                 .contains("data-person-accent"));
         }
+    }
+
+    #[test]
+    fn person_card_has_the_banner_behind_it_and_no_arrow() {
+        let m = Messages::from_pairs(Locale::En, &[]);
+        let assets = Assets::default();
+        let prefs = Prefs::default();
+        let person = Person {
+            label: "Eve".into(),
+            tip: "tip".into(),
+            initial: Some("E".into()),
+            accent: Some("rose".into()),
+            banner: Some("/api/profiles/eve/banner?v=2".into()),
+            ..Person::default()
+        };
+        let f = frame_with(&m, &assets, &prefs, &[], Some(&person));
+        let card = person_menu(&f, &person, true).into_string();
+        assert!(card.contains("data-slot=\"person-card-backdrop\" data-accent=\"rose\""));
+        assert!(card.contains("src=\"/api/profiles/eve/banner?v=2\""));
+        assert!(!card.contains(icons::ARROW_DOWN_01));
+
+        // No banner: the colour's wash alone, and the bar's compact menu
+        // keeps its arrow and no backdrop.
+        let plain = Person {
+            banner: None,
+            ..person.clone()
+        };
+        let card = person_menu(&f, &plain, true).into_string();
+        assert!(card.contains("person-card-backdrop"));
+        assert!(!card.contains("person-card-banner"));
+        let bar = person_menu(&f, &person, false).into_string();
+        assert!(!bar.contains("person-card-backdrop"));
+        assert!(bar.contains(icons::ARROW_DOWN_01));
     }
 }
