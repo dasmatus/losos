@@ -4,11 +4,8 @@
 //! starts and stops with Mesh CI's pm plugin ([`pm`]), and reports the log
 //! and the result as it goes.
 
-<<<<<<< HEAD
-pub mod beneath;
-=======
 pub mod artifacts;
->>>>>>> feat(ci): keep artifacts on the run's box and build flake outputs
+pub mod beneath;
 pub mod commands;
 pub mod job;
 pub mod pm;
@@ -136,43 +133,8 @@ fn keep(socket: &Path, kind: &str, id: &str, name: &str, data: &[u8]) -> anyhow:
     Ok(())
 }
 
-/// Unpack a gzipped tar into `dir`, refusing paths that leave it.
-pub fn unpack(archive: &[u8], dir: &Path, strip_first: bool) -> anyhow::Result<()> {
-    // MultiGz: the run's artifacts ride as a second gzip member.
-    let mut tar = tar::Archive::new(flate2::read::MultiGzDecoder::new(archive));
-    tar.set_preserve_permissions(true);
-    tar.set_ignore_zeros(true);
-    for entry in tar.entries()? {
-        let mut entry = entry?;
-        let path = entry.path()?.into_owned();
-        let mut parts = path.components();
-        if strip_first {
-            parts.next();
-        }
-        let rel: PathBuf = parts.collect();
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        if rel
-            .components()
-            .any(|c| !matches!(c, std::path::Component::Normal(_)))
-        {
-            anyhow::bail!(
-                "the archive names a path outside its directory: {}",
-                path.display()
-            );
-        }
-        let to = dir.join(&rel);
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        entry.unpack(&to)?;
-    }
-    Ok(())
-}
-
 /// An action from GitHub: the tarball of `repo` at `git_ref`, by curl.
-fn fetch_action(repo: &str, git_ref: &str, dest: &Path) -> anyhow::Result<()> {
+fn fetch_action(repo: &str, git_ref: &str) -> anyhow::Result<Vec<u8>> {
     let url = format!("https://codeload.github.com/{repo}/tar.gz/{git_ref}");
     let out = std::process::Command::new("curl")
         .args(["--silent", "--show-error", "--fail", "--location"])
@@ -185,8 +147,7 @@ fn fetch_action(repo: &str, git_ref: &str, dest: &Path) -> anyhow::Result<()> {
     if !out.status.success() {
         anyhow::bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
     }
-    std::fs::create_dir_all(dest)?;
-    unpack(&out.stdout, dest, true)
+    Ok(out.stdout)
 }
 
 /// The image for a job: its `container:`, else the first `runs-on` label
@@ -256,7 +217,9 @@ fn run_one(cfg: &Config, work: Work) {
     let _ = std::fs::remove_dir_all(&root);
     let outcome = (|| -> anyhow::Result<job::Outcome> {
         let dirs = Dirs::new(&root)?;
-        unpack(&work.archive, &dirs.workspace, false).context("unpacking the commit")?;
+        dirs.beneath()
+            .unpack(&work.archive, &dirs.workspace, false)
+            .context("unpacking the commit")?;
         let bundled = dirs.workspace.join(crate::ci::artifacts::Bundle::dir());
         if bundled.is_dir() {
             std::fs::remove_dir_all(&dirs.artifacts)?;
@@ -442,7 +405,9 @@ mod tests {
             tar.into_inner().unwrap().finish().unwrap();
         }
         let dir = std::env::temp_dir().join(format!("losos-ci-unpack-{}", std::process::id()));
-        assert!(unpack(&raw, &dir, true).is_err());
+        std::fs::create_dir_all(&dir).unwrap();
+        let jail = beneath::Beneath::new(&dir);
+        assert!(jail.unpack(&raw, &dir, true).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 pub enum Limit {
     /// One artifact, gzipped, in bytes: what the edge carries.
     Bytes = 24 * 1024 * 1024,
+    /// What one artifact may read in before it is gzipped.
+    Raw = 256 * 1024 * 1024,
     /// Artifacts one job may keep.
     PerJob = 16,
     /// The longest name.

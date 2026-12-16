@@ -4,6 +4,7 @@
 //! download unpacks what the run kept before this job, which came inside
 //! the job's archive and now waits in the job's `artifacts` directory.
 
+use super::beneath::{Kind, Packing};
 use super::sandbox::Dirs;
 use crate::ci::artifacts::{Artifact, Limit};
 use crate::ci::glob;
@@ -50,26 +51,22 @@ impl Transfer<'_> {
     }
 
     /// The files one line of `path` names: a file, a folder, or a `*`
-    /// pattern in its last part.
+    /// pattern in its last part. Nothing is followed through a link.
     fn matches(&self, line: &str) -> Vec<PathBuf> {
         let Some(host) = self.resolve(line) else {
             return Vec::new();
         };
+        let jail = self.dirs.beneath();
         let name = host.file_name().map(|n| n.to_string_lossy().into_owned());
         match (name, host.parent()) {
-            (Some(pattern), Some(parent)) if pattern.contains('*') => {
-                let Ok(entries) = std::fs::read_dir(parent) else {
-                    return Vec::new();
-                };
-                let mut found: Vec<PathBuf> = entries
-                    .flatten()
-                    .filter(|e| glob::matches(&pattern, &e.file_name().to_string_lossy()))
-                    .map(|e| e.path())
-                    .collect();
-                found.sort();
-                found
-            }
-            _ if host.exists() => vec![host],
+            (Some(pattern), Some(parent)) if pattern.contains('*') => jail
+                .names(parent)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|n| glob::matches(&pattern, &n.to_string_lossy()))
+                .map(|n| parent.join(n))
+                .collect(),
+            _ if jail.kind(&host).is_some() => vec![host],
             _ => Vec::new(),
         }
     }
@@ -88,25 +85,25 @@ impl Transfer<'_> {
                 Missing::Warn | Missing::Ignore => Ok(None),
             };
         }
+        let jail = self.dirs.beneath();
         let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
             Vec::new(),
             flate2::Compression::default(),
         ));
-        tar.follow_symlinks(false);
-        // One folder is its contents at the top, as GitHub packs it.
-        let top: Vec<PathBuf> = match found.as_slice() {
-            [dir] if dir.is_dir() => std::fs::read_dir(dir)?
-                .flatten()
-                .map(|e| e.path())
-                .collect(),
-            _ => found,
+        let mut pack = Packing {
+            tar: &mut tar,
+            budget: Limit::Raw.get() as u64,
         };
-        for path in &top {
-            let name = path.file_name().map(PathBuf::from).unwrap_or_default();
-            if path.is_dir() {
-                tar.append_dir_all(&name, path)?;
-            } else {
-                tar.append_path_with_name(path, &name)?;
+        match found.as_slice() {
+            // One folder is its contents at the top, as GitHub packs it.
+            [dir] if jail.kind(dir) == Some(Kind::Folder) => {
+                jail.pack(&mut pack, dir, Path::new(""))?
+            }
+            _ => {
+                for path in &found {
+                    let name = path.file_name().map(PathBuf::from).unwrap_or_default();
+                    jail.pack(&mut pack, path, &name)?;
+                }
             }
         }
         let data = tar.into_inner()?.finish()?;
@@ -152,43 +149,14 @@ impl Transfer<'_> {
             } else {
                 dest.clone()
             };
-            std::fs::create_dir_all(&to)?;
-            let data = std::fs::read(self.dirs.artifacts.join(format!("{n}.tar.gz")))?;
-            super::unpack(&data, &to, false)?;
+            let jail = self.dirs.beneath();
+            jail.create_dir_all(&to)?;
+            let data = jail.read(&self.dirs.artifacts.join(format!("{n}.tar.gz")))?;
+            jail.unpack(&data, &to, false)?;
         }
         Ok(names)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_folder_goes_up_and_comes_back_down() {
-        let root = std::env::temp_dir().join(format!("losos-ci-art-{}", std::process::id()));
-        let dirs = Dirs::new(&root).unwrap();
-        std::fs::create_dir_all(dirs.workspace.join("dist/sub")).unwrap();
-        std::fs::write(dirs.workspace.join("dist/site.html"), "hi").unwrap();
-        std::fs::write(dirs.workspace.join("dist/sub/a.txt"), "a").unwrap();
-        let t = Transfer {
-            dirs: &dirs,
-            inside_workspace: "/github/workspace",
-        };
-        assert!(t.pack("../etc", Missing::Error).is_err());
-        assert!(t.pack("nothing-here", Missing::Warn).unwrap().is_none());
-        let data = t
-            .pack("/github/workspace/dist", Missing::Error)
-            .unwrap()
-            .unwrap();
-        std::fs::write(dirs.artifacts.join("site.tar.gz"), data).unwrap();
-        assert_eq!(t.unpack("site", "out").unwrap(), ["site"]);
-        let got = std::fs::read_to_string(dirs.workspace.join("out/sub/a.txt")).unwrap();
-        assert_eq!(got, "a");
-        assert!(dirs.workspace.join("out/site.html").is_file());
-        assert_eq!(t.unpack("", "all").unwrap(), ["site"]);
-        assert!(dirs.workspace.join("all/site/site.html").is_file());
-        assert!(t.unpack("other", "").is_err());
-        let _ = std::fs::remove_dir_all(root);
-    }
-}
+mod tests;

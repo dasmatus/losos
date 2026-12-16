@@ -25,7 +25,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Fetch `owner/repo` at `ref` from GitHub into a directory.
-pub type Fetch<'a> = &'a dyn Fn(&str, &str, &Path) -> anyhow::Result<()>;
+/// An action's tarball, gzipped, as the place it lives answers it.
+pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> anyhow::Result<Vec<u8>>;
 
 pub struct Job<'a> {
     pub payload: &'a Value,
@@ -875,11 +876,10 @@ impl<'j, 'a> Engine<'j, 'a> {
             let host = self.job.dirs.actions.join(&dir);
             if !host.exists() {
                 self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
-                let made = self.job.dirs.beneath().create_dir_all(&host);
-                if let Err(e) = made
-                    .map_err(Into::into)
-                    .and_then(|()| (self.job.fetch)(&repo, &git_ref, &host))
-                {
+                let jail = self.job.dirs.beneath();
+                let made = jail.create_dir_all(&host).map_err(Into::into);
+                let fetched = made.and_then(|()| (self.job.fetch)(&repo, &git_ref));
+                if let Err(e) = fetched.and_then(|tarball| jail.unpack(&tarball, &host, true)) {
                     let _ = std::fs::remove_dir_all(&host);
                     self.log(&format!(
                         "##[error]Could not download {repo}@{git_ref}: {e:#}"
@@ -1260,7 +1260,7 @@ mod tests {
         let mut host = Host::new(&dirs);
         let mut lines = Vec::new();
         let mut log = |l: &str| lines.push(l.to_string());
-        let fetch = |_: &str, _: &str, _: &Path| -> anyhow::Result<()> { anyhow::bail!("offline") };
+        let fetch = |_: &str, _: &str| -> anyhow::Result<Vec<u8>> { anyhow::bail!("offline") };
         let mut job = Job {
             payload: p,
             dirs: &dirs,
