@@ -2158,36 +2158,23 @@ export function putVmImage(
 
 // ── Installed apps ────────────────────────────────────────────────────────
 
-/* Apps the owner installed from the catalogue search, run in the box's own
- * cluster as one of its two data users (backend/src/apps.rs). */
+/* Apps the owner installed in the LosOS app format, each run as Podman
+ * quadlets as one of the box's data users (backend/src/apps.rs). */
 
-/** Where the box fetches an app from. */
-export interface AppSource {
-  repo: string;
-  name: string;
-  version: string;
-}
-
-/** The two data users: the private side and the side lent to the mesh. */
+/** The data users: the private side, the mesh's and the local gateways'. */
 export type AppRunAs = "notshared" | "shared" | "kindashared";
 
 export type AppPhase = "installing" | "running" | "failed" | "removing";
 
 export interface InstalledApp {
   release: string;
-  /** A chart from the search, or an app in the LosOS app format (a Compose
-   *  file, from the AI builder or sent by the owner). */
+  /** An app in the LosOS app format (a Compose file, from the AI builder or
+   *  sent by the owner), or a chart an older box installed, which can only
+   *  be removed. */
   kind: "chart" | "compose";
-  /** Null for a compose app. */
-  chart: AppSource | null;
-  /** What a compose app is called on the page, when it says. */
+  /** What the app is called on the page, when it says. */
   title: string | null;
   runAs: AppRunAs;
-  /** What runs it, which follows from runAs. The page never shows it. */
-  runtime: "podman" | "kube";
-  /** What the property form changed when it was last installed. */
-  values: Record<string, unknown>;
-  valuesYaml: string | null;
   /** The port the box opens for it on the LAN. */
   frontPort: number;
   /** The port it listens on, once known; null for an app with no page. */
@@ -2200,52 +2187,11 @@ export interface InstalledApp {
 
 export type AppsResponse =
   | { available: false; reason: "off"; apps: [] }
-  | {
-      available: true;
-      sharedAvailable: boolean;
-      /** Missing from an older lososd, which reads as no. */
-      kindasharedAvailable?: boolean;
-      apps: InstalledApp[];
-    };
+  | { available: true; apps: InstalledApp[] };
 
 /** GET /api/apps */
 export function getApps(options: RequestOptions = {}): Promise<AppsResponse> {
   return call<AppsResponse>("/api/apps", options);
-}
-
-export interface AppChartResponse {
-  chart: AppSource;
-  /** The name the box suggests. */
-  release: string;
-  valuesYaml: string;
-  values: unknown;
-  /** A JSON schema for the values, when the app ships one. */
-  schema: unknown;
-}
-
-/** GET /api/apps/chart — the app's properties and their defaults. Slow: the
- *  box fetches the app to read them. */
-export function getAppChart(source: AppSource, options: RequestOptions = {}): Promise<AppChartResponse> {
-  const query = new URLSearchParams({ repo: source.repo, name: source.name, version: source.version });
-  return call<AppChartResponse>(`/api/apps/chart?${query.toString()}`, options);
-}
-
-export interface AppInstallRequest {
-  release: string;
-  chart: AppSource;
-  runAs: AppRunAs;
-  values: Record<string, unknown>;
-  valuesYaml: string | null;
-}
-
-/** POST /api/apps/install — install, or change an app under the same name. */
-export function postAppInstall(request: AppInstallRequest, options: RequestOptions = {}): Promise<InstalledApp> {
-  return call<InstalledApp>("/api/apps/install", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(request),
-  });
 }
 
 /** POST /api/apps/remove — its files stay in the user's data folder. */

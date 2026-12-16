@@ -394,6 +394,10 @@ pub struct Options {
     /// modules/edgeless.nix): written into install-target.nix so every later
     /// rebuild of `#install` keeps it. Never with an edge's Tang key.
     pub edgeless: bool,
+    /// What the box is called (`losos.hostName`), written into the clone's
+    /// `modules/overrides.nix` so the first boot already answers to it. Empty:
+    /// the clone's own, which the plan leaves alone.
+    pub host_name: String,
 }
 
 /// Where the installer leaves the report client ID for the installed box:
@@ -431,6 +435,9 @@ pub enum InstallAction {
     /// clone already has the configuration to record (`files written by the
     /// plan so far`); the push never makes an install fail.
     RegisterProvision(PathBuf, PathBuf, String, String),
+    /// Name the box: set `losos.hostName` in the clone's overrides (clone,
+    /// name), after any mesh configuration was laid there.
+    NameBox(PathBuf, String),
 }
 
 /// What a keyfile install costs, in one line the owner sees on the console. The
@@ -563,6 +570,13 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallActi
             mirror,
         )));
         acts.push(InstallAction::LayProvision(stage.clone(), work.clone()));
+    }
+    if !opts.host_name.is_empty() {
+        acts.push(InstallAction::Log(format!(
+            "losos-install: this box is called {} ({0}.local)",
+            opts.host_name
+        )));
+        acts.push(InstallAction::NameBox(work.clone(), opts.host_name.clone()));
     }
     acts.push(InstallAction::RunDisko(work.clone()));
     acts.extend(enroll(opts));
@@ -746,6 +760,8 @@ pub trait Install {
     /// pushed is logged, and the box's own mesh sync catches up at its first
     /// run.
     fn register_provision(&mut self, stage: &Path, work: &Path, mirror: &str, name: &str);
+    /// Set `losos.hostName` in the clone's `modules/overrides.nix`.
+    fn name_box(&mut self, work: &Path, name: &str) -> anyhow::Result<()>;
     fn log_info(&mut self, msg: &str);
 }
 
@@ -769,6 +785,7 @@ pub fn execute<I: Install>(installer: &mut I, acts: &[InstallAction]) -> anyhow:
             InstallAction::RegisterProvision(stage, work, mirror, name) => {
                 installer.register_provision(stage, work, mirror, name)
             }
+            InstallAction::NameBox(work, name) => installer.name_box(work, name)?,
         }
     }
     Ok(())
@@ -799,6 +816,7 @@ mod tests {
             mirror: None,
             box_name: None,
             edgeless: false,
+            host_name: String::new(),
         }
     }
 
@@ -871,6 +889,26 @@ mod tests {
         assert!(at(&|a| matches!(a, InstallAction::RunNixosInstall(_))) < written);
         assert!(matches!(&acts[written], InstallAction::WriteTarget(_, id) if id == "Iv23test"));
         assert!(REPORT_CLIENT_ID_HANDOVER.starts_with("/mnt/persist/"));
+    }
+
+    #[test]
+    fn the_box_is_named_in_the_clone_before_anything_builds_it() {
+        let unnamed = plan_install(&opts(), &targets()).unwrap();
+        assert!(!unnamed
+            .iter()
+            .any(|a| matches!(a, InstallAction::NameBox(..))));
+        let o = Options {
+            host_name: "calm-losos".into(),
+            ..opts()
+        };
+        let acts = plan_install(&o, &targets()).unwrap();
+        let at = |f: &dyn Fn(&InstallAction) -> bool| acts.iter().position(f).unwrap();
+        let named = at(
+            &|a| matches!(a, InstallAction::NameBox(w, n) if *w == o.flake_work && n == "calm-losos"),
+        );
+        assert!(at(&|a| matches!(a, InstallAction::CloneFlake(..))) < named);
+        assert!(named < at(&|a| matches!(a, InstallAction::RunDisko(_))));
+        assert!(named < at(&|a| matches!(a, InstallAction::RunNixosInstall(_))));
     }
 
     fn disk(name: &str, size: u64, children: Vec<BlockDev>) -> BlockDev {

@@ -80,22 +80,6 @@ pub struct ConfirmSpec {
     pub cancel: String,
 }
 
-/// A chart the Apps pane can install: where it comes from.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Chart {
-    pub repo: String,
-    pub name: String,
-    pub version: String,
-}
-
-/// What an install will do, once the box has named the release.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstallPlan {
-    pub release: String,
-    pub chart: Chart,
-    pub run_as: String,
-}
-
 /// Work a row starts. Each runs off the screen's thread, against the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
@@ -106,7 +90,6 @@ pub enum Job {
         confirm: String,
     },
     RemoveApp(String),
-    InstallApp(InstallPlan),
     SyncConfig,
     /// Update now: take the channel's newest version and build it.
     UpdateConfig,
@@ -122,24 +105,15 @@ pub enum Job {
     },
 }
 
-/// A question that needs the host's answer before it can be asked.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Prepare {
-    /// Ask the box what the release would be called, then confirm.
-    Install(Chart),
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Confirm {
     Ready(ConfirmSpec),
-    Prepare(Prepare),
 }
 
 /// Where an edited value goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EditTarget {
     Setting(SettingKey),
-    AppSearch,
     Secret(String),
     /// The disk's name typed back, to erase and add the disk at this path.
     AddDisk(String),

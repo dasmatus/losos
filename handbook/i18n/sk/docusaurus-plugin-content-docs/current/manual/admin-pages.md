@@ -30,7 +30,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | Sekcia         | Čo tam je                                                                                                                        |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | **Prehľad**    | Či zariadenie odpovedá a ako dlho, karta úložiska, dlaždice aplikácií a vaša nástenka widgetov.                                   |
-| **Aplikácie**  | Aplikácie na tomto zariadení s ich nastaveniami, vyhľadávanie v Artifact Hub a aplikácie nainštalované odtiaľ.                     |
+| **Aplikácie**  | Aplikácie na tomto zariadení s ich nastaveniami, obchod a aplikácie nainštalované z neho.                                         |
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
 | **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
@@ -71,8 +71,6 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 - text vnútri súborov, keď napíšete tri písmená: vo vašich súboroch v LosOS
   Cloud a na hlavnej vetve každého repozitára v LosOS Repos
 - vaše pripnuté položky
-- aplikácie na inštaláciu z Artifact Hub; keď jednu vyberiete, otvorí sa
-  panel Aplikácie s jej inštalačným dialógom
 - niekoľko akcií: svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka
   a odhlásenie
 
