@@ -174,11 +174,19 @@ console.log('admin-ui browser checks');
 
 await check('a box nobody has set up opens the wizard, not a key prompt', async () => {
   const { page, errors } = await open({ claimed: false });
-  const text = await page.locator('body').innerText();
+  const shown = await page
+    .getByText(/Trust this box/i)
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .then(
+      () => true,
+      () => false,
+    );
   assert.ok(
-    /Trust this box/i.test(text),
+    shown,
     `expected the wizard's first step; page errors: ${JSON.stringify(errors)}`,
   );
+  const text = await page.locator('body').innerText();
   assert.ok(
     !/Sign in to this box|spare admin key/i.test(text),
     'a fresh box must never ask for the admin key: nothing on the appliance prints it',
