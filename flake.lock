@@ -2,15 +2,21 @@
   "nodes": {
     "common": {
       "inputs": {
+        "disko": [
+          "disko"
+        ],
+        "impermanence": [
+          "impermanence"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1797366344,
-        "narHash": "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=",
+        "lastModified": 1797404937,
+        "narHash": "sha256-DGb1f1q8vs/FshR9NyTWk/Mf7zXw50DZCYjVT7lqY4g=",
         "ref": "refs/heads/main",
-        "rev": "74d747f0f32f29462072b59824dfc35a1f48d7d1",
+        "rev": "ac2cd78f79373451e2b3238ffcbb45e77cddbf76",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/common"

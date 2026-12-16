@@ -14,6 +14,21 @@
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Code LosOS shares with LosOS Desktop: the brand (the salmon, the
+    # palette, the boot pictures, the boot screen and the start-up sound),
+    # the kernel hardening that modules/hardening.nix sets, the problem
+    # report core (crates/report, a Cargo git dependency of the backend), and
+    # the disk layout, impermanence and flake update modules
+    # (modules/disko.nix, modules/impermanence.nix, modules/updates.nix). Its
+    # own disko and impermanence follow the two above, so each upstream
+    # module is imported once.
+    common = {
+      url = "git+https://github.com/losos-project/common?shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.disko.follows = "disko";
+      inputs.impermanence.follows = "impermanence";
+    };
+
     # pm, the LosOS package manager (nix/pm.nix): Mesh CI starts each job's
     # containers through it and builds workflows' pm recipes with it. Its
     # source only, built here with this flake's nixpkgs. Pinned to the newest
@@ -28,15 +43,6 @@
     # Pinned by rev like pm above: main moves on its own schedule and a
     # ref-following input would rebuild the package (and drag a fetch) on
     # every eval.
-
-    # Code LosOS shares with LosOS Desktop: the brand (the salmon, the
-    # palette, the boot pictures, the boot screen and the start-up sound),
-    # the kernel hardening that modules/hardening.nix sets, and the problem
-    # report core (crates/report, a Cargo git dependency of the backend).
-    common = {
-      url = "git+https://github.com/losos-project/common?shallow=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
 
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
@@ -80,10 +86,9 @@
     {
       self,
       nixpkgs,
-      impermanence,
-      disko,
-      pm,
       common,
+      pm,
+      ...
     }:
     let
       system = "x86_64-linux";
@@ -238,8 +243,8 @@
           inherit system;
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             (
               {
                 lib,
@@ -415,8 +420,8 @@
           inherit system;
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             (
               {
                 modulesPath,
@@ -522,8 +527,8 @@
           # reach self.packages.${system}.{losos-ctl,losos-admin-ui}.
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             # The kernel hardening modules/hardening.nix sets.
             common.nixosModules.hardening
             ./modules/options.nix
@@ -653,6 +658,7 @@
             # (losos.autoprovision.*, backend/src/autoprovision.rs).
             ./modules/autoprovision.nix
             # modules/overrides.nix is imported through onBox below, never here.
+            common.nixosModules.updates
             ./modules/updates.nix
             ./modules/logs.nix
             # Settings › Logs: the journal for the admin pages, apart from
@@ -764,17 +770,17 @@
             inherit pkgs;
             src = ./.;
           }).bendProofs;
-        losos-install = import ./nix/tests/install.nix { inherit pkgs disko; };
+        losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
         losos-iso-install = import ./nix/tests/iso-install.nix { inherit pkgs self; };
-        losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs disko; };
+        losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs common; };
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.
-        losos-network-unlock = import ./nix/tests/network-unlock.nix { inherit pkgs disko; };
+        losos-network-unlock = import ./nix/tests/network-unlock.nix { inherit pkgs common; };
         # losos-install --tang-edge: the edge is the box's Tang server, and
         # refuses it once the owner reports it stolen.
-        losos-edge-unlock = import ./nix/tests/edge-unlock.nix { inherit pkgs disko; };
+        losos-edge-unlock = import ./nix/tests/edge-unlock.nix { inherit pkgs common; };
         # The edge-prefilled medium (nixosConfigurations.iso-edge): the autorun
         # install starts itself on a chip and asks the medium's edge, and a
         # chip-less box stops with a reason and touches nothing disks.
@@ -814,7 +820,7 @@
         losos-binance-onramp = import ./nix/tests/binance-onramp.nix { inherit pkgs; };
         losos-ds-render = import ./nix/tests/design-system.nix { inherit pkgs; };
         losos-front-vhost = import ./nix/tests/front-vhost.nix { inherit pkgs; };
-        losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs impermanence; };
+        losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
         losos-hardening = import ./nix/tests/hardening.nix {
           inherit pkgs;
@@ -989,11 +995,11 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
-        losos-erase = import ./nix/tests/erase.nix { inherit pkgs impermanence; };
+        losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
-        losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs impermanence; };
+        losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances joined to one mesh cluster: both register with the
         # Longhorn disk-contribution label and can reach each other on the mesh
         # LAN. The Longhorn chart and real volume replication are out of scope
@@ -1049,8 +1055,8 @@
         # Two of three keys move an escrowed payment: an edge, the buyer's
         # box and the seller's box on a local chain (nix/tests/market-escrow.nix).
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
-        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko common; };
-        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko common; };
+        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
+        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
         # LosOS Repos: Forgejo's repositories moved in, the configuration
         # repository's round trip through lososd, clone and push through
         # nginx, and who it believes (nix/tests/repos.nix).

@@ -108,7 +108,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `defaults.nix` sets them. Modules read `config.losos.X`, never bare
   `config.X`.
 - `impermanence.nix` + `disko.nix` + `boot.nix`: tmpfs root, LUKS ext4
-  `/persist` formatted unattended from `/etc/keys/persist-keyfile`. Unlock is
+  `/persist` formatted unattended from `/etc/keys/persist-keyfile`. The
+  first two set losos-project/common's `losos.common.{disko,impermanence}`
+  (flake input `common`, shared with LosOS Desktop) from `losos.*`. Unlock is
   TPM2 with no PCR binding by default; without a TPM the keyfile rides in the
   initrd on the ESP. With `losos.tpm.tang` (`--tang URL#THP`) the key is a
   Clevis JWE sealed to the TPM2 AND a Tang server instead
@@ -585,8 +587,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `updates.nix`: `system.autoUpgrade` at 03:00 from `losos.upgradeFlakeUri`
   (default `git+file:///etc/nixos#install`, set a `github:` URI to really
   upgrade), `nix.gc` at 04:30 with `--delete-older-than 14d`, five boot
-  generations, unconditional reboot at 00:07. `nix/tests/invariants.nix` pins
-  these at eval time.
+  generations, unconditional reboot at 00:07. All but the reboot go through
+  losos-project/common's `losos.common.updates`. `nix/tests/invariants.nix`
+  pins these at eval time.
 - Release channels (`losos.updates.channel`, `channels.yml`,
   `.github/scripts/channels.py`): boxes follow `channel/daily` before
   1.0.0 and `channel/weekly` from then on (`nix/version.nix` decides), or
