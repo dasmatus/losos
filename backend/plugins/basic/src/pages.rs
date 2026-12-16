@@ -1438,8 +1438,8 @@ pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
             None,
         )),
         Some(v) if v["eligible"] != Value::Bool(true) => one(ui::row_text_hint(
-            &m.t("panes.network.domains.needsStripe"),
-            &m.t("panes.network.domains.needsStripeDetail"),
+            &m.t("panes.network.domains.needsPayout"),
+            &m.t("panes.network.domains.needsPayoutDetail"),
             None,
         )),
         Some(v) => domain_list(ctx, v, off),
