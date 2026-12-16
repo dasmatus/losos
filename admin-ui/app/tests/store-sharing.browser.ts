@@ -456,8 +456,7 @@ await check('shares are listed, and revoking takes a row off the screen', async 
 
   await page.getByTestId('store-sharing-mode').locator('[data-view="link"]').click();
   await page.getByTestId('store-sharing-create').click();
-  const link = page.locator('[data-testid="store-sharing-created"][data-mode="link"]');
-  await link.waitFor();
+  await page.locator('[data-testid="store-sharing-created"][data-mode="link"]').waitFor();
   const second = await createdToken(page);
 
   const rows = page.locator('[data-testid="store-sharing-share"]');

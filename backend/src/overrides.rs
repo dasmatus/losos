@@ -46,17 +46,14 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 }
 "#;
 
-/// Option prefixes an older box's `overrides.nix` may still assign, for
-/// things the box no longer has: Nextcloud (`nextcloud.*`, and `aio.*`
-/// from before its rename) and the admin password kept for it
-/// (`keyring.*`), and rathole's settings on the box (`proxy.bootstrapTokenFile`,
-/// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), which the QUIC tunnel
-/// replaced, and the external harnesses LosOS Tag once named
-/// (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`), which the box never
-/// shipped, and the tag's spillover pair (`tag.spillover*`), which nothing
-/// read. `modules/options.nix` still accepts and ignores them so
-/// such a file evaluates; lososd drops their lines whenever it writes the
-/// file, and the gate does not hold them against an Apply.
+/// Option prefixes an older box's `overrides.nix` may still assign for things
+/// the box no longer has: Nextcloud (`nextcloud.*`, `aio.*`) and its admin
+/// password (`keyring.*`), rathole's settings (`proxy.bootstrapTokenFile`,
+/// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), and LosOS Tag's unshipped
+/// harnesses (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`) and unread
+/// spillover pair (`tag.spillover*`). `modules/options.nix` accepts and ignores
+/// them so such a file evaluates; lososd drops their lines whenever it writes
+/// the file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
     "nextcloud.",
     "keyring.",

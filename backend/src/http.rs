@@ -3698,11 +3698,10 @@ fn listen_for_git_events(api: &web::Data<Api>) {
     }
 }
 
-/// LosOS Tag's threads, when the tag runs on this box: the chat listener,
-/// while LosOS Chat runs, hears every room's unencrypted messages over the
-/// application service's `/sync` ([`listen_tag_events`]), and asks run on
-/// the queue
-/// ([`crate::tag::queue::run`]), whose answers post back into the rooms.
+/// LosOS Tag's threads, when the tag runs on this box: asks run on the queue
+/// ([`crate::tag::queue::run`]) with LosOS Chat on or off, and while Chat runs
+/// the listener hears every room's unencrypted messages over the application
+/// service's `/sync` ([`listen_tag_events`]); answers post back into rooms.
 fn listen_for_tag(api: &web::Data<Api>) {
     if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
         return;
@@ -3721,8 +3720,6 @@ fn listen_for_tag(api: &web::Data<Api>) {
         }))
         .ok();
     });
-    // Only the rooms' listener needs LosOS Chat; an ask from a page or a
-    // call runs on the queue with chat off too.
     if api.chat.live() {
         listen_tag_events(api.clone());
     }

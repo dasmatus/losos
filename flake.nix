@@ -962,9 +962,9 @@
         # One file through Mail, LosOS Cloud, Notes and the box's AI on one
         # box, with the pull request's pictures (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # Every AI feature asks the box's one model, loaded once and kept
-        # loaded on a 4 GiB box (nix/tests/assistant-models.nix).
+        # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
+        losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
