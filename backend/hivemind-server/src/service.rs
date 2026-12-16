@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use losos_hivemind::hybrid::{SignPublic, Signer};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -17,6 +18,21 @@ use crate::link::{Me, Session};
 use crate::pair_link::{Card, Pairing};
 use crate::public::PublicBytes;
 use crate::serve::Boxes;
+
+/// How long an incoming connection may take before it is dropped.
+#[derive(Debug, Clone, Copy)]
+enum Wait {
+    /// The WebSocket upgrade, and then the link's handshake.
+    Handshake,
+}
+
+impl Wait {
+    fn duration(self) -> Duration {
+        match self {
+            Self::Handshake => Duration::from_secs(20),
+        }
+    }
+}
 
 /// What every link and request of this box shares.
 pub struct Service {
@@ -70,7 +86,8 @@ impl Service {
             path = req.uri().path().to_string();
             Ok(resp)
         };
-        let Ok(ws) = tokio_tungstenite::accept_hdr_async(stream, read_path).await else {
+        let accept = tokio_tungstenite::accept_hdr_async(stream, read_path);
+        let Ok(Ok(ws)) = tokio::time::timeout(Wait::Handshake.duration(), accept).await else {
             return;
         };
         match path.as_str() {
@@ -103,7 +120,9 @@ impl Service {
             name: &self.name,
             signer: &self.signer,
         };
-        let Ok(mut session) = Session::answer(ws, &me, |n| pinned.get(n).cloned()).await else {
+        let answer = Session::answer(ws, &me, |n| pinned.get(n).cloned());
+        let Ok(Ok(mut session)) = tokio::time::timeout(Wait::Handshake.duration(), answer).await
+        else {
             eprintln!("<4>hivemind: a link was refused at its handshake");
             return;
         };

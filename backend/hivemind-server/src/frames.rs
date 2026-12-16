@@ -67,12 +67,26 @@ impl Frame {
         w.0
     }
 
+    /// A person id as a peer may send it: 1 to 64 lowercase hex digits,
+    /// so it can never name a folder outside that person's own.
+    fn person_id(raw: &[u8]) -> Result<String, Error> {
+        let fits = (1..=64).contains(&raw.len())
+            && raw
+                .iter()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b));
+        if !fits {
+            return Err(Error::Malformed);
+        }
+        String::from_utf8(raw.to_vec()).map_err(|_| Error::Malformed)
+    }
+
     /// # Errors
-    /// [`Error::Malformed`] when `bytes` is not one whole frame.
+    /// [`Error::Malformed`] when `bytes` is not one whole frame, or names
+    /// a person id that is not lowercase hex.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
         let mut r = Reader(bytes);
         let tag = r.byte()?;
-        let person = String::from_utf8(r.bytes()?.to_vec()).map_err(|_| Error::Malformed)?;
+        let person = Self::person_id(r.bytes()?)?;
         let frame = match tag {
             t if t == Tag::Head as u8 => Self::Head {
                 person,
@@ -132,5 +146,16 @@ mod tests {
         .encode();
         bytes.pop();
         assert!(Frame::decode(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_person_id_that_names_another_folder_is_refused() {
+        for person in ["", "..", "../x", "AB12", "ab/12", &"a".repeat(65)] {
+            let bytes = Frame::Drop {
+                person: person.into(),
+            }
+            .encode();
+            assert!(Frame::decode(&bytes).is_err(), "{person:?}");
+        }
     }
 }

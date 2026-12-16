@@ -34,21 +34,13 @@ impl Boxes<'_> {
     pub async fn handle(&self, peer: &str, frame: Frame) -> Result<Vec<Frame>, Error> {
         match frame {
             Frame::Head { person, head } => {
-                let role = self.role(&person).await?.unwrap_or(Role::Candidate);
-                if role == Role::Candidate && self.standby {
-                    self.index
-                        .set_person(&person, role, &head)
-                        .await
-                        .map_err(|_| Error::Storage)?;
-                    self.index
-                        .set_home(&person, peer)
-                        .await
-                        .map_err(|_| Error::Storage)?;
-                }
+                self.take_head(peer, &person, &head).await?;
                 Ok(Vec::new())
             }
             Frame::Want { person, ids } => Ok(self.answer(&person, &ids)),
-            Frame::Objects { person, .. } if self.role(&person).await?.is_none() => Ok(Vec::new()),
+            Frame::Objects { person, .. } if !self.sent_by_home(peer, &person).await? => {
+                Ok(Vec::new())
+            }
             Frame::Objects { person, objects } => {
                 let mut store = FileStore::new(&self.root, &person);
                 let mut bytes = 0i64;
@@ -63,13 +55,8 @@ impl Boxes<'_> {
                 Ok(Vec::new())
             }
             Frame::Drop { person } => {
-                let home = self
-                    .index
-                    .home_of(&person)
-                    .await
-                    .map_err(|_| Error::Storage)?;
                 if self.role(&person).await? == Some(Role::Candidate)
-                    && home.as_deref() == Some(peer)
+                    && self.sent_by_home(peer, &person).await?
                 {
                     FileStore::new(&self.root, &person)
                         .drop_all()
@@ -82,6 +69,37 @@ impl Boxes<'_> {
                 Ok(Vec::new())
             }
         }
+    }
+
+    /// Take `head` for `person` only as a candidate, and only from the box
+    /// already recorded as their home, or from the first box to name it.
+    async fn take_head(&self, peer: &str, person: &str, head: &[u8]) -> Result<(), Error> {
+        let fresh = match self.role(person).await? {
+            None if self.standby => true,
+            Some(Role::Candidate) if self.sent_by_home(peer, person).await? => false,
+            _ => return Ok(()),
+        };
+        self.index
+            .set_person(person, Role::Candidate, head)
+            .await
+            .map_err(|_| Error::Storage)?;
+        if fresh {
+            self.index
+                .set_home(person, peer)
+                .await
+                .map_err(|_| Error::Storage)?;
+        }
+        Ok(())
+    }
+
+    /// Whether `peer` is the box recorded as `person`'s home here.
+    async fn sent_by_home(&self, peer: &str, person: &str) -> Result<bool, Error> {
+        let home = self
+            .index
+            .home_of(person)
+            .await
+            .map_err(|_| Error::Storage)?;
+        Ok(home.as_deref() == Some(peer))
     }
 
     async fn role(&self, person: &str) -> Result<Option<Role>, Error> {
