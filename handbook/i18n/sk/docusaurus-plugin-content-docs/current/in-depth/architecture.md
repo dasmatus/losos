@@ -267,13 +267,13 @@ zoznam je jeden riadok `[ "a" "b" ]`, iba reťazce.
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn je preč a s ním aj režimy aplikácií: LosOS Cloud a LosOS Repos
 bežia na hostiteľovi, každá pod vlastným používateľom, a vlastný lokálny k3s
-klaster zariadenia prevádzkuje iba aplikácie inštalované ako `shared`. nginx
+klaster zariadenia prevádzkuje iba charty, ktoré staršie zariadenie nainštalovalo ako `shared`, kým ich neodstránite. nginx
 drží webové porty 80 a 443. Smeruje podľa cesty na mDNS mene
 zariadenia (`<hostName>.local/cloud/` a adresy, ktoré volajú aplikácie
 Nextcloud, `/repos/`) a na tom istom vhoste servíruje administračnú SPA.
 Aplikácie, ktoré vlastník nainštaluje ako
 `notshared`, a vlastné aplikácie zariadenia naopak bežia na Podmane bez
-roota cez Podman Compose (`modules/apps.nix`,
+roota ako quadlety (`modules/apps/`,
 [Formát aplikácií](app-format.md)), takže zariadenie, ktoré nič nezdieľa,
 pre ne nepotrebuje klaster. Každú
 nainštalovanú aplikáciu otvorí na porte z `losos.apps.ports` v lokálnej sieti
@@ -328,7 +328,8 @@ tam pohne všetkými.
 Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Repos**.
 Obe dostanú logá nakreslené z `admin-ui/themes/brand/`.
 `marks.py` zabalí `salmon.png`, živého lososa kisuča vystrihnutého z
-fotografie NOAA Fisheries, do SVG a skopíruje ho do SPA a príručky. Zostavenie
+fotografie NOAA Fisheries, ktorého losos-project/common uchováva pre LosOS
+aj LosOS Desktop, do SVG a skopíruje ho do SPA a príručky. Zostavenie
 z nich vyrenderuje každé PNG aj `.ico`. 31. októbra, podľa vlastného dátumu
 návštevníka, ukážu administračné stránky a príručka namiesto toho
 `plate.png`, tanier lososa z Matusovej vlastnej fotografie. `brand/CREDITS.md`
@@ -354,7 +355,7 @@ a je určený na zmazanie. V `edge/registrar` potreboval iba dve zmeny.
 mohol putovať medzi procesmi, a `import` uplatní TTL heartbeatu, pretože
 medzitým nebežal žiadny zosúlaďovač.
 
-Tunel, Traefik, mesh ani brána Stripe tam bežať nemôžu, takže na tomto
+Tunel, Traefik, mesh ani trh tam bežať nemôžu, takže na tomto
 hostiteľovi `/cluster/join` a `/market/*` odpovedajú 503 a `/tunnel-pin`
 404. Zoznam `crates` v `devenv.nix` a CI ho lintujú a testujú ako ostatné dva
 crates. `nix build` ho nikdy nevidí. Jeho `tests/postgres.rs` beží iba vtedy,
@@ -432,7 +433,7 @@ textovom režime. Pri BIOS-e zostáva grafický režim GRUB-u jadru
 `startup-sound.nix` (`losos.startupSound.enable`, predvolene zapnuté)
 zahrá posledných sedem sekúnd hudby z úvodného filmu, keď sa spustí služba
 s bannerom, na každom výstupnom zariadení, ktoré ALSA nájde.
-`modules/startup-sound/render.py` ho syntetizuje pri zostavení, takže v
+`modules/branding/sound/` v losos-project/common ho syntetizuje pri zostavení, takže v
 repozitári nie je žiadna nahrávka. Nočný reštart a reštart po aktualizácii
 zostávajú tiché: pri vypínaní kvôli reštartu sa v
 `/var/lib/losos-startup-sound` zanechá značka a ďalší štart ju namiesto

@@ -279,13 +279,13 @@ verstümmelte. Und eine Liste ist eine Zeile `[ "a" "b" ]`, nur Strings.
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn ist weg, und mit ihm die App-Modi: LosOS Cloud und LosOS Repos
 laufen auf dem Host, jeder unter einem eigenen Benutzer, und der eigene
-lokale k3s-Cluster der Box betreibt nur die als `shared` installierten Apps.
+lokale k3s-Cluster der Box betreibt nur die Charts, die eine ältere Box als `shared` installiert hat, bis sie entfernt sind.
 nginx belegt die Webports 80 und 443. Er routet nach
 Pfad auf dem mDNS-Namen der Appliance (`<hostName>.local/cloud/` und die
 Adressen, die die Nextcloud-Apps aufrufen, `/repos/`) und liefert die
 Admin-SPA auf demselben vhost aus. Apps, die ein Besitzer als `notshared`
 installiert, und die eigenen Apps der Box laufen dagegen auf Podman ohne
-root mit Podman Compose (`modules/apps.nix`, [App-Format](app-format.md)),
+root als Quadlets (`modules/apps/`, [App-Format](app-format.md)),
 sodass eine Box, die nichts teilt, für sie keinen Cluster braucht. Jede
 installierte App öffnet Traefik (`losos-traefik`, unter einem eigenen
 Benutzer) auf einem Port aus `losos.apps.ports` im lokalen Netz. Die Routen
@@ -345,7 +345,8 @@ sodass eine dort geänderte Farbe alle mitzieht.
 Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Repos**.
 Beide bekommen Logos, die aus `admin-ui/themes/brand/`
 gezeichnet sind. `marks.py` verpackt `salmon.png`, einen lebenden
-Silberlachs, ausgeschnitten aus einem Foto von NOAA Fisheries, in die SVGs
+Silberlachs, ausgeschnitten aus einem Foto von NOAA Fisheries, den
+losos-project/common für LosOS und LosOS Desktop gemeinsam aufbewahrt, in die SVGs
 und kopiert ihn in die SPA und das Handbuch. Der Build rendert daraus jedes
 PNG und die `.ico`. Am 31. Oktober, nach dem eigenen Datum des Betrachters,
 zeigen die Admin-Seiten und das Handbuch stattdessen `plate.png`, einen
@@ -374,7 +375,7 @@ Router und Abgleicher ohne Listener und Timer, und `serve` ruft es auf.
 Registry zwischen Prozessen wandern kann, und `import` wendet die
 Heartbeat-TTL an, weil dazwischen kein Abgleicher lief.
 
-Tunnel, Traefik, Mesh und Stripe-Gate können dort nicht laufen, daher
+Tunnel, Traefik, Mesh und der Marktplatz können dort nicht laufen, daher
 antworten auf diesem Host `/cluster/join` und `/market/*` mit 503 und
 `/tunnel-pin` mit 404. Die `crates`-Liste in `devenv.nix` und CI linten
 und testen es wie die anderen beiden Crates. `nix build` sieht es nie. Sein
@@ -461,7 +462,7 @@ BIOS behält der Kernel den Grafikmodus von GRUB (`gfxpayloadBios =
 `startup-sound.nix` (`losos.startupSound.enable`, standardmäßig an) spielt
 die letzten sieben Sekunden der Musik aus dem Launch-Film, sobald der
 Banner-Dienst läuft, auf jedem Ausgabegerät, das ALSA findet.
-`modules/startup-sound/render.py` synthetisiert ihn beim Bauen, das
+`modules/branding/sound/` in losos-project/common synthetisiert ihn beim Bauen, das
 Repository enthält also keine Aufnahme. Der nächtliche Neustart und der
 Neustart nach einem Update bleiben still: beim Herunterfahren für einen
 Neustart bleibt eine Markierung in `/var/lib/losos-startup-sound` zurück, und

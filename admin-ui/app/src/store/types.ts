@@ -22,7 +22,9 @@ export type StoreKind =
   /** A skill: instructions an assistant carries. */
   | "skill"
   /** A shared configuration (Tag/Assistant config sharing). */
-  | "config";
+  | "config"
+  /** A LosOS Office document template, copied into LosOS Cloud. */
+  | "template";
 
 /** One entry in a catalog. */
 export interface StoreItem {
@@ -101,6 +103,12 @@ export interface StoreInstalled {
   values?: Record<string, unknown>;
   /** ISO-8601 time it was installed. */
   installedAt: string;
+  /** A template's LosOS Cloud account; the box lists it only to them. */
+  cloudUser?: string;
+  /** A template's copy in LosOS Cloud, from the install's answer. */
+  cloudPath?: string;
+  /** Whether a copy was there already and was kept. */
+  keptExisting?: boolean;
 }
 
 /** Answer from GET /api/store/installed. */

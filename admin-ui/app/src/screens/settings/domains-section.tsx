@@ -12,10 +12,10 @@ import { useDomains } from "./use-domains";
 
 /* A domain the owner already has, pointing at this box.
  *
- * Only an official LosOS edge hands these out, and only to a box whose Stripe
- * account Stripe has checked: that account is the one thing that ties a box
- * to a real, accountable person, and a domain on the edge's certificate
- * resolver is something a stranger could otherwise abuse. The edge gives the
+ * Only an official LosOS edge hands these out, and only to a box the market
+ * can pay (a payout address or coin key, sent with the box's UUID): a domain
+ * on the edge's certificate resolver is something a stranger could otherwise
+ * abuse. The edge gives the
  * box a name in its own DNS zone (`target`), the owner points a CNAME there
  * and publishes one TXT value, and the edge routes the domain once it sees
  * both. Nothing here is a setting of this box, so the section sits outside
@@ -34,7 +34,7 @@ const WALLET_SEEN: Record<Exclude<DomainWalletSeen, "found">, MessageKey> = {
 };
 
 const PROBLEM: Record<DomainProblem, MessageKey> = {
-  stripeAccount: "panes.network.domains.problem.stripeAccount",
+  noPayout: "panes.network.domains.problem.noPayout",
   txtMissing: "panes.network.domains.problem.txtMissing",
   txtWrong: "panes.network.domains.problem.txtWrong",
   notPointing: "panes.network.domains.problem.notPointing",
@@ -90,8 +90,8 @@ export function DomainsSection({ locked }: { locked: boolean }) {
       <Group>
         <Row last>
           <RowText
-            title={t("panes.network.domains.needsStripe")}
-            hint={t("panes.network.domains.needsStripeDetail")}
+            title={t("panes.network.domains.needsPayout")}
+            hint={t("panes.network.domains.needsPayoutDetail")}
           />
         </Row>
       </Group>

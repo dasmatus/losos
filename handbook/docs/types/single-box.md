@@ -43,7 +43,7 @@ itself, and the update path needs no edge.
 | Network      | Name                        | `losos` until you set one in the wizard           |
 | Network      | Encrypt the connection      | on; the certificate is the box's own              |
 | Network      | Reachable from outside      | off, which is what makes it a box on its own      |
-| Apps         | LosOS Repos                   | on                                                |
+| Store        | LosOS Repos                   | on                                                |
 | Hardware     | Graphics                    | off unless the box has a GPU you want pods to use |
 | Security     | the four extra protections  | off; each one costs something                     |
 

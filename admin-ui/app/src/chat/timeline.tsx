@@ -22,6 +22,7 @@ import { toast } from "@/components/ui/toast";
 import { contextMenu, copyText, type MenuBuilder } from "@/lib/context-menu";
 import { getLocale, INTL_TAG } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { EmojiButton } from "@/emoji/emoji-button";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { callable, callEnded, callEvent, useCalls } from "./calls";
@@ -31,7 +32,7 @@ import { buildItems, continues, type Item, type Message, memberName, plainBody, 
 import { typingLabel, typingMembers } from "./typing";
 import { useTypingTick } from "./use-typing";
 import { canMakeIssue, issueTitleFrom, newIssueHref, quotedFrom } from "@/lib/intents";
-import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, Flag, MessageSquare, Pen } from "@keyline-icons/react";
+import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, FaceSmilePlus, Flag, MessageSquare, Pen } from "@keyline-icons/react";
 
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "👀"] as const;
 
@@ -173,6 +174,7 @@ function QuickReactions({ client, room, item, live }: { client: MatrixClient; ro
         "pointer-events-none absolute top-full left-15 z-10 flex -translate-y-1 items-center gap-0.5 rounded-full border border-line bg-surface p-0.5 opacity-0 shadow-card",
         "transition-opacity duration-150 motion-reduce:transition-none",
         "group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+        "has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100",
       )}
     >
       {QUICK_REACTIONS.map((key) => {
@@ -193,6 +195,16 @@ function QuickReactions({ client, room, item, live }: { client: MatrixClient; ro
           </button>
         );
       })}
+      <EmojiButton
+        label={t("emoji.react")}
+        side="bottom"
+        onPick={toggle}
+        render={
+          <button type="button" className="grid size-6 place-items-center rounded-full text-muted hover:bg-sunk hover:text-ink data-popup-open:bg-sunk">
+            <KeylineIcon icon={FaceSmilePlus} className="size-3.5" />
+          </button>
+        }
+      />
     </div>
   );
 }

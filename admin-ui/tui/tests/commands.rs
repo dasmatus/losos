@@ -60,8 +60,8 @@ fn edge_handler() -> Box<common::Handler> {
         ("GET", "/secrets") => (
             200,
             json!([
-                { "name": "STRIPE_KEY", "sealed": true, "updated": 1_760_000_000 },
-                { "name": "stripe-webhook-secret", "sealed": false, "updated": null },
+                { "name": "usdc-releaser-key", "sealed": true, "updated": 1_760_000_000 },
+                { "name": "usdc-rpc-base", "sealed": false, "updated": null },
             ]),
         ),
         ("POST", "/secrets") => (200, json!({ "sealed": body["name"] })),
@@ -281,24 +281,24 @@ fn logs_in_to_an_edge_and_runs_the_edge_commands() {
     let r = client.run(&["edge", "secret", "list"], "");
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(
-        r.out.contains("STRIPE_KEY") && r.out.contains("2025-10-09T08:53:20Z"),
+        r.out.contains("usdc-releaser-key") && r.out.contains("2025-10-09T08:53:20Z"),
         "{}",
         r.out
     );
 
     let r = client.run(
-        &["edge", "secret", "set", "stripe-webhook-secret"],
-        "whsec_secret\n",
+        &["edge", "secret", "set", "usdc-rpc-base"],
+        "https://base.example/key\n",
     );
     assert_eq!(r.code, 0, "{}", r.err);
     let calls = edge.calls.lock().unwrap().clone();
     assert_eq!(
         calls.last().unwrap().2,
-        json!({ "name": "stripe-webhook-secret", "value": "whsec_secret" })
+        json!({ "name": "usdc-rpc-base", "value": "https://base.example/key" })
     );
-    assert!(!r.out.contains("whsec_secret"));
+    assert!(!r.out.contains("https://base.example/key"));
 
-    let r = client.run(&["edge", "secret", "set", "stripe-webhook-secret"], "");
+    let r = client.run(&["edge", "secret", "set", "usdc-rpc-base"], "");
     assert_eq!(r.code, 1, "an empty value is refused");
 
     let r = client.run(&["edge", "reconcile"], "");

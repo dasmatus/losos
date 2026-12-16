@@ -36,7 +36,7 @@ bun run dev | typecheck | test:browser              # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
-Fourteen Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
+Twelve Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
 (the terminal envelope, its own workspace, a path dependency of lososd, the
 registrar and the client), `backend/edge-path` (lososd's edge path rule, its
 own workspace, also read by LosOS Desktop's network machine), `backend/mdx` (`losos-mdx`, MDX and Markdown to
@@ -44,15 +44,14 @@ sanitized HTML for Office and Notes, its own workspace, also built for the
 browser with its `wasm` feature), `backend/plugins` (lososd's WebAssembly plugins,
 their SDK and WIT, its own workspace, linted for the host and wasm32), `backend/sheets-core` (the Sheets
 formula grammar, its own workspace, also built to wasm), `edge/registrar/`, `edge/vercel/` (outside the
-flake), the terminal client `admin-ui/tui`, and Diagrams' `admin-ui/lab/core`,
-`admin-ui/lab/virt-rpc` and `admin-ui/lab/render` (built for wasm32), and
+flake), the terminal client `admin-ui/tui`, Diagrams' `admin-ui/lab/core`
+(built for wasm32), and
 the Solana escrow program `edge/contracts/solana` (`cargo build-sbf`, outside
 the flake), and the LosOS app's Tauri 2 shell `admin-ui/app/src-tauri`
 (formatted, linted, tested and built by `.github/workflows/native-app.yml`,
-whose runners carry the WebKitGTK the devenv does not). All fourteen must pass clippy with `-D warnings` and rustfmt; the git hooks
-in `nix/hooks`, `lint` and CI each check it. Bevy is a wasm32-only dependency of
-`render`, so `lint-wasm` and CI's `clippy-wasm` lint its WebGL2 and WebGPU
-builds too, one after the other. `nix develop` is a toolchain-only shell for people without devenv.
+whose runners carry the WebKitGTK the devenv does not). All twelve must pass clippy with `-D warnings` and rustfmt; the git hooks
+in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
+`clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
 the files a change touches: pre-commit runs rustfmt, clippy, the Nix lints,
 the pins and hashes, the admin UI typecheck and CI's whole eval job
@@ -266,29 +265,23 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `client_request_timeout` because its handlers block; one worker per core
   and the 5 s default 408'd chat on a two-core box.
 - LosOS Diagrams at `/diagrams/` (sidebar entry Diagrams; `/lab/` 301s
-  there; internal names stay `lab`: the section, `/api/lab/*`, the crates,
-  `src/lab/`): a screen of the admin SPA at `/diagrams`, laid out like Mail
-  (`src/lab/app.tsx`, a lazy chunk; the shell widens on that route) over a
-  Rust core in WebAssembly (`admin-ui/lab/core`, `losos-lab-core`, contract
-  in its README). The admin CSP carries `'wasm-unsafe-eval'` for it; the
-  hosted copy alone builds `admin-ui/app/diagrams/index.html`
-  (`LOSOS_LAB_HOSTED=1`). Its default view is a JSON Canvas
-  1.0 editor (`core/src/canvas/`, `src/lab/canvas/`): files are `.canvas`
-  with Advanced Canvas `styleAttributes`, unknown keys kept on save;
-  devices are cards with `losos.device`, cables edges with `losos.link`,
-  machine cards `losos.machine` over `/api/vms`. It opens and saves in LosOS
-  Cloud with `ifMatch`, and Cloud opens `.canvas` in it
-  (`src/cloud/open-diagrams.ts`). The box copy has simulated consoles, or libvirt
-  guests through `losos-registrar lab` with `losos.lab.libvirt.enable`;
-  `admin-ui/lab/engine/build.ts` and `lab.yml` build the hosted copy with
-  qemu-wasm guests and deploy it to Vercel when the secrets exist.
-  `admin-ui/lab/virt-rpc` is a WebAssembly libvirt client for the helper's
-  relay. `admin-ui/lab/render` (`losos-lab-render`) is the GPU canvas: Bevy
-  0.19.1 on WebGPU or WebGL2, the two views as a 3D scene under an
-  orthographic camera, in one module with the core. The page draws with the
-  SVG canvas first, then loads one module (`src/lab/render.ts`), replays the
-  core's calls into that module's `Lab` and swaps `bevy-canvas.tsx` in;
-  anything that fails leaves it on SVG. No Python in Diagrams.
+  there; internal names stay `lab`: the section, `/api/lab/*`, the crate,
+  `src/lab/`): an infinite canvas in the admin SPA (`src/lab/app.tsx`, a
+  lazy chunk; the route fills the window) over a Rust model in
+  WebAssembly (`admin-ui/lab/core`, `losos-lab-core`, contract in its
+  README; the admin CSP carries `'wasm-unsafe-eval'` for it). Files are
+  JSON Canvas 1.0 `.canvas` with Advanced Canvas `styleAttributes`,
+  unknown keys kept on save, so Obsidian opens them. Cards are text, notes,
+  shapes, groups, links, Cloud files, devices (`losos.device`) and machines
+  (`losos.machine` over `/api/vms`); the page is `stage/` (SVG drawing,
+  gestures, snapping), `panels/` (tool bar, layers, properties), `ops/`
+  (what a click does) and `live/` (the shared room). It opens and saves in
+  LosOS Cloud with `ifMatch`, and Cloud opens `.canvas` in it
+  (`src/cloud/open-diagrams.ts`). A diagram is edited together through the
+  Yjs room every Cloud file has (`?share=` for a mesh share), with each
+  person's cursor drawn with their profile picture (initials for a person
+  on another box, which the CSP's `img-src` keeps out). No Python in
+  Diagrams.
 - `cloud.nix` + `backend/src/cloud/` (`losos-cloud`): LosOS Cloud, the
   owner's files, photos, calendars, contacts and boards, in the browser at
   `/cloud/` (`admin-ui/app/cloud/`) and to the Nextcloud desktop and phone
@@ -309,7 +302,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `containers.nix`, `cluster.nix`: the box's own k3s server runs only the
   apps of its shared side (sharing on and in a mesh); `services.rke2`
   (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
-  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (apps.nix).
+  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
@@ -354,19 +347,17 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
-- `apps.nix` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
-  user picks the runtime. `notshared` apps (a chart from the Apps pane's
-  search, a Compose file in the LosOS app format from `POST
-  /api/apps/compose`, the box's own `losos.apps.builtin`) run on rootless
-  Podman Compose as `notshared`, `losos-podman-app@<name>`, no cluster
-  needed; `compose.rs` turns `helm template` output into Compose and
-  refuses privileges. Each one's Compose file is committed, as `notshared`,
-  to that user's own Git repo `/var/lib/losos-podman/notshared/apps`, apart
-  from `/etc/nixos`. `shared` apps are Helm releases in the box's own k3s,
-  only where that cluster runs. `losos-app-<name>` transient units do the
-  work; the `losos-shape` rules (`losos-app-shape`) put every pod on the
-  host network without root, turn claims into folders in that user's data
-  domain and refuse a chart that needs more. `losos-traefik` (its own
+- `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
+  user picks the account. Apps (a Compose file in the LosOS app format from
+  `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
+  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
+  cluster needed; Helm and the chart search are gone, and a chart an older
+  box installed is only removable. `losos-app-shape` (`compose.rs`) puts
+  every service on the host network without root, turns volumes into
+  folders in that user's data domain and refuses privileges. Each one's
+  Compose file is committed, as `notshared`, to that user's own Git repo
+  `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
+  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
@@ -429,12 +420,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   pauses suggestion-origin work and never drops it, the reaper sweeps
   done jobs on the normal or the compressed (60 s floor) threshold and
   logs why, and an answer's own `@handle` hands the turn to the next
-  assistant (three handoffs, then the thread stops). Asks run on T3 Code
-  when the box ships it (`tag.t3Bin`), OpenCode else, and the box's own
-  Ollama model when neither — one unified model (`tag.model`, Bonsai 27B
-  by default, shared with the builder and assistant), spilling 50–75% of
-  layers to the mesh's head (`tag.meshUrl`, OpenAI-compatible) when the
-  box cannot hold it. User-defined confidentiality levels grade areas
+  assistant (three handoffs, then the thread stops). Every ask runs one
+  loop (`queue::turn`) on the box's own Ollama model, the one model
+  every AI feature shares (`ai.model`, Qwen 3.5 0.8B by default, kept
+  loaded), calling the box's tools natively for a few rounds; when the box
+  cannot answer, the mesh's head (`tag.meshUrl`, OpenAI-compatible)
+  answers the same prompt. User-defined confidentiality levels grade areas
   (cloud paths, repos, rooms, mailboxes, units); a tag reads an area only
   at or above its clearance, and `GET /api/search` is the unified search
   (cloud FTS + git grep + the person's JMAP + the ring), every hit
@@ -511,8 +502,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. `nix/tests/hardening.nix`
-  asserts both halves.
+  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. The kernel half is
+  losos-project/common's `hardening` module (flake input `common`, shared
+  with LosOS Desktop); this file sets it from `losos.hardening.*` and keeps
+  the appliance's own half. `nix/tests/hardening.nix` asserts both halves.
 - `secure-boot.nix` (iso only): the medium's `EFI/BOOT/BOOTX64.EFI` is a
   signable UKI (ukify: kernel + initrd + cmdline) in place of GRUB, with
   the squashfs's SHA-256 on the signed cmdline and a stage-1 unit that
@@ -523,8 +516,8 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   certificate is `nix/keys/secure-boot-db.pem`.
 - `branding.nix` (both systems) and `live-branding.nix` (iso only): LosOS
   and the release tag from `nix/version.nix` on the boot menus, the boot
-  pictures (`brand-art.nix`, drawn from the salmon), os-release, the console
-  palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
+  pictures (losos-project/common's `branding` module, drawn from the
+  salmon), os-release, the console palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
   file: `version.yml` opens a `bot/version-<tag>` pull request that moves it
   to the newest tag, and the release and `tui` jobs stamp the tag over it
   before they build.
@@ -540,7 +533,8 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   under it. `nix/tests/installer-screen.nix` asserts both modes.
 - `startup-sound.nix` (install only, `losos.startupSound.enable`): the end
   of the launch film's score, synthesised at build time by
-  `modules/startup-sound/render.py` (no recording in the tree), played on
+  losos-project/common (`losos.common.branding.sound`, no recording in
+  either tree), played on
   every ALSA output once `losos-console` is up. A reboot leaves a marker so
   the nightly reboots stay quiet.
 - `builder.nix` + `backend/src/builder.rs` (install only,
@@ -631,7 +625,8 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   Postgres, for demos. `/cluster/join` and `/market/*` answer 503 there.
 - `edge/registrar/src/{domains,zone}.rs` + `losos.edge.dns`: an official
   edge serves its own zone with Knot and routes an owner's domain once its
-  TXT token and CNAME check out, only for a box with a ready Stripe account.
+  TXT token and CNAME check out, only for a box the market can pay (a payout
+  address or coin key, sent with its box UUID).
   lososd writes the live names to `/var/lib/losos-public-names`, which
   LosOS Login reads for its cookie domains.
 - Traefik finds the boxes through its HTTP provider: it polls the
@@ -649,14 +644,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   state (`relay-routes.json` beside the registry, no etcd) and binds a box
   to a local edge only by the box's relay pass, an HMAC the local edge
   forwards but cannot make.
-- `edge/registrar/src/market.rs`: Stripe Connect, third opt-in of the
-  registrar. The key lives only in the `losos-stripe-gate` unit, reached over
-  `/run/losos-stripe-gate/gate.sock`.
-  The key's prefix is the mode (`stripe_mode.rs`): test and live each keep
-  their own ledger (`market-test.json`, `market.json`), and a signed event
-  from the other mode is refused. `modules/edge-credentials.nix` and
-  `.github/workflows/edge-credentials.yml` seal `STRIPE_KEY` and the webhook
-  secrets from Actions secrets over a forced-command SSH key.
+- `edge/registrar/src/market.rs`: the market, third opt-in of the
+  registrar, USDC and coins only (`--market-usdc`; no card payments). The
+  USDC networks are the mode (`market/mode.rs`): test and live each keep
+  their own ledger (`market-test.json`, `market.json`), and an edge never
+  mixes them. Secrets are sealed on the edge (`losos-seal-credential`,
+  `modules/edge-credentials.nix`) through the terminal client.
   USDC is held in `LososEscrow` on EVM networks and in the `losos-escrow`
   program on Solana (`edge/contracts/solana`, `solana_escrow.rs`, signed by
   a key derived from the EVM releaser's); a live edge counts no payment into
@@ -670,7 +663,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the Stripe gate enforces. KubeVirt and CDI from
+  with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from
   pinned manifests, disks on the hosting box in `losos-vm-local` (Retain).
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
@@ -768,7 +761,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 18. `tenantsJson` in `modules/edge.nix` must keep the `market` key or every
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
     when the market is off; the SPA latches a 404 as "not served". Never add
-    an operation that forwards arbitrary Stripe calls through the gate.
+    a registrar key that can move escrowed money alone.
 19. In `nix/fast-build.nix` the stdenv is mold first with ccache around it,
     and `RUSTC_WRAPPER` is a script not named `sccache`. Either way round
     silently caches nothing.
@@ -795,6 +788,13 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     Screenshots are committed under `.github/screenshots/<topic>/` and
     embedded by a short-SHA raw URL; an attribution block, when one is
     required, goes above the template as the first two lines.
+26. No file over 200 lines, no function over 100. `nix/check-lines.ts`
+    (pre-commit, `check-lines`, CI's `pins` job) fails on a new long file
+    and on any file in `nix/line-limit.json` that grows; clippy's `all`,
+    `pedantic`, `perf` and `too_many_lines` are denied, never silenced by an
+    `allow` or `expect` attribute. Split by purpose, one job per file with a
+    name that says it, then run `bun nix/check-lines.ts --update`. Never
+    add to the baseline.
 
 ## Rationalizations to reject
 
@@ -808,6 +808,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 | "`nix build` passed" | It compiled. The suites run in `devenv test` and CI only. |
 | "A `192.168.*` wildcard is simpler than a header" | It trusts `192.168.attacker.example` too. |
 | "A pod-CIDR deny adds depth" | There is no pod CIDR to match; the pods share the host's netns. |
+| "It is only a few lines over 200" | The baseline only shrinks. Split the file by purpose instead of growing it. |
 | "Attribution trailers are standard practice" | Not here. The hook refuses them and the bot rewrites history to remove them. |
 
 ## Before you finish
@@ -1020,7 +1021,8 @@ Login's page ships it byte for byte (as `losos-tokens.css`) and maps its own
 variables onto it — change a colour there and everything moves together.
 Owners see the two apps as **LosOS Cloud** and **LosOS Repos**, and both get
 logos drawn from `admin-ui/themes/brand/` (`marks.py` wraps
-`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, into
+`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, kept
+in losos-project/common's `modules/branding/art/`, into
 the SVGs and copies it to the SPA and the handbook; every PNG and the
 `.ico` is rendered from those at build time). `plate.png`, the plate of
 salmon from Matus's own photo, is the Halloween logo. The SPA and the
@@ -1045,7 +1047,7 @@ meant to be deleted afterwards: the only changes it needed in
 the listener and the timer; `serve` calls it) and `Registry::{export,import}`
 (a snapshot with ages, so the registry can travel between processes;
 `import` applies the heartbeat TTL because no reconciler ran in between).
-The tunnel, Traefik, the mesh and the Stripe gate cannot run there, so on
+The tunnel, Traefik, the mesh and the market cannot run there, so on
 that host `/cluster/join` and `/market/*` answer 503 and `/tunnel-pin`
 404. `devenv.nix`'s `crates` list and CI lint/test it like the other two;
 `nix build` never sees it. Its `tests/postgres.rs` is gated on
@@ -1086,7 +1088,8 @@ never read bare `config.X`; they read `config.losos.X`.** This is the only
 sanctioned place to add new options — earlier code wrongly declared options
 inside `config` blocks.
 
-**Hardening** (`hardening.nix`, `install` only): `losos.hardening.*` is built from
+**Hardening** (`hardening.nix`, `install` only, its kernel half from
+losos-project/common's `hardening` module): `losos.hardening.*` is built from
 KSPP primitives rather than wrapping an upstream profile, because there is none
 left to wrap — `profiles/hardened.nix` was removed in 26.05 and
 `linux_hardened` is now a `throw`. `hardening.enable` (default true) is the
@@ -1175,7 +1178,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   which *shrinks* a larger volume — under mounted ext4 that destroys it.
   `lososd` needs lvm2/cryptsetup/e2fsprogs on its unit `path` or the first
   step fails with "No such file or directory". The same applies to `curl`,
-  which `GET /api/apps/search` shells out to: `path` **replaces** PATH, so a
+  which the store's lookups shell out to: `path` **replaces** PATH, so a
   binary left off that list is not on it by accident, and the failure surfaces
   to the owner as a feature that quietly never works. `nixos-rebuild` is on
   that list for the same reason: systemd-run resolves a bare command against
@@ -1292,7 +1295,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
   per-node loop in `modules/edge.nix`: it is per-node because the zone is.
-- **The market is the registrar's third opt-in.** `/market/*` (Stripe Connect,
+- **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.
   `modules/edge.nix`'s `tenantsJson` hardcodes its attributes, so the `market`
@@ -1304,17 +1307,13 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   mesh, it is not a second product. The admin UI reaches it through lososd's
   `/api/market*` relay (`backend/src/market.rs`), which answers 200
   `{available:false}` rather than 404 when the market is off, because the SPA
-  latches a 404 as "route not served". The Stripe key is held only by
-  the `losos-stripe-gate` unit (`losos-registrar stripe-gate`), which gets the
-  sealed blobs (`losos.edge.market.{stripeSecretKey,webhookSecret}Sealed`) by
-  `LoadCredentialEncrypted=`; the registrar talks to it over
-  `/run/losos-stripe-gate/gate.sock` and never sees the key, so don't add an
-  operation that forwards arbitrary Stripe calls, and keep the gate's request
-  validation (destination, currency, fee ceiling, session lifetime, https endpoint) tighter than what the
-  registrar happens to send. A missing blob skips the gate (`ConditionPathExists`)
-  and `/market/*` answers 503. Onboarding writes the box UUID
-  (`backend/src/boxid.rs`, a SHA-256 derivative of the recovery code — never the
-  code itself) onto the Stripe account.
+  latches a 404 as "route not served". Payments wait in escrow and move only
+  with two of three keys (buyer's box, seller's box, the edge's releaser), so
+  the registrar alone can move nothing; its RPC URLs and releaser key arrive
+  by `LoadCredentialEncrypted=`, and a missing blob reads `unsealed` (503 for
+  that network). The box sends its UUID (`backend/src/boxid.rs`, a SHA-256
+  derivative of the recovery code — never the code itself) with its payout
+  address and coin keys.
 - **Any edge opens sharing; only an *official* edge opens the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, `/health` probed) and refuses to turn
@@ -1359,6 +1358,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
 - **The `result` symlink is a `nix build` artifact** (pointing into
   `/nix/store`), gitignored, never committed.
 - [ ] `devenv test` passed, not only `nix build`?
+- [ ] No new file over 200 lines, no baselined file grew, no `allow` or `expect` on a clippy lint?
 - [ ] New persistent path listed in `impermanence.nix`?
 - [ ] New option declared under `options.losos`, default in `defaults.nix`?
 - [ ] New binary lososd calls added to the unit `path`?

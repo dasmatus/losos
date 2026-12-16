@@ -271,14 +271,14 @@ export function AppsScene({ frame: f }: SceneProps) {
         {QUERY}
       </text>
 
-      <Caption y={148}>{t("panes.apps.findMore")}</Caption>
+      <Caption y={148}>{t("store.title")}</Caption>
       <rect x="0.5" y="154.5" width={W - 1} height="26" rx="6" className="fill-surface stroke-line" />
       <g className="text-faint">
         <Glyph icon={Search} x={9} y={162} size={11} />
       </g>
       {typed === 0 ? (
         <text x="26" y="170.5" fontSize="9.5" className="fill-faint">
-          {t("panes.apps.searchPlaceholder")}
+          {t("store.search.placeholder")}
         </text>
       ) : (
         <text x="26" y="170.5" fontSize="9.5" className="fill-ink font-mono">

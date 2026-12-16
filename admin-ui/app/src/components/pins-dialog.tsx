@@ -329,7 +329,7 @@ function AppsPicker({ open, pins, busy, full, onToggle }: PickerProps) {
             {installed.map((record) => (
               <Row key={record.release}>
                 <Glyph icon={Package} />
-                <PinText name={record.release} detail={record.chart?.name ?? record.title ?? ""} />
+                <PinText name={record.release} detail={record.title ?? ""} />
                 <PinToggle
                   pin={{ kind: "app", release: record.release }}
                   pins={pins}

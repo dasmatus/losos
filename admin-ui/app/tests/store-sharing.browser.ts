@@ -165,7 +165,7 @@ async function openApps({
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/user-apps', (route) =>
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );
@@ -461,6 +461,7 @@ await check('shares are listed, and revoking takes a row off the screen', async 
   const second = await createdToken(page);
 
   const rows = page.locator('[data-testid="store-sharing-share"]');
+  await rows.nth(1).waitFor();
   assert.equal(await rows.count(), 2, 'both shares are listed');
   assert.equal(await rows.first().getAttribute('data-token'), second, 'the newest is first');
   assert.equal(await rows.nth(1).getAttribute('data-token'), first, 'the older one follows');

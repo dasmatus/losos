@@ -130,7 +130,7 @@ pub const DEFAULT_VEIL: u8 = 60;
 
 /// Pictures that ship with the admin page, under `/backgrounds/<name>.svg`.
 /// The names are the contract with `admin-ui/app/src/lib/look.ts`.
-pub const SHIPPED: &[&str] = &["tide", "grid", "dusk"];
+pub const SHIPPED: &[&str] = &["tide", "grid", "dusk", "pixels"];
 
 /// Where the page gets the box's own uploaded picture, and with `/<name>`
 /// after it a person's; `?v=` makes a replacement a new URL so no cache

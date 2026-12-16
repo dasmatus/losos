@@ -19,6 +19,8 @@ import { sendFile } from "./media";
 import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
+import { EmojiButton } from "@/emoji/emoji-button";
+import { insertAtCaret } from "@/emoji/insert";
 import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
 
 export interface ComposerProps {
@@ -214,6 +216,12 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
     }
   };
 
+  // An emoji goes in where the caret was, and the caret lands after it.
+  const insertEmoji = (emoji: string): void => {
+    insertAtCaret(area.current, text, emoji, setText);
+    typing(true);
+  };
+
   const banner =
     editing !== null ? t("chat.composer.editing") : replyTo !== null ? t("chat.composer.replyingTo", { name: room.getMember(replyTo.getSender() ?? "")?.name ?? replyTo.getSender() ?? "" }) : null;
 
@@ -306,6 +314,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           }}
         />
         {mentions.picker}
+        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} />
         {text.trim() === "" && editing === null ? (
           <Button variant="ghost" size="icon-sm"
            

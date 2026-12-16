@@ -21,8 +21,8 @@
 //! Unsloth server nothing on the box ran.
 //!
 //! Model choice is **per bot**: a [`crate::tag::Assistant`]'s `model`,
-//! falling back to the box's `losos.tag.model`, falling back to
-//! [`DEFAULT_MODEL`], which matches `losos.tag.model` (Qwen 3.5 0.8B).
+//! falling back to the box's `losos.ai.model`, falling back to
+//! [`DEFAULT_MODEL`], which matches `losos.ai.model` (Qwen 3.5 0.8B).
 //! An assistant saved with an Unsloth repository name before the move is
 //! read as the matching Ollama tag ([`ollama_model`]).
 //!
@@ -45,7 +45,7 @@ use serde_json::{json, Value};
 
 /// The built-in `@LosOS` assistant's default model, and the box-wide
 /// fallback when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
-/// `losos.tag.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
+/// `losos.ai.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
 /// model with vision, tools and thinking; the model Build with AI uses too.
 pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 
@@ -646,7 +646,7 @@ mod tests {
 
     #[test]
     fn the_fallback_model_matches_the_box_default() {
-        // Must stay in lock-step with `losos.tag.model` in modules/options.nix.
+        // Must stay in lock-step with `losos.ai.model` in modules/options.nix.
         assert_eq!(DEFAULT_MODEL, "qwen3.5:0.8b");
     }
 

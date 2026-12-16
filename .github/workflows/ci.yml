@@ -128,7 +128,7 @@ env:
 
 jobs:
   pins:
-    name: "pins: the three locks agree · crates.json covers every Cargo.toml"
+    name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
     runs-on: ubuntu-latest
     # Two gates that need no nix (jq and bun ship on the runner image), the
     # same scripts devenv's `check-pins`/`check-crates` and the pre-commit
@@ -143,6 +143,9 @@ jobs:
     # nix/check-crates.ts — crates.json is devenv's and the git hooks' one
     # crate list (there is no Cargo workspace to derive it from); this
     # refuses a Cargo.toml the manifest does not name.
+    #
+    # nix/check-lines.ts — no file is over 200 lines, and the ones that were
+    # longer when the rule came in (nix/line-limit.json) do not grow.
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -150,6 +153,7 @@ jobs:
           bun-version: latest
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
+      - run: bun nix/check-lines.ts
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
@@ -254,7 +258,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -310,6 +314,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml --check
             cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
             cargo fmt --manifest-path backend/hivemind/Cargo.toml --check
+            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml --check
             cargo fmt --manifest-path backend/mdx/Cargo.toml --check
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
             cargo fmt --manifest-path backend/tear/Cargo.toml --check
@@ -320,8 +325,6 @@ jobs:
             cargo fmt --manifest-path edge/registrar/Cargo.toml --check
             cargo fmt --manifest-path edge/vercel/Cargo.toml --check
             cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml --check
-            cargo fmt --manifest-path admin-ui/lab/virt-rpc/Cargo.toml --check
-            cargo fmt --manifest-path admin-ui/lab/render/Cargo.toml --check
             cargo fmt --manifest-path admin-ui/tui/Cargo.toml --check
             cargo fmt --manifest-path edge/contracts/solana/Cargo.toml --check
           '
@@ -336,24 +339,13 @@ jobs:
     needs: [changes]
     if: ${{ needs.changes.outputs.wasm == 'true' }}
     runs-on: ubuntu-latest
+    # One leg, kept as a matrix so the check keeps its name.
     strategy:
-      fail-fast: false
-      max-parallel: 4
       matrix:
         include:
           - id: libs
-          - id: render-webgl2
-            manifest: admin-ui/lab/render/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --all-targets --no-default-features --features webgl2
-          - id: render-webgpu
-            manifest: admin-ui/lab/render/Cargo.toml
-            clippy_args: --target wasm32-unknown-unknown --all-targets --no-default-features --features webgpu
-    # Mirrors devenv.nix's `lint-wasm`. admin-ui/lab/render takes Bevy only
-    # on wasm32, so the clippy job above lints its plain Rust and never sees
-    # src/app or src/web.rs. WebGL2 and WebGPU are separate matrix legs so
-    # each runner holds one multi-gigabyte Bevy target tree instead of
-    # cleaning between backends on a single VM.
-    # `libs`, in sequence, covers plugins, mdx, sheets-core and admin-ui/tui:
+    # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins, mdx,
+    # sheets-core, Diagrams' core and admin-ui/tui:
     # its wasm32 build is the browser bundle nix's losos-tui-wasm packages
     # (the crate's own window is wasm32-only: the target table in Cargo.toml
     # switches the sources over). Same toolchain as the clippy job; nixpkgs'
@@ -370,14 +362,11 @@ jobs:
                 failed="$failed $name"
               fi
             }
-            if [ "${{ matrix.id }}" = libs ]; then
-              check plugins backend/plugins/Cargo.toml --target wasm32-unknown-unknown --all-targets
-              check mdx backend/mdx/Cargo.toml --target wasm32-unknown-unknown --features wasm
-              check sheets-core backend/sheets-core/Cargo.toml --target wasm32-unknown-unknown --features wasm
-              check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
-            else
-              check "${{ matrix.id }}" "${{ matrix.manifest }}" ${{ matrix.clippy_args }}
-            fi
+            check plugins backend/plugins/Cargo.toml --target wasm32-unknown-unknown --all-targets
+            check mdx backend/mdx/Cargo.toml --target wasm32-unknown-unknown --features wasm
+            check sheets-core backend/sheets-core/Cargo.toml --target wasm32-unknown-unknown --features wasm
+            check lab-core admin-ui/lab/core/Cargo.toml --target wasm32-unknown-unknown --lib
+            check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
             if [ -n "$failed" ]; then
               echo "::error::clippy-wasm failed for:$failed"
               exit 1
@@ -399,7 +388,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/lab/virt-rpc admin-ui/lab/render admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/tui
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -733,13 +722,10 @@ jobs:
     # must run), so its outcome goes out here and `result` fails on it.
     outputs:
       playwright: ${{ steps.build-admin-ui-check.outcome }}
-    # losos-admin-ui builds losos-lab-render, Bevy for wasm32 twice, which
-    # alone takes about 20 minutes from an empty cache. With the calls
-    # browser checks the job took about 41 minutes on a warm run and hit 60
-    # on a slow runner. It has since outgrown 90 too: the run of
-    # 2026-11-10 12:06 was cancelled mid "build the Playwright check" at
-    # 90:17 — the same recorded-as-cancelled timeout the lososd job's
-    # budget got raised for — so 120 is the re-time.
+    # With the calls browser checks the job took about 41 minutes on a warm
+    # run and hit 60 on a slow runner. It has since outgrown 90 too: the run
+    # of 2026-11-10 12:06 was cancelled mid "build the Playwright check" at
+    # 90:17, so 120 is the re-time.
     permissions:
       contents: read
       issues: write
@@ -753,17 +739,14 @@ jobs:
       # CI that proves the dependency fetch still resolves. losos-handbook is
       # the same shape: its bun.lock, then `docusaurus build` of handbook/, rooted at
       # /handbook/ for the box (the public site is handbook.yml's build of the
-      # same source), and it fails on a broken link. LosOS Lab is the admin
-      # UI's second page, so losos-admin-ui builds its Rust core for wasm32
-      # (losos-lab-core) first, and copies in the Lab's libvirt client
-      # (losos-lab-virt), built the same way, and the GPU canvas's two
-      # modules (losos-lab-render). lab.yml builds the hosted copy with the
-      # qemu-wasm engine.
-      - name: build losos-registrar, losos-admin-ui, losos-handbook and losos-lab-virt
+      # same source), and it fails on a broken link. LosOS Diagrams is a
+      # screen of the admin UI, so losos-admin-ui builds its Rust core for
+      # wasm32 (losos-lab-core) first.
+      - name: build losos-registrar, losos-admin-ui and losos-handbook
         id: build-registrar-ui
         run: |
           set -o pipefail
-          nix build .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-lab-virt -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+          nix build .#losos-registrar .#losos-admin-ui .#losos-handbook -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       # The typecheck, the static operator binary and the Playwright
       # suite are not what a channel cut or a GitHub release waits on. A
       # failure must not fail this job: publish-cache, the ISO and
@@ -787,7 +770,7 @@ jobs:
         if: failure() && steps.build-registrar-ui.outcome == 'failure'
         uses: ./.github/actions/nix-build-failure
         with:
-          target: .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-lab-virt
+          target: .#losos-registrar .#losos-admin-ui .#losos-handbook
       # The same crate linked statically against musl, for the operator's own
       # machine (a gateway's passport, docs/provisioning/edge-identity/README.md): the
       # glibc build above only runs where /nix/store exists. It is built here,
@@ -1245,6 +1228,7 @@ jobs:
             cargo fmt --manifest-path backend/access/Cargo.toml
             cargo fmt --manifest-path backend/edge-path/Cargo.toml
             cargo fmt --manifest-path backend/hivemind/Cargo.toml
+            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml
             cargo fmt --manifest-path backend/mdx/Cargo.toml
             cargo fmt --manifest-path backend/sheets-core/Cargo.toml
             cargo fmt --manifest-path backend/tear/Cargo.toml
@@ -1255,8 +1239,6 @@ jobs:
             cargo fmt --manifest-path edge/registrar/Cargo.toml
             cargo fmt --manifest-path edge/vercel/Cargo.toml
             cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/virt-rpc/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/render/Cargo.toml
             cargo fmt --manifest-path admin-ui/tui/Cargo.toml
             cargo fmt --manifest-path edge/contracts/solana/Cargo.toml
           '

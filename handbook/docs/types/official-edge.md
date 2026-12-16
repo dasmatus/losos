@@ -17,10 +17,10 @@ that edge gateway's market pays out.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Remote access**      | `https://<your-name>.<edge domain>` reaches LosOS Cloud and LosOS Repos through an encrypted tunnel the box opens outwards. The box never publishes the admin pages; they stay LAN-only, even through the tunnel. |
 | **The mesh**           | The box joins a Kubernetes cluster the edge runs. Its spare disk becomes part of a shared, replicated pool; its spare CPU runs other people's work inside the hours you allow, only while the box is idle. |
-| **The market**         | You get paid for the disk and CPU you share, and you can buy some from others. Buyers pay in USDC, Bitcoin or Monero, or by card through Stripe where the edge takes cards, and the edge keeps a 4 % fee. An edge can take coins only, without card payments, so no business account with a card processor is needed to run the market. The Market pane is under Mesh in the sidebar. |
+| **The market**         | You get paid for the disk and CPU you share, and you can buy some from others. Buyers pay in USDC, Bitcoin, Monero or Zcash, and the edge keeps a 4 % fee. The Market pane is under Mesh in the sidebar. |
 | **Find my box**        | The edge hosts the page that finds a box on your LAN from a browser.                                        |
 
-![The Market pane: what this box has bought, storage and compute to buy from other boxes, and payouts through Stripe.](../img/market-open.png)
+![The Market pane: what this box has bought, storage and compute to buy from other boxes, and where this box gets paid.](../img/market-open.png)
 
 ## How a box finds its edge gateway \{#how-a-box-finds-its-edge}
 
@@ -104,16 +104,14 @@ has, such as `cloud.novak-family.eu`. The edge does the work that needs the
 internet. It runs a small DNS server for its own zone, gives the box a name
 there, checks the owner's records, and gets the certificate.
 
-Only an official edge hands out domains, and only to a box whose Stripe
-account Stripe has fully checked. That is the account the market pays out to.
-It ties the box to a person Stripe has verified, and a stranger cannot borrow
-the edge's certificates without one. Until the box has such an account, the
-section on the Network pane says what is missing and offers nothing to fill
-in.
+Only an official edge hands out domains, and only to a box the market can
+pay: one with a USDC payout address or a coin key set on the Market pane.
+Until the box has one, the section on the Network pane says what is missing
+and offers nothing to fill in.
 
 ![The Your own domain section of the Network pane: the box's name on the edge, one domain live, one waiting for its CNAME with the two records to publish, and the field for adding another.](../img/custom-domain.png)
 
-Once the account is ready, the Network pane shows **This box's name on the
+Once it has one, the Network pane shows **This box's name on the
 edge**, something like `3f9a1c0e7b2d4a55.boxes.losos.dasmat.us`. The name is
 made from the box's identity but does not reveal it. To add a domain:
 
@@ -122,8 +120,8 @@ made from the box's identity but does not reveal it. To add a domain:
    shows under it. One is a **CNAME** from your domain to the box's name on
    the edge. The other is a **TXT** record at
    `_losos-challenge.<your domain>` with the value shown. That value proves
-   the domain is yours. It is made from the domain, the box's identity and
-   its Stripe account, and gives away none of them.
+   the domain is yours. It is made from the domain and the box's identity,
+   and gives away neither.
 3. Wait. The edge looks the records up itself every half minute and marks
    each one **✓ seen** as it finds it. When both are right the domain turns
    **Live**, the edge fetches a certificate for it, and LosOS Cloud answers at
@@ -138,7 +136,8 @@ A box can have up to five domains, and a domain belongs to one box at a time.
 Removing it in the pane stops the edge serving it at the next pass. The edge
 rechecks a live domain every hour. If the records disappear, it stops serving
 the domain after three failed checks in a row, so one DNS hiccup does not
-take a site down. If the Stripe account stops being ready, it stops at once.
+take a site down. If the box no longer has a payout address, it stops at
+once.
 Either way the pane says why.
 
 If your box sits behind your own edge at home, your domains still work, as
@@ -191,7 +190,7 @@ The pane says which of these the edge found.
 | Pane     | Setting                                | What it does                                                            |
 | -------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
-| Network  | Your own domain                        | adds a domain you own; needs an official edge and a Stripe account Stripe has checked |
+| Network  | Your own domain                        | adds a domain you own; needs an official edge and a payout address on the Market pane |
 | Advanced | `losos.edgeGateway.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
 | Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
