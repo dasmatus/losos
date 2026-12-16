@@ -327,10 +327,11 @@ losos.edgeGateway.dns = {
 Registrar vykreslí zónový súbor pri každom zosúladení a Knot ho poskytuje na
 porte 53, ktorý modul otvorí. Path unit znovu načíta Knot, keď sa súbor
 zmení. Zóna obsahuje SOA, NS a glue, každý názov hostiteľa tenanta, ktorý
-spadá do zóny, a jeden názov pre každé zariadenie, ktorého účet Stripe je overený:
+spadá do zóny, a jeden názov pre každé zariadenie, za ktoré sa trh zaručí (má
+adresu na výplatu alebo kľúč mince):
 16 hexadecimálnych znakov z SHA-256 UUID zariadenia. Každý názov sa prekladá na
 edge, pretože tam sú Traefik a tunel. Vlastná adresa zariadenia sa nikdy neobjaví
-vo verejnom DNS a rovnako ani id účtu Stripe či UUID. Sériové číslo je
+vo verejnom DNS a rovnako ani UUID. Sériové číslo je
 unixový čas zmeny, alebo o jedno viac ako predchádzajúce sériové číslo, ak
 je väčšie.
 
@@ -410,12 +411,12 @@ pred ECH.
 
 Zariadenie pridá doménu cez `POST /domains/add` (overené jeho tokenom tunela,
 preposlané cez lososd z Nastavenia → Sieť). Edge ju prijme iba vtedy, keď
-je pripojený účet Stripe zariadenia pripravený a nesie UUID zariadenia, čo je tá istá
-kontrola, akú robí trh pred výplatou. Potom vlastník zverejní dva záznamy:
+mu trh môže zaplatiť: má adresu na výplatu alebo kľúč mince, poslané spolu s
+UUID zariadenia. Potom vlastník zverejní dva záznamy:
 
 - `_losos-challenge.<domain> TXT "losos-domain-v1=<32 hex>"`, kde hex je
-  SHA-256 z domény, UUID zariadenia a id účtu Stripe. Dokazuje kontrolu nad
-  doménou a viaže ju na to zariadenie a ten účet. Záznam, ktorý tam nechal
+  SHA-256 z domény, UUID zariadenia a id zariadenia na edge. Dokazuje kontrolu
+  nad doménou a viaže ju na to zariadenie. Záznam, ktorý tam nechal
   predchádzajúci vlastník, nedokazuje nič.
 - `<domain> CNAME <label>.<zone>`, alebo záznamy A/AAAA s adresami edge na
   vrchole zóny.
@@ -426,8 +427,8 @@ kým nárok čaká, a každú hodinu, keď je aktívny. Až keď sú oba záznam
 správne, dostane doména router Traefiku s Let's Encrypt, smerovaný cez
 tunel zariadenia. Čakanie aj na CNAME bráni tomu, aby Traefik žiadal Let's
 Encrypt o názov, ktorý nevedie na edge. Aktívna doména zanikne po troch
-neúspešných opätovných kontrolách za sebou, alebo okamžite, keď účet Stripe
-prestane byť pripravený. Zariadenie môže mať päť domén, doména patrí jednému zariadeniu a
+neúspešných opätovných kontrolách za sebou, alebo okamžite, keď zariadenie
+už nemá adresu na výplatu ani kľúč mince. Zariadenie môže mať päť domén, doména patrí jednému zariadeniu a
 neoverený nárok sa po siedmich dňoch zahodí. Nároky sú uložené v
 `/var/lib/losos-registrar/domains.json`.
 
