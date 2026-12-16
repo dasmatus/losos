@@ -201,7 +201,8 @@ pub fn curl(curl: &str, req: &Request) -> Answer {
 
 fn curl_error(code: i32, stderr: &str) -> String {
     // The box's address filter (the box, its link, private networks)
-    // refuses the connect itself.
+    // drops the packets: a datagram's send fails at once, a TCP connect
+    // retries until --connect-timeout and lands on 28 below.
     if stderr.contains("Permission denied") || stderr.contains("not permitted") {
         return "the box does not read calendars from that address".into();
     }

@@ -100,6 +100,7 @@ export function Person({
  * components/visibility.tsx; the re-export keeps every Git caller importing
  * from here, so Git keeps drawing the same badge and field as before. */
 import { VisibilityBadge } from "@/components/visibility";
+import { Hint } from "@/components/hint";
 export { VisibilityBadge, VisibilityField, VISIBILITY, VISIBILITIES, type Visibility } from "@/components/visibility";
 
 /** owner / repo, who may read it, and the clone address. */
@@ -115,9 +116,17 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
             {repo.owner.login}
           </Link>
           <span className="text-faint">/</span>
-          <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
-            {repo.name}
-          </Link>
+          {repo.description !== "" ? (
+            <Hint text={repo.description} focusable={false} forward>
+              <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
+                {repo.name}
+              </Link>
+            </Hint>
+          ) : (
+            <Link to={gp(`/${repo.owner.login}/${repo.name}`)} className="truncate hover:underline">
+              {repo.name}
+            </Link>
+          )}
         </PageTitle>
         <VisibilityBadge visibility={repo.visibility} />
         <div className="ml-auto flex items-center gap-2">
@@ -131,7 +140,6 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
           <CloneButton url={repo.clone_url} />
         </div>
       </div>
-      {repo.description !== "" && <p className="text-[13px] text-muted">{repo.description}</p>}
       {me?.matrix_id && <ContributorNote login={me.login} />}
     </div>
   );

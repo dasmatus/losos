@@ -4,6 +4,7 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, Dial
 import { useT } from "@/lib/i18n-react";
 import { usePictureSettings } from "@/lib/pictures";
 import { detailSpans, findDetails, type Detail, type DetailKind } from "@/lib/sensitive";
+import { Hint } from "@/components/hint";
 
 /* Private details in Chat and Mail (lib/sensitive.ts): card, IBAN,
  * passport and ID card, birth and Social Security numbers. Where a message
@@ -105,7 +106,11 @@ export function useDetailsCheck(): { check: (text: string) => Promise<boolean>; 
   const dialog = (
     <Dialog open={asking !== null} onOpenChange={(open) => !open && answer(false)} labelledBy="details-check-title" describedBy="details-check-body">
       <DialogHeader>
-        <DialogTitle id="details-check-title">{t("details.send.title")}</DialogTitle>
+        <Hint text={t("details.send.private")} focusable={false} forward>
+          <DialogTitle id="details-check-title" className="w-fit">
+            {t("details.send.title")}
+          </DialogTitle>
+        </Hint>
         <DialogDescription id="details-check-body">{child ? t("details.send.childBody") : t("details.send.body")}</DialogDescription>
       </DialogHeader>
       <DialogBody className="flex flex-col gap-3">
@@ -117,7 +122,6 @@ export function useDetailsCheck(): { check: (text: string) => Promise<boolean>; 
             </li>
           ))}
         </ul>
-        <p className="text-[13px] text-muted">{t("details.send.private")}</p>
       </DialogBody>
       <DialogFooter>
         <Button variant="secondary" onClick={() => answer(true)} data-send-anyway>

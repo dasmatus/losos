@@ -14,7 +14,7 @@ use pgp::composed::{
 use pgp::crypto::ecc_curve::ECCCurve;
 use pgp::types::{KeyDetails, VerifyingKey};
 
-use crate::fingerprint_hex;
+use crate::{fingerprint_hex, post_quantum::HybridSubkey};
 
 #[derive(Debug, thiserror::Error)]
 pub enum KeyError {
@@ -35,7 +35,7 @@ fn pgp_err(what: &str) -> impl Fn(pgp::errors::Error) -> KeyError + '_ {
 }
 
 /// This server's own OpenPGP key: an Ed25519 primary that signs every
-/// answer, and a Curve25519 subkey every request is encrypted to.
+/// answer, a Curve25519 subkey and an ML-KEM-768+X25519 one (RFC 9980).
 pub struct HostKey {
     pub(crate) secret: SignedSecretKey,
     pub(crate) public: SignedPublicKey,
@@ -53,13 +53,14 @@ impl HostKey {
             .can_encrypt(EncryptionCaps::All)
             .build()
             .map_err(|e| KeyError::Pgp(format!("the encryption subkey: {e}")))?;
+        let hybrid = HybridSubkey::params()?;
         let params = SecretKeyParamsBuilder::default()
             .key_type(KeyType::Ed25519Legacy)
             .can_certify(true)
             .can_sign(true)
             .can_encrypt(EncryptionCaps::None)
             .primary_user_id(user_id.into())
-            .subkeys(vec![subkey])
+            .subkeys(vec![subkey, hybrid])
             .build()
             .map_err(|e| KeyError::Pgp(format!("the key parameters: {e}")))?;
         let secret = params
@@ -77,7 +78,7 @@ impl HostKey {
         HostKey::from_secret(secret)
     }
 
-    fn from_secret(secret: SignedSecretKey) -> Result<HostKey, KeyError> {
+    pub(crate) fn from_secret(secret: SignedSecretKey) -> Result<HostKey, KeyError> {
         let public = secret.to_public_key();
         let armored_public = public
             .to_armored_string(ArmorOptions::default())
@@ -101,7 +102,7 @@ impl HostKey {
     /// never a reason to make a new key: the owner pinned the old one.
     pub fn load_or_create(path: &Path, user_id: &str) -> Result<HostKey, KeyError> {
         match std::fs::read_to_string(path) {
-            Ok(text) => HostKey::from_armored(&text),
+            Ok(text) => HostKey::upgraded(path, HostKey::from_armored(&text)?),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let key = HostKey::generate(user_id)?;
                 write_private(path, key.armored_secret()?.as_bytes()).map_err(|source| {
@@ -217,10 +218,6 @@ impl SeededKey {
             }
         }
         out
-    }
-
-    pub(crate) fn encryption_subkeys(&self) -> Vec<&SignedPublicSubKey> {
-        encryption_subkeys(&self.key)
     }
 }
 
