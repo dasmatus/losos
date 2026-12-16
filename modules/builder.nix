@@ -17,10 +17,11 @@
 # `losos-ai-model-pull` pulls it once, the first time the box is online,
 # into /var/lib (on /persist). Until then the pages say it is downloading.
 #
-# Once loaded it stays loaded (`OLLAMA_KEEP_ALIVE=-1`): 0.9 or 2.1 GB for
-# the two `auto` picks, and only while an AI feature is on. Loading it again for
-# each ask cost several seconds on a two-core box, and the first ask after
-# a quiet hour should not be the slow one.
+# Once loaded it stays loaded for an hour after the last ask
+# (`OLLAMA_KEEP_ALIVE=1h`): 0.9 or 2.1 GB for the two `auto` picks. Loading
+# it again for each ask cost several seconds on a two-core box; holding it
+# for good would keep that memory from Cloud, Chat and the apps on a 4 GiB
+# box that has not asked anything all day.
 {
   config,
   lib,
@@ -47,8 +48,8 @@ let
     out=''${2:-${modelFile}}
     want=${lib.escapeShellArg model}
     if [ "$want" = auto ]; then
-      kib=$(${pkgs.gawk}/bin/awk '/^MemTotal:/ { print $2 }' "$meminfo")
-      if [ "$kib" -ge ${toString sizes.largeFromKiB} ]; then
+      kib=$(${pkgs.gawk}/bin/awk '/^MemTotal:/ { print $2 }' "$meminfo" || true)
+      if [ "''${kib:-0}" -ge ${toString sizes.largeFromKiB} ]; then
         want=${sizes.large}
       else
         want=${sizes.small}
@@ -97,8 +98,8 @@ in
         OLLAMA_NUM_PARALLEL = "1";
         OLLAMA_MAX_LOADED_MODELS = "1";
         OLLAMA_MAX_QUEUE = "4";
-        # The one model stays loaded; see the header.
-        OLLAMA_KEEP_ALIVE = "-1";
+        # The one model stays loaded for an hour; see the header.
+        OLLAMA_KEEP_ALIVE = "1h";
         # The window a request that names none gets (the Tag's OpenAI
         # endpoint sends none), the same one the other features send.
         OLLAMA_CONTEXT_LENGTH = toString context;
@@ -149,10 +150,13 @@ in
       };
     };
 
+    # Wanted, never required, and the file optional: a picker that fails
+    # must not keep lososd (the box's only way in) or LosOS Repos down.
+    # Without the file each feature keeps the name its own unit sets.
     systemd.services.lososd = {
       after = [ "losos-ai-model.service" ];
-      requires = [ "losos-ai-model.service" ];
-      serviceConfig.EnvironmentFile = modelFile;
+      wants = [ "losos-ai-model.service" ];
+      serviceConfig.EnvironmentFile = "-${modelFile}";
       environment =
         lib.optionalAttrs builderOn {
           LOSOS_BUILDER_URL = url;
@@ -166,8 +170,8 @@ in
 
     systemd.services.losos-repos = lib.mkIf config.losos.git.enable {
       after = [ "losos-ai-model.service" ];
-      requires = [ "losos-ai-model.service" ];
-      serviceConfig.EnvironmentFile = modelFile;
+      wants = [ "losos-ai-model.service" ];
+      serviceConfig.EnvironmentFile = "-${modelFile}";
     };
 
     # The picker, for nix/tests/assistant-models.nix to try on any memory.

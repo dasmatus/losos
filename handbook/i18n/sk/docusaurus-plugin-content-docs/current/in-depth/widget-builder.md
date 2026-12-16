@@ -93,7 +93,7 @@ nesedí, vytvorte ho znova, požiadajte o úpravu alebo upravte kód ručne.
 ## Pamäť {#memory}
 
 Model zaberie asi 2,5 GiB pamäte navyše k tomu, čo zariadenie používa
-tak či tak, a zostane načítaný, kým je zapnutá niektorá funkcia AI, takže
+tak či tak, a zostane načítaný hodinu po poslednej otázke, takže
 ďalšia tvorba ani otázka nečaká, kým sa načíta. Je to ten istý model, ktorý
 používa každá funkcia AI, takže v pamäti nikdy nie sú dva naraz. Ak
 zariadeniu pamäť chýba, tvorba môže zlyhať a karta to oznámi.

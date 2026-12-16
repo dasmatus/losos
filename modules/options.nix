@@ -2108,7 +2108,7 @@ in
     };
 
     builder.contextTokens = lib.mkOption {
-      type = lib.types.nullOr lib.types.int;
+      type = lib.types.nullOr (lib.types.ints.between 4096 131072);
       default = null;
       visible = false;
       description = "Older name, read only when `ai.contextTokens` is left at its default: every AI feature asks one model now.";
@@ -2134,7 +2134,7 @@ in
     };
 
     assistant.contextTokens = lib.mkOption {
-      type = lib.types.nullOr lib.types.int;
+      type = lib.types.nullOr (lib.types.ints.between 4096 131072);
       default = null;
       visible = false;
       description = "Older name, read only when `ai.contextTokens` is left at its default: every AI feature asks one model now.";

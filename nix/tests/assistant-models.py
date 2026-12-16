@@ -55,10 +55,15 @@ with subtest("every feature gets the one model and the one window"):
     assert "LOSOS_ASSISTANT_URL=http://127.0.0.1:11434" in env, env
     env = box.succeed("systemctl show ollama -p Environment --value")
     assert "OLLAMA_MAX_LOADED_MODELS=1" in env, env
-    assert "OLLAMA_KEEP_ALIVE=-1" in env, env
+    assert "OLLAMA_KEEP_ALIVE=1h" in env, env
     assert f"OLLAMA_CONTEXT_LENGTH={CONTEXT}" in env, env
     listed = [m["name"] for m in json.loads(box.succeed("curl -sf 127.0.0.1:11434/api/tags"))["models"]]
     assert listed == [MODEL], listed
+    # A failed pick must never keep the box's only way in down.
+    requires = box.succeed("systemctl show lososd -p Requires --value")
+    assert "losos-ai-model" not in requires, requires
+    files = box.succeed("systemctl show lososd -p EnvironmentFiles --value")
+    assert "ai-model.env (ignore_errors=yes)" in files, files
     # Nothing about the model leaves the box.
     assert "OLLAMA_NO_CLOUD=1" in env, env
     box.succeed("journalctl -u ollama | grep -q 'Ollama cloud disabled: true'")
