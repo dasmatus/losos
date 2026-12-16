@@ -204,7 +204,7 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
   });
 
   await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
+    for (const key of ['losos-tour', 'losos-tour:eva']) window.localStorage.setItem(key, 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
