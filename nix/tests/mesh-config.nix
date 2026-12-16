@@ -140,7 +140,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the first box writes its own copy, signed"):
         alpha.wait_for_unit("lososd.service")
-        wait_for(alpha, "ok", "signed.")
+        wait_for(alpha, "ok", "this box's")
         alpha_key = mesh(alpha)["key"]
         assert alpha_key.startswith("ed25519:"), alpha_key
         seal = get(alpha, f"alpha/{seal_path}")
@@ -153,7 +153,7 @@ pkgs.testers.nixosTest {
 
     with subtest("a second box refuses a text signed by a box it does not trust"):
         beta.wait_for_unit("lososd.service")
-        wait_for(beta, "ok", "signed.")
+        wait_for(beta, "ok", "this box's")
         write_overrides(alpha, "  losos.repos.enable = false;\\n")
         wait_for(alpha, "ok", "Pushed")
         wait_for(beta, "refused", alpha_key)
