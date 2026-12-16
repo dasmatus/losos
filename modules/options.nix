@@ -72,6 +72,16 @@ in
         path:
         lib.mkRemovedOptionModule ([ "losos" ] ++ path)
           "The edge tunnel is QUIC now and authenticates the edge by its pinned certificate; drop this setting.";
+      # The market settles in USDC and coins; nothing of Stripe is left.
+      noStripe =
+        path:
+        lib.mkRemovedOptionModule (
+          [ "losos" ] ++ path
+        ) "The market takes USDC and coins only and has no Stripe account; drop this setting.";
+      noDeployKey =
+        path:
+        lib.mkRemovedOptionModule ([ "losos" ] ++ path)
+          "Secrets are sealed with `losos edge secret set`; the edge takes no SSH key for it. Drop this setting.";
     in
     map (path: alias ([ "forgejo" ] ++ path) ([ "repos" ] ++ path)) [
       [ "enable" ]
@@ -169,12 +179,6 @@ in
       (rename [ "edge" "ci" "enable" ] [ "edgeGateway" "ci" "enable" ])
       (rename [ "edge" "tang" "enable" ] [ "edgeGateway" "tang" "enable" ])
       (rename [ "edge" "market" "enable" ] [ "edgeGateway" "market" "enable" ])
-      (rename [ "edge" "market" "cards" "enable" ] [ "edgeGateway" "market" "cards" "enable" ])
-      (rename
-        [ "edge" "market" "stripeSecretKeySealed" ]
-        [ "edgeGateway" "market" "stripeSecretKeySealed" ]
-      )
-      (rename [ "edge" "market" "webhookSecretSealed" ] [ "edgeGateway" "market" "webhookSecretSealed" ])
       (rename [ "edge" "market" "usdc" "enable" ] [ "edgeGateway" "market" "usdc" "enable" ])
       (rename [ "edge" "market" "usdc" "networks" ] [ "edgeGateway" "market" "usdc" "networks" ])
       (rename
@@ -214,7 +218,6 @@ in
       (rename [ "edge" "market" "zcash" "servers" ] [ "edgeGateway" "market" "zcash" "servers" ])
       (rename [ "edge" "market" "zcash" "network" ] [ "edgeGateway" "market" "zcash" "network" ])
       (rename [ "edge" "credentials" "secrets" ] [ "edgeGateway" "credentials" "secrets" ])
-      (rename [ "edge" "credentials" "deployKey" ] [ "edgeGateway" "credentials" "deployKey" ])
       (rename [ "edge" "credentials" "sealPackage" ] [ "edgeGateway" "credentials" "sealPackage" ])
       (rename [ "edge" "access" "gpgKeys" ] [ "edgeGateway" "access" "gpgKeys" ])
       (rename [ "edge" "market" "feeBps" ] [ "edgeGateway" "market" "feeBps" ])
@@ -224,8 +227,6 @@ in
       (rename [ "edge" "market" "currency" ] [ "edgeGateway" "market" "currency" ])
       (rename [ "edge" "market" "backups" "enable" ] [ "edgeGateway" "market" "backups" "enable" ])
       (rename [ "edge" "market" "storageClass" ] [ "edgeGateway" "market" "storageClass" ])
-      (rename [ "edge" "market" "returnUrl" ] [ "edgeGateway" "market" "returnUrl" ])
-      (rename [ "edge" "market" "stripeApi" ] [ "edgeGateway" "market" "stripeApi" ])
       (rename [ "edge" "market" "hardware" "enable" ] [ "edgeGateway" "market" "hardware" "enable" ])
       (rename
         [ "edge" "market" "hardware" "countries" ]
@@ -317,6 +318,53 @@ in
       (alias [ "edge" "ratholePortRange" ] [ "edgeGateway" "tunnelPortRange" ])
       (alias [ "edge" "lan" "ratholeEndpoint" ] [ "edgeGateway" "lan" "tunnelEndpoint" ])
       (alias [ "edge" "uplink" "ratholeEndpoint" ] [ "edgeGateway" "uplink" "tunnelEndpoint" ])
+    ]
+    ++ map noStripe (
+      lib.concatMap
+        (top: [
+          [
+            top
+            "market"
+            "cards"
+            "enable"
+          ]
+          [
+            top
+            "market"
+            "stripeSecretKeySealed"
+          ]
+          [
+            top
+            "market"
+            "webhookSecretSealed"
+          ]
+          [
+            top
+            "market"
+            "returnUrl"
+          ]
+          [
+            top
+            "market"
+            "stripeApi"
+          ]
+        ])
+        [
+          "edge"
+          "edgeGateway"
+        ]
+    )
+    ++ map noDeployKey [
+      [
+        "edge"
+        "credentials"
+        "deployKey"
+      ]
+      [
+        "edgeGateway"
+        "credentials"
+        "deployKey"
+      ]
     ]
     ++ map gone [
       [
@@ -3178,50 +3226,17 @@ in
       description = "Mesh CI's signed pm plugin, as a pm configuration directory (nix/ci-pm-plugin.nix).";
     };
 
-    # ── LosOS Diagrams' guests under libvirt (modules/lab.nix) ───────────────────
-    lab.libvirt.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Run LosOS Diagrams' guests under libvirt on this box (KVM when the CPU
-        has it) instead of simulating their consoles. Turns on libvirtd and
-        a `losos-registrar lab` helper on a loopback port; lososd relays
-        /api/lab/ to it and nginx proxies the guests' console and network
-        sockets, and the byte relay to libvirtd's socket that Diagrams'
-        WebAssembly libvirt client uses (one ticket per socket, minted
-        under the admin token). The guest images (bzImage, rootfs.bin, gear.bin from
-        admin-ui/lab/engine/build.sh) go in `lab.libvirt.images`. Off by
-        default: the appliance does not need libvirtd for anything else.
-      '';
-    };
-
-    lab.libvirt.port = lib.mkOption {
-      type = lib.types.port;
-      default = 8095;
-      description = "Loopback port Diagrams' libvirt helper listens on.";
-    };
-
-    lab.libvirt.images = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/losos-lab/images";
-      description = ''
-        Folder holding Diagrams' guest images: bzImage and rootfs.bin, and
-        gear.bin for routers, switches and access points. A guest whose
-        image is missing boots nowhere on the box and keeps its simulated
-        console. Persisted via /var.
-      '';
-    };
-
-    lab.libvirt.maxGuests = lib.mkOption {
-      type = lib.types.ints.between 1 64;
-      default = 8;
-      description = "Most guests the helper runs at once.";
-    };
-
-    lab.libvirt.memoryMiB = lib.mkOption {
-      type = lib.types.ints.between 32 4096;
-      default = 96;
-      description = "Memory of each guest, in MiB. The guests are busybox systems; 96 is what the in-browser engine gives them.";
+    # ── LosOS Diagrams ─────────────────────────────────────────────────────
+    # The virtual machines Diagrams once ran (lab.libvirt.enable, port,
+    # images, maxGuests, memoryMiB) went with its device view. An older
+    # overrides.nix may still set them: they keep evaluating, do nothing,
+    # and are off the Advanced pane, so the nightly rebuild goes through.
+    lab.libvirt = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Diagrams' device view. Accepted and ignored.";
     };
 
     lab.ordering.enable = lib.mkOption {
@@ -3229,10 +3244,10 @@ in
       default = false;
       description = ''
         Show the Order button in LosOS Diagrams, which buys the parts of a
-        diagram from the official edge's hardware catalogue through a
-        Stripe Checkout. It needs the box to be joined to the edge
-        (`losos.edgeGateway.tunnel.enable`); without that the button says the shop is
-        out of reach.
+        diagram from the official edge's hardware catalogue, paid by one USDC
+        transfer from the box's wallet or the browser's. It needs the box to be
+        joined to the edge (`losos.edgeGateway.tunnel.enable`); without that the
+        button says the shop is out of reach.
       '';
     };
 
@@ -3678,7 +3693,7 @@ in
               default = false;
               description = ''
                 Permit this appliance to buy and sell storage and compute on
-                the edge's Stripe Connect market (losos.edgeGateway.market). Separate
+                the edge's market (losos.edgeGateway.market). Separate
                 from registration and from `cluster`: being published through
                 the proxy, or lending compute to the mesh, does not mean the
                 operator agreed to settle money with this box. Inert unless
@@ -3770,69 +3785,18 @@ in
     };
 
     # ── Market (edge side) ──────────────────────────────────────────────────
-    # Optional storage / compute marketplace settled through Stripe Connect.
-    # The edge is the Stripe platform account: buyers pay it, the seller's share
-    # is forwarded to the seller's connected account, and `feeBps` stays behind.
-    # Off by default; see handbook/docs/in-depth/market.md.
+    # Optional storage / compute marketplace settled in USDC, held in an
+    # escrow until each slot ends, with Bitcoin, Monero and Zcash beside it
+    # on a direct-pay edge. Off by default; see
+    # handbook/docs/in-depth/market.md.
     edgeGateway.market.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
         Serve the /market/* routes of losos-registrar. Without this every one
-        of them answers 503. With `losos.edgeGateway.market.cards.enable` (the
-        default) it needs a Stripe platform account with Connect enabled; see
-        handbook/docs/in-depth/market.md for the one-time dashboard setup.
-      '';
-    };
-
-    edgeGateway.market.cards.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Let buyers pay by card through Stripe Connect, and sellers take
-        payouts there. Off, the edge takes coins only (USDC, plus Bitcoin and
-        Monero when they are on) and needs no Stripe account: no
-        `losos-stripe-gate` unit runs, no Stripe key is sealed, and the
-        market's mode is that of its USDC networks, so a live edge lists the
-        mainnet ones. Needs `losos.edgeGateway.market.usdc.enable`. Hardware sales
-        are paid by card, so they need it on.
-      '';
-    };
-
-    edgeGateway.market.stripeSecretKeySealed = lib.mkOption {
-      type = secretPath;
-      default = "/var/secrets/losos-stripe-secret-key.cred";
-      description = ''
-        The platform's Stripe secret (`sk_...`) or restricted (`rk_...`) key,
-        **sealed** with `systemd-creds` under the credential name
-        `stripe-secret-key`. The key is never stored in plaintext on disk: the
-        `losos-stripe-gate` unit receives this blob through
-        `LoadCredentialEncrypted=`, so a copy of `/var` carries ciphertext only
-        and the registrar process never holds the key. Seal it from stdin so the
-        plaintext never touches the disk either (see
-        handbook/docs/in-depth/market.md). Rotating it means sealing a new blob
-        and restarting the gate. A blob that is missing skips the gate, so the
-        market answers 503 and the rest of the registrar is untouched. A key of
-        any other shape is refused before anything is sent to Stripe. The key's
-        prefix is the market's mode: `sk_test_`/`rk_test_` run it in test mode
-        on the `market-test.json` ledger, `sk_live_`/`rk_live_` in live mode on
-        `market.json`, and a key that names neither stops the gate.
-      '';
-    };
-
-    edgeGateway.market.webhookSecretSealed = lib.mkOption {
-      type = secretPath;
-      default = "/var/secrets/losos-stripe-webhook-secret.cred";
-      description = ''
-        The signing secrets (`whsec_...`), one per line, of the Stripe webhook
-        endpoints that point at
-        `https://register.<publicDomain>/market/webhook`, **sealed** with
-        `systemd-creds` under the credential name `stripe-webhook-secret` and
-        handed to the gate like `stripeSecretKeySealed`. Stripe needs two
-        endpoints: one for events on the platform account
-        (checkout.session.completed, checkout.session.expired) and one for
-        events on Connected accounts
-        (account.updated). The registrar accepts a signature from either.
+        of them answers 503. Needs `losos.edgeGateway.market.usdc.enable`:
+        every order is invoiced in USDC, and the market's mode (test or live)
+        is that of its USDC networks.
       '';
     };
 
@@ -3840,11 +3804,11 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Settle storage, compute and machine orders in USDC instead of Stripe,
-        on the networks in `losos.edgeGateway.market.usdc.networks`; the buyer picks
-        one per order. Hardware checkouts stay on Stripe. Needs
-        `losos.edgeGateway.market.currency = "usd"`: a price in cents is that many
-        USDC cents. See handbook/docs/in-depth/market.md.
+        Settle storage, compute and machine orders in USDC, on the networks
+        in `losos.edgeGateway.market.usdc.networks`; the buyer picks one per
+        order. The market needs it. Needs
+        `losos.edgeGateway.market.currency = "usd"`: a price in cents is that
+        many USDC cents. See handbook/docs/in-depth/market.md.
       '';
     };
 
@@ -3913,10 +3877,9 @@ in
       '';
       description = ''
         The networks USDC is settled on, by name: `base`, `arbitrum`,
-        `optimism` and `solana` (live, paired with a live Stripe key), or
-        `base-sepolia`, `arbitrum-sepolia`, `optimism-sepolia` and
-        `solana-devnet` (test, paired with a test key). One edge settles in
-        one mode. Circle's USDC on each network is built into the registrar,
+        `optimism` and `solana` (live), or `base-sepolia`,
+        `arbitrum-sepolia`, `optimism-sepolia` and `solana-devnet` (test).
+        One edge settles in one mode, and its networks are that mode. Circle's USDC on each network is built into the registrar,
         not configured. The registrar refuses an RPC endpoint that answers for
         a different chain or cluster.
       '';
@@ -4031,7 +3994,7 @@ in
       ];
       default = "main";
       description = ''
-        The chain the edge's node follows. A live edge (live Stripe key) must
+        The chain the edge's node follows. A live edge (live USDC networks) must
         follow `main`; a test edge takes `testnet4`, `signet` or `regtest`.
         The registrar checks the pairing before it takes a seller's key or
         hands out an address, so a real edge cannot settle orders in test
@@ -4073,7 +4036,7 @@ in
       ];
       default = "mainnet";
       description = ''
-        The network the edge's node follows. A live edge (live Stripe key)
+        The network the edge's node follows. A live edge (live USDC networks)
         must follow `mainnet`; a test edge takes `stagenet` or `testnet`. The
         registrar checks the pairing, and that a seller's address is for the
         same network, before it takes a key or hands out a subaddress.
@@ -4125,7 +4088,7 @@ in
       ];
       default = "mainnet";
       description = ''
-        The network the servers must follow. A live edge (live Stripe key)
+        The network the servers must follow. A live edge (live USDC networks)
         settles on `mainnet` only; `testnet` and `regtest` are for a test
         edge. The registrar checks the pairing, each server's reported
         chain, and that a seller's key is for the same network before it
@@ -4133,12 +4096,10 @@ in
       '';
     };
 
-    # ── Sealed credentials delivered from GitHub Actions ───────────────────
-    # `.github/workflows/edge-credentials.yml` reads the keys from the
-    # repository's Actions secrets and hands each one over SSH to
-    # `losos-seal-credential` on the edge, which seals it with systemd-creds.
-    # The deploy key can run nothing else. See "Edge keys from Actions secrets"
-    # in docs/ci-and-releases.md.
+    # ── Sealed credentials ─────────────────────────────────────────────────
+    # `losos edge secret set` (docs/edge-terminal.md) pipes a value into
+    # `losos-seal-credential` on the edge, which checks its shape and seals it
+    # with systemd-creds.
     edgeGateway.credentials.secrets = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
@@ -4174,26 +4135,10 @@ in
       default = { };
       description = ''
         The secrets `losos-seal-credential` may seal, by systemd credential
-        name. The edge module lists `stripe-secret-key`,
-        `stripe-webhook-secret` and the USDC ones; a module that needs
-        another secret adds an entry, or adds its unit to an entry's `units`
-        (`losos.edgeGateway.credentials.secrets.stripe-webhook-secret.units = [ "x.service" ]`).
-      '';
-    };
-
-    edgeGateway.credentials.deployKey = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "ssh-ed25519 AAAAC3Nza... losos-edge-credentials";
-      description = ''
-        The public half of the SSH key the edge-credentials workflow signs in
-        with (its private half is the `EDGE_SSH_KEY` Actions secret). Set,
-        it turns sshd on and lets that key in as root with
-        `restrict,command="losos-seal-credential"`: it gets no shell, no
-        forwarding and no terminal, and can only seal one of the secrets in
-        `losos.edgeGateway.credentials.secrets`, named by the command it sends. Null (the
-        default), nothing is added and secrets are sealed by hand as
-        handbook/docs/in-depth/market.md describes (Operator setup).
+        name. The edge module lists the USDC ones (`usdc-rpc-<network>`,
+        `usdc-releaser-key`, `ens-rpc`); a module that needs another secret
+        adds an entry, or adds its unit to an entry's `units`
+        (`losos.edgeGateway.credentials.secrets.usdc-releaser-key.units = [ "x.service" ]`).
       '';
     };
 
@@ -4260,7 +4205,7 @@ in
         Bitcoin, Monero and Zcash (`bitcoin`, `monero`, `zcash`) and USDC on
         Solana without an escrow program. Nothing paid that way can be held
         for the slot, so a buyer whose seller goes offline cannot be refunded.
-        Off, the market takes only cards and USDC through an escrow, which
+        Off, the market takes only USDC through an escrow, which
         the edge holds until each slot ends. On an edge gateway, an
         owner-signed settings file can override this; a field left unset
         keeps this value. The edge /manage page can draft the file.
@@ -4292,9 +4237,10 @@ in
         "nzd"
         "usd"
       ];
-      default = "eur";
+      default = "usd";
       description = ''
-        Supported two-decimal ISO 4217 currency, lowercase. One currency
+        Supported two-decimal ISO 4217 currency, lowercase. The market
+        settles in USDC, which needs `usd`. One currency
         per edge; listings are priced in its minor unit (cents). On an edge
         gateway, an owner-signed settings file can override this; a field
         left unset keeps this value. The edge /manage page can draft the
@@ -4330,34 +4276,11 @@ in
       '';
     };
 
-    edgeGateway.market.returnUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      example = "https://losos.cfd/market";
-      description = ''
-        Where Stripe sends a buyer back to after Checkout and a seller back to
-        after onboarding. `?order=<id>&status=paid|cancelled` is appended for
-        Checkout. Required when the market is enabled. On an edge gateway,
-        an owner-signed settings file can override this; a field left unset
-        keeps this value. The edge /manage page can draft the file.
-      '';
-    };
-
-    edgeGateway.market.stripeApi = lib.mkOption {
-      type = lib.types.str;
-      default = "https://api.stripe.com";
-      visible = false;
-      description = ''
-        Where the Stripe gate reaches Stripe's API. Only the market VM test
-        changes it, to point the gate at a stub on the edge itself.
-      '';
-    };
-
     edgeGateway.market.hardware.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       visible = false;
-      description = "Sell `hardware.items` through the market's Stripe account.";
+      description = "Offer `hardware.items` on the market's hardware catalogue.";
     };
 
     edgeGateway.market.hardware.countries = lib.mkOption {
@@ -4689,12 +4612,12 @@ in
 
     # ── DNS and custom domains (official edges) ──────────────────────────
     # The edge serves one zone itself (Knot), and losos-registrar writes it:
-    # one name per box whose Stripe connected account is ready and carries
-    # the box's UUID, plus every tenant hostname that falls inside the zone.
+    # one name per box the market can pay (a payout address or a coin key)
+    # that sent its box UUID, plus every tenant hostname inside the zone.
     # An owner points a domain of their own at that name and proves it with a
     # TXT record; the edge then routes and certifies the domain. The whole of
     # it only on an edge that holds an identity certificate, and the box
-    # names only with the market on (that is where the Stripe data lives).
+    # names only with the market on (that is where the sellers are kept).
     # See edge/registrar/src/domains.rs and
     # handbook/docs/in-depth/master-proxy.md.
     edgeGateway.dns.enable = lib.mkOption {
@@ -4714,7 +4637,7 @@ in
       default = "boxes.${config.losos.edgeGateway.publicDomain}";
       defaultText = lib.literalExpression ''"boxes.''${config.losos.edgeGateway.publicDomain}"'';
       description = ''
-        The zone this edge is authoritative for. Each box Stripe has checked
+        The zone this edge is authoritative for. Each box the market can pay
         gets `<label>.<zone>`, a 16-hex-character label derived from its box
         UUID; owners point their own domain at it. Set it to `publicDomain`
         itself to have the edge assign every tenant hostname as well, in
@@ -5651,10 +5574,6 @@ in
         "losos.shared.fscrypt.keyFile" = config.losos.shared.fscrypt.keyFile;
         "losos.kindashared.fscrypt.keyFile" = config.losos.kindashared.fscrypt.keyFile;
         "losos.edgeGateway.cluster.agentTokenFile" = config.losos.edgeGateway.cluster.agentTokenFile;
-        "losos.edgeGateway.market.stripeSecretKeySealed" =
-          config.losos.edgeGateway.market.stripeSecretKeySealed;
-        "losos.edgeGateway.market.webhookSecretSealed" =
-          config.losos.edgeGateway.market.webhookSecretSealed;
         "losos.edgeGateway.uplink.tokenFile" = config.losos.edgeGateway.uplink.tokenFile;
       }
       // lib.mapAttrs' (

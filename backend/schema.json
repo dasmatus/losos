@@ -350,7 +350,7 @@
         },
         "account": {
           "type": "object",
-          "description": "This appliance's own market activity, as the registrar's POST /market/account returns it: fee_bps, currency, seller_onboarded, seller_ready, can_sell_storage, can_sell_compute, listings, entitlements, purchases (each with status, expires_at and, for storage, the provisioned volume) and sales. On an edge that takes coins: coin_fees_owed (cents of platform fees owed on Bitcoin, Monero and Zcash sales), coin_fees_since (when that debt began, Unix seconds), coin_fee_credit, coin_fee_limit (cents), coin_fee_grace_secs and coin_sales_paused (true while coin payments for this seller are refused). A USDC sale's fee_offset is the part of its fee that paid coin fees owed; seller_net already leaves it out."
+          "description": "This appliance's own market activity, as the registrar's POST /market/account returns it: fee_bps, currency, seller_ready (a payout address or coin key is set), can_sell_storage, can_sell_compute, listings, entitlements, purchases (each with status, expires_at and, for storage, the provisioned volume) and sales. On an edge that takes coins: coin_fees_owed (cents of platform fees owed on Bitcoin, Monero and Zcash sales), coin_fees_since (when that debt began, Unix seconds), coin_fee_credit, coin_fee_limit (cents), coin_fee_grace_secs and coin_sales_paused (true while coin payments for this seller are refused). A USDC sale's fee_offset is the part of its fee that paid coin fees owed; seller_net already leaves it out."
         }
       }
     },
@@ -362,21 +362,6 @@
       "properties": {
         "available": {
           "const": true
-        },
-        "checkout_url": {
-          "type": "string",
-          "description": "POST /api/market/orders only. Always plain https; the page sends the owner there to pay."
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "POST /api/market/onboard only: Stripe's hosted onboarding link, null once the account is ready. Always plain https."
-        },
-        "ready": {
-          "type": "boolean",
-          "description": "POST /api/market/onboard only: whether the connected account can already receive transfers."
         }
       },
       "description": "The registrar's own reply to the action, plus `available`."
@@ -418,80 +403,6 @@
         }
       }
     },
-    "labHelloResponse": {
-      "type": "object",
-      "required": [
-        "available"
-      ],
-      "properties": {
-        "available": {
-          "type": "boolean",
-          "description": "Whether Lab guests can start under libvirt here. False is the normal state of a box: the helper is opt-in."
-        },
-        "reason": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "With available:false: `off` (losos.lab.libvirt.enable is false), `notRunning` (no helper answers), `helperError`, or the helper's own sentence (libvirt did not answer, images missing)."
-        },
-        "version": {
-          "type": "string"
-        },
-        "uri": {
-          "type": "string",
-          "description": "The libvirt URI the helper uses."
-        },
-        "virsh": {
-          "type": "boolean",
-          "description": "Whether `virsh` reached libvirt."
-        },
-        "domainType": {
-          "enum": [
-            "kvm",
-            "qemu"
-          ]
-        },
-        "label": {
-          "type": "string",
-          "description": "What runs the guests, for the console header: \"KVM via libvirt\" or \"QEMU via libvirt (no KVM)\"."
-        },
-        "images": {
-          "type": "object",
-          "description": "Which of bzImage (kernel), rootfs.bin and gear.bin are in the helper's images folder."
-        },
-        "maxGuests": {
-          "type": "integer"
-        },
-        "memoryMiB": {
-          "type": "integer"
-        },
-        "guests": {
-          "type": "integer"
-        },
-        "virt": {
-          "type": "object",
-          "description": "The second path: a raw byte relay from the WebSocket at /api/lab/virt to libvirt's unix socket for the helper's URI, for the page's own libvirt client (admin-ui/lab/virt-rpc). `available` is true when that socket accepts a connection now, whether or not `virsh` works; `socket` is its path (or the first one tried); `reason` says why not.",
-          "properties": {
-            "available": {
-              "type": "boolean"
-            },
-            "socket": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "reason": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        }
-      }
-    },
     "domainsResponse": {
       "type": "object",
       "required": [
@@ -506,13 +417,13 @@
           "type": "string",
           "enum": [
             "noOfficialEdge",
-            "stripeAccount"
+            "noPayout"
           ],
-          "description": "With `available: false`, `noOfficialEdge`: the edges in reach are none that LosOS runs. With `eligible: false`, `stripeAccount`: this box has no Stripe connected account that is ready and carries its UUID."
+          "description": "With `available: false`, `noOfficialEdge`: the edges in reach are none that LosOS runs. With `eligible: false`, `noPayout`: the market has no payout address or coin key for this box, sent with its UUID."
         },
         "eligible": {
           "type": "boolean",
-          "description": "Whether this box may add a domain: its Stripe connected account is ready (details submitted, payouts enabled, transfers active) and carries this box's UUID."
+          "description": "Whether this box may add a domain: buyers can pay it (a payout address or coin key, sent with this box's UUID)."
         },
         "target": {
           "type": [
@@ -533,7 +444,7 @@
         },
         "domains": {
           "type": "array",
-          "description": "This box's claims, each {domain, status: live|waiting, txt_name, txt_value (null until eligible), txt_found, points_here, problem: null|stripeAccount|txtMissing|txtWrong|notPointing|takenElsewhere|lookupFailed, checked_at, verified_at, wallet: null|found|unsigned|cname|other|missing}. `wallet` is what the edge last saw of the wallet record at the domain itself, while a wallet is bound."
+          "description": "This box's claims, each {domain, status: live|waiting, txt_name, txt_value (null until eligible), txt_found, points_here, problem: null|noPayout|txtMissing|txtWrong|notPointing|takenElsewhere|lookupFailed, checked_at, verified_at, wallet: null|found|unsigned|cname|other|missing}. `wallet` is what the edge last saw of the wallet record at the domain itself, while a wallet is bound."
         },
         "box": {
           "type": "string",
@@ -2121,17 +2032,11 @@
         "out": "marketResponse",
         "note": "The optional storage/compute market, relayed to the edge's registrar (backend/src/market.rs). The pages cannot call the edge themselves under `connect-src 'self'`, and the registrar wants the appliance's proxy token, which the browser must not hold. HTTP-only, following GET /api/apps. Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches."
       },
-      "POST /api/market/onboard": {
-        "auth": true,
-        "in": "{}",
-        "out": "marketActionResponse",
-        "note": "Start or resume Stripe Connect onboarding. Audited. The body is ignored: lososd itself sends the registrar this box's UUID, derived one-way from the recovery code (backend/src/boxid.rs, so the code is never sent), and the edge writes it onto the Stripe account as metadata."
-      },
       "POST /api/market/listings": {
         "auth": true,
         "in": "{\"kind\": \"storage|compute\", \"unit_price\": <minor units>, \"capacity\": <units>}",
         "out": "marketActionResponse",
-        "note": "List what this box already shares on the mesh. 409 with the registrar's reason when it is not sharing it, or has not finished onboarding. Audited."
+        "note": "List what this box already shares on the mesh. 409 with the registrar's reason when it is not sharing it, or has no payout address or coin key. Audited."
       },
       "POST /api/market/listings/close": {
         "auth": true,
@@ -2143,7 +2048,7 @@
         "auth": true,
         "in": "{\"listing_id\": \"...\", \"quantity\": <units>}",
         "out": "marketActionResponse",
-        "note": "Buy units. Returns a Stripe Checkout URL for the page to open. Audited. Owner-actionable refusals are 400/409 carrying the registrar's own sentence."
+        "note": "Buy units. Returns the order with its USDC invoice (`stablecoin`) for the owner's wallet to pay. Audited. Owner-actionable refusals are 400/409 carrying the registrar's own sentence."
       },
       "POST /api/market/release": {
         "auth": true,
@@ -2265,7 +2170,7 @@
         "auth": true,
         "in": "{\"listing_id\": \"...\", \"quantity\": <replicas, 1-10>, \"image\": \"<catalogue id or upl_...>\", \"name\": \"<1-40 printable characters>\", \"user_data\": \"<cloud-init, optional, at most 16 KiB>\"}",
         "out": "marketActionResponse",
-        "note": "Order replicas of a machine. Returns the Stripe Checkout URL. The fee is half the total, whatever the edge's market fee. Audited."
+        "note": "Order replicas of a machine. Returns the order with its USDC invoice. The fee is half the total, whatever the edge's market fee. Audited."
       },
       "POST /api/vms/listings": {
         "auth": true,
@@ -2298,30 +2203,15 @@
       },
       "POST /api/lab/order": {
         "auth": true,
-        "in": "{\"items\": [{\"sku\": \"box\", \"quantity\": 1}]}",
-        "out": "{\"available\": true, \"order_id\", \"checkout_url\", \"amount\", \"currency\"}",
-        "note": "409 while losos.lab.ordering.enable is off. Audited."
+        "in": "{\"items\": [{\"sku\": \"box\", \"quantity\": 1}], \"ship\": {\"name\", \"street\", \"city\", \"postal\", \"country\": \"SK\"}, \"from\": \"0x...\"}",
+        "out": "{\"available\": true, \"order_id\": \"hw_...\", \"amount\", \"currency\": \"usd\", \"chains\": [{\"network\", \"name\", \"chain_id\", \"usdc\", \"treasury\"}]}",
+        "note": "The edge prices the cart from its catalogue and keeps the address; pay with a plain USDC transfer of amount (cents, six decimals on chain) from `from` to a chain's treasury. 409 while losos.lab.ordering.enable is off. Audited."
       },
-      "GET /api/lab/hello": {
+      "POST /api/lab/order/pay": {
         "auth": true,
-        "out": "labHelloResponse",
-        "note": "LosOS Lab's libvirt helper (`losos-registrar lab`, losos.lab.libvirt.enable), relayed to its GET /lab/v1/hello with the admin token (backend/src/lab.rs). Off or not running is 200 with available:false and a reason, deliberately NOT 404."
-      },
-      "POST /api/lab/guests": {
-        "auth": true,
-        "in": "{\"id\": \"d3\", \"name\": \"box1\", \"role\": \"box|edge-local|edge-official|router|switch|ap\", \"cmdline\": \"console=ttyS0 ...\", \"macs\": [\"52:54:00:..\"]}",
-        "out": "{\"guest\": \"d3-a1b2c3\", \"domain\": \"losos-lab-d3-a1b2c3\", \"ticket\": \"<32 hex>\", \"nics\": 1, \"domainType\": \"kvm|qemu\", \"label\": \"...\"}",
-        "note": "Start one Lab guest as a transient libvirt domain. Relayed as is; the helper checks every field and answers 201, 400, 409 (full), 502 (libvirt refused) or 503 (no libvirt, or an image missing). 503 here too when no helper runs. The guest's console and NICs are WebSockets at /api/lab/ws/<guest>/console and /api/lab/ws/<guest>/nic/<n>, which nginx proxies to the helper directly; they authenticate with `ticket.<ticket>` as a WebSocket subprotocol. Audited."
-      },
-      "DELETE /api/lab/guests/{key}": {
-        "auth": true,
-        "out": "204, or the helper's {error}",
-        "note": "Destroy one Lab guest. Audited."
-      },
-      "POST /api/lab/virt-ticket": {
-        "auth": true,
-        "out": "{\"ticket\": \"<32 hex>\", \"expiresIn\": 30, \"uri\": \"qemu:///system\"}",
-        "note": "A single-use ticket, good for 30 seconds, for the WebSocket at /api/lab/virt, which nginx proxies straight to the helper's GET /lab/v1/virt: a byte relay to libvirt's unix socket with no parsing, sent `ticket.<ticket>` as a subprotocol beside `losos-lab`. Whoever holds the socket has libvirt at the helper's uid (root-equivalent under qemu:///system), hence the admin token here. 503 when no helper runs or the URI has no local socket. Audited."
+        "in": "{\"order_id\": \"hw_...\", \"tx\": \"0x...\", \"network\": \"base\"}",
+        "out": "{\"available\": true, \"order_id\", \"paid\": true}",
+        "note": "The edge counts a confirmed transfer of at least the order's amount from the order's wallet to the treasury, once. 409 while it is not mined deep enough, short, or already counted. Audited."
       },
       "GET /api/domains": {
         "auth": true,
@@ -2332,7 +2222,7 @@
         "auth": true,
         "in": "{\"domain\": \"cloud.example.org\"}",
         "out": "domainsResponse",
-        "note": "Claim a domain. The edge looks the owner's TXT and CNAME records up itself and routes the domain once both are there. 400 for a name that is not one, 409 with the edge's sentence when the box has no ready Stripe account, has five domains already, or the domain is live for another box. Audited."
+        "note": "Claim a domain. The edge looks the owner's TXT and CNAME records up itself and routes the domain once both are there. 400 for a name that is not one, 409 with the edge's sentence when the box has no payout address or coin key, has five domains already, or the domain is live for another box. Audited."
       },
       "POST /api/domains/remove": {
         "auth": true,

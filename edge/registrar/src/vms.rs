@@ -14,10 +14,9 @@
 //!     (`/cluster/join`'s `host_vms`, which the box sends only while its
 //!     shared storage is on).
 //!   * A buyer orders N replicas of one image. The split is fixed at half and
-//!     half ([`VM_FEE_BPS`]): the Stripe destination charge forwards half to
-//!     the hosting box's owner and the platform keeps the other half. The
-//!     operator's `--market-fee-bps` does not apply to machines, and the Stripe
-//!     gate refuses a machine checkout with any other split.
+//!     half ([`VM_FEE_BPS`]): the hosting box's owner is paid half and the
+//!     platform keeps the other half as its fee. The operator's
+//!     `--market-fee-bps` does not apply to machines.
 //!   * Once paid, the reconciler creates N `VirtualMachine`s in the buyer's
 //!     `market-<buyer>` namespace, pinned to the hosting box by its
 //!     `losos.dev/appliance` node label, each importing its own disk from the
@@ -672,6 +671,31 @@ pub fn qcow2_virtual_size(header: &[u8]) -> Option<u64> {
     (size > 0).then_some(size)
 }
 
+/// Whether `url` can be `--vm-fetch-base`: an absolute https URL with a host,
+/// no credentials and no fragment, since paths are appended to it.
+#[must_use]
+pub fn fetch_base_ok(url: &str) -> bool {
+    if url.len() > 512 || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    // The WHATWG parser reads `https:///market` as host `market`; insist the
+    // authority is actually written where it belongs.
+    let Some(authority) = url.strip_prefix("https://") else {
+        return false;
+    };
+    if authority.starts_with(['/', '\\']) {
+        return false;
+    }
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host_str().is_some_and(|h| !h.is_empty())
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.fragment().is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -688,6 +712,27 @@ mod tests {
             efi: false,
             user_data: None,
         }
+    }
+
+    #[test]
+    fn a_fetch_base_is_https_with_a_host_and_nothing_secret() {
+        assert!(fetch_base_ok("https://register.example.org"));
+        assert!(fetch_base_ok("https://register.example.org:8443/market"));
+        for bad in [
+            "http://register.example.org",
+            "https:///market",
+            "https://\\market",
+            "https://user:pw@register.example.org",
+            "https://register.example.org/#x",
+            "https://register.example.org/a b",
+            "register.example.org",
+        ] {
+            assert!(!fetch_base_ok(bad), "{bad}");
+        }
+        assert!(!fetch_base_ok(&format!(
+            "https://x.org/{}",
+            "a".repeat(512)
+        )));
     }
 
     #[test]

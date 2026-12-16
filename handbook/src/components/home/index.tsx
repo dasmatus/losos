@@ -253,14 +253,6 @@ const SOON: Planned[] = [
       {
         done: true,
         text: (
-          <Translate id="losos.home.soon.market.card">
-            Card payments through Stripe, tested in its test mode
-          </Translate>
-        ),
-      },
-      {
-        done: true,
-        text: (
           <Translate id="losos.home.soon.market.coins">
             Payments in USDC, Bitcoin, Monero and Zcash
           </Translate>
