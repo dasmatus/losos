@@ -11,6 +11,7 @@ use std::os::fd::OwnedFd;
 use std::path::{Component, Path, PathBuf};
 
 mod tree;
+mod unpack;
 pub use tree::{Kind, Packing};
 
 /// A folder the job can write to, which the runner reads and writes.
