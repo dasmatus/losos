@@ -3,7 +3,7 @@
  * shows. Here that drawing is animated: drawn in when it comes on screen,
  * or each time a slide shows it, and moved from the old values to the new
  * ones when its data changes in the editor. Only the Web Animations API
- * and classes in document.css, so the admin pages' CSP (no style element,
+ * and classes in chart.css, so the admin pages' CSP (no style element,
  * no style attribute) holds. With reduced motion nothing moves.
  *
  * A figure's `data-chart` says where it is: "waiting" until it is seen,
