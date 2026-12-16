@@ -842,7 +842,7 @@
     "nix/tests/no-js.nix": 456,
     "nix/tests/notes-shots.ts": 404,
     "nix/tests/notes.nix": 360,
-    "nix/tests/office-markdown-shots.ts": 330,
+    "nix/tests/office-markdown-shots.ts": 329,
     "nix/tests/office-markdown.nix": 202,
     "nix/tests/office-paper-shots.ts": 519,
     "nix/tests/office-paper.nix": 284,
