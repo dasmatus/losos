@@ -1,18 +1,12 @@
 /* Sensitive-topic detection for the chat page, all in this browser:
  * `rulesDetector` needs no model, `modelDetector()` runs multilingual-e5-small
- * in a worker on first use, and `combinedDetector` takes the model's answer
- * when it is allowed, loaded and not none, else the rules'. */
+ * in a worker on first use, and `combinedDetector` takes the rules' strong
+ * signals first, then the model's answer when it is allowed and loaded. */
 
+import { CATEGORY_NAMES, type Category } from "./grounds";
 import { ruleMatch } from "./rules";
 
-export type Category =
-  | "tax"
-  | "finance"
-  | "personal"
-  | "employment"
-  | "health"
-  | "credentials"
-  | "legal";
+export { CATEGORY_NAMES, type Category };
 
 export interface Detector {
   detect(text: string): Promise<Category | null>;
@@ -31,15 +25,7 @@ export type SensitiveIn =
   | { type: "classify"; id: number; text: string };
 export type SensitiveOut = { type: "answer"; id: number; label: SensitiveLabel };
 
-export const CATEGORY_NAMES: readonly Category[] = [
-  "tax",
-  "finance",
-  "personal",
-  "employment",
-  "health",
-  "credentials",
-  "legal",
-];
+
 
 function isCategory(value: unknown): value is Category {
   return typeof value === "string" && (CATEGORY_NAMES as readonly string[]).includes(value);
@@ -93,20 +79,18 @@ export function modelDetector(): Detector {
   };
 }
 
+/** The strong signals first, then the model when it is allowed. */
 export function combinedDetector(opts: { modelAllowed: () => boolean; model?: Detector }): Detector {
   const model = opts.model ?? modelDetector();
   return {
     async detect(text: string): Promise<Category | null> {
-      if (opts.modelAllowed()) {
-        let found: Category | null = null;
-        try {
-          found = await model.detect(text);
-        } catch {
-          found = null;
-        }
-        if (found !== null) return found;
+      const ruled = ruleMatch(text);
+      if (ruled !== null || !opts.modelAllowed()) return ruled;
+      try {
+        return await model.detect(text);
+      } catch {
+        return null;
       }
-      return ruleMatch(text);
     },
   };
 }
