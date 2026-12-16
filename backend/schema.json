@@ -748,112 +748,14 @@
         "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}}
       }
     },
-    "appsSearchResponse": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "sources",
-        "results"
-      ],
-      "properties": {
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "The catalogues searched, named so the screen can tell the reader where the rows came from. Sent even when `results` is empty, because \"nothing matched on Artifact Hub\" and \"nothing matched\" are different sentences and only the first one is true. Currently always [\"Artifact Hub\"]."
-        },
-        "results": {
-          "type": "array",
-          "description": "Matching apps, at most 20, in the catalogue's own relevance order. A row the box cannot attribute to a publisher is dropped rather than returned: `source` is the only field on the row that tells the reader whose code they are about to run, and a result with nowhere to attribute it must not be shown as though this appliance vouched for it.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "id",
-              "name",
-              "source"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "Stable identity for the row: the catalogue's own package id where it gives one, otherwise `<repository>/<package>`, which is unique within the catalogue."
-              },
-              "name": {
-                "type": "string",
-                "description": "Display name, falling back to the package name."
-              },
-              "source": {
-                "type": "string",
-                "description": "Who published it — the organisation where the catalogue names one, otherwise the repository. Required on every row; see the note on `results`."
-              },
-              "summary": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "One-line description, or null. An empty or whitespace-only upstream value is sent as null rather than as an empty string, which is what the SPA's `nonEmptyString` would make of it anyway."
-              },
-              "version": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Chart version, or null."
-              },
-              "homepage": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "The package's own home page where it has one, otherwise its page on the catalogue, so every row stays clickable. Null only if neither can be built."
-              },
-              "chart": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/appChartRef"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Where the box can fetch the app from, for the Install button: the repository the catalogue names, the package and the version. Null when the catalogue names no `https://` or `oci://` repository; the row keeps its link and gets no button."
-              }
-            }
-          }
-        }
-      }
-    },
-    "appChartRef": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "repo",
-        "name",
-        "version"
-      ],
-      "properties": {
-        "repo": {
-          "type": "string",
-          "description": "`https://` for a chart repository, `oci://` for a registry, with no userinfo."
-        },
-        "name": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        }
-      }
-    },
     "appRecord": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "release",
-        "chart",
+        "kind",
+        "title",
         "runAs",
-        "values",
-        "valuesYaml",
         "frontPort",
         "appPort",
         "phase",
@@ -864,10 +766,22 @@
         "release": {
           "type": "string",
           "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
-          "description": "The app's name on this box. It names the Helm release, the namespace `losos-app-<release>` and the data folder `/home/<runAs>/data/apps/<release>`, so it never changes."
+          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its quadlets and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
         },
-        "chart": {
-          "$ref": "#/$defs/appChartRef"
+        "kind": {
+          "type": "string",
+          "enum": [
+            "compose",
+            "chart"
+          ],
+          "description": "compose for every new app. chart is an app installed from a Helm chart before apps were Compose only; it can only be removed, which deletes its namespace in the box's cluster."
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name the page shows, from the Compose request, or null to show `release`."
         },
         "runAs": {
           "type": "string",
@@ -876,29 +790,18 @@
             "shared",
             "kindashared"
           ],
-          "description": "The user every pod runs as (uid 1000, 1001 or 1004), and the data domain its folders are in. Fixed at the first install. `kindashared` only while losos.sharingLocally is on."
-        },
-        "values": {
-          "type": "object",
-          "description": "The properties the owner changed from the chart's defaults, nested as in values.yaml. Applied after `valuesYaml`."
-        },
-        "valuesYaml": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "The chart's values file as the owner edited it, or null to use the chart's own."
+          "description": "The user the app runs as: notshared for every Compose app. An old chart app may still read shared or kindashared until it is removed."
         },
         "frontPort": {
           "type": "integer",
-          "description": "The port nginx forwards from, LAN only, from losos.apps.ports. Kept across changes."
+          "description": "The port Traefik forwards from, LAN only, from losos.apps.ports. Kept across changes."
         },
         "appPort": {
           "type": [
             "integer",
             "null"
           ],
-          "description": "The port the app listens on, from its first Service, once the job has rendered it. Null for an app with no Service."
+          "description": "The port the app listens on, once the job has shaped its Compose file. Null before then."
         },
         "phase": {
           "type": "string",
@@ -915,7 +818,7 @@
             "string",
             "null"
           ],
-          "description": "Why it failed, in the box's words: the shaping's refusal or Helm's last line."
+          "description": "Why it failed, in the box's words: the shaping's refusal or the job's last line."
         },
         "updatedAt": {
           "type": "integer",
@@ -932,57 +835,19 @@
       "properties": {
         "available": {
           "type": "boolean",
-          "description": "False on a box with no cluster of its own (LosOS Repos native, or losos.apps.enable off). Then `reason` is noCluster and `apps` is empty."
+          "description": "False on a box built without the install job (losos.apps.enable off). Then `reason` is off and `apps` is empty."
         },
         "reason": {
           "type": "string",
           "enum": [
-            "noCluster"
+            "off"
           ]
-        },
-        "sharedAvailable": {
-          "type": "boolean",
-          "description": "Whether an app may run as shared: true only while the box shares its disk. Present when available."
-        },
-        "kindasharedAvailable": {
-          "type": "boolean",
-          "description": "Whether an app may run as kindashared: true only while the box shares with its local edge gateways (losos.sharingLocally). Present when available."
         },
         "apps": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/appRecord"
           }
-        }
-      }
-    },
-    "appChartResponse": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "chart",
-        "release",
-        "valuesYaml",
-        "values",
-        "schema"
-      ],
-      "properties": {
-        "chart": {
-          "$ref": "#/$defs/appChartRef"
-        },
-        "release": {
-          "type": "string",
-          "description": "The name the box suggests, from the chart's name."
-        },
-        "valuesYaml": {
-          "type": "string",
-          "description": "The chart's values.yaml as published, for the text tab."
-        },
-        "values": {
-          "description": "The same file as JSON, for the property form."
-        },
-        "schema": {
-          "description": "The chart's values.schema.json, or null when it ships none."
         }
       }
     },
@@ -1940,7 +1805,7 @@
       "GET /api/storage": {
         "auth": true,
         "out": "storageResponse",
-        "note": "Read-only: the size of /persist, how much of it is in use, and the reserve POST /api/grow would claim (df and vgs). The Storage pane draws its meter and disables Use reserve from it, so a reload or a second browser sees a claimed reserve as claimed. A reading the box cannot take is null. HTTP-only, like /api/apps/search: it backs a settings screen."
+        "note": "Read-only: the size of /persist, how much of it is in use, and the reserve POST /api/grow would claim (df and vgs). The Storage pane draws its meter and disables Use reserve from it, so a reload or a second browser sees a claimed reserve as claimed. A reading the box cannot take is null. HTTP-only, like GET /api/apps: it backs a settings screen."
       },
       "POST /api/grow": {
         "auth": true,
@@ -2178,7 +2043,7 @@
       "GET /api/store/mcps": {
         "auth": true,
         "out": "storeList",
-        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like /api/apps/search."
+        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like GET /api/apps."
       },
       "GET /api/store/services": {
         "auth": true,
@@ -2228,17 +2093,11 @@
         "out": "storeRemoval",
         "note": "Removes one share from the aggregate. Administrator only, matching POST /api/store/share. 403 for anyone else; 404 for an unknown token. Audited."
       },
-      "GET /api/apps/search": {
-        "auth": true,
-        "in": "query string: q=<search term>, 2-128 characters, no control characters",
-        "out": "appsSearchResponse",
-        "note": "Searches a public app catalogue from the box. The admin pages are served under `connect-src 'self'`, so the browser cannot reach a catalogue itself — lososd is the only thing here with an outbound path. HTTP-only, with no D-Bus method and no facade subcommand, following `POST /api/setup/claim`: the facade exists to control this appliance, and a CLI for a settings screen's search field would be surface with no caller. A bad or missing `q` is 400 with the reason, deliberately NOT 404 — the SPA latches a 404 as \"this box does not serve the route\" and stops asking for the rest of the session. A search that could not be made (no route off the box, the catalogue down, a body that is not JSON) is 500, which the screen shows as retryable."
-      },
       "GET /api/cloud/text": {
         "auth": true,
         "in": "query string: q=<search>, 1-128 characters with at least one letter or digit, no control characters; limit=1-20 (default 8)",
         "out": "{\"available\": false, \"reason\": \"off|notUp\"} | {\"available\": true, \"partial\": bool, \"hits\": [{\"path\", \"snippet\": [string]}]}",
-        "note": "Text inside the owner's files in LosOS Cloud (backend/src/textsearch/, modules/search.nix). lososd relays to the socket-activated `losos-search cloud` on /run/losos-search/cloud.sock, which searches an SQLite FTS5 index the `losos-search-index` timer keeps current; every word must appear, each as a word prefix, accents ignored. `path` is from the owner's root without a leading slash; `snippet` alternates plain and matched runs, starting with a plain one. `partial` is true until the first pass over the files has finished. `off` is losos.search.enable = false; `notUp` is nothing listening on the socket. A bad `q` is 400, deliberately NOT 404, which the SPA latches. HTTP-only, following /api/apps/search."
+        "note": "Text inside the owner's files in LosOS Cloud (backend/src/textsearch/, modules/search.nix). lososd relays to the socket-activated `losos-search cloud` on /run/losos-search/cloud.sock, which searches an SQLite FTS5 index the `losos-search-index` timer keeps current; every word must appear, each as a word prefix, accents ignored. `path` is from the owner's root without a leading slash; `snippet` alternates plain and matched runs, starting with a plain one. `partial` is true until the first pass over the files has finished. `off` is losos.search.enable = false; `notUp` is nothing listening on the socket. A bad `q` is 400, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
       },
       "GET /api/repos/text": {
         "auth": true,
@@ -2249,30 +2108,18 @@
       "GET /api/apps": {
         "auth": true,
         "out": "appsResponse",
-        "note": "The apps installed from the search (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following /api/apps/search."
-      },
-      "GET /api/apps/chart": {
-        "auth": true,
-        "in": "query string: repo=<https:// or oci:// URL>&name=<chart>&version=<version>",
-        "out": "appChartResponse",
-        "note": "The chart's values and schema for the install dialog. lososd pulls the chart with `helm pull` into a temporary directory, without holding its lock. 400 for a repository the box would not fetch from, 409 on a box with no cluster, 500 when the pull fails."
-      },
-      "POST /api/apps/install": {
-        "auth": true,
-        "in": "{\"release\": \"<name>\", \"chart\": {\"repo\", \"name\", \"version\"}, \"runAs\": \"notshared|shared\", \"values\": {...}, \"valuesYaml\": \"...\"|null}",
-        "out": "appRecord",
-        "note": "Install, or change an app already installed under the same name, as a `losos-app-<release>` transient unit (modules/apps.nix). Answers with the record in phase installing; the job runs `helm upgrade --install` with the losos-shape post-renderer and writes the outcome back. 409 when shared is asked for while the box does not share its disk, when the name holds another chart or the other user, or while a job for it is running. 400 for a bad name, chart or values (64 KiB of JSON, 256 KiB of YAML). Audited."
+        "note": "The apps installed from Compose files (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
       },
       "POST /api/apps/remove": {
         "auth": true,
         "in": "{\"release\": \"<name>\"}",
         "out": "appRecord",
-        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job deletes it once Helm is done. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
+        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job stops its quadlets (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
       },
       "GET /api/market": {
         "auth": true,
         "out": "marketResponse",
-        "note": "The optional storage/compute market, relayed to the edge's registrar (backend/src/market.rs). The pages cannot call the edge themselves under `connect-src 'self'`, and the registrar wants the appliance's proxy token, which the browser must not hold. HTTP-only, following /api/apps/search. Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches."
+        "note": "The optional storage/compute market, relayed to the edge's registrar (backend/src/market.rs). The pages cannot call the edge themselves under `connect-src 'self'`, and the registrar wants the appliance's proxy token, which the browser must not hold. HTTP-only, following GET /api/apps. Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches."
       },
       "POST /api/market/onboard": {
         "auth": true,

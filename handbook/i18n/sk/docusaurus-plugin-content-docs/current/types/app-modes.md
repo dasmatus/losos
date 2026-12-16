@@ -30,7 +30,7 @@ o 00:07 reštartuje. Výpadok edge cez polnoc by tak tieto aplikácie odpojil.
 
 ## Kde sú aplikácie \{#where-the-apps-are}
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos, jedna nainštalovaná aplikácia a pod nimi Nájsť ďalšie.](@site/docs/img/apps-sk.png)
+![Panel Aplikácie: LosOS Cloud, LosOS Repos, a nainštalované aplikácie zariadenia.](@site/docs/img/apps-sk.png)
 
 | Aplikácia    | Adresa              | Poznámka                                                                                  |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

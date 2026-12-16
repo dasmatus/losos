@@ -113,7 +113,7 @@ async function openApps(me: TestMe): Promise<Opened> {
     json(route, 200, { state: "idle", progress: 0, message: "" }),
   );
   await page.route("**/api/apps", (route) =>
-    json(route, 200, { available: true, sharedAvailable: false, apps: [] }),
+    json(route, 200, { available: true, apps: [] }),
   );
   await page.route("**/api/user-apps", (route) =>
     json(route, 200, {

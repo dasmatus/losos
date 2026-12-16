@@ -1,11 +1,10 @@
 /* The command palette (src/palette/): Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, a colon, or the
  * sidebar's search box, opens one list of pages, apps, files in LosOS Cloud, repositories in
- * LosOS Repos, apps to install and actions.
+ * LosOS Repos and actions.
  *
  * The real dist/ bundle under the admin page's CSP, with lososd's routes
  * stubbed: GET /api/cloud/files?q= and GET /api/repos/repos[?q=] the way
- * backend/src/pins.rs answers them, and the catalogue search the Apps pane
- * uses. A palette that styles itself with an injected <style> would add a
+ * backend/src/pins.rs answers them. A palette that styles itself with an injected <style> would add a
  * violation to the baseline and fail here. */
 
 import type { Page, Route } from 'playwright';
@@ -58,22 +57,6 @@ const REPOS = [
   { owner: 'notshared', name: 'losos-config', private: true, description: "This box's configuration" },
   { owner: 'notshared', name: 'tax-scripts', private: true, description: 'Scripts that sort receipts' },
 ];
-const CATALOGUE = {
-  sources: ['Artifact Hub'],
-  results: [
-    {
-      id: 'jellyfin/jellyfin',
-      name: 'jellyfin',
-      source: 'Artifact Hub',
-      summary: 'A media server',
-      version: '10.10.3',
-      chart: { repo: 'https://jellyfin.github.io/jellyfin-helm', name: 'jellyfin', version: '2.1.0' },
-    },
-    // No chart: nothing to install, so the palette leaves it out.
-    { id: 'x/listed-only', name: 'jellyfin-docs', source: 'Artifact Hub' },
-  ],
-};
-
 /* A status document a search may answer with, or 404 stands for `number`. */
 interface LookupView {
   available: boolean;
@@ -116,14 +99,7 @@ async function open({
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
-  await page.route('**/api/apps/search**', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
-    return json(route, 200, { ...CATALOGUE, results: CATALOGUE.results.filter((r) => r.name.includes(q)) });
-  });
-  await page.route('**/api/apps/chart**', (route) =>
-    json(route, 200, { chart: CATALOGUE.results[0]!.chart, release: 'jellyfin', valuesYaml: 'replicaCount: 1\n', values: { replicaCount: 1 } }),
-  );
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/cloud/files**', (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') ?? '';
     asked.push(['files', q]);
@@ -470,26 +446,6 @@ await check('a box without the lookups shows no file or repository group, and as
   assert.equal(await group(page, 'Files in LosOS Cloud').count(), 0);
   assert.equal(await group(page, 'Repositories in LosOS Repos').count(), 0);
   assert.equal(asked.filter(([kind]) => kind === 'files').length, 1, 'a 404 was asked again');
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
-await check('an app picked to install opens the Apps pane with its install dialog', async () => {
-  const { page, errors } = await open();
-  await page.keyboard.press('Control+Shift+P');
-  await box(page).fill('jellyfin');
-  await option(page, /^jellyfin/).first().waitFor();
-  assert.equal(await option(page, /^jellyfin-docs/).count(), 0, 'an app with nothing to install was offered');
-  await option(page, /^jellyfin/).first().click();
-  await page.waitForURL(origin + '/apps');
-  // The pane searched what was typed, and the dialog is its usual first step.
-  const field = page.getByPlaceholder('Search for an app');
-  await until(async () => (await field.inputValue()) === 'jellyfin', 'the Apps pane did not search what was typed');
-  await page.getByRole('dialog').filter({ hasText: 'jellyfin' }).waitFor();
-  // The pick was router state, dropped at once: a reload opens no dialog.
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(500);
-  assert.equal(await page.getByRole('dialog').filter({ hasText: 'jellyfin' }).count(), 0, 'a reload opened the dialog again');
   assert.deepEqual(errors, []);
   await page.close();
 });

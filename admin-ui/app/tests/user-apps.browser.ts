@@ -160,7 +160,7 @@ async function open(path = '/apps', repo: { name?: string; state?: string; detai
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: true }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/cloud/apps', (route) => json(route, 404, { error: 'not found' }));
   await page.route('**/api/builder**', box.handle);
   await page.route('**/api/user-apps', (route) => {

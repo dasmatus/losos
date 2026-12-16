@@ -31,7 +31,7 @@ Mitternacht würde diese Apps also vom Netz nehmen.
 
 ## Wo die Apps sind \{#where-the-apps-are}
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, eine installierte App und darunter Mehr finden.](@site/docs/img/apps-de.png)
+![Der Bereich Apps: LosOS Cloud, LosOS Repos, und die installierten Apps der Box.](@site/docs/img/apps-de.png)
 
 | App          | Adresse             | Hinweis                                                                                   |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

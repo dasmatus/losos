@@ -3,7 +3,7 @@
 #
 #   LOCAL  services.k3s, role = server, state in /var/lib/rancher/k3s, unit
 #          k3s.service. Runs *this box's* `shared` apps from the catalogue
-#          (modules/apps.nix) while the box shares and is in a mesh
+#          (modules/apps/) while the box shares and is in a mesh
 #          (lososInternal.sharedSide).
 #          It has no off-box dependency of any kind.
 #   MESH   services.rke2, role = agent, state in /var/lib/rancher/rke2, unit
@@ -143,7 +143,7 @@
 # box nobody can log into.
 #
 # See docs/superpowers/specs/2026-09-09-k3s-mesh-design.md; the apps that run
-# in the local cluster come from modules/apps.nix, and the edge side of the
+# in the local cluster come from modules/apps/, and the edge side of the
 # mesh is modules/edge.nix.
 {
   config,

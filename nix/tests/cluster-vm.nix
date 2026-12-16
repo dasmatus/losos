@@ -87,7 +87,7 @@
 #     being asked, three of which nix/tests/edge-vm.nix already covers. The cost is
 #     real and worth naming: nothing asserts that edge.nix's server options and
 #     cluster.nix's agent options agree.
-#   * modules/apps.nix. A real chart's image is large; importing it into a VM
+#   * modules/apps/. A real chart's image is large; importing it into a VM
 #     to prove a namespace is not the wrong one is not a trade worth making.
 #     The probe pod below reuses the shape the box's pods get (hostNetwork,
 #     dnsPolicy Default, imagePullPolicy Never, system-node-critical, dropped

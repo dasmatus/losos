@@ -22,12 +22,8 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::form::{Form, Rebuild, SettingValue, Settings};
-use super::model::{
-    layout, Confirm, ConfirmSpec, Control, EditTarget, Job, Line, PaneModel, Prepare, Tone,
-};
-use super::panes::{
-    self, chart_path, install_confirm, parse_hits, search_path, Ctx, Local, PaneId, SearchState,
-};
+use super::model::{layout, Confirm, ConfirmSpec, Control, EditTarget, Job, Line, PaneModel, Tone};
+use super::panes::{self, Ctx, Local, PaneId};
 use super::resources::{Resource, Resources};
 use crate::computer::{Computer, Service};
 use crate::envelope::Transport;
@@ -109,8 +105,6 @@ pub enum Msg {
         said: Result<Option<String>, String>,
         reload: Vec<&'static str>,
     },
-    Prepared(Result<(ConfirmSpec, Job), String>),
-    Searched(SearchState),
     /// A setup of this computer finished; the pane's state, read again.
     Computer {
         said: Result<String, String>,
@@ -124,7 +118,6 @@ pub struct App {
     pub panes: Vec<PaneId>,
     pub res: Resources,
     pub form: Form,
-    pub search: SearchState,
     pub pane: PaneId,
     pub focus: Focus,
     pub side_cursor: usize,
@@ -170,7 +163,6 @@ impl App {
             panes,
             res: Resources::default(),
             form: Form::default(),
-            search: SearchState::Idle,
             focus: Focus::Sidebar,
             side_cursor: 0,
             cursor: 0,
@@ -423,17 +415,6 @@ impl App {
                     Err(e) => self.say(Tone::Crit, t("tui.failed"), e),
                 }
             }
-            Msg::Prepared(Ok((spec, job))) => {
-                self.modal = Some(Modal::Confirm {
-                    spec,
-                    then: Then::Job(job),
-                });
-            }
-            Msg::Prepared(Err(e)) => {
-                self.modal = None;
-                self.say(Tone::Crit, t("tui.failed"), e);
-            }
-            Msg::Searched(state) => self.search = state,
             Msg::Computer { said, local } => {
                 if matches!(self.modal, Some(Modal::Busy(_))) {
                     self.modal = None;
@@ -495,7 +476,6 @@ impl App {
             host: &self.host,
             res: &self.res,
             form: &self.form,
-            search: &self.search,
             now: self.now.unwrap_or_else(|| {
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -700,33 +680,6 @@ impl App {
                         then: Then::Job(job),
                     })
                 }
-                (Some(Confirm::Prepare(Prepare::Install(chart))), _) => {
-                    let shared = self
-                        .res
-                        .get("/api/apps")
-                        .data()
-                        .is_some_and(|a| a["sharedAvailable"] == Value::Bool(true));
-                    self.modal = Some(Modal::Busy(t("ui.working")));
-                    self.spawn(move |t| {
-                        Msg::Prepared(t.get(&chart_path(&chart)).map_err(|p| p.message).and_then(
-                            |info| {
-                                let release = info["release"]
-                                    .as_str()
-                                    .ok_or_else(|| "no release".to_string())?
-                                    .to_string();
-                                let spec = install_confirm(&release, shared);
-                                Ok((
-                                    spec,
-                                    Job::InstallApp(super::model::InstallPlan {
-                                        release,
-                                        chart,
-                                        run_as: "notshared".into(),
-                                    }),
-                                ))
-                            },
-                        ))
-                    });
-                }
                 _ => {}
             },
         }
@@ -737,15 +690,6 @@ impl App {
             EditTarget::Setting(key) => self
                 .form
                 .set(key, SettingValue::Text(value.trim().to_string())),
-            EditTarget::AppSearch => {
-                let query = value.trim().to_string();
-                if query.is_empty() {
-                    self.search = SearchState::Idle;
-                    return;
-                }
-                self.search = SearchState::Searching(query.clone());
-                self.spawn(move |t| Msg::Searched(search(t, &query)));
-            }
             EditTarget::Secret(name) => self.start(Job::SetSecret { name, value }),
             EditTarget::AddDisk(path) => self.start(Job::AddDisk {
                 path,
@@ -991,23 +935,6 @@ fn message_or(status: &Value, key: &str) -> String {
     }
 }
 
-/// The Apps pane's search, against GET /api/apps/search.
-pub fn search(t: &dyn Transport, query: &str) -> SearchState {
-    match t.request("GET", &search_path(query), Value::Null) {
-        Err(p) => SearchState::Failed(p.message),
-        Ok(a) if a.status == 404 => SearchState::Unsupported,
-        Ok(a) if !a.ok() => SearchState::Failed(a.error_text()),
-        Ok(a) => {
-            let (sources, apps) = parse_hits(&a.body);
-            SearchState::Results {
-                query: query.to_string(),
-                sources,
-                apps,
-            }
-        }
-    }
-}
-
 /// Run one job against the host: what to say when it is done, and which
 /// reads to fetch again.
 pub fn run_job(
@@ -1047,22 +974,6 @@ pub fn run_job(
             post("/api/apps/remove", json!({ "release": release }))?;
             (
                 Some(tr!("tui.apps.removing", name = release.clone())),
-                vec!["/api/apps"],
-            )
-        }
-        Job::InstallApp(plan) => {
-            post(
-                "/api/apps/install",
-                json!({
-                    "release": plan.release,
-                    "chart": plan.chart,
-                    "runAs": plan.run_as,
-                    "values": {},
-                    "valuesYaml": null,
-                }),
-            )?;
-            (
-                Some(tr!("install.startedTitle", name = plan.release.clone())),
                 vec!["/api/apps"],
             )
         }

@@ -1209,7 +1209,7 @@ const SERVICE_QUERIES: &[&str] = &[
 fn docker_search_url(query: &str) -> String {
     format!(
         "{DOCKERHUB_SEARCH_URL}?query={}&page_size=5",
-        crate::catalogue::percent_encode(query)
+        crate::percent::PercentEncode::percent_encoded(query)
     )
 }
 
@@ -1367,14 +1367,14 @@ fn skill_install_ref(source: &str, reference: &str, path: &str) -> String {
 fn tree_url(owner: &str, repo: &str, reference: &str) -> String {
     format!(
         "https://api.github.com/repos/{owner}/{repo}/git/trees/{}?recursive=1",
-        crate::catalogue::percent_encode(reference)
+        crate::percent::PercentEncode::percent_encoded(reference)
     )
 }
 
 fn raw_skill_url(owner: &str, repo: &str, reference: &str, path: &str) -> String {
     let encoded: String = path
         .split('/')
-        .map(crate::catalogue::percent_encode)
+        .map(crate::percent::PercentEncode::percent_encoded)
         .collect::<Vec<_>>()
         .join("/");
     format!("https://raw.githubusercontent.com/{owner}/{repo}/{reference}/{encoded}")

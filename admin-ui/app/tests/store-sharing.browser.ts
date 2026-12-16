@@ -165,7 +165,7 @@ async function openApps({
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/user-apps', (route) =>
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );

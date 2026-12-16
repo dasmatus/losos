@@ -44,7 +44,6 @@ export default defineMessages({
   },
   "palette.group.issues": { en: "Issues in LosOS Repos", sk: "Úlohy v LosOS Repos", de: "Issues in LosOS Repos" },
   "palette.group.text": { en: "Text in files", sk: "Text v súboroch", de: "Text in Dateien" },
-  "palette.group.install": { en: "Apps to install", sk: "Aplikácie na inštaláciu", de: "Apps zum Installieren" },
   "palette.group.actions": { en: "Actions", sk: "Akcie", de: "Aktionen" },
 
   "palette.inCloud": { en: "LosOS Cloud", sk: "LosOS Cloud", de: "LosOS Cloud" },
@@ -97,16 +96,6 @@ export default defineMessages({
     de: "Die Suche in den Dateien hat nicht geantwortet.",
   },
   "palette.text.line": { en: "line {line}", sk: "riadok {line}", de: "Zeile {line}" },
-  "palette.install.looking": {
-    en: "Searching the app catalogue",
-    sk: "Hľadám v katalógu aplikácií",
-    de: "Suche im App-Katalog",
-  },
-  "palette.install.failed": {
-    en: "The app catalogue did not answer.",
-    sk: "Katalóg aplikácií neodpovedal.",
-    de: "Der App-Katalog hat nicht geantwortet.",
-  },
 
   "palette.action.light": { en: "Use the light theme", sk: "Použiť svetlý vzhľad", de: "Helles Design verwenden" },
   "palette.action.dark": { en: "Use the dark theme", sk: "Použiť tmavý vzhľad", de: "Dunkles Design verwenden" },

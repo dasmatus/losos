@@ -614,7 +614,7 @@
             # Apps installed from the catalogue into the box's own cluster
             # (backend/src/apps.rs): the Helm job, its shaping plugin and the
             # LAN forwards.
-            ./modules/apps.nix
+            ./modules/apps
             # Text inside the owner's files for the admin pages' search
             # (backend/src/textsearch/): the cloud index and the Git search.
             ./modules/search.nix

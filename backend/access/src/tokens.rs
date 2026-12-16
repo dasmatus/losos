@@ -530,7 +530,7 @@ mod tests {
         let forbidden = ["/api/access", "/api/setup", "/api/sign-in"];
         let ok = |p| path_allowed(p, &allowed, &forbidden);
         assert!(ok("/api/state"));
-        assert!(ok("/api/apps/search?q=nextcloud"));
+        assert!(ok("/api/apps?view=all"));
         assert!(!ok("/api/access/tokens"));
         assert!(!ok("/api/access"));
         assert!(!ok("/api/accessories/../access/tokens"));

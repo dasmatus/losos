@@ -25,9 +25,9 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path,
-    cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
-    cmd_state, cmd_status, cmd_storage,
+    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path, cmd_factory_reset,
+    cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
+    cmd_storage,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -5365,48 +5365,10 @@ async fn get_recovery(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// Search the app catalogue: `GET /api/apps/search?q=<query>`.
-///
-/// `GET` with the term in the query string, because that is what
-/// `admin-ui/app/src/screens/settings/catalogue.ts` sends and because the call
-/// is a read — it installs nothing and changes nothing on this box.
-///
-/// A malformed or missing `q` is a 400 with the reason in it, so the screen can
-/// put the sentence next to the field. It must not be a 404: the SPA treats a
-/// 404 as "this box does not serve the route", latches it, and never asks
-/// again for the rest of the session — so answering a bad query that way would
-/// disable the search until a reload.
-///
-/// Everything past validation is [`run`], which means a search that could not
-/// be made is a 500 with `command failed; see the lososd journal` and the real
-/// cause — curl's own diagnosis — in the journal. The screen shows that as a
-/// retryable failure, which is right: no route off the box and a catalogue
-/// having a bad afternoon are both things that come back.
-async fn get_apps_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/search", false, || {
-        get_apps_search_inner(&api, &req)
-    })
-}
-
-fn get_apps_search_inner(api: &Api, req: &HttpRequest) -> HttpResponse {
-    let query =
-        web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-            .ok()
-            .and_then(|q| q.get("q").cloned())
-            .unwrap_or_default();
-    // Validated here as well as in the command, for the same reason
-    // `set-password` is: it turns "too short" into a 400 beside the field
-    // rather than a 500 that says to read the journal.
-    if let Err(e) = crate::catalogue::validate_query(&query) {
-        return err(StatusCode::BAD_REQUEST, &e);
-    }
-    run(api, |b| cmd_apps_search(b, &query))
-}
-
 // ── Text inside files, for the palette ───────────────────────────────────
 // `crate::textsearch` holds the searches; they run in their own units as the
-// apps' own users (modules/search.nix), and lososd only relays. HTTP-only,
-// like /api/apps/search: the palette is the only caller.
+// apps' own users (modules/search.nix), and lososd only relays. HTTP-only:
+// the palette is the only caller.
 
 /// `GET /api/cloud/text?q=` — files in LosOS Cloud whose text matches.
 async fn get_cloud_text(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -5988,7 +5950,7 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
     })
 }
 
-// ── Installing an app from the catalogue ─────────────────────────────────
+// ── Installing an app from a Compose file ────────────────────────────────
 // `crate::apps` holds the rules. HTTP-only, like the market: the page is the
 // only caller.
 
@@ -5996,45 +5958,6 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
 async fn get_apps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/apps", false, || {
         run(&api, crate::apps::cmd_apps)
-    })
-}
-
-/// `GET /api/apps/chart?repo=&name=&version=` — the chart's values and
-/// schema, for the install dialog.
-///
-/// Not under the state lock: fetching a chart can take as long as the
-/// network does, and it touches no state. Holding the lock would stall every
-/// other request to the box for that long.
-async fn get_app_chart(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/chart", false, || {
-        let q =
-            web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default();
-        let field = |k: &str| q.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
-        let chart = crate::apps::ChartRef {
-            repo: field("repo"),
-            name: field("name"),
-            version: field("version"),
-        };
-        let mut backend = api.backend.clone();
-        match crate::apps::cmd_app_chart(&mut backend, &chart) {
-            Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
-        }
-    })
-}
-
-/// `POST /api/apps/install` `{release, chart: {repo, name, version}, runAs,
-/// values?, valuesYaml?}` — install an app, or change one installed under the
-/// same name.
-async fn post_app_install(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/install", true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::apps::InstallRequest::parse(&doc) {
-            Ok(request) => run(&api, |b| crate::apps::cmd_app_install(b, &request)),
-            Err(e) => error_response(e),
-        }
     })
 }
 
@@ -8741,12 +8664,9 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     web::post().to(post_directory_jobs),
                 )
                 .route("/api/devices/{kind}", web::post().to(post_device))
-                .route("/api/apps/search", web::get().to(get_apps_search))
                 .route("/api/cloud/text", web::get().to(get_cloud_text))
                 .route("/api/repos/text", web::get().to(get_git_text))
                 .route("/api/apps", web::get().to(get_apps))
-                .route("/api/apps/chart", web::get().to(get_app_chart))
-                .route("/api/apps/install", web::post().to(post_app_install))
                 .route("/api/apps/compose", web::post().to(post_app_compose))
                 .route("/api/apps/remove", web::post().to(post_app_remove))
                 .route("/api/market", web::get().to(get_market))

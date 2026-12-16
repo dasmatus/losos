@@ -1,7 +1,7 @@
 //! What a shaped service may carry into a generated unit file.
 //!
-//! With `losos.apps.quadlets` root writes every service of an app as a
-//! `.container` file (`modules/apps.nix`), one `Key=value` per line. A line
+//! Root writes every service of an app as a `.container` file
+//! (`modules/apps/quadlet-text.nix`), one `Key=value` per line. A line
 //! break in any value would start a section of the app's own choosing, run
 //! as root, so the text is checked here and again in the generator. Only a
 //! command's words and the environment's values may hold a line break or a

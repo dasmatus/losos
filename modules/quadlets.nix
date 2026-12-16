@@ -341,7 +341,7 @@ let
   # sub-id range (never overlapping another's), its own Podman store under
   # /var and its own user manager — linger from boot, because rootless
   # Podman wants one and the box has no login to start it. `notshared`'s
-  # range is the apps module's own (modules/apps.nix), so a converted
+  # range is the apps module's own (modules/apps/), so a converted
   # service and an app of the same account share one range, as one store.
   podmanPkg = config.virtualisation.podman.package;
   sideUser = config.users.users.${cfg.user};
@@ -957,7 +957,7 @@ in
       lososInternal.store.syncScript = storeSync;
 
       # The account every store container runs as. mkDefault: on the
-      # appliance modules/apps.nix declares the same uid/sub-id range, and
+      # appliance modules/apps/ declares the same uid/sub-id range, and
       # its definition must win rather than being concatenated twice.
       users.users.notshared = lib.mkDefault {
         linger = true;
