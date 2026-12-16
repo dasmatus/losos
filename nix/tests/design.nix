@@ -347,6 +347,8 @@ in
 
 pkgs.testers.nixosTest {
   name = "losos-design";
+  # Every page in four looks, then the motion and the film's stills: over an hour under TCG.
+  globalTimeout = 2 * 3600;
 
   nodes = {
     box =

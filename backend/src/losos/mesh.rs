@@ -11,6 +11,7 @@ use crate::autoprovision::{
     mesh_push_message, mesh_take_message, plan_mesh, Mark, Mesh, MeshCommit, MeshPlan, BRANCH,
 };
 use crate::config_repo::{NotUp, SyncReport};
+use crate::host_name::HostName;
 use crate::model::RebuildState;
 use serde_json::{json, Value};
 
@@ -62,11 +63,14 @@ fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
 /// ([`plan_mesh`]), then take the mesh's word (checked, gated, written,
 /// committed, rebuilt) or push this box's own word, signed.
 fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
-    let local = l.read_overrides()?;
+    // The mesh shares every setting but the name: each box keeps its own
+    // (`crate::host_name`), and the mirror carries the stock one.
+    let own = l.read_overrides()?;
+    let local = HostName::shared_view(&own);
     let head = Head::fetch(l, mesh)?;
     let mark = l.mesh_mark()?;
-    let remote = head
-        .text
+    let view = head.text.as_deref().map(HostName::shared_view);
+    let remote = view
         .as_deref()
         .map(|t| (t, head.sha.as_deref().unwrap_or(""), head.at()));
     match plan_mesh(&local, remote, mark.as_ref()) {
@@ -91,14 +95,14 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
                 },
             ))
         }
-        MeshPlan::Take => take(l, &local, head, mark),
+        MeshPlan::Take => take(l, (&local, &own), head, mark),
         MeshPlan::Push => push(l, mesh, &local, head.sha),
     }
 }
 
 fn take<L: Losos>(
     l: &mut L,
-    local: &str,
+    (local, own): (&str, &str),
     head: Head,
     mark: Option<Mark>,
 ) -> anyhow::Result<SyncReport> {
@@ -116,11 +120,10 @@ fn take<L: Losos>(
         ));
     }
     let now = i64::try_from(l.now()).unwrap_or(i64::MAX);
+    let text = HostName::keep_in(head.text.as_deref().unwrap_or_default(), own);
     let checked = head
         .check_take(local, now, mark.as_ref())
-        .and_then(|signed| {
-            gate_overrides(l, head.text.as_deref().unwrap_or_default()).map(|()| signed)
-        });
+        .and_then(|signed| gate_overrides(l, &text).map(|()| signed));
     let signed = match checked {
         Ok(signed) => signed,
         Err(why) => {
@@ -131,13 +134,12 @@ fn take<L: Losos>(
             ));
         }
     };
-    let text = head.text.unwrap_or_default();
     let (subject, body) = mesh_take_message();
     l.write_overrides(&text)?;
     let rebuilt = l.config_commit(&subject, &body)?.is_some();
     l.save_mesh_mark(&Mark {
         sha: head.sha.unwrap_or_default(),
-        text,
+        text: HostName::shared_view(&text),
         pushed_at: mark.and_then(|m| m.pushed_at),
         at: Some(signed.at),
     })?;

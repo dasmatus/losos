@@ -62,17 +62,8 @@
 #                buyer's bought volume; modules/edge.nix hands it to the
 #                edge's rke2 and names it to the registrar.
 #   losos-lab-core — LosOS Diagrams' core in Rust (admin-ui/lab/core/),
-#                built for wasm32 and run through wasm-bindgen. The page is
-#                the admin UI's second page (admin-ui/app/diagrams/), served
-#                at /diagrams/, and imports this package.
-#   losos-lab-render is the Lab's canvas, built from admin-ui/lab/render/.
-#                Bevy draws the two views as a 3D scene in one wasm module
-#                with the core, through wasm-bindgen and then wasm-opt. It
-#                is built twice, as webgpu/ and webgl2/, and the page picks.
-#   losos-lab-virt — the Lab's libvirt client (admin-ui/lab/virt-rpc/):
-#                libvirt's remote protocol for wasm32, through wasm-bindgen,
-#                for a page that drives libvirt over `losos-registrar lab`'s
-#                byte relay with no virsh on the host.
+#                built for wasm32 and run through wasm-bindgen. Diagrams is
+#                a screen of the admin UI at /diagrams and imports it.
 #   losos-mdx-wasm — losos-mdx (backend/mdx/), MDX and Markdown to sanitized
 #                HTML, as the wasm-bindgen package Notes and LosOS Office
 #                import, so the browser renders with the box's own code.
@@ -184,12 +175,12 @@ let
     chmod -R u+w src/lab/${name}-pkg
   '';
 
-  # LosOS Lab's core (admin-ui/lab/core/README.md).
+  # LosOS Diagrams' core (admin-ui/lab/core/README.md).
   losos-lab-core = labWasm {
     pname = "losos-lab-core";
     dir = ./../admin-ui/lab/core;
     wasm = "losos_lab_core";
-    cargoHash = "sha256-TXH+ZimT0PygfRRnjOCNpFgi3Acmb4kxN0S7vcL9Pxk=";
+    cargoHash = "sha256-OWIiPyFoSUB3Q68HKehMPmcehlZpxCrrPR+mjjOFDkQ=";
   };
   labCorePkg = labPkg "core" losos-lab-core;
 
@@ -229,89 +220,6 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # The Lab's libvirt client (admin-ui/lab/virt-rpc/README.md), loaded
-  # lazily when a guest starts on that path.
-  losos-lab-virt = labWasm {
-    pname = "losos-lab-virt";
-    dir = ./../admin-ui/lab/virt-rpc;
-    wasm = "losos_lab_virt";
-    cargoHash = "sha256-m5B7NE6dWVgI1bu31+OQ0Kf71AvmrI5L9MeqldQAvlE=";
-  };
-  labVirtPkg = labPkg "virt" losos-lab-virt;
-
-  # The Lab's canvas (admin-ui/lab/render/README.md): the logical and
-  # physical views as a 3D scene drawn by Bevy on WebGPU or WebGL2,
-  # compiled to wasm32 in one module with the core (it depends on ../core
-  # by path, so the source is both crates). wasm-bindgen first, then
-  # wasm-opt on its output, never before: wasm-bindgen reads the custom
-  # sections wasm-opt would rewrite.
-  losos-lab-render = pkgs.rustPlatform.buildRustPackage {
-    pname = "losos-lab-render";
-    version = "0.1.0";
-    src = lib.fileset.toSource {
-      root = ./../admin-ui/lab;
-      fileset = lib.fileset.unions [
-        ./../admin-ui/lab/core/Cargo.toml
-        ./../admin-ui/lab/core/Cargo.lock
-        ./../admin-ui/lab/core/src
-        ./../admin-ui/lab/render/Cargo.toml
-        ./../admin-ui/lab/render/Cargo.lock
-        ./../admin-ui/lab/render/src
-        ./../admin-ui/lab/render/assets
-      ];
-    };
-    cargoRoot = "render";
-    buildAndTestSubdir = "render";
-    cargoHash = "sha256-LvuaFRE8Wa4cAuIC9ICKVMG4zg6IcNWTCJQRhbXKm7g=";
-    nativeBuildInputs = [
-      pkgs.wasm-bindgen-cli
-      pkgs.binaryen
-      pkgs.lld
-    ];
-    # Two modules: Bevy picks its WebGPU or WebGL2 code paths at compile
-    # time, so a loader picks the module (src/lab/render.ts in the admin
-    # UI, render/demo/loader.js in the demo).
-    # The builds share no Bevy crate, so the first one's target directory
-    # goes before the second starts.
-    buildPhase = ''
-      runHook preBuild
-      # Bevy + LTO at codegen-units = 1 is heavy: one backend already takes
-      # ~3.5 GB of target dir and ~6 min on 4 cores. Cap the parallelism so a
-      # build does not swallow the whole machine (and start swapping, which
-      # makes it slower, not faster).
-      export CARGO_BUILD_JOBS=2
-      for backend in webgpu webgl2; do
-        (cd render && cargo build --release --offline -j 2 --target wasm32-unknown-unknown \
-          --no-default-features --features $backend)
-        mkdir -p dist/$backend
-        wasm-bindgen --target web --out-dir dist/$backend --out-name losos_lab_render \
-          render/target/wasm32-unknown-unknown/release/losos_lab_render.wasm
-        wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int \
-          --enable-sign-ext --enable-mutable-globals --enable-reference-types \
-          --enable-multivalue \
-          dist/$backend/losos_lab_render_bg.wasm -o dist/$backend/losos_lab_render_bg.wasm
-        rm -rf render/target
-      done
-      runHook postBuild
-    '';
-    doCheck = false;
-    installPhase = ''
-      runHook preInstall
-      mkdir -p $out
-      cp -r dist/webgpu dist/webgl2 $out/
-      runHook postInstall
-    '';
-  };
-
-  # The canvas's two modules, copied to src/lab/render-pkg/{webgpu,webgl2}
-  # (gitignored; `bun run lab:render` writes them in a checkout). The page
-  # imports one of them lazily, after it has drawn with the SVG canvas
-  # (src/lab/render.ts). Copied in by the same two Bun builds.
-  labRenderPkg = ''
-    mkdir -p src/lab/render-pkg
-    cp -r ${losos-lab-render}/webgpu ${losos-lab-render}/webgl2 src/lab/render-pkg/
-    chmod -R u+w src/lab/render-pkg
-  '';
   # The registrar depends on the terminal envelope crate by path
   # (`../backend/access`), so its source is both trees, rooted at the repo.
   registrarSource = {
@@ -366,6 +274,27 @@ let
     buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
+  # hivemind's service and the core crate it builds on, with the chunker
+  # the core shares with speedrun.
+  hivemindSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../backend/hivemind-server/Cargo.toml
+        ./../backend/hivemind-server/Cargo.lock
+        ./../backend/hivemind-server/src
+        ./../backend/hivemind/Cargo.toml
+        ./../backend/hivemind/src
+        # Cargo reads the [[test]] targets the core declares, even unbuilt.
+        ./../backend/hivemind/tests
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "backend/hivemind-server";
+    buildAndTestSubdir = "backend/hivemind-server";
+  };
+
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
   # is the crate alone (losos-tui-wasm's uiSrc): the admin-ui root keeps the
   # app/Themes paths the script reads, so the env var is the checkout's own
@@ -388,7 +317,7 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-63rJpvvGY4KYV09wh66q+d+MO2Vdqz9WZ00PtUkyObI=";
+  pluginsCargoHash = "sha256-spkAlqoJyd0hcme2R6+3aF+0Q7x66Snw/oR20LDh/gI=";
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -485,7 +414,7 @@ images
 // {
   inherit losos-image-ci-base;
   inherit losos-basic-classes;
-  inherit losos-lab-core losos-lab-render losos-lab-virt;
+  inherit losos-lab-core;
   inherit losos-mdx-wasm;
   inherit losos-sheets-wasm;
 
@@ -537,9 +466,9 @@ images
       runHook postConfigure
     '';
     # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
-    # before the build in preConfigure too: the VM tests' UI without the Lab
-    # replaces preBuild, and with the copy there its stylesheet lost every
-    # class only those pages use.
+    # before the build in preConfigure too: the VM tests' UI without
+    # Diagrams replaces preBuild, and with the copy there its stylesheet
+    # lost every class only those pages use.
     preConfigure =
       mdxPkg
       + sheetsPkg
@@ -547,9 +476,8 @@ images
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
       '';
-    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
-    # for guests on the relay path, the libvirt client.
-    preBuild = labCorePkg + labVirtPkg + labRenderPkg;
+    # LosOS Diagrams (src/lab/) imports the Rust core.
+    preBuild = labCorePkg;
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
     # below) the typecheck IS part of building the shipping artefact. It
@@ -575,8 +503,6 @@ images
     passthru = {
       inherit
         labCorePkg
-        labVirtPkg
-        labRenderPkg
         mdxPkg
         sheetsPkg
         ;
@@ -713,7 +639,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-aQixFKCy+c6hjx530hCpaTys5PtWQQMYt7b7WCUNCaY=";
+    cargoHash = "sha256-1MsF4YmLU9/6HDdo3+I/1dfgp9D2qFzcfGQusD6eQ8Q=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -739,7 +665,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-Jwp7td4WO0LKOvWf/rlDFx75Fd07FM+KtvVnPfx1X/0=";
+    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -766,7 +692,7 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-Jwp7td4WO0LKOvWf/rlDFx75Fd07FM+KtvVnPfx1X/0=";
+    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
     doCheck = false;
   };
 
@@ -782,6 +708,17 @@ images
     cargoHash = "sha256-9W5JkFQgjzTS5thpPhzkZ3hNB0L5WGMrl4o7GoRb2WI=";
     doCheck = false;
     meta.mainProgram = "speedrun";
+  };
+
+  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
+  # in the lint lane (crates.json lists both hivemind crates).
+  losos-hivemind = buildRustPackage {
+    pname = "losos-hivemind";
+    version = "0.1.0";
+    inherit (hivemindSource) src cargoRoot buildAndTestSubdir;
+    cargoHash = "sha256-fSrMcEPEcJWrNy/9V+fHViVaLyUsMoVMM9ZTwLsSmsI=";
+    doCheck = false;
+    meta.mainProgram = "losos-hivemind";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo

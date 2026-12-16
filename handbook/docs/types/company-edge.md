@@ -97,7 +97,7 @@ whether that edge may.
    lists the boxes the edge routes and opens the ones whose owner turned the
    switch on.
 4. A box's page has the LosOS Cloud and LosOS Repos settings from the box's
-   Apps pane, its installed apps and the app search. A change rebuilds the
+   Store pane, its installed apps and the app search. A change rebuilds the
    box like a change made on the box.
 
 ![A box's page on the company edge: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)

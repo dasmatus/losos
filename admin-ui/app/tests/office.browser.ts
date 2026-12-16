@@ -103,11 +103,11 @@ await check('a box with no Office folder has no Documents in the sidebar', async
   await context.close();
 });
 
-await check('a box with an Office folder lists Documents after Apps, and it opens the list', async () => {
+await check('a box with an Office folder lists Documents after Store, and it opens the list', async () => {
   const { page, context, errors } = await open({ path: '/office/' });
   await nav(page).getByRole('link', { name: 'Documents', exact: true }).waitFor({ timeout: 3000 });
   const all = await labels(page);
-  assert.equal(all[all.indexOf('Apps') + 1], 'Documents', all.join(' | '));
+  assert.equal(all[all.indexOf('Store') + 1], 'Documents', all.join(' | '));
   await nav(page).getByRole('link', { name: 'Documents', exact: true }).click();
   await page.getByRole('heading', { level: 1, name: 'Documents' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/office/');

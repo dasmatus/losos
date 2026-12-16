@@ -56,7 +56,7 @@ Seiten, und die Seite lädt sich alle paar Sekunden selbst neu, bis der
 Neubau fertig ist, und sagt dann, ob er geklappt hat. **Verwerfen** setzt
 den Bereich zurück.
 
-Seiten, die es hier noch nicht gibt, etwa Apps, Mesh oder LosOS Cloud,
+Seiten, die es hier noch nicht gibt, etwa Store, Mesh oder LosOS Cloud,
 sagen, dass sie JavaScript brauchen, und ändern nichts.
 
 ## Was nicht funktioniert \{#what-does-not-work}

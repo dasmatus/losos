@@ -28,6 +28,7 @@ export default defineMessages({
   "store.view.files": { en: "Files", sk: "Súbory", de: "Dateien" },
   "store.view.media": { en: "Media", sk: "Médiá", de: "Medien" },
   "store.view.skills": { en: "Skills", sk: "Zručnosti", de: "Fähigkeiten" },
+  "store.view.templates": { en: "Templates", sk: "Šablóny", de: "Vorlagen" },
   "store.view.sharing": { en: "Sharing", sk: "Zdieľanie", de: "Teilen" },
   "store.pills.label": { en: "App categories", sk: "Kategórie aplikácií", de: "App-Kategorien" },
   "store.pills.more": { en: "More", sk: "Ďalšie", de: "Mehr" },

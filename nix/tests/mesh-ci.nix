@@ -75,10 +75,8 @@ let
         {
           name = "overview";
           path = "/";
-          waitFor = {
-            role = "heading";
-            name = "mattbox";
-          };
+          # The unified sidebar dropped the box-name heading the Overview had.
+          waitFor.selector = "main";
         }
         {
           name = "ci";
@@ -199,6 +197,25 @@ let
           runs-on: ubuntu-latest
           steps:
             - run: echo started; sleep 900
+    '';
+    # A job that plants links to the box's own data where the runner reads
+    # and writes: the step logs, the steps to come, done, a file command.
+    links = pkgs.writeText "links.yml" ''
+      name: Links
+      on: [workflow_dispatch]
+      jobs:
+        links:
+          runs-on: ubuntu-latest
+          steps:
+            - name: Plant links to the box's own data
+              run: |
+                a=/github/losos-ci
+                for log in $a/steps/*/log; do ln -sf /home/shared/data/canary "$log"; done
+                for n in $(seq 1 40); do [ -e $a/steps/$n ] || ln -s /home/shared/data $a/steps/$n; done
+                ln -s /home/shared/data/canary $a/done
+                ln -sf /home/shared/data/canary "$GITHUB_ENV"
+                sleep 5
+            - run: echo after the links
     '';
     private = pkgs.writeText "private.yml" ''
       name: Private
@@ -689,6 +706,7 @@ let
         "cp -r ${recipe}/pkg /tmp/site/pkg",
         f"sed \"s/KEY/$(cat {key})/\" ${workflows.ci} > /tmp/site/.github/workflows/ci.yml",
         "cp ${workflows.slow} /tmp/site/.github/workflows/slow.yml",
+        "cp ${workflows.links} /tmp/site/.github/workflows/links.yml",
         "cp ${workflows.private} /tmp/notes/.github/workflows/private.yml",
     )
 
@@ -745,6 +763,27 @@ let
         job = run["jobs"][0]
         assert job["placement"] == "box" and job["runner"] == "boxa", job
         assert "private ran on boxa" in log_of(boxa, job["id"])
+
+    with subtest("a job's links lead the runner nowhere near the box's data"):
+        for b in BOXES.values():
+            b.succeed(
+                "install -d -o shared -g shared -m 700 /home/shared/data",
+                "echo canary-secret > /home/shared/data/canary",
+                "chown shared:shared /home/shared/data/canary",
+            )
+        run_id = api(boxa, "POST", "/api/ci/dispatch",
+                     {"owner": "matus", "repo": "site", "workflow": ".github/workflows/links.yml"})["id"]
+        run = run_done(boxa, run_id, timeout=900)
+        job = run["jobs"][0]
+        text = log_of(boxa, job["id"])
+        print(text)
+        assert "canary-secret" not in text, text
+        # Its script is in the log as a command; it must never have run.
+        assert "after the links" not in text.splitlines(), text
+        for b in BOXES.values():
+            assert b.succeed("cat /home/shared/data/canary").strip() == "canary-secret"
+            assert b.succeed("ls -A /home/shared/data").split() == ["canary"]
+            assert b.succeed("stat -c %a /home/shared/data/canary").strip() == "644"
 
     with subtest("a run started by hand is cancelled, and its containers go"):
         run_id = api(boxa, "POST", "/api/ci/dispatch",

@@ -3,17 +3,21 @@
 //! the panes of switches and the name (screens/settings/pane-*.tsx), the
 //! search, and a page that says what is not here yet.
 
-use crate::desk::Desk;
 use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
 use crate::view::{self, Ctx};
+use desk::Desk;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
 use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
 use serde_json::Value;
+use setup::SetupPrompt;
+
+pub mod desk;
+pub mod setup;
 
 /// The page around `main`: the mesh notice above it, the toasts over it.
 #[must_use]
@@ -118,10 +122,11 @@ type Tile<'a> = (&'a str, &'a str, &'a str, String, Option<(&'a str, String)>);
 
 /// The Overview, or the administrator's page in its place when they changed
 /// it (`custom`, crate::custom): the greeting, the change being applied,
-/// the desk's cards (crate::desk) and, when a page places them, the box's
+/// the desk's cards (`desk`) and, when a page places them, the box's
 /// name and the card of apps. Glance, the widgets, needs a script.
-pub fn overview(ctx: &Ctx, o: &Overview, desk: &Desk, custom: Option<&str>) -> Html {
+pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
     let m = &ctx.m;
+    let desk = Desk::read(host, ctx);
     let header = el("header")
         .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in lg:col-span-2")
         .child(
@@ -253,7 +258,7 @@ pub fn overview(ctx: &Ctx, o: &Overview, desk: &Desk, custom: Option<&str>) -> H
 
     let mut apps = el("div").class("flex flex-col gap-4").child(grid);
     if !o.files {
-        apps = apps.child(setup_prompt(m));
+        apps = apps.child(SetupPrompt::draw(m));
     }
 
     let sharing = o
@@ -292,14 +297,7 @@ pub fn overview(ctx: &Ctx, o: &Overview, desk: &Desk, custom: Option<&str>) -> H
     };
 
     let greeting = Desk::greeting(ctx, &o.host_name);
-    let setup = if o.files {
-        Html::new()
-    } else {
-        el("div")
-            .class("lg:col-span-2")
-            .child(setup_prompt(m))
-            .into()
-    };
+    let setup = SetupPrompt::block(m, o.files);
     let body = match custom {
         None => ["RecentFiles", "QuickMessage", "Repos", "Boards"]
             .iter()
@@ -318,33 +316,6 @@ pub fn overview(ctx: &Ctx, o: &Overview, desk: &Desk, custom: Option<&str>) -> H
     el("div")
         .class("losos-overview grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
         .child(body)
-        .into()
-}
-
-/// AppGrid.tsx's SetupPrompt. The first-run wizard is a script page, so
-/// this one says so on the page it opens.
-fn setup_prompt(m: &Messages) -> Html {
-    el("div")
-        .class("flex flex-col items-start gap-3 rounded-card border border-dashed border-line bg-sunk/60 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 animate-rise [animation-delay:70ms]")
-        .child(
-            el("span")
-                .class("flex size-10 shrink-0 items-center justify-center rounded-card bg-accent-wash text-accent")
-                .child(ui::icon(icons::ROCKET_01, 21, "")),
-        )
-        .child(
-            el("div")
-                .class("min-w-0 flex-1")
-                .child(ui::hint(
-                    el("p").class("text-[13.5px] font-medium text-ink").text(&m.t("home.setup.title")),
-                    &m.t("home.setup.body"),
-                    "home-setup-hint",
-                )),
-        )
-        .child(
-            ui::link_button(&shell::href("/setup"), Variant::Primary, Size::Sm)
-                .class("shrink-0 no-underline")
-                .text(&m.t("home.setup.action")),
-        )
         .into()
 }
 
@@ -1215,7 +1186,7 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
     let shipped: Vec<&str> = look["shipped"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_else(|| vec!["tide", "grid", "dusk"]);
+        .unwrap_or_else(|| vec!["tide", "grid", "dusk", "pixels"]);
     let swatch = |value: &str, label: &str, on: bool, picture: Html| -> Html {
         el("button")
             .attr("type", "submit")
@@ -1458,8 +1429,8 @@ pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
             None,
         )),
         Some(v) if v["eligible"] != Value::Bool(true) => one(ui::row_text_hint(
-            &m.t("panes.network.domains.needsStripe"),
-            &m.t("panes.network.domains.needsStripeDetail"),
+            &m.t("panes.network.domains.needsPayout"),
+            &m.t("panes.network.domains.needsPayoutDetail"),
             None,
         )),
         Some(v) => domain_list(ctx, v, off),

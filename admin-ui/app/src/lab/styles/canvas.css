@@ -1,0 +1,128 @@
+/* The canvas and what is drawn over it (stage/): the dotted ground, the
+ * outline of a picked card, its handles and size, the snapping guides, the
+ * selection rectangle and the arrow being drawn, and other people's
+ * pointers. The six JSON Canvas presets are house hues in Obsidian's order
+ * (red, orange, yellow, green, cyan, purple), so they follow the theme. */
+
+:root {
+  --dg-c1: var(--crit);
+  --dg-c2: oklch(from var(--warn) l c 55);
+  --dg-c3: oklch(from var(--warn) calc(l + 0.08) c 90);
+  --dg-c4: var(--ok);
+  --dg-c5: var(--accent);
+  --dg-c6: oklch(from var(--accent) l c 300);
+  --dg-guide: oklch(from var(--crit) l c 20);
+}
+
+.dg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ground);
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.dg-canvas.tool-place {
+  cursor: crosshair;
+}
+.dg-canvas.tool-hand {
+  cursor: grab;
+}
+.dg-canvas.tool-hand:active {
+  cursor: grabbing;
+}
+.dg-dot {
+  fill: var(--line);
+}
+
+.dg-sel-box {
+  fill: none;
+  stroke: var(--accent);
+  pointer-events: none;
+}
+.dg-sel-group {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.dg-resize {
+  fill: var(--surface);
+  stroke: var(--accent);
+}
+.dg-resize.nw,
+.dg-resize.se {
+  cursor: nwse-resize;
+}
+.dg-resize.ne,
+.dg-resize.sw {
+  cursor: nesw-resize;
+}
+.dg-resize.n,
+.dg-resize.s {
+  cursor: ns-resize;
+}
+.dg-resize.e,
+.dg-resize.w {
+  cursor: ew-resize;
+}
+.dg-handle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  cursor: crosshair;
+}
+.dg-handle:hover {
+  fill: var(--accent);
+}
+.dg-size-tag {
+  fill: var(--accent);
+}
+.dg-size-text {
+  fill: var(--surface);
+  font: 500 11px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.dg-guide {
+  stroke: var(--dg-guide);
+  pointer-events: none;
+}
+.dg-wire {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 6 5;
+  pointer-events: none;
+}
+.dg-marquee {
+  fill: color-mix(in oklch, var(--accent) 8%, transparent);
+  stroke: var(--accent);
+  pointer-events: none;
+}
+
+/* Other people: --person is their colour (data-accent, styles/index.css). */
+.dg-peer-sel {
+  fill: none;
+  stroke: var(--person);
+  stroke-dasharray: 6 4;
+}
+.dg-peer-arrow {
+  fill: var(--person);
+  stroke: var(--surface);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.dg-peer-tag {
+  fill: var(--person);
+}
+.dg-peer-face {
+  fill: var(--surface);
+}
+.dg-peer-initials {
+  fill: var(--person);
+  font: 600 9px var(--font-ui);
+}
+.dg-peer-name {
+  fill: var(--surface);
+  font: 500 12px var(--font-ui);
+}

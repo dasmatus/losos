@@ -1,0 +1,78 @@
+---
+title: Brief nach ÖNORM A 1080
+standard: ÖNORM A 1080 (Richtlinien für die Textgestaltung), with the window envelope address field
+lang: de-AT
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 20mm
+    bottom: 20mm
+    left: 24mm
+  font: Arial
+  fontSize: 11pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 6pt
+  numbers: bottom-center-dashed
+letter:
+  address:
+    top: 45mm
+    left: 20mm
+    width: 85mm
+    height: 45mm
+    zone: 17.7mm
+  foldMarks:
+    - 105mm
+    - 210mm
+  holeMark: 148.5mm
+---
+
+<LetterPart part="return">
+
+Muster GmbH, Musterstraße 1, 1010 Wien
+
+</LetterPart>
+
+<LetterPart part="address">
+
+Frau\
+Mag. Erika Beispiel\
+Beispielgasse 12/3\
+8010 Graz
+
+</LetterPart>
+
+<LetterPart part="date">
+
+Wien, 14. Dezember 2026
+
+</LetterPart>
+
+**Angebot für die Wartung Ihrer Anlage**
+
+&nbsp;
+
+Sehr geehrte Frau Mag. Beispiel,
+
+&nbsp;
+
+danke für Ihre Anfrage. Ort und Datum stehen rechtsbündig unter der Anschrift, der Monat ausgeschrieben („Jänner“ im Jänner). Der Betreff folgt zwei Zeilen darunter ohne das Wort „Betreff“, die Anrede drei Zeilen nach dem Betreff.
+
+Zwischen den Absätzen steht ein Abstand von etwa der halben Schriftgröße; Folgeseiten tragen die Seitenzahl in der Form „- 2 -“.
+
+Mit freundlichen Grüßen
+
+Muster GmbH
+
+&nbsp;
+
+&nbsp;
+
+Max Muster\
+Geschäftsführer
+
+**Beilage**\
+Angebot Nr. 2026-117

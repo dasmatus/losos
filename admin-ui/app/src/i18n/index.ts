@@ -12,6 +12,7 @@ import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
+import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import ci from "./ci";
@@ -32,7 +33,10 @@ import homeDesk from "./home-desk";
 import inference from "./inference";
 import install from "./install";
 import diagrams from "./diagrams";
-import lab from "./lab";
+import diagramsCards from "./diagrams-cards";
+import diagramsErrors from "./diagrams-errors";
+import diagramsOrder from "./diagrams-order";
+import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
@@ -42,10 +46,12 @@ import menu from "./menu";
 import moderation from "./moderation";
 import notes from "./notes";
 import notifications from "./notifications";
+import privacy from "./privacy";
 import office from "./office";
 import paper from "./paper";
 import paperFigures from "./paper-figures";
 import pages from "./pages";
+import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import panes from "./panes";
 import pictures from "./pictures";
@@ -61,6 +67,7 @@ import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";
 import storeSkills from "./store-skills";
+import storeTemplates from "./store-templates";
 import storeSharing from "./store-sharing";
 import tag from "./tag";
 import shell from "./shell";
@@ -96,6 +103,7 @@ export const MESSAGES = {
   ...collab,
   ...notes,
   ...notifications,
+  ...privacy,
   ...git,
   ...tracker,
   ...gitReview,
@@ -114,15 +122,20 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...profile,
-  ...lab,
   ...diagrams,
+  ...diagramsCards,
+  ...diagramsErrors,
+  ...diagramsOrder,
+  ...diagramsProps,
   ...tour,
   ...pages,
+  ...pagesDesk,
   ...palette,
   ...pins,
   ...calls,
   ...manage,
   ...chat,
+  ...emoji,
   ...secureChat,
   ...chatTags,
   ...office,
@@ -144,6 +157,7 @@ export const MESSAGES = {
   ...storeMcps,
   ...storeServices,
   ...storeSkills,
+  ...storeTemplates,
   ...storeSharing,
   ...tag,
   ...native,

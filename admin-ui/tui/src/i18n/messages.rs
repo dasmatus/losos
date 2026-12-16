@@ -596,11 +596,6 @@ messages! {
         sk: "Odstraňuje sa {name}",
         de: "{name} wird entfernt",
     },
-    "tui.apps.sharedInWeb" => {
-        en: "It runs as the private user. To run it as the shared user or change its properties, install it from the web UI.",
-        sk: "Spustí sa ako súkromný používateľ. Ak ho chcete spustiť ako zdieľaného používateľa alebo zmeniť vlastnosti, nainštalujte ho z webového rozhrania.",
-        de: "Sie läuft als privater Benutzer. Um sie als geteilter Benutzer laufen zu lassen oder Eigenschaften zu ändern, installiere sie über die Weboberfläche.",
-    },
     "tui.advanced.summary" => {
         en: "Every option this box declares and the value it has now, including the ones the other panes do not show. Change them in the web UI.",
         sk: "Každá možnosť, ktorú toto zariadenie deklaruje, a jej súčasná hodnota, aj tie, ktoré ostatné panely nezobrazujú. Meníte ich vo webovom rozhraní.",
@@ -1155,9 +1150,9 @@ messages! {
         de: "Die versiegelten Zugangsdaten der Edge. Die Edge versiegelt jeden Wert und zeigt ihn nie wieder.",
     },
     "tui.edge.secretsKeywords" => {
-        en: "credentials stripe",
-        sk: "prístupové údaje stripe",
-        de: "zugangsdaten stripe",
+        en: "credentials usdc rpc",
+        sk: "prístupové údaje usdc rpc",
+        de: "zugangsdaten usdc rpc",
     },
     "tui.edge.noSecrets" => {
         en: "This edge declares no secrets.",

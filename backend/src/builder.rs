@@ -85,7 +85,7 @@ pub const WIDGET_PROMPT: &str = include_str!("builder-widget-prompt.md");
 /// What the model is told before an app, as chat turns.
 pub const APP_PROMPT: &str = include_str!("builder-app-prompt.md");
 /// The model Ollama serves when the configuration names none: the
-/// builder's default (`losos.builder.model` in `modules/options.nix`).
+/// builder's default (`losos.ai.model` in `modules/options.nix`).
 /// Must stay in lock-step with that option's default.
 pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 /// The context window when the configuration names none, in tokens. Either
@@ -1698,7 +1698,7 @@ mod tests {
 
     #[test]
     fn the_fallback_model_matches_the_box_default() {
-        // Must stay in lock-step with `losos.builder.model` in modules/options.nix.
+        // Must stay in lock-step with `losos.ai.model` in modules/options.nix.
         assert_eq!(DEFAULT_MODEL, "qwen3.5:0.8b");
     }
 

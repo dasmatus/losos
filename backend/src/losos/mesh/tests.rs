@@ -4,11 +4,13 @@ use super::cmd_mesh_sync;
 use crate::fake::FakeLosos;
 use crate::mesh_sign::{MeshKey, Seal};
 
-/// The box's own file with another host name: what a peer box pushes.
-fn mesh_text(host: &str) -> String {
+/// The box's own file with another compute window, one per label: what a
+/// peer box pushes (a host name alone is no difference, each box keeps its own).
+fn mesh_text(label: &str) -> String {
+    let hour = label.bytes().next().unwrap_or(0) % 24;
     crate::overrides::DEFAULT_OVERRIDES_NIX.replace(
-        "losos.hostName = \"losos\"",
-        &format!("losos.hostName = \"{host}\""),
+        "computeWindow.start = \"23:00\"",
+        &format!("computeWindow.start = \"{hour:02}:00\""),
     )
 }
 

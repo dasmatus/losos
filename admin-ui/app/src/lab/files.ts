@@ -1,11 +1,15 @@
-/* Setups as files: Save, Open, and the last one kept in this browser.
- * The document itself is the core's (export_setup / import_setup); this is
- * the browser half that files.js had: the download, the file picker's size
- * cap, and localStorage. */
+/* Diagrams as files: the download, the file picker's size cap, and the
+ * last diagram kept in this browser. The document itself is the core's
+ * (`export`, `open`, `take_last`). */
 
-export const LAST_KEY = "losos-lab-last";
-/** The largest file the core opens (files.rs, MAX_BYTES). */
-export const MAX_FILE = 8 << 20;
+enum Stored {
+  Last = "losos-lab-last",
+}
+
+/** The largest file Diagrams opens, in bytes. */
+export enum Limit {
+  FileBytes = 8 << 20,
+}
 
 interface Downloads {
   save(input: { filename: string; data: Blob }): Promise<void>;
@@ -47,7 +51,7 @@ export async function download(filename: string, data: string | Blob): Promise<"
  *  (private window, blocked site data): then nothing is kept and nothing breaks. */
 export function readLast(): string | null {
   try {
-    return window.localStorage.getItem(LAST_KEY);
+    return window.localStorage.getItem(Stored.Last);
   } catch {
     return null;
   }
@@ -55,7 +59,7 @@ export function readLast(): string | null {
 
 export function writeLast(text: string): void {
   try {
-    window.localStorage.setItem(LAST_KEY, text);
+    window.localStorage.setItem(Stored.Last, text);
   } catch {
     /* storage blocked */
   }

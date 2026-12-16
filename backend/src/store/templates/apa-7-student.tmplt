@@ -1,0 +1,68 @@
+---
+title: Student paper, APA 7
+standard: APA Style, 7th edition, student paper
+lang: en-US
+page:
+  size: Letter
+  margins:
+    top: 25.4mm
+    right: 25.4mm
+    bottom: 25.4mm
+    left: 25.4mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 2
+  align: left
+  paragraph:
+    indent: 12.7mm
+    spacing: 0pt
+  numbers: top-right
+  titlePage: true
+  firstPageNumber: true
+headings:
+  numbered: false
+  sizes:
+    - 12pt
+    - 12pt
+    - 12pt
+  center: 1
+  bold: true
+---
+
+&nbsp;
+
+&nbsp;
+
+&nbsp;
+
+# The Title of the Paper in Title Case
+
+&nbsp;
+
+Student Name
+
+Department of Psychology, Example University
+
+PSY 101: Introduction to Psychology
+
+Dr. Instructor Name
+
+December 14, 2026
+
+<PageBreak />
+
+# The Title of the Paper in Title Case
+
+The text starts on page 2 with the title repeated in bold and centered. Every line is double spaced, paragraphs are indented half an inch, and the page number sits in the top right corner of every page, the title page included.
+
+# Level 1 Heading Is Centered and Bold
+
+Cite in the text with the author and year (Sample & Example, 2024), and list each source on the reference page.
+
+<PageBreak />
+
+# References
+
+Sample, J., & Example, P. (2024). *Title of the book in sentence case*. Publisher Name. https://doi.org/10.0000/example
+
+Author, A. A. (2025). Title of the article. *Journal Name, 12*(3), 45–58. https://doi.org/10.0000/example

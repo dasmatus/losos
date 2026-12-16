@@ -51,7 +51,7 @@ counts the changes. **Apply** rebuilds the box as it does on the usual
 pages, and the page reloads itself every few seconds until the rebuild is
 done, then says whether it worked. **Discard** puts the pane back.
 
-Pages not here yet, such as Apps, Mesh or LosOS Cloud, say they need
+Pages not here yet, such as Store, Mesh or LosOS Cloud, say they need
 JavaScript and change nothing.
 
 ## What does not work

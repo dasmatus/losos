@@ -1,8 +1,8 @@
 /* A new SimpleX group: a name in, the group's join link and QR code out.
  * Whoever opens the link joins as a member; the link can be used again. */
 
+import { HintMark } from "@/components/hint";
 import * as React from "react";
-import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -46,15 +46,14 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
   if (link !== null) {
     return (
       <div className="flex flex-col gap-3">
+        <HintMark text={t("superDuperSecureMessaging.groupLinkLead")} />
         <div className="flex flex-wrap items-start gap-4">
           <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
           <div className="min-w-[12rem] flex-1 space-y-3">
-            <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
-            <Hint text={t("superDuperSecureMessaging.groupLinkLead")} focusable={false} forward>
-              <Button size="sm" variant="secondary" onClick={() => void copyText(link).then(setCopied)}>
-                {copied ? t("superDuperSecureMessaging.copied") : t("superDuperSecureMessaging.copy")}
-              </Button>
-            </Hint>
+            <code data-private="" className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
+            <Button size="sm" variant="secondary" onClick={() => void copyText(link).then(setCopied)}>
+              {copied ? t("superDuperSecureMessaging.copied") : t("superDuperSecureMessaging.copy")}
+            </Button>
           </div>
         </div>
       </div>
@@ -69,6 +68,7 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
         void make();
       }}
     >
+      <HintMark text={t("superDuperSecureMessaging.newGroupLead")} />
       <Input
         value={name}
         maxLength={64}

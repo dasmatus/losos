@@ -106,6 +106,31 @@ hostiteľ hosťa libvirt alebo VirtualBox za NAT zvyčajne nie, takže tam
 použite adresu. Obe vedú na tie isté stránky. Panel sa aktualizuje, keď sa
 adresa zmení.
 
+### Meno zariadenia
+
+Inštalátor pomenuje každé zariadenie `<prídavné meno>-losos`, napríklad
+`quiet-losos`, vylosované zo zoznamu priateľských anglických slov, takže
+dve zariadenia v jednej sieti majú rovnaké meno len zriedka. Meno je v
+nastaveniach zariadenia ešte pred prvým štartom, takže už prvý štart
+odpovedá na `quiet-losos.local` a obrazovka ho ukazuje. `losos-install
+--host-name MENO` meno určí namiesto losovania.
+
+Ak meno už má iné zariadenie v sieti alebo na edge zariadenia, zariadenie si
+vylosuje nové a samo ho použije. Obrazovka a **Nastavenia** > **Sieť**
+ukážu nové meno, keď je použité. Meno, ktoré nastavíte v **Nastavenia** >
+**Sieť**, sa už nikdy nelosuje: ostane po reštartoch, aktualizáciách aj po
+obnovení nastavení. Vymazanie zariadenia dá ďalšiemu majiteľovi nové
+vylosované meno.
+
+Zariadenie losuje znova najviac raz za deň. Na meno môže odpovedať čokoľvek
+v sieti, takže zariadenie, ktoré odpovedá na každé meno, nemôže zariadenie
+nechať stále prestavovať: kým deň neuplynie, zariadenie si meno ponechá a
+sieť ho nájde pod menom s pridaným číslom, napríklad `quiet-losos2.local`.
+Správa prestavby uvádza novú adresu. Nové meno je nová adresa `.local`,
+takže zmeňte záložky a uložené adresy a prihláste sa znova, lebo
+prihlásenie do LosOS Login patrí k starému menu. Terminálového klienta
+`losos` a všetko ostatné nastavené na starú adresu nastavte znova.
+
 Prvá stránka je sprievodca nastavením. Jeho prvým krokom je dôverovať
 vlastnému certifikátu zariadenia, aby zvyšok nastavenia aj každé neskoršie
 prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok
