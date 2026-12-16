@@ -57,22 +57,14 @@ impl StatCache {
         {
             return Ok(None);
         }
-        let folders: BTreeSet<&str> = changed.iter().map(|p| p.folder()).collect();
+        let folders: BTreeSet<&str> = changed
+            .iter()
+            .map(|p| self.nearest_known_folder(p.folder()))
+            .collect();
         let mut out = Walked::default();
         let mut reread: BTreeSet<&str> = BTreeSet::new();
         let mut dropped: Vec<String> = Vec::new();
-        let mut unread: BTreeSet<&str> = BTreeSet::new();
-        for &dir in &folders {
-            if !dir.is_empty() && !self.knows_folder(dir) {
-                // A folder the cache holds no file below (new, or emptied
-                // since): the read of its nearest known folder finds it,
-                // so its top is walked here only when that one is not read.
-                let top = self.unknown_top(dir);
-                if !folders.contains(top.folder()) {
-                    unread.insert(top);
-                }
-                continue;
-            }
+        for dir in folders {
             let abs = ctx.root.join(dir);
             let subdirs = if abs.is_dir() {
                 abs.collect_level(dir, ctx, &mut out)?
@@ -95,15 +87,6 @@ impl StatCache {
                 }
             }
         }
-        for top in unread {
-            let abs = ctx.root.join(top);
-            if abs.is_dir() {
-                let more = abs.walk_tree(top, ctx, workers)?;
-                out.files.extend(more.files);
-                out.gitlinks.extend(more.gitlinks);
-                out.held.extend(more.held);
-            }
-        }
         for (rel, e) in &self.entries {
             if reread.contains(rel.folder()) || dropped.iter().any(|d| rel.starts_with(d.as_str()))
             {
@@ -117,13 +100,13 @@ impl StatCache {
         Ok(Some(out))
     }
 
-    /// The highest folder above (or at) `dir` the cache holds no file below.
-    fn unknown_top<'a>(&self, dir: &'a str) -> &'a str {
-        let mut top = dir;
-        while !top.folder().is_empty() && !self.knows_folder(top.folder()) {
-            top = top.folder();
+    /// `dir`, or its closest parent that the cache holds files below: a
+    /// folder the cache does not know is found by reading that parent.
+    fn nearest_known_folder<'a>(&self, mut dir: &'a str) -> &'a str {
+        while !dir.is_empty() && !self.knows_folder(dir) {
+            dir = dir.folder();
         }
-        top
+        dir
     }
 
     /// Whether the cache holds any file below folder `dir`.
