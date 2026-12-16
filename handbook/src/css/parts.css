@@ -1,0 +1,169 @@
+/* The parts around the text: the breadcrumbs as the web UI's pills, a
+ * chapter's page cards, the outline, the previous and next cards, the
+ * phone's "On this page" fold and the footer. */
+.theme-doc-breadcrumbs {
+  margin-bottom: 0.75rem;
+}
+.breadcrumbs__link {
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  color: var(--muted);
+}
+.breadcrumbs__item--active .breadcrumbs__link {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+/* A chapter's pages (src/theme/DocCard/Layout): an entry-sized card each. */
+.hb-card {
+  display: flex;
+  flex-direction: row;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--elev-card);
+  color: var(--ink);
+  transition: border-color 150ms;
+}
+.hb-card:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  text-decoration: none;
+}
+.hb-card__title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* The outline beside a page on a wide window. */
+.theme-doc-toc-desktop {
+  top: 1.25rem !important;
+}
+.table-of-contents {
+  font-size: 13px;
+  padding-left: 0.75rem;
+}
+.table-of-contents__left-border {
+  border-left: 1px solid var(--line);
+}
+.table-of-contents__link {
+  color: var(--muted);
+}
+.table-of-contents__link:hover,
+.table-of-contents__link--active {
+  color: var(--accent);
+}
+.table-of-contents__link--active {
+  font-weight: 500;
+}
+/* The same outline folded above the text on a phone. */
+.theme-doc-toc-mobile {
+  background: transparent !important;
+}
+.theme-doc-toc-mobile > button,
+.hb-toc > summary {
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.theme-doc-toc-mobile > div {
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--control-radius) var(--control-radius);
+}
+
+/* Before React runs it is a <details> (src/theme/TOCCollapsible). */
+.hb-toc {
+  margin: 1rem 0;
+  interpolate-size: allow-keywords;
+}
+.hb-toc > summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.8rem;
+  list-style: none;
+  cursor: pointer;
+}
+.hb-toc > summary::-webkit-details-marker {
+  display: none;
+}
+.hb-toc::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition-property: block-size, content-visibility;
+  transition-duration: 200ms;
+  transition-behavior: allow-discrete;
+}
+.hb-toc[open]::details-content {
+  block-size: auto;
+}
+.hb-toc__content > ul {
+  padding: 0.2rem 0 0.2rem 0.75rem;
+}
+
+/* Previous and next: two Cards. */
+.pagination-nav {
+  gap: 1rem;
+}
+.pagination-nav__link {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--elev-card);
+  padding: 12px 16px;
+}
+.pagination-nav__link:hover {
+  border-color: var(--accent);
+}
+.pagination-nav__sublabel {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pagination-nav__label {
+  font-size: 15px;
+  font-weight: 500;
+}
+.theme-doc-footer {
+  font-size: 13px;
+}
+.theme-doc-footer a {
+  color: var(--accent);
+}
+
+/* The footer: a hairline and the links, in the page's column. */
+.footer {
+  border-top: 1px solid var(--line);
+  margin-top: 2.5rem;
+  padding: 1.75rem 0 1rem;
+  background: transparent;
+}
+.footer .container {
+  max-width: 72rem;
+  padding: 0;
+}
+.footer__title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.footer__item {
+  font-size: 14px;
+  padding: 2px 0;
+}
+.footer__copyright {
+  font-size: 13px;
+  color: var(--muted);
+}
+.footer__bottom {
+  margin-top: 1rem;
+}

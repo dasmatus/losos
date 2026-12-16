@@ -30,6 +30,7 @@ import { saveToCloud } from "@/lib/cloud-files";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
 import { Copy, StickyNotePlus, WandSparkles } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /** Where an ask was made from, for the help link and the tests. */
 export type AskContext = "mail" | "cloud" | "notes" | "chat" | "git" | "office" | "diagrams";
@@ -305,10 +306,12 @@ export function AskAiDialog({
       data-context={context}
     >
       <DialogHeader>
-        <DialogTitle id={`${id}-title`} className="flex items-center gap-2">
-          <KeylineIcon icon={WandSparkles} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("together.ai.title")}
-        </DialogTitle>
+        <Hint text={t("together.ai.private")} id={`${id}-private`} focusable={false} forward>
+          <DialogTitle id={`${id}-title`} className="flex w-fit items-center gap-2">
+            <KeylineIcon icon={WandSparkles} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("together.ai.title")}
+          </DialogTitle>
+        </Hint>
         {title !== "" && <DialogDescription className="truncate">{t("together.ai.about", { title })}</DialogDescription>}
       </DialogHeader>
       <DialogBody className="flex flex-col gap-3">
@@ -373,9 +376,6 @@ export function AskAiDialog({
             {run.state === "answering" && run.ask.cut && <p className="text-[12px] text-faint">{t("together.ai.cut")}</p>}
           </div>
         )}
-        <p id={`${id}-private`} className="text-[12px] text-faint">
-          {t("together.ai.private")}
-        </p>
       </DialogBody>
       <DialogFooter>
         {run.state === "asking" ? (

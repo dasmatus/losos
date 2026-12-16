@@ -19,8 +19,9 @@
     # source only, built here with this flake's nixpkgs. Pinned to the newest
     # master whose root Cargo.lock still agrees with its Cargo.toml: from PR
     # #55 on the lock carries wit-component 0.262 while Cargo.toml asks for
-    # 0.261, so an offline build cannot resolve it.
-    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e";
+    # 0.261, so an offline build cannot resolve it. Shallow: only this
+    # commit's tree is used, never pm's history (nix/check-pins.ts).
+    pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e&shallow=1";
     pm.flake = false;
     # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
     # static musl CLI that replaced the node-based agent stack on the VPS.
@@ -438,6 +439,15 @@
                     raw = builtins.getEnv "LOSOS_TANG";
                   in
                   lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
+                # The mesh boxes' keys the mirror's configuration must be
+                # signed with (LOSOS_MESH_KEYS, `ed25519:<base64>`, comma
+                # separated), baked like LOSOS_TANG; `--mesh-key` typed later
+                # outranks them. Without any, a provision stops before disks.
+                losos.autoprovision.trustedKeys =
+                  let
+                    raw = builtins.getEnv "LOSOS_MESH_KEYS";
+                  in
+                  lib.mkIf (raw != "") (lib.mkDefault (lib.splitString "," raw));
                 # Like the ISO: the payload the target would otherwise fetch.
                 netboot.storeContents = [
                   lososPkgs.losos-admin-ui
@@ -574,6 +584,9 @@
             # LosOS Chat: Synapse as the shared user while the box shares
             # its storage in a mesh, behind LosOS Login (backend/src/chat.rs).
             ./modules/chat.nix
+            # Super duper secure messaging mode: SimpleX CLI beside Matrix,
+            # opt-in (losos.superDuperSecureMessaging), behind LosOS Login.
+            ./modules/super-duper-secure-messaging.nix
             # Calls from chat rooms and DMs: the SFU, as the shared user, which
             # forwards only frames the browsers encrypted (backend/src/calls/).
             ./modules/calls.nix
@@ -602,6 +615,8 @@
             ./modules/office.nix
             # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
             ./modules/sheets.nix
+            # LosOS Forum and everyone's blog, at /forum/ and /blog/.
+            ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
             # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
@@ -755,7 +770,15 @@
         # each unit's start timed apart, which is what the conversion is
         # for.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
+        # The store's sync worker (modules/quadlets.nix), no VM: records as
+        # lososd writes them become one hardened unit each, and records that
+        # ask for a privilege become none.
+        losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
+        # The add-on gate on the Apps pane, and the pull request's pictures
+        # (nix/tests/store-gate.nix).
+        losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
+        losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
         losos-edge-lan = import ./nix/tests/edge-lan.nix { inherit pkgs; };
         # A box with no registrarUrl finds an edge over mDNS (nix/tests/mdns-discovery.nix).
@@ -797,6 +820,11 @@
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
         # pickers in Mail and Chat (nix/tests/contacts.nix).
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
+        # Super duper secure messaging mode: two people over a local SimpleX relay.
+        losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };
+        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix {
+          inherit pkgs;
+        };
         # LosOS Calendar: WebCal subscriptions through the sandboxed fetcher,
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).
@@ -814,6 +842,9 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
+        # The mesh's configuration mirror, signed: two boxes and a mirror
+        # anyone may push to (nix/tests/mesh-config.nix).
+        losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
         # Problem reports: the box's list and a report sent to a stand-in GitHub.
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
@@ -821,6 +852,12 @@
         # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        # The handbook at /handbook/ on the web UI's frame, desktop and phone,
+        # light, dark and without JavaScript (nix/tests/handbook.nix).
+        losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
+        # The explanations that open at the cursor, before and after
+        # (nix/tests/hints.nix).
+        losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The banner a box off the mesh shows over every page, both states
         # and the dismissal, with the pull request's pictures (nix/tests/mesh-notice.nix).
@@ -911,6 +948,12 @@
         # box's own, one in the LosOS app format and a chart from the
         # search (nix/tests/podman-apps.nix).
         losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
+        # What an app may write into the units root makes of it: a line
+        # break, a quote or a flag stays inside its value, and root makes
+        # them from its own copy of the shaped project.
+        losos-app-unit-text = import ./nix/tests/app-unit-text.nix { inherit pkgs; };
+        # Not a VM: the same generator and Podman's quadlet in dry-run mode.
+        losos-app-quadlet-text = import ./nix/tests/app-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
           # The real option document, so the Advanced pane is drawn from
@@ -957,6 +1000,9 @@
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        # LosOS Forum and the blogs, with a fediverse server of the test's
+        # own (nix/tests/forum.nix).
+        losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
@@ -1098,6 +1144,15 @@
                 }
               ];
             }).config;
+        };
+        # Not a VM: Super duper secure messaging mode (SimpleX beside Matrix,
+        # Tor by default, sensitive-topic suggestions) on the install
+        # configuration, plus tor.enable = false and suggestions on/off
+        # variants; the stock install has no such service
+        # (nix/tests/super-duper-secure-eval.nix).
+        losos-super-duper-secure-eval = import ./nix/tests/super-duper-secure-eval.nix {
+          inherit pkgs self;
+          inherit (nixpkgs) lib;
         };
         # Not a VM: evaluates the install configuration and asserts on the
         # merged option values, so `nix flake check --no-build` turns red the

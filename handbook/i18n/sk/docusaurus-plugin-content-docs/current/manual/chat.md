@@ -78,6 +78,15 @@ Tlačidlo so zámkom v hornej lište kedykoľvek otvorí
 **Zabezpečené správy**. Uvádza vaše zariadenia a každé z nich môžete overiť
 alebo odhlásiť.
 
+## Super duper bezpečný režim správ
+
+Super duper bezpečný režim správ pridáva samostatné SimpleX konverzácie,
+jedna na jedného aj v skupinách, vedľa obyčajného Matrix chatu: žiadne
+používateľské identifikátory, jednorazové pozvánky, Double-ratchet šifrovanie
+od konca po koniec s postkvantovou ochranou, Tor; len text. Je nepovinný,
+zapnúť sa dá v **Nastavenia** > **Funkcie**. Viac v časti [Super duper
+bezpečný režim správ](super-duper-secure-messaging).
+
 ## Písanie ľuďom
 
 - **Priama správa:** kliknite na **Napísať niekomu** a vyberte človeka. V
@@ -150,10 +159,28 @@ Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
 ## Iné aplikácie pre Matrix
 
-Iné aplikácie pre Matrix, napríklad Element, sa do chatu na zariadení
-neprihlásia, pretože chat nemá heslá a prihlasuje len cez LosOS Login.
-Používajte stránku chatu v prehliadači na ľubovoľnom zariadení v sieti
-zariadenia.
+Iné aplikácie pre Matrix, napríklad Element v telefóne alebo v počítači,
+sa do chatu na zariadení prihlasujú cez LosOS Login:
+
+1. V aplikácii zvoľte prihlásenie na iný server a zadajte adresu
+   zariadenia, napríklad `https://mattbox.local`.
+2. Zvoľte **Continue with LosOS Login**. Aplikácia otvorí LosOS Login v
+   prehliadači; prihláste sa tam rovnako ako na stránkach správy.
+3. Späť v aplikácii ste v chate ako vy, s vašimi miestnosťami a ľuďmi.
+
+Aplikácia musí dôverovať certifikátu zariadenia: najprv si na tom
+zariadení nainštalujte certifikát zariadenia (ponúka ho sprievodca prvým
+spustením), alebo sa k zariadeniu pripájajte cez edge, ktorého názvy majú
+certifikáty, ktorým dôveruje každé zariadenie. Rovnako ako stránka chatu,
+aj iné aplikácie sa k zariadeniu dostanú z jeho siete alebo cez edge.
+
+Takáto aplikácia zostane prihlásená, kým sa v nej neodhlásite alebo kým
+vás niekto neodstráni zo zariadenia, čo odhlási všetky vaše zariadenia v
+chate. Odhlásenie z LosOS Login v prehliadači aplikáciu neodhlási. Kto je
+obmedzený na vlastný účet alebo stlmený, je obmedzený či stlmený aj v
+aplikácii.
+
+Hovory začaté v LosOS Chat zvonia len v LosOS Chat.
 
 ## Iné LosOS boxy \{#other-losos-boxes}
 

@@ -5,7 +5,9 @@
 
 use crate::html::{el, Html};
 use crate::icons;
-use crate::shell::{href, menu, preference_rows, Frame, Person, BASE, MENU_ITEM, POPUP, SUMMARY};
+use crate::shell::{
+    href, menu, preference_rows, Frame, Person, BASE, MENU_ITEM, POPUP, POPUP_UP, SUMMARY,
+};
 use crate::ui::icon;
 
 impl Person {
@@ -30,59 +32,109 @@ impl Person {
     }
 }
 
-/// The menu for one person on one page.
+/// The menu for one person on one page. `full` is the sidebar foot's row,
+/// whose menu opens upwards; otherwise the bar's compact trigger.
 pub struct PersonMenu<'a> {
     pub frame: &'a Frame<'a>,
     pub person: &'a Person,
+    pub full: bool,
 }
 
 impl PersonMenu<'_> {
     /// The trigger with their picture and name, and the menu it opens.
     #[must_use]
     pub fn render(&self) -> Html {
-        let person = self.person;
+        let (person, full) = (self.person, self.full);
         menu("person")
             .class("group/person min-w-0 shrink")
-            .child(
-                el("summary")
-                    .attr("data-testid", "signed-in-as")
-                    .attr("aria-label", &format!("{}: {}", person.label, person.tip))
-                    .class(SUMMARY)
-                    .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
-                    .child(person.avatar())
-                    .child(
-                        el("span")
-                            .attr("data-testid", "signed-in-name")
-                            .class("hidden max-w-[12rem] truncate sm:inline")
-                            .text(&person.label),
-                    )
-                    .child(icon(
-                        icons::ARROW_DOWN_01,
-                        14,
-                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden",
-                    )),
-            )
+            .when(full, |d| d.class("flex-1"))
+            .child(self.trigger())
             .child(
                 el("div")
                     .attr("role", "menu")
                     .attr("data-slot", "person-menu")
-                    .class(POPUP)
-                    .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
+                    .class(if full { POPUP_UP } else { POPUP })
+                    .class(if full {
+                        "left-0 w-64 max-w-[calc(100vw-2rem)]"
+                    } else {
+                        "right-0 w-64 max-w-[calc(100vw-2rem)]"
+                    })
                     .child(
                         el("div")
                             .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
-                            .child(el("span").class("truncate text-[13.5px] font-medium").text(&person.label))
-                            .child(el("span").class("text-[12px] leading-snug text-muted").text(&person.tip)),
+                            .child(
+                                el("span")
+                                    .class("truncate text-[13.5px] font-medium")
+                                    .text(&person.label),
+                            )
+                            .child(
+                                el("span")
+                                    .class("text-[12px] leading-snug text-muted")
+                                    .text(&person.tip),
+                            ),
                     )
-                    .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
+                    .child(
+                        el("div")
+                            .attr("role", "separator")
+                            .class("my-1 h-px bg-hair"),
+                    )
                     .children(preference_rows(self.frame))
-                    .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
+                    .child(
+                        el("div")
+                            .attr("role", "separator")
+                            .class("my-1 h-px bg-hair"),
+                    )
                     .when(person.account, |d| {
-                        d.child(self.link("/settings/account", icons::USER_CIRCLE, "settings.panes.account.label"))
+                        d.child(self.link(
+                            "/settings/account",
+                            icons::USER_CIRCLE,
+                            "settings.panes.account.label",
+                        ))
                     })
                     .child(self.link("/tour", icons::COMPASS_01, "tour.menu.take"))
                     .child(self.sign_out()),
             )
+            .into()
+    }
+
+    /// The `<summary>`: their picture, their name (and second line in the
+    /// sidebar's row) and the arrow.
+    fn trigger(&self) -> Html {
+        let (person, full) = (self.person, self.full);
+        el("summary")
+            .attr("data-testid", "signed-in-as")
+            .attr("aria-label", &format!("{}: {}", person.label, person.tip))
+            .class(SUMMARY)
+            .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
+            .when(full, |s| s.class("w-full hover:bg-surface group-open/person:bg-surface group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0"))
+            .child(person.avatar())
+            .child(if full {
+                el("span")
+                    .class("flex min-w-0 flex-1 flex-col text-left group-data-[collapsible=icon]/sidebar:hidden")
+                    .child(
+                        el("span")
+                            .attr("data-testid", "signed-in-name")
+                            .class("truncate text-[13px] leading-tight font-medium")
+                            .text(&person.label),
+                    )
+                    .child(person.subtitle.as_deref().map(|s| {
+                        Html::from(el("span").class("truncate text-[11.5px] leading-tight text-muted").text(s))
+                    }))
+            } else {
+                el("span")
+                    .attr("data-testid", "signed-in-name")
+                    .class("hidden max-w-[12rem] truncate sm:inline")
+                    .text(&person.label)
+            })
+            .child(icon(
+                icons::ARROW_DOWN_01,
+                14,
+                if full {
+                    "text-faint rotate-180 transition-[rotate] duration-150 ease-snap group-open/person:rotate-0 group-data-[collapsible=icon]/sidebar:hidden"
+                } else {
+                    "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden"
+                },
+            ))
             .into()
     }
 

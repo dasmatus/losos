@@ -16,6 +16,7 @@ const KNOWN = {
   "mail-master": "credentials.name.mailMaster",
   "backup-bucket": "credentials.name.backupBucket",
   "market-escrow-key": "credentials.name.marketEscrowKey",
+  "mesh-config-key": "credentials.name.meshConfigKey",
   "authelia-oidc-hmac": "credentials.name.autheliaOidcHmac",
   "authelia-oidc-jwks": "credentials.name.autheliaOidcJwks",
   "oidc-lososd": "credentials.name.oidcLososd",
@@ -48,10 +49,11 @@ const APPS = {
   mail: "credentials.app.mail",
   backup: "credentials.app.backup",
   market: "credentials.app.market",
+  mesh: "credentials.app.mesh",
 } as const satisfies Record<string, MessageKey>;
 
 /** The order the groups come in: the box's own way in first. */
-export const APP_ORDER: readonly string[] = ["admin", "login", "mail", "backup", "market"];
+export const APP_ORDER: readonly string[] = ["admin", "login", "mail", "backup", "market", "mesh"];
 
 export function appTitle(app: string): string {
   return Object.prototype.hasOwnProperty.call(APPS, app)

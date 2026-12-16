@@ -16,9 +16,12 @@
 //!     LosOS Cloud in the sign-in headers, as it does for a browser
 //!     (`modules/cloud.nix`): the owner arrives as `notshared`;
 //!   * nobody, for everything else: no credentials, an app password, a
-//!     name LosOS Login does not know, a wrong password. nginx passes the
-//!     request on untouched and LosOS Cloud answers it with its own
-//!     accounts and app passwords, as before.
+//!     name LosOS Login does not know, a wrong password, and a person a
+//!     password alone does not open the box for: one with a second step
+//!     (`losos-two-factor`) or one a rule holds to their own account
+//!     (`losos-locked`). nginx passes the request on untouched and LosOS
+//!     Cloud answers it with its own accounts and app passwords, as
+//!     before, so those people's file managers use an app password.
 //!
 //! So nothing that worked stops working, and a wrong LosOS password is a
 //! 401 from LosOS Cloud, which also counts it in its own throttle.
@@ -45,7 +48,7 @@ use std::time::{Duration, Instant};
 
 use crate::guard::Throttle;
 use crate::losos::Losos;
-use crate::people::{People, Person, OWNER};
+use crate::people::{People, Person, MARKS, OWNER};
 use crate::setup::Secret;
 
 /// How long a name and password that checked out are taken on trust.
@@ -95,6 +98,9 @@ impl Share {
                 return Answer::Nobody;
             }
         };
+        if person.groups.iter().any(|g| MARKS.contains(&g.as_str())) {
+            return Answer::Nobody;
+        }
         let key = fingerprint(&name, &password, &hash);
         if !self.recall(&key, now) {
             if self.failures.check(&name, now).is_err() {
@@ -249,7 +255,7 @@ fn base64_decode(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::fake::FakeLosos;
-    use crate::people::ADMINS;
+    use crate::people::{ADMINS, LOCKED, TWO_FACTOR};
 
     fn basic(name: &str, password: &str) -> String {
         format!(
@@ -369,6 +375,44 @@ mod tests {
                 "{auth:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_password_alone_does_not_open_the_share_past_a_second_step_or_a_hold() {
+        let (_d, p) = people();
+        let share = Share::default();
+        let mut b = FakeLosos::default();
+        let now = Instant::now();
+        // A password made here, not written in: CodeQL reads a literal
+        // that reaches the hash as a hard-coded secret.
+        let mut rng = rand::thread_rng();
+        let password: String = [b'A'..=b'Z', b'a'..=b'z', b'0'..=b'9', b'!'..=b'/']
+            .iter()
+            .cycle()
+            .take(16)
+            .map(|range| char::from(rand::Rng::gen_range(&mut rng, range.clone())))
+            .collect();
+        p.set_password("eva", &Secret::new(&password)).unwrap();
+        let auth = basic("eva", &password);
+        let mark = |marks: Vec<&'static str>| {
+            p.set_marks(&[("eva".to_string(), marks)].into_iter().collect())
+                .unwrap();
+        };
+        for marks in [vec![TWO_FACTOR], vec![LOCKED], vec![TWO_FACTOR, LOCKED]] {
+            mark(marks.clone());
+            assert_eq!(
+                share.answer(&p, &mut b, Some(&auth), now),
+                Answer::Nobody,
+                "{marks:?}"
+            );
+        }
+        assert!(b.cloud_calls.is_empty(), "{:?}", b.cloud_calls);
+        mark(Vec::new());
+        b.cloud_answers.push_back((303, Vec::new()));
+        assert!(matches!(
+            share.answer(&p, &mut b, Some(&auth), now),
+            Answer::Person(_)
+        ));
     }
 
     #[test]
