@@ -3,35 +3,29 @@ import {
   getApps,
   isAbort,
   isUnauthorized,
-  postAppInstall,
   postAppRemove,
-  type AppInstallRequest,
   type AppsResponse,
   type InstalledApp,
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
 
-/* The apps the owner installed from the search, and the two things they can
- * do to one: install (or change) it, and remove it.
+/* The apps the owner installed, and what they can do to one: remove it.
  *
- * An install is a job on the box that fetches the app and waits for it to
- * start, which takes as long as the download does. The pane asks again
- * while any app is installing or being removed, and stops once they all
- * settle. */
+ * An install is a job on the box that fetches the app's images and waits
+ * for it to start, which takes as long as the download does. The pane asks
+ * again while any app is installing or being removed, and stops once they
+ * all settle. */
 
 export type InstalledState =
   | { kind: "loading" }
   | { kind: "unavailable" }
   | { kind: "failed"; message: string }
-  | { kind: "ready"; sharedAvailable: boolean; kindasharedAvailable: boolean; apps: InstalledApp[] };
+  | { kind: "ready"; apps: InstalledApp[] };
 
 export interface InstalledApps {
   state: InstalledState;
   refresh: () => void;
-  /** Resolves to the app's record, or throws the box's refusal for the
-   *  dialog to show beside the button. */
-  install: (request: AppInstallRequest) => Promise<InstalledApp>;
   remove: (release: string) => Promise<boolean>;
 }
 
@@ -39,12 +33,7 @@ const SETTLING_POLL_MS = 4_000;
 
 function fromResponse(reply: AppsResponse): InstalledState {
   return reply.available
-    ? {
-        kind: "ready",
-        sharedAvailable: reply.sharedAvailable,
-        kindasharedAvailable: reply.kindasharedAvailable ?? false,
-        apps: reply.apps,
-      }
+    ? { kind: "ready", apps: reply.apps }
     : { kind: "unavailable" };
 }
 
@@ -77,15 +66,6 @@ export function useInstalledApps(enabled: boolean): InstalledApps {
     return () => window.clearTimeout(timer);
   }, [enabled, busy, refresh, state]);
 
-  const install = React.useCallback(
-    async (request: AppInstallRequest) => {
-      const app = await postAppInstall(request);
-      refresh();
-      return app;
-    },
-    [refresh],
-  );
-
   const remove = React.useCallback(
     async (release: string) => {
       try {
@@ -105,5 +85,5 @@ export function useInstalledApps(enabled: boolean): InstalledApps {
     [refresh],
   );
 
-  return { state, refresh, install, remove };
+  return { state, refresh, remove };
 }

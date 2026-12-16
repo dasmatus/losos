@@ -22,7 +22,7 @@ use losos_ctl::installer_io::{
 };
 use losos_ctl::model::Mode;
 use losos_ctl::overrides::validate_apply;
-use losos_report::{github, install, Report, Target};
+use losos_report::{install, Progress, Report, Target};
 use std::io::{IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -208,6 +208,22 @@ struct InstallArgs {
     /// seeds keys; the running box cannot add one.
     #[arg(long = "gpg-key", value_name = "FILE")]
     gpg_keys: Vec<PathBuf>,
+    /// The box's name on the network (losos.hostName, NAME.local). Default:
+    /// a fresh <adjective>-losos. An admin can rename it in Settings.
+    #[arg(long, value_name = "NAME", value_parser = parse_host_name)]
+    host_name: Option<String>,
+}
+
+/// `--host-name`: one DNS label, as an Apply would take it.
+fn parse_host_name(name: &str) -> Result<String, String> {
+    if losos_ctl::overrides::valid_host_name(name) {
+        Ok(name.to_string())
+    } else {
+        Err(
+            "a host name is 1-63 letters, digits and dashes, not starting or ending with a dash"
+                .to_string(),
+        )
+    }
 }
 
 /// Flags for autoprovision: where the mesh's modified box configuration is
@@ -525,7 +541,7 @@ fn install_failed_with(
         let _ = write!(tty, "{banner}");
     }
     if let Some(splash) = splash {
-        let failure = install_report::failure(error, disks);
+        let failure = install_report::failure(error);
         let documented = install_report::documented(&failure);
         let target = install_report::target();
         let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
@@ -533,6 +549,7 @@ fn install_failed_with(
             (None, _) => None,
             (Some(_), None) => Some(install::failure_report(
                 &failure,
+                disks,
                 &install_report::system(),
                 &install_report::journal(),
                 spikes,
@@ -582,12 +599,8 @@ fn offer_report(splash: Splash, rows: &[install_screen::Row], target: &Target, r
                     return;
                 }
                 splash.show(&match progress {
-                    github::Progress::SignIn { uri, code, .. } => {
-                        install_screen::send_code(&uri, &code)
-                    }
-                    github::Progress::Sent { url, existing } => {
-                        install_screen::send_done(&url, existing)
-                    }
+                    Progress::SignIn { uri, code, .. } => install_screen::send_code(&uri, &code),
+                    Progress::Sent { url, existing } => install_screen::send_done(&url, existing),
                 });
             },
         );
@@ -811,6 +824,10 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         gpg_keys,
     );
     opts.edgeless = args.edgeless;
+    opts.host_name = args
+        .host_name
+        .clone()
+        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::thread_rng()).0);
     if let Some(edge) = &want_tang_edge {
         if !opts.tpm {
             return install_failed(
