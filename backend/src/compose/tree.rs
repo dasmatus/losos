@@ -1,5 +1,8 @@
 //! Walking and handing over a project tree that root made.
 
+use super::on_disk::OnDisk;
+use rustix::fs::{renameat, CWD};
+use rustix::io::Errno;
 use std::os::unix::fs::{lchown, PermissionsExt};
 use std::path::Path;
 
@@ -55,6 +58,35 @@ impl Tree {
             for entry in std::fs::read_dir(path)? {
                 Self::own_tree(&entry?.path(), uid)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Swap the project staged in root's `root` into `dir` through a
+    /// no-follow handle on the user's `projects` folder. The old project is
+    /// deleted only after, from root's folder, so a failed delete leaves the
+    /// new one in place.
+    pub(super) fn swap_in(dir: &Path, root: &Path, release: &str) -> std::io::Result<()> {
+        let (Some(projects), Some(name)) = (dir.parent(), dir.file_name()) else {
+            return Err(std::io::Error::other("the project has no folder"));
+        };
+        let mut at = OnDisk::open_dir(CWD, Path::new("/"))?;
+        for part in projects.components().skip(1) {
+            at = OnDisk::open_dir(&at, Path::new(part.as_os_str()))?;
+        }
+        let ours = OnDisk::open_dir(CWD, root)?;
+        let old = format!(".old-{release}");
+        let _ = std::fs::remove_dir_all(root.join(&old));
+        match renameat(&at, name, &ours, &old) {
+            Ok(()) | Err(Errno::NOENT) => {}
+            Err(e) => return Err(e.into()),
+        }
+        renameat(&ours, format!(".stage-{release}"), &at, name)?;
+        match std::fs::remove_dir_all(root.join(&old)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                tracing::warn!("the old project of {release} stays in root's folder: {e}");
+            }
+            _ => {}
         }
         Ok(())
     }

@@ -166,7 +166,9 @@ pkgs.writeShellApplication {
             KUBECONFIG=${kubeconfig} kubectl delete namespace "losos-app-$release" --ignore-not-found --wait=false || true
           fi
         ''}
-        rm -rf "${podmanRoot}/$run_as/projects/$release" "${heldDir}/$release" "${quadletDir}/$release" "$route_file"
+        # The app user's folder: only they delete it, so no link aims root's rm.
+        runuser -u "$run_as" -- rm -rf "${podmanRoot}/$run_as/projects/$release" || true
+        rm -rf "${heldDir}/$release" "${quadletDir}/$release" "$route_file"
         systemctl daemon-reload
         if [[ -d ${appsRepo}/$release ]]; then
           as_owner rm -rf "${appsRepo}/$release"
