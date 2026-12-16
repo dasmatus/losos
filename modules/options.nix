@@ -2976,12 +2976,12 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Suggest switching a chat to Super duper secure messaging mode when
-        it looks sensitive; a dismissible suggestion on which the person
-        decides, never a switch by itself. The check runs in the person's
-        browser, never on the box: message text is not sent to lososd or
-        anywhere else for it. Sensitive-topic model files are served by
-        this box. Only takes effect with superDuperSecureMessaging.enable.
+        Show a notice above a chat's input bar, which cannot be dismissed,
+        when a conversation touches secrecy Slovak or EU law requires, naming
+        the ground and offering the switch to Super duper secure messaging
+        mode. The decision runs in the person's browser, never on the box,
+        and the model files are served by this box. Only takes effect with
+        superDuperSecureMessaging.enable.
       '';
     };
 
