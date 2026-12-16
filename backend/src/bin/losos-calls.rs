@@ -102,7 +102,7 @@ fn host_addresses() -> anyhow::Result<Vec<IpAddr>> {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info,str0m=warn");
+    losos_trace::Stderr::init("info,str0m=warn");
     let cli = Cli::parse();
     str0m::crypto::from_feature_flags().install_process_default();
 

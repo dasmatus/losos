@@ -7,7 +7,7 @@
 //! answer. While the box does not share or is in no mesh there is no
 //! `losos-ci` and every route answers 404.
 
-use losos_plugin::{config, http, Plugin, Request, Response};
+use losos_plugin::{http, Config, Plugin, Request, Response};
 
 /// The most a page asks for at once: a log is read in pieces.
 const MAX_ANSWER: u64 = 8 * 1024 * 1024;
@@ -42,7 +42,7 @@ impl Plugin for CiPlugin {
         let Some(target) = target(&req.path, &req.query) else {
             return Response::error(404, "not found");
         };
-        let socket = config::get_or("socket", "/run/losos-ci/api.sock");
+        let socket = Config::get_or("socket", "/run/losos-ci/api.sock");
         let (name, admin) = who(&req);
         let mut out = http::Request::new(&req.method, &format!("unix:{socket}{target}"))
             .header("x-losos-person", &name)
@@ -64,7 +64,7 @@ impl Plugin for CiPlugin {
             // No socket: the service is not there, because the box is not
             // on the shared side.
             Err(e) => {
-                losos_plugin::log::info(&format!("losos-ci did not answer: {e}"));
+                losos_plugin::Log::info(&format!("losos-ci did not answer: {e}"));
                 Response::error(
                     404,
                     "Mesh CI runs only while this box shares its storage and is in a mesh.",

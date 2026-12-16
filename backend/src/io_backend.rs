@@ -1861,7 +1861,7 @@ impl BackupFiles {
 /// plaintext goes on the first boot of a new build and not on the next visit
 /// to the Backups pane.
 pub fn scrub_backup_target(path: &Path, target: &crate::backup::Target) -> anyhow::Result<()> {
-    let creds = crate::credentials::Credentials::from_env();
+    let creds = crate::credentials::from_env();
     if creds.registry()?.is_none() || creds.get(crate::backup::CREDENTIAL)?.is_none() {
         return Ok(());
     }
@@ -3531,7 +3531,7 @@ impl Losos for IoLosos {
         if !target.secret_access_key.is_empty() {
             scrub_backup_target(&path, &target)?;
         } else {
-            let creds = crate::credentials::Credentials::from_env();
+            let creds = crate::credentials::from_env();
             if let Some(env) = creds.get(crate::backup::CREDENTIAL)? {
                 target.secret_access_key =
                     crate::backup::secret_from_env(&String::from_utf8_lossy(&env))
@@ -3548,7 +3548,7 @@ impl Losos for IoLosos {
         let files = BackupFiles::from_env();
         match target {
             Some(t) => {
-                let creds = crate::credentials::Credentials::from_env();
+                let creds = crate::credentials::from_env();
                 creds
                     .put(crate::backup::CREDENTIAL, t.env_file().as_bytes())?
                     .map_err(anyhow::Error::new)?;
@@ -3557,7 +3557,7 @@ impl Losos for IoLosos {
                 atomic_write_secret(&files.target, &serde_json::to_vec_pretty(&public)?)
             }
             None => {
-                crate::credentials::Credentials::from_env().remove(crate::backup::CREDENTIAL)?;
+                crate::credentials::from_env().remove(crate::backup::CREDENTIAL)?;
                 remove_if_present(&files.target)
             }
         }

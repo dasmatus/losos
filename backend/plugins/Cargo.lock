@@ -326,6 +326,7 @@ dependencies = [
 [[package]]
 name = "losos-plugin"
 version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
 dependencies = [
  "serde",
  "serde_json",
@@ -466,7 +467,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
 dependencies = [
  "serde_json",
 ]

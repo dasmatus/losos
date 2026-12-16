@@ -130,7 +130,7 @@ impl review::Ask for Recording {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     match Cli::parse().command {
         Cmd::ImportForgejo { state_dir, from } => {
             let store = Store::open(&state_dir.join("git.db"))?;

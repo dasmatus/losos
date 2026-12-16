@@ -9,15 +9,22 @@ host's imports.
 
 | Path | What it is |
 |---|---|
-| `wit/plugin.wit` | The contract: the request a plugin gets, the response it gives, every import. |
-| `sdk/` | `losos-plugin`, the Rust side of the contract as plain functions. |
 | `widget/` | `losos-widget`, hand-written widget files, shared by the look plugin and lososd's builder. |
 | `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Repos owner or repository, a LosOS Cloud path. |
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |
 | `probe/` | A test plugin that tries every import and misbehaves on request. Never shipped. |
-| `../src/plugin/` | The host: loading, trust, manifests, the imports, limits. |
+| `../src/plugin/` | Where lososd loads plugins from, and its name. |
+
+The host itself (loading, trust, manifests, the imports, limits), the
+contract (`wit/`, `losos:plugin@0.1.0`) and the SDK every plugin here is
+written against (`losos-plugin`) are
+[losos-project/common](https://github.com/losos-project/common)'s
+`crates/plugin-host`, `wit/` and `crates/plugin-sdk`, shared with LosOS
+Desktop and taken as git dependencies pinned to a commit. lososd answers
+for what is its own through `plugin::Host` in `src/http.rs`: the section
+check a dispatched call goes through, and its own routes.
 
 ## Where plugins load from
 
@@ -104,6 +111,8 @@ entry in `cache` (lososd's memory, per plugin, gone at restart) or a job.
 - `timers`: `start` runs once when lososd starts; `every` is in seconds.
 - `dispatch`: may call lososd's routes as a given caller, with that
   caller's section checked again.
+- `config` may not set `host-name`: the host answers that key with its
+  own name, `lososd`, which `Response::failed` sends a person to.
 - `${VAR}` and `${VAR:-default}` are filled in from lososd's environment at
   load, so a test can move every path. An entry that expands to nothing is
   dropped.
@@ -114,7 +123,7 @@ A plugin is a crate in this workspace with `crate-type = ["cdylib", "rlib"]`
 and a `manifest.json` beside its `Cargo.toml`:
 
 ```rust
-use losos_plugin::{fs, Plugin, Request, Response};
+use losos_plugin::{Fs, Plugin, Request, Response};
 
 struct Notes;
 
@@ -123,7 +132,7 @@ impl Plugin for Notes {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/notes/{id}") => {
                 let id = req.param("id").unwrap_or_default();
-                match fs::read_string_optional(&format!("/var/lib/losos/notes/{id}")) {
+                match Fs::read_string_optional(&format!("/var/lib/losos/notes/{id}")) {
                     Ok(Some(text)) => Response::ok(&serde_json::json!({ "text": text })),
                     Ok(None) => Response::error(404, "no such note"),
                     Err(e) => Response::failed(&e),

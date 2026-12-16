@@ -138,8 +138,11 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `Losos` trait (`io_backend` real, `fake` in memory); the installer's plan
   is data, so step order is unit-tested. Wire contract: `backend/schema.json`.
 - `backend/plugins/` + `backend/src/plugin/`: lososd's work moves into
-  WebAssembly components (Wasmtime, contract `backend/plugins/wit/plugin.wit`,
-  SDK `losos-plugin`), built for wasm32-unknown-unknown and wrapped by
+  WebAssembly components (Wasmtime). The host (`losos-plugin-host`), the
+  contract (`wit/`) and the SDK (`losos-plugin`) are losos-project/common's
+  git dependencies; `src/plugin/` keeps only where lososd loads from and
+  `http.rs` its section checks (`plugin::Host`). Plugins are built for
+  wasm32-unknown-unknown and wrapped by
   `wasm-tools component new` (`.#losos-plugins`). No WASI: every file,
   program, unit and HTTP call is a host import checked against the plugin's
   manifest. lososd loads them only from `losos.backend.plugins` in the
@@ -605,16 +608,16 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   the page works while lososd is down: nginx sends it `/api/logs*` and
   `/basic/settings/logs*`, and the no-JS page draws its own spare-key
   sign-in (`backend/plugins/page/src/logs.rs`, shared with the basic
-  plugin). Every line is redacted (`logs/redact.rs`) before it is shown,
+  plugin). Every line is redacted (common's `losos-redact`) before it is shown,
   searched (never `--grep`, so a search cannot probe for a secret),
   downloaded or handed to lososd's problem reports at
   `/internal/logs/excerpt`, which refuses anything nginx forwards
   (`X-Losos-Front`). The Service list is `/etc/losos/log-units.json`, the
   units this box runs. The backend's services log through
-  `losos_ctl::trace::init`, which prefixes each line on a journal stream
-  with its syslog level (`<3>`, `<4>`) so journald files it at that
-  priority; a plain `tracing_subscriber::fmt()` lands every error as
-  info. `nix/tests/logs.nix` boots it and stops lososd.
+  `losos_trace::Stderr::init` (losos-project/common), which prefixes each
+  line on a journal stream with its syslog level (`<3>`, `<4>`) so
+  journald files it at that priority; a plain `tracing_subscriber::fmt()`
+  lands every error as info. `nix/tests/logs.nix` boots it and stops lososd.
 - `grow.rs`: `losos-ctl grow` runs lvextend, `cryptsetup resize`, `resize2fs`
   online, asserted against the plan and in `nix/tests/resize.nix`.
 - `backup.nix` + `backup.rs` + `erase.rs`: restic backups to an S3 bucket,

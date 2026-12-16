@@ -5,13 +5,11 @@
 //! It runs apart from lososd, as its own user in the `systemd-journal`
 //! group, on a Unix socket only nginx and root may open
 //! (`modules/log-reader.nix`), so the page keeps answering while lososd
-//! is down or restarting, which is when it is needed most. It reads with
-//! [`journal`], hides secrets with [`redact`] before anything else sees a
-//! line, groups units by [`catalogue`], and asks lososd who is signed in
-//! with [`lososd`] when lososd answers. [`server`] is the HTTP side.
+//! is down or restarting, which is when it is needed most. Reading the
+//! journal, hiding secrets before anything else sees a line, the unit
+//! list and the JSON and text routes are `losos-logs` from
+//! losos-project/common. It asks lososd who is signed in with [`lososd`]
+//! when lososd answers. [`server`] is the HTTP side and LosOS's sign-in.
 
-pub mod catalogue;
-pub mod journal;
 pub mod lososd;
-pub mod redact;
 pub mod server;

@@ -3287,6 +3287,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-credentials"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-ctl"
 version = "0.1.0"
 dependencies = [
@@ -3310,13 +3320,19 @@ dependencies = [
  "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-credentials",
  "losos-edge-path",
  "losos-gate",
+ "losos-grow",
+ "losos-logs",
  "losos-mdx",
  "losos-names",
  "losos-page",
+ "losos-plugin-host",
  "losos-report",
  "losos-sheets-core",
+ "losos-trace",
+ "losos-unit-watch",
  "losos-widget",
  "mime",
  "oxc",
@@ -3350,7 +3366,6 @@ dependencies = [
  "tract-onnx",
  "url",
  "walkdir 3.1.0",
- "wasmtime",
  "wit-component 0.264.0",
  "yrs",
  "zbus",
@@ -3371,6 +3386,23 @@ name = "losos-gate"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "losos-grow"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+
+[[package]]
+name = "losos-logs"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+dependencies = [
+ "chrono",
+ "form_urlencoded",
+ "losos-redact",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3397,6 +3429,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-host"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "tracing",
+ "wasmtime",
+]
+
+[[package]]
+name = "losos-redact"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "losos-report"
 version = "0.1.0"
 dependencies = [
@@ -3407,7 +3459,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=74d747f0f32f29462072b59824dfc35a1f48d7d1#74d747f0f32f29462072b59824dfc35a1f48d7d1"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
 dependencies = [
  "serde_json",
 ]
@@ -3418,6 +3470,20 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
+
+[[package]]
+name = "losos-trace"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "losos-unit-watch"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
 
 [[package]]
 name = "losos-widget"
@@ -7208,7 +7274,6 @@ version = "51.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "07cb09d8608a4343c2f039f4ed8ef734c08733887e5e50a19711668c324a1efd"
 dependencies = [
- "anyhow",
  "hashbrown 0.17.2",
  "libm",
  "serde",
