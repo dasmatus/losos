@@ -302,39 +302,32 @@ pub trait Losos {
         report: &crate::config_repo::SyncReport,
     ) -> anyhow::Result<()>;
 
-    // ── The mesh configuration mirror (crate::autoprovision) ──────────────
-    // One git remote the mesh keeps its modified box configuration in, and
-    // every box keeps in step with the same kind of run as the LosOS Repos
-    // sync above. The mirror is a plain git URL, so the effects are one
-    // method each here; the fetch is shallow and into a ref of its own, so
-    // the mirror's history never muddles the box's own.
-    /// The mirror this box keeps in step with, from the module's environment,
-    /// or `None` (`losos.autoprovision.enable` off): the box still commits
-    /// locally, and provisions have no mirror to record it in.
+    // ── The mesh's configuration folder (crate::autoprovision) ──────────
+    // A hivemind folder every autoprovision box holds and shares with the
+    // boxes it is paired with (crate::mesh_folder); each box writes only its
+    // own copy, and the sync decides which copy to take.
+    /// The folder this box keeps in step with, from the module's environment,
+    /// or `None` (`losos.autoprovision.enable` off).
     fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh>;
-    /// The mirror branch's head after a shallow fetch, `None` when the mirror
-    /// has no such branch yet (first contact). A source that cannot be
-    /// reached at all is a [`crate::config_repo::NotUp`] error.
-    fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>>;
+    /// Every box's copy in the folder, after gathering it from the paired
+    /// boxes. A hivemind that does not answer is a
+    /// [`crate::config_repo::NotUp`] error.
+    fn mesh_copies(
+        &mut self,
+        mesh: &crate::autoprovision::Mesh,
+    ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>>;
     /// This box's mesh signing key (the `mesh-config-key` credential,
     /// [`crate::mesh_sign::MeshKey`]), `None` where the box has none.
     fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>>;
     /// What the last sync recorded ([`crate::autoprovision::Mark`]).
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>>;
     fn save_mesh_mark(&mut self, mark: &crate::autoprovision::Mark) -> anyhow::Result<()>;
-    /// Commit `text` as the shared `modules/overrides.nix` over `base` (a
-    /// fetched mirror head, or none to seed a mirror with no branch) and push
-    /// it to `refs/heads/<branch>`: fast-forward only, so two boxes pushing
-    /// at once refute each other instead of overwriting. `seal` rides the
-    /// same commit as [`crate::mesh_sign::Seal::path`]. The push's sha is
-    /// the answer.
-    fn mesh_push(
+    /// Write this box's own copy (its text and signature) into the folder.
+    fn mesh_publish(
         &mut self,
-        url: &str,
-        branch: &str,
-        base: Option<&str>,
-        commit: &crate::autoprovision::MeshCommit,
-    ) -> anyhow::Result<String>;
+        mesh: &crate::autoprovision::Mesh,
+        copy: &crate::mesh_folder::MeshCopy,
+    ) -> anyhow::Result<()>;
     /// How the last look at the mirror went (the History pane).
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>>;
     fn save_mesh_report(&mut self, report: &crate::config_repo::SyncReport) -> anyhow::Result<()>;
@@ -1959,7 +1952,7 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let mesh = match l.mesh_mirror() {
         None => json!(null),
         Some(mesh) => json!({
-            "url": mesh.url,
+            "hivemind": mesh.control,
             "box": mesh.box_name,
             // The key the owner enrols on the other boxes, and the ones this
             // box takes the mesh's word from (crate::mesh_sign).
@@ -1969,7 +1962,7 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
                 .load_mesh_report()?
                 .unwrap_or_else(|| crate::config_repo::SyncReport {
                     state: "pending".to_string(),
-                    detail: "Not checked against the mesh mirror yet.".to_string(),
+                    detail: "Not checked against the mesh's folder yet.".to_string(),
                     synced_at: None,
                     remote_head: None,
                 }),
@@ -3098,8 +3091,11 @@ mod tests {
             fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh> {
                 self.0.mesh_mirror()
             }
-            fn mesh_fetch(&mut self, u: &str, b: &str) -> anyhow::Result<Option<String>> {
-                self.0.mesh_fetch(u, b)
+            fn mesh_copies(
+                &mut self,
+                m: &crate::autoprovision::Mesh,
+            ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>> {
+                self.0.mesh_copies(m)
             }
             fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
                 self.0.mesh_key()
@@ -3110,14 +3106,12 @@ mod tests {
             fn save_mesh_mark(&mut self, m: &crate::autoprovision::Mark) -> anyhow::Result<()> {
                 self.0.save_mesh_mark(m)
             }
-            fn mesh_push(
+            fn mesh_publish(
                 &mut self,
-                u: &str,
-                b: &str,
-                base: Option<&str>,
-                c: &crate::autoprovision::MeshCommit,
-            ) -> anyhow::Result<String> {
-                self.0.mesh_push(u, b, base, c)
+                m: &crate::autoprovision::Mesh,
+                c: &crate::mesh_folder::MeshCopy,
+            ) -> anyhow::Result<()> {
+                self.0.mesh_publish(m, c)
             }
             fn load_mesh_report(
                 &mut self,
@@ -4819,23 +4813,22 @@ mod tests {
         // No mirror, either: autoprovision is off on this box.
         assert_eq!(out["mesh"], serde_json::Value::Null);
         let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["mirror"], serde_json::Value::Null);
+        assert_eq!(out["folder"], serde_json::Value::Null);
         assert_eq!(f.mesh_report.as_ref().unwrap().state, "off");
     }
 
-    /// The mirror's branch carries the mesh's shared configuration; a box
-    /// that has never seen it takes it through the Apply gates and rebuilds.
+    /// A peer's signed copy in the mesh's folder; a box that has never seen
+    /// it takes it through the Apply gates and rebuilds.
     #[test]
     fn mesh_takes_the_mirror_through_the_gates_and_rebuilds() {
         let mut f = with_doc(FakeLosos::new().with_mesh());
-        let head = "f".repeat(40);
         let at = f.clock as i64 - 7;
         // A box whose file sets only what the sample document declares, so
         // the take's held settings (none here) match.
         f.config = vec!["{ ... }:".into(), "{".into(), "}".into()];
         let text =
             "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n";
-        f.mesh_signed(&head, text, at);
+        let head = f.mesh_signed(text, at);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         assert_eq!(
@@ -4846,7 +4839,7 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
-        assert!(f.mesh_pushes.is_empty());
+        assert!(f.mesh_published.is_empty());
     }
 
     /// Each box keeps its own name through a take, and pushes the mesh its
@@ -4864,7 +4857,7 @@ mod tests {
             .map(str::to_string)
             .collect();
         let at = f.clock as i64 - 7;
-        f.mesh_signed(&"e".repeat(40), &settings(true, "quiet-losos"), at);
+        f.mesh_signed(&settings(true, "quiet-losos"), at);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         let file = f.config.join("\n");
@@ -4875,53 +4868,51 @@ mod tests {
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         assert_eq!(f.commits.len(), before);
-        assert!(f.mesh_pushes.is_empty());
+        assert!(f.mesh_published.is_empty());
     }
 
     /// A mesh whose configuration fails the Apply gates stays refused, with
-    /// the box keeping its own; the next cycle tries the mirror again.
+    /// the box keeping its own; the next cycle tries the folder again.
     #[test]
     fn mesh_refuses_a_configuration_the_gates_reject() {
         let mut f = with_doc(FakeLosos::new().with_mesh());
         cmd_mesh_sync(&mut f).unwrap();
         let at = f.clock as i64;
-        f.mesh_signed(&"d".repeat(40), "this is not nix at all", at);
+        f.mesh_signed("this is not nix at all", at);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused", "{}", out["sync"]["detail"]);
         assert_eq!(f.commits.len(), 1, "nothing was taken");
         assert!(!f.spawned);
     }
 
-    /// A fresh mirror is seeded with the box's own text; from there every
-    /// later change pushes, and a mirror move pushes a change back.
+    /// An empty folder is seeded with the box's own copy; from there every
+    /// later change is written there, and a newer peer copy is taken.
     #[test]
     fn mesh_pushes_its_word_and_marks_the_push() {
         let mut f = FakeLosos::new().with_mesh();
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(f.mesh_pushes.len(), 1, "the first run seeds the mirror");
+        assert_eq!(f.mesh_published.len(), 1, "the first run seeds the folder");
         assert_eq!(
             f.mesh_mark.as_ref().unwrap().pushed_at,
             Some(f.clock as i64)
         );
         // In step: nothing more happens.
         cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_pushes.len(), 1);
+        assert_eq!(f.mesh_published.len(), 1);
         // An apply moves the box ahead: pushed on the next run, with the
         // box's own commit recorded beside it.
         cmd_apply(&mut f, "{ losos.hostName = \"box2\"; }").unwrap();
         let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_pushes.len(), 2);
+        assert_eq!(f.mesh_published.len(), 2);
         assert!(out["sync"]["detail"]
             .as_str()
             .unwrap()
             .starts_with("Pushed "));
-        assert_eq!(f.mesh_pushes[0].0, None, "a seed has no base");
         // The rebuild the apply queued has finished by the time the mirror
         // moved (a peer's push): the box takes it.
-        let peer = "e".repeat(40);
         let at = f.clock as i64 + 5;
-        f.mesh_signed(&peer, "{ ... }:\n{\n  losos.hostName = \"box3\";\n}\n", at);
+        f.mesh_signed("{ ... }:\n{\n  losos.hostName = \"box3\";\n}\n", at);
         f.state.rebuild = None;
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
