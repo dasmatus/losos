@@ -5,7 +5,8 @@
 # invariants (host network, keep-id, unprivileged uid, no new privileges or
 # capabilities, volumes under the data dir); secrets sit in a 0600
 # LoadCredential file; group-writable or escalating records are refused; and
-# adding or removing a record adds or removes exactly one unit.
+# adding or removing a record adds or removes exactly one unit; a service
+# runs as the account its record names only while that side is open.
 { pkgs }:
 
 let
@@ -26,6 +27,10 @@ let
   cfg = machine.config;
   sync = cfg.lososInternal.store.syncScript;
   lososd = import ./store-quadlets-lososd.nix { inherit cfg; };
+  runas = import ./store-quadlets-runas.nix {
+    inherit pkgs;
+    inherit (pkgs) lib;
+  };
 in
 
 pkgs.runCommand "losos-store-quadlets-test"
@@ -109,11 +114,13 @@ pkgs.runCommand "losos-store-quadlets-test"
     chmod 0644 "$state/installed/evil-escalate.json"
 
     ${lososd.records}
+    ${runas.records}
     echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
     count() { find "$qdir" -maxdepth 1 -name '*.container' | wc -l; }
     [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
     ${lososd.checks}
+    ${runas.checks}
     [[ -e "$qdir/losos-store-mcp-mcp-search.container" ]] || { echo "FAIL: MCP unit missing"; exit 1; }
     [[ -e "$qdir/losos-store-service-svc-notes.container" ]] || { echo "FAIL: service unit missing"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-install.container" ]] || { echo "FAIL: writable record got a unit"; exit 1; }
