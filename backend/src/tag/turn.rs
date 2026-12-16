@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::mesh::mesh_turn;
+use super::mesh::MeshHead;
 use super::queue::{Job, Runner};
 use super::tools::{unsloth_turn, Dispatch};
-use crate::tag::Skill;
+use crate::tag::{Skill, Visibility};
 
 /// One ask's turn output: the final answer, any **thinking trace** the
 /// model emitted (empty when it emits none), and the tool calls it already
@@ -106,11 +106,15 @@ pub fn turn(
     if !material.trim().is_empty() {
         say("is reading what it found");
     }
-    let prompt = join_prompt(
-        &crate::tag::system_prompt(assistant.as_ref(), &knew, &lang),
-        &material,
-        &job.question,
-    );
+    let system = crate::tag::system_prompt(assistant.as_ref(), &knew, &lang);
+    let prompt = join_prompt(&system, &material, &job.question);
+    // The mesh's head is another machine: it sees the material only when
+    // the ask read at public clearance, so nothing graded leaves the box.
+    let shared = match clearance {
+        Visibility::Public => material.as_str(),
+        _ => "",
+    };
+    let mesh_prompt = join_prompt(&system, shared, &job.question);
     say("is writing");
     // The bot's own model, else the box-wide, else best-TPS default.
     let model = assistant
@@ -132,11 +136,11 @@ pub fn turn(
         Err(local) => match config.mesh_url.as_deref() {
             // The box could not answer itself; a mesh lender on our
             // own infra answers, never a hosted third party.
-            Some(url) => mesh_turn(
+            Some(url) => MeshHead {
                 url,
-                config.mesh_model.as_deref().unwrap_or(&unsloth.model),
-                &prompt,
-            )
+                model: config.mesh_model.as_deref().unwrap_or(&unsloth.model),
+            }
+            .turn(&mesh_prompt)
             .map(|answer| TurnResult {
                 answer,
                 thinking: String::new(),
