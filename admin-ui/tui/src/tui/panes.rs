@@ -215,7 +215,7 @@ impl PaneId {
         match self {
             PaneId::Overview => vec!["home", "status", "apps", "health"],
             PaneId::EdgeOverview => vec!["tenants", "heartbeat", "boxes", "reconcile", "health"],
-            PaneId::EdgeSecrets => vec!["secrets", "credentials", "stripe", "seal", "keys"],
+            PaneId::EdgeSecrets => vec!["secrets", "credentials", "usdc", "seal", "keys"],
             PaneId::Computer => vec![
                 "computer", "laptop", "device", "files", "webdav", "git", "clone", "setup",
             ],

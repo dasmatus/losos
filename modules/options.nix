@@ -3250,10 +3250,11 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Show the Order button in LosOS Diagrams, which prices the parts of a
-        diagram from the official edge's hardware catalogue. It needs the box to be joined to the edge
-        (`losos.edgeGateway.tunnel.enable`); without that the button says the shop is
-        out of reach.
+        Show the Order button in LosOS Diagrams, which buys the parts of a
+        diagram from the official edge's hardware catalogue, paid by one USDC
+        transfer from the box's wallet or the browser's. It needs the box to be
+        joined to the edge (`losos.edgeGateway.tunnel.enable`); without that the
+        button says the shop is out of reach.
       '';
     };
 

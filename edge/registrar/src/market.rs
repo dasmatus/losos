@@ -48,8 +48,12 @@ use crate::fsutil::atomic_write;
 use crate::hardware::Catalogue;
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
+mod hardware_orders;
 mod mode;
 mod taps;
+pub use hardware_orders::{
+    HardwareInvoice, HardwareOrder, HardwareReceipt, NewHardwareOrder, Shipping,
+};
 pub use mode::Mode;
 pub use taps::{
     ChainFuture, EscrowChain, LendingView, MeterView, QuotedTap, TapChain, TapQuote, WalletReport,
@@ -620,6 +624,9 @@ pub struct MarketState {
     /// (`server/storage.rs`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub doors: BTreeMap<String, Door>,
+    /// Hardware orders (`hardware_orders`), by order id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hardware_orders: BTreeMap<String, hardware_orders::HardwareOrder>,
 }
 
 /// One bought volume's backup door.
@@ -4020,26 +4027,7 @@ impl Market {
                     "set a USDC payout address first: the fees are paid from it",
                 ))?
         };
-        let token = address_bytes(chain.network.usdc).ok_or(MarketError::Unconfigured)?;
-        let treasury = address_bytes(&chain.treasury).ok_or(MarketError::Unconfigured)?;
-        let url = crate::stablecoin::read_rpc_url(Path::new(&chain.rpc_file)).await?;
-        crate::stablecoin::check_chain_id(&url, &chain)
-            .await
-            .inspect_err(|e| {
-                tracing::error!(
-                    target: Action::Market.target(),
-                    "USDC settlement on {} is misconfigured: {e}",
-                    chain.network.key,
-                );
-            })?;
-        let receipt = crate::stablecoin::fetch_receipt(&url, &tx).await?;
-        let paid = crate::stablecoin::fee_transfer(&receipt, token, treasury, from)
-            .map_err(MarketError::Conflict)?;
-        let head = crate::stablecoin::block_number(&url).await?;
-        crate::stablecoin::confirmed(&receipt, &head).map_err(MarketError::Conflict)?;
-        // USDC has six decimals and the market counts cents; a fraction of a
-        // cent is not counted.
-        let paid = u64::try_from(paid / 10_000).unwrap_or(u64::MAX);
+        let paid = self.treasury_transfer(&chain, &tx, from).await?;
 
         let mut state = self.state.lock().await;
         Self::fee_tx_unused(&state, &tx)?;
@@ -4083,6 +4071,10 @@ impl Market {
                 .orders
                 .values()
                 .any(|o| o.tx_hash.as_deref() == Some(tx))
+            || state
+                .hardware_orders
+                .values()
+                .any(|o| o.paid.as_ref().is_some_and(|p| p.tx == tx))
         {
             return Err(MarketError::Conflict("that transaction paid an order"));
         }

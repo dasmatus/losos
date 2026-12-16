@@ -96,6 +96,7 @@ use crate::window::{self, valid_hhmm, valid_tz, ComputeWindow};
 use crate::zone::{self, ZoneNames};
 
 mod ci;
+mod hardware;
 mod llm;
 mod manage;
 mod names;
@@ -885,6 +886,8 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         .route("/market/taps/confirm", post(llm::confirm))
         .route("/market/taps/stop", post(llm::stop))
         .route("/market/hardware", get(market_hardware))
+        .route("/market/hardware/orders", post(hardware::order))
+        .route("/market/hardware/pay", post(hardware::pay))
         // Virtual machines (crate::vms): the catalogue is anonymous like the
         // shelf, the rest take the appliance token. The two file transfers
         // are merged below, outside the body cap and the timeout.

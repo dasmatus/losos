@@ -1091,15 +1091,15 @@ export default defineMessages({
     sk: "Najprv zapnite „Dostupné aj mimo domova“. Ak je zapnuté, edge gateway tohto zariadenia doménové mená neprideľuje.",
     de: "Schalte zuerst „Auch von außerhalb erreichbar“ ein. Ist es an, vergibt das Edge-Gateway dieser Box keine Domainnamen.",
   },
-  "panes.network.domains.needsStripe": {
-    en: "Needs a Stripe account that Stripe has checked",
-    sk: "Vyžaduje účet Stripe overený spoločnosťou Stripe",
-    de: "Braucht ein von Stripe geprüftes Stripe-Konto",
+  "panes.network.domains.needsPayout": {
+    en: "Needs a payout address on the Market pane",
+    sk: "Vyžaduje adresu na výplaty na paneli Trh",
+    de: "Braucht eine Auszahlungsadresse im Bereich Markt",
   },
-  "panes.network.domains.needsStripeDetail": {
-    en: "The edge gateway gives a domain only to a box whose payout account at Stripe is fully set up. That account is made on the Market pane once the market opens.",
-    sk: "Edge gateway pridelí doménu len zariadeniu, ktoré má v Stripe úplne nastavený účet na výplaty. Ten sa zakladá na paneli Trh, keď sa trh otvorí.",
-    de: "Das Edge-Gateway vergibt eine Domain nur an eine Box, deren Auszahlungskonto bei Stripe vollständig eingerichtet ist. Dieses Konto wird im Bereich Markt angelegt, sobald der Markt öffnet.",
+  "panes.network.domains.needsPayoutDetail": {
+    en: "The edge gateway gives a domain only to a box buyers can pay. Set where you get paid in the wallet on the Market pane once the market opens.",
+    sk: "Edge gateway pridelí doménu len zariadeniu, ktorému môžu kupujúci platiť. Keď sa trh otvorí, nastavte v peňaženke na paneli Trh, kam vám prídu peniaze.",
+    de: "Das Edge-Gateway vergibt eine Domain nur an eine Box, die Käufer bezahlen können. Lege in der Wallet im Bereich Markt fest, wohin du bezahlt wirst, sobald der Markt offen ist.",
   },
   "panes.network.domains.target": {
     en: "This box's name on the edge gateway",
@@ -1157,9 +1157,9 @@ export default defineMessages({
     de: "Für eine Domain, vor der nichts steht, etwa example.org selbst, ist kein CNAME erlaubt. Nimm dort stattdessen A- oder AAAA-Einträge auf {addresses}.",
   },
   "panes.network.domains.caption": {
-    en: "Add the two records shown under a domain at the company you bought it from. The edge looks them up itself every half minute and switches the domain on as soon as both are right, with a certificate of its own. LosOS Cloud then answers on it from anywhere, at /cloud. The TXT value proves the domain is yours. It is made from this box's identity and its Stripe account without revealing either.",
-    sk: "Pridajte dva záznamy uvedené pod doménou u firmy, od ktorej ste ju kúpili. Okrajový server si ich každú pol minútu sám overí a doménu zapne, hneď ako sú oba správne, aj s vlastným certifikátom. LosOS Cloud potom na nej odpovedá odkiaľkoľvek, na adrese /cloud. Hodnota TXT dokazuje, že doména je vaša. Vzniká z identity tohto zariadenia a jeho účtu Stripe bez toho, aby jedno či druhé prezradila.",
-    de: "Trage die zwei Einträge unter einer Domain bei der Firma ein, bei der du sie gekauft hast. Der Edge prüft sie jede halbe Minute selbst und schaltet die Domain ein, sobald beide stimmen, mit eigenem Zertifikat. LosOS Cloud antwortet dann von überall darauf, unter /cloud. Der TXT-Wert beweist, dass die Domain dir gehört. Er entsteht aus der Identität dieser Box und ihrem Stripe-Konto, ohne eines davon preiszugeben.",
+    en: "Add the two records shown under a domain at the company you bought it from. The edge looks them up itself every half minute and switches the domain on as soon as both are right, with a certificate of its own. LosOS Cloud then answers on it from anywhere, at /cloud. The TXT value proves the domain is yours. It is made from this box's identity on the edge without revealing it.",
+    sk: "Pridajte dva záznamy uvedené pod doménou u firmy, od ktorej ste ju kúpili. Okrajový server si ich každú pol minútu sám overí a doménu zapne, hneď ako sú oba správne, aj s vlastným certifikátom. LosOS Cloud potom na nej odpovedá odkiaľkoľvek, na adrese /cloud. Hodnota TXT dokazuje, že doména je vaša. Vzniká z identity tohto zariadenia na okrajovom serveri bez toho, aby ju prezradila.",
+    de: "Trage die zwei Einträge unter einer Domain bei der Firma ein, bei der du sie gekauft hast. Der Edge prüft sie jede halbe Minute selbst und schaltet die Domain ein, sobald beide stimmen, mit eigenem Zertifikat. LosOS Cloud antwortet dann von überall darauf, unter /cloud. Der TXT-Wert beweist, dass die Domain dir gehört. Er entsteht aus der Identität dieser Box auf dem Edge, ohne sie preiszugeben.",
   },
   "panes.network.wallet.title": {
     en: "Paid by name",
@@ -1172,9 +1172,9 @@ export default defineMessages({
     de: "Noch kein Name zum Verknüpfen",
   },
   "panes.network.wallet.noNamesDetail": {
-    en: "The edge has no name for this box in its zone yet. It gives one once Stripe has checked this box's account.",
-    sk: "Okrajový server zatiaľ nemá v svojej zóne pre toto zariadenie názov. Pridelí ho, keď Stripe overí účet tohto zariadenia.",
-    de: "Der Edge hat in seiner Zone noch keinen Namen für diese Box. Er vergibt einen, sobald Stripe das Konto dieser Box geprüft hat.",
+    en: "The edge has no name for this box in its zone yet. It gives one once this box has a payout address on the market.",
+    sk: "Okrajový server zatiaľ nemá v svojej zóne pre toto zariadenie názov. Pridelí ho, keď bude mať toto zariadenie na trhu adresu na výplaty.",
+    de: "Der Edge hat in seiner Zone noch keinen Namen für diese Box. Er vergibt einen, sobald diese Box auf dem Markt eine Auszahlungsadresse hat.",
   },
   "panes.network.wallet.paysTo": {
     en: "Wallets that send to ENS names pay this wallet",
@@ -1346,10 +1346,10 @@ export default defineMessages({
     sk: "{domain} odstránená",
     de: "{domain} entfernt",
   },
-  "panes.network.domains.problem.stripeAccount": {
-    en: "The Stripe account behind this domain is no longer ready, so the edge stopped serving it.",
-    sk: "Účet Stripe za touto doménou už nie je pripravený, preto ju edge gateway prestal obsluhovať.",
-    de: "Das Stripe-Konto hinter dieser Domain ist nicht mehr bereit, deshalb bedient der Edge sie nicht mehr.",
+  "panes.network.domains.problem.noPayout": {
+    en: "This box no longer has a payout address on the market, so the edge stopped serving this domain.",
+    sk: "Toto zariadenie už nemá na trhu adresu na výplaty, preto edge gateway túto doménu prestal obsluhovať.",
+    de: "Diese Box hat auf dem Markt keine Auszahlungsadresse mehr, deshalb bedient der Edge diese Domain nicht mehr.",
   },
   "panes.network.domains.problem.txtMissing": {
     en: "The TXT record is not there yet. New records can take a few minutes to appear.",
@@ -2236,11 +2236,6 @@ export default defineMessages({
     sk: "Momentálne nikto nič nepredáva.",
     de: "Im Moment verkauft niemand etwas.",
   },
-  "panes.market.payCaption": {
-    en: "You pay on Stripe's own page, which opens in a new tab. This box never sees your card. Come back here and refresh once you have paid. The seller is paid when your period ends; if their box is offline for too long, you get back the part you did not get.",
-    sk: "Platíte na stránke Stripe, ktorá sa otvorí na novej karte. Toto zariadenie vašu kartu nikdy nevidí. Po zaplatení sa vráťte sem a obnovte stránku. Predajca dostane peniaze po skončení vášho obdobia; ak je jeho zariadenie príliš dlho offline, dostanete späť časť, ktorú ste nedostali.",
-    de: "Du bezahlst auf der Seite von Stripe, die sich in einem neuen Tab öffnet. Diese Box sieht deine Karte nie. Komm nach der Zahlung hierher zurück und aktualisiere. Der Verkäufer wird bezahlt, wenn dein Zeitraum endet; ist seine Box zu lange offline, bekommst du den Teil zurück, den du nicht bekommen hast.",
-  },
   "panes.market.kind.storage": {
     en: "Storage",
     sk: "Úložisko",
@@ -2432,16 +2427,6 @@ export default defineMessages({
     sk: "Objednávka vznikla, ale platobná stránka sa nevrátila. Obnovte stránku a skúste to znova.",
     de: "Die Bestellung wurde angelegt, aber es kam keine Zahlungsseite zurück. Aktualisiere und versuch es erneut.",
   },
-  "panes.market.popupBlocked": {
-    en: "Allow pop-ups for this page, then try again.",
-    sk: "Povoľte vyskakovacie okná pre túto stránku a skúste to znova.",
-    de: "Erlaube Pop-ups für diese Seite und versuche es erneut.",
-  },
-  "panes.market.paying": {
-    en: "The payment page is open in another tab. Refresh here once you have paid.",
-    sk: "Platobná stránka je otvorená na inej karte. Po zaplatení tu obnovte stránku.",
-    de: "Die Zahlungsseite ist in einem anderen Tab geöffnet. Aktualisiere hier, sobald du bezahlt hast.",
-  },
   "panes.market.sell": {
     en: "Sell what you already share",
     sk: "Predávať to, čo už zdieľate",
@@ -2451,31 +2436,6 @@ export default defineMessages({
     en: "Payouts",
     sk: "Výplaty",
     de: "Auszahlungen",
-  },
-  "panes.market.payoutsReady": {
-    en: "Your Stripe account can receive payments.",
-    sk: "Váš účet Stripe môže prijímať platby.",
-    de: "Dein Stripe-Konto kann Zahlungen empfangen.",
-  },
-  "panes.market.payoutsPending": {
-    en: "Stripe still needs a few details from you before it can pay you.",
-    sk: "Stripe od vás ešte potrebuje niekoľko údajov, aby vám mohol platiť.",
-    de: "Stripe braucht noch ein paar Angaben von dir, bevor es dich bezahlen kann.",
-  },
-  "panes.market.payoutsNone": {
-    en: "To be paid you need a Stripe account. Setting it up happens on Stripe's page.",
-    sk: "Aby ste mohli dostávať platby, potrebujete účet Stripe. Nastavuje sa na stránke Stripe.",
-    de: "Um bezahlt zu werden, brauchst du ein Stripe-Konto. Das richtest du auf der Seite von Stripe ein.",
-  },
-  "panes.market.payoutsStart": {
-    en: "Set up payouts",
-    sk: "Nastaviť výplaty",
-    de: "Auszahlungen einrichten",
-  },
-  "panes.market.payoutsContinue": {
-    en: "Continue setup",
-    sk: "Pokračovať v nastavení",
-    de: "Einrichtung fortsetzen",
   },
   "panes.market.nothingShared": {
     en: "Nothing to sell yet. The market only sells what you already lend, so join the mesh first. To sell compute, share compute too.",
@@ -2588,9 +2548,9 @@ export default defineMessages({
     de: "{amount} ist unterwegs zu dir.",
   },
   "panes.market.sellCaption": {
-    en: "The platform keeps {percent}% of each sale to cover running costs. The rest is held until the buyer's period ends, then goes to your Stripe account.",
-    sk: "Platforma si z každého predaja necháva {percent} % na pokrytie nákladov. Zvyšok sa drží do konca obdobia kupujúceho a potom ide na váš účet Stripe.",
-    de: "Die Plattform behält {percent} % jedes Verkaufs für die Betriebskosten. Der Rest wird bis zum Ende des Zeitraums des Käufers gehalten und geht dann an dein Stripe-Konto.",
+    en: "The platform keeps {percent}% of each sale to cover running costs. The rest is held in escrow until the buyer's period ends, then goes to your payout address.",
+    sk: "Platforma si z každého predaja necháva {percent} % na pokrytie nákladov. Zvyšok sa drží v úschove do konca obdobia kupujúceho a potom ide na vašu adresu na výplaty.",
+    de: "Die Plattform behält {percent} % jedes Verkaufs für die Betriebskosten. Der Rest wird bis zum Ende des Zeitraums des Käufers treuhänderisch gehalten und geht dann an deine Auszahlungsadresse.",
   },
   "panes.market.youReceive": {
     en: "you receive {amount}",
@@ -2638,16 +2598,6 @@ export default defineMessages({
     en: "No longer for sale",
     sk: "Už sa nepredáva",
     de: "Nicht mehr im Angebot",
-  },
-  "panes.market.payoutsOpened": {
-    en: "Payout setup opened",
-    sk: "Nastavenie výplat je otvorené",
-    de: "Auszahlungs-Einrichtung geöffnet",
-  },
-  "panes.market.payoutsOpenedBody": {
-    en: "Finish it in the other tab, then refresh here.",
-    sk: "Dokončite ho na druhej karte a potom tu obnovte stránku.",
-    de: "Schließ sie im anderen Tab ab und aktualisiere dann hier.",
   },
   "panes.market.usdc.title": {
     en: "Stablecoins",
@@ -3410,9 +3360,9 @@ export default defineMessages({
     de: "Bestellen in Diagrammen",
   },
   "panes.features.lab.ordering.detail": {
-    en: "An Order button in LosOS Diagrams that buys a diagram's parts from the official edge's hardware catalogue, paid through Stripe Checkout.",
-    sk: "Tlačidlo Objednať v LosOS Diagramoch, ktoré kúpi súčiastky diagramu z katalógu hardvéru oficiálneho edge, s platbou cez Stripe Checkout.",
-    de: "Eine Schaltfläche „Bestellen“ in LosOS Diagramme, die die Teile eines Diagramms aus dem Hardwarekatalog des offiziellen Edge kauft, bezahlt über Stripe Checkout.",
+    en: "An Order button in LosOS Diagrams that buys a diagram's parts from the official edge's hardware catalogue, paid in USDC.",
+    sk: "Tlačidlo Objednať v LosOS Diagramoch, ktoré kúpi súčiastky diagramu z katalógu hardvéru oficiálneho edge, s platbou v USDC.",
+    de: "Eine Schaltfläche „Bestellen“ in LosOS Diagramme, die die Teile eines Diagramms aus dem Hardwarekatalog des offiziellen Edge kauft, bezahlt in USDC.",
   },
   "panes.features.chat.title": {
     en: "LosOS Chat",

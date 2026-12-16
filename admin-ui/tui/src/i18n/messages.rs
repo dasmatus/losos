@@ -1155,9 +1155,9 @@ messages! {
         de: "Die versiegelten Zugangsdaten der Edge. Die Edge versiegelt jeden Wert und zeigt ihn nie wieder.",
     },
     "tui.edge.secretsKeywords" => {
-        en: "credentials stripe",
-        sk: "prístupové údaje stripe",
-        de: "zugangsdaten stripe",
+        en: "credentials usdc rpc",
+        sk: "prístupové údaje usdc rpc",
+        de: "zugangsdaten usdc rpc",
     },
     "tui.edge.noSecrets" => {
         en: "This edge declares no secrets.",

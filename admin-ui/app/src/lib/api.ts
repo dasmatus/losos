@@ -1197,8 +1197,6 @@ export interface MarketOrder {
   coin?: CoinPayment | null;
   /** Where an EVM payment held in the escrow is going. */
   escrow?: MarketEscrow | null;
-  /** Where a card payment the platform holds is going. */
-  card?: MarketCardHold | null;
   /** Unix seconds. While the payment is held: when the edge pays the
    *  seller by itself, if the seller has not asked sooner. */
   payout_at?: number | null;
@@ -1207,13 +1205,6 @@ export interface MarketOrder {
 export interface MarketEscrow {
   network: string;
   deposit: number;
-  step: HoldStep;
-  reason?: RefundReason | null;
-  /** On a split, what goes back to the buyer, minor units. */
-  refund?: number | null;
-}
-
-export interface MarketCardHold {
   step: HoldStep;
   reason?: RefundReason | null;
   /** On a split, what goes back to the buyer, minor units. */
@@ -1261,7 +1252,7 @@ export interface CoinPayment {
 export interface MarketAccount {
   fee_bps: number;
   currency: string;
-  seller_onboarded: boolean;
+  /** Buyers can pay this seller: a payout address or coin key is set. */
   seller_ready: boolean;
   can_sell_storage: boolean;
   can_sell_compute: boolean;
@@ -1278,13 +1269,12 @@ export interface MarketAccount {
   /** What this box's sales hold for it. */
   payouts?: MarketPayouts;
   /** The edge also takes payments it cannot hold for the slot (coins, USDC
-   *  on Solana). Off, it offers only cards and USDC on EVM networks. */
+   *  on Solana). Off, it offers only USDC on EVM networks. */
   direct_pay?: boolean;
   /** A seller's box offline this long in a row during a slot refunds its
    *  buyer the share not delivered. */
   offline_refund_secs?: number;
-  /** The seller's USDC address on EVM chains, once they have signed it.
-   *  Absent on Stripe. */
+  /** The seller's USDC address on EVM chains, once they have signed it. */
   payout?: string | null;
   /** The seller's USDC owner on Solana, once they have signed it. */
   payout_solana?: string | null;
@@ -1395,12 +1385,7 @@ export type MarketResponse =
 
 export interface MarketActionResponse {
   available: true;
-  checkout_url?: string;
-  /** POST /api/market/onboard: Stripe's hosted onboarding page, when the
-   *  account is not yet ready. */
-  url?: string | null;
-  ready?: boolean;
-  /** Set when the order is paid in USDC. There is no hosted page. */
+  /** Set on an order: the USDC invoice the owner's wallet pays. */
   stablecoin?: StablecoinInvoice;
 }
 
@@ -1421,11 +1406,6 @@ function marketPost(
     contentType: "application/json",
     body: JSON.stringify(body),
   });
-}
-
-/** POST /api/market/onboard — start or resume Stripe onboarding. */
-export function postMarketOnboard(options: RequestOptions = {}): Promise<MarketActionResponse> {
-  return marketPost("/api/market/onboard", {}, options);
 }
 
 /** POST /api/market/listings — sell what this box already shares. */
@@ -1452,8 +1432,8 @@ export function postMarketRelease(
   return marketPost("/api/market/release", {}, options);
 }
 
-/** POST /api/market/orders — buy. Stripe replies with a Checkout URL; USDC
- *  replies with `stablecoin` and no page. */
+/** POST /api/market/orders — buy. The reply carries the USDC invoice
+ *  (`stablecoin`). */
 export function postMarketOrder(
   listingId: string,
   quantity: number,
@@ -2263,12 +2243,13 @@ export function postAppRemove(release: string, options: RequestOptions = {}): Pr
 /* A domain the owner already has, pointed at this box through an official
  * edge (edge/registrar/src/domains.rs). lososd relays it like the market
  * and asks only an official edge. The edge gives the box a name in its own
- * DNS zone (`target`) once the box's Stripe account is ready, the owner
+ * DNS zone (`target`) once the market can pay the box (a payout address or
+ * coin key), the owner
  * points a CNAME there and publishes the TXT value, and the edge routes the
  * domain when it sees both. Shape: backend/schema.json's domainsResponse. */
 
 export type DomainProblem =
-  | "stripeAccount"
+  | "noPayout"
   | "txtMissing"
   | "txtWrong"
   | "notPointing"
@@ -2297,7 +2278,7 @@ export interface CustomDomain {
   status: "live" | "waiting";
   /** `_losos-challenge.<domain>`. */
   txt_name: string;
-  /** Null while the box's Stripe account is not ready. */
+  /** Null while the market has no payout address or coin key for the box. */
   txt_value: string | null;
   txt_found: boolean;
   points_here: boolean;
@@ -2315,7 +2296,7 @@ export type DomainsResponse =
   | {
       available: true;
       eligible: boolean;
-      reason: "stripeAccount" | null;
+      reason: "noPayout" | null;
       /** `<label>.<zone>`: what a CNAME points at. Null until eligible. */
       target: string | null;
       /** The edge's addresses, for a domain at a zone apex. */
