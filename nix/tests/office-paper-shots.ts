@@ -428,9 +428,15 @@ async function before(s, p, base: string) {
     const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
     if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
     await p.waitForTimeout(1500);
+    // The chart's place, however this UI drew it (a figure, or the
+    // element's text), scrolled to the middle.
     if (slug === "chart") {
-      await pm(p).locator("figure.mdx-chart").click();
-      await pm(p).locator("figure.mdx-chart").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.evaluate(() => {
+        const root = document.querySelector("[data-testid=paper-editor] .ProseMirror");
+        const all = root === null ? [] : [...root.querySelectorAll("figure.mdx-chart, p, pre, div")];
+        const spot = all.findLast((el) => el.matches("figure.mdx-chart") || /Harvest|Tomatoes/.test(el.textContent ?? ""));
+        spot?.scrollIntoView({ block: "center" });
+      });
       await p.waitForTimeout(300);
     }
     await s.take(p, slug, `${name} as it opened before`);
