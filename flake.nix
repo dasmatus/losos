@@ -610,6 +610,8 @@
             # LosOS Cloud (backend/src/cloud/): files, calendars, contacts and
             # boards at /cloud/, and to the Nextcloud desktop and phone apps.
             ./modules/cloud.nix
+            # LosOS Office's PDFs: WeasyPrint behind a socket of its own.
+            ./modules/office-pdf.nix
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
             ./modules/office.nix
@@ -1012,6 +1014,9 @@
         # Legacy Office files become native .paper/.slides through prepare and
         # create, with no Collabora backend (nix/tests/office-import.nix).
         losos-office-import = import ./nix/tests/office-import.nix { inherit pkgs; };
+        # LosOS Office's PDFs: footnotes at the foot of their page and the
+        # table of contents' page numbers (nix/tests/office-pdf.nix).
+        losos-office-pdf = import ./nix/tests/office-pdf.nix { inherit pkgs; };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's
         # own expectations and its limits inside a wasm stack

@@ -501,6 +501,8 @@ pub fn scope() -> Scope {
         .route("/media/{id}/{name}", web::get().to(media_get))
         .route("/media/{id}/{name}", web::put().to(media_put))
         .route("/convert", web::post().to(convert))
+        .route("/pdf/{id}", web::get().to(crate::cloud::pdf::export))
+        .route("/pdf/{id}", web::post().to(crate::cloud::pdf::export_text))
 }
 
 /// 404 `{"error":"notFound"}`.

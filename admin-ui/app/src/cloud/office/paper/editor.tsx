@@ -82,6 +82,8 @@ import { Ribbon, type RibbonTab } from "./ribbon";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import { figuresPlugin } from "./figures";
+import { footnotesPlugin } from "./footnotes";
+import { exportPdf } from "./pdf";
 import { autolinks, taskBoxes } from "./gfm";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
@@ -483,6 +485,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         tableEditing(),
         tocPlugin(ctx),
         figuresPlugin(ctx),
+        footnotesPlugin(),
         autolinks(),
         taskBoxes(),
         commentTargetPlugin(),
@@ -812,6 +815,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             onPicture={() => fileInput.current?.click()}
             onPageSetup={() => setSetup(true)}
             onPrint={printPage}
+            onPdf={kind === "slides" || view === null ? undefined : () => void exportPdf(entry.id, entry.name, view.state.doc, { making: t("paper.pdf.making"), failed: t("paper.pdf.failed") })}
             onPresent={() => setPresenting(current)}
             onFind={(replace) => openFind.current(replace)}
             onShortcuts={() => setShortcuts(true)}

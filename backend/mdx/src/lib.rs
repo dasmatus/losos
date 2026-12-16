@@ -23,6 +23,7 @@ mod autolink_notes;
 mod components;
 mod date;
 mod figures;
+mod footnotes;
 mod math;
 pub mod notes;
 pub mod page;
@@ -310,7 +311,7 @@ impl Parsed {
     /// Writes the document out, handing the reserved `losos:` elements a
     /// pass put in the tree to `hook`.
     pub fn render_with(&self, resolver: &dyn Resolver, hook: Option<&dyn Hook>) -> Rendered {
-        self.finish(resolver, hook, sanitize::clean)
+        self.finish(resolver, hook, (sanitize::clean, footnotes::NotePlace::End))
     }
 
     /// Writes the tree out and runs `clean`, an allowlist, over the HTML.
@@ -318,7 +319,7 @@ impl Parsed {
         &self,
         resolver: &dyn Resolver,
         hook: Option<&dyn Hook>,
-        clean: fn(&str) -> String,
+        (clean, place): (fn(&str) -> String, footnotes::NotePlace),
     ) -> Rendered {
         let (properties, properties_error) = properties(self.front_matter.as_deref());
         let lang = properties
@@ -327,7 +328,7 @@ impl Parsed {
             .and_then(|l| l.as_str())
             .or(self.lang.as_deref())
             .map_or("en", date::lang);
-        let out = render::render(self, resolver, hook, lang);
+        let out = render::render(self, resolver, hook, (lang, place));
         let mut problems = self.problems.clone();
         problems.extend(out.problems);
         problems.sort_by_key(|p| (p.place.line, p.place.column));

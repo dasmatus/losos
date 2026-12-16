@@ -5,7 +5,7 @@
 
 use crate::components::{self, Component, Prop};
 use crate::{Flavour, Heading, Link, Parsed, Place, Problem, Resolver};
-use markdown::mdast::{self, AlignKind, AttributeContent, AttributeValue, Node};
+use markdown::mdast::{AlignKind, AttributeContent, AttributeValue, Node};
 use std::collections::{BTreeMap, HashMap};
 
 /// The namespace Notes' own syntax is written in, by a pass over the tree.
@@ -38,15 +38,15 @@ pub struct Writer<'a> {
     hook: Option<&'a dyn Hook>,
     attributes: &'a BTreeMap<(usize, String), Vec<(String, String)>>,
     definitions: HashMap<String, (String, Option<String>)>,
-    footnotes: Vec<(String, &'a mdast::FootnoteDefinition)>,
-    footnote_numbers: HashMap<String, usize>,
+    /// The footnotes, and where they are written (`crate::footnotes`).
+    pub(crate) notes: crate::footnotes::Notes<'a>,
     slugs: HashMap<String, usize>,
     headings: Vec<Heading>,
     links: Vec<Link>,
     problems: Vec<Problem>,
     depth: usize,
     /// In a tight list, a paragraph is written without its `<p>`.
-    tight: bool,
+    pub(crate) tight: bool,
     /// Inside `<Row header>`, cells are `<th>`.
     header_row: bool,
     /// What a `<Date>` or a caption's label is written in: `en`, `sk` or `de`.
@@ -62,7 +62,7 @@ pub(crate) fn render(
     parsed: &Parsed,
     resolver: &dyn Resolver,
     hook: Option<&dyn Hook>,
-    lang: &'static str,
+    (lang, place): (&'static str, crate::footnotes::NotePlace),
 ) -> Output {
     let mut w = Writer {
         out: String::new(),
@@ -71,8 +71,7 @@ pub(crate) fn render(
         hook,
         attributes: &parsed.attributes,
         definitions: HashMap::new(),
-        footnotes: Vec::new(),
-        footnote_numbers: HashMap::new(),
+        notes: crate::footnotes::Notes::new(place),
         slugs: HashMap::new(),
         headings: Vec::new(),
         links: Vec::new(),
@@ -314,11 +313,7 @@ impl<'a> Writer<'a> {
                     .entry(d.identifier.to_lowercase())
                     .or_insert((d.url.clone(), d.title.clone()));
             }
-            Node::FootnoteDefinition(f)
-                if !self.footnotes.iter().any(|(id, _)| *id == f.identifier) =>
-            {
-                self.footnotes.push((f.identifier.clone(), f));
-            }
+            Node::FootnoteDefinition(f) => self.notes.define(f),
             _ => {}
         }
         if let Some(children) = node.children() {
@@ -528,27 +523,7 @@ impl<'a> Writer<'a> {
                 }
             }
             Node::Definition(_) | Node::FootnoteDefinition(_) | Node::Yaml(_) | Node::Toml(_) => {}
-            Node::FootnoteReference(f) => match self
-                .footnotes
-                .iter()
-                .position(|(id, _)| *id == f.identifier)
-            {
-                Some(_) => {
-                    let next = self.footnote_numbers.len() + 1;
-                    let n = *self
-                        .footnote_numbers
-                        .entry(f.identifier.clone())
-                        .or_insert(next);
-                    let id = slug(&f.identifier);
-                    self.raw(&format!(
-                        "<sup><a href=\"#fn-{id}\" id=\"fnref-{id}\" class=\"footnote-ref\">{n}</a></sup>"
-                    ));
-                }
-                None => self.text(&format!(
-                    "[^{}]",
-                    f.label.as_deref().unwrap_or(&f.identifier)
-                )),
-            },
+            Node::FootnoteReference(f) => self.footnote_call(f),
             Node::Table(t) => {
                 self.open("table", node, &[]);
                 for (r, row) in t.children.iter().enumerate() {
@@ -980,33 +955,6 @@ impl<'a> Writer<'a> {
             }
         }
         Some(props)
-    }
-
-    fn footnote_section(&mut self) {
-        if self.footnote_numbers.is_empty() {
-            return;
-        }
-        let mut used: Vec<(usize, &'a mdast::FootnoteDefinition)> = self
-            .footnotes
-            .iter()
-            .filter_map(|(id, f)| self.footnote_numbers.get(id).map(|n| (*n, *f)))
-            .collect();
-        used.sort_by_key(|(n, _)| *n);
-        self.raw("<section class=\"footnotes\"><ol>");
-        for (_, f) in used {
-            let id = slug(&f.identifier);
-            self.raw(&format!("<li id=\"fn-{id}\">"));
-            let was = self.tight;
-            self.tight = false;
-            for c in &f.children {
-                self.node(c);
-            }
-            self.tight = was;
-            self.raw(&format!(
-                " <a href=\"#fnref-{id}\" class=\"footnote-backref\">\u{21a9}</a></li>"
-            ));
-        }
-        self.raw("</ol></section>");
     }
 }
 

@@ -212,3 +212,17 @@ In the browser, `render(source, "mdx" | "md", resolver?)` returns the same
 result as JSON, `page(source, registry, page)` a page's, `tree(source, flavour)` the mdast (positions kept) the
 WYSIWYG editor builds its document from, and `renderNote` and `toNote` the
 two above.
+
+## Footnotes
+
+Footnotes are set "pod čiarou", as Slovak papers set them
+(`src/footnotes.rs`): every citation (`[^label]`) is a note of its own,
+numbered through the document in reading order, so a source cited twice
+gets two numbers and its note is written twice. `render` writes the notes
+after the document in `section.footnotes` (`li#fn-N`, linked from
+`sup.footnote-ref a#fnref-N`), for a screen, where the page's sheet puts a
+short rule above them. `Parsed::render_paged` writes each note where it is
+cited instead, as `span.footnote-text#fn-N`, for a paged layout that moves
+it to the foot of its page: LosOS Cloud's PDF export (`backend/src/cloud/pdf/`)
+hands that to WeasyPrint with `float: footnote`. A citation inside a note,
+or of a note nobody wrote, stays text.

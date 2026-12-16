@@ -75,10 +75,10 @@ fn tables_tasks_and_footnotes() {
     assert!(r.html.contains("<ul class=\"contains-task-list\"><li class=\"task-list-item\"><span class=\"task-box\" data-checked=\"true\">\u{2611}</span> done</li>"));
     assert!(r
         .html
-        .contains("<sup><a href=\"#fn-n\" id=\"fnref-n\" class=\"footnote-ref\""));
+        .contains("<sup class=\"footnote-ref\"><a href=\"#fn-1\" id=\"fnref-1\""));
     assert!(r
         .html
-        .contains("<section class=\"footnotes\"><ol><li id=\"fn-n\"><p>The note.</p>"));
+        .contains("<section class=\"footnotes\"><ol><li id=\"fn-1\"><p>The note.</p>"));
 }
 
 #[test]

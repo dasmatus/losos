@@ -184,3 +184,21 @@
   font-family: var(--font-code);
   font-size: 0.85em;
 }
+
+/* Footnotes (footnotes.rs in losos-mdx): after the text, one per citation,
+ * under a short rule ("pod čiarou"). A PDF puts each at its page's foot. */
+:where(.mdx-document) .footnotes {
+  font-size: 0.9em;
+  color: var(--muted);
+  position: relative;
+  margin-top: 2em;
+  padding-top: 0.6em;
+}
+:where(.mdx-document) .footnotes::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33%;
+  border-top: 1px solid var(--line);
+}

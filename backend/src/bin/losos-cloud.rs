@@ -71,6 +71,10 @@ enum Cmd {
         /// which on the box has no network.
         #[arg(long)]
         webcal_socket: Option<PathBuf>,
+        /// The PDF maker, WeasyPrint behind a socket (`modules/office-pdf.nix`).
+        /// Without it LosOS Office offers no PDF.
+        #[arg(long)]
+        pdf_socket: Option<PathBuf>,
     },
     /// Read one calendar address for LosOS Cloud: a JSON request line on
     /// stdin, the answer's header line and body on stdout. The box runs it
@@ -142,6 +146,7 @@ fn main() -> anyhow::Result<()> {
             mesh_peer,
             watch,
             webcal_socket,
+            pdf_socket,
         } => {
             let cloud = Arc::new(Cloud::open(
                 &cli.root,
@@ -150,6 +155,7 @@ fn main() -> anyhow::Result<()> {
                     trash_days,
                     knowledge_bases,
                     webcal_socket,
+                    pdf_socket,
                 },
             )?);
             if watch {

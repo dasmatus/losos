@@ -227,13 +227,22 @@
   color: var(--crit);
 }
 
-/* Footnotes (markdown-it-footnote). */
+/* Footnotes (losos-mdx's footnotes.rs): after the text under a short rule,
+ * "pod čiarou", one per citation. */
 .note-body .footnotes {
   font-size: 0.9em;
   color: var(--muted);
+  position: relative;
+  margin-top: 2em;
+  padding-top: 0.6em;
 }
-.note-body .footnotes-sep {
-  margin: 2em 0 1em;
+.note-body .footnotes::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33%;
+  border-top: 1px solid var(--line);
 }
 .note-body .footnote-ref a,
 .note-body .footnote-backref {

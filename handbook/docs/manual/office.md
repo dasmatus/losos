@@ -74,7 +74,7 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ### Native documents and presentations
 
-LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints and presents.
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints, exports a PDF and presents.
 
 **Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
 
@@ -105,6 +105,20 @@ See <Ref to="ports" />.
 ```
 
 GitHub's Markdown works as written: tables, task lists (click a box to tick it), ~~strikethrough~~, footnotes, fenced code, and addresses like `https://…` or `name@host` that become links as you type them.
+
+### Footnotes and PDF
+
+**Insert → Footnote** cites a source. The citation is a small raised number, and the note's text goes at the foot of the page, under a short rule, the way Slovak papers set them ("pod čiarou"). Notes are numbered through the whole document in the order they are cited. A source cited twice gets two numbers, and its note is printed again under the second one, so every page carries the notes of its own citations. On the screen the notes stand at the end of the document under the same rule, with the same numbers; each note lists the numbers that cite it.
+
+In the file a citation is a GitHub footnote:
+
+```mdx
+LosOS keeps the root in memory.[^handbook]
+
+[^handbook]: LosOS Handbook. Impermanence. https://losos.dasmat.us/
+```
+
+**View → Export PDF** lays the document out on the box with real pages: the page size and margins from **Page setup**, each footnote at the foot of the page that cites it, and the table of contents with each heading's page number. Pictures beside the document or inside a packed one go in; pictures from other sites are left out. The PDF is made on the box by WeasyPrint, with no network, and downloads as the document's name with `.pdf`. **Print** stays the browser's own print, with the notes at the end.
 
 ## Working together
 

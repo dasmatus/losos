@@ -80,7 +80,7 @@ deinen Computern holen sich den neuen.
 
 ### Eigene Dokumente und Präsentationen
 
-Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Seine Leiste hat Register. **Start** behält Rückgängig und Wiederholen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen und das Einfügen-Menü. **Einfügen** legt direkt eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, einen Seitenumbruch, eine Fußnote, einen Kommentar oder Sprechernotizen ein. **Format** ändert eine Vorlage oder entfernt die Formatierung einer Auswahl. **Ansicht** zoomt die Seite, blendet den Folienbereich oder die Kommentare aus, druckt und präsentiert.
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Seine Leiste hat Register. **Start** behält Rückgängig und Wiederholen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen und das Einfügen-Menü. **Einfügen** legt direkt eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, einen Seitenumbruch, eine Fußnote, einen Kommentar oder Sprechernotizen ein. **Format** ändert eine Vorlage oder entfernt die Formatierung einer Auswahl. **Ansicht** zoomt die Seite, blendet den Folienbereich oder die Kommentare aus, druckt, exportiert ein PDF und präsentiert.
 
 **Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
 
@@ -111,6 +111,20 @@ Siehe <Ref to="ports" />.
 ```
 
 GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
+
+### Fußnoten und PDF
+
+**Einfügen → Fußnote** zitiert eine Quelle. Das Zitat ist eine kleine hochgestellte Zahl, und der Text der Fußnote steht unten auf der Seite unter einem kurzen Strich, so wie slowakische Arbeiten sie setzen („pod čiarou“). Die Fußnoten sind durch das ganze Dokument in der Reihenfolge der Zitate nummeriert. Eine Quelle, die zweimal zitiert wird, bekommt zwei Nummern, und ihre Fußnote steht unter der zweiten noch einmal, sodass jede Seite die Fußnoten ihrer eigenen Zitate trägt. Auf dem Bildschirm stehen die Fußnoten am Ende des Dokuments unter demselben Strich und mit denselben Nummern; jede nennt die Nummern, die sie zitieren.
+
+In der Datei ist ein Zitat eine Fußnote wie bei GitHub:
+
+```mdx
+LosOS hält das Wurzelverzeichnis im Speicher.[^handbuch]
+
+[^handbuch]: LosOS-Handbuch. Impermanence. https://losos.dasmat.us/
+```
+
+**Ansicht → Als PDF exportieren** setzt das Dokument auf der Box mit echten Seiten: Seitengröße und Ränder aus **Seite einrichten**, jede Fußnote unten auf der Seite, die sie zitiert, und das Inhaltsverzeichnis mit der Seitenzahl jeder Überschrift. Bilder neben dem Dokument oder in einem gepackten Dokument kommen hinein; Bilder von anderen Seiten bleiben draußen. Das PDF macht WeasyPrint auf der Box, ohne Netzwerk, und es lädt unter dem Namen des Dokuments mit `.pdf` herunter. **Drucken** bleibt der Druck des Browsers, mit den Fußnoten am Ende.
 
 ## Gemeinsam arbeiten \{#working-together}
 

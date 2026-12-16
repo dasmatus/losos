@@ -115,6 +115,8 @@ export interface RibbonProps {
   onPicture: () => void;
   onPageSetup: () => void;
   onPrint: () => void;
+  /** Export PDF, for a document with pages (not slides). */
+  onPdf?: () => void;
   onPresent: () => void;
   onFind: (replace?: boolean) => void;
   onShortcuts: () => void;
@@ -140,6 +142,7 @@ export function Ribbon({
   onPicture,
   onPageSetup,
   onPrint,
+  onPdf,
   onPresent,
   onFind,
   onShortcuts,
@@ -432,6 +435,12 @@ export function Ribbon({
         <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         {t("paper.print")}
       </Button>
+      {onPdf !== undefined && (
+        <Button variant="ghost" size="sm" onClick={onPdf} data-action="pdf">
+          <KeylineIcon icon={File} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+          {t("paper.pdf")}
+        </Button>
+      )}
       {kind === "slides" && (
         <Button variant="ghost" size="sm" onClick={onPresent} data-action="presentRibbon">
           <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

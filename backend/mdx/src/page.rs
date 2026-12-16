@@ -459,12 +459,18 @@ pub fn blocks_used(rendered: &Rendered) -> Vec<String> {
 impl Parsed {
     /// Writes a page out, its placeholders kept by the page allowlist.
     pub(crate) fn render_page(&self, resolver: &dyn Resolver, hook: &dyn Hook) -> Rendered {
-        self.finish(resolver, Some(hook), crate::sanitize::clean_page)
+        self.finish(
+            resolver,
+            Some(hook),
+            (
+                crate::sanitize::clean_page,
+                crate::footnotes::NotePlace::End,
+            ),
+        )
     }
 }
 
-/// The component names a page may use besides its blocks, for the
-/// editor's list.
+/// The component names a page may use besides its blocks, for the editor's list.
 pub fn component_names() -> Vec<&'static str> {
     COMPONENTS.iter().map(|c| c.name).collect()
 }

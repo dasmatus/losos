@@ -24,6 +24,7 @@ const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
 const FIGURES = "Figures.paper";
+const SOURCES = "Zdroje.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -339,6 +340,7 @@ async function after(s, p, base: string) {
   });
 
   await figures(s, p, base);
+  await footnotes(s, p, base);
 
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
@@ -372,6 +374,20 @@ async function figures(s, p, base: string) {
   });
 }
 
+/** Sources cited "pod čiarou": each citation numbered through the
+ * document, the notes under a short rule, a source cited twice listed
+ * under both numbers. */
+async function footnotes(s, p, base: string) {
+  await openFile(p, base, SOURCES);
+  await waitPaper(p, SOURCES);
+  await pm(p).locator(".paper-footnote[data-numbers]").first().waitFor();
+  const numbers = await pm(p).locator(".paper-footnote-ref").evaluateAll((sups) => sups.map((e) => e.getAttribute("data-number")).join(" "));
+  if (numbers !== "1 2 3") throw new Error(`the citations read ${numbers}`);
+  await s.take(p, "footnotes", "sources cited pod čiarou: numbered through the document, under a short rule", { kind: "none" }, {
+    note: pm(p).locator(".paper-footnote").first(),
+  });
+}
+
 /** The files bar with the files in it, and the document's menu. */
 async function files(s, p, old: boolean) {
   const row = p.locator(`[data-entry="${DOC}"]`);
@@ -398,6 +414,7 @@ async function before(s, p, base: string) {
     [DECK, "presentation"],
     [HOSTILE, "script"],
     [FIGURES, "figures"],
+    [SOURCES, "footnotes"],
   ]) {
     await p.goto(`${base}/cloud/files`);
     const row = p.locator(`[data-entry="${name}"]`);

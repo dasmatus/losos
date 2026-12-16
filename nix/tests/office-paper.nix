@@ -92,6 +92,28 @@ let
     [^1]: Príručka LosOS.
   '';
 
+  # Sources cited "pod čiarou": three citations of two sources, the
+  # first cited again, numbered through the document.
+  sources = pkgs.writeText "Zdroje.paper" ''
+    ---
+    lang: sk
+    ---
+
+    <TableOfContents title="Obsah" />
+
+    # Úvod
+
+    Paradajky rastú aj na balkóne, ak majú dosť slnka.[^kniha]
+
+    # Metódy
+
+    Pôdu sme merali každý týždeň.[^clanok] Postup je ten istý ako v knihe.[^kniha]
+
+    [^kniha]: Novák, J. Záhrada na balkóne. Bratislava: Príroda, 2020.
+
+    [^clanok]: Kováč, M. Pôda a voda. Záhradník, 2021, roč. 12, č. 3.
+  '';
+
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
     export PLAYWRIGHT_BROWSERS_PATH=${
@@ -220,6 +242,7 @@ pkgs.testers.nixosTest {
         laptop.succeed("cp ${picture} /tmp/tomato.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${sources} {BASE}/remote.php/webdav/Zdroje.paper")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
@@ -265,6 +288,9 @@ pkgs.testers.nixosTest {
 
     with subtest("numbered figures are drawn and the file is as it was"):
         assert dav("Figures.paper") == box.succeed("cat ${figures}")
+
+    with subtest("footnotes are numbered and the file is as it was"):
+        assert dav("Zdroje.paper") == box.succeed("cat ${sources}")
 
     with subtest("the document full of script and the template are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")

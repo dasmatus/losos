@@ -74,7 +74,7 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ### Vlastné dokumenty a prezentácie
 
-Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí a prezentuje.
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí, exportuje PDF a prezentuje.
 
 **Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
 
@@ -105,6 +105,20 @@ Pozri <Ref to="ports" />.
 ```
 
 Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (políčko sa zaškrtne kliknutím), ~~prečiarknutie~~, poznámky pod čiarou, bloky kódu a adresy ako `https://…` alebo `meno@server`, z ktorých sa pri písaní stanú odkazy.
+
+### Poznámky pod čiarou a PDF
+
+**Vložiť → Poznámka pod čiarou** cituje zdroj. Citácia je malé číslo nad riadkom a text poznámky ide na spodok strany pod krátku čiaru, ako ich sádzajú slovenské práce („pod čiarou“). Poznámky sú číslované v celom dokumente v poradí, v akom sú citované. Zdroj citovaný dvakrát dostane dve čísla a jeho poznámka sa pod druhým vytlačí znova, takže každá strana nesie poznámky svojich vlastných citácií. Na obrazovke stoja poznámky na konci dokumentu pod tou istou čiarou a s tými istými číslami; každá poznámka uvádza čísla, ktoré ju citujú.
+
+V súbore je citácia poznámka pod čiarou z GitHubu:
+
+```mdx
+LosOS drží koreňový systém v pamäti.[^prirucka]
+
+[^prirucka]: Príručka LosOS. Impermanence. https://losos.dasmat.us/
+```
+
+**Zobrazenie → Exportovať do PDF** rozloží dokument na zariadení na skutočné strany: veľkosť strany a okraje z **Nastavenia strany**, každú poznámku na spodok strany, ktorá ju cituje, a obsah s číslom strany pri každom nadpise. Obrázky vedľa dokumentu alebo v zbalenom dokumente sa doň dostanú; obrázky z iných stránok sa vynechajú. PDF vytvára na zariadení WeasyPrint bez siete a stiahne sa pod názvom dokumentu s príponou `.pdf`. **Tlačiť** zostáva tlačou prehliadača s poznámkami na konci.
 
 ## Spoločná práca \{#working-together}
 
