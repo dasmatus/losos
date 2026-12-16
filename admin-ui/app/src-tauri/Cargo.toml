@@ -31,12 +31,6 @@ serde_json = "1"
 losos = { path = "../../tui" }
 base64 = "0.22"
 
-# UIScreen.isCaptured, for presentation mode (src/capture.rs). tao already
-# links both, so the lock gains no crate.
-[target.'cfg(target_os = "ios")'.dependencies]
-objc2 = "0.6"
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIScreen"] }
-
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "=3.1.0", features = ["v2_40"] }
 

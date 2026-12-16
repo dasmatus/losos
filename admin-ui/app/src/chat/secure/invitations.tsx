@@ -61,7 +61,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
           <div className="flex flex-wrap items-start gap-4">
             <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
             <div className="min-w-[12rem] flex-1 space-y-3">
-              <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">
+              <code data-private="" className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">
                 {link}
               </code>
               <Button
@@ -122,6 +122,7 @@ export function UseInvitation({ active, initialLink, onConnected }: { active: bo
     >
       <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.useInvitationLead")}</p>
       <Input
+        data-private=""
         value={link}
         onChange={(event) => setLink(event.target.value)}
         placeholder={t("superDuperSecureMessaging.pasteLink")}

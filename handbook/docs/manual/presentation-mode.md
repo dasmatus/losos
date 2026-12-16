@@ -42,15 +42,11 @@ every tab of this browser and after a reload.
 - **Sharing your screen in a call.** While you share your screen from a
   [call](calls), every page of the box open in that browser is in
   presentation mode. It turns off a few seconds after you stop sharing.
-- **The LosOS app on an iPhone or iPad.** When the phone records its
-  screen, or mirrors it to a TV or a projector, the app turns the mode on
-  until that stops.
 
-:::note[Turn it on yourself on a computer]
+:::note[Turn it on yourself in every other case]
 
 A web page cannot tell when another program, such as a video call app or a
-screen recorder, records the screen. macOS, Windows and Linux do not tell
-the LosOS app either. On a computer, press **Alt+Shift+H** before you
-start.
+screen recorder, records the screen. Press **Alt+Shift+H**, or use the
+switch in your menu, before you start.
 
 :::

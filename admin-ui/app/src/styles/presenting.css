@@ -31,3 +31,14 @@ html[data-presenting] input[type="password"]::placeholder {
 html[data-presenting] [data-private] * {
   visibility: hidden !important;
 }
+
+/* A picture marked private is a replaced element: its own pixels ignore
+ * the rules above. An image or video slides its picture out of its box,
+ * a canvas is not painted. */
+html[data-presenting] :is(img, video)[data-private] {
+  object-position: -100000px 0 !important;
+}
+
+html[data-presenting] canvas[data-private] {
+  visibility: hidden !important;
+}

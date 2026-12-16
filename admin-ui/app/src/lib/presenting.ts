@@ -8,8 +8,8 @@
  *   capture  a LosOS page of this box is sharing the screen (a call's
  *            screen share): `holdCapture` beats on a BroadcastChannel, and
  *            every page of the box hears it.
- *   system   the LosOS app saw the system record or mirror the screen
- *            (src-tauri/src/capture.rs) and sent a `losos:os-capture` event.
+ *   system   a native shell said the system records or mirrors the
+ *            screen, by a `losos:os-capture` event (none sends it yet).
  *
  * A web page cannot tell that another program records it, so on a plain
  * browser only the first two exist. src/theme-boot.ts starts the watch

@@ -49,7 +49,7 @@ export function NewGroup({ active, onMade }: { active: boolean; onMade: () => vo
         <div className="flex flex-wrap items-start gap-4">
           <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
           <div className="min-w-[12rem] flex-1 space-y-3">
-            <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
+            <code data-private="" className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">{link}</code>
             <Button size="sm" variant="secondary" onClick={() => void copyText(link).then(setCopied)}>
               {copied ? t("superDuperSecureMessaging.copied") : t("superDuperSecureMessaging.copy")}
             </Button>

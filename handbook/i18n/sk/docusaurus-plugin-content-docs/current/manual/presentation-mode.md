@@ -45,15 +45,11 @@ všetkých kartách tohto prehliadača aj po opätovnom načítaní.
 - **Zdieľanie obrazovky v hovore.** Kým zdieľate obrazovku z
   [hovoru](calls), každá stránka boxu otvorená v tom prehliadači je v režime
   prezentácie. Vypne sa niekoľko sekúnd po tom, ako zdieľanie ukončíte.
-- **Aplikácia LosOS na iPhone alebo iPade.** Keď telefón nahráva obrazovku
-  alebo ju zrkadlí na televízor či projektor, aplikácia režim zapne, kým to
-  neprestane.
 
-:::note[Na počítači ho zapnite sami]
+:::note[Vo všetkých ostatných prípadoch ho zapnite sami]
 
 Webová stránka nezistí, kedy obrazovku nahráva iný program, napríklad
-aplikácia na videohovory alebo nahrávač obrazovky. macOS, Windows ani Linux
-to nepovedia ani aplikácii LosOS. Na počítači stlačte **Alt+Shift+H** skôr,
-ako začnete.
+aplikácia na videohovory alebo nahrávač obrazovky. Skôr, ako začnete,
+stlačte **Alt+Shift+H** alebo použite prepínač vo svojom menu.
 
 :::

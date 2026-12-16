@@ -46,15 +46,11 @@ gilt in allen Tabs dieses Browsers und nach dem Neuladen.
 - **Bildschirm teilen in einem Anruf.** Solange du deinen Bildschirm aus
   einem [Anruf](calls) teilst, ist jede Seite der Box in diesem Browser im
   Präsentationsmodus. Er geht ein paar Sekunden nach dem Teilen aus.
-- **Die LosOS-App auf einem iPhone oder iPad.** Wenn das Gerät seinen
-  Bildschirm aufnimmt oder auf einen Fernseher oder Projektor spiegelt,
-  schaltet die App den Modus ein, bis das aufhört.
 
-:::note[Am Computer schaltest du ihn selbst ein]
+:::note[In allen anderen Fällen schaltest du ihn selbst ein]
 
 Eine Webseite merkt nicht, wenn ein anderes Programm den Bildschirm
-aufnimmt, etwa eine Videoanruf-App oder ein Bildschirmrekorder. macOS,
-Windows und Linux sagen es auch der LosOS-App nicht. Drück am Computer
-**Alt+Shift+H**, bevor du anfängst.
+aufnimmt, etwa eine Videoanruf-App oder ein Bildschirmrekorder. Drück
+**Alt+Shift+H** oder nutz den Schalter in deinem Menü, bevor du anfängst.
 
 :::

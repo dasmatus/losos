@@ -16,7 +16,6 @@ use losos::vault::HostKind;
 use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
-mod capture;
 mod saved;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
@@ -264,8 +263,6 @@ pub fn run() {
                 client: Arc::new(Client::real()),
                 boxes,
             });
-            app.manage(capture::Capture::default());
-            capture::Capture::watch(app.handle().clone());
 
             losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
                 std::env::var(name).ok()
@@ -299,12 +296,6 @@ pub fn run() {
             }
 
             Ok(())
-        })
-        // A page loaded while the system records hears so at once.
-        .on_page_load(|webview, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                capture::Capture::tell(webview);
-            }
         })
         .invoke_handler(tauri::generate_handler![
             hosts, discover, probe, open_box, set_title, set_glass
