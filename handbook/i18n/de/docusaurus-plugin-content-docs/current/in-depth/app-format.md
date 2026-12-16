@@ -127,7 +127,7 @@ oder `failed`, mit dem Grund. Derselbe Name noch einmal ersetzt die App und
 behält ihre Daten und ihren Port.
 
 Die App bekommt einen Port aus `losos.apps.ports`, nur aus dem lokalen Netz
-erreichbar. **Entfernen** im Bereich **Apps** oder `POST /api/apps/remove`
+erreichbar. **Entfernen** im Bereich **Store** oder `POST /api/apps/remove`
 hält sie an und schließt den Port. Der Datenordner bleibt.
 
 ## Die eigenen Apps der Box
@@ -156,7 +156,7 @@ Bei jedem Start formt `losos-builtin-board.service` sie wie eine
 installierte App und startet sie. Mit `path` liefert die Eingangstür sie
 dort aus, ohne das Präfix und nur ins lokale Netz, außer mit
 `lanOnly = false`; `locationConfig` fügt dieser Location nginx-Zeilen hinzu. Ihren Namen kann keine installierte App bekommen, und
-der Bereich **Apps** kann sie nicht entfernen.
+der Bereich **Store** kann sie nicht entfernen.
 
 :::caution[Wer ruft an]
 Eine App im Netz des Hosts lauscht auf einem Port, den jeder Prozess auf
