@@ -23,7 +23,9 @@ pub use losos_registrar::gateway::GatewayOpts;
 use losos_registrar::opts::ServeOpts;
 use tokio::sync::oneshot;
 
+pub mod chain;
 pub mod coins;
+pub mod escrow;
 
 /// A 64-hex-character token, the shape the docs describe for a real appliance.
 pub const GOOD_TOKEN: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -171,17 +173,39 @@ impl MeshFixture {
     }
 }
 
-/// The Stripe secrets the market fixture writes, and what the stub answers.
-pub const STRIPE_KEY: &str = "sk_test_0123456789abcdef";
-pub const WEBHOOK_SECRET: &str = "whsec_0123456789abcdef";
-pub const RETURN_URL: &str = "https://losos.example/market";
 /// What the test edge sells, for the hardware routes.
-pub const HARDWARE_CATALOGUE: &str = r#"{"currency":"eur","countries":["SK","DE"],"items":[
+pub const HARDWARE_CATALOGUE: &str = r#"{"currency":"usd","countries":["SK","DE"],"items":[
     {"sku":"box","name":"LosOS box","detail":"x86_64 mini PC, 16 GB, 1 TB","unit_amount":44900},
     {"sku":"gateway","name":"LosOS edge gateway","detail":"x86_64 mini PC, 16 GB, 1 TB","unit_amount":39900}]}"#;
 /// The zone and address the domains fixture serves.
 pub const DNS_ZONE: &str = "boxes.example.test";
 pub const EDGE_IPV4: &str = "203.0.113.7";
+
+/// USDC on Base Sepolia through the chain stand-in whose URL is in
+/// `usdc-rpc-url`, held in its escrow and released by the edge's key.
+pub fn usdc_opts(dir: &TempDir) -> losos_registrar::stablecoin::UsdcOpts {
+    use losos_registrar::coins::PriceSource;
+    use losos_registrar::stablecoin::{network, UsdcChain, UsdcOpts};
+    let silent = "http://127.0.0.1:9".to_string();
+    UsdcOpts {
+        chains: vec![UsdcChain {
+            network: network("base-sepolia").expect("base-sepolia"),
+            rpc_file: dir.path_str("usdc-rpc-url"),
+            pay: Some(chain::PAY.to_string()),
+            treasury: chain::TREASURY.to_string(),
+            genesis: None,
+        }],
+        ens_rpc_file: None,
+        // Prices that never answer: no test here needs an ETH or SOL price.
+        price_sources: [
+            PriceSource::Kraken {
+                base: silent.clone(),
+            },
+            PriceSource::CoinGecko { base: silent },
+        ],
+        releaser_file: Some(dir.path_str("usdc-releaser-key")),
+    }
+}
 
 /// A last-minute change to the options, for flags with no fixture of their own.
 pub type Tweak = Box<dyn FnOnce(&mut ServeOpts, &TempDir) + Send>;
@@ -197,10 +221,6 @@ pub struct Edge {
     pub client: reqwest::Client,
     stop: Option<oneshot::Sender<()>>,
     join: Option<tokio::task::JoinHandle<miette::Result<()>>>,
-    /// The Stripe gate the market talks to, when the market is on. The
-    /// registrar itself never sees the key files this writes.
-    gate_stop: Option<oneshot::Sender<()>>,
-    gate_join: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl Edge {
@@ -216,14 +236,14 @@ impl Edge {
         Self::start_inner(tag, tenants, mesh, None, None).await
     }
 
-    /// As [`Edge::start`], with the Stripe market pointed at `stripe_api` and
+    /// As [`Edge::start`], with the market's USDC network on `chain_rpc` and
     /// `seller-box` already enrolled in the mesh with compute sharing on —
     /// the market only sells what an appliance is sharing.
-    pub async fn start_with_market(tag: &str, tenants: &[TenantSpec], stripe_api: &str) -> Self {
+    pub async fn start_with_market(tag: &str, tenants: &[TenantSpec], chain_rpc: &str) -> Self {
         Self::start_market(
             tag,
             tenants,
-            stripe_api,
+            chain_rpc,
             MeshFixture::default(),
             &[("seller-box", true)],
         )
@@ -235,10 +255,10 @@ impl Edge {
     pub async fn start_with_market_and_mesh(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
     ) -> Self {
-        Self::start_market(tag, tenants, stripe_api, mesh, &[("seller-box", true)]).await
+        Self::start_market(tag, tenants, chain_rpc, mesh, &[("seller-box", true)]).await
     }
 
     /// The general form: `enrolled` lists `(appliance id, share_compute)` for
@@ -247,7 +267,7 @@ impl Edge {
     pub async fn start_market(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
         enrolled: &[(&str, bool)],
     ) -> Self {
@@ -256,7 +276,7 @@ impl Edge {
             tenants,
             mesh,
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             enrolled,
             None,
             None,
@@ -265,13 +285,13 @@ impl Edge {
     }
 
     /// As [`Edge::start_market`], with the test ledger (`market-test.json`,
-    /// the ledger of [`STRIPE_KEY`]'s mode) written before the edge
+    /// the ledger of Base Sepolia's mode) written before the edge
     /// starts, for states a test cannot reach in real time (an entitlement
     /// that lapsed a month ago).
     pub async fn start_market_with_state(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
         enrolled: &[(&str, bool)],
         market_state: &serde_json::Value,
@@ -281,7 +301,7 @@ impl Edge {
             tenants,
             mesh,
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             enrolled,
             Some(market_state),
             None,
@@ -290,12 +310,12 @@ impl Edge {
     }
 
     /// Every market knob at once: who is enrolled, an optional seeded test
-    /// ledger, and a last change to the options (how the USDC tests turn on
-    /// `--market-usdc-*`).
+    /// ledger, and a last change to the options (how the USDC tests add
+    /// networks and the coin tests their coins).
     pub async fn start_market_full(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         enrolled: &[(&str, bool)],
         market_state: Option<&serde_json::Value>,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
@@ -305,7 +325,7 @@ impl Edge {
             tenants,
             MeshFixture::default(),
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             enrolled,
             market_state,
             Some(Box::new(tweak)),
@@ -319,7 +339,7 @@ impl Edge {
     pub async fn start_market_state_tweaked(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
         enrolled: &[(&str, bool)],
         market_state: &serde_json::Value,
@@ -330,7 +350,7 @@ impl Edge {
             tenants,
             mesh,
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             enrolled,
             Some(market_state),
             Some(Box::new(tweak)),
@@ -343,7 +363,7 @@ impl Edge {
     pub async fn start_market_tweaked(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
@@ -352,7 +372,7 @@ impl Edge {
             tenants,
             mesh,
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             &[],
             None,
             Some(Box::new(tweak)),
@@ -365,7 +385,7 @@ impl Edge {
     pub async fn start_market_and_mesh_tweaked(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         mesh: MeshFixture,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
@@ -374,7 +394,7 @@ impl Edge {
             tenants,
             mesh,
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             &[("seller-box", true)],
             None,
             Some(Box::new(tweak)),
@@ -389,8 +409,8 @@ impl Edge {
 
     /// An edge (a claimed gateway when `gateway` is given) with a
     /// market store seeded from `market_state` and the domains half on,
-    /// looking records up at `doh_url`. The market's gate points nowhere:
-    /// domains read the store and never ask Stripe.
+    /// looking records up at `doh_url`. The market's chain points nowhere:
+    /// domains read the store and never ask the chain.
     pub async fn start_with_domains(
         tag: &str,
         tenants: &[TenantSpec],
@@ -447,9 +467,9 @@ impl Edge {
         tenants: &[TenantSpec],
         mesh: MeshFixture,
         tunnel_pin: Option<&str>,
-        stripe_api: Option<String>,
+        chain_rpc: Option<String>,
     ) -> Self {
-        Self::start_inner_seeded(tag, tenants, mesh, tunnel_pin, stripe_api, &[], None, None).await
+        Self::start_inner_seeded(tag, tenants, mesh, tunnel_pin, chain_rpc, &[], None, None).await
     }
 
     /// As [`Edge::start`], with `tweak` applied to the options just before
@@ -503,7 +523,7 @@ impl Edge {
     pub async fn start_market_custom(
         tag: &str,
         tenants: &[TenantSpec],
-        stripe_api: &str,
+        chain_rpc: &str,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
         Self::start_inner_seeded(
@@ -511,7 +531,7 @@ impl Edge {
             tenants,
             MeshFixture::default(),
             None,
-            Some(stripe_api.to_string()),
+            Some(chain_rpc.to_string()),
             &[],
             None,
             Some(Box::new(tweak)),
@@ -525,7 +545,7 @@ impl Edge {
         tenants: &[TenantSpec],
         mesh: MeshFixture,
         tunnel_pin: Option<&str>,
-        stripe_api: Option<String>,
+        chain_rpc: Option<String>,
         enrolled: &[(&str, bool)],
         market_state: Option<&serde_json::Value>,
         tweak: Option<Tweak>,
@@ -535,7 +555,7 @@ impl Edge {
             tenants,
             mesh,
             tunnel_pin,
-            stripe_api,
+            chain_rpc,
             enrolled,
             market_state,
             None,
@@ -552,7 +572,7 @@ impl Edge {
         tenants: &[TenantSpec],
         mesh: MeshFixture,
         tunnel_pin: Option<&str>,
-        stripe_api: Option<String>,
+        chain_rpc: Option<String>,
         enrolled: &[(&str, bool)],
         market_state: Option<&serde_json::Value>,
         gateway: Option<GatewayOpts>,
@@ -562,8 +582,8 @@ impl Edge {
     ) -> Self {
         let dir = TempDir::new(tag);
         if let Some(market_state) = market_state {
-            // STRIPE_KEY is a test key, so the gate sends the market to the
-            // test ledger.
+            // Base Sepolia is a test network, so the market keeps the test
+            // ledger.
             std::fs::write(
                 dir.join("market-test.json"),
                 serde_json::to_vec(market_state).expect("serialize market state"),
@@ -611,46 +631,21 @@ impl Edge {
             dir.path_str("tunnel.pin")
         });
 
-        let mut gate_stop = None;
-        let mut gate_join = None;
-        let market = stripe_api.map(|stripe_api| {
-            std::fs::write(dir.join("stripe.key"), STRIPE_KEY).expect("write stripe key");
-            std::fs::write(dir.join("webhook.secret"), WEBHOOK_SECRET).expect("write webhook");
+        let market = chain_rpc.map(|chain_rpc| {
             std::fs::write(dir.join("hardware.json"), HARDWARE_CATALOGUE).expect("write catalogue");
-            let gate = losos_registrar::stripe_gate::GateOpts {
-                socket: dir.path_str("gate.sock"),
-                stripe_key_file: dir.path_str("stripe.key"),
-                webhook_secret_file: dir.path_str("webhook.secret"),
-                stripe_api,
-                currency: "eur".to_string(),
-                fee_bps: Some(losos_registrar::market::DEFAULT_FEE_BPS),
-                return_url: Some(RETURN_URL.to_string()),
-                hardware_catalogue: Some(dir.path_str("hardware.json")),
-            };
-            let listener = losos_registrar::stripe_gate::bind(&gate.socket).expect("bind gate");
-            let (stop, rx) = oneshot::channel::<()>();
-            gate_stop = Some(stop);
-            gate_join = Some(tokio::spawn(losos_registrar::stripe_gate::serve(
-                listener,
-                gate,
-                async move {
-                    let _ = rx.await;
-                },
-            )));
+            std::fs::write(dir.join("usdc-rpc-url"), chain_rpc).expect("write rpc url");
+            std::fs::write(dir.join("usdc-releaser-key"), chain::RELEASER_KEY).expect("write key");
             Box::new(losos_registrar::market::MarketOpts {
                 state_file: dir.path_str("market.json"),
-                gate_socket: dir.path_str("gate.sock"),
-                return_url: RETURN_URL.to_string(),
-                currency: "eur".to_string(),
+                currency: "usd".to_string(),
                 fee_bps: losos_registrar::market::DEFAULT_FEE_BPS,
                 storage_class: losos_registrar::market::DEFAULT_STORAGE_CLASS.to_string(),
                 storage_image: None,
                 hardware_catalogue: Some(dir.path_str("hardware.json")),
                 vms: None,
-                usdc: None,
+                usdc: usdc_opts(&dir),
                 btc: None,
                 xmr: None,
-                cards: true,
                 zec: None,
                 coin_fee_limit: losos_registrar::market::DEFAULT_COIN_FEE_LIMIT,
                 offline_refund_secs: losos_registrar::slots::DEFAULT_OFFLINE_SECS,
@@ -752,8 +747,6 @@ impl Edge {
             client: reqwest::Client::new(),
             stop: Some(stop),
             join: Some(join),
-            gate_stop,
-            gate_join,
         };
         // `serve` does its registry load and first reconcile pass *before* it
         // starts accepting, so a successful /health is proof both finished —
@@ -892,19 +885,7 @@ impl Edge {
 
     /// Stop the server and wait for `serve` to return, so a panic inside it
     /// fails the test instead of vanishing with the runtime.
-    /// Stop the Stripe gate while the registrar keeps running: the edge whose
-    /// key was never sealed, or whose gate could not unseal it.
-    pub async fn stop_gate(&mut self) {
-        if let Some(stop) = self.gate_stop.take() {
-            let _ = stop.send(());
-        }
-        if let Some(join) = self.gate_join.take() {
-            let _ = tokio::time::timeout(Duration::from_secs(5), join).await;
-        }
-    }
-
     pub async fn shutdown(mut self) {
-        self.stop_gate().await;
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }

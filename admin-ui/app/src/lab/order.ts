@@ -1,8 +1,11 @@
 /* Ordering the hardware of a setup. Only in the copy a box serves at /diagrams/,
  * and only when the box has `losos.lab.ordering.enable`: lososd answers
  * GET /api/lab/order with `enabled: false` otherwise, and the Lab draws
- * nothing. The catalogue and the checkout come from the official edge
- * through lososd; payment and the shipping address are on Stripe's page. */
+ * nothing. The catalogue comes from the official edge through lososd; the
+ * order carries the shipping address, and is paid in USDC from the page
+ * (pay-usdc.ts). */
+
+import type { Invoice } from "./pay-usdc";
 
 const TOKEN_KEY = "losos-token";
 
@@ -57,25 +60,58 @@ export async function readOrdering(): Promise<Ordering> {
   }
 }
 
-export type CheckoutResult = { url: string } | { error: string };
+export interface Shipping {
+  name: string;
+  street: string;
+  city: string;
+  postal: string;
+  /** ISO 3166-1 alpha-2, one of the catalogue's countries. */
+  country: string;
+}
 
-/** Ask the edge for a Stripe Checkout. The URL is lososd's, already checked
- * to be a Stripe-hosted page; this checks it once more before leaving. */
-export async function checkout(items: { sku: string; quantity: number }[]): Promise<CheckoutResult> {
+export type OrderResult = { invoice: Invoice } | { error: string };
+
+async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; body: Partial<Record<string, unknown>> }> {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: { ...auth(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { ok: r.ok, status: r.status, body: (await r.json().catch(() => ({}))) as Partial<Record<string, unknown>> };
+}
+
+function problem(r: { status: number; body: Partial<Record<string, unknown>> }): string {
+  if (r.status === 401) return "signedOut";
+  const message = r.body["error"];
+  return typeof message === "string" && message ? message : `HTTP ${r.status}`;
+}
+
+/** Place the order. The edge prices the cart; the answer is what to pay. */
+export async function placeOrder(items: { sku: string; quantity: number }[], ship: Shipping, from: string): Promise<OrderResult> {
   try {
-    const r = await fetch("/api/lab/order", {
-      method: "POST",
-      headers: { ...auth(), "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
-    });
-    const body = (await r.json().catch(() => ({}))) as Partial<Record<string, unknown>>;
-    const url = body["checkout_url"];
-    if (r.ok && typeof url === "string" && url.startsWith("https://checkout.stripe.com/")) return { url };
-    if (r.status === 401) return { error: "signedOut" };
-    const message = body["error"];
-    return { error: typeof message === "string" && message ? message : `HTTP ${r.status}` };
+    const r = await post("/api/lab/order", { items, ship, from });
+    const chains = r.body["chains"];
+    if (r.ok && typeof r.body["order_id"] === "string" && Array.isArray(chains)) return { invoice: r.body as unknown as Invoice };
+    return { error: problem(r) };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Tell the edge which transfer paid the order. A transfer not yet deep
+ *  enough is asked about again for a minute. Null once it counts. */
+export async function confirmPaid(orderId: string, tx: string, network: string): Promise<string | null> {
+  const until = Date.now() + 60_000;
+  for (;;) {
+    try {
+      const r = await post("/api/lab/order/pay", { order_id: orderId, tx, network });
+      if (r.ok && r.body["paid"] === true) return null;
+      const why = problem(r);
+      if (r.status !== 409 || !/another block|not on chain yet/.test(why) || Date.now() > until) return why;
+    } catch (e) {
+      if (Date.now() > until) return e instanceof Error ? e.message : String(e);
+    }
+    await new Promise((done) => setTimeout(done, 2_000));
   }
 }
 

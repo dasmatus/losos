@@ -11,7 +11,6 @@ use crate::market::{
     MarketOpts, DEFAULT_FEE_BPS, MAX_COIN_FEE_LIMIT, MAX_FEE_BPS, SUPPORTED_CURRENCIES,
 };
 use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
-use crate::stripe_gate::GateOpts;
 
 fn arg<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
@@ -189,9 +188,8 @@ pub struct ServeOpts {
     /// Where the reconciler publishes the per-node compute windows for the
     /// edge's `losos-mesh-taint.service` to read.
     pub compute_windows_file: String,
-    /// The market. `None` (neither `--market-gate-socket` nor
-    /// `--market-no-cards`) and every `/market/*` route answers 503; the rest
-    /// of the API is unchanged.
+    /// The market. `None` (no `--market-usdc`) and every `/market/*` route
+    /// answers 503; the rest of the API is unchanged.
     pub market: Option<Box<MarketOpts>>,
     /// Buying USDC with euros at Binance (`crate::onramp`). `None` unless
     /// `--onramp-binance-api` was given, and every `/market/onramp*` route
@@ -464,7 +462,6 @@ pub enum Mode {
         config: String,
     },
     Join(JoinOpts),
-    StripeGate(GateOpts),
     Passport(PassportOpts),
     Provision(ProvisionOpts),
     Enrol(EnrolOpts),
@@ -492,7 +489,7 @@ pub enum EnrolOpts {
 pub fn parse(args: Vec<String>) -> Result<Mode> {
     if args.is_empty() {
         return Err(miette!(
-            "usage: losos-registrar serve|announce|tunnel-server|tunnel-client|join|stripe-gate|passport|provision|enrol|lab|exit-socks ..."
+            "usage: losos-registrar serve|announce|tunnel-server|tunnel-client|join|passport|provision|enrol|lab|exit-socks ..."
         ));
     }
     let mode = &args[0];
@@ -771,42 +768,8 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             window_tz: parse_tz(arg(&rest, "--window-tz").unwrap_or("UTC"))?.to_string(),
             expect_server_addr: arg(&rest, "--expect-server-addr").map(str::to_string),
         })),
-        "stripe-gate" => {
-            let currency = arg(&rest, "--currency").unwrap_or("eur");
-            if !valid_currency(currency) {
-                return Err(miette!(
-                    "bad --currency {currency:?}; expected a supported two-decimal ISO 4217 code"
-                ));
-            }
-            Ok(Mode::StripeGate(GateOpts {
-                socket: req(&rest, "--socket")?.to_string(),
-                stripe_key_file: req(&rest, "--stripe-key-file")?.to_string(),
-                webhook_secret_file: req(&rest, "--webhook-secret-file")?.to_string(),
-                stripe_api: arg(&rest, "--stripe-api")
-                    .unwrap_or("https://api.stripe.com")
-                    .to_string(),
-                currency: currency.to_string(),
-                fee_bps: match arg(&rest, "--fee-bps") {
-                    None => None,
-                    Some(raw) => match raw.parse::<u32>() {
-                        Ok(bps) if bps <= MAX_FEE_BPS => Some(bps),
-                        _ => {
-                            return Err(miette!(
-                                "bad --fee-bps {raw:?}; expected at most {MAX_FEE_BPS}"
-                            ))
-                        }
-                    },
-                },
-                return_url: match arg(&rest, "--return-url") {
-                    None => None,
-                    Some(u) if crate::stripe_gate::url_ok(u) => Some(u.to_string()),
-                    Some(u) => return Err(miette!("bad --return-url {u:?}")),
-                },
-                hardware_catalogue: hardware_catalogue(&rest, "--hardware-catalogue", currency)?,
-            }))
-        }
         other => Err(miette!(
-            "unknown subcommand {other:?}; expected serve|announce|seed|join|stripe-gate"
+            "unknown subcommand {other:?}; expected serve|announce|seed|join"
         )),
     }
 }
@@ -873,12 +836,6 @@ fn valid_currency(c: &str) -> bool {
     SUPPORTED_CURRENCIES.contains(&c)
 }
 
-/// The `--market-*` flags. Enabled by `--market-gate-socket`, the Unix socket
-/// of the Stripe gate (`stripe-gate`), which alone holds the key and the
-/// webhook secrets; the return URL is then required, because a market that can
-/// take payment but has nowhere to send the buyer back to would be half-made.
-/// Or enabled by `--market-no-cards`: coins only, no gate and no Stripe
-/// account, which needs `--market-usdc` and takes the mode of its networks.
 fn parse_passport(args: &[String]) -> Result<PassportOpts> {
     let verb = args.first().map(String::as_str).unwrap_or("");
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
@@ -1010,7 +967,7 @@ fn parse_onramp(args: &[String]) -> Result<Option<crate::onramp::OnrampOpts>> {
     let webhook_key = crate::onramp::parse_public_key(&key_text).ok_or_else(|| {
         miette!("--onramp-binance-webhook-key-file {key_path} holds no RSA public key")
     })?;
-    let live_base = parse_usdc(args, arg(args, "--market-currency").unwrap_or("eur"))
+    let live_base = parse_usdc(args, arg(args, "--market-currency").unwrap_or("usd"))
         .ok()
         .flatten()
         .is_some_and(|u| !u.test() && u.chains.iter().any(|c| c.network.key == "base"));
@@ -1037,21 +994,10 @@ fn parse_onramp(args: &[String]) -> Result<Option<crate::onramp::OnrampOpts>> {
     }))
 }
 
+/// The `--market-*` flags. Enabled by `--market-usdc`: every order is
+/// invoiced in USDC, and the market takes the mode of its networks.
 fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
-    // `--market-no-cards`: coins only, no Stripe gate. Exactly one of the two
-    // turns the market on.
-    let cards = !args.iter().any(|a| a == "--market-no-cards");
-    let gate_socket = match (arg(args, "--market-gate-socket"), cards) {
-        (None, true) => return Ok(None),
-        (Some(socket), true) => socket,
-        (None, false) => "",
-        (Some(_), false) => {
-            return Err(miette!(
-                "--market-no-cards takes no --market-gate-socket: an edge without cards runs no Stripe gate"
-            ))
-        }
-    };
-    let currency = arg(args, "--market-currency").unwrap_or("eur");
+    let currency = arg(args, "--market-currency").unwrap_or("usd");
     if !valid_currency(currency) {
         return Err(miette!(
             "bad --market-currency {currency:?}; expected a supported two-decimal ISO 4217 code"
@@ -1075,29 +1021,14 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             "bad --market-storage-class {storage_class:?}; expected a Kubernetes object name (DNS-1123 subdomain)"
         ));
     }
-    // Where Stripe sends a buyer back to: needed only with cards.
-    let return_url = if cards {
-        req(args, "--market-return-url")?
-    } else {
-        arg(args, "--market-return-url").unwrap_or("")
+    let Some(usdc) = parse_usdc(args, currency)? else {
+        // A market flag without a network to settle on would be ignored.
+        if let Some(flag) = args.iter().find(|a| a.starts_with("--market-")) {
+            return Err(miette!("{flag} needs at least one --market-usdc"));
+        }
+        return Ok(None);
     };
-    if (cards || !return_url.is_empty()) && !crate::stripe_gate::url_ok(return_url) {
-        return Err(miette!(
-            "--market-return-url must be an absolute http(s) URL with a host, no credentials and no #fragment"
-        ));
-    }
     let hardware = hardware_catalogue(args, "--market-hardware-catalogue", currency)?;
-    let usdc = parse_usdc(args, currency)?;
-    if !cards && usdc.is_none() {
-        return Err(miette!(
-            "--market-no-cards needs --market-usdc: without cards the market takes coins, and USDC is the checkout they ride on"
-        ));
-    }
-    if !cards && hardware.is_some() {
-        return Err(miette!(
-            "--market-hardware-catalogue needs cards: hardware is paid by card through the Stripe gate"
-        ));
-    }
     // Cents a seller may owe on coin sales before buyers can no longer pay
     // them in coins. Capped so a stray digit cannot switch the rule off.
     let coin_fee_limit: u64 = match arg(args, "--market-coin-fee-limit") {
@@ -1145,8 +1076,6 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
         state_file: arg(args, "--market-state-file")
             .unwrap_or("/var/lib/losos-registrar/market.json")
             .to_string(),
-        gate_socket: gate_socket.to_string(),
-        return_url: return_url.to_string(),
         currency: currency.to_string(),
         fee_bps,
         storage_class: storage_class.to_string(),
@@ -1156,7 +1085,6 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
         usdc,
         btc: parse_btc(args, currency)?,
         xmr: parse_xmr(args, currency)?,
-        cards,
         zec: parse_zec(args, currency)?,
         coin_fee_limit,
         offline_refund_secs,
@@ -1579,7 +1507,7 @@ fn parse_vms(args: &[String]) -> Result<Option<crate::vms::VmOpts>> {
     let fetch_base = req(args, "--vm-fetch-base")?
         .trim_end_matches('/')
         .to_string();
-    if !fetch_base.starts_with("https://") || !crate::stripe_gate::url_ok(&fetch_base) {
+    if !crate::vms::fetch_base_ok(&fetch_base) {
         return Err(miette!(
             "--vm-fetch-base must be this registrar's public https:// origin"
         ));

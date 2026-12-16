@@ -31,8 +31,8 @@
 //!
 //! What is *not* here, and cannot be: the tunnel (a UDP and TCP listener
 //! holding long-lived connections), Traefik with per-tenant Let's Encrypt
-//! certificates, the rke2 mesh control plane, and the Stripe gate (a Unix
-//! socket fed by systemd credentials). On this host `/cluster/join` and
+//! certificates, the rke2 mesh control plane, and the market (chain
+//! endpoints and a releaser key fed by systemd credentials). On this host `/cluster/join` and
 //! `/market/*` answer 503, as they do on a self-hosted edge with those halves
 //! switched off, and `/tunnel-pin` answers 404 because there is no
 //! tunnel to pin a certificate for.

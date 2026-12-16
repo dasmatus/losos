@@ -329,10 +329,11 @@ losos.edgeGateway.dns = {
 The registrar renders the zone file on every reconcile and Knot serves it on
 port 53, which the module opens. A path unit reloads Knot when the file
 changes. The zone carries SOA, NS and glue, every tenant hostname that falls
-inside the zone, and one name per box whose Stripe account is vouched for:
+inside the zone, and one name per box the market vouches for (it has a
+payout address or coin key):
 16 hex characters of a SHA-256 of the box UUID. Every name resolves to the
 edge, because that is where Traefik and the tunnel are. A box's own address
-never appears in public DNS, and neither does a Stripe account id or a UUID.
+never appears in public DNS, and neither does a UUID.
 The serial is the Unix time of the change, or one more than the previous
 serial if that is larger.
 
@@ -415,13 +416,13 @@ the TLS hello, as it did before ECH.
 
 A box adds a domain over `POST /domains/add` (authenticated with its tunnel
 token, relayed by lososd from Settings → Network). The edge accepts it only
-when the box's Stripe connected account is ready and carries the box UUID,
-the same check the market makes before paying out. Then the owner publishes
+when the market can pay the box: it has a payout address or coin key, sent
+with the box UUID. Then the owner publishes
 two records:
 
 - `_losos-challenge.<domain> TXT "losos-domain-v1=<32 hex>"`, where the hex
-  is a SHA-256 over the domain, the box UUID and the Stripe account id. It
-  proves control of the domain and binds it to that box and that account.
+  is a SHA-256 over the domain, the box UUID and the box's id on the edge.
+  It proves control of the domain and binds it to that box.
   A record left behind by a previous owner proves nothing.
 - `<domain> CNAME <label>.<zone>`, or A/AAAA records with the edge's
   addresses at a zone apex.
@@ -432,8 +433,8 @@ claim waits and hourly once it is live. Only when both records are right does
 the domain get a Traefik router with Let's Encrypt, routed through the
 box's tunnel. Waiting for the CNAME too keeps Traefik from asking Let's
 Encrypt for a name that does not reach the edge. A live domain lapses after
-three failed rechecks in a row, or at once when the Stripe account stops
-being ready. A box may hold five domains, a domain belongs to one box, and an
+three failed rechecks in a row, or at once when the box no longer has a
+payout address or coin key. A box may hold five domains, a domain belongs to one box, and an
 unverified claim is dropped after seven days. Claims live in
 `/var/lib/losos-registrar/domains.json`.
 

@@ -540,12 +540,12 @@ pub fn edge_overview() -> Value {
 pub fn edge_secrets() -> Value {
     json!([
       {
-        "name": "stripe-secret-key",
+        "name": "usdc-rpc-base",
         "sealed": true,
         "updated": 1791835980
       },
       {
-        "name": "stripe-webhook-secret",
+        "name": "ens-rpc",
         "sealed": true,
         "updated": 1791836040
       },

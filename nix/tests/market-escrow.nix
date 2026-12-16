@@ -2,7 +2,7 @@
 # two boxes running lososd, with a local chain on the edge standing in for
 # Base Sepolia.
 #
-#   * `edge`: the registrar with a USDC-only market (`cards.enable = false`)
+#   * `edge`: the registrar with a USDC market
 #              and anvil on loopback with chain id 84532: Circle's Base
 #              Sepolia USDC address holds MockUSDC's code and LososEscrow is
 #              deployed with a treasury and the releaser key the registrar
@@ -172,7 +172,6 @@ pkgs.testers.nixosTest {
           };
           market = {
             enable = true;
-            cards.enable = false;
             currency = "usd";
             usdc = {
               enable = true;

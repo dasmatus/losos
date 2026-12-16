@@ -13,8 +13,8 @@ mdx:
 ![A seller's listings and sales on the Market pane.](../img/market-slots.png)
 
 An optional marketplace where one box sells spare storage or compute and
-another buys it. Buyers pay by card through **Stripe Connect** where the edge
-takes cards, or in USDC on Solana, Base, Arbitrum or OP. The edge holds each
+another buys it. Buyers pay in USDC on Solana, Base, Arbitrum or OP. The
+edge holds each
 payment until the period the buyer paid for ends, refunds the buyer when the
 seller's box stops delivering, and keeps a 4% cut to cover its running
 costs. An edge can also be set to take Bitcoin, Monero and Zcash, which
@@ -31,7 +31,7 @@ on. The market is off by default, at three levels.
 | --------------------- | ------- | --------------------------------------------- |
 | The edge serves it    | off     | `losos.edgeGateway.market.enable`                    |
 | A box may trade       | off     | `losos.edgeGateway.tenants.<id>.market`              |
-| A seller may list     | closed  | Stripe reports the connected account ready, or on a coins edge the seller has set a USDC payout address or a coin key |
+| A seller may list     | closed  | the seller has set a USDC payout address or a coin key |
 
 A box that never trades is unaffected. The market is a feature of the edge's
 `losos-registrar`.
@@ -61,14 +61,9 @@ allows:
   the rest. If the edge never acts, the buyer can reclaim the deposit from
   the escrow 33 days after ordering. See
   [Paying with USDC](#paying-with-usdc).
-- **Card, through Stripe Connect.** Optional on an edge. The payment stays
-  on the platform's Stripe balance until the buyer's period ends, then the
-  edge transfers the seller's share, refunds it, or splits it, the same way
-  as the escrow. An edge can take USDC only, without card payments, so
-  running the market needs no business account with a card processor.
 
-Those two are the only ways to pay on an edge that has not been set to take
-direct payments as well. With direct payments on, buyers also see:
+That is the only way to pay on an edge that has not been set to take direct
+payments as well. With direct payments on, buyers also see:
 
 - **USDC on Solana, on an edge without the escrow program.** A direct
   transfer, split between the seller and the treasury in the buyer's own
@@ -84,27 +79,8 @@ direct payments as well. With direct payments on, buyers also see:
 Nothing paid directly can be held, so a buyer who pays that way cannot get
 money back when the seller's box goes offline.
 
-For card payments the edge is the Stripe **platform**:
-
-1. A seller onboards. The edge creates a Stripe Express connected account
-   for it, **tags it with the box's UUID** (metadata `losos_box_uuid`), and
-   returns Stripe's hosted onboarding link. A box onboarded before tagging
-   existed gets tagged the next time its owner opens the page.
-2. Stripe tells the edge (`account.updated`) when the account can receive
-   transfers. On an edge that takes no coins, only then can the seller list
-   anything.
-3. A buyer orders units of a listing. The edge reserves them and creates a
-   Stripe Checkout Session as a charge on the platform, with the order as
-   its `transfer_group` and the seller's account and the fee in its
-   metadata. Nothing reaches the seller yet.
-4. Stripe tells the edge (`checkout.session.completed`) that the payment
-   cleared. The order becomes `paid` and its period starts.
-5. When the period is over, the edge transfers the seller's share out of
-   that charge (`source_transaction`), refunds the buyer, or does part of
-   each. The platform keeps the fee on whatever the seller is paid.
-
 The fee is `feeBps` basis points of the gross amount, rounded half up. At the
-default 400, a 20.00 EUR sale pays the platform 0.80 and the seller 19.20. The
+default 400, a 20.00 USD sale pays the platform 0.80 and the seller 19.20. The
 configured value is capped at 2000 (20%).
 
 ## Paid periods and refunds
@@ -146,9 +122,6 @@ while it runs, so neither side can walk away with the other's share.
 - **The buyer cannot cancel a period that is being delivered**, and cannot
   start a refund. Only the edge's checks do.
 
-The edge leaves a card payment someone disputes with their bank to Stripe,
-and neither pays it out nor refunds it while the dispute is open.
-
 ## What is for sale
 
 | Kind      | Unit        | Meaning                                              |
@@ -161,8 +134,8 @@ Machines have their own page, [Virtual machines](virtual-machines.md), and their
 own pane in the admin UI.
 
 Prices are in the minor unit (cents) of one currency per edge
-(`losos.edgeGateway.market.currency`). A single order must total at least 50 minor
-units, which is Stripe's floor.
+(`losos.edgeGateway.market.currency`, `usd`). A single order must total at
+least 50 minor units.
 
 ## Fulfilment
 
@@ -173,8 +146,8 @@ gone, because the claim still holds Longhorn capacity after the month ends.
 - **Storage.** The edge creates the namespace `market-<buyer id>` in the
   mesh cluster and a `PersistentVolumeClaim` of the purchased size, named
   after the order (`ord-...`), from `losos.edgeGateway.market.storageClass` (default
-  `longhorn`). This runs after every reconcile pass and straight after a paid
-  webhook. It is idempotent, since an `AlreadyExists` answer counts as done,
+  `longhorn`). This runs after every reconcile pass and straight after the
+  payment is confirmed. It is idempotent, since an `AlreadyExists` answer counts as done,
   and it retries every reconcile interval if the apiserver refuses. The order
   counts as fulfilled only once the claim is `Bound`. The edge checks a claim
   left `Pending` (no such storage class, or no capacity) again on every pass.
@@ -234,7 +207,7 @@ it. The pane starts with the disk-sharing switch. It moved here from
 Storage because lending disk to other boxes and being paid for it are one
 decision. Below it come what the owner has bought, with expiry and volume,
 and the shelf to buy from. For selling there is payout setup (a USDC
-address, a Bitcoin or Monero key, and Stripe where the edge takes cards),
+address and a Bitcoin, Monero or Zcash key),
 the platform fees owed on coin sales, a listing form, and the owner's own
 listings and sales. The switch shows
 whether or not the edge offers the market to this box, because it is a
@@ -251,15 +224,13 @@ setting of the box, not of the edge.
 - The Earnings group appears once any sale is held: what is held for
   running periods, what is ready, and what is on its way, with a Pay out
   button that is greyed until a period ends.
-- Card payment and Stripe onboarding open Stripe's own pages in a new tab.
-  Nothing in the admin UI sees a card. lososd, and then the page again, check
-  that the link is a `https://checkout.stripe.com` or
-  `https://connect.stripe.com` page, so a compromised edge cannot send the
-  owner to a look-alike card form. Custom Checkout domains are not
-  supported.
+- Payment never opens another page. The wallet on the pane pays the USDC
+  invoice, and lososd refuses an edge answer that tries to send the browser
+  to a page.
 - The pages cannot call the edge themselves, since the admin UI's CSP is
   `connect-src 'self'`. `lososd` relays instead: `GET /api/market` and
-  `POST /api/market/{onboard,listings,listings/close,orders,release}`. The relay uses
+  `POST /api/market/{payout,coins/key,listings,listings/close,orders,release}`.
+  lososd adds the box's UUID to a payout address or coin key itself. The relay uses
   the registrar's URL, the appliance id and the proxy token that
   `losos.edgeGateway.tunnel.enable` already provides. It requires https and sends the
   token to `curl` on stdin rather than on the command line.
@@ -279,158 +250,78 @@ Bodies are JSON.
 | ------------------------------ | ---------- | ----------------------------------------------- |
 | `GET /market/listings`         | none       | What can be bought now. Names no seller         |
 | `POST /market/account`         | token      | Your listings, purchases, sales, entitlements   |
-| `POST /market/seller/onboard`  | token      | Start or resume Stripe onboarding               |
+| `POST /market/payout`          | token      | `address`, `signature`, `box_uuid`; where USDC is paid |
 | `POST /market/listings`        | token      | `kind`, `unit_price`, `capacity`                |
 | `POST /market/listings/close`  | token      | `listing_id`; paid orders keep their units; 409 while a paid period runs |
-| `POST /market/orders`          | token      | `listing_id`, `quantity`; returns a Checkout URL |
+| `POST /market/orders`          | token      | `listing_id`, `quantity`; returns the USDC invoice |
 | `POST /market/sales/release`   | token      | Pay out the sales whose periods are over; 409 while none are |
 | `POST /market/fees/pay`        | token      | `tx`, `network`; counts a USDC transfer against coin fees owed |
-| `POST /market/webhook`         | signature  | Stripe events                                   |
 
 Every route answers 503 when the market is off. On the token routes, a
-tenant without the `market` bit gets 403. The public listing view and the
-webhook belong to no tenant, so they never do. `POST /market/account` returns the 100
+tenant without the `market` bit gets 403. The public listing view belongs to
+no tenant, so it never does. `POST /market/account` returns the 100
 most recent purchases and sales on each side, live ones first. The edge
 deletes a closed listing nobody ordered from; one with orders stays as long
 as they do. Neither party learns the other's appliance id, and the public
 listing view never shows one.
 
-The edge reserves capacity when it creates the Checkout Session and holds it
-until Stripe says how the session ended: paid (`checkout.session.completed`)
-or abandoned (`checkout.session.expired`, sent as the session's 31 minutes
-run out). An `expired` event counts only if it names the session the order
-recorded. If Stripe cannot be reached to create the session, the edge
-releases the capacity at once, unless a payment for it has already landed.
-If neither event ever arrives, the hold lapses after Stripe's three-day retry
-window, so a payment delayed by an edge outage still finds its units unsold.
-The next reconcile pass then records the order as `expired`. A payment that
-arrives even later is honoured if the units are still free. Otherwise the
-edge logs it with its session id so the operator can refund it. Two buyers
-racing for the last units cannot both get a session.
-
 ## Operator setup
 
-These steps set up card payments. An edge that takes coins only skips them;
-the operator notes kept with the source (`docs/ci-and-releases.md`) cover
-that case.
+1. Seal one RPC endpoint per USDC network and the releaser key, as the
+   operator notes kept with the source (`docs/ci-and-releases.md`) describe,
+   with `losos edge secret set` from the terminal client.
+2. Set `losos.edgeGateway.market.enable = true` and
+   `losos.edgeGateway.market.usdc.enable = true` with the networks.
+3. Set `losos.edgeGateway.tenants.<id>.market = true` for each box allowed to trade.
 
-1. In the Stripe dashboard, enable **Connect** on the platform account.
-2. Seal the secret key (a restricted key works) with `systemd-creds`, reading
-   it from stdin so the plaintext never touches the disk:
-
-   ```sh
-   systemd-creds encrypt --name=stripe-secret-key - \
-     /var/secrets/losos-stripe-secret-key.cred
-   ```
-
-   The blob's path is `losos.edgeGateway.market.stripeSecretKeySealed`, and only
-   the gate unit ever decrypts it. The name must be exactly
-   `stripe-secret-key`, because a blob decrypts only under the name it was
-   sealed with.
-3. Add two webhook endpoints, both at
-   `https://register.<publicDomain>/market/webhook`: one for events on your
-   account (`checkout.session.completed`, `checkout.session.expired`) and
-   one that listens to **events on Connected accounts** (`account.updated`).
-   Stripe signs each with its own secret, so seal both `whsec_...` secrets,
-   one per line, under the name `stripe-webhook-secret` into
-   `losos.edgeGateway.market.webhookSecretSealed` (default
-   `/var/secrets/losos-stripe-webhook-secret.cred`). The edge accepts either.
-4. Set `losos.edgeGateway.market.enable = true` and `losos.edgeGateway.market.returnUrl`,
-   an absolute http(s) URL with no credentials and no `#fragment` (the edge
-   appends the order and status as query parameters).
-5. Set `losos.edgeGateway.tenants.<id>.market = true` for each box allowed to trade.
-
-:::tip[Start in Stripe test mode]
-Start in Stripe **test mode**. The edge's tests run against a stand-in for
-Stripe. That checks what the edge sends and how it reacts, but cannot say
-whether Stripe accepts it. The first test-mode run settles that.
+:::tip[Start on test networks]
+Start on the test networks (Base Sepolia, Solana Devnet). The edge's tests
+run against a stand-in for each chain; the first run on a test network shows
+what the real one accepts.
 :::
 
 ### Test mode and live mode
 
-The edge reads the mode off the key. `sk_test_` and `rk_test_` keys run the
-market in test mode, `sk_live_` and `rk_live_` keys in live mode, and there is
-no separate setting that could disagree with the key. The gate logs the mode
-when it starts and refuses to start on a key whose mode it cannot read. Every
-market answer (`/market/listings`, `/market/account`, onboarding and
-checkout) carries `"mode": "test"` or `"mode": "live"`.
+The edge reads the mode off its USDC networks: test networks run the market
+in test mode, live networks in live mode, and the registrar refuses a mix.
+Every market answer carries `"mode": "test"` or `"mode": "live"`.
 
 Each mode keeps its own ledger: `market.json` for live and `market-test.json`
-beside it for test. Going live is sealing a live key and restarting the gate.
-The test sellers, listings and orders stay in the test ledger, the live shelf
-starts empty, and each seller onboards again with a live Stripe account. A
-test key brings the test ledger back as it was. The edge reads a `market.json`
-written before it kept the two apart as the live ledger. Volumes claimed by
-test orders stay on the mesh until the operator removes them.
-
-Webhook secrets carry no mode, but every Stripe event does (`livemode`). A
-signed event from the other mode means the sealed webhook secret and key come
-from different modes, so the gate refuses it and logs which is which. Stripe
-retries a refused event for three days, so sealing the matching pair within
-that time loses nothing.
+beside it for test. Going live is listing the live networks. The test
+sellers, listings and orders stay in the test ledger, the live shelf starts
+empty, and each seller sets its payout address again. Listing the test
+networks brings the test ledger back as it was. Volumes claimed by test
+orders stay on the mesh until the operator removes them.
 
 ## Safety properties
 
-- Stripe's HMAC signature over the raw body authenticates the webhook, with
-  a five minute replay window and a larger body cap than other routes.
-- Stripe may deliver an event twice or out of order. The edge drops an event
-  it has already applied by its id, and ignores an `account.updated` older
-  than the account state it holds, so a late event cannot take a ready
-  seller off the shelf.
-- A payment only counts when the session id, amount and currency equal what
-  the edge recorded for the order. The edge logs a mismatch and does not
-  fulfil it. If the edge stopped before it wrote the session id down, it
-  adopts the signed event's id, since only this edge's gate can have named
-  the order in it.
-- **The registrar never holds the Stripe key.** A separate unit,
-  `losos-stripe-gate` (`losos-registrar stripe-gate`), is the only process
-  that has it. The registrar talks to the gate over a Unix socket
-  (`/run/losos-stripe-gate/gate.sock`, 0600) and may ask only to create an
-  account, tag an account, check an account, make an onboarding link, start a
-  Checkout Session, verify a webhook signature, or settle a held market
-  payment. The gate refuses a checkout whose destination is not an `acct_...`
-  id, whose currency differs from the configured one, whose fee exceeds the
-  20% ceiling or the whole amount, whose return URL is not a plain http(s)
-  URL, or whose session lifetime is more than a day. It also refuses a
-  non-`https` Stripe endpoint. To settle, the gate reads the payment back
-  from Stripe itself and splits only a charge it made for the market,
-  between its buyer and the seller named at checkout: never more back than
-  was paid, nothing back once the seller has been paid, nothing while the
-  payment is disputed, and each refund and transfer at most once. There is
-  no "forward this to Stripe" operation. A compromised registrar therefore
-  cannot read the key, cannot send money anywhere but a connected account
-  within the gate's fee limits or back to the buyer who paid it, and cannot
-  move the platform's own money. It can still ask for checkouts and
-  settlements, because that is its job. Both units run as
-  processes on the same machine, and root on the edge can still reach both.
-  As a second layer, the registrar's unit marks the sealed blobs and the
-  gate's credential directory inaccessible.
-- The edge never stores the Stripe secrets in plaintext. They live as
-  `systemd-creds` blobs, sealed with TPM2 where the edge has one and the host
-  key otherwise, and reach the gate through `LoadCredentialEncrypted=`. They
-  are plaintext only in that unit's private credential tmpfs, and a copy of
-  `/var` carries ciphertext only. Rotating a secret means sealing a new blob
-  and restarting `losos-stripe-gate`. A missing blob skips the gate, which
-  turns the market off (503) and nothing else. The gate is its own unit, so
-  the edge gateway in the registrar never notices.
-- **The Stripe account carries the box's UUID, not its recovery code.** The
+- A payment only counts when the chain shows it: the order's id, the amount,
+  the escrow and the seller's address, with enough confirmations.
+- **The registrar holds no key that can move money alone.** A payment waits
+  in the escrow and moves only with two of three keys: the buyer's box, the
+  seller's box and the edge's releaser. A compromised registrar can refuse
+  to sign, but cannot pay anyone.
+- The edge never stores its RPC endpoints or the releaser key in plaintext.
+  They live as `systemd-creds` blobs, sealed with TPM2 where the edge has
+  one and the host key otherwise, and reach the registrar through
+  `LoadCredentialEncrypted=`. A copy of `/var` carries ciphertext only. A
+  missing blob makes that network answer 503.
+- **The market knows the box by its UUID, not its recovery code.** The
   recovery code is a credential and stays on the box. The box sends a one-way
   value derived from it, the first 16 bytes of
   `SHA-256("losos-box-id-v1:" + code)` formatted as a UUID. It is stable for
   the life of the installation and reveals nothing the code could be
   recovered from. The registrar checks that it is a canonical UUID. The
   browser cannot choose it, because lososd adds it itself.
-- Secret files are shape-checked (`sk_`/`rk_`, `whsec_`) before use.
 - `market.json` is 0600 and written atomically. A file that does not parse
   stops the edge from starting. Treating it as empty would forget who has
   paid for what.
-- Stripe's error text and endpoints stay in the journal; callers get a fixed
-  message.
+- Chain and RPC errors stay in the journal; callers get a fixed message.
 
 ## Paying with USDC
 
-An edge can settle storage, compute and machine orders in USDC instead of
-Stripe. Hardware stays on Stripe. The edge chooses which networks it accepts:
+The edge settles storage, compute and machine orders in USDC. It chooses
+which networks it accepts:
 
 | Network      | For a test edge  |
 | ------------ | ---------------- |
@@ -444,10 +335,8 @@ names one. Solana settles in seconds for a fraction of a cent, so the pane
 offers it first. An edge without the program offers Solana only when it also
 takes direct payments, since nothing paid there could be held.
 
-An edge runs on live networks or on test networks, never both. On an edge
-that takes cards the mode follows its Stripe key: live networks with a
-`sk_live_` key, test networks with a `sk_test_` key. An edge that takes coins
-only runs in the mode of its networks. The registrar refuses a mix, so a test
+An edge runs on live networks or on test networks, never both, and runs in
+the mode of its networks. The registrar refuses a mix, so a test
 payment cannot land in the live ledger. Each network has its own RPC
 endpoint, sealed with systemd-creds and read only by the registrar. The operator notes kept with
 the source (`docs/ci-and-releases.md`) cover setting it up.
@@ -464,7 +353,7 @@ the source (`docs/ci-and-releases.md`) cover setting it up.
    browser. The box never receives it.
 2. The pane lists the wallet's USDC on each network, next to the coin that
    pays that network's fees: ETH, or SOL on Solana.
-3. Order from the shelf. There is no Stripe page. The pane shows the USDC
+3. Order from the shelf. There is no other page. The pane shows the USDC
    amount and asks which network to pay on. It offers Solana's escrow first,
    unless the wallet holds the USDC only on another network; then the
    network where the wallet holds enough at the lowest fee.
@@ -635,7 +524,7 @@ directly on an edge without the escrow program. The edge checks each signature a
 only the addresses. A seller with only one of the two set is offered to
 buyers on that kind of network only. Import
 the same phrase into MetaMask, Rabby, Rainbow, Trust Wallet or Phantom when
-you want to spend it. There is no Stripe connected account for these sales.
+you want to spend it.
 
 :::warning[A wallet made here stays in one browser]
 A wallet created on the Market pane lives only in that browser, so the pane
@@ -771,6 +660,22 @@ $5,000 and 24 above that; a short payment, an overpayment and a late one are
 handled as for Bitcoin. The payment is shielded, so a paid order names Zcash
 as its network without a link to an explorer.
 
+## Hardware from Diagrams
+
+With `losos.lab.ordering.enable` on, LosOS Diagrams has an Order button
+that buys a diagram's parts from the official edge's hardware catalogue.
+The edge prices the cart itself from its catalogue
+(`losos.edgeGateway.market.hardware.items`) and refuses a country outside
+`hardware.countries`. The order (`POST /market/hardware/orders`) keeps the
+shipping address and the wallet that will pay, and answers with the
+amount and the EVM networks it takes. The page then sends one USDC
+transfer of that amount from that wallet to the edge's treasury, from the
+box's own wallet (its password opens it) or from a wallet in the browser,
+and `POST /market/hardware/pay` checks it on chain the way coin fees are
+checked. A transfer counts once, for one order. An unpaid order is dropped
+after seven days. The operator ships from the paid orders in the edge's
+ledger (`hardware_orders` in `market.json`).
+
 ## Platform fees on coin sales
 
 A Bitcoin, Monero or Zcash payment reaches the seller's wallet whole, so the
@@ -811,16 +716,14 @@ from until then.
 
 ## Not covered
 
-- **Disputes, and refunds the edge did not make.** The operator handles a
-  card dispute in the Stripe dashboard. A refund for any other reason after the
-  seller was paid is the operator's call, with `reverse_transfer` so the
-  seller's share comes back too.
+- **Disputes, and refunds the edge did not make.** A refund after the seller
+  was paid is between the buyer and the seller: the escrow has already
+  released the payment.
 - **Metering compute.** The compute credit is a ledger entry, and nothing
   schedules against it yet, so there is nothing to meter. What can be
   enforced is: bought storage is capped by its claim's size, the backup
   door is shut once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are
   stopped.
-- **Tax, invoicing and seller verification** beyond what Stripe's onboarding
-  does. Running a marketplace has legal duties that depend on where you
+- **Tax, invoicing and seller verification.** Running a marketplace has legal duties that depend on where you
   operate. This is an experiment, not advice.

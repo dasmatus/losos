@@ -110,7 +110,7 @@ export function useDomains(enabled: boolean): DomainsData {
 
   /* One change at a time; the reply is the whole view, so it replaces the
    * state directly rather than asking again. A refusal is a toast with the
-   * edge's own sentence: "taken by another box", "needs a Stripe account". */
+   * edge's own sentence: "taken by another box", "needs a payout address". */
   const act = React.useCallback(
     async (fn: () => ReturnType<typeof getDomains>, done: () => void): Promise<boolean> => {
       setBusy(true);

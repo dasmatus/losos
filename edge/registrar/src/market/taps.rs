@@ -462,7 +462,7 @@ impl Market {
     }
 
     fn tap_network(&self, network: Option<&str>) -> Result<UsdcChain, MarketError> {
-        let usdc = self.opts.usdc.as_ref().ok_or(MarketError::Unconfigured)?;
+        let usdc = &self.opts.usdc;
         let chain = Self::usdc_chain(usdc, network)?;
         if chain.pay.is_none() {
             return Err(MarketError::Invalid(
@@ -1003,9 +1003,7 @@ impl Market {
     /// notice taps a wallet closed, close the taps of ended meters, settle
     /// what is due, and finish meters with nothing left to bill.
     pub async fn taps_pass(&self) {
-        let Some(usdc) = self.opts.usdc.as_ref() else {
-            return;
-        };
+        let usdc = &self.opts.usdc;
         let now = now_secs();
         let snapshot = {
             let mut state = self.state.lock().await;
@@ -1273,8 +1271,9 @@ mod tests {
 
     use super::*;
     use crate::inference::{HeadFuture, HeadSpec, Heads, InferenceOpts};
+    use crate::market::Mode;
     use crate::market::{MarketOpts, Seller, DEFAULT_COIN_FEE_LIMIT, DEFAULT_STORAGE_CLASS};
-    use crate::stripe_mode::StripeMode;
+    use crate::stablecoin::sepolia_opts as usdc;
 
     const BUYER: &str = "buyer-box";
     const WALLET: &str = "0x00000000000000000000000000000000000000b1";
@@ -1600,24 +1599,6 @@ mod tests {
         lenders: Vec<(String, u16, u64)>,
     }
 
-    fn usdc() -> UsdcOpts {
-        UsdcOpts {
-            chains: vec![UsdcChain {
-                network: crate::stablecoin::network("base-sepolia").unwrap(),
-                rpc_file: "/nonexistent".into(),
-                pay: Some("0x00000000000000000000000000000000000e5c40".into()),
-                treasury: "0x0101010101010101010101010101010101010101".into(),
-                genesis: None,
-            }],
-            ens_rpc_file: None,
-            price_sources: [
-                crate::coins::PriceSource::kraken(),
-                crate::coins::PriceSource::coingecko(),
-            ],
-            releaser_file: None,
-        }
-    }
-
     /// An edge with two boxes lending 8 and 24 GiB, a 32 GiB model, and a
     /// buyer with nothing in the escrow yet.
     async fn world() -> World {
@@ -1627,15 +1608,13 @@ mod tests {
             st.sellers.insert(
                 format!("seller-{n}"),
                 Seller {
-                    account_id: String::new(),
-                    ready: false,
                     box_uuid: None,
                     payout: Some(seller_address(n)),
                     payout_solana: None,
                 },
             );
         }
-        st.mode = Some(StripeMode::Test);
+        st.mode = Some(Mode::Test);
         let file = dir.path().join("market.json");
         std::fs::write(
             dir.path().join("market-test.json"),
@@ -1645,18 +1624,15 @@ mod tests {
         let chain = Arc::new(MemoryEscrow::default());
         let market = Market::open(MarketOpts {
             state_file: file.to_string_lossy().into_owned(),
-            gate_socket: "/nonexistent".into(),
-            return_url: "https://example.test/market".into(),
             currency: "usd".into(),
             fee_bps: 400,
             storage_class: DEFAULT_STORAGE_CLASS.into(),
             storage_image: None,
             hardware_catalogue: None,
             vms: None,
-            usdc: Some(usdc()),
+            usdc: usdc(),
             btc: None,
             xmr: None,
-            cards: false,
             zec: None,
             coin_fee_limit: DEFAULT_COIN_FEE_LIMIT,
             offline_refund_secs: crate::slots::DEFAULT_OFFLINE_SECS,
@@ -1665,7 +1641,6 @@ mod tests {
         .await
         .unwrap()
         .with_tap_chain(chain.clone());
-        market.use_mode(StripeMode::Test).await.unwrap();
         let models = dir.path().join("models.json");
         std::fs::write(
             &models,

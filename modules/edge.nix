@@ -254,7 +254,7 @@ let
   # and answer every tenant's /heartbeat with 503. `buffering` makes Traefik
   # read the whole body before it forwards anything, so a slow body costs a
   # Traefik goroutine and not a registrar permit; its cap matches the
-  # registrar's largest (MAX_WEBHOOK_BYTES, the Stripe webhook). `inFlightReq`
+  # registrar's largest (MAX_WEBHOOK_BYTES, the onramp's webhook). `inFlightReq`
   # then holds any one source address to a handful of requests at once,
   # keyed by the remote address Traefik itself saw. The registrar also stops
   # pruning while it is shedding (reconcile_once in server.rs), so what a
@@ -816,29 +816,8 @@ let
     computeWindowsFile
   ];
 
-  # The Stripe key lives in a unit of its own, `losos-stripe-gate`
-  # (`losos-registrar stripe-gate`), and nowhere else. The registrar — the
-  # internet-facing process, which also carries the master proxy — never holds
-  # it: it asks the gate over a Unix socket for the few things it may need
-  # (create an account carrying the box UUID, tag, check or link one, start a
-  # checkout, verify a webhook) and the gate refuses anything outside the
-  # operator's limits (destination account shape, currency, fee ceiling,
-  # session lifetime). The blobs are sealed with systemd-creds and handed to
-  # the gate by LoadCredentialEncrypted=, so they are plaintext only in that
-  # unit's private credential tmpfs. A missing blob skips the gate
-  # (ConditionPathExists) and the registrar answers 503 for /market/*; since
-  # the gate is its own unit, a blob that will not decrypt cannot touch the
-  # proxy, which is why the older ExecStartPre dance is gone.
-  gateSocket = "/run/losos-stripe-gate/gate.sock";
-  gateSealed = [
-    (toString cfg.market.stripeSecretKeySealed)
-    (toString cfg.market.webhookSecretSealed)
-  ];
-
-  # The hardware the edge sells, read by both the registrar and the gate.
-  # The Stripe gate runs only for an edge that takes cards; a coins-only
-  # edge (losos.edgeGateway.market.cards.enable = false) has no Stripe account.
-  gateOn = cfg.market.enable && cfg.market.cards.enable;
+  # The hardware the edge sells: the registrar shows it and checks a cart
+  # against it.
   hardwareOn = cfg.market.enable && cfg.market.hardware.enable;
   hardwareCatalogue = pkgs.writeText "losos-hardware.json" (
     builtins.toJSON {
@@ -851,23 +830,12 @@ let
       }) cfg.market.hardware.items;
     }
   );
-  hardwareArgs =
-    flag:
-    lib.optionals hardwareOn [
-      flag
-      "${hardwareCatalogue}"
-    ];
 
-  # Market half of `serve`. Without --market-gate-socket every /market/*
-  # route answers 503, so an edge that leaves the market off parses exactly the
+  # Market half of `serve`. Without --market-usdc every /market/* route
+  # answers 503, so an edge that leaves the market off parses exactly the
   # arguments it always did.
   marketServeArgs =
-    lib.optionals gateOn [
-      "--market-gate-socket"
-      gateSocket
-    ]
-    ++ lib.optionals (cfg.market.enable && !cfg.market.cards.enable) [ "--market-no-cards" ]
-    ++ lib.optionals (cfg.market.enable && cfg.market.directPay) [ "--market-direct-pay" ]
+    lib.optionals (cfg.market.enable && cfg.market.directPay) [ "--market-direct-pay" ]
     ++ lib.optionals cfg.market.enable [
       "--market-state-file"
       "/var/lib/losos-registrar/market.json"
@@ -886,11 +854,10 @@ let
       "--market-storage-image"
       restServerRef
     ]
-    ++ lib.optionals (cfg.market.enable && cfg.market.returnUrl != "") [
-      "--market-return-url"
-      cfg.market.returnUrl
+    ++ lib.optionals hardwareOn [
+      "--market-hardware-catalogue"
+      "${hardwareCatalogue}"
     ]
-    ++ hardwareArgs "--market-hardware-catalogue"
     ++ vmServeArgs
     ++ usdcServeArgs
     ++ btcServeArgs
@@ -1365,23 +1332,11 @@ in
         '';
       }
       {
-        assertion = gateOn -> cfg.market.returnUrl != "";
+        assertion = cfg.market.enable -> cfg.market.usdc.enable;
         message = ''
-          losos.edgeGateway.market.cards.enable requires losos.edgeGateway.market.returnUrl:
-          the page Stripe sends buyers and sellers back to after Checkout and
-          onboarding.
+          losos.edgeGateway.market.enable needs losos.edgeGateway.market.usdc.enable:
+          every order is invoiced in USDC, and coins ride on that invoice.
         '';
-      }
-      {
-        assertion = (cfg.market.enable && !cfg.market.cards.enable) -> cfg.market.usdc.enable;
-        message = ''
-          losos.edgeGateway.market.cards.enable = false needs losos.edgeGateway.market.usdc.enable:
-          without cards the market takes coins, and USDC is the checkout they ride on.
-        '';
-      }
-      {
-        assertion = hardwareOn -> cfg.market.cards.enable;
-        message = "losos.edgeGateway.market.hardware.enable needs losos.edgeGateway.market.cards.enable: hardware is paid by card.";
       }
       {
         assertion = cfg.market.usdc.enable -> cfg.market.enable;
@@ -1414,8 +1369,8 @@ in
           in
           lib.length modes <= 1;
         message = ''
-          losos.edgeGateway.market.usdc.networks mixes test and live networks; one edge
-          settles in the mode of its Stripe key.
+          losos.edgeGateway.market.usdc.networks mixes test and live networks; the
+          networks are the market's mode, and one edge has one.
         '';
       }
       {
@@ -1647,7 +1602,6 @@ in
         "network-online.target"
       ]
       ++ lib.optional meshEnabled "losos-mesh-rbac.service"
-      ++ lib.optional gateOn "losos-stripe-gate.service"
       ++ lib.optional btcOn "bitcoind-losos.service"
       ++ lib.optional xmrOn "losos-monero-wallet.service";
       # Wants, not Requires, on the RBAC extractor: the master-proxy half must
@@ -1658,7 +1612,6 @@ in
         "network-online.target"
       ]
       ++ lib.optional meshEnabled "losos-mesh-rbac.service"
-      ++ lib.optional gateOn "losos-stripe-gate.service"
       ++ lib.optional btcOn "bitcoind-losos.service"
       ++ lib.optional xmrOn "losos-monero-wallet.service";
       # A changed seed is read at start, like the box's.
@@ -1676,13 +1629,6 @@ in
         # Runs as root; deliberately no ProtectSystem (would make /etc RO).
         PrivateTmp = true;
         NoNewPrivileges = true;
-      }
-      // lib.optionalAttrs gateOn {
-        # Second layer behind the gate: the registrar cannot read the sealed
-        # blobs or the gate's credential directory, even as root.
-        InaccessiblePaths = map (path: "-${path}") gateSealed ++ [
-          "-/run/credentials/losos-stripe-gate.service"
-        ];
       }
       // lib.optionalAttrs (registrarCreds != [ ]) {
         # Plaintext only in this unit's credential directory, read per request.
@@ -1852,69 +1798,6 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${config.services.knot.package}/bin/knotc --socket=/run/knot/knot.sock zone-reload ${dnsCfg.zone}";
-      };
-    };
-
-    # ── losos-stripe-gate (the only holder of the Stripe key) ────────────
-    systemd.services.losos-stripe-gate = lib.mkIf gateOn {
-      description = "losos Stripe gate — holds the Stripe key for the registrar";
-      wantedBy = [ "multi-user.target" ];
-      before = [ "losos-registrar.service" ];
-      # The registrar wants, not requires, the gate: see `gateSocket`.
-      unitConfig.ConditionPathExists = gateSealed;
-      serviceConfig = {
-        ExecStart = lib.concatStringsSep " " (
-          [
-            "${registrar}/bin/losos-registrar"
-            "stripe-gate"
-            "--socket"
-            gateSocket
-            "--stripe-key-file"
-            "%d/stripe-secret-key"
-            "--webhook-secret-file"
-            "%d/stripe-webhook-secret"
-            "--currency"
-            cfg.market.currency
-            "--stripe-api"
-            (utils.escapeSystemdExecArg cfg.market.stripeApi)
-            # The same two values the registrar is given. The gate holds every
-            # Checkout and onboarding link to them exactly, so a compromised
-            # registrar can neither raise the platform's cut past what the
-            # operator set nor send buyers and sellers to a page of its choosing.
-            "--fee-bps"
-            (toString cfg.market.feeBps)
-            "--return-url"
-            (utils.escapeSystemdExecArg cfg.market.returnUrl)
-          ]
-          ++ hardwareArgs "--hardware-catalogue"
-        );
-        LoadCredentialEncrypted = [
-          "stripe-secret-key:${toString cfg.market.stripeSecretKeySealed}"
-          "stripe-webhook-secret:${toString cfg.market.webhookSecretSealed}"
-        ];
-        DynamicUser = true;
-        RuntimeDirectory = "losos-stripe-gate";
-        RuntimeDirectoryMode = "0755";
-        Restart = "always";
-        RestartSec = 5;
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-          "AF_INET6"
-        ];
-        RestrictNamespaces = true;
-        LockPersonality = true;
-        MemoryDenyWriteExecute = true;
-        SystemCallArchitectures = "native";
-        CapabilityBoundingSet = "";
       };
     };
 

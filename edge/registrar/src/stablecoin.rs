@@ -1,4 +1,4 @@
-//! USDC settlement for the market, beside Stripe.
+//! USDC settlement for the market.
 //!
 //! On an EVM chain a buyer's wallet calls `pay` on
 //! [`LososEscrow`](https://github.com/dasmatus/losos/blob/main/edge/contracts/src/LososEscrow.sol),
@@ -23,8 +23,8 @@
 //!
 //! Prices stay in cents, the market's minor unit. USDC has six decimals on
 //! every chain here, so one cent is 10_000 base units. Each network is test
-//! or live, the same split the Stripe key's prefix makes: the chain is the
-//! mode, and a setting cannot disagree with it. An edge settles on one or
+//! or live: the chain is the market's mode, and a setting cannot disagree
+//! with it. An edge settles on one or
 //! more networks of the same mode; the buyer picks one per order.
 
 use std::path::Path;
@@ -1388,6 +1388,26 @@ pub(crate) fn sign_personal(secret: &[u8; 32], message: &[u8]) -> String {
     bytes[..64].copy_from_slice(&signature.to_bytes());
     bytes[64] = u8::from(recid) + 27;
     format!("0x{}", to_hex(&bytes))
+}
+
+/// One Base Sepolia network with an escrow, for tests.
+#[cfg(test)]
+pub(crate) fn sepolia_opts() -> UsdcOpts {
+    UsdcOpts {
+        chains: vec![UsdcChain {
+            network: network("base-sepolia").unwrap(),
+            rpc_file: "/nonexistent".into(),
+            pay: Some("0x00000000000000000000000000000000000e5c40".into()),
+            treasury: "0x0101010101010101010101010101010101010101".into(),
+            genesis: None,
+        }],
+        ens_rpc_file: None,
+        price_sources: [
+            crate::coins::PriceSource::kraken(),
+            crate::coins::PriceSource::coingecko(),
+        ],
+        releaser_file: None,
+    }
 }
 
 #[cfg(test)]

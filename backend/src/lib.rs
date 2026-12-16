@@ -58,6 +58,7 @@ pub mod forge;
 pub mod forum;
 pub mod grow;
 pub mod guard;
+pub mod hardware_order;
 pub mod host_name;
 pub mod http;
 pub mod ical;

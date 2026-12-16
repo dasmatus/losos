@@ -165,11 +165,6 @@ export default defineMessages({
     sk: "Mena (tri malé písmená)",
     de: "Währung (drei kleine Buchstaben)",
   },
-  "manage.edge.returnUrl": {
-    en: "Return address after checkout (https://…)",
-    sk: "Adresa návratu po checkoute (https://…)",
-    de: "Rückkehradresse nach Checkout (https://…)",
-  },
   "manage.edge.directPay": { en: "Pay sellers directly", sk: "Platiť predajcom priamo", de: "Verkäufer direkt bezahlen" },
   "manage.edge.imageDefault": {
     en: "Image default: {value}",

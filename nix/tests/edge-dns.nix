@@ -19,7 +19,7 @@
 #      with the SOA serial the file carries. What the settings say is the
 #      boxes' to check (backend/access/src/gateway/check.rs), not this test's.
 #   3. `/domains/list` now answers 200 and says why this box may not add a
-#      domain: the edge runs no market, so there is no Stripe account to
+#      domain: the edge runs no market, so it knows no payout address to
 #      vouch for it. It carries the box's relay pass, because the edge keeps
 #      a route table (losos.edgeGateway.dns.relayRoutes).
 #   4. DNSSEC and the box's wallet: Knot signs the zone, the box binds a
@@ -43,7 +43,7 @@
 #      in relay-routes.json (0600) beside the registry, and is still there
 #      after the registrar restarts.
 #
-# The box labels and the custom-domain checks themselves (Stripe data, the
+# The box labels and the custom-domain checks themselves (the payout address, the
 # TXT token, the CNAME, Traefik routers) are covered against a real
 # registrar in edge/registrar/tests/domains.rs; this test is the NixOS
 # wiring those tests cannot reach.
@@ -247,12 +247,12 @@ pkgs.testers.nixosTest {
           edge.succeed("systemctl show -p Result losos-dns-reload.service | grep -qx Result=success")
           edge.succeed("journalctl -u knot.service | grep -q 'boxes.example.test'")
 
-      with subtest("claimed without a market: the box is told Stripe has not vouched"):
+      with subtest("claimed without a market: the box is told it has no payout address"):
           body, code = domains_list()
           assert code == "200", (code, body)
           view = json.loads(body)
           assert view["eligible"] is False, view
-          assert view["reason"] == "stripeAccount", view
+          assert view["reason"] == "noPayout", view
           assert view["addresses"] == ["${edgeIp}"], view
           assert view["relay_pass"].startswith("v1."), view
           print(json.dumps(view, indent=2))

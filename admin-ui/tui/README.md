@@ -172,14 +172,14 @@ never touch a keychain. `edge secret set` reads the value from stdin.
 Without `LOSOS_CI=1`, `losos` ignores the four variables.
 
 ```yaml
-- run: printf '%s' "$VALUE" | losos edge secret set stripe-secret-key
+- run: printf '%s' "$VALUE" | losos edge secret set usdc-rpc-base
   env:
     LOSOS_CI: "1"
     LOSOS_CI_GPG_KEY: ${{ secrets.LOSOS_CI_GPG_KEY }}
     LOSOS_EDGE_TOKEN: ${{ secrets.LOSOS_EDGE_TOKEN }}
     LOSOS_EDGE_URL: ${{ vars.LOSOS_EDGE_URL }}
     LOSOS_EDGE_HOST_KEY: ${{ vars.LOSOS_EDGE_HOST_KEY }}
-    VALUE: ${{ secrets.STRIPE_KEY }}
+    VALUE: ${{ secrets.USDC_RPC_BASE }}
 ```
 
 ## Develop

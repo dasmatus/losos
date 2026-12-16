@@ -149,8 +149,8 @@ export function DomainWallet({
       </Row>
     );
   } else if (wallet !== null) {
-    // A binding outlives the names it was made for (a label lapses with its
-    // Stripe account), and the owner can still take it off.
+    // A binding outlives the names it was made for (a label lapses when the
+    // box has no payout address), and the owner can still take it off.
     body = (
       <>
         {names.length === 0 && (

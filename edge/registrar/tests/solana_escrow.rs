@@ -17,7 +17,6 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use common::coins::start_stripe;
 use common::{Edge, KubeStub, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::evm_tx::Releaser;
 use losos_registrar::solana::base58_encode;
@@ -25,9 +24,7 @@ use losos_registrar::solana_escrow::{
     associated_token_address, check_final, config_address, find_program_address, key,
     vault_address, SolanaReleaser, SYSTEM_PROGRAM, TOKEN_PROGRAM,
 };
-use losos_registrar::stablecoin::{
-    network, payout_message, UsdcChain, UsdcOpts, USDC_SOLANA_DEVNET,
-};
+use losos_registrar::stablecoin::{network, payout_message, UsdcChain, USDC_SOLANA_DEVNET};
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
 
@@ -587,18 +584,6 @@ async fn mesh() -> &'static KubeStub {
     ))
 }
 
-fn silent_prices() -> [losos_registrar::coins::PriceSource; 2] {
-    use losos_registrar::coins::PriceSource;
-    [
-        PriceSource::Kraken {
-            base: "http://127.0.0.1:9".to_string(),
-        },
-        PriceSource::CoinGecko {
-            base: "http://127.0.0.1:9".to_string(),
-        },
-    ]
-}
-
 /// The default edge: no direct payments, Solana held in the escrow.
 async fn start(
     tag: &str,
@@ -608,38 +593,29 @@ async fn start(
     state: Option<&Value>,
     kube: &KubeStub,
 ) -> Edge {
-    let stripe = start_stripe().await;
-    let url = url.to_string();
     let genesis = genesis.to_string();
     let treasury = treasury.to_string();
     let kube_api = kube.base.clone();
     Edge::start_market_full(
         tag,
         &tenants(),
-        &stripe,
+        url,
         &[("seller-box", false)],
         state,
         move |opts, dir| {
-            std::fs::write(dir.join("usdc-rpc-url"), &url).expect("rpc url");
             std::fs::write(dir.join("usdc-releaser-key"), RELEASER_KEY).expect("key");
             std::fs::write(dir.join("kube.token"), common::KUBE_TOKEN).expect("kube token");
             opts.kube_api = kube_api;
             opts.kube_token_file = Some(dir.path_str("kube.token"));
             let market = opts.market.as_mut().expect("market on");
-            market.currency = "usd".to_string();
             market.direct_pay = false;
-            market.usdc = Some(UsdcOpts {
-                chains: vec![UsdcChain {
-                    network: network("solana-devnet").unwrap(),
-                    rpc_file: dir.path_str("usdc-rpc-url"),
-                    pay: Some(PROGRAM.to_string()),
-                    treasury,
-                    genesis: Some(genesis),
-                }],
-                ens_rpc_file: None,
-                price_sources: silent_prices(),
-                releaser_file: Some(dir.path_str("usdc-releaser-key")),
-            });
+            market.usdc.chains = vec![UsdcChain {
+                network: network("solana-devnet").unwrap(),
+                rpc_file: dir.path_str("usdc-rpc-url"),
+                pay: Some(PROGRAM.to_string()),
+                treasury,
+                genesis: Some(genesis),
+            }];
         },
     )
     .await

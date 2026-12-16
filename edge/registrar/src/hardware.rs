@@ -1,15 +1,10 @@
 //! Hardware the edge's operator sells: boxes and gateways, ordered from the
 //! LosOS Lab of a box that has `losos.lab.ordering.enable`.
 //!
-//! Unlike the market this is not a trade between tenants. The platform sells
-//! its own goods, so a Checkout Session is a plain charge with no destination
-//! and no fee, and Stripe collects the shipping address. Nothing is stored
-//! here: the session's metadata names the box and the order, and the
-//! operator ships from the Stripe dashboard.
-//!
-//! The catalogue is one JSON file both processes read: the registrar to show
-//! it and to check a cart, the Stripe gate to price every line itself, so a
-//! compromised registrar cannot charge a price the operator never set.
+//! Unlike the market this is not a trade between tenants: the platform
+//! sells its own goods. The catalogue is one JSON file the operator writes;
+//! the registrar shows it and checks a cart against it, so every price is
+//! one the operator set.
 
 use std::collections::BTreeSet;
 
@@ -25,11 +20,11 @@ pub const MAX_LINES: usize = 8;
 const MAX_ITEMS: usize = 16;
 /// Highest unit price, in minor units: 10 000.00.
 const MAX_UNIT_AMOUNT: u64 = 1_000_000;
-/// Stripe's smallest charge in the supported currencies is 0.50.
+/// The smallest price an item may have: 0.50.
 const MIN_UNIT_AMOUNT: u64 = 50;
 const MAX_NAME: usize = 80;
 const MAX_DETAIL: usize = 200;
-/// Stripe's shipping countries are ISO 3166-1 alpha-2.
+/// Shipping countries, ISO 3166-1 alpha-2.
 const MAX_COUNTRIES: usize = 64;
 
 /// One thing for sale.

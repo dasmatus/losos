@@ -3,8 +3,8 @@
 #
 # Two VMs:
 #
-#   * `edge` runs the registrar with the market on (a Stripe gate in test
-#     mode, so no Stripe is reached), its API behind TLS as a real edge has
+#   * `edge` runs the registrar with the market on (USDC on a test network,
+#     whose chain is never reached), its API behind TLS as a real edge has
 #     it, a ledger seeded with one paid, bound storage order of mattbox's,
 #     and a stand-in for the mesh's apiserver. The stand-in records what the
 #     registrar creates (the order's Secret, Deployment and Service) and
@@ -65,10 +65,11 @@ let
       -CAcreateserial -days 3650 -extfile ext -out $out/tls.pem
   '';
 
-  # Shaped like the real thing, because the gate checks both before it
-  # serves anything. A `sk_test_` key puts the market in test mode.
-  stripeKey = pkgs.writeText "stripe-key" "sk_test_vm_0123456789abcdefghijklmnop";
-  webhookSecret = pkgs.writeText "webhook-secret" "whsec_vm_0123456789abcdefghijklmnopqrstuv";
+  # A test network puts the market in test mode. Its RPC URL points at a
+  # closed port: nothing here reads the chain. The releaser key is anvil's
+  # second default key.
+  rpcUrl = pkgs.writeText "usdc-rpc" "http://127.0.0.1:9";
+  releaserKey = pkgs.writeText "usdc-releaser-key" "59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 
   stateDir = "/var/lib/losos-registrar";
   tenants = pkgs.writeText "tenants.json" (
@@ -96,9 +97,8 @@ let
         unit_price = 100;
         amount = 500;
         fee = 20;
-        currency = "eur";
+        currency = "usd";
         status = "paid";
-        session_id = null;
         created_at = 1760000000;
         paid_at = 1760000100;
         expires_at = 4102444800;
@@ -179,36 +179,14 @@ pkgs.testers.nixosTest {
       serviceConfig.ExecStart = kubeStub;
     };
 
-    systemd.services.losos-stripe-gate = {
-      description = "the Stripe gate, in test mode";
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        ExecStart = lib.escapeShellArgs [
-          registrar
-          "stripe-gate"
-          "--socket"
-          "/run/losos-stripe-gate/gate.sock"
-          "--stripe-key-file"
-          stripeKey
-          "--webhook-secret-file"
-          webhookSecret
-        ];
-        RuntimeDirectory = "losos-stripe-gate";
-      };
-    };
-
     systemd.services.losos-registrar = {
       description = "the registrar with the market and the backup door";
       wantedBy = [ "multi-user.target" ];
       after = [
-        "losos-stripe-gate.service"
         "losos-kube-stub.service"
         "systemd-tmpfiles-setup.service"
       ];
-      wants = [
-        "losos-stripe-gate.service"
-        "losos-kube-stub.service"
-      ];
+      wants = [ "losos-kube-stub.service" ];
       environment.RUST_LOG = "info";
       serviceConfig.ExecStart = lib.escapeShellArgs [
         registrar
@@ -231,10 +209,10 @@ pkgs.testers.nixosTest {
         "http://127.0.0.1:6444"
         "--kube-token-file"
         "${stateDir}/kube-token"
-        "--market-gate-socket"
-        "/run/losos-stripe-gate/gate.sock"
-        "--market-return-url"
-        "https://edge/market/return"
+        "--market-usdc"
+        "network=base-sepolia,rpc=${rpcUrl},treasury=0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc,pay=0x5fbdb2315678afecb367f032d93f642f64180aa3"
+        "--market-usdc-releaser-file"
+        releaserKey
         "--market-state-file"
         "${stateDir}/market.json"
         "--market-storage-image"

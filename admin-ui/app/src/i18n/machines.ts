@@ -142,10 +142,10 @@ export default defineMessages({
     de: "{percent} % bekommt, wem die Box gehört, auf der sie läuft, {ours} % bekommt LosOS.",
   },
   "machines.start.button": { en: "Pay and start", sk: "Zaplatiť a spustiť", de: "Bezahlen und starten" },
-  "machines.start.paying": {
-    en: "Pay on Stripe's page in the other tab. The replicas start once the payment arrives; this page shows them as they come up.",
-    sk: "Zaplaťte na stránke Stripe v druhej karte. Repliky sa spustia po prijatí platby a táto stránka ich ukáže, ako budú nabiehať.",
-    de: "Bezahle auf der Seite von Stripe im anderen Tab. Die Replikate starten, sobald die Zahlung da ist, und diese Seite zeigt sie, wie sie hochfahren.",
+  "machines.host.payoutFirst": {
+    en: "Set where you get paid in the wallet on the Market pane, then offer machines here.",
+    sk: "V peňaženke na paneli Trh nastavte, kam vám prídu peniaze, a potom tu ponúknite stroje.",
+    de: "Lege in der Wallet im Bereich Markt fest, wohin du bezahlt wirst, und biete dann hier Maschinen an.",
   },
   "machines.start.caption": {
     en: "Each replica runs for a month on the box you pick and stops when the month runs out. The box keeps its disk.",
