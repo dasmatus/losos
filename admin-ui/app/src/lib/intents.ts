@@ -8,6 +8,7 @@
  *
  *   Mail      /mail?to=a&to=b&cc=…&subject=…&body=…&attach=<cloud path>…
  *   Chat      /chat/?with=<Matrix ID or sign-in name>[&call=voice|video]
+ *             /chat/?with=…&text=…              sends `text` to them
  *             /chat/?share=<cloud path>…&text=…   (Chat asks which room)
  *   Contacts  /contacts?person=<sign-in name>   /contacts?id=<contact id>
  *   Cloud     /cloud/files?fileid=<id>          the file in its folder
@@ -73,11 +74,13 @@ export function withoutMailIntent(search: URLSearchParams): string {
 }
 
 /** `/chat/?with=…`: the direct room with someone, and a call in it when
- *  asked. `person` is a Matrix ID, or a sign-in name on this box, which
- *  Chat turns into one. */
-export function chatWithHref(person: string, options: { call?: "voice" | "video" } = {}): string {
+ *  asked, or `text` sent to them (the Overview's quick message). `person`
+ *  is a Matrix ID, or a sign-in name on this box, which Chat turns into
+ *  one. */
+export function chatWithHref(person: string, options: { call?: "voice" | "video"; text?: string } = {}): string {
   const q = new URLSearchParams({ with: person });
   if (options.call !== undefined) q.set("call", options.call);
+  if (options.text !== undefined && options.text.trim() !== "") q.set("text", options.text.trim());
   return `/chat/?${q.toString()}`;
 }
 

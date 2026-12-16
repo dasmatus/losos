@@ -42,14 +42,27 @@ Stránka sa skladá z troch druhov vecí v poradí, v akom ich napíšete:
 - **Komponenty**: tie, ktoré môže použiť dokument LosOS (Callout, Columns,
   Steps, Badge a ďalšie), a `Button`.
 
-Prehľad, ako ho LosOS dodáva, sú len jeho bloky:
+Prehľad, ako ho LosOS dodáva, sú len jeho bloky: pozdrav, vaše nedávne
+súbory, rýchla správa, vaše repozitáre s otvorenými pull requestmi, úlohy
+pridelené vám a widgety. `BoxName` a `Apps`, meno zariadenia a dlaždice
+aplikácií, sú bloky, ktoré stránka môže umiestniť tiež. Karty berú
+`count`, koľko riadkov zobraziť (ak nie je nastavené, šesť), napríklad
+`<Boards count="3" />`.
 
 ```mdx
-<BoxName />
+<Greeting />
 
 <Applying />
 
-<Apps />
+<Setup />
+
+<RecentFiles />
+
+<QuickMessage />
+
+<Repos />
+
+<Boards />
 
 <Glance />
 ```

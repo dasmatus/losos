@@ -30,6 +30,7 @@ import git from "./repos";
 import tracker from "./tracker";
 import gitReview from "./repos-review";
 import home from "./home";
+import homeDesk from "./home-desk";
 import inference from "./inference";
 import install from "./install";
 import diagrams from "./diagrams";
@@ -51,6 +52,7 @@ import office from "./office";
 import paper from "./paper";
 import paperFigures from "./paper-figures";
 import pages from "./pages";
+import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import panes from "./panes";
 import pictures from "./pictures";
@@ -88,6 +90,7 @@ export const MESSAGES = {
   ...shell,
   ...tv,
   ...home,
+  ...homeDesk,
   ...offline,
   ...wizard,
   ...settings,
@@ -129,6 +132,7 @@ export const MESSAGES = {
   ...tour,
   ...tourPeople,
   ...pages,
+  ...pagesDesk,
   ...palette,
   ...pins,
   ...calls,
