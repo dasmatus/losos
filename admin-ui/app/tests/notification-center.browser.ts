@@ -145,10 +145,8 @@ await check('the bell opens a history beside the avatar, grouped by day, and rai
     stored: {
       dnd: false,
       entries: [
-        // Never before midnight: in the first half hour of a day, "half an
-        // hour ago" is yesterday.
-        entry('today-assistant', 'Assistant answered', 'assistant', Math.max(today, now - 10 * 60_000)),
-        entry('today-person', 'New message', 'person', Math.max(today, now - 30 * 60_000), { description: 'Chat: matus: hello' }),
+        entry('today-assistant', 'Assistant answered', 'assistant', now - 10 * 60_000),
+        entry('today-person', 'New message', 'person', now - 30 * 60_000, { description: 'Chat: matus: hello' }),
         entry('yesterday-system', 'Changes applied', 'system', today - 12 * 60 * 60_000, { read: true }),
         entry('earlier-system', 'Copied', 'system', today - 5 * 24 * 60 * 60_000, { read: true }),
       ],

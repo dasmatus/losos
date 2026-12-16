@@ -51,20 +51,7 @@ export type { HandSpan, HandWidget, HandWidgetDraft, LookBackground, LookRespons
 
 /** The pictures the page knows how to show a thumbnail for. The box sends
  *  its own list; a name in neither is drawn as a plain swatch. */
-export const SHIPPED_BACKGROUNDS: readonly string[] = ["tide", "grid", "dusk", "pixels"] as const;
-
-/** The one shipped background that moves: components/pixel-field draws it on
- *  a canvas behind the shell, and its SVG is only the thumbnail and the
- *  pages without JavaScript. */
-export function isPixelField(background: LookBackground | undefined): boolean {
-  return background?.kind === "shipped" && background.name === "pixels";
-}
-
-/** How strong the moving field's cells are under a veil of `veil` percent:
- *  full at 40 and under, fading out toward the thickest veil. */
-export function pixelStrength(veil: number): number {
-  return Math.max(0.15, Math.min(1, (100 - veil) / 60));
-}
+export const SHIPPED_BACKGROUNDS: readonly string[] = ["tide", "grid", "dusk"] as const;
 
 export function shippedUrl(name: string): string {
   return `/backgrounds/${encodeURIComponent(name)}.svg`;
@@ -339,7 +326,7 @@ export const BG_CLASS = "has-bg";
 function applyBackground(look: LookResponse | null): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const url = look === null || isPixelField(look.background) ? null : backgroundUrl(look.background);
+  const url = look === null ? null : backgroundUrl(look.background);
   if (url === null) {
     root.style.removeProperty(BG_IMAGE_VAR);
     root.style.removeProperty(BG_VEIL_VAR);
