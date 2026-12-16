@@ -3153,6 +3153,18 @@ in
     };
 
     # ── LosOS Diagrams ─────────────────────────────────────────────────────
+    # The virtual machines Diagrams once ran (lab.libvirt.enable, port,
+    # images, maxGuests, memoryMiB) went with its device view. An older
+    # overrides.nix may still set them: they keep evaluating, do nothing,
+    # and are off the Advanced pane, so the nightly rebuild goes through.
+    lab.libvirt = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Diagrams' device view. Accepted and ignored.";
+    };
+
     lab.ordering.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
