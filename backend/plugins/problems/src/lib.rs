@@ -31,9 +31,10 @@ pub mod model;
 
 use losos_plugin::{cache, clock, config, dispatch, exec, fs, http, jobs, lock, log};
 use losos_plugin::{Plugin, Request, Response};
-use losos_report::github::{self, Call, Progress, Transport};
 use losos_report::problem::{self, Evidence, Kind};
-use losos_report::{Report, System, SystemFiles, Target};
+use losos_report::{
+    Call, FormFields, Progress, Refusal, Report, System, SystemFiles, Target, Transport,
+};
 use model::{Sent, State};
 use serde_json::{json, Value};
 
@@ -345,9 +346,9 @@ impl Transport for HostTransport {
             Call::Form { url, fields } => http::Request::post(url)
                 .header("accept", "application/json")
                 .header("content-type", "application/x-www-form-urlencoded")
-                .body(github::form(fields).into_bytes()),
+                .body(fields.form_encoded().into_bytes()),
             Call::Get { url, query, token } => {
-                http::Request::get(&format!("{url}?{}", github::form(query)))
+                http::Request::get(&format!("{url}?{}", query.form_encoded()))
                     .header("accept", "application/vnd.github+json")
                     .header("authorization", &format!("Bearer {token}"))
             }
@@ -400,7 +401,7 @@ fn send_job(input: &[u8]) {
         fingerprint: fingerprint.to_owned(),
     };
     let mut transport = HostTransport { id: id.to_owned() };
-    let result = github::send(&target, &report, body, &mut transport, &mut |p| match p {
+    let result = target.send(&report, body, &mut transport, &mut |p| match p {
         Progress::SignIn { uri, code, expires } => set_progress(
             id,
             &json!({ "state": "sign-in", "uri": uri, "code": code,
@@ -427,12 +428,13 @@ fn send_job(input: &[u8]) {
         }
     });
     cache::remove(&cancel_key(id));
-    if let Err(message) = result {
-        let state = if message == "Cancelled." {
+    if let Err(refusal) = result {
+        let state = if refusal == Refusal::Cancelled {
             "cancelled"
         } else {
             "failed"
         };
+        let message = refusal.to_string();
         set_progress(id, &json!({ "state": state, "message": message }));
         log::info(&format!("problem {id} not sent: {message}"));
     }
@@ -454,7 +456,7 @@ fn handle_send(req: &Request, id: &str) -> Response {
     }
     let report = cached_report(id).unwrap_or_else(|| write_report(req, kept));
     let note = req.json_value()["note"].as_str().unwrap_or("").to_owned();
-    let body = losos_report::with_note(&report, NOTE_HEADING, &note);
+    let body = report.with_note(NOTE_HEADING, &note);
     let input = json!({
         "id": id,
         "title": report.title,

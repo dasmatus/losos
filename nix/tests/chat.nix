@@ -69,7 +69,7 @@ let
       pkgs.noto-fonts-color-emoji
     ];
   };
-  picture = ../../admin-ui/themes/brand/salmon.png;
+  picture = ../../admin-ui/app/assets/images/salmon.png;
 in
 
 pkgs.testers.nixosTest {

@@ -345,7 +345,8 @@ sodass eine dort geänderte Farbe alle mitzieht.
 Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Repos**.
 Beide bekommen Logos, die aus `admin-ui/themes/brand/`
 gezeichnet sind. `marks.py` verpackt `salmon.png`, einen lebenden
-Silberlachs, ausgeschnitten aus einem Foto von NOAA Fisheries, in die SVGs
+Silberlachs, ausgeschnitten aus einem Foto von NOAA Fisheries, den
+losos-project/common für LosOS und LosOS Desktop gemeinsam aufbewahrt, in die SVGs
 und kopiert ihn in die SPA und das Handbuch. Der Build rendert daraus jedes
 PNG und die `.ico`. Am 31. Oktober, nach dem eigenen Datum des Betrachters,
 zeigen die Admin-Seiten und das Handbuch stattdessen `plate.png`, einen
@@ -461,7 +462,7 @@ BIOS behält der Kernel den Grafikmodus von GRUB (`gfxpayloadBios =
 `startup-sound.nix` (`losos.startupSound.enable`, standardmäßig an) spielt
 die letzten sieben Sekunden der Musik aus dem Launch-Film, sobald der
 Banner-Dienst läuft, auf jedem Ausgabegerät, das ALSA findet.
-`modules/startup-sound/render.py` synthetisiert ihn beim Bauen, das
+`modules/branding/sound/` in losos-project/common synthetisiert ihn beim Bauen, das
 Repository enthält also keine Aufnahme. Der nächtliche Neustart und der
 Neustart nach einem Update bleiben still: beim Herunterfahren für einen
 Neustart bleibt eine Markierung in `/var/lib/losos-startup-sound` zurück, und

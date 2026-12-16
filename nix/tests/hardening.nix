@@ -44,7 +44,7 @@
 # the same reasoning nix/tests/admin-vm.nix gives. What this file asserts is that
 # the *kernel surface* those two need is untouched; that they then come up is
 # nix/tests/cluster-vm.nix's job.
-{ pkgs }:
+{ pkgs, commonHardening }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
@@ -57,6 +57,7 @@ let
       imports = [
         ../../modules/options.nix
         ../../modules/configuration.nix
+        commonHardening
         ../../modules/hardening.nix
         ../../modules/daemon.nix
       ];

@@ -328,7 +328,8 @@ tam pohne všetkými.
 Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Repos**.
 Obe dostanú logá nakreslené z `admin-ui/themes/brand/`.
 `marks.py` zabalí `salmon.png`, živého lososa kisuča vystrihnutého z
-fotografie NOAA Fisheries, do SVG a skopíruje ho do SPA a príručky. Zostavenie
+fotografie NOAA Fisheries, ktorého losos-project/common uchováva pre LosOS
+aj LosOS Desktop, do SVG a skopíruje ho do SPA a príručky. Zostavenie
 z nich vyrenderuje každé PNG aj `.ico`. 31. októbra, podľa vlastného dátumu
 návštevníka, ukážu administračné stránky a príručka namiesto toho
 `plate.png`, tanier lososa z Matusovej vlastnej fotografie. `brand/CREDITS.md`
@@ -432,7 +433,7 @@ textovom režime. Pri BIOS-e zostáva grafický režim GRUB-u jadru
 `startup-sound.nix` (`losos.startupSound.enable`, predvolene zapnuté)
 zahrá posledných sedem sekúnd hudby z úvodného filmu, keď sa spustí služba
 s bannerom, na každom výstupnom zariadení, ktoré ALSA nájde.
-`modules/startup-sound/render.py` ho syntetizuje pri zostavení, takže v
+`modules/branding/sound/` v losos-project/common ho syntetizuje pri zostavení, takže v
 repozitári nie je žiadna nahrávka. Nočný reštart a reštart po aktualizácii
 zostávajú tiché: pri vypínaní kvôli reštartu sa v
 `/var/lib/losos-startup-sound` zanechá značka a ďalší štart ju namiesto

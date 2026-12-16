@@ -75,6 +75,7 @@ pkgs.testers.runNixOSTest {
         ../../modules/cache.nix
         ../../modules/disko.nix
         ../../modules/installer.nix
+        self.inputs.common.nixosModules.branding
         ../../modules/branding.nix
         ../../modules/splash.nix
       ];

@@ -11,9 +11,7 @@
 //! nowhere, because one of lososd's would hold the admin token. The signal,
 //! the unit and the lines before it are what the report has instead.
 
-use crate::{
-    details, fingerprint, known, lines_word, redact, short, Known, Report, System, BODY_LIMIT,
-};
+use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
 
 /// How many journal lines a report carries.
 pub const JOURNAL_LINES: usize = 200;
@@ -89,17 +87,6 @@ pub fn crash_signal(status: &str) -> Option<&'static str> {
         .map(|(_, s)| *s)
 }
 
-/// `unit` with its instance taken out, `losos-app@3.service` as
-/// `losos-app@.service`, so every instance is the same problem. Numbers in
-/// the rest are [`crate::normalise`]'s to take out.
-#[must_use]
-pub fn template(unit: &str) -> String {
-    match (unit.split_once('@'), unit.rsplit_once('.')) {
-        (Some((name, _)), Some((_, kind))) => format!("{name}@.{kind}"),
-        _ => unit.to_owned(),
-    }
-}
-
 impl Problem {
     /// What it happened in: the unit, else the program.
     #[must_use]
@@ -110,30 +97,27 @@ impl Problem {
             .unwrap_or("A program")
     }
 
-    /// Eight hex digits that name this problem on every box.
+    /// Eight hex digits that name this problem on every box: the unit
+    /// without its instance (`losos-app@.service`), numbers taken out.
     #[must_use]
     pub fn fingerprint(&self) -> String {
         let subject = match &self.unit {
-            Some(unit) => template(unit),
+            Some(unit) => unit.unit_template(),
             None => self.process.clone().unwrap_or_default(),
         };
         match self.kind {
-            Kind::Failed => fingerprint(
-                "failed",
-                &format!("{subject} {}", self.result.as_deref().unwrap_or("failed")),
-            ),
-            Kind::Crashed => fingerprint(
-                "crashed",
-                &format!("{subject} {}", self.signal.as_deref().unwrap_or("")),
-            ),
-            Kind::OutOfMemory => fingerprint("out of memory", &subject),
+            Kind::Failed => format!("{subject} {}", self.result.as_deref().unwrap_or("failed"))
+                .fingerprint_in("failed"),
+            Kind::Crashed => format!("{subject} {}", self.signal.as_deref().unwrap_or(""))
+                .fingerprint_in("crashed"),
+            Kind::OutOfMemory => subject.fingerprint_in("out of memory"),
         }
     }
 
     /// The issue's title, the fingerprint at its end.
     #[must_use]
     pub fn title(&self) -> String {
-        let subject = short(self.subject(), 72);
+        let subject = self.subject().first_line_within(Limit::Subject.chars());
         let what = match self.kind {
             Kind::Failed => format!("failed ({})", self.result.as_deref().unwrap_or("failed")),
             Kind::Crashed => format!("crashed (SIG{})", self.signal.as_deref().unwrap_or("?")),
@@ -231,7 +215,7 @@ pub fn build(
     // sentence, the unit, the program and their logs), not out of this
     // text around it: a box named `box` keeps "a LosOS box". Addresses
     // and the like come out of everything, at the end.
-    let private_out = |t: &str| redact(t, private);
+    let private_out = |t: &str| t.redacted(private);
     let lines = |ls: &[String]| ls.iter().map(|l| private_out(l)).collect::<Vec<_>>();
     let mut body = format!("{}\n\n", private_out(&problem.sentence()));
     if evidence.count > 1 {
@@ -252,32 +236,27 @@ pub fn build(
             &private_out(problem.process.as_deref().unwrap_or("")),
         ),
     ]));
-    let mut remaining = BODY_LIMIT.saturating_sub(body.len() + 600);
+    let mut remaining = Limit::Body.chars().saturating_sub(body.len() + 600);
     if !evidence.state.is_empty() {
-        let block = details(
+        let block = lines(&evidence.state).details(
             &format!("State of {}", unit.as_deref().unwrap_or("the unit")),
-            &lines(&evidence.state),
             remaining / 4,
         );
         remaining = remaining.saturating_sub(block.len());
         body.push_str(&block);
     }
     let from = unit.clone().unwrap_or_else(|| "the kernel".to_owned());
-    body.push_str(&details(
+    body.push_str(&lines(&evidence.journal).details(
         &format!(
             "Journal of {from} around it ({})",
-            lines_word(evidence.journal.len())
+            evidence.journal.counted()
         ),
-        &lines(&evidence.journal),
         remaining,
     ));
-    body.push_str(&format!(
-        "\n<sub>Sent from a LosOS box. Fingerprint {fingerprint}: reports of the same problem \
-         are added here as comments.</sub>\n"
-    ));
+    body.push_str(&Source::Box.footer(&fingerprint, "problem"));
     Report {
-        title: redact(&problem.title(), private),
-        body: redact(&body, &[]),
+        title: problem.title().redacted(private),
+        body: body.redacted(&[]),
         fingerprint,
     }
 }

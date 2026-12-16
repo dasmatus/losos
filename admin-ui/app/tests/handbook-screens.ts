@@ -984,7 +984,7 @@ const TAG_VIEW = {
   jobs: [],
   conversations: [],
 };
-const SALMON = `${import.meta.dir}/../../themes/brand/salmon.png`;
+const SALMON = `${import.meta.dir}/../assets/images/salmon.png`;
 interface FakeEvent {
   type: string;
   sender: string;
