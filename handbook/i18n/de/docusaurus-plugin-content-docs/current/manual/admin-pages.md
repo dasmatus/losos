@@ -31,7 +31,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 
 | Bereich           | Was dort ist                                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.                                  |
+| **Übersicht**     | Eine Begrüßung, deine zuletzt geänderten Dateien, eine schnelle Nachricht, deine Repositorys mit offenen Pull-Requests, die dir zugewiesenen Aufgaben und deine Widgets. |
 | **Store**         | Die Apps auf dieser Box mit ihren Einstellungen, den Store und die von dort installierten Apps.                                      |
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
