@@ -51,6 +51,9 @@ impl Inner {
         &self,
         people: &crate::people::People,
     ) -> Result<(), ChatError> {
+        // The lock stays held over one homeserver call per person. That is
+        // on purpose: it runs once, before the first sign-on, and nothing may
+        // judge a device until the list is complete.
         let mut devices = lock(&self.page_devices);
         if let PageDevices::Listed(_) = devices.get_or_insert_with(|| self.read_page_devices()) {
             return Ok(());
