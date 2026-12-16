@@ -1,0 +1,17 @@
+# Retired options below the top level, which nix/options-doc.nix leaves out
+# of the Advanced pane's document: each name, and why it is gone. Every one
+# is still accepted from an older overrides.nix (modules/options.nix).
+{
+  "proxy.bootstrapTokenFile" =
+    "retired with rathole; accepted from an older overrides.nix and ignored";
+  "proxy.noisePublicKeyFile" =
+    "retired with rathole; the edge's certificate is pinned in proxy.tunnelPinFile";
+  "proxy.rathole" = "retired with rathole; accepted and ignored";
+  "tag.t3Bin" = "retired: assistants run on the box's own model; accepted and ignored";
+  "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
+  "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
+  "lab.libvirt" = "retired with Diagrams' device view; accepted and ignored";
+  "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
+  "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";
+  "tag.spilloverPressured" = "retired: nothing read it; accepted and ignored";
+}
