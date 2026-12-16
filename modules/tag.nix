@@ -12,11 +12,6 @@
 # A model an assistant names of its own is pulled on its first ask. When the box
 # cannot answer and the network has a model group, the mesh's llama.cpp
 # head (`tag.meshUrl`) answers instead.
-#
-# The queue asks for a spillover between 50 and 75 percent of the layers
-# onto the slower side when the box is tight, and keeps every ask on the
-# mesh's own lenders (modules/inference-lend.nix) unless a turn actually
-# runs.
 {
   config,
   lib,
@@ -38,11 +33,6 @@ in
         LOSOS_TAG = "1";
         # The OpenAI-compatible endpoint on loopback, keyless.
         LOSOS_TAG_URL = cfg.url;
-        # The spillover pair rides the environment always: the queue
-        # reads its module's say, and falls back to its own constants
-        # when the words carry nothing.
-        LOSOS_TAG_SPILL_START = toString cfg.spilloverStart;
-        LOSOS_TAG_SPILL_PRESSURED = toString cfg.spilloverPressured;
       }
       // lib.optionalAttrs (model != "auto") {
         # The box-wide model an assistant without its own falls back to;
@@ -54,7 +44,7 @@ in
         # edge runs for a model group, which is how a small box asks a
         # model no box holds alone.
         LOSOS_TAG_MESH_URL = cfg.meshUrl;
-        LOSOS_TAG_MESH_MODEL = cfg.meshModel;
+        LOSOS_TAG_MESH_MODEL = if cfg.meshModel != "" then cfg.meshModel else model;
       };
     };
 
