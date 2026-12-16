@@ -128,7 +128,7 @@ env:
 
 jobs:
   pins:
-    name: "pins: the three locks agree · crates.json covers every Cargo.toml"
+    name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
     runs-on: ubuntu-latest
     # Two gates that need no nix (jq and bun ship on the runner image), the
     # same scripts devenv's `check-pins`/`check-crates` and the pre-commit
@@ -143,6 +143,9 @@ jobs:
     # nix/check-crates.ts — crates.json is devenv's and the git hooks' one
     # crate list (there is no Cargo workspace to derive it from); this
     # refuses a Cargo.toml the manifest does not name.
+    #
+    # nix/check-lines.ts — no file is over 200 lines, and the ones that were
+    # longer when the rule came in (nix/line-limit.json) do not grow.
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -150,6 +153,7 @@ jobs:
           bun-version: latest
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
+      - run: bun nix/check-lines.ts
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
