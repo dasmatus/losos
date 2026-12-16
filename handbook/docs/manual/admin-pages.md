@@ -30,7 +30,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | Section       | What is there                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
-| **Apps**      | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.                               |
+| **Apps**      | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
 | **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
@@ -71,8 +71,6 @@ colon anywhere outside a text field. It finds:
 - text inside files, once you type three letters: in your LosOS Cloud files,
   and on the main branch of every repository in LosOS Repos
 - your pins
-- apps to install from Artifact Hub; picking one opens the Apps pane with
-  its install dialog
 - a few actions: the light or dark theme, the language, the tour, this
   handbook and signing out
 
