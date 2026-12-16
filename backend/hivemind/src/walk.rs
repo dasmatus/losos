@@ -3,6 +3,7 @@
 //! the box that wants the objects, so that box must hold the person's
 //! key (a live session); everything it receives is checked by id.
 
+use alloc::collections::BTreeSet;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -22,11 +23,14 @@ pub enum Scope {
     Everything,
 }
 
-/// A walk in progress: ids still to look at, each with its depth.
+/// A walk in progress: ids still to look at, each with its depth, and
+/// those already queued, so an object referred to twice (a repeated
+/// chunk) is asked for and opened once.
 #[derive(Debug)]
 pub struct Walk {
     scope: Scope,
     pending: Vec<(ObjectId, usize)>,
+    queued: BTreeSet<(ObjectId, usize)>,
 }
 
 impl Walk {
@@ -35,6 +39,7 @@ impl Walk {
         Self {
             scope,
             pending: alloc::vec![(root, 0)],
+            queued: BTreeSet::from([(root, 0)]),
         }
     }
 
@@ -53,7 +58,8 @@ impl Walk {
                 missing.push((id, depth));
             }
         }
-        let ids = missing.iter().map(|(id, _)| *id).collect();
+        let unique: BTreeSet<ObjectId> = missing.iter().map(|(id, _)| *id).collect();
+        let ids = unique.into_iter().collect();
         self.pending = missing;
         Ok(ids)
     }
@@ -74,22 +80,31 @@ impl Walk {
     }
 
     fn expand(&mut self, object: &Object, depth: usize) {
-        match (object, &self.scope) {
-            (Object::Chunk(_), _) => {}
-            (Object::File { chunks, .. }, _) => {
-                self.pending.extend(chunks.iter().map(|c| (*c, depth + 1)));
-            }
-            (Object::Tree(entries), Scope::Everything) => {
-                let live = entries.iter().filter(|e| !e.deleted);
-                self.pending.extend(live.map(|e| (e.id, depth + 1)));
-            }
-            (Object::Tree(entries), Scope::Path(path)) => {
-                let next = path
-                    .get(depth)
-                    .and_then(|name| entries.iter().find(|e| !e.deleted && e.name == *name));
-                if let Some(entry) = next {
-                    self.pending.push((entry.id, depth + 1));
-                }
+        let next: Vec<ObjectId> = match (object, &self.scope) {
+            (Object::Chunk(_), _) => Vec::new(),
+            // A file is opened only where the path ends at it.
+            (Object::File { .. }, Scope::Path(path)) if path.len() != depth => Vec::new(),
+            (Object::File { chunks, .. }, _) => chunks.clone(),
+            (Object::Tree(entries), Scope::Everything) => entries
+                .iter()
+                .filter(|e| !e.deleted)
+                .map(|e| e.id)
+                .collect(),
+            (Object::Tree(entries), Scope::Path(path)) => path
+                .get(depth)
+                .and_then(|name| entries.iter().find(|e| !e.deleted && e.name == *name))
+                .map(|e| e.id)
+                .into_iter()
+                .collect(),
+        };
+        // Depth matters only to a path walk; everywhere else one visit is enough.
+        let at = match self.scope {
+            Scope::Path(_) => depth + 1,
+            Scope::Everything => 0,
+        };
+        for id in next {
+            if self.queued.insert((id, at)) {
+                self.pending.push((id, depth + 1));
             }
         }
     }

@@ -58,7 +58,9 @@ Writes made on two boxes at once merge without losing either:
 - an edit wins over a concurrent delete;
 - a delete made after an edit stays deleted;
 - two concurrent edits of one file keep both, the other as
-  `name (from box).ext`;
+  `name (from box).ext`, or `name (from box) 2.ext` when that name is
+  taken;
 - two folders changed at once are merged entry by entry.
 
-The result is the same whichever box merges.
+The result is the same whichever box merges, and in whatever order the
+versions meet.

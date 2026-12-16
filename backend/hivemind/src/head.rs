@@ -1,6 +1,7 @@
 //! A head: the one thing a box pushes. It names a person's root and how
-//! many writes each box made, and is about a hundred bytes. Boxes sign
-//! it with their mesh key; the signature is the caller's.
+//! many writes each box made, and is about a hundred bytes. Nothing here
+//! signs it: a caller takes heads only from a box it has authenticated,
+//! and an old head heard again is never newer, so it changes nothing.
 
 use alloc::vec::Vec;
 
