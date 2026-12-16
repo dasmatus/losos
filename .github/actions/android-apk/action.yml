@@ -1,0 +1,36 @@
+name: "Build the LosOS app's Android APK"
+description: "Gradle's own cache, then `tauri android build` with three tries, from admin-ui/app."
+
+# Shared by native-app.yml and mobile-release.yml. Runs once the generated
+# Android project exists: the Gradle cache is keyed on its Gradle files.
+inputs:
+  args:
+    description: "Arguments for `tauri android build`, such as --debug --apk."
+    required: true
+  version:
+    description: "A release tag to stamp over Tauri's version; empty keeps it."
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # Maven Central through Google's mirror: repo.maven.apache.org
+    # answers busy runners with 429 even with the cache below.
+    - name: Maven Central mirror for Gradle
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cp "$GITHUB_WORKSPACE/.github/gradle/maven-mirror.init.gradle" ~/.gradle/init.d/
+    # Plugins and dependencies come from Maven Central once, not on every
+    # run, which kept failing the build with 429 Too Many Requests.
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-provider: basic
+    - name: build the APK
+      shell: bash
+      working-directory: admin-ui/app
+      env:
+        APK_ARGS: ${{ inputs.args }}
+        APK_VERSION: ${{ inputs.version }}
+      run: bun "$GITHUB_ACTION_PATH/build.ts"
