@@ -1,5 +1,5 @@
 /* The bar over a selection (components/quick-actions.tsx): picked text in
- * LosOS Office's Markdown documents and in Notes (Diagrams has its own file).
+ * LosOS Office's Markdown documents and in Notes, cards in LosOS Diagrams.
  *
  * What is checked: picking words in an Office document brings the bar up
  * above them only once the pointer lets go; its buttons write the same
@@ -9,13 +9,16 @@
  * Escape hands it back and hides the bar until the selection changes; Ask
  * AI sends the words to the box's assistant and its answer can replace
  * them; Copy copies. In a note being read the bar copies and links to the
- * section. Nothing adds a policy violation or an error.
+ * section. In Diagrams two cards picked together get a colour, an arrow
+ * between them and Delete from the bar, and the arrow keys walk the bar
+ * without moving the cards. Nothing adds a policy violation or an error.
  *
  * The shared editor's WebSocket has no box here, so it stays offline and
  * the text is what is typed; the routes are stubbed with page.route(). */
 
 import assert from './assert.ts';
-import { launch, runner, serve } from './harness.ts';
+import { at, card, fresh, openDiagrams } from './diagrams-page.ts';
+import { launch, runner, serve, shellRoutes } from './harness.ts';
 import type { Page, Route } from 'playwright';
 
 declare global {
@@ -282,6 +285,62 @@ await check('the bar adds no policy violation', async () => {
   await page.waitForTimeout(400);
   assert.deepEqual(await violations(page), BASELINE);
   await context.close();
+});
+
+// ── Diagrams ──────────────────────────────────────────────────────────────
+
+await check('two cards picked in Diagrams get a colour, an arrow and Delete from the bar', async () => {
+  const { page, clean } = await openDiagrams(browser, origin);
+  await fresh(page);
+  for (const [y, words] of [[180, 'Seeds'], [480, 'Seedlings']] as const) {
+    const p = await at(page, 300, y);
+    await page.mouse.dblclick(p.x, p.y);
+    await page.getByRole('textbox', { name: 'Card text, in Markdown' }).fill(words);
+    await page.keyboard.press('Escape');
+    await card(page, words).waitFor();
+  }
+  const pick = async () => {
+    await page.keyboard.press('Escape');
+    await card(page, 'Seeds').click();
+    await card(page, 'Seedlings').click({ modifiers: ['Shift'] });
+    await quick(page).waitFor();
+  };
+  await pick();
+  // The bar slides to its place: read it once it stops.
+  let bar = (await quick(page).boundingBox())!;
+  let previous;
+  do {
+    previous = bar;
+    await page.waitForTimeout(100);
+    bar = (await quick(page).boundingBox())!;
+  } while (bar.y !== previous.y);
+  const a = (await card(page, 'Seeds').boundingBox())!;
+  assert.ok(bar.y + bar.height <= a.y, 'the bar sits above the cards');
+
+  await action(page, 'color').click();
+  await page.locator('[data-option="4"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=diagram] .dg-node.colored').length === 2);
+
+  // The arrows walk the bar and leave the cards where they are.
+  await pick();
+  const before = (await card(page, 'Seeds').boundingBox())!;
+  await page.keyboard.press('Alt+F10');
+  await page.keyboard.press('ArrowRight');
+  const after = (await card(page, 'Seeds').boundingBox())!;
+  assert.equal(after.x, before.x, 'the arrow key moved the focus, not the cards');
+  await page.keyboard.press('Escape');
+  await quick(page).waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'diagram', 'the canvas has the keys again');
+
+  await pick();
+  await action(page, 'connect').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=diagram] [data-edge]').length === 1);
+
+  await pick();
+  await action(page, 'delete').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=diagram] [data-node]').length === 0);
+  await quick(page).waitFor({ state: 'detached' });
+  await clean();
 });
 
 await browser.close();

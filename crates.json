@@ -111,19 +111,7 @@
       "path": "admin-ui/lab/core",
       "fmt": true,
       "test": true,
-      "why": "LosOS Lab's core (admin-ui/lab/core/README.md), compiled to wasm for the Lab page."
-    },
-    {
-      "path": "admin-ui/lab/virt-rpc",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's libvirt client, wasm too. Its live tests need a running libvirt daemon and are skipped unless LOSOS_VIRT_SOCK or LOSOS_VIRT_TCP is set."
-    },
-    {
-      "path": "admin-ui/lab/render",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's GPU canvas (admin-ui/lab/render/README.md). Bevy is a wasm32-only dependency, so this lints and tests its plain Rust; `lint-wasm` lints the two wasm32 builds."
+      "why": "LosOS Diagrams' core (admin-ui/lab/core/README.md), compiled to wasm for the Diagrams screen."
     },
     {
       "path": "admin-ui/tui",

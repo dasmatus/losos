@@ -1,0 +1,50 @@
+/* The panels' own pieces: colour swatches and the shape previews of the
+ * tool bar's shape menu. */
+
+.dg-swatch {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--dg-card, var(--surface));
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.dg-swatch.none {
+  background: linear-gradient(135deg, var(--surface) 45%, var(--crit) 45% 55%, var(--surface) 55%);
+}
+.dg-swatch.custom {
+  appearance: none;
+  background: conic-gradient(var(--dg-c1), var(--dg-c3), var(--dg-c4), var(--dg-c5), var(--dg-c6), var(--dg-c1));
+}
+.dg-swatch.custom::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.dg-swatch.custom::-webkit-color-swatch {
+  border: 0;
+  opacity: 0;
+}
+.dg-swatch[aria-checked="true"],
+.dg-swatch.picked {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.dg-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dg-menu-shape {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.dg-menu-shape.inner {
+  fill: none;
+}
+
+/* On a phone the tool bar is wider than the canvas: it scrolls sideways
+   without a bar of its own. */
+.dg-tool-bar {
+  scrollbar-width: none;
+}

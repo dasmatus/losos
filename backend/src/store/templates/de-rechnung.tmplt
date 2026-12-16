@@ -1,0 +1,50 @@
+---
+title: Rechnung
+standard: UStG § 14 Abs. 4; GmbHG § 35a
+lang: de
+page:
+  size: A4
+  margins:
+    top: 20mm
+    right: 20mm
+    bottom: 20mm
+    left: 25mm
+  font: Arial
+  fontSize: 10pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 8pt
+  numbers: none
+---
+
+# Rechnung Nr. 2026-0117
+
+| Leistender Unternehmer | Leistungsempfänger |
+|---|---|
+| **Muster GmbH** | **Beispiel AG** |
+| Musterstraße 1, 12345 Musterstadt | Beispielweg 12, 10115 Berlin |
+| USt-IdNr.: DE123456789 | |
+
+| Rechnungsdatum | Leistungsdatum | Zahlbar bis |
+|---|---|---|
+| 14.12.2026 | 12.12.2026 | 28.12.2026 |
+
+| Pos. | Leistung | Menge | Einzelpreis netto | Betrag netto |
+|---|---|---|---|---|
+| 1 | Wartung der Anlage | 2 Std. | 60,00 € | 120,00 € |
+| 2 | Luftfilter | 4 Stk. | 12,50 € | 50,00 € |
+| | Rabatt 10 % auf Pos. 2 | | | −5,00 € |
+
+| Summe | Betrag |
+|---|---|
+| Entgelt netto, 19 % | 165,00 € |
+| Umsatzsteuer 19 % | 31,35 € |
+| **Rechnungsbetrag** | **196,35 €** |
+
+Bitte überweisen Sie den Betrag bis 28.12.2026 auf IBAN DE89 3704 0044 0532 0130 00, BIC COBADEFFXXX, mit der Rechnungsnummer als Verwendungszweck.
+
+Diese Rechnung enthält die Angaben nach § 14 Abs. 4 UStG: Name und Anschrift beider Seiten, Steuernummer oder USt-IdNr., Ausstellungsdatum, fortlaufende Rechnungsnummer, Menge und Art der Leistung, Leistungszeitpunkt, Entgelt nach Steuersätzen, vereinbarte Minderungen, Steuersatz und Steuerbetrag. Bei einer steuerfreien Leistung, bei Steuerschuldnerschaft des Leistungsempfängers oder als Kleinunternehmer nach § 19 UStG ersetzen Sie Steuersatz und Steuerbetrag durch den passenden Hinweis.
+
+Muster GmbH · Sitz Musterstadt · Amtsgericht Musterstadt HRB 12345 · Geschäftsführer: Max Muster

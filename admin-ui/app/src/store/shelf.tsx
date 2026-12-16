@@ -9,15 +9,8 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toast } from "@/components/ui/toast";
 import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
@@ -28,6 +21,7 @@ import { GateNotice, GateReading, type StoreGate } from "./gate";
 import { StoreServiceInstallDialog } from "./services-section";
 import { StoreSharingSection } from "./sharing-section";
 import { StoreSkillsSection } from "./skills-section";
+import { StoreTemplatesSection } from "./templates-section";
 import { excludeImplementedMcpTools } from "./fixtures";
 import {
   listStoreInstalled,
@@ -37,9 +31,9 @@ import {
   removeStoreInstalled,
 } from "./api";
 import { StoreCompactRow, StoreGrid } from "./compact-row";
+import { StorePills } from "./pills";
 import {
   parseStoreView,
-  STORE_PILL_VISIBLE,
   storeHref,
   storeViewsFor,
   type StoreView,
@@ -160,8 +154,6 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const failed = [mcps, services, skills, installed].some((listed) => listed.state === "failed");
   const loading = [mcps, skills, installed].some((listed) => listed.state === "loading") || (admin && services.state === "loading");
 
-  const visiblePills = views.slice(0, STORE_PILL_VISIBLE);
-  const overflowPills = views.slice(STORE_PILL_VISIBLE);
   const recommended = recommend(mcpItems, serviceItems, installedItems);
   const installMcp = (item: StoreItem): void => {
     if (GateReading.closed(gate)) {
@@ -173,8 +165,8 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
 
   return (
     <PaneSection data-testid="store-shelf" data-store-view={view}>
-      <header className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("shell.nav.apps")}</h1>
+      {/* The page above already names it (Settings' PaneHeader): only the count here. */}
+      <header className="flex justify-end pb-3">
         <p className="text-[12.5px] text-muted" data-testid="store-connected-count">
           {t("store.connected", { count: installedItems.length })}
         </p>
@@ -202,37 +194,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
           />
         </InputGroup>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            value={view}
-            onValueChange={setView}
-            aria-label={t("store.pills.label")}
-            data-testid="store-pills"
-            size="sm"
-          >
-            {visiblePills.map((pill) => (
-              <ToggleGroupItem key={pill.id} value={pill.id} disabled={disabled} data-view={pill.id} data-category={pill.id}>
-                {t(pill.labelKey)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {overflowPills.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button size="sm" variant="ghost" data-testid="store-pills-more" aria-haspopup="menu" />}
-              >
-                {t("store.pills.more")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {overflowPills.map((pill) => (
-                  <DropdownMenuItem key={pill.id} onClick={() => setView(pill.id)} data-view={pill.id}>
-                    {t(pill.labelKey)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
+        <StorePills views={views} view={view} disabled={disabled} onView={setView} />
       </div>
 
       {failed && (
@@ -404,6 +366,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
       )}
 
       {view === "skills" && <StoreSkillsSection active={active} disabled={disabled} />}
+      {view === "templates" && <StoreTemplatesSection active={active} disabled={disabled} />}
       {view === "sharing" && <StoreSharingSection active={active} disabled={disabled} />}
 
       <StoreMcpInstallDialog

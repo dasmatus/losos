@@ -21,8 +21,7 @@ path = "src/lib.rs"
 [dependencies]
 # BLAKE3 with the std feature off: the crate is no_std+alloc capable,
 # and its tree hashing is several times SHA-256's throughput, which is
-# most of the hash cost on a snapshot. Pinned by the lockfile like
-# admin-ui/lab/render's copy.
+# most of the hash cost on a snapshot. Pinned by the lockfile.
 blake3 = { version = "1", default-features = false }
 
 [profile.release]

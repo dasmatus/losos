@@ -29,9 +29,9 @@ options in full.
 | Network  | Encrypt the connection      | `losos.tls.enable`                                  | on                      |
 | Network  | Reachable from outside      | `losos.edgeGateway.tunnel.enable`                   | off                     |
 | Network  | Edge address                | `losos.edgeGateway.registrarUrl`                    | unset (mDNS)            |
-| Apps     | LosOS Repos                 | `losos.repos.enable`                                | on                      |
-| Apps     | LosOS Cloud, days in the trash | `losos.cloud.trashDays` | 30 |
-| Apps     | LosOS Repos, settings for everyone | `losos.repos.site.*` | as LosOS Repos ships |
+| Store    | LosOS Repos                 | `losos.repos.enable`                                | on                      |
+| Store    | LosOS Cloud, days in the trash | `losos.cloud.trashDays` | 30 |
+| Store    | LosOS Repos, settings for everyone | `losos.repos.site.*` | as LosOS Repos ships |
 | Storage  | Use the reserve             | grows the disk into the reserve, which is `losos.storage.fillPercent` | 90 %  |
 | Mesh     | Join the mesh               | `losos.cluster.enable`                              | off                     |
 | Mesh     | Share my spare time         | `losos.cluster.shareCompute`                        | off                     |
