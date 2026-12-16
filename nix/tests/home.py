@@ -96,7 +96,7 @@ with subtest("Matus's files, repositories and issues"):
         call("/tracker/issues", method="POST", token=owner, local=True,
              data={"project": "GAR", "title": title, "assignee": "notshared"})
 
-with subtest("the Overview greets Matus with his things, with and without a script"):
+with subtest("the Overview greets Matus with their own things, with and without a script"):
     # Synapse's first directory search is slow under TCG; the no-JS page
     # reads the same list inside the plugin's 30 s budget, so warm it first.
     laptop.wait_until_succeeds(
