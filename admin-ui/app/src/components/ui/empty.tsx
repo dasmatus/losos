@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { HintScopeTitle, HintScopeWords, useHintScope } from "@/components/hint-scope";
 import { cn } from "@/lib/utils";
 
 /* shadcn/ui Empty, on the palette.
@@ -9,7 +10,9 @@ import { cn } from "@/lib/utils";
  * widget is added, a catalogue search with no hits, an empty market shelf
  * and an unknown address all share it, so an owner learns the shape once. */
 export function Empty({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+  const { shared, Provider } = useHintScope();
   return (
+    <Provider value={shared}>
     <div
       data-slot="empty"
       className={cn(
@@ -20,6 +23,7 @@ export function Empty({ className, ...props }: React.ComponentPropsWithoutRef<"d
       )}
       {...props}
     />
+    </Provider>
   );
 }
 
@@ -66,26 +70,19 @@ export function EmptyMedia({ className, variant = "default", ...props }: EmptyMe
 
 export function EmptyTitle({ className, ...props }: React.ComponentPropsWithoutRef<"h2">) {
   return (
+    <HintScopeTitle>
     <h2
       data-slot="empty-title"
       className={cn("text-[15px] leading-tight font-semibold tracking-tight text-ink", className)}
       {...props}
     />
+    </HintScopeTitle>
   );
 }
 
-export function EmptyDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
-  return (
-    <p
-      data-slot="empty-description"
-      className={cn(
-        "text-[13px] leading-snug text-muted",
-        "[&>a]:text-accent [&>a]:underline [&>a]:underline-offset-4",
-        className,
-      )}
-      {...props}
-    />
-  );
+/** The words behind the title's hint, visually hidden (components/hint-scope.tsx). */
+export function EmptyDescription(props: React.ComponentPropsWithoutRef<"p">) {
+  return <HintScopeWords slot="empty-description" {...props} />;
 }
 
 export function EmptyContent({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {

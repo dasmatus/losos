@@ -19,9 +19,14 @@ pub(super) fn dispatch_search(args: &Value, ctx: &Dispatch<'_>) -> Result<String
         .map(|word| bounded(word, 128))
         .collect();
     let hits = ctx.tag.events().find(&terms, crate::textsearch::MAX_HITS);
+    let reader = crate::tag::Reader {
+        name: ctx.person.to_string(),
+        rooms: ctx.rooms.iter().cloned().collect(),
+        ..crate::tag::Reader::default()
+    };
     let found = ctx
         .tag
-        .search(ctx.person, ctx.clearance, vec![], vec![], vec![], hits);
+        .search(&reader, ctx.clearance, vec![], vec![], vec![], hits);
     serde_json::to_string(&json!({ "hits": found })).map_err(|e| format!("the search answer: {e}"))
 }
 

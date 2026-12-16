@@ -16,6 +16,8 @@ pub struct Dispatch<'a> {
     pub tag: &'a crate::tag::Tag,
     pub assistant: Option<&'a Assistant>,
     pub person: &'a str,
+    /// The rooms the asker had joined ([`super::queue::Job::rooms`]).
+    pub rooms: &'a [String],
     pub clearance: Visibility,
 }
 

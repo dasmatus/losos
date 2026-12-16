@@ -99,6 +99,7 @@ pub fn turn(
         tag: tag.as_ref(),
         assistant: assistant.as_ref(),
         person: &job.person,
+        rooms: &job.rooms,
         clearance,
     };
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());

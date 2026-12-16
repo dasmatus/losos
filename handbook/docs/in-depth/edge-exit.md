@@ -24,7 +24,12 @@ losos.edgeGateway.tenants.alice.exit = true;
 ## How a computer joins
 
 A tenant enrols a WireGuard key with `POST /exit`, sending its id, its
-token and the key. The edge answers with:
+token and the key, and optionally `preshared_key`: 32 random bytes in
+standard base64, which the edge puts on the peer as its WireGuard preshared
+key. The key is mixed into every handshake, so a recording of the tunnel
+stays closed even to someone who later breaks X25519; it travels over the
+edge's TLS, whose key exchange is the X25519MLKEM768 hybrid. The edge
+answers with:
 
 | Field | What it is |
 | --- | --- |
@@ -33,6 +38,7 @@ token and the key. The edge answers with:
 | `allowed_ips` | `0.0.0.0/0` and `::/0`: everything goes into the tunnel |
 | `onion`, `onion_port` | the edge's own onion address for the SOCKS door below, when it has one |
 | `socks_username`, `socks_password` | the credentials for that door; the password is new on every enrolment |
+| `preshared` | `true` when the edge put the preshared key on the peer; an older edge leaves it out, and the computer must then set none, or no handshake completes |
 
 `POST /exit/leave` takes the computer off again. A tenant without `exit`
 gets 403, a key already enrolled for another id 400, and a full subnet 503.
@@ -40,7 +46,9 @@ gets 403, a key already enrolled for another id 400, and a full subnet 503.
 The registrar keeps the enrolled computers in `/var/lib/losos-exit/peers.json`.
 `losos-exit-sync` puts them on the interface whenever that file changes and
 takes off the ones that left. The edge's private WireGuard key stays in
-`/var/lib/losos-exit-key`, which only root can read.
+`/var/lib/losos-exit-key`, which only root can read, and the preshared
+keys in `/var/lib/losos-exit/preshared/`, also root's alone. Enrolling
+again without a preshared key, or leaving, drops the old one.
 
 ## What it lets out
 

@@ -13,6 +13,9 @@
 
 use crate::model::Settings;
 
+mod shape;
+pub use shape::{Body, ShapeError};
+
 /// The committed default body. Returned when `overrides.nix` is missing, and
 /// written back verbatim by `factory-reset`.
 ///
@@ -447,6 +450,10 @@ pub fn validate_apply(t: &str) -> Result<&str, &'static str> {
     if !t.contains('{') {
         return Err("nix config must be a module body (missing '{')");
     }
+    // The file is evaluated as root: nothing but `losos.<key> = <literal>;`
+    // may reach it, or the per-key checks below and in `crate::options`
+    // would read a body that holds more Nix than they see.
+    Body(t).check_shape().map_err(ShapeError::message)?;
     // Only checked when the body actually sets it; an apply that leaves
     // hostName alone is none of this function's business.
     if let Some(raw) = lookup_nix("hostName", t) {
@@ -764,9 +771,10 @@ mod tests {
         // into the generated config.
         let body =
             "{ losos.hostName = \"a${builtins.readFile \"/var/secrets/losos-admin-token\"}b\"; }";
+        // The shape gate refuses it before the hostName rule reads it.
         assert_eq!(
             validate_apply(body),
-            Err("hostName must not contain Nix interpolation")
+            Err(ShapeError::Interpolation.message())
         );
     }
 

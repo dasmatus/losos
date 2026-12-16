@@ -96,6 +96,10 @@ pub struct Job {
     /// The material the ask's search gathered, JSON, ready for the turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub material: Option<Value>,
+    /// The rooms the asker had joined when they asked: the only rooms a
+    /// search the turn makes may read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<String>,
 }
 
 /// How many handoffs one room may take per minute, so two assistants
@@ -122,6 +126,7 @@ impl Job {
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0),
             material: None,
+            rooms: Vec::new(),
         }
     }
 
@@ -530,6 +535,7 @@ fn handoff(tag: &Arc<crate::tag::Tag>, job: &Job, answer: &str) {
         }
         let mut follow = Job::queued(&job.person, &localpart, Origin::Mention, answer);
         follow.room = Some(room.to_string());
+        follow.rooms.clone_from(&job.rooms);
         follow.handoffs = job.handoffs + 1;
         let _ = tag.enqueue(follow);
         break;
@@ -615,6 +621,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
+                rooms: Vec::new(),
             })
             .unwrap();
         let post: Arc<dyn Post> = Arc::new(Record::default());
@@ -704,6 +711,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: None,
+                rooms: Vec::new(),
             })
             .unwrap();
         let trace = Arc::new(Trace::default());
@@ -741,6 +749,7 @@ mod tests {
                 handoffs: 0,
                 created_ms: 0,
                 material: None,
+                rooms: Vec::new(),
             })
             .unwrap();
         let said = std::sync::Mutex::new(Vec::new());

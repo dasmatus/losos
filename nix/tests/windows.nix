@@ -420,7 +420,7 @@ pkgs.testers.nixosTest {
             f"losos-capture --base {BASE} --plan ${plan "eva-held" [ account ]}"
             f" --out /tmp/shots/after-eva-held --user eva --password '{EVA_NEW}'"
         )
-        laptop.copy_from_machine("/tmp/shots", "")
+        laptop.copy_from_machine("/tmp/shots/after-eva-held", "shots")
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people/rules -H 'Cookie: {cookie}'"
             " -H 'Content-Type: application/json' -d '{\"twoFactor\": false, \"passwordDays\": 0}'"

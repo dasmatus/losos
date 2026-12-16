@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { HintScopeTitle, HintScopeWords, useHintScope } from "@/components/hint-scope";
 import { cn } from "@/lib/utils";
 
 /* shadcn/ui Item, on the palette.
@@ -41,7 +42,9 @@ export interface ItemProps
     VariantProps<typeof itemVariants> {}
 
 export function Item({ className, variant = "default", size = "default", ...props }: ItemProps) {
+  const { shared, Provider } = useHintScope();
   return (
+    <Provider value={shared}>
     <div
       data-slot="item"
       data-variant={variant}
@@ -49,6 +52,7 @@ export function Item({ className, variant = "default", size = "default", ...prop
       className={cn(itemVariants({ variant, size }), className)}
       {...props}
     />
+    </Provider>
   );
 }
 
@@ -109,26 +113,19 @@ export function ItemContent({ className, ...props }: React.ComponentPropsWithout
 
 export function ItemTitle({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   return (
+    <HintScopeTitle>
     <div
       data-slot="item-title"
       className={cn("flex w-fit items-center gap-2 text-[14px] leading-snug font-semibold text-ink", className)}
       {...props}
     />
+    </HintScopeTitle>
   );
 }
 
-export function ItemDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
-  return (
-    <p
-      data-slot="item-description"
-      className={cn(
-        "text-[12.5px] leading-snug font-normal text-balance text-muted",
-        "[&>a]:text-accent [&>a]:underline [&>a]:underline-offset-4",
-        className,
-      )}
-      {...props}
-    />
-  );
+/** The words behind the title's hint, visually hidden (components/hint-scope.tsx). */
+export function ItemDescription(props: React.ComponentPropsWithoutRef<"p">) {
+  return <HintScopeWords slot="item-description" {...props} />;
 }
 
 export function ItemFooter({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
