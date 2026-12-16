@@ -35,7 +35,7 @@ impl Store for MemStore {
 
     fn put(&mut self, id: ObjectId, sealed: Vec<u8>) -> Result<(), Error> {
         if !self.objects.contains_key(&id) {
-            self.bytes_in += sealed.len() as u64;
+            self.bytes_in = self.bytes_in.saturating_add(sealed.len() as u64);
             self.objects.insert(id, sealed);
         }
         Ok(())
