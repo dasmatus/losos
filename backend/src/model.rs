@@ -158,6 +158,15 @@ pub struct State {
     /// turned on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub local_sharing_edge_seen: bool,
+    /// An admin set `losos.hostName`: the box never draws its name again
+    /// (`crate::host_name::clash`), even one that looks picked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_name_chosen: bool,
+    /// When the box last drew its name again on a clash (unix seconds): at
+    /// most one a day, so a device answering for every name cannot keep the
+    /// box rebuilding (`crate::host_name::clash`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_name_redrawn_at: Option<u64>,
 }
 
 /// See [`State::claimed`]: a state file without the field predates it.
@@ -197,6 +206,8 @@ impl Default for State {
             sharing_edge_seen: false,
             local_sharing_paused_at: None,
             local_sharing_edge_seen: false,
+            host_name_chosen: false,
+            host_name_redrawn_at: None,
         }
     }
 }

@@ -25,9 +25,9 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path,
-    cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
-    cmd_state, cmd_status, cmd_storage,
+    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path, cmd_factory_reset,
+    cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
+    cmd_storage,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -4223,7 +4223,12 @@ async fn get_chat_authz(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         original_method: header("x-original-method").unwrap_or_default(),
         forwarded_for: header("x-forwarded-for").unwrap_or_default(),
     };
-    let token = crate::chat::token_of(header("authorization").as_deref(), &asked.original_url);
+    let presented =
+        crate::chat::Presented::of(header("authorization").as_deref(), &asked.original_url);
+    if presented == crate::chat::Presented::Ambiguous {
+        return HttpResponse::Forbidden().finish();
+    }
+    let token = presented.token().map(str::to_string);
     let api = api.clone();
     let verdict = web::block(move || {
         let now = crate::login::now();
@@ -5360,48 +5365,10 @@ async fn get_recovery(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// Search the app catalogue: `GET /api/apps/search?q=<query>`.
-///
-/// `GET` with the term in the query string, because that is what
-/// `admin-ui/app/src/screens/settings/catalogue.ts` sends and because the call
-/// is a read — it installs nothing and changes nothing on this box.
-///
-/// A malformed or missing `q` is a 400 with the reason in it, so the screen can
-/// put the sentence next to the field. It must not be a 404: the SPA treats a
-/// 404 as "this box does not serve the route", latches it, and never asks
-/// again for the rest of the session — so answering a bad query that way would
-/// disable the search until a reload.
-///
-/// Everything past validation is [`run`], which means a search that could not
-/// be made is a 500 with `command failed; see the lososd journal` and the real
-/// cause — curl's own diagnosis — in the journal. The screen shows that as a
-/// retryable failure, which is right: no route off the box and a catalogue
-/// having a bad afternoon are both things that come back.
-async fn get_apps_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/search", false, || {
-        get_apps_search_inner(&api, &req)
-    })
-}
-
-fn get_apps_search_inner(api: &Api, req: &HttpRequest) -> HttpResponse {
-    let query =
-        web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-            .ok()
-            .and_then(|q| q.get("q").cloned())
-            .unwrap_or_default();
-    // Validated here as well as in the command, for the same reason
-    // `set-password` is: it turns "too short" into a 400 beside the field
-    // rather than a 500 that says to read the journal.
-    if let Err(e) = crate::catalogue::validate_query(&query) {
-        return err(StatusCode::BAD_REQUEST, &e);
-    }
-    run(api, |b| cmd_apps_search(b, &query))
-}
-
 // ── Text inside files, for the palette ───────────────────────────────────
 // `crate::textsearch` holds the searches; they run in their own units as the
-// apps' own users (modules/search.nix), and lososd only relays. HTTP-only,
-// like /api/apps/search: the palette is the only caller.
+// apps' own users (modules/search.nix), and lososd only relays. HTTP-only:
+// the palette is the only caller.
 
 /// `GET /api/cloud/text?q=` — files in LosOS Cloud whose text matches.
 async fn get_cloud_text(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -5983,7 +5950,7 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
     })
 }
 
-// ── Installing an app from the catalogue ─────────────────────────────────
+// ── Installing an app from a Compose file ────────────────────────────────
 // `crate::apps` holds the rules. HTTP-only, like the market: the page is the
 // only caller.
 
@@ -5991,45 +5958,6 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
 async fn get_apps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/apps", false, || {
         run(&api, crate::apps::cmd_apps)
-    })
-}
-
-/// `GET /api/apps/chart?repo=&name=&version=` — the chart's values and
-/// schema, for the install dialog.
-///
-/// Not under the state lock: fetching a chart can take as long as the
-/// network does, and it touches no state. Holding the lock would stall every
-/// other request to the box for that long.
-async fn get_app_chart(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/chart", false, || {
-        let q =
-            web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default();
-        let field = |k: &str| q.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
-        let chart = crate::apps::ChartRef {
-            repo: field("repo"),
-            name: field("name"),
-            version: field("version"),
-        };
-        let mut backend = api.backend.clone();
-        match crate::apps::cmd_app_chart(&mut backend, &chart) {
-            Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
-        }
-    })
-}
-
-/// `POST /api/apps/install` `{release, chart: {repo, name, version}, runAs,
-/// values?, valuesYaml?}` — install an app, or change one installed under the
-/// same name.
-async fn post_app_install(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/install", true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::apps::InstallRequest::parse(&doc) {
-            Ok(request) => run(&api, |b| crate::apps::cmd_app_install(b, &request)),
-            Err(e) => error_response(e),
-        }
     })
 }
 
@@ -6060,97 +5988,6 @@ async fn post_app_remove(api: web::Data<Api>, req: HttpRequest, body: web::Bytes
     })
 }
 
-/// Where the Lab's libvirt helper listens, from `$LOSOS_LAB_URL`; `None`
-/// when the box runs none (`losos.lab.libvirt.enable` off).
-fn lab_helper() -> Option<std::net::SocketAddr> {
-    std::env::var("LOSOS_LAB_URL")
-        .ok()
-        .and_then(|u| crate::lab::helper_addr(&u))
-}
-
-/// Pass the helper's answer on: its status and its JSON, untouched.
-fn lab_answer(status: u16, body: Vec<u8>) -> HttpResponse {
-    HttpResponse::build(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY))
-        .content_type("application/json")
-        .body(body)
-}
-
-const LAB_NOT_RUNNING: &str = "the Lab's libvirt helper is not running on this box";
-
-/// Relay one call to the Lab's helper and pass its answer on; a 503 when the
-/// helper is off or does not answer. A 204 stays bodiless.
-fn lab_relay(api: &Api, method: &str, path: &str, body: &[u8]) -> HttpResponse {
-    let Some(addr) = lab_helper() else {
-        return err(StatusCode::SERVICE_UNAVAILABLE, LAB_NOT_RUNNING);
-    };
-    match crate::lab::relay(addr, method, path, &api.token, body) {
-        Ok((204, _)) => HttpResponse::NoContent().finish(),
-        Ok((status, body)) => lab_answer(status, body),
-        Err(_) => err(StatusCode::SERVICE_UNAVAILABLE, LAB_NOT_RUNNING),
-    }
-}
-
-/// `GET /api/lab/hello` — can this box run the Lab's guests under libvirt?
-/// A 200 either way; `available: false` names why not. See `crate::lab`.
-async fn get_lab_hello(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/hello", false, || {
-        let Some(addr) = lab_helper() else {
-            return HttpResponse::Ok()
-                .json(serde_json::json!({ "available": false, "reason": "off" }));
-        };
-        match crate::lab::relay(addr, "GET", "/lab/v1/hello", &api.token, b"") {
-            Ok((200, body)) => lab_answer(200, body),
-            Ok((status, _)) => {
-                tracing::warn!(status, "lab helper answered hello with an error");
-                HttpResponse::Ok()
-                    .json(serde_json::json!({ "available": false, "reason": "helperError" }))
-            }
-            Err(e) => {
-                tracing::info!("lab helper not reachable: {e}");
-                HttpResponse::Ok()
-                    .json(serde_json::json!({ "available": false, "reason": "notRunning" }))
-            }
-        }
-    })
-}
-
-/// `POST /api/lab/guests` — start a guest; the helper checks the body.
-async fn post_lab_guest(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/guests", true, || {
-        if body.len() > crate::lab::MAX_BODY {
-            return err(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "the guest request is too big",
-            );
-        }
-        lab_relay(&api, "POST", "/lab/v1/guests", &body)
-    })
-}
-
-/// `POST /api/lab/virt-ticket` — a single-use ticket for the libvirt relay
-/// socket at `/api/lab/virt`, which nginx proxies to the helper directly.
-/// The ticket opens libvirt at the helper's uid, so it wants the admin token
-/// like a create, and the request is audited. No body.
-async fn post_lab_virt_ticket(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/virt-ticket", true, || {
-        lab_relay(&api, "POST", "/lab/v1/virt-ticket", b"")
-    })
-}
-
-/// `DELETE /api/lab/guests/{key}` — stop a guest.
-async fn delete_lab_guest(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    key: web::Path<String>,
-) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/guests", true, || {
-        if !crate::lab::valid_key(&key) {
-            return err(StatusCode::BAD_REQUEST, "that is not a guest key");
-        }
-        lab_relay(&api, "DELETE", &format!("/lab/v1/guests/{key}"), b"")
-    })
-}
-
 /// `losos.lab.ordering.enable`, which modules/daemon.nix passes as
 /// `LOSOS_LAB_ORDERING=1`.
 fn lab_ordering() -> bool {
@@ -6165,23 +6002,46 @@ async fn get_lab_order(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `POST /api/lab/order` — `{"items":[{"sku","quantity"}]}` to a Stripe
-/// Checkout on the official edge.
+/// `POST /api/lab/order` — `{"items":[{"sku","quantity"}],"ship":{..},"from"}`
+/// to the official edge; the answer is its USDC invoice.
 async fn post_lab_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/lab/order", true, || {
+    guarded(
+        &api,
+        &req,
+        "/api/lab/order",
+        true,
+        || match serde_json::from_slice::<crate::hardware_order::HardwareOrder>(&body) {
+            Ok(order) => run(&api, |b| {
+                let op = crate::market::Op::HardwareOrder(order);
+                crate::losos::cmd_lab_order_op(b, lab_ordering(), &op)
+            }),
+            Err(_) => err(
+                StatusCode::BAD_REQUEST,
+                "the request body is missing a required field",
+            ),
+        },
+    )
+}
+
+/// `POST /api/lab/order/pay` — `{"order_id","tx","network"}`: the mined
+/// USDC transfer that paid a hardware order.
+async fn post_lab_order_pay(
+    api: web::Data<Api>,
+    req: HttpRequest,
+    body: web::Bytes,
+) -> HttpResponse {
+    guarded(&api, &req, "/api/lab/order/pay", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let items: Option<Vec<(String, u64)>> = doc
-            .get("items")
-            .and_then(serde_json::Value::as_array)
-            .and_then(|lines| {
-                lines
-                    .iter()
-                    .map(|l| Some((field_str(l, "sku")?, field_u64(l, "quantity")?)))
-                    .collect()
+        let op = field_str(&doc, "order_id")
+            .zip(field_str(&doc, "tx"))
+            .map(|(order_id, tx)| crate::market::Op::HardwarePay {
+                order_id,
+                tx,
+                network: field_str(&doc, "network"),
             });
-        match items {
-            Some(items) => run(&api, |b| {
-                crate::losos::cmd_lab_order_op(b, lab_ordering(), items)
+        match op {
+            Some(op) => run(&api, |b| {
+                crate::losos::cmd_lab_order_op(b, lab_ordering(), &op)
             }),
             None => err(
                 StatusCode::BAD_REQUEST,
@@ -6284,17 +6144,6 @@ fn field_str(doc: &serde_json::Value, key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-async fn post_market_onboard(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    post_market(api, req, body, "/api/market/onboard", |_| {
-        Some(crate::market::Op::Onboard { box_uuid: None })
-    })
-    .await
-}
-
 async fn post_market_listing(
     api: web::Data<Api>,
     req: HttpRequest,
@@ -6358,6 +6207,7 @@ async fn post_market_payout(
             address: field_str(d, "address")?,
             signature: field_str(d, "signature")?,
             family: field_str(d, "family"),
+            box_uuid: None,
         })
     })
     .await
@@ -6402,6 +6252,7 @@ async fn post_market_coin_key(
             coin: field_str(d, "coin")?,
             key: field_str(d, "key")?,
             view_key: field_str(d, "view_key"),
+            box_uuid: None,
         })
     })
     .await
@@ -8765,16 +8616,12 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     web::post().to(post_directory_jobs),
                 )
                 .route("/api/devices/{kind}", web::post().to(post_device))
-                .route("/api/apps/search", web::get().to(get_apps_search))
                 .route("/api/cloud/text", web::get().to(get_cloud_text))
                 .route("/api/repos/text", web::get().to(get_git_text))
                 .route("/api/apps", web::get().to(get_apps))
-                .route("/api/apps/chart", web::get().to(get_app_chart))
-                .route("/api/apps/install", web::post().to(post_app_install))
                 .route("/api/apps/compose", web::post().to(post_app_compose))
                 .route("/api/apps/remove", web::post().to(post_app_remove))
                 .route("/api/market", web::get().to(get_market))
-                .route("/api/market/onboard", web::post().to(post_market_onboard))
                 .route("/api/market/listings", web::post().to(post_market_listing))
                 .route(
                     "/api/market/listings/close",
@@ -8847,12 +8694,9 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     "/api/vms/images/remove",
                     web::post().to(post_vm_image_remove),
                 )
-                .route("/api/lab/hello", web::get().to(get_lab_hello))
                 .route("/api/lab/order", web::get().to(get_lab_order))
                 .route("/api/lab/order", web::post().to(post_lab_order))
-                .route("/api/lab/guests", web::post().to(post_lab_guest))
-                .route("/api/lab/guests/{key}", web::delete().to(delete_lab_guest))
-                .route("/api/lab/virt-ticket", web::post().to(post_lab_virt_ticket))
+                .route("/api/lab/order/pay", web::post().to(post_lab_order_pay))
                 .route("/api/domains", web::get().to(get_domains))
                 .route("/api/domains", web::post().to(post_domain_add))
                 .route("/api/domains/remove", web::post().to(post_domain_remove))

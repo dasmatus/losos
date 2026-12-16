@@ -320,13 +320,13 @@ const LOOK_TIDE = {
 };
 
 /* GET /api/domains: no official edge in reach (the default, matching
- * EDGE_NONE), an official edge and a box Stripe has not checked, and a
- * checked box with one domain live and one waiting for its CNAME. */
+ * EDGE_NONE), an official edge and a box with no payout address, and a
+ * box with a payout address and one domain live and one waiting for its CNAME. */
 const DOMAINS_OFF = { available: false, reason: "noOfficialEdge" };
 const DOMAINS_UNVOUCHED = {
   available: true,
   eligible: false,
-  reason: "stripeAccount",
+  reason: "noPayout",
   target: null,
   addresses: ["203.0.113.7", "2001:db8::7"],
   max_domains: 5,
@@ -373,7 +373,7 @@ const MARKET_OPEN = {
       kind: "storage",
       unit: "GiB-month",
       unit_price: 12,
-      currency: "eur",
+      currency: "usd",
       available: 400,
     },
     {
@@ -381,14 +381,13 @@ const MARKET_OPEN = {
       kind: "compute",
       unit: "vCPU-hour",
       unit_price: 90,
-      currency: "eur",
+      currency: "usd",
       available: 120,
     },
   ],
   account: {
     fee_bps: 400,
-    currency: "eur",
-    seller_onboarded: false,
+    currency: "usd",
     seller_ready: false,
     can_sell_storage: true,
     can_sell_compute: false,
@@ -412,7 +411,7 @@ const slotOrder = (id: string, extra?: Record<string, unknown>) => ({
   amount: 2000,
   fee: 80,
   seller_net: 1920,
-  currency: "eur",
+  currency: "usd",
   status: "paid",
   created_at: SLOT_END - 30 * 86400,
   paid_at: SLOT_END - 30 * 86400,
@@ -425,7 +424,6 @@ const MARKET_SLOTS = {
   ...MARKET_OPEN,
   account: {
     ...MARKET_OPEN.account,
-    seller_onboarded: true,
     seller_ready: true,
     listings: [
       {
@@ -441,7 +439,7 @@ const MARKET_SLOTS = {
     ],
     sales: [
       slotOrder("ord_sale1", {
-        card: { step: "held" },
+        escrow: { network: "base", deposit: 2000, step: "held" },
         payout_at: SLOT_END + 86400,
       }),
       slotOrder("ord_sale2", {
@@ -450,7 +448,7 @@ const MARKET_SLOTS = {
         fee: 40,
         seller_net: 960,
         expires_at: NOW / 1000 - 3 * 86400,
-        card: { step: "held" },
+        escrow: { network: "base", deposit: 2000, step: "held" },
       }),
     ],
     purchases: [
@@ -458,7 +456,7 @@ const MARKET_SLOTS = {
         kind: "compute",
         unit: "vCPU-hour",
         quantity: 20,
-        card: { step: "settled", reason: "sellerOffline", refund: 1401 },
+        escrow: { network: "base", deposit: 2000, step: "settled", reason: "sellerOffline", refund: 1401 },
       }),
     ],
     payouts: {
@@ -508,7 +506,6 @@ const MARKET_AI = {
   account: {
     ...MARKET_OPEN.account,
     currency: "usd",
-    seller_onboarded: true,
     seller_ready: true,
     usdc: USDC_MAINNET,
   },
@@ -644,63 +641,15 @@ const CONFIG = {
   },
 };
 
-const RESULTS = {
-  sources: ["Artifact Hub"],
-  results: [
-    {
-      id: "jellyfin",
-      name: "jellyfin",
-      version: "2.0.0",
-      summary: "A media server for your films and music.",
-      source: "utkuozdemir",
-      homepage: "https://jellyfin.org",
-      chart: {
-        repo: "https://utkuozdemir.org/helm-charts",
-        name: "jellyfin",
-        version: "2.0.0",
-      },
-    },
-    {
-      id: "immich",
-      name: "immich",
-      version: "0.9.3",
-      summary: "Photo and video backup from your phone.",
-      source: "immich",
-      homepage: "https://immich.app",
-      chart: {
-        repo: "https://immich-app.github.io/immich-charts",
-        name: "immich",
-        version: "0.9.3",
-      },
-    },
-    {
-      id: "vaultwarden",
-      name: "vaultwarden",
-      version: "0.31.8",
-      summary: "A password manager server.",
-      source: "guerzon",
-      homepage: "https://github.com/dani-garcia/vaultwarden",
-      chart: {
-        repo: "https://guerzon.github.io/vaultwarden",
-        name: "vaultwarden",
-        version: "0.31.8",
-      },
-    },
-  ],
-};
-
-/* One app installed from the search, and what the box reads out of a chart
- * for the install dialog. */
+/* One app installed in the LosOS app format, running as the owner. */
 const APPS = {
   available: true,
-  sharedAvailable: false,
   apps: [
     {
       release: "vaultwarden",
-      chart: RESULTS.results[2]!.chart,
+      kind: "compose",
+      title: "Vaultwarden",
       runAs: "notshared",
-      values: {},
-      valuesYaml: null,
       frontPort: 30000,
       appPort: 8080,
       phase: "running",
@@ -708,36 +657,6 @@ const APPS = {
       updatedAt: 1791451800,
     },
   ],
-};
-const CHART = {
-  chart: RESULTS.results[0]!.chart,
-  release: "jellyfin",
-  valuesYaml:
-    'image:\n  repository: docker.io/jellyfin/jellyfin\n  tag: ""\nservice:\n  type: ClusterIP\n  port: 8096\npersistence:\n  config:\n    enabled: true\n    size: 5Gi\n  media:\n    enabled: true\n    size: 25Gi\nmetrics:\n  enabled: false\n',
-  values: {
-    image: { repository: "docker.io/jellyfin/jellyfin", tag: "" },
-    service: { type: "ClusterIP", port: 8096 },
-    persistence: {
-      config: { enabled: true, size: "5Gi" },
-      media: { enabled: true, size: "25Gi" },
-    },
-    metrics: { enabled: false },
-  },
-  schema: {
-    type: "object",
-    properties: {
-      service: {
-        type: "object",
-        properties: {
-          port: {
-            type: "integer",
-            description: "The port Jellyfin listens on.",
-          },
-          type: { enum: ["ClusterIP", "NodePort"] },
-        },
-      },
-    },
-  },
 };
 
 /* The UI's message catalogue, so a click can name a button in the language
@@ -984,7 +903,7 @@ const TAG_VIEW = {
   jobs: [],
   conversations: [],
 };
-const SALMON = `${import.meta.dir}/../../themes/brand/salmon.png`;
+const SALMON = `${import.meta.dir}/../assets/images/salmon.png`;
 interface FakeEvent {
   type: string;
   sender: string;
@@ -1538,10 +1457,6 @@ async function open({
     }),
   );
   await page.route("**/api/apps", (route) => json(route, 200, APPS));
-  await page.route("**/api/apps/search**", (route) =>
-    json(route, 200, RESULTS),
-  );
-  await page.route("**/api/apps/chart**", (route) => json(route, 200, CHART));
   await page.route("**/api/look", (route) => {
     if (route.request().method() === "GET") return json(route, 200, current);
     const patch = route.request().postDataJSON();
@@ -2284,46 +2199,6 @@ const SHOTS: Shot[] = [
     },
   },
   { name: "apps", path: "/apps", langs: true },
-  {
-    name: "apps-find-more",
-    path: "/apps",
-    langs: true,
-    act: async (page, t) => {
-      const search = page.getByPlaceholder(t("panes.apps.searchPlaceholder"));
-      await search.fill("media");
-      await page.keyboard.press("Enter");
-      await settle(page, 1000);
-      // The results with the installed apps above them, not the app settings.
-      await search.evaluate((el) => {
-        el.closest("section")!.previousElementSibling!.scrollIntoView({
-          block: "start",
-        });
-        window.scrollBy(0, -72);
-      });
-      await settle(page);
-    },
-  },
-  {
-    name: "apps-install",
-    path: "/apps",
-    langs: true,
-    act: async (page, t) => {
-      await page
-        .getByPlaceholder(t("panes.apps.searchPlaceholder"))
-        .fill("media");
-      await page.keyboard.press("Enter");
-      await settle(page, 1000);
-      await page
-        .getByRole("button", {
-          name: t("install.buttonLabel", { name: "jellyfin" }),
-        })
-        .click();
-      await page
-        .locator("dialog[open] summary", { hasText: "service" })
-        .click();
-      await settle(page, 800);
-    },
-  },
   /* The box-wide settings of both apps, with the trash emptied after two
    * weeks. */
   {
@@ -2530,7 +2405,7 @@ const SHOTS: Shot[] = [
   },
   { name: "settings-network-full", path: "/settings/network", full: true },
   {
-    name: "settings-domain-stripe",
+    name: "settings-domain-payout",
     path: "/settings/network",
     full: true,
     edge: EDGE_OFFICIAL,

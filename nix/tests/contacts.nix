@@ -44,16 +44,15 @@ let
   before = beforeSrc != null;
 
   # The admin UI as it ships, without the Lab page and LosOS Cloud's page,
-  # which this test never opens. Stand-ins take the place of LosOS
-  # Diagrams' three WebAssembly packages (as nix/tests/calls.nix), so the
-  # bundle builds without Bevy; only /diagrams, never opened here, would fail.
+  # which this test never opens. A stand-in takes the place of LosOS
+  # Diagrams' WebAssembly core (as nix/tests/calls.nix), so the bundle
+  # builds without Rust; only /diagrams, never opened here, would fail.
   ui = lososPkgs.losos-admin-ui.overrideAttrs (
     _:
     {
       pname = "losos-admin-ui-without-lab";
       preBuild = ''
-        for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-                 render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+        for f in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$f")"
           echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
           : > "src/lab/''${f}_bg.wasm"
@@ -509,7 +508,7 @@ pkgs.testers.nixosTest {
             edited = ok(f"{C}/{pid}", matus, method="PUT", data=made)
             assert edited["phones"][0]["value"] == "+421 948 000 111", edited
             pic = ok(f"{C}/{pid}/photo", matus, method="PUT",
-                     extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/themes/brand/salmon.png}")
+                     extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/app/assets/images/salmon.png}")
             assert pic.get("photo"), pic
             assert ok(f"{C}/{pid}", matus)["phones"] == edited["phones"]
             assert call(f"{C}/{pid}", matus, method="DELETE")[0] == 200

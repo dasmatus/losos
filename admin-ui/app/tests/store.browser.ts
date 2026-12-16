@@ -41,23 +41,6 @@ const SETTINGS = {
   hardeningUsbguard: false,
 };
 
-const JELLYFIN = { repo: 'https://utkuozdemir.org/helm-charts', name: 'jellyfin', version: '2.0.0' };
-
-const SEARCH = {
-  sources: ['Artifact Hub'],
-  results: [
-    {
-      id: 'jellyfin',
-      name: 'jellyfin',
-      version: '2.0.0',
-      summary: 'Jellyfin',
-      source: 'utkuozdemir',
-      homepage: 'https://jellyfin.org',
-      chart: JELLYFIN,
-    },
-  ],
-};
-
 interface TestMe {
   name: string;
   displayName: string;
@@ -133,8 +116,7 @@ async function openApps(
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
-  await page.route('**/api/apps/search**', (route) => json(route, 200, SEARCH));
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/user-apps', (route) =>
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );
@@ -179,7 +161,7 @@ await check('admin: compact shelf loads catalogues from /api/store', async () =>
   assert.ok(hit(hits, 'GET', '/api/store/skills'), 'GET /api/store/skills');
   assert.ok(hit(hits, 'GET', '/api/store/installed'), 'GET /api/store/installed');
   assert.equal(await page.getByTestId('your-apps').count(), 1, 'Your apps renders');
-  assert.ok((await page.getByRole('heading', { name: 'Find more' }).count()) >= 1, 'BoxApps renders');
+  assert.equal(await page.getByRole('heading', { name: 'Find more' }).count(), 0, 'the chart search is back');
   await clean(page);
 });
 
@@ -332,14 +314,12 @@ await check('non-admin cannot remove an installed service', async () => {
   await clean(page);
 });
 
-await check('old flows: Your apps renders empty, BoxApps search still finds apps', async () => {
+await check('old flows: Your apps renders empty, and no chart search is left beside the store', async () => {
   const { page } = await openApps(ADMIN_ME);
   assert.equal(await page.getByTestId('your-apps').count(), 1);
   assert.equal(await page.getByTestId('your-apps-make').count(), 1, 'Make an app button');
-  const search = page.getByPlaceholder('Search for an app');
-  await search.fill('jellyfin');
-  await page.locator('[data-slot="table"] tbody tr').first().waitFor();
-  assert.ok((await page.getByRole('button', { name: 'Install jellyfin' }).count()) >= 1, 'install offered');
+  assert.equal(await page.getByPlaceholder('Search for an app').count(), 0, 'the chart search is back');
+  assert.equal(await page.getByText('Find more', { exact: true }).count(), 0, 'Find more is back');
   await clean(page);
 });
 

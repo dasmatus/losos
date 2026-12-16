@@ -266,7 +266,7 @@ this is the reasoning behind it.
   *shrinks* a larger volume and destroys a mounted ext4 on it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
-    `curl`, which `GET /api/apps/search` shells out to. `path` **replaces**
+    `curl`, which the store's lookups shell out to. `path` **replaces**
     PATH, so no binary is on it by accident, and a missing one reaches the
     owner as a feature that never works and never says why.
   - `nixos-rebuild` is on that list for the same reason. systemd-run
@@ -389,8 +389,8 @@ this is the reasoning behind it.
   owner's working day, the exact thing the feature exists to prevent. Don't
   hoist `now` back out of the per-node loop in `modules/edge.nix`. It is per
   node because the zone is.
-- **The market is the registrar's third opt-in.** `/market/*` (Stripe
-  Connect, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
+- **The market is the registrar's third opt-in.** `/market/*` (USDC
+  and coins, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
   unless `losos.edge.market.enable` is set, and 403 unless
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
@@ -405,19 +405,15 @@ this is the reasoning behind it.
     (`backend/src/market.rs`). The relay answers 200 `{available:false}`
     rather than 404 when the market is off, because the SPA latches a 404 as
     "route not served".
-  - Only the `losos-stripe-gate` unit (`losos-registrar stripe-gate`) holds
-    the Stripe key. It gets the sealed blobs
-    (`losos.edge.market.{stripeSecretKey,webhookSecret}Sealed`) through
-    `LoadCredentialEncrypted=`. The registrar talks to it over
-    `/run/losos-stripe-gate/gate.sock` and never sees the key. Don't add an
-    operation that forwards arbitrary Stripe calls, and keep the gate's
-    request checks (destination, currency, fee ceiling, session lifetime,
-    https endpoint) tighter than whatever the registrar happens to send. A
-    missing blob skips the gate (`ConditionPathExists`), and `/market/*`
-    answers 503.
-  - Onboarding writes the box UUID onto the Stripe account. It is a SHA-256
-    derivative of the recovery code (`backend/src/boxid.rs`), never the code
-    itself.
+  - The registrar holds no key that can spend: buyers pay into the escrow
+    contract, and a payment moves only with two of three keys (the buyer's
+    box, the seller's box, the edge's releaser). The RPC URLs and the
+    releaser key reach it as sealed credentials through
+    `LoadCredentialEncrypted=`; a missing blob reads as `unsealed` and that
+    network answers 503.
+  - The box sends its UUID with its payout address and coin keys, and the
+    edge vouches for its domains by it. It is a SHA-256 derivative of the
+    recovery code (`backend/src/boxid.rs`), never the code itself.
 - **Any edge opens sharing; only an *official* edge opens the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).

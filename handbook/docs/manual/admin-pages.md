@@ -30,12 +30,12 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | Section       | What is there                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
-| **Store**     | The apps on this box with their settings, a search of Artifact Hub, and the apps installed from it.                               |
+| **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
 | **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
 | **Mesh**      | Joining other boxes, the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
-| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards, and this box's network drawn and simulated.                                  |
+| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on an endless canvas, edited together.                                        |
 | **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |
 | **Chat**      | LosOS Chat, while chat runs on the box.                                                                                          |
 | **Mail**      | LosOS Mail, while the box shares its storage.                                                                                    |
@@ -71,8 +71,6 @@ colon anywhere outside a text field. It finds:
 - text inside files, once you type three letters: in your LosOS Cloud files,
   and on the main branch of every repository in LosOS Repos
 - your pins
-- apps to install from Artifact Hub; picking one opens the Store pane with
-  its install dialog
 - a few actions: the light or dark theme, the language, the tour, this
   handbook and signing out
 
@@ -147,9 +145,9 @@ the toolbar.
 - **A note you are reading**: **Ask AI**, Copy, and a copy of the link to
   the section the words are in.
 - **Cards and arrows in Diagrams**: **Ask AI** when the cards have text, a
-  colour, editing the text of one card, aligning several, an arrow between
-  two cards, grouping, duplicating and deleting. Each one does the same as
-  the inspector's button, so one undo takes it back.
+  colour, editing the text of one card, an arrow between two cards,
+  grouping, duplicating and deleting. Each one does the same as the
+  canvas's own keys and panels, so one undo takes it back.
 
 With Mail or Chat on the box, the bar over text also sends the words by
 mail or in a chat. **Ask AI** shows only while the box's AI is turned on

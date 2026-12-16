@@ -673,8 +673,11 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
     e.phase = Phase::Resetting;
     save_erase(l, &e)?;
     let before = l.read_overrides()?;
-    l.write_overrides(crate::overrides::DEFAULT_OVERRIDES_NIX)?;
-    crate::losos::commit_settings(l, "Erase", &before, crate::overrides::DEFAULT_OVERRIDES_NIX);
+    // The next owner gets a box with a name of its own, drawn afresh.
+    let defaults = crate::host_name::HostName::pick(&mut rand::thread_rng())
+        .write_into(crate::overrides::DEFAULT_OVERRIDES_NIX);
+    l.write_overrides(&defaults)?;
+    crate::losos::commit_settings(l, "Erase", &before, &defaults);
     let job = crate::losos::queue_rebuild(l, MSG_ERASE_RESET)?;
     e.job = Some(job);
     save_erase(l, &e)
@@ -1025,9 +1028,13 @@ mod tests {
         // Deregistering comes last, after everything else that names this
         // box on the edge.
         assert_eq!(f.market_ops.last(), Some(&Op::Deregister));
-        // The defaults were written and are being built.
+        // The defaults were written, under a freshly drawn name, and are
+        // being built.
+        let written = f.config.join("\n");
+        let name = crate::host_name::HostName::read_from(&written);
+        assert!(name.is_picked(), "{name:?}");
         assert_eq!(
-            f.config.join("\n").trim(),
+            crate::host_name::HostName::shared_view(&written).trim(),
             crate::overrides::DEFAULT_OVERRIDES_NIX.trim()
         );
         assert!(f.spawned);

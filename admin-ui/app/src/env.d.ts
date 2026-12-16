@@ -5,10 +5,6 @@ declare module "losos:build" {
   /* The public path the page is built for: "/" on the box, "/calls/guest/"
    * for the guest call page. */
   export const BASE: string;
-  /* The hosted copy of Diagrams (LOSOS_LAB_HOSTED=1), not the box's. */
-  export const LAB_HOSTED: boolean;
-  /* The Lab's splash has its meme pictures (LOSOS_LAB_MEME). */
-  export const LAB_MEME: boolean;
 }
 
 /* A file imported for its URL: copied into assets/ under a hashed name. */

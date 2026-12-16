@@ -57,6 +57,7 @@ let
     credentials = "declared by the module that owns each secret; the Credentials pane lists them and makes new values";
     nextcloud = "retired with Nextcloud; accepted from an older overrides.nix and ignored";
     keyring = "retired: every secret is in the credential store (modules/credentials.nix); accepted and ignored";
+    common = "the shared modules' own options (losos-project/common), set by LosOS's own modules (branding.nix, splash.nix, hardening.nix), not by the owner";
     # Server-side edge gateway keys. The box's tunnel/trust names under
     # edgeGateway.* are kept (edgeGatewayBox below).
     "edgeGateway.enable" =
@@ -98,6 +99,8 @@ let
     "tag.t3Bin" = "retired: assistants run on the box's own model; accepted and ignored";
     "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
     "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
+    "lab.libvirt" = "retired with Diagrams' device view; accepted and ignored";
+    "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
   };
 
   # Options another file on the box sets at normal priority: a line in

@@ -266,8 +266,8 @@ class Reader {
         if (!fits(props, { caption: "text", id: "text", kind: FIGURE_KINDS }) || (node.children ?? []).length === 0) break;
         return container("figure_box", { caption: p("caption"), id: p("id"), kind: p("kind") });
       case "Chart":
-        if (!fits(props, { src: "text", range: "text", type: CHART_TYPES, title: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
-        return [n["chart"]!.create({ src: p("src"), range: p("range"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
+        if (!fits(props, { src: "text", range: "text", data: "text", series: "text", type: CHART_TYPES, title: "text", id: "text" }, []) || (node.children ?? []).length > 0) break;
+        return [n["chart"]!.create({ src: p("src"), range: p("range"), data: p("data"), series: p("series"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
       case "ListOfFigures":
         if (!fits(props, { kind: FIGURE_KINDS, title: "text" }) || (node.children ?? []).length > 0) break;
         return [n["lof"]!.create({ kind: props["kind"] ?? "figure", title: p("title") })];

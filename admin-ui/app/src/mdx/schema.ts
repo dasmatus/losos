@@ -12,7 +12,7 @@ import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosem
 
 export const CALLOUT_TYPES = ["note", "tip", "important", "warning", "caution"] as const;
 export const SLIDE_LAYOUTS = ["title", "content", "two-columns", "picture"] as const;
-export const CHART_TYPES = ["bar", "line", "area", "pie"] as const;
+export const CHART_TYPES = ["bar", "line", "area", "pie", "donut"] as const;
 export const ALIGNS = ["left", "center", "right"] as const;
 export const DATE_FORMATS = ["short", "long"] as const;
 export const FIGURE_KINDS = ["figure", "table", "listing"] as const;
@@ -202,7 +202,7 @@ const nodes: Record<string, NodeSpec> = {
   chart: {
     group: "block",
     atom: true,
-    attrs: { src: { default: "" }, range: { default: "" }, type: { default: "bar" }, title: { default: "" }, id: { default: "" } },
+    attrs: { src: { default: "" }, range: { default: "" }, data: { default: "" }, series: { default: "" }, type: { default: "bar" }, title: { default: "" }, id: { default: "" } },
     toDOM: () => ["figure", { class: "mdx-chart" }],
   },
   page_break: { group: "block", atom: true, toDOM: () => ["div", { class: "page-break" }] },

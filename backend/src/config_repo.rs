@@ -183,7 +183,7 @@ impl GitOp {
                 "GET",
                 format!(
                     "/api/v1/repos/search?q={}&limit={limit}",
-                    crate::catalogue::percent_encode(query)
+                    crate::percent::PercentEncode::percent_encoded(query.as_str())
                 ),
             ),
             GitOp::CreateToken { login, .. } => {
