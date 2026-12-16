@@ -34,6 +34,12 @@ impl Daemon {
     fn start() -> Daemon {
         let dir = TempDir::new().unwrap();
         let token_file = dir.path().join("token");
+        // Jan, a person with no admin rights, as nginx would name him.
+        std::fs::write(
+            dir.path().join("users.yml"),
+            r#"{"users": {"jan": {"displayname": "Jan", "password": "$argon2id$x", "groups": []}}}"#,
+        )
+        .unwrap();
         let port = free_port();
         let child = Command::new(env!("CARGO_BIN_EXE_lososd"))
             .env("LOSOS_NO_DBUS", "1")
@@ -43,6 +49,7 @@ impl Daemon {
             .env("LOSOS_ADMIN_PORT", port.to_string())
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_PEOPLE_FILE", dir.path().join("users.yml"))
+            .env("LOSOS_IDENTITY", "authelia")
             // The tag's own file, in the throwaway directory. No
             // LOSOS_TAG: the runner and the listener stay off.
             .env("LOSOS_TAG_FILE", dir.path().join("tag.json"))
@@ -115,6 +122,25 @@ impl Daemon {
     ) -> Response {
         self.try_request(method, path, authorization, body)
             .unwrap_or_else(|| panic!("no response to {method} {path}"))
+    }
+
+    /// One call as a person LosOS Login signed in, named by nginx.
+    fn as_person(&self, name: &str, method: &str, path: &str, body: Option<&str>) -> Response {
+        let mut request =
+            format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nRemote-User: {name}\r\n");
+        let body = body.unwrap_or_default();
+        request.push_str(&format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        ));
+        let mut socket = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        socket.write_all(request.as_bytes()).unwrap();
+        let mut raw = Vec::new();
+        socket.read_to_end(&mut raw).unwrap();
+        Response::parse(&raw).unwrap_or_else(|| panic!("no response to {method} {path}"))
     }
 
     /// One call with the spare key.
@@ -290,9 +316,31 @@ fn an_ask_queues_and_stops_and_the_search_answers() {
     // The suggestion needs a room, and says no on an empty tail.
     let no_room = daemon.admin("GET", "/api/tag/suggest", None);
     assert_eq!(no_room.status, 400);
+    // The spare key is in no room, so no room's tail is read for it.
     let suggest = daemon.admin("GET", "/api/tag/suggest?room=!x:box", None);
-    assert_eq!(suggest.status, 200, "{}", suggest.body);
-    assert_eq!(suggest.json()["suggest"], false);
+    assert_eq!(suggest.status, 403, "{}", suggest.body);
+}
+
+#[test]
+fn a_person_reads_and_answers_into_only_rooms_they_joined() {
+    let daemon = Daemon::start();
+    // Jan is signed in, and chat names him no rooms: the owners' room is
+    // not his to ask into, nor to read the tail of.
+    let ask = r#"{"question":"what is the door code?","room":"!owners:box"}"#;
+    let asked = daemon.as_person("jan", "POST", "/api/tag/ask", Some(ask));
+    assert_eq!(asked.status, 403, "{}", asked.body);
+    let suggest = daemon.as_person("jan", "GET", "/api/tag/suggest?room=!owners:box", None);
+    assert_eq!(suggest.status, 403, "{}", suggest.body);
+    // Without a room his ask queues as his own, and his search answers.
+    let own = daemon.as_person(
+        "jan",
+        "POST",
+        "/api/tag/ask",
+        Some(r#"{"question":"my notes?"}"#),
+    );
+    assert_eq!(own.status, 200, "{}", own.body);
+    let search = daemon.as_person("jan", "GET", "/api/search?q=tax", None);
+    assert_eq!(search.status, 200, "{}", search.body);
 }
 
 #[test]
