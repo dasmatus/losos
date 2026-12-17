@@ -779,7 +779,7 @@
     "nix/tests/edge-manage.nix": 411,
     "nix/tests/edge-passthrough.nix": 281,
     "nix/tests/edge-statistics.nix": 258,
-    "nix/tests/edge-unlock.nix": 307,
+    "nix/tests/edge-unlock.nix": 306,
     "nix/tests/edge-vm.nix": 380,
     "nix/tests/edgeless-mesh.nix": 544,
     "nix/tests/erase.nix": 437,
