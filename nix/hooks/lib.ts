@@ -27,7 +27,6 @@ import {
   appendFileSync,
   closeSync,
   constants as fsConstants,
-  cpSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -87,18 +86,25 @@ export function hookFlake(dir: string = hookRootDir): string {
   return `git+file://${dir}${shallow ? "?shallow=1" : ""}`;
 }
 
-// The crate manifest is the one list of this repo's Rust workspaces
-// (crates.json; nix/check-crates.ts asserts it covers every Cargo.toml in
-// the tree, devenv.nix derives its lists from it too, and
-// docs/decisions/0001-not-a-cargo-workspace.md says why there is no
-// workspace to begin with). Read lazily from the checkout being checked:
-// pre-push re-points hookRoot at a temporary worktree.
-type Crate = { path: string; fmt: boolean; fmtAll?: boolean; test: boolean };
+// crates.json lists the workspace's crates and the gates on each
+// (nix/check-crates.ts holds it to the workspace; devenv.nix reads it too).
+// A path ending in /* is every child directory with a Cargo.toml. Read
+// lazily: pre-push re-points hookRoot at a temporary worktree.
+type Crate = { path: string; fmt: boolean; test: boolean };
+
+function expandCrate(c: Crate): Crate[] {
+  if (!c.path.endsWith("/*")) return [c];
+  const parent = c.path.slice(0, -2);
+  return readdirSync(path.join(hookRootDir, parent), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(path.join(hookRootDir, parent, e.name, "Cargo.toml")))
+    .map((e) => ({ ...c, path: `${parent}/${e.name}` }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
 
 function crateManifest(): Crate[] {
   return (JSON.parse(readFileSync(path.join(hookRootDir, "crates.json"), "utf8")) as {
     crates: Crate[];
-  }).crates;
+  }).crates.flatMap(expandCrate);
 }
 
 /** Every linted crate, as devenv.nix's `linted` and CI's clippy job list them. */
@@ -423,6 +429,7 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/plugins/")) want.add("backend");
+    if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
     // speedrun's two crates keep no tests of their own: speedrun-tests has them.
     if (
@@ -533,43 +540,6 @@ export function hookBendArgv(args: string[]): string[] | null {
   return found ? [found, ...args] : null;
 }
 
-// ── The WebAssembly packages the admin UI typechecks against ─────────────
-
-// The WebAssembly packages admin-ui/app imports and git ignores: Diagrams'
-// three (src/lab/{core,virt,render}-pkg), losos-mdx (src/mdx/pkg) and the
-// Sheets formula engine (src/sheets/pkg). tsc needs them, so a checkout
-// without one gets the package the flake builds
-// (`bun run lab:<name>`, `bun run mdx` and `bun run sheets` would need cargo for wasm32 and
-// the pinned wasm-bindgen). A copy made here names its store path in
-// .losos-hooks-out and is replaced once the crate builds to another one,
-// since a stale package fails tsc on whatever the crate added since. One
-// made by `bun run` has no such file and is left alone.
-const wasmPkgs: Array<[string, string]> = [
-  ["src/lab/core-pkg", "losos-lab-core"],
-  ["src/mdx/pkg", "losos-mdx-wasm"],
-  ["src/sheets/pkg", "losos-sheets-wasm"],
-];
-
-export async function hookWasmPkgs(): Promise<number> {
-  for (const [rel, attr] of wasmPkgs) {
-    const dir = path.join(hookRootDir, "admin-ui/app", rel);
-    const stamp = path.join(dir, ".losos-hooks-out");
-    if (existsSync(dir) && !existsSync(stamp)) continue;
-    if (hookNeedNix() !== 0) return 1;
-    const built = await captureC(["nix", "build", "--no-link", "--print-out-paths", `${hookFlake()}#${attr}`]);
-    if (!built) return 1;
-    const out = built.stdout.trim();
-    if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === out) continue;
-    toLog(`── ${rel} from .#${attr}`);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    cpSync(out, dir, { recursive: true });
-    await spawnC(["chmod", "-R", "u+w", dir]);
-    writeFileSync(stamp, `${out}\n`);
-  }
-  return 0;
-}
-
 /** The eval and build checks need nix itself. */
 export function hookNeedNix(): number {
   if (!findOnPath("nix")) {
@@ -596,24 +566,9 @@ export const logLine = toLog;
 
 // ── Whole gates ──────────────────────────────────────────────────────────
 
-/** rustfmt --check over every crate, as CI's clippy job does on a PR. */
-export async function hookFmtAll(): Promise<number> {
-  let rc = 0;
-  for (const c of crateManifest()) {
-    if (!c.fmt) continue;
-    const all = c.fmtAll ? ["--all"] : [];
-    toLog(`── ${c.path}`);
-    const st = await hookCargo(["fmt", ...all, "--manifest-path", `${c.path}/Cargo.toml`, "--check"]);
-    if (st !== 0) rc = 1;
-  }
-  return rc;
-}
-
-/** nixfmt, deadnix and statix over these .nix files: nix/lint-nix.ts, the
- *  script CI's eval job and devenv's lint-nix run over the whole tree. */
-export function hookNixLints(files: string[]): Promise<void> {
-  if (files.length === 0) return Promise.resolve();
-  return run("nix-lints", () => hookBun([path.join(hookRootDir, "nix/lint-nix.ts"), ...files]));
+/** rustfmt --check over the whole workspace, as CI's clippy job does on a PR. */
+export function hookFmtAll(): Promise<number> {
+  return hookCargo(["fmt", "--all", "--check"]);
 }
 
 /** The eval lane: CI's eval job, every step of it. */

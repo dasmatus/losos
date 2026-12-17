@@ -21,7 +21,11 @@ static HELD: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 pub fn hold(on: bool) {
     HOLD.store(on, Ordering::SeqCst);
     if !on {
-        let held = std::mem::take(&mut *HELD.lock().unwrap_or_else(|e| e.into_inner()));
+        let held = std::mem::take(
+            &mut *HELD
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
         if !held.is_empty() {
             let _ = io::stderr().write_all(&held);
         }
@@ -34,7 +38,7 @@ impl Write for Stderr {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         if HOLD.load(Ordering::SeqCst) {
             HELD.lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .extend_from_slice(buf);
             Ok(buf.len())
         } else {
@@ -58,6 +62,7 @@ impl<'a> MakeWriter<'a> for MakeStderr {
 }
 
 /// The filter for `-v` given `verbose` times.
+#[must_use]
 pub fn filter_for(verbose: u8) -> String {
     let level = match verbose {
         0 => return "warn".into(),

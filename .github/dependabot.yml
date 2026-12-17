@@ -8,10 +8,9 @@
 version: 2
 updates:
   - package-ecosystem: "cargo"
+    # One workspace, one Cargo.lock at the root.
     directories:
-      - "/backend"
-      - "/edge/registrar"
-      - "/edge/vercel"
+      - "/"
     schedule:
       interval: "weekly"
       day: "monday"

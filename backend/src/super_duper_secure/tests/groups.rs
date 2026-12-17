@@ -42,12 +42,12 @@ fn chats_returns_contacts_and_groups_from_fixtures() {
             ready: true,
         }
     );
-    let group2 = chats
+    let second = chats
         .iter()
         .find(|c| c.kind == "group" && c.id == 2)
         .unwrap();
-    assert!(group2.ready);
-    assert_eq!(group2.name, "tax talk");
+    assert!(second.ready);
+    assert_eq!(second.name, "tax talk");
 
     let commands = transport.recorded();
     assert_eq!(

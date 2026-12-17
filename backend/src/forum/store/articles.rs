@@ -1,8 +1,12 @@
-use super::*;
+use super::{
+    params, Article, Columns, Error, Flavour, Limit, OptionalExtension, Person, Result, Rows,
+    Store, Text,
+};
+use crate::cloud::convert::Signed;
 
 impl Store {
     /// The people with a blog post, newest post first.
-    pub fn bloggers(&self) -> Result<Vec<(String, i64, i64)>> {
+    pub(crate) fn bloggers(&self) -> Result<Vec<(String, i64, i64)>> {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT author, COUNT(*), MAX(published) FROM articles GROUP BY author ORDER BY MAX(published) DESC",
@@ -13,7 +17,7 @@ impl Store {
         Ok(rows)
     }
 
-    pub fn articles(&self, author: &str, page: usize) -> Result<Vec<Article>> {
+    pub(crate) fn articles(&self, author: &str, page: usize) -> Result<Vec<Article>> {
         let db = self.db();
         let mut stmt = db.prepare(&Columns::Article.select(
             "FROM articles WHERE author = ?1 ORDER BY published DESC, id DESC LIMIT ?2 OFFSET ?3",
@@ -22,8 +26,8 @@ impl Store {
             .query_map(
                 params![
                     author,
-                    Limit::Page.size() as i64,
-                    (page * Limit::Page.size()) as i64
+                    Limit::Page.size().signed(),
+                    (page * Limit::Page.size()).signed()
                 ],
                 Rows::article_row,
             )?
@@ -31,7 +35,8 @@ impl Store {
         Ok(rows)
     }
 
-    pub fn article_count(&self, author: &str) -> Result<i64> {
+    #[cfg(test)]
+    pub(crate) fn article_count(&self, author: &str) -> Result<i64> {
         Ok(self.db().query_row(
             "SELECT COUNT(*) FROM articles WHERE author = ?1",
             [author],
@@ -39,7 +44,7 @@ impl Store {
         )?)
     }
 
-    pub fn article(&self, author: &str, slug: &str) -> Result<Article> {
+    pub(crate) fn article(&self, author: &str, slug: &str) -> Result<Article> {
         self.db()
             .query_row(
                 &Columns::Article.select("FROM articles WHERE author = ?1 AND slug = ?2"),
@@ -52,7 +57,7 @@ impl Store {
 
     /// Publishes a post on `who`'s own blog, or rewrites it when `slug`
     /// names one already there. Blog posts are MDX, as every LosOS page.
-    pub fn publish(
+    pub(crate) fn publish(
         &self,
         who: &Person,
         slug: Option<&str>,
@@ -119,7 +124,7 @@ impl Store {
     }
 
     /// Takes a blog post down: its author's, or an administrator's.
-    pub fn unpublish(&self, who: &Person, author: &str, slug: &str) -> Result<Article> {
+    pub(crate) fn unpublish(&self, who: &Person, author: &str, slug: &str) -> Result<Article> {
         if author != who.name && !who.admin {
             return Err(Error::Forbidden);
         }

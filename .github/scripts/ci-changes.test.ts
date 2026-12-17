@@ -63,9 +63,14 @@ test("a sheets-core change turns tear on", async () => {
   expect(out.tear).toBe("true");
 });
 
-test("backend/Cargo.lock with --pr turns ctl on", async () => {
-  const pr = await runCiChanges(["backend/Cargo.lock"], ["--pr"]);
+test("backend/Cargo.toml with --pr turns ctl on", async () => {
+  const pr = await runCiChanges(["backend/Cargo.toml"], ["--pr"]);
   expect(pr.ctl).toBe("true");
+});
+
+test("the workspace's Cargo.lock runs every lane", async () => {
+  const out = await runCiChanges(["Cargo.lock"], ["--pr"]);
+  expect(out.full).toBe("true");
 });
 
 test("an ordinary UI source change with --pr: ui on", async () => {

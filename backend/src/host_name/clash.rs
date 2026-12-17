@@ -44,7 +44,7 @@ pub struct Sighting {
 
 impl Sighting {
     /// Whether another box holds the running name, on the LAN or on an edge.
-    pub fn clashes(&self) -> bool {
+    pub(crate) fn clashes(&self) -> bool {
         let on_lan = self
             .published
             .as_deref()
@@ -61,7 +61,7 @@ impl Sighting {
     /// box picked, and nobody chose it. `None` when nothing is to be done:
     /// no clash, a chosen name, a rename already on its way, a busy box, or
     /// a redraw less than a day ago (the box keeps answering as before).
-    pub fn settle<L: Losos>(&self, l: &mut L) -> anyhow::Result<Option<HostName>> {
+    pub(crate) fn settle<L: Losos>(&self, l: &mut L) -> anyhow::Result<Option<HostName>> {
         if !self.clashes() {
             return Ok(None);
         }

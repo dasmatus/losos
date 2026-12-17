@@ -6,28 +6,24 @@
 //! enrolment mints no second credential — and writes the rke2 node token the
 //! edge returns to `losos.cluster.tokenFile`.
 //!
-//! **The retry is bounded, unlike `announce`'s.** The announce loop runs
-//! forever because the appliance stays useful while the edge is unreachable:
-//! LosOS Cloud keeps serving on the LAN, only the public route is missing. Here
-//! the unit is a `Requires=` dependency of the rke2 agent, so retrying forever
-//! means `rke2-agent.service` sits in `activating` indefinitely — on a box with
-//! no SSH and no shell logins, where nobody will ever see it. Giving up after
-//! [`GIVE_UP_AFTER`] turns that into a failed unit with a journal line naming
-//! the reason, and the agent simply never starts. The named failure this
-//! protects against is an appliance whose `/var/secrets/losos-proxy-token` was
-//! never provisioned: the box was never enrolled with the edge gateway, so it
-//! has nothing to authenticate a join with.
+//! **The retry is bounded, unlike `announce`'s.** The announce loop runs forever because the
+//! appliance stays useful while the edge is unreachable: `LosOS` Cloud keeps serving on the LAN,
+//! only the public route is missing. Here the unit is a `Requires=` dependency of the rke2 agent,
+//! so retrying forever means `rke2-agent.service` sits in `activating` indefinitely — on a box
+//! with no SSH and no shell logins, where nobody will ever see it. Giving up after
+//! [`GIVE_UP_AFTER`] turns that into a failed unit with a journal line naming the reason, and the
+//! agent simply never starts. The named failure this protects against is an appliance whose
+//! `/var/secrets/losos-proxy-token` was never provisioned: the box was never enrolled with the
+//! edge gateway, so it has nothing to authenticate a join with.
 //!
-//! A 4xx is not retried. `401` means the token is wrong, `403` means the
-//! operator has not set `losos.edgeGateway.tenants.<id>.cluster`, and `400` means the
-//! compute window is malformed — none of which five more minutes of requests
-//! will change, and all of which are clearer in the journal as one line than as
-//! sixty.
+//! A 4xx is not retried. `401` means the token is wrong, `403` means the operator has not set
+//! `losos.edgeGateway.tenants.<id>.cluster`, and `400` means the compute window is malformed —
+//! none of which five more minutes of requests will change, and all of which are clearer in the
+//! journal as one line than as sixty.
 //!
-//! Idempotent by construction: it always calls the edge (that call is what
-//! triggers the stale-node cleanup, which is the whole reason a *reinstalled*
-//! box can rejoin) and always rewrites the token file. Re-running it is the
-//! reinstall path.
+//! Idempotent by construction: it always calls the edge (that call is what triggers the
+//! stale-node cleanup, which is the whole reason a *reinstalled* box can rejoin) and always
+//! rewrites the token file. Re-running it is the reinstall path.
 
 use std::time::{Duration, Instant};
 
@@ -53,7 +49,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// edge that is still booting (`losos-mesh-rbac.service` polls its own
 /// apiserver and can take a minute), short enough that a permanently broken
 /// enrolment shows up as a failed unit inside one boot.
-const GIVE_UP_AFTER: Duration = Duration::from_secs(300);
+const GIVE_UP_AFTER: Duration = Duration::from_mins(5);
 
 /// The node token file is a secret: it authenticates this box to the mesh
 /// control plane for the life of the cluster.
@@ -68,7 +64,7 @@ struct ClusterJoinReq<'a> {
     window_start: &'a str,
     window_end: &'a str,
     /// The appliance's own time.timeZone. The edge writes the taint (it is the
-    /// only node the NodeRestriction plugin lets do so) and therefore compares
+    /// only node the `NodeRestriction` plugin lets do so) and therefore compares
     /// on its own clock, so the zone has to travel with the hours or a window
     /// entered in Berlin is enforced in UTC.
     window_tz: &'a str,
@@ -84,6 +80,9 @@ struct ClusterJoinResp {
     node_name: String,
 }
 
+/// The `join` subcommand: ask the registrar for this node's cluster token.
+/// # Errors
+/// When the registrar cannot be reached or refuses the node.
 pub async fn run(opts: JoinOpts) -> Result<()> {
     let base = opts.registrar_url.trim_end_matches('/');
     // Same reasoning as `announce`: refuse a redirect that would downgrade the

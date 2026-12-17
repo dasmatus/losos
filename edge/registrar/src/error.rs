@@ -58,8 +58,7 @@ pub enum ApiError {
     /// A tenant tried to register a hostname other than its whitelisted one.
     #[error("hostname not permitted for this id")]
     HostnameForbidden,
-    /// Heartbeat for an id the registry no longer knows — caller should
-    /// re-register.
+    /// Heartbeat for an id the registry no longer knows; the caller re-registers.
     #[error("unknown appliance; re-register")]
     UnknownAppliance,
     /// An authenticated tenant asked to join the mesh cluster without
@@ -152,7 +151,9 @@ impl ApiError {
             ApiError::UnknownAppliance => StatusCode::NOT_FOUND,
             ApiError::InvalidWindow | ApiError::RelayTooMany => StatusCode::BAD_REQUEST,
             ApiError::Market(e) => match e {
-                MarketError::Unconfigured => StatusCode::SERVICE_UNAVAILABLE,
+                MarketError::Unconfigured | MarketError::Unavailable(_) => {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
                 MarketError::Forbidden => StatusCode::FORBIDDEN,
                 MarketError::Invalid(_) => StatusCode::BAD_REQUEST,
                 MarketError::NotFound => StatusCode::NOT_FOUND,
@@ -160,7 +161,6 @@ impl ApiError {
                 MarketError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
                 MarketError::PaymentRequired(_) => StatusCode::PAYMENT_REQUIRED,
                 MarketError::Busy(_) => StatusCode::TOO_MANY_REQUESTS,
-                MarketError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             },
             ApiError::Domains(e) => match e {
                 DomainError::Unconfigured => StatusCode::SERVICE_UNAVAILABLE,

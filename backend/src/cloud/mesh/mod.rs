@@ -21,10 +21,11 @@ pub mod routes;
 #[cfg(test)]
 mod tests;
 
+mod peers;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use base64::engine::general_purpose::STANDARD as B64;
@@ -79,7 +80,7 @@ pub enum MeshError {
 }
 
 impl MeshError {
-    pub fn code(&self) -> &'static str {
+    pub(crate) fn code(&self) -> &'static str {
         match self {
             MeshError::Closed => "closed",
             MeshError::Timeout => "timeout",
@@ -91,13 +92,12 @@ impl MeshError {
             MeshError::Remote(_) => "remote",
             MeshError::Unreachable(_) => "unreachable",
             MeshError::Store => "store",
-            MeshError::NotFound => "not-found",
             MeshError::Forbidden => "forbidden",
             MeshError::BadAddress => "bad-address",
             MeshError::Open(OpenError::NotText) => "not-text",
             MeshError::Open(OpenError::TooLarge) | MeshError::TooLarge => "too-large",
             MeshError::Open(OpenError::Folder) => "folder",
-            MeshError::Open(_) => "not-found",
+            MeshError::NotFound | MeshError::Open(_) => "not-found",
         }
     }
 }
@@ -155,7 +155,8 @@ pub struct Person {
 
 impl Person {
     /// Someone whose cloud login is their LosOS Login name.
-    pub fn named(login: &str, name: &str) -> Self {
+    #[cfg(test)]
+    pub(crate) fn named(login: &str, name: &str) -> Self {
         Person {
             login: login.into(),
             public: login.into(),
@@ -197,7 +198,7 @@ pub struct Mesh {
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn store_err<E>(_: E) -> MeshError {
@@ -236,7 +237,7 @@ impl Mesh {
     }
 
     /// The link to `name`, dialling it if there is none.
-    pub async fn link(self: &Arc<Self>, name: &str) -> Result<Arc<Link>, MeshError> {
+    pub(crate) async fn link(self: &Arc<Self>, name: &str) -> Result<Arc<Link>, MeshError> {
         if let Some(l) = self.open_link(name) {
             return Ok(l);
         }
@@ -258,7 +259,7 @@ impl Mesh {
     }
 
     /// Take a connection another box opened.
-    pub async fn accept(self: &Arc<Self>, mut wire: Wire) -> Result<Arc<Link>, MeshError> {
+    pub(crate) async fn accept(self: &Arc<Self>, mut wire: Wire) -> Result<Arc<Link>, MeshError> {
         let peer = link::server_handshake(self, &mut wire).await?;
         let l = Link::start(self, peer.clone(), wire);
         self.remember(&l);
@@ -302,7 +303,7 @@ impl Mesh {
     // ── The owner's side ──────────────────────────────────────────────
 
     /// Share `file` (owned by or editable by `owner`) with `address`.
-    pub fn share(
+    pub(crate) fn share(
         self: &Arc<Self>,
         owner: &Person,
         file: FileId,
@@ -386,7 +387,7 @@ impl Mesh {
     }
 
     /// Take a share back.
-    pub fn unshare(self: &Arc<Self>, owner: &str, id: &str) -> Result<(), MeshError> {
+    pub(crate) fn unshare(self: &Arc<Self>, owner: &str, id: &str) -> Result<(), MeshError> {
         let s = self
             .db
             .outgoing(id)
@@ -407,7 +408,12 @@ impl Mesh {
     }
 
     /// Change what a share allows.
-    pub fn set_perm(self: &Arc<Self>, owner: &str, id: &str, perm: Perm) -> Result<(), MeshError> {
+    pub(crate) fn set_perm(
+        self: &Arc<Self>,
+        owner: &str,
+        id: &str,
+        perm: Perm,
+    ) -> Result<(), MeshError> {
         if perm == Perm::None {
             return self.unshare(owner, id);
         }
@@ -534,7 +540,7 @@ impl Mesh {
     }
 
     /// Accept or decline a share sent to `login`.
-    pub async fn answer(
+    pub(crate) async fn answer(
         self: &Arc<Self>,
         login: &str,
         id: &str,
@@ -558,7 +564,7 @@ impl Mesh {
     }
 
     /// The files in a folder shared with `login` (or a folder inside it).
-    pub async fn list(
+    pub(crate) async fn list(
         self: &Arc<Self>,
         login: &str,
         id: &str,
@@ -598,7 +604,7 @@ impl Mesh {
     }
 
     /// A shared file's name and bytes.
-    pub async fn read(
+    pub(crate) async fn read(
         self: &Arc<Self>,
         login: &str,
         id: &str,
@@ -624,7 +630,7 @@ impl Mesh {
 
     /// Open this box's copy of a shared text file for `login`, and keep it
     /// in step with the owner's box while anyone has it open.
-    pub async fn open_copy(
+    pub(crate) async fn open_copy(
         self: &Arc<Self>,
         login: &str,
         id: &str,
@@ -735,7 +741,11 @@ impl Mesh {
     // ── Requests from other boxes ─────────────────────────────────────
 
     /// Answer a request from the box at the other end of `l`.
-    pub async fn handle(self: &Arc<Self>, l: &Arc<Link>, op: Op) -> Result<Value, MeshError> {
+    pub(crate) async fn handle(
+        self: &Arc<Self>,
+        l: &Arc<Link>,
+        op: Op,
+    ) -> Result<Value, MeshError> {
         let peer = l.peer.as_str();
         match op {
             Op::Offer {
@@ -831,83 +841,11 @@ impl Mesh {
                 l.detach(&doc_name(&share, file));
                 Ok(json!({}))
             }
-            Op::List { share, folder } => {
-                let s = self.usable(&share, peer)?;
-                let folder = folder.unwrap_or(s.file_id);
-                if !s.folder || !self.within(&s, folder) {
-                    return Err(MeshError::NotFound);
-                }
-                let mut items = self.hub.store().list(folder).map_err(store_err)?;
-                for i in &mut items {
-                    // Another box has no use for this box's login names.
-                    i.owner = String::new();
-                }
-                Ok(serde_json::to_value(items).map_err(store_err)?)
-            }
-            Op::Stat { share, file } => {
-                let s = self.usable(&share, peer)?;
-                if !self.within(&s, file) {
-                    return Err(MeshError::NotFound);
-                }
-                let mut info = self
-                    .hub
-                    .store()
-                    .stat(file)
-                    .map_err(store_err)?
-                    .ok_or(MeshError::NotFound)?;
-                info.owner = String::new();
-                Ok(serde_json::to_value(info).map_err(store_err)?)
-            }
-            Op::Read { share, file } => {
-                let s = self.usable(&share, peer)?;
-                if !self.within(&s, file) {
-                    return Err(MeshError::NotFound);
-                }
-                let store = self.hub.store().clone();
-                let read = tokio::task::spawn_blocking(
-                    move || -> Result<(FileInfo, Vec<u8>), MeshError> {
-                        let info = store
-                            .stat(file)
-                            .map_err(store_err)?
-                            .ok_or(MeshError::NotFound)?;
-                        if info.folder {
-                            return Err(MeshError::NotFound);
-                        }
-                        if info.size > MAX_READ {
-                            return Err(MeshError::TooLarge);
-                        }
-                        Ok((info, store.read(file).map_err(store_err)?))
-                    },
-                )
-                .await
-                .map_err(store_err)??;
-                Ok(json!({ "name": read.0.name, "size": read.0.size, "data": B64.encode(read.1) }))
-            }
+            Op::List { share, folder } => self.peer_list(peer, &share, folder),
+            Op::Stat { share, file } => self.peer_stat(peer, &share, file),
+            Op::Read { share, file } => self.peer_read(peer, &share, file).await,
         }
     }
-
-    fn sent_to(&self, share: &str, peer: &str) -> Option<Outgoing> {
-        self.db.outgoing(share).filter(|s| s.remote == peer)
-    }
-
-    /// A share `peer` may use now. Opening a share it never answered counts
-    /// as accepting it: the answer may have been lost while out of reach.
-    fn usable(&self, share: &str, peer: &str) -> Result<Outgoing, MeshError> {
-        let mut s = self.sent_to(share, peer).ok_or(MeshError::NotFound)?;
-        match s.state {
-            OutState::Declined => Err(MeshError::Forbidden),
-            OutState::Accepted => Ok(s),
-            OutState::Pending | OutState::Unsent => {
-                self.db
-                    .set_out_state(share, OutState::Accepted)
-                    .map_err(store_err)?;
-                s.state = OutState::Accepted;
-                Ok(s)
-            }
-        }
-    }
-
-    // ── Background ────────────────────────────────────────────────────
 
     /// Retry offers that did not get through and copies edited apart.
     pub async fn run(self: Arc<Self>) {
@@ -941,6 +879,8 @@ pub struct Options {
 /// Start sharing across boxes for `cloud`: the key, the table, the
 /// documents, the retries, and the cloud's change notices passed on to the
 /// documents open in the editor. Call it inside the runtime that serves.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn start(cloud: &Arc<crate::cloud::Cloud>, opts: Options) -> std::io::Result<Arc<Mesh>> {
     use crate::cloud::collab::store_impl::CloudStore;
     use tokio::sync::broadcast::error::RecvError;

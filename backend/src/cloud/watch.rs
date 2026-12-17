@@ -5,7 +5,7 @@
 //! The box's Windows share (`modules/windows.nix`) writes into
 //! `<root>/<owner>/files` directly, as the service's own user. The bytes are
 //! then where every door of the cloud reads them, but the rows that give a
-//! sync client its file ids and ETags, and the folder ETags above them, only
+//! sync client its file ids and `ETags`, and the folder `ETags` above them, only
 //! move when [`Store::scan_path`] looks. So every folder of every home is
 //! watched with inotify, and a changed name is scanned once things go quiet
 //! for a moment: a Windows copy writes a file in many pieces, and one scan
@@ -21,6 +21,7 @@
 
 use super::store::{Store, StoreError};
 use super::Cloud;
+use crate::cloud::convert::Signed;
 use rustix::event::{poll, PollFd, PollFlags};
 use rustix::fs::inotify::{self, CreateFlags, ReadFlags, WatchFlags};
 use rustix::io::Errno;
@@ -119,7 +120,7 @@ fn scan_up(store: &Store, owner: &str, path: &str) -> Vec<String> {
             Ok(0) => return Vec::new(),
             Ok(_) => return vec![at],
             Err(StoreError::Conflict) => match parent(&at) {
-                Some(p) => at = p.to_owned(),
+                Some(p) => at = p.to_string(),
                 None => return Vec::new(),
             },
             Err(e) => {
@@ -291,6 +292,8 @@ impl Watcher {
 
 /// Watch every home under the store's root and scan what changes, on a
 /// thread of its own, for as long as the process runs.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn spawn(cloud: Arc<Cloud>) -> std::io::Result<()> {
     let mut watcher = Watcher::new(cloud.store.root())?;
     tracing::info!(folders = watcher.spots.len(), "watching the files on disk");
@@ -305,8 +308,8 @@ fn run(cloud: &Cloud, watcher: &mut Watcher) {
     loop {
         let wait = pending.wait(Instant::now());
         let timeout = wait.map(|d| rustix::event::Timespec {
-            tv_sec: d.as_secs() as i64,
-            tv_nsec: d.subsec_nanos() as i64,
+            tv_sec: d.as_secs().signed(),
+            tv_nsec: i64::from(d.subsec_nanos()),
         });
         let mut fds = [PollFd::new(&watcher.fd, PollFlags::IN)];
         match poll(&mut fds, timeout.as_ref()) {
@@ -345,114 +348,4 @@ fn run(cloud: &Cloud, watcher: &mut Watcher) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cloud::Config;
-    use std::fs;
-
-    fn cloud() -> (assert_fs::TempDir, Arc<Cloud>) {
-        let dir = assert_fs::TempDir::new().unwrap();
-        let cloud = Arc::new(Cloud::open(dir.path(), Config::default()).unwrap());
-        cloud.store.ensure_home("matus").unwrap();
-        (dir, cloud)
-    }
-
-    /// Wait until `check` holds, for at most ten seconds.
-    fn eventually(mut check: impl FnMut() -> bool) -> bool {
-        let end = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < end {
-            if check() {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        false
-    }
-
-    #[test]
-    fn a_folder_covers_the_names_below_it() {
-        let mut p = Pending::default();
-        let now = Instant::now();
-        p.add("a", "x/y".into(), now);
-        p.add("a", "x".into(), now);
-        p.add("a", "xy".into(), now);
-        p.add("b", "x/y".into(), now);
-        assert_eq!(
-            p.take(),
-            vec![
-                ("a".into(), "x".into()),
-                ("a".into(), "xy".into()),
-                ("b".into(), "x/y".into())
-            ]
-        );
-        assert!(p.wait(now).is_none());
-    }
-
-    #[test]
-    fn waiting_ends_when_quiet_or_after_the_cap() {
-        let mut p = Pending::default();
-        let t0 = Instant::now();
-        p.add("a", "f".into(), t0);
-        assert_eq!(p.wait(t0), Some(QUIET));
-        // Events every half second keep pushing the quiet point out, but
-        // never past the cap.
-        let late = t0 + AT_MOST - Duration::from_millis(100);
-        p.add("a", "f".into(), late);
-        assert_eq!(p.wait(late), Some(Duration::from_millis(100)));
-    }
-
-    #[test]
-    fn files_written_behind_the_stores_back_get_rows_and_etags() {
-        let (dir, cloud) = cloud();
-        let root_etag = cloud.store.stat("matus", "").unwrap().etag;
-        spawn(cloud.clone()).unwrap();
-        let files = dir.path().join("matus/files");
-
-        // A new folder with a file in it, the way a Windows copy makes them.
-        fs::create_dir(files.join("Trip")).unwrap();
-        fs::create_dir(files.join("Trip/Day 1")).unwrap();
-        fs::write(files.join("Trip/Day 1/notes.txt"), b"hello").unwrap();
-        assert!(eventually(|| cloud
-            .store
-            .stat("matus", "Trip/Day 1/notes.txt")
-            .is_ok_and(|e| e.size == 5)));
-        assert_ne!(cloud.store.stat("matus", "").unwrap().etag, root_etag);
-
-        // Rewritten in place: a new ETag, and the listeners hear of it.
-        let mut changes = cloud.subscribe();
-        let before = cloud.store.stat("matus", "Trip/Day 1/notes.txt").unwrap();
-        std::thread::sleep(Duration::from_millis(1100));
-        fs::write(files.join("Trip/Day 1/notes.txt"), b"hello, again").unwrap();
-        assert!(eventually(|| cloud
-            .store
-            .stat("matus", "Trip/Day 1/notes.txt")
-            .is_ok_and(|e| e.size == 12 && e.etag != before.etag)));
-        let heard = changes.try_recv().unwrap();
-        assert_eq!((heard.owner.as_str(), heard.file_id), ("matus", before.id));
-
-        // Renamed keeps nothing behind; deleted is gone from the table.
-        fs::rename(files.join("Trip/Day 1"), files.join("Trip/First day")).unwrap();
-        assert!(eventually(|| cloud
-            .store
-            .stat("matus", "Trip/First day/notes.txt")
-            .is_ok()
-            && cloud.store.stat("matus", "Trip/Day 1").is_err()));
-        fs::remove_file(files.join("Trip/First day/notes.txt")).unwrap();
-        assert!(eventually(|| cloud
-            .store
-            .stat("matus", "Trip/First day/notes.txt")
-            .is_err()));
-    }
-
-    #[test]
-    fn a_new_home_is_watched_too() {
-        let (dir, cloud) = cloud();
-        spawn(cloud.clone()).unwrap();
-        fs::create_dir_all(dir.path().join("eva/files/Docs")).unwrap();
-        // The folders appear in one go; give the watch on `eva/` a moment
-        // before writing below it.
-        std::thread::sleep(Duration::from_millis(200));
-        fs::write(dir.path().join("eva/files/Docs/a.txt"), b"a").unwrap();
-        assert!(eventually(|| cloud.store.stat("eva", "Docs/a.txt").is_ok()));
-    }
-}
+mod tests;
