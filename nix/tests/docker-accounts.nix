@@ -15,7 +15,9 @@
 #   4. a container on the host network answers on the box's LAN address;
 #   5. the notshared daemons of the two boxes form a Swarm (a manager, a
 #      worker) and run a global service that answers on both boxes;
-#   6. a daemon restarted keeps its images (state under /var/lib).
+#   6. a daemon restarted keeps its images (state under /var/lib);
+#   7. krun is offered, and with no /dev/kvm (TCG) the default stays runc;
+#      the daemon's unit admits only its two devices.
 #
 # Slow without KVM: containerd's first start under TCG takes minutes.
 { pkgs }:
@@ -138,5 +140,15 @@ pkgs.testers.runNixOSTest {
         a.succeed(f"{at('shared')} load < ${image}")
         a.succeed("systemctl restart losos-docker-shared")
         a.wait_until_succeeds(f"{at('shared')} image inspect tiny:1 >/dev/null", timeout=600)
+
+    with subtest("krun is offered, runc is the default without /dev/kvm"):
+        a.fail("test -e /dev/kvm")
+        runtimes = a.succeed(f"{at('notshared')} info --format '{{{{json .Runtimes}}}}'")
+        assert '"krun"' in runtimes, runtimes
+        default = a.succeed(f"{at('notshared')} info --format '{{{{.DefaultRuntime}}}}'").strip()
+        assert default == "runc", default
+        unit = a.succeed("systemctl show -p DevicePolicy -p DeviceAllow losos-docker-notshared")
+        assert "DevicePolicy=closed" in unit, unit
+        assert "/dev/kvm rw" in unit and "/dev/net/tun rw" in unit, unit
   '';
 }

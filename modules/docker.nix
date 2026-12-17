@@ -23,6 +23,12 @@
 # address of the namespace (pasta's own address differs by box) and
 # advertises the box's LAN address, where pasta carries the port.
 #
+# KVM: where the box has /dev/kvm (0666 on NixOS), a daemon's default
+# runtime is krun: crun called by that name boots each container as a small
+# virtual machine of its own (libkrun), and the container's sockets are
+# carried out to the daemon's namespace (TSI), so host networking holds.
+# Without /dev/kvm, or with losos.docker.kvm off, it is runc as before.
+#
 # cgroupfs: the daemon has no systemd user manager to ask for scopes, so
 # containers land in the unit's own delegated cgroup and the unit's limits
 # hold for all of them together.
@@ -53,6 +59,12 @@ let
   };
 
   run = account: "/run/losos-docker/${account}";
+
+  # crun picks its krun handler from the name it is called by.
+  krun = pkgs.runCommand "losos-krun" { } ''
+    mkdir -p $out/bin
+    ln -s ${pkgs.crun}/bin/crun $out/bin/krun
+  '';
   state = account: "/var/lib/losos-docker/${account}";
 
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
@@ -79,7 +91,21 @@ let
       "--ip6tables=false"
       "--exec-opt"
       "native.cgroupdriver=cgroupfs"
+      "--add-runtime"
+      "krun=${krun}/bin/krun"
     ];
+
+  # The default runtime is picked at each start, so a box that gains or
+  # loses /dev/kvm follows on its next boot.
+  start =
+    account:
+    pkgs.writeShellScript "losos-docker-${account}" ''
+      runtime=runc
+      if ${lib.boolToString cfg.kvm} && [ -c /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+        runtime=krun
+      fi
+      exec ${daemon account} --default-runtime="$runtime"
+    '';
 
   user = account: a: {
     name = "docker-${account}";
@@ -132,12 +158,13 @@ let
         RuntimeDirectoryMode = "0700";
         StateDirectory = "losos-docker/${account}";
         StateDirectoryMode = "0700";
-        ExecStart = daemon account;
+        ExecStart = start account;
         Delegate = true;
         # containerd can miss its start timeout on a slow first boot.
         Restart = "always";
         RestartSec = 5;
-      };
+      }
+      // import ./docker/sandbox.nix;
     };
   };
 in

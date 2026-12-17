@@ -57,6 +57,32 @@ ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
 `notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
 
+## KVM
+
+Hat die Box `/dev/kvm`, startet ein Daemon seine Container standardmäßig in
+KVM: crun, als `krun` aufgerufen, bootet jeden Container als eigene kleine
+virtuelle Maschine (libkrun) mit den Prozessen des Containers darin. Ein
+Prozess, der aus dem Container ausbricht, landet im Kernel dieser Maschine,
+nicht in dem der Box. Die Sockets der Maschine werden in den
+Netzwerk-Namespace des Daemons getragen, ein Dienst im Host-Netz antwortet
+also weiter auf den Adressen der Box. Die Maschine eines Store-Dienstes
+bekommt eine virtuelle CPU und höchstens 512 MiB Speicher, und die Box gibt
+ihr eine Seite erst, wenn die Maschine sie benutzt.
+
+Eine Box ohne `/dev/kvm` (ein alter Prozessor oder eine virtuelle Maschine
+ohne verschachtelte Virtualisierung) startet ihre Container wie bisher mit
+runc. `losos.docker.kvm = false` behält überall runc. `docker info` zeigt,
+welche Runtime ein Daemon gewählt hat.
+
+Der VMM, den libkrun startet, ist der eigene Prozess des Containers. Er
+behält die Namespaces des Containers, läuft als `docker-<account>` ohne
+Capabilities und ohne neue Privilegien unter dem seccomp-Filter von Docker
+und sieht nur die Dateien des Containers und sein `/data`. Verschachtelte
+Virtualisierung bleibt aus. Um den ganzen Daemon herum erlaubt seine Unit
+als Geräte nur `/dev/kvm` und `/dev/net/tun`, hält `/usr`, `/boot` und
+`/etc` schreibgeschützt, sperrt Kernelmodule, das Kernel-Log und die Uhr
+und erlaubt nur Unix-, IP- und Netlink-Sockets.
+
 ## Swarm
 
 Derselbe Daemon kann Swarm-Manager oder -Worker sein. Die Rolle wird erst zur
