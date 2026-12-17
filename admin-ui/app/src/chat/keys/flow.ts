@@ -16,6 +16,8 @@ export class ChatKeys {
   private readonly client: MatrixClient;
   private readonly keys: SecretKeys;
   private readonly person: PasskeyPerson;
+  /** The first set-up while it runs, so an unlock asked for meanwhile waits. */
+  private settingUp: Promise<void> | null = null;
 
   constructor(client: MatrixClient, keys: SecretKeys, person: PasskeyPerson) {
     this.client = client;
@@ -31,6 +33,15 @@ export class ChatKeys {
 
   /** First device: a recovery key, sealed and kept before it is used. */
   async setUp(): Promise<void> {
+    this.settingUp = this.makeKeys();
+    try {
+      await this.settingUp;
+    } finally {
+      this.settingUp = null;
+    }
+  }
+
+  private async makeKeys(): Promise<void> {
     const crypto = this.crypto();
     const made = await crypto.createRecoveryKeyFromPassphrase();
     await this.seal(made.privateKey, true);
@@ -56,6 +67,8 @@ export class ChatKeys {
 
   /** Another device: false when this host has no seal yet. */
   async unlock(): Promise<boolean> {
+    // This page is still making the keys: the set-up unlocks it, no prompt.
+    if (this.settingUp !== null) return this.settingUp.then(async () => (await this.held()) !== null, () => false);
     const seals = await KeyStore.here(ChatPasskey.rpId());
     const choices = seals.flatMap((seal) => {
       const salt = Base64Url.decode(seal.salt);

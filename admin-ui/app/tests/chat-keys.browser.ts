@@ -84,6 +84,20 @@ try {
     assert.deepEqual(unlocked.calls, ["crossSigning", "backupKey", "restore"]);
   });
 
+  await check("an unlock asked for during the first set-up waits for it, not fails", async () => {
+    const out = await first.page.evaluate(async () => {
+      const w = window as never as Record<string, any>;
+      const client = new w.StandIn();
+      const keys = w.flow(client);
+      const made = keys.setUp();
+      const unlocked = await keys.unlock().then(String, (e: Error) => e.message);
+      await made;
+      return { unlocked, calls: client.calls };
+    });
+    assert.equal(out.unlocked, "true");
+    assert.deepEqual(out.calls, ["crossSigning", "secretStorage"]);
+  });
+
   await check("a seal for another account's key is refused, not used", async () => {
     const reason = await first.page.evaluate(async () => {
       const w = window as never as Record<string, any>;
