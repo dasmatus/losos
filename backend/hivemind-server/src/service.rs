@@ -50,12 +50,15 @@ pub struct Service {
 }
 
 impl Service {
-    /// This box's id in version vectors, from its name.
+    /// This box's id in version vectors, from its signing key: two boxes
+    /// that share a host name still write under different ids.
     #[must_use]
-    pub fn writer_id(name: &str) -> u64 {
-        let hash = blake3::hash(name.as_bytes());
+    pub fn writer_id(public: &SignPublic) -> u64 {
+        let mut key = public.ecdsa.clone();
+        key.extend_from_slice(&public.mldsa);
+        let hash = blake3::derive_key("losos hivemind 2026-12 writer id", &key);
         let mut first = [0u8; 8];
-        first.copy_from_slice(&hash.as_bytes()[..8]);
+        first.copy_from_slice(&hash[..8]);
         u64::from_le_bytes(first)
     }
 

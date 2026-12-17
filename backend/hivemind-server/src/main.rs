@@ -73,7 +73,7 @@ async fn main() -> ExitCode {
         }
     };
     let service = Arc::new(Service {
-        me: Service::writer_id(&name),
+        me: Service::writer_id(&signer.public()),
         name,
         url,
         signer,

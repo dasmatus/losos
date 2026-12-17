@@ -70,8 +70,10 @@ versions meet.
 
 Two boxes trust each other only once their owner pairs them. One box shows
 a 20-character code; the owner types it on the other. Each side proves it
-knows the code over its own public key, so a box in the middle without the
-code cannot put its key in place of either. A code works once, right or
+knows the code over its own name, link address and public key, so a box in
+the middle without the code can put neither its key nor its address in
+place of either side's. A box writes under an id drawn from its key, not its
+name, so two boxes with the same name never overwrite each other's edits. A code works once, right or
 wrong, and for ten minutes. The pairing path answers only while a code is
 showing.
 
