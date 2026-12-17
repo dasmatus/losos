@@ -79,7 +79,8 @@ Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 Berührt eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
 das das Gesetz vertraulich zu halten verlangt,
 erscheint über dem Nachrichtenfeld ein Hinweis. Du kannst weiter
-schreiben, aber **Senden** bleibt in diesem Gespräch gesperrt, bis du
+schreiben, aber **Senden**, Anhänge und Sprachnachrichten
+bleiben in diesem Gespräch gesperrt, bis du
 es auf SDSMM umstellst. Sein Titel lautet „Das Gesetz verlangt, dass das
 vertraulich bleibt“, darunter stehen der Grund und das Gesetz dahinter. Er
 bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt sich nicht schließen, nur wechseln. Abschalten
