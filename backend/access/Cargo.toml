@@ -15,10 +15,10 @@ license = "AGPL-3.0-or-later"
 # rPGP, pure Rust. bzip2 (its only default feature) is off: openpgp.js does
 # not compress, and a bzip2 bomb is one more way to spend the server's memory.
 # pqc is RFC 9980: the host key's ML-KEM-768+X25519 subkey (post_quantum.rs).
-pgp = { version = "0.21", default-features = false, features = ["pqc"] }
+pgp = { version = "0.22", default-features = false, features = ["pqc"] }
 # The versions rPGP itself uses, so neither adds a second copy to the tree.
 rand = "0.8"
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
 subtle = "2"
 serde = { version = "1", features = ["derive"] }
@@ -29,15 +29,15 @@ thiserror = "2"
 # (X.509, RSA or ECDSA) and the gateway's Ed25519 nonce signature. All of
 # them are already in the tree through rPGP; x509-cert is the one new crate.
 rsa = { version = "0.9", features = ["sha2"] }
-aes = "0.8"
-cfb-mode = "0.8"
-cipher = "0.4"
-hmac = "0.12"
-p256 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
-p384 = { version = "0.13", features = ["ecdsa", "pkcs8"] }
-ed25519-dalek = "2"
-x509-cert = { version = "0.2", default-features = false }
-base64 = "0.22"
+aes = "0.9"
+cfb-mode = "0.9"
+cipher = "0.5"
+hmac = "0.13"
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+p384 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+ed25519-dalek = "3"
+x509-cert = { version = "0.3", default-features = false }
+base64 = "0.23"
 
 [lints]
 workspace = true
