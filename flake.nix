@@ -866,9 +866,9 @@
         # Problem reports: the box's list and a report sent to a stand-in GitHub.
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
-        # The box ends its own TLS and the edge passes it through unread
-        # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
+        # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
+        losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,

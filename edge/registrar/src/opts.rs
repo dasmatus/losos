@@ -285,12 +285,8 @@ pub struct AnnounceOpts {
     pub token_file: String,
     pub heartbeat_interval: Duration,
     /// One-minute load average per core, below which this box calls itself
-    /// idle and lets the mesh schedule onto it inside its compute window.
-    ///
-    /// See crate::idle for why the default is 0.25 rather than something near
-    /// zero: an idle losos box runs two kubelets, containerd, Postgres, Redis
-    /// and a PHP-FPM pool, so a threshold near zero would mean "never idle"
-    /// and the feature would quietly never fire.
+    /// idle and lets the mesh schedule onto it inside its compute window
+    /// (crate::idle says why the default is 0.25, not near zero).
     pub idle_load_threshold: f64,
     /// `--relay-pass-file`: where lososd keeps the relay pass its official
     /// edge issued (`crate::routes`), re-read on every register and
@@ -301,9 +297,7 @@ pub struct AnnounceOpts {
     /// manage the box (present means yes), re-read on every heartbeat.
     pub managed_file: Option<String>,
     /// `--llm-lend-file`: the MiB this box lends to AI models, as decimal
-    /// text, present only while its llama.cpp RPC server runs
-    /// (`losos.inference.lend`). Re-read on every heartbeat; missing,
-    /// unreadable or not a number lends nothing.
+    /// text, re-read on every heartbeat; anything else lends nothing.
     pub llm_lend_file: Option<String>,
     /// `--hidden-file`: where to keep the Tor and I2P addresses the edge
     /// made for this box (`crate::hidden`), from each heartbeat's answer.
@@ -317,6 +311,10 @@ pub struct AnnounceOpts {
     /// `--tls-names-file`: where to keep the public names the edge routes to
     /// this box, from each heartbeat's answer, for the certificate unit.
     pub tls_names_file: Option<String>,
+    /// `--hive-file`, `--candidates-file`: hivemind's own facts, and the
+    /// standbys the edge names while this box is busy (`crate::hive_beat`).
+    pub hive_file: Option<String>,
+    pub candidates_file: Option<String>,
     /// `--refused-file`: where to leave the hostname when `/register` answers
     /// 409, held by another box. lososd reads it and draws the box a new
     /// name when the one it has was picked (backend/src/host_name/clash.rs).
@@ -674,6 +672,8 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             hidden_file: arg(&rest, "--hidden-file").map(str::to_string),
             tls_ready_file: arg(&rest, "--tls-ready-file").map(str::to_string),
             tls_names_file: arg(&rest, "--tls-names-file").map(str::to_string),
+            hive_file: arg(&rest, "--hive-file").map(str::to_string),
+            candidates_file: arg(&rest, "--candidates-file").map(str::to_string),
             refused_file: arg(&rest, "--refused-file").map(str::to_string),
         })),
         "ech-key" => Ok(Mode::EchKey(EchOpts {
