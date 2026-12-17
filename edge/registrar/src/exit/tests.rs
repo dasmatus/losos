@@ -10,7 +10,7 @@ fn key_b() -> &'static str {
 /// A fresh directory for one test.
 fn scratch() -> PathBuf {
     let mut n = [0u8; 8];
-    rand::thread_rng().fill_bytes(&mut n);
+    rand::rng().fill_bytes(&mut n);
     let d = std::env::temp_dir().join(format!("losos-exit-{}", u64::from_le_bytes(n)));
     std::fs::create_dir_all(&d).unwrap();
     d

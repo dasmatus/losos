@@ -194,7 +194,7 @@ fn sign_and_encrypt(
     recipient: &SeededKey,
     plaintext: Vec<u8>,
 ) -> Result<String, KeyError> {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut builder =
         MessageBuilder::from_bytes("", plaintext).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
     for sub in recipient.sealing_subkeys() {

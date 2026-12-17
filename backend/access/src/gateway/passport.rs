@@ -222,8 +222,8 @@ pub fn check_owner_key(armored: &str, now: i64) -> Result<(SignedPublicKey, Owne
     let expires = user
         .signatures
         .iter()
-        .filter_map(pgp::packet::Signature::key_expiration_time)
-        .map(|d| created + i64::from(d.as_secs()))
+        .filter_map(|s| s.key_expiration_time()?.as_secs())
+        .map(|d| created + i64::from(d))
         .max();
     if expires.is_some_and(|at| now >= at) {
         return Err(PassportError::Key("the key has expired".into()));

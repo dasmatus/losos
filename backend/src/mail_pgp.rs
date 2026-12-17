@@ -898,7 +898,7 @@ mod tests {
     mod outside_keys;
 
     fn key(uid: &str, password: Option<&str>) -> SignedSecretKey {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let sub = SubkeyParamsBuilder::default()
             .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
             .can_encrypt(EncryptionCaps::All)

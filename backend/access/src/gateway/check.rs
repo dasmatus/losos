@@ -20,7 +20,7 @@
 use std::collections::BTreeMap;
 
 use base64::Engine;
-use rand::{CryptoRng, RngCore};
+use rand::CryptoRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -251,7 +251,7 @@ impl Anchors {
     ) -> Result<Anchors, String> {
         let (tpm_roots, tpm_intermediates) = roots_from_pem(roots_pem)
             .into_iter()
-            .partition(|c| c.tbs_certificate.subject == c.tbs_certificate.issuer);
+            .partition(|c| c.tbs_certificate().subject() == c.tbs_certificate().issuer());
         Ok(Anchors {
             tpm_roots,
             tpm_intermediates,
@@ -536,7 +536,7 @@ pub struct Challenge {
 pub fn challenge(
     intro: &Introduced,
     nonce: &str,
-    rng: &mut (impl CryptoRng + RngCore),
+    rng: &mut impl CryptoRng,
 ) -> Result<(Challenge, AttestRequest), Refusal> {
     let mut secret = [0u8; 32];
     rng.fill_bytes(&mut secret);

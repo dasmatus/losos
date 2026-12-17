@@ -68,7 +68,7 @@ fn a_credential_file_round_trips_and_ours_has_the_tools_shape() {
     assert_eq!(credential_file(&id, &secret), hex(vectors::CREDENTIAL_FILE));
 
     let ek = Public::from_tpm2b(&hex(vectors::EK_PUB)).unwrap();
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let (ours_id, ours_secret) =
         make_credential(&ek, &hex(vectors::AK_NAME), &[7; 32], &mut rng).unwrap();
     // The same sizes as the tool's: the HMAC, the encrypted 32-byte
@@ -86,7 +86,7 @@ fn a_credential_file_round_trips_and_ours_has_the_tools_shape() {
 fn make_credential_for_a_live_tpm() {
     let ek = Public::from_tpm2b(&std::fs::read(std::env::var("GW_EK").unwrap()).unwrap()).unwrap();
     let name = std::fs::read(std::env::var("GW_NAME").unwrap()).unwrap();
-    let (id, secret) = make_credential(&ek, &name, &[7; 32], &mut rand::thread_rng()).unwrap();
+    let (id, secret) = make_credential(&ek, &name, &[7; 32], &mut rand::rng()).unwrap();
     std::fs::write(
         std::env::var("GW_OUT").unwrap(),
         credential_file(&id, &secret),

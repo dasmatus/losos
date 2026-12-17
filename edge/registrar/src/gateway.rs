@@ -624,7 +624,7 @@ pub mod cli {
             Ok(i) => i,
             Err(r) => return Ok(Err(r)),
         };
-        let (challenge, req) = match check::challenge(&intro, &nonce, &mut rand::thread_rng()) {
+        let (challenge, req) = match check::challenge(&intro, &nonce, &mut rand::rng()) {
             Ok(c) => c,
             Err(r) => return Ok(Err(r)),
         };

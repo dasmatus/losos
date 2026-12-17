@@ -8,9 +8,9 @@
 //! ([`make_credential`]), which is `TPM2_MakeCredential` done in software, as
 //! `tpm2_makecredential --tcti none` does it.
 
-use cipher::{AsyncStreamCipher, KeyIvInit};
-use hmac::{Hmac, Mac};
-use rand::{CryptoRng, RngCore};
+use cipher::KeyIvInit;
+use hmac::{Hmac, KeyInit, Mac};
+use rand::CryptoRng;
 use sha2::{Digest, Sha256};
 
 pub const ALG_RSA: u16 = 0x0001;
@@ -285,8 +285,7 @@ fn kdfa(key: &[u8], label: &str, context_u: &[u8], context_v: &[u8], bits: u32) 
     let mut out = Vec::with_capacity(bytes + 32);
     let mut counter: u32 = 1;
     while out.len() < bytes {
-        let mut mac =
-            <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes a key of any length");
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes a key of any length");
         mac.update(&counter.to_be_bytes());
         mac.update(label.as_bytes());
         mac.update(&[0]);
@@ -317,7 +316,7 @@ pub fn make_credential(
     ek: &Public,
     name: &[u8],
     secret: &[u8],
-    rng: &mut (impl CryptoRng + RngCore),
+    rng: &mut impl CryptoRng,
 ) -> R<(Vec<u8>, Vec<u8>)> {
     let Key::Rsa {
         modulus,
@@ -342,27 +341,27 @@ pub fn make_credential(
 
     let mut seed = [0u8; 32];
     rng.fill_bytes(&mut seed);
-    let public = rsa::RsaPublicKey::new(
-        rsa::BigUint::from_bytes_be(modulus),
-        rsa::BigUint::from(*exponent),
+    let public = rsa::PublicKey::new(
+        rsa::BoxedUint::from_be_slice_vartime(modulus),
+        rsa::BoxedUint::from(*exponent),
     )
     .map_err(|_| TpmError::Crypto("the endorsement key is not a usable RSA key"))?;
     let encrypted_seed = public
         .encrypt(
             rng,
-            rsa::Oaep::new_with_label::<Sha256, _>("IDENTITY\0"),
+            rsa::Oaep::<Sha256>::new_with_label(&b"IDENTITY\0"[..]),
             &seed,
         )
         .map_err(|_| TpmError::Crypto("RSA-OAEP failed"))?;
 
     let sym_key = kdfa(&seed, "STORAGE", name, &[], 128);
     let mut enc_identity = sized(secret);
-    cfb_mode::Encryptor::<aes::Aes128>::new(sym_key.as_slice().into(), &[0u8; 16].into())
+    cfb_mode::Encryptor::<aes::Aes128>::new_from_slices(&sym_key, &[0u8; 16])
+        .expect("KDFa gives a 16-byte key")
         .encrypt(&mut enc_identity);
 
     let hmac_key = kdfa(&seed, "INTEGRITY", &[], &[], 256);
-    let mut mac =
-        <Hmac<Sha256> as Mac>::new_from_slice(&hmac_key).expect("HMAC takes a key of any length");
+    let mut mac = Hmac::<Sha256>::new_from_slice(&hmac_key).expect("HMAC takes any key");
     mac.update(&enc_identity);
     mac.update(name);
     let outer = mac.finalize().into_bytes();
@@ -513,12 +512,12 @@ pub fn verify_quote(ak: &Public, attest: &[u8], sig: &Signature) -> R<()> {
     let Key::Ecc { x, y, .. } = &ak.key else {
         return Err(TpmError::Unsupported("an attestation key that is not ECC"));
     };
-    let point = p256::EncodedPoint::from_affine_coordinates(
+    let point = p256::Sec1Point::from_affine_coordinates(
         &left_pad_32(x)?.into(),
         &left_pad_32(y)?.into(),
         false,
     );
-    let key = p256::ecdsa::VerifyingKey::from_encoded_point(&point)
+    let key = p256::ecdsa::VerifyingKey::from_sec1_point(&point)
         .map_err(|_| TpmError::Crypto("the attestation key is not a point on P-256"))?;
     let signature =
         p256::ecdsa::Signature::from_scalars(left_pad_32(&sig.r)?, left_pad_32(&sig.s)?)

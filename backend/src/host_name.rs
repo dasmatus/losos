@@ -6,7 +6,7 @@
 //! `<name>.local`. A name an admin sets is kept as typed. A picked name is
 //! drawn again only when another box holds it ([`clash`]).
 
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use rand::Rng;
 
 pub mod clash;

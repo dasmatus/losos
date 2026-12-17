@@ -22,7 +22,7 @@ fn classical(user_id: &str) -> SignedSecretKey {
         .subkeys(vec![subkey])
         .build()
         .unwrap()
-        .generate(rand::thread_rng())
+        .generate(&mut rand::rng())
         .unwrap()
 }
 

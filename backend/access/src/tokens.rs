@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -231,7 +231,7 @@ impl Tokens {
         if records.len() >= MAX_TOKENS {
             return Err(TokenError::Full);
         }
-        let mut random = rand::thread_rng();
+        let mut random = rand::rng();
         let id = loop {
             let mut bytes = [0u8; ID_HEX / 2];
             random.fill_bytes(&mut bytes);

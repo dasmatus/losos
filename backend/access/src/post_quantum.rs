@@ -68,7 +68,7 @@ impl HybridSubkey {
     pub(crate) fn bind(secret: &mut SignedSecretKey) -> Result<(), KeyError> {
         let pgp =
             |what: &'static str| move |e: pgp::errors::Error| KeyError::Pgp(format!("{what}: {e}"));
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let (public_params, secret_params) = KeyType::MlKem768X25519
             .generate(&mut rng)
             .map_err(pgp("generating the post-quantum subkey"))?;

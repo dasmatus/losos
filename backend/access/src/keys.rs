@@ -52,7 +52,7 @@ impl HostKey {
     /// # Errors
     /// Why the key cannot be used.
     pub fn generate(user_id: &str) -> Result<HostKey, KeyError> {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let subkey = SubkeyParamsBuilder::default()
             .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
             .can_sign(false)

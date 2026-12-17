@@ -248,7 +248,7 @@ pub fn seal_call(
     request: &Request,
 ) -> Result<String, KeyError> {
     let bytes = serde_json::to_vec(request).map_err(|e| KeyError::Pgp(e.to_string()))?;
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut builder =
         MessageBuilder::from_bytes("", bytes).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
     for sub in server.sealing_subkeys() {

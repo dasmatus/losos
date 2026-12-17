@@ -81,7 +81,7 @@ fn protected(passphrase: &str) -> String {
         .subkeys(vec![subkey])
         .build()
         .unwrap();
-    let key = params.generate(rand::thread_rng()).unwrap();
+    let key = params.generate(&mut rand::rng()).unwrap();
     key.to_armored_string(ArmorOptions::default()).unwrap()
 }
 

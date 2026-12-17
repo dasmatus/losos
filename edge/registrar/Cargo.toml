@@ -39,8 +39,8 @@ k256 = { version = "0.14", features = ["ecdsa"] }
 sha3 = "0.12"
 # Monero orders (`monero.rs`): the point of a seller's view key, checked
 # against their address, and the digest sign-in of the wallet service. The
-# access crate's pgp still pulls in the previous major of each (dalek 4,
-# md-5 0.10), so both versions are in the lock tree until pgp moves.
+# access crate's rPGP (main, pinned in the root Cargo.toml) takes the same
+# majors, so the lock tree keeps one copy of each.
 curve25519-dalek = "5"
 md-5 = "0.11"
 # Zcash orders (`zcash.rs`): a seller's unified viewing key decoded and its
@@ -64,7 +64,7 @@ futures-util = { version = "0.3", default-features = false }
 losos-access = { path = "../../backend/access" }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
-rand = "0.8"
+rand = "0.10"
 # Call media for the boxes behind this edge (`calls_relay`): QUIC to each
 # box, a self-signed certificate made at start, and the interfaces the
 # browsers reach. aws-lc-rs's default exchanges offer X25519MLKEM768 first,

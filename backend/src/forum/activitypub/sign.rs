@@ -91,8 +91,9 @@ impl Signatures {
         let names = ["(request-target)", "host", "date", "digest"];
         let text = Signatures::signing_string("post", &path, &headers, &names);
         let key =
-            RsaPrivateKey::from_pkcs8_pem(private_pem).map_err(|e| Error::Store(e.to_string()))?;
-        let signature = SigningKey::<Sha256>::new(key).sign(text.as_bytes());
+            PrivateKey::from_pkcs8_pem(private_pem).map_err(|e| Error::Store(e.to_string()))?;
+        let signature =
+            SigningKey::<Sha256>::new(key).sign_with_rng(&mut rand::rng(), text.as_bytes());
         let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
         let mut out: Vec<(String, String)> = headers
             .into_iter()
@@ -170,10 +171,8 @@ impl Signatures {
         }
         let names: Vec<&str> = sig.headers.iter().map(String::as_str).collect();
         let text = Signatures::signing_string("post", path, headers, &names);
-        let key = RsaPublicKey::from_public_key_pem(public_pem)
-            .or_else(|_| {
-                <RsaPublicKey as rsa::pkcs1::DecodeRsaPublicKey>::from_pkcs1_pem(public_pem)
-            })
+        let key = PublicKey::from_public_key_pem(public_pem)
+            .or_else(|_| <PublicKey as rsa::pkcs1::DecodeRsaPublicKey>::from_pkcs1_pem(public_pem))
             .map_err(|e| Error::Invalid(format!("not a key: {e}")))?;
         let signature = Signature::try_from(sig.signature.as_slice())
             .map_err(|_| Error::Invalid("not a signature".into()))?;

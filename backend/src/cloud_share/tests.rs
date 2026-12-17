@@ -130,12 +130,12 @@ fn a_password_alone_does_not_open_the_share_past_a_second_step_or_a_hold() {
     let now = Instant::now();
     // A password made here, not written in: CodeQL reads a literal
     // that reaches the hash as a hard-coded secret.
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let password: String = [b'A'..=b'Z', b'a'..=b'z', b'0'..=b'9', b'!'..=b'/']
         .iter()
         .cycle()
         .take(16)
-        .map(|range| char::from(rand::Rng::gen_range(&mut rng, range.clone())))
+        .map(|range| char::from(rand::RngExt::random_range(&mut rng, range.clone())))
         .collect();
     p.set_password("eva", &Secret::new(&password)).unwrap();
     let auth = basic("eva", &password);

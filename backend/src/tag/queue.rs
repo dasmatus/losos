@@ -32,8 +32,6 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use rand::RngCore;
-
 pub use super::tools::{tool_loop, Dispatch, MAX_TOOL_ROUNDS};
 pub use super::turn::{turn, TurnResult};
 use crate::tag::MAX_HANDOFFS;
@@ -139,7 +137,7 @@ impl Job {
 /// A fresh ask id, hex on 12 bytes of entropy.
 pub(crate) fn new_id() -> String {
     let mut bytes = [0u8; 12];
-    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    rand::fill(&mut bytes[..]);
     bytes.iter().fold(String::new(), |mut out, b| {
         let _ = write!(out, "{b:02x}");
         out
