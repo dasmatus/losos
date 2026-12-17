@@ -74,6 +74,8 @@ import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
 import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
+import { printCopy } from "./print";
+import { PublishMenu } from "./publish";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
@@ -533,25 +535,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     view.focus();
   };
 
-  // Printing prints a copy of the page on its own: the app around it is
-  // hidden, and the editor's own strips (a component's label, the caret)
-  // are left out by paper.css.
-  const printPage = () => {
-    if (view === null) return;
-    const copy = document.createElement("div");
-    copy.className = `paper-print mdx-document paper-print-${kind}${letter === null ? "" : " paper-print-letter"}`;
-    const text = view.dom.cloneNode(true) as HTMLElement;
-    text.removeAttribute("contenteditable");
-    copy.append(text);
-    drawMarks(copy, letter);
-    document.body.append(copy);
-    const done = () => {
-      copy.remove();
-      window.removeEventListener("afterprint", done);
-    };
-    window.addEventListener("afterprint", done);
-    window.print();
-  };
+  const printPage = () => view !== null && printCopy(view, kind, letter);
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
@@ -725,6 +709,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           </TooltipTrigger>
           <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
         </Tooltip>
+        {kind === "paper" && <PublishMenu view={view} name={shownName(entry.name)} disabled={!loaded} />}
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">
             <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />

@@ -78,6 +78,8 @@ LosOS's own `.paper` documents and `.slides` presentations open in the editor th
 
 To comment on a passage, select it and press **Comment** in the bar that appears over it, then write the comment and press Enter. In a document the comment also goes to the document's room in LosOS Chat with a link back to the passage. The **Comments** panel beside the page lists every comment; **Resolve** takes one off once it is dealt with.
 
+**Publish**, beside the document's name, puts a document on your blog or starts a forum topic with it. The first heading becomes the title, and you can change it before the document goes out.
+
 **Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
 
 Marked text gets a small bar like the one in Notes: formatting, links, mentions, copy and **Ask AI** on the box, whose answer can replace the selection. Ask AI in LosOS Office is the AI feature that works; it shows once the master switch on [Settings → AI](./ai.md) is off. Right-click on the page for the same actions, plus find, page setup and print. **Ctrl /** opens the shortcut sheet. **Ctrl Alt 1** to **Ctrl Alt 4** make headings, **Ctrl 0** makes body text, **Ctrl Shift 7** and **Ctrl Shift 8** make lists, **Ctrl H** opens find and replace, **Ctrl M** makes a slide, **Ctrl Shift D** duplicates it, and **F** in the slide strip presents.

@@ -78,6 +78,8 @@ Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zaria
 
 Ak chcete okomentovať časť textu, označte ju, v lište nad ňou stlačte **Komentár**, napíšte komentár a stlačte Enter. V dokumente sa komentár pošle aj do miestnosti dokumentu v LosOS Chat s odkazom späť na označený text. Panel **Komentáre** vedľa strany ukazuje všetky komentáre; **Vyriešiť** komentár odstráni, keď je vybavený.
 
+**Zverejniť** pri názve dokumentu dá dokument na váš blog alebo s ním založí tému vo fóre. Prvý nadpis sa stane názvom, ktorý pred zverejnením môžete zmeniť.
+
 **Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
 
 Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, zmienky, kopírovanie a **Opýtať sa AI** v zariadení, ktorého odpoveď môže výber nahradiť. Opýtať sa AI v LosOS Office je funkcia AI, ktorá funguje; zobrazí sa, keď je hlavný vypínač v [Nastavenia → AI](./ai.md) vypnutý. Kliknutie pravým tlačidlom na strane ponúkne tie isté akcie, plus hľadanie, nastavenie strany a tlač. **Ctrl /** otvorí prehľad skratiek. **Ctrl Alt 1** až **Ctrl Alt 4** vytvoria nadpisy, **Ctrl 0** bežný text, **Ctrl Shift 7** a **Ctrl Shift 8** zoznamy, **Ctrl H** hľadanie a nahrádzanie, **Ctrl M** novú snímku, **Ctrl Shift D** jej duplikát a **F** v páse snímok spustí prezentáciu.

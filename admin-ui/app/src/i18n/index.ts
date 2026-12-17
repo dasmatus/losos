@@ -54,6 +54,7 @@ import office from "./office";
 import paper from "./paper";
 import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
+import paperPublish from "./paper-publish";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
@@ -152,6 +153,7 @@ export const MESSAGES = {
   ...paper,
   ...paperComments,
   ...paperFigures,
+  ...paperPublish,
   ...mail,
   ...contacts,
   ...calendar,
