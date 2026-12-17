@@ -26,7 +26,7 @@
 # driver stores in its own temporary directory.
 {
   pkgs,
-  disko,
+  common,
 }:
 
 pkgs.testers.nixosTest {
@@ -47,7 +47,7 @@ pkgs.testers.nixosTest {
         # nix/tests/virtiofs.nix: the closure this node installs is too many
         # inodes for virtiofsd under a 20000-descriptor limit.
         (import ./virtiofs.nix pkgs)
-        disko.nixosModules.disko
+        common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/boot.nix
